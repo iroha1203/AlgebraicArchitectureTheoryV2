@@ -2,15 +2,18 @@
 
 use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::CompileCtx;
-use crate::solve::lower::LoweredSolveProblem;
+use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
 use crate::solve::restore::{eval_poly_expr_at, is_unit_scalar};
-use crate::solve::why_not_alg_solve::{RawSystemResult, map_algebra_err_raw, solve_eq_system};
+use crate::solve::why_not_alg_solve::{
+    OverlayGoalLowerOutcome, RawSystemResult, build_overlay_goals_and_invertibles,
+    map_algebra_err_raw, solve_eq_system,
+};
 use archsig_eval::{SlotKey, format_ir_value};
-use archsig_ir::{IrValue, UndeterminedCode};
+use archsig_ir::{IrChange, IrValue, UndeterminedCode};
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 struct SlotEq {
@@ -26,6 +29,17 @@ pub(super) struct AlgSolution {
     pub(super) is_unique: bool,
     /// `Fp` 全列挙で得られた全パラメータ解（`invertible` 適用済み）。
     pub(super) fp_solutions: Option<Vec<BTreeMap<String, ScalarLit>>>,
+    /// ターゲットオーバーレイ反映済みの `invertible` 制約（`why_not.rs` での評価と共有）。
+    pub(super) invertibles: Vec<LoweredConstraint>,
+}
+
+pub(super) struct WhyNotAlgArgs<'a> {
+    pub(super) ch: &'a IrChange,
+    pub(super) prob: &'a LoweredSolveProblem,
+    pub(super) assign_map: &'a BTreeMap<(String, String), Option<IrValue>>,
+    pub(super) param_dependent_goal_indices: &'a BTreeSet<usize>,
+    pub(super) param_goal_expr_summary: &'a str,
+    pub(super) when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
 }
 
 pub(super) struct UnreachableCause {
@@ -58,11 +72,23 @@ pub(super) enum AlgReachability {
 
 pub(super) fn check_algebraic_allow_reachability(
     ctx: &CompileCtx<'_>,
-    prob: &LoweredSolveProblem,
-    assign_map: &BTreeMap<(String, String), Option<IrValue>>,
-    goals_ref_params: bool,
-    goal_expr_summary: &str,
+    args: WhyNotAlgArgs<'_>,
 ) -> AlgReachability {
+    let prob = args.prob;
+    let assign_map = args.assign_map;
+    // F-2: 離散有限パラメータ併用時は指示変数の直交冪等制約を要するため、単一アフィン系で到達可能と誤判定せず
+    // fail-closed に `Undetermined` へ落とす。
+    if !prob.discrete_params.is_empty() {
+        return AlgReachability::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "algebraic `--why-not` with discrete/numeric mixed parameters in `{}` is outside exact single-system reachability scope",
+                prob.change_qname
+            ),
+            missing_slots: Vec::new(),
+        };
+    }
+
     let mut assigned_eqs: Vec<SlotEq> = Vec::new();
     let mut pinned_eqs: Vec<SlotEq> = Vec::new();
     let mut missing_unspecified: Vec<SlotKey> = Vec::new();
@@ -137,8 +163,23 @@ pub(super) fn check_algebraic_allow_reachability(
         .map(|s| s.poly.clone())
         .collect();
 
+    // F-3: ターゲットオーバーレイを反映したパラメータ依存 `goal` と `invertible` を構築する。
+    let (goal_eqs, effective_invertibles) = match build_overlay_goals_and_invertibles(ctx, &args) {
+        OverlayGoalLowerOutcome::Ready {
+            goal_eqs,
+            invertibles,
+        } => (goal_eqs, invertibles),
+        OverlayGoalLowerOutcome::Early(early) => return early,
+    };
+
     if prob.search_vars.is_empty() {
-        return check_zero_param_allow(prob, &assigned_eqs, &pinned_eqs, missing_unspecified);
+        return check_zero_param_allow(
+            prob,
+            &assigned_eqs,
+            &pinned_eqs,
+            missing_unspecified,
+            effective_invertibles,
+        );
     }
 
     let var_order = match VarOrder::new(prob.search_vars.clone()) {
@@ -201,41 +242,41 @@ pub(super) fn check_algebraic_allow_reachability(
             sample_params: sample_allow,
             is_unique: true,
             fp_solutions: allow_fp_sols,
+            invertibles: effective_invertibles,
         });
     }
 
     // 4. Fp で複数解がある場合: `invertible` で絞り込み、全候補解を `why_not.rs` へ渡して `goal` を全点検査する。
     if let Some(fp_sols) = allow_fp_sols {
-        return filter_fp_invertibles(prob, fp_sols);
+        return filter_fp_invertibles(prob, fp_sols, effective_invertibles);
     }
 
     // 5. Z/Q で自由パラメータが残る場合: `goal` や `invertible` がパラメータを参照しないなら特殊解 1 点で十分。
-    if !goals_ref_params && prob.invertibles.is_empty() {
+    let goals_ref_params = !args.param_dependent_goal_indices.is_empty();
+    if !goals_ref_params && effective_invertibles.is_empty() {
         return AlgReachability::Reachable(AlgSolution {
             sample_params: sample_allow,
             is_unique: false,
             fp_solutions: None,
+            invertibles: effective_invertibles,
         });
     }
 
-    // 6. S-1: `allow` 等式と `goal` 等式（および `invertible`）を連立して求解する。
-    let goal_eqs: Vec<PolyExpr> = prob
-        .equalities
+    // 6. S-1: `allow` 等式とパラメータ依存 `goal` 等式（および `invertible`）を連立して求解する。
+    let inv_polys: Vec<PolyExpr> = effective_invertibles
         .iter()
-        .filter(|c| c.label.starts_with("goal_"))
         .map(|c| c.poly.clone())
         .collect();
-    let inv_polys: Vec<PolyExpr> = prob.invertibles.iter().map(|c| c.poly.clone()).collect();
 
     if !goal_eqs.is_empty() {
         let mut joint_eqs = all_allow_exprs.clone();
         joint_eqs.extend(goal_eqs.iter().cloned());
         match solve_eq_system(ctx, prob, &joint_eqs, &[], &var_order, &bindings) {
             RawSystemResult::Inconsistent => {
-                let expr_desc = if goal_expr_summary.is_empty() {
+                let expr_desc = if args.param_goal_expr_summary.is_empty() {
                     "goal".to_owned()
                 } else {
-                    goal_expr_summary.to_owned()
+                    args.param_goal_expr_summary.to_owned()
                 };
                 return AlgReachability::JointGoalUnsat {
                     goal_kind: "goal",
@@ -254,10 +295,17 @@ pub(super) fn check_algebraic_allow_reachability(
                         sample_params: sample,
                         is_unique,
                         fp_solutions: None,
+                        invertibles: effective_invertibles,
                     });
                 }
                 return check_with_invertibles(
-                    ctx, prob, &joint_eqs, &inv_polys, &var_order, &bindings,
+                    ctx,
+                    prob,
+                    &joint_eqs,
+                    &inv_polys,
+                    &var_order,
+                    &bindings,
+                    effective_invertibles,
                 );
             }
             RawSystemResult::Interrupted { signal, detail } => {
@@ -281,6 +329,7 @@ pub(super) fn check_algebraic_allow_reachability(
             &inv_polys,
             &var_order,
             &bindings,
+            effective_invertibles,
         );
     }
 
@@ -288,25 +337,28 @@ pub(super) fn check_algebraic_allow_reachability(
         sample_params: sample_allow,
         is_unique: false,
         fp_solutions: None,
+        invertibles: effective_invertibles,
     })
 }
 
 fn filter_fp_invertibles(
     prob: &LoweredSolveProblem,
     fp_sols: Vec<BTreeMap<String, ScalarLit>>,
+    invertibles: Vec<LoweredConstraint>,
 ) -> AlgReachability {
-    if prob.invertibles.is_empty() {
+    if invertibles.is_empty() {
         let sample = fp_sols[0].clone();
         return AlgReachability::Reachable(AlgSolution {
             sample_params: sample,
             is_unique: fp_sols.len() == 1,
             fp_solutions: Some(fp_sols),
+            invertibles,
         });
     }
     let mut filtered = Vec::new();
     for sol in fp_sols {
         let mut all_ok = true;
-        for inv_c in &prob.invertibles {
+        for inv_c in &invertibles {
             match eval_poly_expr_at(&inv_c.poly, &sol, &prob.domain) {
                 Ok(v) if is_unit_scalar(&v, &prob.domain) => {}
                 Ok(_) => {
@@ -327,7 +379,7 @@ fn filter_fp_invertibles(
         }
     }
     if filtered.is_empty() {
-        let inv_labels = join_invertible_labels(prob);
+        let inv_labels = join_invertible_labels(&invertibles);
         return AlgReachability::JointGoalUnsat {
             goal_kind: "invertible",
             expression: inv_labels.clone(),
@@ -342,6 +394,7 @@ fn filter_fp_invertibles(
         sample_params: sample,
         is_unique: filtered.len() == 1,
         fp_solutions: Some(filtered),
+        invertibles,
     })
 }
 
@@ -350,6 +403,7 @@ fn check_zero_param_allow(
     assigned_eqs: &[SlotEq],
     pinned_eqs: &[SlotEq],
     missing_unspecified: Vec<SlotKey>,
+    invertibles: Vec<LoweredConstraint>,
 ) -> AlgReachability {
     let empty = BTreeMap::new();
     for eq in assigned_eqs.iter().chain(pinned_eqs.iter()) {
@@ -409,6 +463,7 @@ fn check_zero_param_allow(
         sample_params: empty,
         is_unique: true,
         fp_solutions: None,
+        invertibles,
     })
 }
 
@@ -423,20 +478,52 @@ fn attribute_allow_unreachable(
     let assigned_polys: Vec<PolyExpr> = assigned_eqs.iter().map(|s| s.poly.clone()).collect();
     if !pinned_eqs.is_empty() && !assigned_polys.is_empty() {
         let assigned_alone = solve_eq_system(ctx, prob, &assigned_polys, &[], var_order, bindings);
-        if matches!(assigned_alone, RawSystemResult::Consistent { .. }) {
+        if let RawSystemResult::Interrupted { signal, detail } = assigned_alone {
+            return AlgReachability::Interrupted { signal, detail };
+        }
+        // F-8: 非線形 `allow` では `assigned_alone` が `Undetermined` になる場合でも、未指定固定スロット
+        // 追加により `Inconsistent` となった以上、競合帰属プローブを実施する。
+        if !matches!(assigned_alone, RawSystemResult::Inconsistent) {
             let mut conflicting: Vec<&SlotEq> = Vec::new();
             for p in pinned_eqs {
                 let mut probe = assigned_polys.clone();
                 probe.push(p.poly.clone());
-                if matches!(
-                    solve_eq_system(ctx, prob, &probe, &[], var_order, bindings),
-                    RawSystemResult::Inconsistent
-                ) {
-                    conflicting.push(p);
+                match solve_eq_system(ctx, prob, &probe, &[], var_order, bindings) {
+                    RawSystemResult::Inconsistent => conflicting.push(p),
+                    RawSystemResult::Interrupted { signal, detail } => {
+                        return AlgReachability::Interrupted { signal, detail };
+                    }
+                    _ => {}
                 }
             }
             if conflicting.is_empty() {
-                conflicting.extend(pinned_eqs.iter());
+                // F-8: 複数連動スロットの共同競合時は、`assigned_eqs` と変数を共有する連結成分に絞り、
+                // さらに削除しても不整合を維持する無関係スロットを除外する。
+                let mut related = connected_pinned_eqs(&assigned_polys, pinned_eqs);
+                if related.is_empty() {
+                    related.extend(pinned_eqs.iter());
+                }
+                let mut idx = 0usize;
+                while idx < related.len() && related.len() > 1 {
+                    let mut probe = assigned_polys.clone();
+                    for (j, p) in related.iter().enumerate() {
+                        if j != idx {
+                            probe.push(p.poly.clone());
+                        }
+                    }
+                    match solve_eq_system(ctx, prob, &probe, &[], var_order, bindings) {
+                        RawSystemResult::Inconsistent => {
+                            related.remove(idx);
+                        }
+                        RawSystemResult::Interrupted { signal, detail } => {
+                            return AlgReachability::Interrupted { signal, detail };
+                        }
+                        _ => {
+                            idx += 1;
+                        }
+                    }
+                }
+                conflicting = related;
             }
             let pinned_labels: Vec<String> = conflicting
                 .iter()
@@ -464,19 +551,22 @@ fn attribute_allow_unreachable(
         .or_else(|| pinned_eqs.first())
         .map(|s| (s.subject.clone(), s.field.clone(), s.val_repr.clone()));
     for s in assigned_eqs {
-        if matches!(
-            solve_eq_system(
-                ctx,
-                prob,
-                std::slice::from_ref(&s.poly),
-                &[],
-                var_order,
-                bindings
-            ),
-            RawSystemResult::Inconsistent
+        match solve_eq_system(
+            ctx,
+            prob,
+            std::slice::from_ref(&s.poly),
+            &[],
+            var_order,
+            bindings,
         ) {
-            blamed = Some((s.subject.clone(), s.field.clone(), s.val_repr.clone()));
-            break;
+            RawSystemResult::Inconsistent => {
+                blamed = Some((s.subject.clone(), s.field.clone(), s.val_repr.clone()));
+                break;
+            }
+            RawSystemResult::Interrupted { signal, detail } => {
+                return AlgReachability::Interrupted { signal, detail };
+            }
+            _ => {}
         }
     }
     let dom_label = match &prob.domain {
@@ -501,6 +591,7 @@ fn check_with_invertibles(
     inv_exprs: &[PolyExpr],
     var_order: &VarOrder,
     bindings: &ExprBindings,
+    invertibles: Vec<LoweredConstraint>,
 ) -> AlgReachability {
     match solve_eq_system(ctx, prob, eq_exprs, inv_exprs, var_order, bindings) {
         RawSystemResult::Consistent {
@@ -511,9 +602,10 @@ fn check_with_invertibles(
             sample_params: sample,
             is_unique,
             fp_solutions,
+            invertibles,
         }),
         RawSystemResult::Inconsistent => {
-            let inv_labels = join_invertible_labels(prob);
+            let inv_labels = join_invertible_labels(&invertibles);
             AlgReachability::JointGoalUnsat {
                 goal_kind: "invertible",
                 expression: inv_labels.clone(),
@@ -534,12 +626,65 @@ fn check_with_invertibles(
     }
 }
 
-fn join_invertible_labels(prob: &LoweredSolveProblem) -> String {
-    prob.invertibles
+fn join_invertible_labels(invertibles: &[LoweredConstraint]) -> String {
+    invertibles
         .iter()
         .map(|c| c.label.as_str())
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn collect_poly_vars(expr: &PolyExpr, out: &mut BTreeSet<String>) {
+    let mut stack = vec![expr];
+    while let Some(cur) = stack.pop() {
+        match cur {
+            PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
+            PolyExpr::ParamVar(n) | PolyExpr::StateVar(n) | PolyExpr::ArgVar(n) => {
+                out.insert(n.clone());
+            }
+            PolyExpr::Neg(inner) | PolyExpr::Pow(inner, _) => stack.push(inner),
+            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+                stack.push(a);
+                stack.push(b);
+            }
+        }
+    }
+}
+
+fn connected_pinned_eqs<'a>(
+    assigned_polys: &[PolyExpr],
+    pinned_eqs: &'a [SlotEq],
+) -> Vec<&'a SlotEq> {
+    let mut active_vars = BTreeSet::new();
+    for p in assigned_polys {
+        collect_poly_vars(p, &mut active_vars);
+    }
+    let pinned_vars: Vec<BTreeSet<String>> = pinned_eqs
+        .iter()
+        .map(|s| {
+            let mut vs = BTreeSet::new();
+            collect_poly_vars(&s.poly, &mut vs);
+            vs
+        })
+        .collect();
+    let mut included = vec![false; pinned_eqs.len()];
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (i, vs) in pinned_vars.iter().enumerate() {
+            if !included[i] && vs.iter().any(|v| active_vars.contains(v)) {
+                included[i] = true;
+                active_vars.extend(vs.iter().cloned());
+                changed = true;
+            }
+        }
+    }
+    pinned_eqs
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| included[*i])
+        .map(|(_, s)| s)
+        .collect()
 }
 
 fn map_algebra_err(err: AlgebraError) -> AlgReachability {

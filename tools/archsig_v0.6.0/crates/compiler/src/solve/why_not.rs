@@ -11,13 +11,17 @@ use crate::shigure_bridge::{
     slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
-use crate::solve::lower::{LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem};
-use crate::solve::restore::{eval_poly_expr_at, is_unit_scalar};
-use crate::solve::why_not_alg::{AlgReachability, check_algebraic_allow_reachability};
+use crate::solve::lower::{
+    LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem,
+};
+use crate::solve::why_not_alg::{
+    AlgReachability, WhyNotAlgArgs, check_algebraic_allow_reachability,
+};
 use crate::solve::why_not_reeval::{
-    FpMultiGoalOutcome, NormalizedWhyNotInputs, build_established_candidate, build_scalar_env,
-    display_opt_val, eval_fp_multi_solution_goals, normalize_why_not_assignments,
-    push_failed_view_findings, reevaluate_established_candidate,
+    FpMultiGoalOutcome, NormalizedWhyNotInputs, ReevalCandidateArgs, ReevalOutcome,
+    build_established_candidate, build_scalar_env, check_invertibles_on_sample, display_opt_val,
+    eval_fp_multi_solution_goals, normalize_why_not_assignments, push_failed_view_findings,
+    reevaluate_established_candidate,
 };
 use archsig_eval::{
     ChangeSlotInfoOutcome, EvalError, FiniteOverlayCheckOutcome, InvariantStatus,
@@ -158,6 +162,11 @@ pub(crate) fn run_solve_why_not(
     let mut alg_fp_solutions: Option<Vec<BTreeMap<String, ScalarLit>>> = None;
     let mut alg_undetermined = false;
     let mut lowered_prob: Option<LoweredSolveProblem> = None;
+    let mut effective_invertibles: Vec<LoweredConstraint> = Vec::new();
+    let when_tuples = match &slot_info_opt {
+        Some(info) => info.when_active_tuples.as_deref(),
+        None => Some(&[][..]),
+    };
 
     let fixed_slots_set = slot_info_opt
         .as_ref()
@@ -251,6 +260,7 @@ pub(crate) fn run_solve_why_not(
     }
 
     let mut param_dependent_goals: BTreeSet<String> = BTreeSet::new();
+    let mut param_dependent_goal_indices: BTreeSet<usize> = BTreeSet::new();
     let scalar_param_names: BTreeSet<&str> = ch
         .params
         .iter()
@@ -265,19 +275,14 @@ pub(crate) fn run_solve_why_not(
         })
         .map(|(n, _)| n.as_str())
         .collect();
-    for g in &ch.goal_exprs {
+    for (gi, g) in ch.goal_exprs.iter().enumerate() {
         let fvs =
             collect_free_var_polarities(g, &ctx.ir.visibility_cover.views, PolarityMode::Logical);
         if fvs.keys().any(|v| scalar_param_names.contains(v.as_str())) {
             param_dependent_goals.insert(format_typed_expr(g));
+            param_dependent_goal_indices.insert(gi);
         }
     }
-    let goal_expr_summary: String = ch
-        .goal_exprs
-        .iter()
-        .map(format_typed_expr)
-        .collect::<Vec<_>>()
-        .join(" && ");
 
     if is_alg {
         match lower_solve_problem(
@@ -291,7 +296,7 @@ pub(crate) fn run_solve_why_not(
             SolveLowerOutcome::Ready(prob) => {
                 let search_set: BTreeSet<&str> =
                     prob.search_vars.iter().map(String::as_str).collect();
-                for g in &ch.goal_exprs {
+                for (gi, g) in ch.goal_exprs.iter().enumerate() {
                     let fvs = collect_free_var_polarities(
                         g,
                         &ctx.ir.visibility_cover.views,
@@ -299,8 +304,15 @@ pub(crate) fn run_solve_why_not(
                     );
                     if fvs.keys().any(|v| search_set.contains(v.as_str())) {
                         param_dependent_goals.insert(format_typed_expr(g));
+                        param_dependent_goal_indices.insert(gi);
                     }
                 }
+                let param_goal_expr_summary: String = param_dependent_goal_indices
+                    .iter()
+                    .filter_map(|&gi| ch.goal_exprs.get(gi))
+                    .map(format_typed_expr)
+                    .collect::<Vec<_>>()
+                    .join(" && ");
                 for (i, a) in norm_assigns.iter().enumerate() {
                     if fixed_slots_set.contains(&(a.subject.clone(), a.field.clone())) {
                         continue;
@@ -334,66 +346,31 @@ pub(crate) fn run_solve_why_not(
                     }
                 }
 
-                let goals_ref_params = !param_dependent_goals.is_empty();
                 match check_algebraic_allow_reachability(
                     ctx,
-                    &prob,
-                    &assign_map,
-                    goals_ref_params,
-                    &goal_expr_summary,
+                    WhyNotAlgArgs {
+                        ch,
+                        prob: &prob,
+                        assign_map: &assign_map,
+                        param_dependent_goal_indices: &param_dependent_goal_indices,
+                        param_goal_expr_summary: &param_goal_expr_summary,
+                        when_tuples,
+                    },
                 ) {
                     AlgReachability::Reachable(sol) => {
                         alg_params_unique = sol.is_unique;
                         alg_fp_solutions = sol.fp_solutions;
+                        effective_invertibles = sol.invertibles;
                         extra_scalar_env = build_scalar_env(ch, &sol.sample_params);
-                        for (idx, inv_c) in prob.invertibles.iter().enumerate() {
-                            match eval_poly_expr_at(&inv_c.poly, &sol.sample_params, &prob.domain) {
-                                Ok(val) if !is_unit_scalar(&val, &prob.domain) => {
-                                    if alg_params_unique {
-                                        let msg = format!(
-                                            "assignment violates invertible unit constraint `{}`",
-                                            inv_c.label
-                                        );
-                                        violation_findings.push(Finding {
-                                            id: format!("f_whynot_invertible_{idx}"),
-                                            kind: FindingKind::Obstruction,
-                                            severity: Severity::Blocking,
-                                            code: "why_not_goal_violated".to_owned(),
-                                            title: msg.clone(),
-                                            detail: archsig_ir::finding_detail::why_not_goal_detail(
-                                                "invertible",
-                                                &inv_c.label,
-                                                msg,
-                                            ),
-                                            locations: inv_c.locations.clone(),
-                                        });
-                                    } else {
-                                        alg_undetermined = true;
-                                        let msg = format!(
-                                            "cannot refute `invertible` constraint `{}` from a single particular parameter point while free parameters remain",
-                                            inv_c.label
-                                        );
-                                        undet_findings.push(make_undetermined_finding(
-                                            format!("f_whynot_invertible_free_{idx}"),
-                                            UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                                            msg.clone(),
-                                            msg,
-                                            &[],
-                                        ));
-                                    }
-                                }
-                                Ok(_) => {}
-                                Err(err_msg) => {
-                                    alg_undetermined = true;
-                                    undet_findings.push(make_undetermined_finding(
-                                        format!("f_whynot_invertible_undet_{idx}"),
-                                        UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                                        err_msg.clone(),
-                                        err_msg,
-                                        &[],
-                                    ));
-                                }
-                            }
+                        if check_invertibles_on_sample(
+                            &effective_invertibles,
+                            &sol.sample_params,
+                            &prob.domain,
+                            alg_params_unique,
+                            &mut violation_findings,
+                            &mut undet_findings,
+                        ) {
+                            alg_undetermined = true;
                         }
                         witness_param_lits = Some(sol.sample_params);
                     }
@@ -515,11 +492,8 @@ pub(crate) fn run_solve_why_not(
         });
     }
 
-    let when_tuples = match &slot_info_opt {
-        Some(info) => info.when_active_tuples.as_deref(),
-        None => Some(&[][..]),
-    };
     let mut goal_undetermined = false;
+    let mut goals_skipped_missing_env = false;
 
     // Fp で複数解がある場合は、全解に対して `goal` を検査し 1 つでも全 goal を満たす witness があればそれを採用する。
     let multi_fp_handled = if let Some(fp_sols) = &alg_fp_solutions
@@ -596,6 +570,22 @@ pub(crate) fn run_solve_why_not(
             });
         let filtered_ch_storage;
         let eval_ch = if missing_search_env && !param_dependent_goals.is_empty() {
+            goals_skipped_missing_env = true;
+            if !is_alg {
+                // F-4: 非代数 change の離散スカラー引数参照 goal は黙殺せず Undetermined を積む。
+                goal_undetermined = true;
+                let msg = format!(
+                    "parameter-dependent `goal` in non-algebraic change `{}` cannot be evaluated without scalar parameter bindings",
+                    ch.qname
+                );
+                undet_findings.push(make_undetermined_finding(
+                    "f_whynot_goal_unbound_param",
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    msg.clone(),
+                    msg,
+                    &[],
+                ));
+            }
             let mut cloned = ch.clone();
             cloned
                 .goal_exprs
@@ -693,8 +683,11 @@ pub(crate) fn run_solve_why_not(
     }
     app_checks.push(ApplicabilityCheck {
         name: "fixed_views_and_goals".to_owned(),
-        passed: !goal_undetermined,
-        detail: if goal_undetermined {
+        passed: !goal_undetermined && !goals_skipped_missing_env,
+        detail: if goals_skipped_missing_env {
+            "parameter-dependent goal(s) skipped because search parameter values were unavailable"
+                .to_owned()
+        } else if goal_undetermined {
             "fixed views or goals had undetermined dependencies/free parameters".to_owned()
         } else {
             "fixed views and goals evaluated on target overlay".to_owned()
@@ -858,18 +851,23 @@ pub(crate) fn run_solve_why_not(
     let (reevaluation_verified, reevaluation_doc) = if verdict == Verdict::Established {
         match reevaluate_established_candidate(
             ctx,
-            snap_id,
-            ch,
-            req,
-            &norm_assigns,
-            &fixed_slots_set,
-            when_tuples,
-            &eff_targets,
-            lowered_prob.as_ref(),
-            witness_param_lits.as_ref(),
-            &extra_scalar_env,
+            ReevalCandidateArgs {
+                snap_id,
+                ch,
+                req,
+                is_alg,
+                norm_assigns: &norm_assigns,
+                fixed_slots_set: &fixed_slots_set,
+                slot_info_opt: slot_info_opt.as_deref(),
+                when_tuples,
+                eff_targets: &eff_targets,
+                lowered_prob: lowered_prob.as_ref(),
+                effective_invertibles: &effective_invertibles,
+                witness_param_lits: witness_param_lits.as_ref(),
+                extra_scalar_env: &extra_scalar_env,
+            },
         )? {
-            Ok(()) => (
+            ReevalOutcome::Verified => (
                 true,
                 WireJson::obj([
                     ("checked", WireJson::Bool(true)),
@@ -877,7 +875,12 @@ pub(crate) fn run_solve_why_not(
                     ("verified", WireJson::Bool(true)),
                 ]),
             ),
-            Err(reason) => {
+            ReevalOutcome::Interrupted { signal, detail } => {
+                return finalize_interrupted(
+                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
+                );
+            }
+            ReevalOutcome::Failed(reason) => {
                 verdict = Verdict::Undetermined;
                 summary = format!(
                     "`{}` candidate ({assigns_desc}) failed independent reevaluation: {reason}",

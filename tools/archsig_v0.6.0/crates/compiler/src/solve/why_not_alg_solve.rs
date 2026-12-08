@@ -1,14 +1,23 @@
 //! `solve --why-not` 用の係数域別（Z / Q / Fp）連立等式・可逆元ソルバヘルパ。
 
+use crate::poly_lower::{expr_to_poly, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{CompileCtx, map_silence_reason, run_shigure_guarded};
 use crate::solve::algebraic_finalize::affine_row_from_poly_q;
-use crate::solve::lower::LoweredSolveProblem;
+use crate::solve::lower::{
+    EntityTupleError, LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome,
+    resolve_entity_tuples,
+};
+use crate::solve::lower_expr::{
+    FormulaLowerAcc, TupleEnvArgs, build_tuple_poly_env, collect_poly_missing,
+    entity_or_arrow_qname, lower_constraint_formula, map_poly_lower_code,
+};
 use crate::solve::restore::{
     bigint_slice_to_param_map, fp_elems_to_param_map, rat_slice_to_param_map,
     sample_affine_points_q,
 };
-use archsig_eval::EvalError;
-use archsig_ir::UndeterminedCode;
+use crate::solve::why_not_alg::{AlgReachability, WhyNotAlgArgs};
+use archsig_eval::{EvalError, values_equal};
+use archsig_ir::{FieldState, IrValue, UndeterminedCode};
 use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
     solve_fp_enumeration, solve_polynomial_system_q,
@@ -18,7 +27,7 @@ use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::{ExprBindings, rabinowitsch_solve};
 use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) enum RawSystemResult {
     Consistent {
@@ -468,5 +477,269 @@ fn solve_fp_raw(
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: e.to_string(),
         },
+    }
+}
+
+pub(super) enum OverlayGoalLowerOutcome {
+    Ready {
+        goal_eqs: Vec<PolyExpr>,
+        invertibles: Vec<LoweredConstraint>,
+    },
+    Early(AlgReachability),
+}
+
+fn goal_index_of_label(label: &str) -> Option<usize> {
+    let rest = label.strip_prefix("goal_")?;
+    let idx_str = rest.split('_').next()?;
+    idx_str.parse::<usize>().ok()
+}
+
+pub(super) fn build_overlay_goals_and_invertibles(
+    ctx: &CompileCtx<'_>,
+    args: &WhyNotAlgArgs<'_>,
+) -> OverlayGoalLowerOutcome {
+    let prob = args.prob;
+    let allow_slot_keys: BTreeSet<(String, String)> = prob
+        .allow_slots
+        .iter()
+        .map(|s| (s.subject_id.clone(), s.field_name.clone()))
+        .collect();
+    let Some(snap) = ctx.ir.object_model.snapshots.get(&prob.snapshot_id) else {
+        return OverlayGoalLowerOutcome::Ready {
+            goal_eqs: Vec::new(),
+            invertibles: prob.invertibles.clone(),
+        };
+    };
+    let has_non_allow_override = args.assign_map.iter().any(|(k, opt_val)| {
+        if allow_slot_keys.contains(k) {
+            return false;
+        }
+        let baseline = snap
+            .subjects
+            .get(&k.0)
+            .and_then(|s| s.fields.get(&k.1))
+            .and_then(|fs| match fs {
+                FieldState::Known { value, .. } => Some(value),
+                FieldState::Missing { .. } => None,
+            });
+        match (baseline, opt_val) {
+            (Some(b), Some(v)) => !values_equal(b, v),
+            (None, None) => false,
+            _ => true,
+        }
+    });
+
+    if !has_non_allow_override {
+        let goal_eqs: Vec<PolyExpr> = prob
+            .equalities
+            .iter()
+            .filter(|c| {
+                goal_index_of_label(&c.label)
+                    .is_some_and(|gi| args.param_dependent_goal_indices.contains(&gi))
+            })
+            .map(|c| c.poly.clone())
+            .collect();
+        return OverlayGoalLowerOutcome::Ready {
+            goal_eqs,
+            invertibles: prob.invertibles.clone(),
+        };
+    }
+
+    if args.param_dependent_goal_indices.is_empty() && args.ch.invertible_exprs.is_empty() {
+        return OverlayGoalLowerOutcome::Ready {
+            goal_eqs: Vec::new(),
+            invertibles: Vec::new(),
+        };
+    }
+
+    let mut post_overrides: BTreeMap<(String, String), PolyExpr> = prob
+        .allow_slots
+        .iter()
+        .map(|s| {
+            (
+                (s.subject_id.clone(), s.field_name.clone()),
+                s.post_poly.clone(),
+            )
+        })
+        .collect();
+    for ((subj, field), opt_val) in args.assign_map {
+        if allow_slot_keys.contains(&(subj.clone(), field.clone())) {
+            continue;
+        }
+        let ov_poly = match opt_val {
+            Some(v) => {
+                let fty = snap
+                    .subjects
+                    .get(subj)
+                    .and_then(|s| s.fields.get(field))
+                    .map(|fs| match fs {
+                        FieldState::Known { ty, .. } | FieldState::Missing { ty, .. } => ty,
+                    });
+                fty.and_then(|ty| scalar_from_typed_ir_value(v, ty, &prob.domain))
+                    .map(PolyExpr::constant)
+            }
+            None => Some(PolyExpr::unobserved(format!("{subj}.{field}"), None)),
+        };
+        if let Some(p) = ov_poly {
+            post_overrides.insert((subj.clone(), field.clone()), p);
+        }
+    }
+
+    let entity_params: Vec<(String, archsig_lang::check::schema::ResolvedType)> = args
+        .ch
+        .params
+        .iter()
+        .filter(|(_, ty)| entity_or_arrow_qname(ty).is_some())
+        .cloned()
+        .collect();
+    let active_tuples: Vec<BTreeMap<String, String>> = match args.when_tuples {
+        Some(wt) => wt
+            .iter()
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(k, v)| match v {
+                        IrValue::SubjectRef { subject, .. } => Some((k.clone(), subject.clone())),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .collect(),
+        None => match resolve_entity_tuples(
+            &prob.snapshot_id,
+            snap,
+            &entity_params,
+            &prob.explicit_bindings,
+            ctx.ir.limits.max_enum_points,
+        ) {
+            Ok(t) => t,
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                    ),
+                    missing_slots: Vec::new(),
+                });
+            }
+            Err(EntityTupleError::Usage(e)) => {
+                return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: e.message,
+                    missing_slots: Vec::new(),
+                });
+            }
+        },
+    };
+    let arg_vars: BTreeMap<String, PolyExpr> = prob
+        .search_vars
+        .iter()
+        .map(|v| (v.clone(), PolyExpr::param(v.clone())))
+        .collect();
+    let mutable_type_fields: BTreeSet<(String, String)> = args
+        .ch
+        .allows
+        .iter()
+        .filter(|a| !args.ch.fixed_fields.contains(&a.type_field))
+        .map(|a| a.type_field.clone())
+        .collect();
+
+    let mut equalities = Vec::new();
+    let mut inequalities_le_zero = Vec::new();
+    let mut invertibles = Vec::new();
+    let mut missing_acc = BTreeSet::new();
+
+    for (ti, tup) in active_tuples.iter().enumerate() {
+        let goal_env = build_tuple_poly_env(TupleEnvArgs {
+            ir: ctx.ir,
+            snap_id: &prob.snapshot_id,
+            module_name: &args.ch.module,
+            snap,
+            domain: &prob.domain,
+            tup,
+            arg_vars: &arg_vars,
+            post_overrides: &post_overrides,
+            separate_pre_post: true,
+        });
+        for &gi in args.param_dependent_goal_indices {
+            if let Some(gexpr) = args.ch.goal_exprs.get(gi) {
+                let mut acc = FormulaLowerAcc {
+                    ir: ctx.ir,
+                    snap_id: &prob.snapshot_id,
+                    snap,
+                    module_name: &args.ch.module,
+                    domain: &prob.domain,
+                    label_prefix: &format!("goal_{gi}_t{ti}"),
+                    locs: Vec::new(),
+                    entity_params: &entity_params,
+                    search_vars: &prob.search_vars,
+                    mutable_type_fields: &mutable_type_fields,
+                    tup,
+                    post_overrides: &post_overrides,
+                    separate_pre_post: true,
+                    equalities: &mut equalities,
+                    inequalities_le_zero: &mut inequalities_le_zero,
+                    missing_acc: &mut missing_acc,
+                };
+                if let Some(early) =
+                    lower_constraint_formula(gexpr, &goal_env, &mut acc, ctx.control, 0)
+                {
+                    return OverlayGoalLowerOutcome::Early(map_lower_early(early));
+                }
+            }
+        }
+        for (ii, iexpr) in args.ch.invertible_exprs.iter().enumerate() {
+            match expr_to_poly(iexpr, &goal_env, 0) {
+                Ok(poly) => {
+                    collect_poly_missing(&prob.snapshot_id, &poly, &mut missing_acc);
+                    invertibles.push(LoweredConstraint {
+                        label: format!("invertible_{ii}_t{ti}"),
+                        poly,
+                        locations: Vec::new(),
+                    });
+                }
+                Err(e) => {
+                    return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
+                        code: map_poly_lower_code(&e),
+                        detail: format!("invertible clause on target overlay: {}", e.message()),
+                        missing_slots: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
+
+    if !missing_acc.is_empty() {
+        return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!(
+                "parameter-dependent `goal`/`invertible` depends on unobserved slot on target overlay in `{}`",
+                prob.change_qname
+            ),
+            missing_slots: missing_acc.into_iter().collect(),
+        });
+    }
+
+    OverlayGoalLowerOutcome::Ready {
+        goal_eqs: equalities.into_iter().map(|c| c.poly).collect(),
+        invertibles,
+    }
+}
+
+fn map_lower_early(early: SolveLowerOutcome) -> AlgReachability {
+    match early {
+        SolveLowerOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        } => AlgReachability::Undetermined {
+            code,
+            detail,
+            missing_slots: missing_slots.into_iter().collect(),
+        },
+        SolveLowerOutcome::Interrupted { signal, detail } => {
+            AlgReachability::Interrupted { signal, detail }
+        }
+        SolveLowerOutcome::Ready(_) => unreachable!(),
     }
 }

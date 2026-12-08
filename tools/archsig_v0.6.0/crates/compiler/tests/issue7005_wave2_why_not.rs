@@ -9,7 +9,7 @@ mod common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{CompileCtx, SolveRequest, WhyNotAssignment, compile_and_run_solve};
-use archsig_ir::{IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail};
+use archsig_ir::{IrRat, IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail};
 use common::{TempDir, compile_inline};
 use std::path::Path;
 
@@ -69,10 +69,6 @@ law L using Alg {
   change c_ineq(a: Pair, p: Z, q: Z) {
     allow a.x = p + q;
     goal p > 10;
-  }
-  change c_fp(a: Pair, p: Fp(5), q: Fp(5)) {
-    allow a.f = p + q;
-    goal p == q;
   }
 }
 "#;
@@ -242,9 +238,6 @@ law L using Alg {
   change coupled(a: Pair, p: Z) {
     allow a.x = 2 * p;
     allow a.y = p + 1;
-  }
-  change big_fp(a: Pair, p: Fp(7), q: Fp(7), r: Fp(7)) {
-    allow a.f = p + q + r;
   }
   change guarded(a: Pair) when a.x > 100 {
     fix a.y;
@@ -463,4 +456,439 @@ archmap FpMap using FpSch {
             .iter()
             .any(|c| c.name == "when_guard_applicable" && !c.passed)
     );
+}
+
+#[test]
+fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
+    let tmp = TempDir::new("i7005_w2_rev");
+    let ctrl = Control::unlimited();
+
+    // 1. F-6: Q ドメインでの自由パラメータ非等式 (why_not.rs:624 を実際に踏んで nonlinear_point_existence_out_of_scope)、
+    //    Q 連立 goal、および invertible 違反 (why_not_goal_violated + goal_kind == "invertible")。
+    let q_ir = compile_inline(
+        r#"schema QSch version 1 { entity Box "b" { x: Q "x"; y: Q "y"; } }"#,
+        r#"law QLaw using QSch {
+  invariant required ok(b: Box) { b.x == b.x }
+  change q_ineq(b: Box, p: Q, q: Q) {
+    allow b.x = p + q;
+    goal p >= 10;
+  }
+  change q_joint(b: Box, p: Q, q: Q) {
+    allow b.x = p + q;
+    goal p == q;
+  }
+  change q_inv_unique(b: Box, p: Q) {
+    allow b.x = p;
+    invertible p;
+  }
+  change q_inv_free(b: Box, p: Q, q: Q) {
+    allow b.x = p + q;
+    goal p == q;
+    invertible p - q;
+  }
+}"#,
+        r#"archmap QMap using QSch {
+  origin o1 observed via static_analysis @ "src/main.rs:1";
+  snapshot s0 by o1 { subject b1: Box { x = 0; y = 1; } }
+}"#,
+    );
+    let q_ctx = make_ctx(&q_ir, Some(&tmp.path), &ctrl);
+
+    // 1a. Q 自由パラメータ非等式: a.x = 2 (特殊解 p=2, q=0 では p >= 10 不成立) -> nonlinear_point_existence_out_of_scope
+    let (q_ineq, _) = compile_and_run_solve(
+        &q_ctx,
+        &SolveRequest {
+            change: "QLaw.q_ineq".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "b1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Rat(IrRat::new(2.into(), 1.into()))),
+                raw_repr: "b1.x=2".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(q_ineq.verdict, Verdict::Undetermined);
+    assert!(
+        q_ineq
+            .findings
+            .iter()
+            .any(|f| f.code == "nonlinear_point_existence_out_of_scope"),
+        "Q free-parameter inequality must hit nonlinear_point_existence_out_of_scope, got {:?}",
+        q_ineq.findings
+    );
+    assert_valid(&q_ineq);
+
+    // 1b. Q 連立 goal: b1.x = 3 -> p = q = 3/2 で Established + reevaluation_verified=true
+    let (q_ok, _) = compile_and_run_solve(
+        &q_ctx,
+        &SolveRequest {
+            change: "QLaw.q_joint".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "b1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Rat(IrRat::new(3.into(), 1.into()))),
+                raw_repr: "b1.x=3".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        q_ok.verdict,
+        Verdict::Established,
+        "Q b1.x=3 has p=q=3/2: {:?}",
+        q_ok.findings
+    );
+    assert!(q_ok.proof_scope.as_ref().unwrap().reevaluation_verified);
+    assert_valid(&q_ok);
+
+    // 1c. invertible 違反（一意解 b1.x = 0 -> p = 0 は Q で非単元）-> why_not_goal_violated (goal_kind="invertible")
+    let (inv_u, _) = compile_and_run_solve(
+        &q_ctx,
+        &SolveRequest {
+            change: "QLaw.q_inv_unique".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "b1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Rat(IrRat::new(0.into(), 1.into()))),
+                raw_repr: "b1.x=0".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(inv_u.verdict, Verdict::Refuted);
+    let inv_f = inv_u
+        .findings
+        .iter()
+        .find(|f| f.code == "why_not_goal_violated")
+        .expect("expected why_not_goal_violated for invertible violation");
+    assert_eq!(
+        wire_field(&inv_f.detail, "goal_kind"),
+        Some(&WireJson::Str("invertible".to_owned()))
+    );
+    assert_valid(&inv_u);
+
+    // 1d. invertible 違反（自由パラメータ + 連立 goal p == q で p - q = 0 が非単元）
+    let (inv_f_res, _) = compile_and_run_solve(
+        &q_ctx,
+        &SolveRequest {
+            change: "QLaw.q_inv_free".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "b1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Rat(IrRat::new(4.into(), 1.into()))),
+                raw_repr: "b1.x=4".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(inv_f_res.verdict, Verdict::Refuted);
+    let inv_ff = inv_f_res
+        .findings
+        .iter()
+        .find(|f| f.code == "why_not_goal_violated")
+        .expect("expected why_not_goal_violated for joint invertible violation");
+    assert_eq!(
+        wire_field(&inv_ff.detail, "goal_kind"),
+        Some(&WireJson::Str("invertible".to_owned()))
+    );
+    assert_valid(&inv_f_res);
+
+    // 2. F-2: 離散パラメータ + 数値パラメータ併用で到達不能な a1.x=3 を Established と誤判定しない（fail-closed）
+    let mix_ir = compile_inline(
+        r#"schema MixSch version 1 { entity E "e" { x: Z "x"; } }"#,
+        r#"law MixLaw using MixSch {
+  invariant required ok(a: E) { a.x == a.x }
+  change c_mix(a: E, p: Z, flag: Bool) {
+    allow a.x = if flag then 1 else 2;
+  }
+}"#,
+        r#"archmap MixMap using MixSch {
+  origin o1 observed via static_analysis @ "src/main.rs:1";
+  snapshot s0 by o1 { subject a1: E { x = 1; } }
+}"#,
+    );
+    let mix_ctx = make_ctx(&mix_ir, Some(&tmp.path), &ctrl);
+    let (mix_res, _) = compile_and_run_solve(
+        &mix_ctx,
+        &SolveRequest {
+            change: "MixLaw.c_mix".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(3.into())),
+                raw_repr: "a1.x=3".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        mix_res.verdict,
+        Verdict::Undetermined,
+        "mixed discrete+numeric algebraic why-not must fail closed, not Established: {:?}",
+        mix_res.findings
+    );
+    assert!(!mix_res.proof_scope.as_ref().unwrap().reevaluation_verified);
+    assert_valid(&mix_res);
+
+    // 3. F-3: 非 allow スロット上書き時（a1.x=2,a1.y=5）に baseline 低下 goal を流用して偽の why_not_goal_violated を出さない
+    // 4. F-4: スキップされた param-dependent goal で fixed_views_and_goals.passed == false
+    // 5. F-8: 非線形 allow での未指定固定スロット帰属 + 複数連動スロット競合時の無関係スロット除外
+    let z_ir = compile_inline(
+        r#"schema ZSch version 1 {
+  entity Quad "q" { x: Z "x"; y: Z "y"; z: Z "z"; w: Z "w"; }
+}"#,
+        r#"law ZLaw using ZSch {
+  invariant required ok(a: Quad) { a.x == a.x }
+  change c_ov_nonparam(a: Quad, p: Z, q: Z) {
+    allow a.x = p + q;
+    goal p == q;
+    goal a.y' == 5;
+  }
+  change c_ov_param_ref(a: Quad, p: Z, q: Z) {
+    allow a.x = p + q;
+    goal p == a.y';
+  }
+  change c_skip_goal(a: Quad, p: Z) {
+    allow a.x = 2 * p;
+    goal p == 0;
+  }
+  change c_nl_pin(a: Quad, p: Z, q: Z) {
+    allow a.x = p * q;
+    allow a.y = p;
+  }
+  change c_multi_pin(a: Quad, p: Z, q: Z, r: Z) {
+    allow a.x = p + q;
+    allow a.y = p;
+    allow a.z = q;
+    allow a.w = r;
+  }
+}"#,
+        r#"archmap ZMap using ZSch {
+  origin o1 observed via static_analysis @ "src/main.rs:1";
+  snapshot s0 by o1 { subject a1: Quad { x = 0; y = 0; z = 0; w = 99; } }
+}"#,
+    );
+    let z_ctx = make_ctx(&z_ir, Some(&tmp.path), &ctrl);
+
+    // 3a. F-3: a1.x=2,a1.y=5 -> a1.y=5 は allow 外だが goal p==q と goal a.y==5 は成立するので why_not_goal_violated は 0 件
+    let (ov_np, _) = compile_and_run_solve(
+        &z_ctx,
+        &SolveRequest {
+            change: "ZLaw.c_ov_nonparam".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![
+                WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                },
+                WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "y".to_owned(),
+                    value: Some(IrValue::Int(5.into())),
+                    raw_repr: "a1.y=5".to_owned(),
+                },
+            ],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(ov_np.verdict, Verdict::Refuted);
+    assert!(
+        ov_np
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_allow_out_of_scope")
+    );
+    assert!(
+        !ov_np
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_goal_violated"),
+        "overlay-satisfied goals must not emit spurious why_not_goal_violated: {:?}",
+        ov_np.findings
+    );
+    assert_valid(&ov_np);
+
+    // 3b. F-3: goal p == a.y もターゲットオーバーレイ値 a1.y=5 で連立され (p=5, q=-3) で goal 違反なし
+    let (ov_pr, _) = compile_and_run_solve(
+        &z_ctx,
+        &SolveRequest {
+            change: "ZLaw.c_ov_param_ref".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![
+                WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                },
+                WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "y".to_owned(),
+                    value: Some(IrValue::Int(5.into())),
+                    raw_repr: "a1.y=5".to_owned(),
+                },
+            ],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(ov_pr.verdict, Verdict::Refuted);
+    assert!(
+        !ov_pr
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_goal_violated"),
+        "param goal referencing overridden non-allow slot must use overlay value: {:?}",
+        ov_pr.findings
+    );
+    assert_valid(&ov_pr);
+
+    // 4a. F-4: allow 到達不能で param-dependent goal をスキップした場合、fixed_views_and_goals は passed=false
+    let (skip_res, skip_ev) = compile_and_run_solve(
+        &z_ctx,
+        &SolveRequest {
+            change: "ZLaw.c_skip_goal".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(3.into())),
+                raw_repr: "a1.x=3".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(skip_res.verdict, Verdict::Refuted);
+    assert!(
+        skip_ev
+            .applicability_checks
+            .iter()
+            .any(|c| c.name == "fixed_views_and_goals" && !c.passed),
+        "skipped param-dependent goal must record fixed_views_and_goals passed=false: {:?}",
+        skip_ev.applicability_checks
+    );
+    assert_valid(&skip_res);
+
+    // 4b. F-4: 非代数 change の離散スカラーパラメータ参照 goal は黙殺せず Undetermined
+    let fin_p_ir = compile_inline(
+        r#"schema SwSch version 1 { entity Switch "s" { on: Bool "on"; } }"#,
+        r#"law SwLaw using SwSch {
+  invariant required ok(s: Switch) { s.on == s.on }
+  change fin_p(s: Switch, flag: Bool) {
+    allow s.on = true;
+    goal flag == true;
+  }
+}"#,
+        r#"archmap SwMap using SwSch {
+  origin o1 observed via static_analysis @ "src/main.rs:1";
+  snapshot s0 by o1 { subject s1: Switch { on = false; } }
+}"#,
+    );
+    let fin_p_ctx = make_ctx(&fin_p_ir, Some(&tmp.path), &ctrl);
+    let (fp_res, fp_ev) = compile_and_run_solve(
+        &fin_p_ctx,
+        &SolveRequest {
+            change: "SwLaw.fin_p".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "s1".to_owned(),
+                field: "on".to_owned(),
+                value: Some(IrValue::Bool(true)),
+                raw_repr: "s1.on=true".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        fp_res.verdict,
+        Verdict::Undetermined,
+        "non-algebraic change with unbound scalar param goal must be Undetermined: {:?}",
+        fp_res.findings
+    );
+    assert!(
+        fp_ev
+            .applicability_checks
+            .iter()
+            .any(|c| c.name == "fixed_views_and_goals" && !c.passed)
+    );
+    assert_valid(&fp_res);
+
+    // 5a. F-8: 非線形 allow (a.x = p*q; a.y = p; baseline a1.y=0) で a1.x=2 -> pinned_unspecified_slots に a1.y=0
+    let (nl_pin, _) = compile_and_run_solve(
+        &z_ctx,
+        &SolveRequest {
+            change: "ZLaw.c_nl_pin".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(2.into())),
+                raw_repr: "a1.x=2".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(nl_pin.verdict, Verdict::Refuted);
+    let nl_f = nl_pin
+        .findings
+        .iter()
+        .find(|f| f.code == "why_not_allow_out_of_scope")
+        .expect("expected allow_out_of_scope for nonlinear pinned conflict");
+    assert_eq!(
+        wire_field(&nl_f.detail, "pinned_unspecified_slots"),
+        Some(&WireJson::Arr(vec![WireJson::Str("a1.y=0".to_owned())])),
+        "nonlinear conflict must attribute pinned a1.y=0: {:?}",
+        nl_f.detail
+    );
+    assert_valid(&nl_pin);
+
+    // 5b. F-8: 複数連動スロット競合 (a.x=p+q, a.y=p, a.z=q, a.w=r) で無関係な a1.w=99 を混入しない
+    let (mp_pin, _) = compile_and_run_solve(
+        &z_ctx,
+        &SolveRequest {
+            change: "ZLaw.c_multi_pin".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(2.into())),
+                raw_repr: "a1.x=2".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(mp_pin.verdict, Verdict::Refuted);
+    let mp_f = mp_pin
+        .findings
+        .iter()
+        .find(|f| f.code == "why_not_allow_out_of_scope")
+        .expect("expected allow_out_of_scope for multi-pinned conflict");
+    assert_eq!(
+        wire_field(&mp_f.detail, "pinned_unspecified_slots"),
+        Some(&WireJson::Arr(vec![
+            WireJson::Str("a1.y=0".to_owned()),
+            WireJson::Str("a1.z=0".to_owned()),
+        ])),
+        "unrelated pinned slot a1.w=99 must be excluded: {:?}",
+        mp_f.detail
+    );
+    assert_valid(&mp_pin);
 }

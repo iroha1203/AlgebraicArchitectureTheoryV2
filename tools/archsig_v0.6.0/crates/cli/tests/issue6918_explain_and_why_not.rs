@@ -13,6 +13,21 @@ fn wire_field<'a>(w: &'a WireJson, key: &str) -> Option<&'a WireJson> {
     }
 }
 
+fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> TRes<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let dst_path = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &dst_path)?;
+        } else {
+            fs::copy(entry.path(), dst_path)?;
+        }
+    }
+    Ok(())
+}
+
 fn setup_basic_ws(tag: &str) -> TRes<TempWs> {
     let ws = TempWs::new(tag)?;
     let schema = r#"
@@ -162,10 +177,29 @@ fn explain_covers_verify_solve_triage_diff_tla_offline_and_drift() -> TRes {
         Some(&WireJson::Str("matched".to_owned()))
     );
 
-    let ex_offline = cli(
+    // 明示指定 `--workspace nonexistent.workspace` は `"offline"` へ偽装せず `"load_error"` + `ir_sync_error` を返す (P-2 / F-5)。
+    let ex_missing_ws = cli(
         &ws,
         &["explain", &v_h, "--workspace", "nonexistent.workspace"],
     );
+    assert_eq!(ex_missing_ws.exit_code, 0);
+    let env_missing_ws = parse_env(&ex_missing_ws)?;
+    assert_eq!(
+        wire_field(&env_missing_ws.findings[0].detail, "ir_sync"),
+        Some(&WireJson::Str("load_error".to_owned()))
+    );
+    assert!(matches!(
+        wire_field(&env_missing_ws.findings[0].detail, "ir_sync_error"),
+        Some(WireJson::Str(s)) if !s.is_empty()
+    ));
+
+    // 真のオフライン（ワークスペースファイルが存在せず `--workspace` も未指定のディレクトリに `.archsig/` のみある）は `"offline"`。
+    let offline_dir = TempWs::new("explain_true_offline")?;
+    copy_dir_recursive(
+        &ws.root.join(".archsig"),
+        &offline_dir.root.join(".archsig"),
+    )?;
+    let ex_offline = cli(&offline_dir, &["explain", &v_h]);
     assert_eq!(ex_offline.exit_code, 0);
     let env_offline = parse_env(&ex_offline)?;
     assert_eq!(
@@ -406,7 +440,31 @@ law BigLaw using Big {
         ex_h.stdout
     );
 
-    // 2. P-2: 壊れた Law があるワークスペースは `"offline"` に偽装せず `"load_error"` + `ir_sync_error` を返す。
+    // 2. P-2 (F-5): 明示指定された `--workspace <存在しないパス>` は `"offline"` に偽装せず `"load_error"` + `ir_sync_error` を返す。
+    let ex_missing_ws = cli(
+        &ws,
+        &["--workspace", "./nonexistent.workspace", "explain", &v_h],
+    );
+    assert_eq!(
+        ex_missing_ws.exit_code, 0,
+        "stderr={}",
+        ex_missing_ws.stderr
+    );
+    let ex_missing_ws_env = parse_env(&ex_missing_ws)?;
+    assert_eq!(
+        wire_field(&ex_missing_ws_env.findings[0].detail, "ir_sync"),
+        Some(&WireJson::Str("load_error".to_owned())),
+        "explicit missing --workspace must not disguise load failure as offline"
+    );
+    assert!(
+        matches!(
+            wire_field(&ex_missing_ws_env.findings[0].detail, "ir_sync_error"),
+            Some(WireJson::Str(s)) if !s.is_empty()
+        ),
+        "explicit missing --workspace must record ir_sync_error"
+    );
+
+    // 3. P-2: 壊れた Law があるワークスペースは `"offline"` に偽装せず `"load_error"` + `ir_sync_error` を返す。
     ws.write("laws/l.law", "law Broken { ??? syntax error")?;
     let ex_err = cli(&ws, &["explain", &v_h]);
     assert_eq!(ex_err.exit_code, 0, "stderr={}", ex_err.stderr);
@@ -423,7 +481,7 @@ law BigLaw using Big {
         "load_error must record ir_sync_error"
     );
 
-    // 3. P-2: 破損した由来文字列（`origin_mode: "bogus"`）を含む evidence.json は黙って observed へ変換せず exit 65。
+    // 4. P-2: 破損した由来文字列（`origin_mode: "bogus"`）を含む evidence.json は黙って observed へ変換せず exit 65。
     let ev_path = ws.root.join(v_env.evidence_ref.as_deref().unwrap());
     let ev_raw = fs::read_to_string(&ev_path)?;
     let corrupted = ev_raw.replacen(
@@ -441,5 +499,50 @@ law BigLaw using Big {
     );
     let corrupt_env = parse_env(&ex_corrupt)?;
     assert_eq!(corrupt_env.verdict, Verdict::Invalid);
+
+    // 5. P-1 (F-1): 欠測スロット自体が MAX_EVIDENCE_FACTS (256) を超える（130 subject × 2 欠測フィールド = 260 件）場合も二重計上されないこと。
+    let ws2 = TempWs::new("explain_p1_f1_missing_trunc")?;
+    let schema2 = "schema S version 1 {\n  entity Item \"item\" {\n    opt1: Bool \"opt1\";\n    opt2: Bool \"opt2\";\n  }\n}\n";
+    let law2 = "law L using S {\n  invariant required opt_ok(x: Item) { x.opt1 == true and x.opt2 == true }\n}\n";
+    let mut map_src2 = String::from(
+        "archmap M using S {\n  origin o1 observed via static_analysis @ \"src/a.rs:1\";\n  snapshot s0 by o1 {\n",
+    );
+    for i in 0..130 {
+        map_src2.push_str(&format!("    subject e{i:03}: Item {{}}\n"));
+    }
+    map_src2.push_str("  }\n}\n");
+    ws2.setup_ws(schema2, law2, &map_src2)?;
+
+    let v2 = cli(&ws2, &["verify", "--snapshot", "s0", "--no-cache"]);
+    assert_eq!(v2.exit_code, 2, "stderr={}", v2.stderr);
+    let v2_env = parse_env(&v2)?;
+    assert_eq!(
+        v2_env.missing_slots.len(),
+        260,
+        "findings={:?}",
+        v2_env.findings
+    );
+    let v2_h = v2_env.handle.clone().unwrap();
+
+    let ex2 = cli(&ws2, &["explain", &v2_h]);
+    assert_eq!(ex2.exit_code, 0, "stderr={}", ex2.stderr);
+    let ex2_env = parse_env(&ex2)?;
+    let f2 = &ex2_env.findings[0].detail;
+    assert_eq!(
+        wire_field(f2, "total_fact_count"),
+        Some(&WireJson::Nat(260)),
+        "truncated missing slots must not be double-counted: {f2:?}"
+    );
+    assert_eq!(
+        wire_field(f2, "missing_fact_count"),
+        Some(&WireJson::Nat(260)),
+        "missing_fact_count must stay 260, not 264: {f2:?}"
+    );
+    assert_eq!(
+        wire_field(f2, "omitted_count"),
+        Some(&WireJson::Nat(4)),
+        "omitted_count must stay 4, not 8: {f2:?}"
+    );
+    assert_eq!(wire_field(f2, "truncated"), Some(&WireJson::Bool(true)));
     Ok(())
 }

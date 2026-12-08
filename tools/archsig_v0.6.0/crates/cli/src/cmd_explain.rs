@@ -29,6 +29,7 @@ struct FactsView {
     omitted: usize,
     missing_count: usize,
     scope: String,
+    missing_already_accounted: bool,
 }
 
 pub(crate) fn run_explain(
@@ -80,6 +81,7 @@ pub(crate) fn run_explain(
                 omitted: b.omitted,
                 missing_count: b.missing_count,
                 scope: b.scope.to_owned(),
+                missing_already_accounted: true,
             },
             None => FactsView {
                 facts: Vec::new(),
@@ -88,10 +90,13 @@ pub(crate) fn run_explain(
                 omitted: 0,
                 missing_count: 0,
                 scope: "snapshot_wide".to_owned(),
+                missing_already_accounted: false,
             },
         },
     };
-    merge_envelope_missing_slots(&mut facts_view, &stored.envelope.missing_slots);
+    if !facts_view.missing_already_accounted || !facts_view.truncated {
+        merge_envelope_missing_slots(&mut facts_view, &stored.envelope.missing_slots);
+    }
 
     let mut locations = collect_fact_locations(&facts_view.facts)?;
     if locations.is_empty() {
@@ -318,13 +323,12 @@ fn inspect_workspace_sync(
     inputs: &WireJson,
     envelope: &ResponseEnvelope,
 ) -> WorkspaceSyncOutcome {
-    let has_explicit_inputs =
-        !global.schemas.is_empty() || !global.laws.is_empty() || !global.maps.is_empty();
-    let has_ws_file = match &global.workspace {
-        Some(wp) => resolve_cli_path(cwd, wp).is_file(),
-        None => cwd.join("archsig.workspace").is_file(),
-    };
-    if !has_ws_file && !has_explicit_inputs {
+    let has_explicit_inputs = global.workspace.is_some()
+        || !global.schemas.is_empty()
+        || !global.laws.is_empty()
+        || !global.maps.is_empty();
+    let has_default_ws_file = cwd.join("archsig.workspace").is_file();
+    if !has_explicit_inputs && !has_default_ws_file {
         return WorkspaceSyncOutcome {
             status: "offline",
             error: None,
@@ -393,6 +397,7 @@ fn extract_stored_facts(inputs: &WireJson) -> Option<FactsView> {
         .and_then(|v| v.as_u64("observed_facts_omitted").ok())
         .and_then(|n| usize::try_from(n).ok())
         .unwrap_or_else(|| total.saturating_sub(items.len()));
+    let has_missing_meta = map.contains_key("observed_facts_missing_count");
     let missing_count = map
         .get("observed_facts_missing_count")
         .and_then(|v| v.as_u64("observed_facts_missing_count").ok())
@@ -421,6 +426,7 @@ fn extract_stored_facts(inputs: &WireJson) -> Option<FactsView> {
         omitted,
         missing_count,
         scope,
+        missing_already_accounted: has_missing_meta,
     })
 }
 
