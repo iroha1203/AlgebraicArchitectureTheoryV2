@@ -183,25 +183,16 @@ pub(crate) fn finalize_candidates_established(
     };
 
     if dctx.req.diagnose
-        && let Err(EvalError::Interrupted { signal, detail }) =
-            crate::solve::tower_diag::append_tower_lim1_diagnostics(
-                dctx.ctx,
-                dctx.prob,
-                false,
-                &mut backends,
-                &mut findings,
-                &mut certs,
-            )
-    {
-        return finalize_interrupted(
+        && let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
             dctx.ctx,
-            "solve",
-            dctx.canon,
-            signal,
-            detail,
-            backends,
-            dctx.inputs_doc.clone(),
-        );
+            dctx.prob,
+            false,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        )
+    {
+        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
     }
 
     finalize_compute_outcome(

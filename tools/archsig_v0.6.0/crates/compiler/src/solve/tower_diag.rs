@@ -1,8 +1,12 @@
 //! `solve --diagnose` の反復矢印連鎖に対する Mittag–Leffler / $\lim^1$ 大域整合診断（第13章 定理13.5・命題13.7）。
 
-use crate::compose::tower_lim1::{shigure_json_to_wire, tower_report_to_finding};
+use crate::compose::tower_lim1::{
+    is_neg_one_lit, is_one_lit, is_zero_lit, neg_lit_val, shigure_json_to_wire,
+    tower_report_to_finding, zero_lit_for_domain,
+};
 use crate::poly_lower::poly_to_affine_row;
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
+use crate::solve::algebraic_finalize::algebra_err_to_eval_err;
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_eval::EvalError;
 use archsig_ir::{BackendKind, Finding, Severity, WireJson};
@@ -11,10 +15,9 @@ use archsig_shigure::algebra::tower_lim1::{
     PeriodicTowerSpec, TowerStepSpec, analyze_periodic_tower_lim1,
 };
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// `solve --diagnose`（`Refuted` および有限段 `Established` 双方）に反復塔 $\lim^1$ 診断を追記する。
+/// `solve --diagnose` の反復矢印連鎖に対する Mittag–Leffler / $\lim^1$ 大域整合診断（第13章 定理13.5・命題13.7）。
 pub(crate) fn append_tower_lim1_diagnostics(
     ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
@@ -31,7 +34,7 @@ pub(crate) fn append_tower_lim1_diagnostics(
         analyze_periodic_tower_lim1(&spec, &limits)
     }) {
         Ok(Ok(r)) => r,
-        Ok(Err(_)) => return Ok(()),
+        Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
         Err(e) => return Err(e),
     };
     if !backends.contains(&BackendKind::Diagnostics) {
@@ -55,14 +58,18 @@ fn extract_chain_tower_from_solve(
     ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
 ) -> Option<PeriodicTowerSpec> {
+    if !prob.inequalities_le_zero.is_empty() || !prob.invertibles.is_empty() {
+        return None;
+    }
     let snap = ctx.ir.object_model.snapshots.get(&prob.snapshot_id)?;
     let mut succ: BTreeMap<&str, &str> = BTreeMap::new();
     let mut indeg: BTreeMap<&str, usize> = BTreeMap::new();
     for subj in snap.subjects.values() {
-        if subj.is_arrow
-            && let Some((Some(from_id), Some(to_id))) = &subj.arrow_endpoints
-        {
-            if succ.contains_key(from_id.as_str()) {
+        if subj.is_arrow {
+            let Some((Some(from_id), Some(to_id))) = &subj.arrow_endpoints else {
+                return None;
+            };
+            if from_id == to_id || succ.contains_key(from_id.as_str()) {
                 return None;
             }
             succ.insert(from_id.as_str(), to_id.as_str());
@@ -70,49 +77,50 @@ fn extract_chain_tower_from_solve(
             indeg.entry(from_id.as_str()).or_insert(0);
         }
     }
-    if succ.len() < 2 {
+    if succ.len() < 2 || indeg.values().any(|&deg| deg > 1) {
         return None;
     }
-    let start = indeg
+    let roots: Vec<&str> = indeg
         .iter()
-        .find(|&(s, deg)| *deg == 0 && succ.contains_key(*s))
+        .filter(|&(s, deg)| *deg == 0 && succ.contains_key(*s))
         .map(|(s, _)| *s)
-        .or_else(|| succ.keys().next().copied())?;
+        .collect();
+    let [start] = roots.as_slice() else {
+        return None;
+    };
 
-    let mut chain = vec![start.to_owned()];
-    let mut cur = start;
+    let mut chain = vec![(*start).to_owned()];
+    let mut cur = *start;
     let mut visited = BTreeSet::new();
     visited.insert(cur);
     while let Some(&next) = succ.get(cur) {
-        chain.push(next.to_owned());
         if !visited.insert(next) {
-            break;
+            return None;
         }
+        chain.push(next.to_owned());
         cur = next;
     }
-    if chain.len() < 3 {
+    if chain.len() != succ.len() + 1 || chain.len() < 3 {
         return None;
     }
 
-    // 各ステージ主体の探索変数列（型フィールド名順で 1 段あたりの次元 d を一致させる）
+    // 各ステージ主体の探索変数列（直接 `ParamVar` のみ・連鎖内の全探索変数と 1 対 1）
     let mut subj_vars: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    let mut var_owner: BTreeMap<String, String> = BTreeMap::new();
+    let mut assigned_vars = BTreeSet::new();
     for slot in &prob.allow_slots {
-        let mut pvars = BTreeSet::new();
-        collect_vars_in_poly(&slot.post_poly, &mut pvars);
-        if pvars.len() == 1
-            && let Some(vn) = pvars.iter().next()
-        {
-            subj_vars
-                .entry(slot.subject_id.clone())
-                .or_default()
-                .push((slot.field_name.clone(), vn.clone()));
-            var_owner.insert(vn.clone(), slot.subject_id.clone());
+        let PolyExpr::ParamVar(ref vn) = slot.post_poly else {
+            return None;
+        };
+        if !assigned_vars.insert(vn.clone()) {
+            return None;
         }
+        subj_vars
+            .entry(slot.subject_id.clone())
+            .or_default()
+            .push((slot.field_name.clone(), vn.clone()));
     }
     for vars in subj_vars.values_mut() {
         vars.sort_by(|a, b| a.0.cmp(&b.0));
-        vars.dedup();
     }
     let first_fields: Vec<String> = subj_vars
         .get(&chain[0])?
@@ -120,7 +128,7 @@ fn extract_chain_tower_from_solve(
         .map(|(f, _)| f.clone())
         .collect();
     let d = first_fields.len();
-    if d == 0 {
+    if d == 0 || prob.search_vars.len() != d * chain.len() {
         return None;
     }
     for sid in &chain {
@@ -140,6 +148,7 @@ fn extract_chain_tower_from_solve(
         .collect();
 
     let mut step_data = Vec::with_capacity(chain.len() - 1);
+    let mut consumed_eqs = BTreeSet::new();
     let zero_lit = zero_lit_for_domain(&prob.domain)?;
     for w in chain.windows(2) {
         let left_s = &w[0];
@@ -161,12 +170,13 @@ fn extract_chain_tower_from_solve(
             .copied()
             .collect();
         let mut pair_eqs = Vec::new();
-        for c in &prob.equalities {
+        for (eq_idx, c) in prob.equalities.iter().enumerate() {
             let (row, rhs) = poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain).ok()?;
             let touches_left = left_indices.iter().any(|&i| !is_zero_lit(&row[i]));
             let touches_right = right_indices.iter().any(|&i| !is_zero_lit(&row[i]));
             let outside = (0..n_total).any(|i| !allowed.contains(&i) && !is_zero_lit(&row[i]));
             if touches_left && touches_right && !outside {
+                consumed_eqs.insert(eq_idx);
                 pair_eqs.push((row, rhs));
             }
         }
@@ -175,6 +185,9 @@ fn extract_chain_tower_from_solve(
         }
         let step = rows_to_step(&pair_eqs, &left_indices, &right_indices, &prob.domain, &zero_lit)?;
         step_data.push(step);
+    }
+    if consumed_eqs.len() != prob.equalities.len() {
+        return None;
     }
 
     // 周期 T = 1 または T = 2 を検出
@@ -245,73 +258,4 @@ fn rows_to_step(
         return None;
     }
     Some(TowerStepSpec { matrix, forcing })
-}
-
-fn zero_lit_for_domain(domain: &CoeffDomain) -> Option<ScalarLit> {
-    match domain {
-        CoeffDomain::Z => Some(ScalarLit::int(BigInt::from(0))),
-        CoeffDomain::Q => ScalarLit::rat(BigInt::from(0), BigInt::from(1)),
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone()),
-    }
-}
-
-fn is_zero_lit(s: &ScalarLit) -> bool {
-    match s {
-        ScalarLit::Z(n) => n == &BigInt::from(0),
-        ScalarLit::Q { num, .. } => num == &BigInt::from(0),
-        ScalarLit::Fp { value, .. } => value == &num_bigint::BigUint::from(0u32),
-    }
-}
-
-fn is_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(1),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            num == &BigInt::from(1) && den == &BigInt::from(1)
-        }
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
-            modulus == p && value == &num_bigint::BigUint::from(1u32)
-        }
-        _ => false,
-    }
-}
-
-fn is_neg_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(-1),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            num == &BigInt::from(-1) && den == &BigInt::from(1)
-        }
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
-            modulus == p && (BigInt::from(value.clone()) + BigInt::from(1)) == BigInt::from(p.clone())
-        }
-        _ => false,
-    }
-}
-
-fn neg_lit_val(s: &ScalarLit, domain: &CoeffDomain) -> ScalarLit {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => ScalarLit::int(-n),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            ScalarLit::rat(-num, den.clone()).unwrap_or_else(|| s.clone())
-        }
-        (ScalarLit::Fp { value, modulus: _ }, CoeffDomain::Fp(p)) => {
-            ScalarLit::fp(-BigInt::from(value.clone()), p.clone()).unwrap_or_else(|| s.clone())
-        }
-        _ => s.clone(),
-    }
-}
-
-fn collect_vars_in_poly(pe: &PolyExpr, out: &mut BTreeSet<String>) {
-    match pe {
-        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
-            out.insert(v.clone());
-        }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_vars_in_poly(a, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_vars_in_poly(a, out);
-            collect_vars_in_poly(b, out);
-        }
-    }
 }

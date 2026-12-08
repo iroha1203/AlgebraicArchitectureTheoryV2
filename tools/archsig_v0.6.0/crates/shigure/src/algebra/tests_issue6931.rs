@@ -372,7 +372,7 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
     assert!(!rep_2d.mittag_leffler_holds);
     assert!(rep_2d.is_obstructed());
 
-    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が存在し誤検出しな いこと
+    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が唯一存在し非一意証人を捏造しないこと
     let zero_forcing = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
         stage_dim: 1,
@@ -388,10 +388,15 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
     assert!(!rep_zero.is_obstructed());
     assert!(matches!(
         rep_zero.lim1_status,
-        TowerLim1Status::VanishesGlobalExists { verified: true, .. }
+        TowerLim1Status::VanishesGlobalExists {
+            unique_global_extension: true,
+            non_uniqueness_witness: None,
+            verified: true,
+            ..
+        }
     ));
 
-    // 4. 第13章 例 13.8: free_tail_dim = 1 -> lim^1 = 0 だが finite_determination_stage = None
+    // 4. 第13章 例 13.8: free_tail_dim = 1 -> lim^1 = 0 だが finite_determination_stage = None（本体座標は固定・末尾のみ変動）
     let ex_13_8 = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
         stage_dim: 1,
@@ -414,13 +419,39 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
         } => {
             assert_eq!(finite_determination_stage, None);
             assert!(!unique_global_extension);
-            assert!(non_uniqueness_witness.is_some());
+            assert_eq!(
+                non_uniqueness_witness,
+                Some((vec!["0".to_owned(), "0".to_owned()], vec!["1".to_owned(), "0".to_owned()]))
+            );
             assert!(verified);
         }
         other => panic!("expected VanishesGlobalExists for Ex 13.8, got {other:?}"),
     }
 
-    // 5. 第13章 命題 13.9: ユニモジュラ Z 遷移 (M = -1, a = 2 => c_n + c_{n+1} = 2 => c_n = 1)
+    // tail のみ自由（kernel_basis 空、M=0, free_tail_dim=1）では本体座標 0..d を固定し tail だけ変えること
+    let ex_tail_only = PeriodicTowerSpec {
+        domain: CoeffDomain::Z,
+        stage_dim: 1,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![z_lit(0)]],
+            forcing: vec![z_lit(0)],
+        }],
+        free_tail_dim: 1,
+        degreewise_surjective: true,
+    };
+    let rep_tail_only = analyze_periodic_tower_lim1(&ex_tail_only, &limits).unwrap();
+    assert!(matches!(
+        rep_tail_only.lim1_status,
+        TowerLim1Status::VanishesGlobalExists {
+            finite_determination_stage: None,
+            unique_global_extension: false,
+            non_uniqueness_witness: Some((ref a, ref b)),
+            verified: true,
+            ..
+        } if a == &vec!["0".to_owned(), "0".to_owned()] && b == &vec!["0".to_owned(), "1".to_owned()]
+    ));
+
+    // 5. 第13章 命題 13.9: ユニモジュラ Z 遷移 (M = -1, a = 2) ＋ 非周期シフト (M = 1, a = 1)
     let prop_13_9_z = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
         stage_dim: 1,
@@ -442,6 +473,107 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
             ..
         }
     ));
+
+    let q_zero_lit = ScalarLit::rat(BigInt::from(0), BigInt::from(1)).unwrap();
+    let q_one_lit = ScalarLit::rat(BigInt::from(1), BigInt::from(1)).unwrap();
+    let q_nilpotent = PeriodicTowerSpec {
+        domain: CoeffDomain::Q,
+        stage_dim: 1,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![q_zero_lit.clone()]],
+            forcing: vec![q_zero_lit.clone()],
+        }],
+        free_tail_dim: 0,
+        degreewise_surjective: true,
+    };
+    let rep_qnil = analyze_periodic_tower_lim1(&q_nilpotent, &limits).unwrap();
+    assert!(matches!(
+        rep_qnil.lim1_status,
+        TowerLim1Status::VanishesGlobalExists {
+            finite_determination_stage: Some(0),
+            unique_global_extension: true,
+            non_uniqueness_witness: None,
+            verified: true,
+            ..
+        }
+    ));
+
+    let shift_z = PeriodicTowerSpec {
+        domain: CoeffDomain::Z,
+        stage_dim: 1,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![z_lit(1)]],
+            forcing: vec![z_lit(1)],
+        }],
+        free_tail_dim: 0,
+        degreewise_surjective: true,
+    };
+    let rep_shift_z = analyze_periodic_tower_lim1(&shift_z, &limits).unwrap();
+    assert!(matches!(
+        rep_shift_z.lim1_status,
+        TowerLim1Status::VanishesGlobalExists {
+            ref periodic_solution,
+            finite_determination_stage: Some(0),
+            unique_global_extension: true,
+            verified: true,
+            ..
+        } if periodic_solution.is_empty()
+    ));
+
+    let shift_q = PeriodicTowerSpec {
+        domain: CoeffDomain::Q,
+        stage_dim: 1,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![q_one_lit.clone()]],
+            forcing: vec![q_one_lit],
+        }],
+        free_tail_dim: 0,
+        degreewise_surjective: true,
+    };
+    let rep_shift_q = analyze_periodic_tower_lim1(&shift_q, &limits).unwrap();
+    assert!(matches!(
+        rep_shift_q.lim1_status,
+        TowerLim1Status::VanishesGlobalExists {
+            ref periodic_solution,
+            finite_determination_stage: Some(0),
+            unique_global_extension: true,
+            verified: true,
+            ..
+        } if periodic_solution.is_empty()
+    ));
+
+    // Case B 反例: mu=6 (複合素因子) および diag(5,4) では不正確な単一素因子カバーを返さない
+    let composite_mu = PeriodicTowerSpec {
+        domain: CoeffDomain::Z,
+        stage_dim: 1,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![z_lit(6)]],
+            forcing: vec![z_lit(1)],
+        }],
+        free_tail_dim: 0,
+        degreewise_surjective: true,
+    };
+    assert!(!analyze_periodic_tower_lim1(&composite_mu, &limits).unwrap().is_obstructed());
+
+    let mixed_diag = PeriodicTowerSpec {
+        domain: CoeffDomain::Z,
+        stage_dim: 2,
+        period_steps: vec![TowerStepSpec {
+            matrix: vec![vec![z_lit(5), z_lit(0)], vec![z_lit(0), z_lit(4)]],
+            forcing: vec![z_lit(1), z_lit(1)],
+        }],
+        free_tail_dim: 0,
+        degreewise_surjective: true,
+    };
+    assert!(!analyze_periodic_tower_lim1(&mixed_diag, &limits).unwrap().is_obstructed());
+
+    // duplicate var_indices は静かに上書きせず明示エラー
+    let dup_patch = AriadnePatchInput {
+        patch_id: "dup".to_owned(),
+        var_indices: vec![0, 0],
+        equations: vec![(vec![Rat::from_int(1), Rat::from_int(1)], Rat::zero())],
+    };
+    assert!(eliminate_local_patch(&dup_patch, &[0], &[], &Rat::zero(), &limits).is_err());
 
     // 6. 次数別全射前提が false の場合は近似せず Undetermined
     let non_surj = PeriodicTowerSpec {

@@ -4,6 +4,7 @@ pub(crate) mod algebraic;
 pub(crate) mod algebraic_advanced;
 pub(crate) mod algebraic_finalize;
 pub(crate) mod ariadne_cache;
+pub(crate) mod ariadne_finalize;
 pub(crate) mod ariadne_solve;
 pub(crate) mod coalgebra_lower;
 pub(crate) mod coalgebra_solve;

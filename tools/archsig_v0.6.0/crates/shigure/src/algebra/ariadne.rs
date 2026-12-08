@@ -258,12 +258,14 @@ pub fn eliminate_local_patch<C: FieldCoeff>(
     let n_z = z_sorted.len();
     let x_pos: BTreeMap<usize, usize> = x_sorted.iter().enumerate().map(|(i, &v)| (v, i)).collect();
     let z_pos: BTreeMap<usize, usize> = z_sorted.iter().enumerate().map(|(i, &v)| (v, i)).collect();
-    let p_var_map: BTreeMap<usize, usize> = patch
-        .var_indices
-        .iter()
-        .enumerate()
-        .map(|(i, &v)| (v, i))
-        .collect();
+    let mut p_var_map: BTreeMap<usize, usize> = BTreeMap::new();
+    for (i, &v) in patch.var_indices.iter().enumerate() {
+        if p_var_map.insert(v, i).is_some() {
+            return Err(AlgebraError::OutOfScope {
+                detail: format!("duplicate variable index {v} in Ariadne patch `{}`", patch.patch_id),
+            });
+        }
+    }
 
     let m = patch.equations.len();
     let mut d_mat = vec![vec![zero.zero_like(); n_x]; m];

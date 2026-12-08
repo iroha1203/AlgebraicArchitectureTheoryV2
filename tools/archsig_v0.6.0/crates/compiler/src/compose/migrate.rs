@@ -533,6 +533,44 @@ pub fn run_migrate(
         crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
+        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
         crate::compose::tower_lim1::MigrateTowerOutcome::Report { report, finding } => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
@@ -544,6 +582,24 @@ pub fn run_migrate(
             if let Some(f) = finding {
                 verdict = Verdict::Refuted;
                 findings.push(f);
+            } else if let archsig_shigure::algebra::tower_lim1::TowerLim1Status::Undetermined {
+                detail,
+            } = &report.lim1_status
+            {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::BoundedModelCheck,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: detail.clone(),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
             }
         }
     }

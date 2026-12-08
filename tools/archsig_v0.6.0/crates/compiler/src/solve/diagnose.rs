@@ -89,17 +89,41 @@ pub(crate) fn diagnose_refuted(
         {
             return Ok(DiagnoseOutcome::Interrupted { signal, detail });
         }
-        if let Err(EvalError::Interrupted { signal, detail }) =
-            crate::solve::tower_diag::append_tower_lim1_diagnostics(
-                ctx,
-                input.prob,
-                true,
-                &mut out.backends,
-                &mut out.findings,
-                &mut out.certificates,
-            )
-        {
-            return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+        if let Err(err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
+            ctx,
+            input.prob,
+            true,
+            &mut out.backends,
+            &mut out.findings,
+            &mut out.certificates,
+        ) {
+            match err {
+                EvalError::Interrupted { signal, detail } => {
+                    return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+                }
+                EvalError::Undetermined { code, detail, .. } => {
+                    if !out.backends.contains(&BackendKind::Diagnostics) {
+                        out.backends.push(BackendKind::Diagnostics);
+                    }
+                    out.certificates.insert(
+                        "tower_lim1".to_owned(),
+                        WireJson::obj([
+                            ("status", WireJson::Str("undetermined".to_owned())),
+                            ("detail", WireJson::Str(detail.clone())),
+                        ]),
+                    );
+                    out.findings.push(Finding {
+                        id: "f_diag_tower_lim1_undet".to_owned(),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Info,
+                        code: code.as_str().to_owned(),
+                        title: format!("tower lim1 diagnostic undetermined: {detail}"),
+                        detail: WireJson::obj([("detail", WireJson::Str(detail))]),
+                        locations: Vec::new(),
+                    });
+                }
+                other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
+            }
         }
     }
 

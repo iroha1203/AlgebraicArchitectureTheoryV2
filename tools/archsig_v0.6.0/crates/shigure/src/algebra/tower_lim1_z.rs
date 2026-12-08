@@ -2,7 +2,7 @@
 
 use super::tower_lim1::{
     PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, compose_period, convert_step_z,
-    i_minus_m, identity_mat_ring, mat_mul_ring, unimodular_nonperiodic_report,
+    i_minus_m, identity_mat_ring, mat_mul_ring, mat_vec_ring, unimodular_nonperiodic_report,
     verify_finite_stages, verify_periodic_cycle,
 };
 use crate::algebra::linear::{
@@ -53,24 +53,48 @@ pub(super) fn analyze_z_tower(
             .iter()
             .map(|v| v.iter().map(ToString::to_string).collect())
             .collect();
-        let det_stage = (ml_holds && steps_unimodular && spec.free_tail_dim == 0).then_some(0);
-        let unique = det_stage.is_some();
-        let non_uniq = if !unique {
-            if let Some(kv) = kernel_basis.first() {
-                let alt: Vec<String> = particular
-                    .iter()
-                    .zip(kv)
-                    .map(|(p, k)| (p + k).to_string())
-                    .collect();
-                Some((particular.iter().map(ToString::to_string).collect(), alt))
-            } else {
-                Some((
-                    vec!["0".to_owned(); d + spec.free_tail_dim],
-                    vec!["1".to_owned(); d + spec.free_tail_dim],
-                ))
-            }
+        let mut pow_d = identity_mat_ring(d, &zero);
+        for _ in 0..d {
+            pow_d = mat_mul_ring(&pow_d, &m_per, d, &zero, limits)?;
+        }
+        let pow_d_zero = pow_d.iter().all(|r| r.iter().all(|v| v.is_zero()));
+        let z_singleton_contraction = d == 1 && m_per[0][0].abs() > BigInt::one();
+
+        let (det_stage, unique, non_uniq) = if let Some(kv) = kernel_basis.first() {
+            let tail0 = vec!["0".to_owned(); spec.free_tail_dim];
+            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
+            let mut b: Vec<String> = particular
+                .iter()
+                .zip(kv)
+                .map(|(p, k)| (p + k).to_string())
+                .collect();
+            a.extend(tail0.iter().cloned());
+            b.extend(tail0);
+            (None, false, Some((a, b)))
+        } else if spec.free_tail_dim > 0 {
+            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
+            let mut b = a.clone();
+            a.extend(vec!["0".to_owned(); spec.free_tail_dim]);
+            b.extend(vec!["1".to_owned(); spec.free_tail_dim]);
+            (None, false, Some((a, b)))
+        } else if (ml_holds && steps_unimodular) || pow_d_zero || z_singleton_contraction {
+            (Some(0), true, None)
         } else {
-            None
+            return Ok(TowerLim1Report {
+                domain: CoeffDomain::Z,
+                stage_dim: d,
+                period,
+                degreewise_surjective: true,
+                finite_stages_checked: stages_checked,
+                finite_stages_solvable: finite_ok,
+                finite_stage_witnesses_verified: finite_verified,
+                mittag_leffler_holds: ml_holds,
+                lim1_status: TowerLim1Status::Undetermined {
+                    detail: "Z periodic tower has a periodic solution but global uniqueness for d > 1 non-unimodular transition could not be certified"
+                        .to_owned(),
+                },
+                math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
+            });
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
         clauses.push(if unique {
@@ -120,6 +144,7 @@ pub(super) fn analyze_z_tower(
     }
 
     if steps_unimodular && finite_verified {
+        let forward_ok = verify_forward_unimodular_period_z(&mats, &forcings, d, limits)?;
         let det_stage = (ml_holds && spec.free_tail_dim == 0).then_some(0);
         return Ok(unimodular_nonperiodic_report(
             CoeffDomain::Z,
@@ -128,9 +153,9 @@ pub(super) fn analyze_z_tower(
             stages_checked,
             finite_ok,
             finite_verified,
+            forward_ok,
             det_stage,
             spec.free_tail_dim,
-            zero.to_string(),
         ));
     }
 
@@ -285,7 +310,14 @@ fn try_detect_z_lim1_obstruction(
         }
     }
 
-    // Case B: 1D 左固有ベクトル w^T M_per = mu w^T への射影
+    // Case B: 1D 左固有ベクトル w^T M_per = mu w^T への射影（mu = +- p^k かつ全体 SNF / 有理平衡解が両開集合を共有する場合のみ）
+    let full_c_star = if let AffineSolutionQ::Consistent { particular, .. } =
+        solve_affine_q(&i_minus_q, &a_q, d)?
+    {
+        Some(particular)
+    } else {
+        None
+    };
     for coord_idx in 0..d {
         let off_diag_zero = (0..d).all(|j| j == coord_idx || m_per[coord_idx][j].is_zero());
         let mu = &m_per[coord_idx][coord_idx];
@@ -296,6 +328,19 @@ fn try_detect_z_lim1_obstruction(
         let Some(&p_val) = mu_primes.first() else {
             continue;
         };
+        let p_big = BigInt::from(p_val);
+        if !only_prime_factor(mu, &p_big) {
+            continue;
+        }
+        let snf_p_unit = snf.rank == d
+            && snf
+                .diagonals
+                .iter()
+                .take(d)
+                .all(|diag| only_prime_factor(diag, &p_big));
+        if !snf_p_unit {
+            continue;
+        }
         let rhs = Rat::from_int(a_per[coord_idx].clone());
         let denom = Rat::from_int(BigInt::one() - mu);
         let Some(denom_inv) = denom.coeff_inv() else {
@@ -306,6 +351,15 @@ fn try_detect_z_lim1_obstruction(
             && den_u64 > 1
             && den_u64.gcd(&p_val) == 1
         {
+            let full_periodic_cover = full_c_star.as_ref().is_some_and(|c_full| {
+                c_full
+                    .iter()
+                    .all(|cv| all_prime_factors_divide(cv.den(), den_u64))
+            });
+            let minor_cover = minor_invertible_over_base(m_per, coord_idx, d, den_u64, limits)?;
+            if d > 1 && !full_periodic_cover && !minor_cover {
+                continue;
+            }
             let mut proj = vec!["0".to_owned(); d];
             proj[coord_idx] = "1".to_owned();
             return Ok(Some(TowerLim1Status::ObstructionDetected {
@@ -321,6 +375,77 @@ fn try_detect_z_lim1_obstruction(
     }
 
     Ok(None)
+}
+
+fn verify_forward_unimodular_period_z(
+    mats: &[Vec<Vec<BigInt>>],
+    forcings: &[Vec<BigInt>],
+    d: usize,
+    limits: &ShigureLimits,
+) -> Result<bool, AlgebraError> {
+    let zero = BigInt::zero();
+    let mut cur = vec![BigInt::zero(); d];
+    for (m_j, f_j) in mats.iter().zip(forcings) {
+        let rhs: Vec<BigInt> = (0..d).map(|i| &cur[i] - &f_j[i]).collect();
+        let next = match solve_affine_z_with_limits(m_j, &rhs, d, limits)? {
+            AffineSolutionZ::Consistent { particular, .. } => particular,
+            AffineSolutionZ::Inconsistent { .. } => return Ok(false),
+        };
+        let mn = mat_vec_ring(m_j, &next, &zero, limits)?;
+        if (0..d).any(|i| &cur[i] - &mn[i] != f_j[i]) {
+            return Ok(false);
+        }
+        cur = next;
+    }
+    Ok(true)
+}
+
+fn minor_invertible_over_base(
+    m: &[Vec<BigInt>],
+    skip_idx: usize,
+    d: usize,
+    base: u64,
+    limits: &ShigureLimits,
+) -> Result<bool, AlgebraError> {
+    if d <= 1 {
+        return Ok(true);
+    }
+    let mut sub = Vec::with_capacity(d - 1);
+    for (r, row) in m.iter().enumerate() {
+        if r == skip_idx {
+            continue;
+        }
+        let mut srow = Vec::with_capacity(d - 1);
+        for (c, v) in row.iter().enumerate() {
+            if c != skip_idx {
+                srow.push(v.clone());
+            }
+        }
+        sub.push(srow);
+    }
+    let snf = smith_normal_form_z_with_limits(&sub, d - 1, limits)?;
+    Ok(snf.rank == d - 1
+        && snf.diagonals.len() >= d - 1
+        && snf.diagonals[..(d - 1)]
+            .iter()
+            .all(|diag| all_prime_factors_divide(diag, base)))
+}
+
+fn all_prime_factors_divide(v: &BigInt, base: u64) -> bool {
+    let mut cur = v.abs();
+    if cur.is_one() {
+        return true;
+    }
+    if cur.is_zero() || base <= 1 {
+        return false;
+    }
+    for &p in &extract_small_primes_from_snf(&[BigInt::from(base)]) {
+        let pb = BigInt::from(p);
+        while (&cur % &pb).is_zero() {
+            cur /= &pb;
+        }
+    }
+    cur.is_one()
 }
 
 fn only_prime_factor(v: &BigInt, p: &BigInt) -> bool {

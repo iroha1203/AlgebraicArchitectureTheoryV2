@@ -264,7 +264,7 @@ pub(super) fn mat_mul_ring<C: RingCoeff>(
     Ok(out)
 }
 
-fn mat_vec_ring<C: RingCoeff>(
+pub(super) fn mat_vec_ring<C: RingCoeff>(
     a: &[Vec<C>],
     v: &[C],
     zero: &C,
@@ -552,11 +552,13 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
     }
 
     let i_minus = i_minus_m(&m_per, d, zero);
-    let det_stage = if steps_invertible && spec.free_tail_dim == 0 {
-        Some(0)
-    } else {
-        None
-    };
+    let mut pow_d = identity_mat_ring(d, zero);
+    for _ in 0..d {
+        pow_d = mat_mul_ring(&pow_d, &m_per, d, zero, limits)?;
+    }
+    let pow_d_zero = pow_d
+        .iter()
+        .all(|r| r.iter().all(|v| v.coeff_is_zero()));
 
     if let AffineSolutionField::Consistent {
         particular,
@@ -569,23 +571,37 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
             .iter()
             .map(|v| v.iter().map(ToString::to_string).collect())
             .collect();
-        let unique = det_stage.is_some();
-        let non_uniq = if !unique {
-            if let Some(kv) = kernel_basis.first() {
-                let alt: Vec<String> = particular
-                    .iter()
-                    .zip(kv)
-                    .map(|(p, k)| p.add_ref(k).to_string())
-                    .collect();
-                Some((particular.iter().map(ToString::to_string).collect(), alt))
-            } else {
-                Some((
-                    vec!["0".to_owned(); d + spec.free_tail_dim],
-                    vec!["1".to_owned(); d + spec.free_tail_dim],
-                ))
-            }
+        let (det_stage, unique, non_uniq) = if let Some(kv) = kernel_basis.first() {
+            let tail0 = vec!["0".to_owned(); spec.free_tail_dim];
+            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
+            let mut b: Vec<String> = particular.iter().zip(kv).map(|(p, k)| p.add_ref(k).to_string()).collect();
+            a.extend(tail0.iter().cloned());
+            b.extend(tail0);
+            (None, false, Some((a, b)))
+        } else if spec.free_tail_dim > 0 {
+            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
+            let mut b = a.clone();
+            a.extend(vec!["0".to_owned(); spec.free_tail_dim]);
+            b.extend(vec!["1".to_owned(); spec.free_tail_dim]);
+            (None, false, Some((a, b)))
+        } else if steps_invertible || pow_d_zero {
+            (Some(0), true, None)
         } else {
-            None
+            // 有限次元体上で pow_d != 0 => 像 W = im(M_per^d) 上で同型、非自明斉次拡張が構成可能
+            let nonzero_col = (0..d)
+                .find(|&c| (0..d).any(|r| !pow_d[r][c].coeff_is_zero()))
+                .ok_or_else(|| AlgebraError::OutOfScope {
+                    detail: "pow_d non-zero check inconsistent".to_owned(),
+                })?;
+            let w_vec: Vec<C> = (0..d).map(|r| pow_d[r][nonzero_col].clone()).collect();
+            let step_shift = mat_vec_ring(&m_per, &w_vec, zero, limits)?;
+            let a: Vec<String> = particular.iter().map(ToString::to_string).collect();
+            let b: Vec<String> = particular
+                .iter()
+                .zip(&step_shift)
+                .map(|(p, s)| p.add_ref(s).to_string())
+                .collect();
+            (None, false, Some((a, b)))
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
         clauses.push(if unique {
@@ -613,8 +629,10 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
         });
     }
 
-    // 体上の非周期だが各段可逆な系 (例: c_n - c_{n+1} = 1) は c_0 = 0 から一意構成可能
+    // 体上の非周期だが各段可逆な系 (例: c_n - c_{n+1} = 1) は c_0 = 0 から前進反転で構成・検証
     if steps_invertible {
+        let forward_ok = verify_forward_field_period(mats, forcings, d, zero, limits)?;
+        let det_stage = (spec.free_tail_dim == 0).then_some(0);
         return Ok(unimodular_nonperiodic_report(
             domain,
             d,
@@ -622,9 +640,9 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
             stages_checked,
             finite_ok,
             finite_verified,
+            forward_ok,
             det_stage,
             spec.free_tail_dim,
-            zero.to_string(),
         ));
     }
 
@@ -645,6 +663,29 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
     })
 }
 
+fn verify_forward_field_period<C: FieldCoeff>(
+    mats: &[Vec<Vec<C>>],
+    forcings: &[Vec<C>],
+    d: usize,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<bool, AlgebraError> {
+    let mut cur = vec![zero.zero_like(); d];
+    for (m_j, f_j) in mats.iter().zip(forcings) {
+        let rhs: Vec<C> = (0..d).map(|i| cur[i].sub_ref(&f_j[i])).collect();
+        let next = match solve_affine_field(m_j, &rhs, d, zero)? {
+            AffineSolutionField::Consistent { particular, .. } => particular,
+            AffineSolutionField::Inconsistent { .. } => return Ok(false),
+        };
+        let mn = mat_vec_ring(m_j, &next, zero, limits)?;
+        if (0..d).any(|i| cur[i].sub_ref(&mn[i]) != f_j[i]) {
+            return Ok(false);
+        }
+        cur = next;
+    }
+    Ok(true)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn unimodular_nonperiodic_report(
     domain: CoeffDomain,
@@ -653,10 +694,15 @@ pub(super) fn unimodular_nonperiodic_report(
     finite_stages_checked: usize,
     finite_stages_solvable: bool,
     finite_stage_witnesses_verified: bool,
+    forward_verified: bool,
     det_stage: Option<usize>,
     free_tail_dim: usize,
-    zero_str: String,
 ) -> TowerLim1Report {
+    let non_uniqueness_witness = det_stage.is_none().then(|| {
+        let mut b = vec!["0".to_owned(); stage_dim];
+        b.extend(vec!["1".to_owned(); free_tail_dim]);
+        (vec!["0".to_owned(); stage_dim + free_tail_dim], b)
+    });
     TowerLim1Report {
         domain,
         stage_dim,
@@ -667,16 +713,11 @@ pub(super) fn unimodular_nonperiodic_report(
         finite_stage_witnesses_verified,
         mittag_leffler_holds: true,
         lim1_status: TowerLim1Status::VanishesGlobalExists {
-            periodic_solution: vec![vec![zero_str; stage_dim]],
+            periodic_solution: Vec::new(),
             finite_determination_stage: det_stage,
             unique_global_extension: det_stage.is_some(),
-            non_uniqueness_witness: det_stage.is_none().then(|| {
-                (
-                    vec!["0".to_owned(); stage_dim + free_tail_dim],
-                    vec!["1".to_owned(); stage_dim + free_tail_dim],
-                )
-            }),
-            verified: finite_stage_witnesses_verified,
+            non_uniqueness_witness,
+            verified: forward_verified && finite_stage_witnesses_verified,
         },
         math_clauses: vec![
             MathClause::AatCh13Thm13Dot5,

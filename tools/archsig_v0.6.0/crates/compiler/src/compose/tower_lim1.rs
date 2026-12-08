@@ -8,9 +8,10 @@ use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_common::canonical::Json;
 use archsig_eval::EvalError;
 use archsig_ir::{
-    Finding, FindingKind, IrCorrClause, IrCorrespondence, IrResult, Severity, WireJson,
+    CoeffDomainStats, Finding, FindingKind, IrCorrClause, IrCorrespondence, IrResult, Severity,
+    WireJson,
 };
-use archsig_shigure::algebra::poly::VarOrder;
+use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
 use archsig_shigure::algebra::tower_lim1::{
     PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec,
     analyze_periodic_tower_lim1,
@@ -24,6 +25,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum MigrateTowerOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
+    ResourceLimitExceeded(String),
+    Undetermined(String),
     Report {
         report: Box<TowerLim1Report>,
         finding: Option<Finding>,
@@ -56,11 +59,22 @@ pub(crate) fn check_migrate_correspondence_tower(
                 finding,
             })
         }
-        Ok(Err(_)) => Ok(MigrateTowerOutcome::None),
+        Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+            Ok(MigrateTowerOutcome::Interrupted(signal, detail))
+        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name, detail, ..
+        })) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(format!(
+            "[{limit_name}] {detail}"
+        ))),
+        Ok(Err(other)) => Ok(MigrateTowerOutcome::Undetermined(other.to_string())),
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(MigrateTowerOutcome::Interrupted(signal, detail))
         }
-        Err(_) => Ok(MigrateTowerOutcome::None),
+        Err(EvalError::Undetermined { detail, .. }) => {
+            Ok(MigrateTowerOutcome::Undetermined(detail))
+        }
+        Err(other) => Ok(MigrateTowerOutcome::Undetermined(other.to_string())),
     }
 }
 
@@ -149,28 +163,18 @@ pub(crate) fn shigure_json_to_wire(j: &Json) -> WireJson {
     }
 }
 
-fn extract_periodic_tower_from_corrs(
+fn collect_entity_scalar_fields(
     ctx: &CompileCtx<'_>,
-    corrs: &[&IrCorrespondence],
-) -> Option<PeriodicTowerSpec> {
-    let first = corrs.first()?;
-    let last = corrs.last()?;
-    let (_, first_lty) = first.left_params.first()?;
-    let (_, last_rty) = last.right_params.first()?;
-    if first_lty != last_rty {
-        return None;
-    }
-
-    let ent_qname = match first_lty {
+    ty: &archsig_lang::check::schema::ResolvedType,
+    stats: &mut CoeffDomainStats,
+) -> Option<Vec<(String, archsig_lang::check::schema::ResolvedType)>> {
+    let ent_qname = match ty {
         archsig_lang::check::schema::ResolvedType::Entity(q)
         | archsig_lang::check::schema::ResolvedType::Ref(q) => q.clone(),
         _ => return None,
     };
     let ent = ctx.ir.object_model.entities.get(&ent_qname)?;
-
-    // Z / Q / Fp を型統計から判定
     let mut scalar_fields = Vec::new();
-    let mut stats = archsig_ir::CoeffDomainStats::default();
     for f in &ent.fields {
         match &f.ty {
             archsig_lang::check::schema::ResolvedType::Z => {
@@ -188,18 +192,54 @@ fn extract_periodic_tower_from_corrs(
             _ => {}
         }
     }
-    if scalar_fields.is_empty() {
+    (!scalar_fields.is_empty()).then_some(scalar_fields)
+}
+
+fn extract_periodic_tower_from_corrs(
+    ctx: &CompileCtx<'_>,
+    corrs: &[&IrCorrespondence],
+) -> Option<PeriodicTowerSpec> {
+    let first = corrs.first()?;
+    let last = corrs.last()?;
+    if first.left_params.len() != 1 || last.right_params.len() != 1 {
         return None;
     }
-    let domain = coeff_domain_from_stats(&stats, "correspondence_tower").ok()?;
-    let d = scalar_fields.len();
+    let first_lty = &first.left_params[0].1;
+    let last_rty = &last.right_params[0].1;
+    if first_lty != last_rty {
+        return None;
+    }
 
-    let mut steps = Vec::with_capacity(corrs.len());
-    for c in corrs {
-        if c.left_params.first()?.1 != *first_lty || c.right_params.first()?.1 != *last_rty {
+    let mut stats = CoeffDomainStats::default();
+    let mut per_step_fields = Vec::with_capacity(corrs.len());
+    let mut expected_dim: Option<usize> = None;
+    for (idx, c) in corrs.iter().enumerate() {
+        if c.left_params.len() != 1 || c.right_params.len() != 1 {
             return None;
         }
-        let step = extract_step_from_corr(ctx, c, &scalar_fields, &domain)?;
+        if idx > 0 && corrs[idx - 1].right_params[0].1 != c.left_params[0].1 {
+            return None;
+        }
+        let lf = collect_entity_scalar_fields(ctx, &c.left_params[0].1, &mut stats)?;
+        let rf = collect_entity_scalar_fields(ctx, &c.right_params[0].1, &mut stats)?;
+        if lf.len() != rf.len() {
+            return None;
+        }
+        if let Some(d0) = expected_dim {
+            if lf.len() != d0 {
+                return None;
+            }
+        } else {
+            expected_dim = Some(lf.len());
+        }
+        per_step_fields.push((lf, rf));
+    }
+    let d = expected_dim?;
+    let domain = coeff_domain_from_stats(&stats, "correspondence_tower").ok()?;
+
+    let mut steps = Vec::with_capacity(corrs.len());
+    for (c, (lf, rf)) in corrs.iter().zip(&per_step_fields) {
+        let step = extract_step_from_corr(ctx, c, lf, rf, &domain)?;
         steps.push(step);
     }
 
@@ -215,21 +255,22 @@ fn extract_periodic_tower_from_corrs(
 fn extract_step_from_corr(
     ctx: &CompileCtx<'_>,
     corr: &IrCorrespondence,
-    scalar_fields: &[(String, archsig_lang::check::schema::ResolvedType)],
+    left_fields: &[(String, archsig_lang::check::schema::ResolvedType)],
+    right_fields: &[(String, archsig_lang::check::schema::ResolvedType)],
     domain: &CoeffDomain,
 ) -> Option<TowerStepSpec> {
-    let d = scalar_fields.len();
+    let d = left_fields.len();
     let l_param = corr.left_params.first()?.0.as_str();
     let r_param = corr.right_params.first()?.0.as_str();
 
     let mut var_names = Vec::with_capacity(2 * d);
     let mut field_vars = BTreeMap::new();
-    for (fname, _) in scalar_fields {
+    for (fname, _) in left_fields {
         let ln = format!("__t_l_{fname}");
         field_vars.insert((l_param.to_owned(), fname.clone()), PolyExpr::param(&ln));
         var_names.push(ln);
     }
-    for (fname, _) in scalar_fields {
+    for (fname, _) in right_fields {
         let rn = format!("__t_r_{fname}");
         field_vars.insert((r_param.to_owned(), fname.clone()), PolyExpr::param(&rn));
         var_names.push(rn);
@@ -260,16 +301,12 @@ fn extract_step_from_corr(
                 field,
                 expr,
                 ..
-            } => {
-                if target != l_param {
-                    // 順方向 lift のみでは逆制限 c_n - M c_{n+1} = a を形成しない
-                    continue;
-                }
+            } if target == l_param => {
                 let lhs = PolyExpr::param(format!("__t_l_{field}"));
                 let rhs = expr_to_poly(expr, &env, 0).ok()?;
                 relation_eqs.push(PolyExpr::diff(lhs, rhs));
             }
-            _ => {}
+            _ => return None,
         }
     }
     if relation_eqs.len() != d {
@@ -278,16 +315,7 @@ fn extract_step_from_corr(
 
     let var_order = VarOrder::new(var_names).ok()?;
     let bindings = ExprBindings::params_only(&var_order);
-    let zero_lit = match domain {
-        CoeffDomain::Z => ScalarLit::int(BigInt::from(0)),
-        CoeffDomain::Q => ScalarLit::rat(BigInt::from(0), BigInt::from(1))?,
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())?,
-    };
-    let one_lit = match domain {
-        CoeffDomain::Z => ScalarLit::int(BigInt::from(1)),
-        CoeffDomain::Q => ScalarLit::rat(BigInt::from(1), BigInt::from(1))?,
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(1), p.clone())?,
-    };
+    let zero_lit = zero_lit_for_domain(domain)?;
     let mut matrix = vec![vec![zero_lit.clone(); d]; d];
     let mut forcing = vec![zero_lit.clone(); d];
     let mut assigned_rows = vec![false; d];
@@ -298,9 +326,9 @@ fn extract_step_from_corr(
         let [coord] = left_nz.as_slice() else {
             return None;
         };
-        let sign = if row[*coord] == one_lit {
+        let sign = if is_one_lit(&row[*coord], domain) {
             1i8
-        } else if neg_lit_check(&row[*coord], domain) {
+        } else if is_neg_one_lit(&row[*coord], domain) {
             -1i8
         } else {
             return None;
@@ -329,7 +357,15 @@ fn extract_step_from_corr(
     Some(TowerStepSpec { matrix, forcing })
 }
 
-fn is_zero_lit(s: &ScalarLit) -> bool {
+pub(crate) fn zero_lit_for_domain(domain: &CoeffDomain) -> Option<ScalarLit> {
+    match domain {
+        CoeffDomain::Z => Some(ScalarLit::int(BigInt::from(0))),
+        CoeffDomain::Q => ScalarLit::rat(BigInt::from(0), BigInt::from(1)),
+        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone()),
+    }
+}
+
+pub(crate) fn is_zero_lit(s: &ScalarLit) -> bool {
     match s {
         ScalarLit::Z(n) => n == &BigInt::from(0),
         ScalarLit::Q { num, .. } => num == &BigInt::from(0),
@@ -337,7 +373,20 @@ fn is_zero_lit(s: &ScalarLit) -> bool {
     }
 }
 
-fn neg_lit_check(s: &ScalarLit, domain: &CoeffDomain) -> bool {
+pub(crate) fn is_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
+    match (s, domain) {
+        (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(1),
+        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
+            num == &BigInt::from(1) && den == &BigInt::from(1)
+        }
+        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
+            modulus == p && value == &num_bigint::BigUint::from(1u32)
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn is_neg_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
     match (s, domain) {
         (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(-1),
         (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
@@ -350,7 +399,7 @@ fn neg_lit_check(s: &ScalarLit, domain: &CoeffDomain) -> bool {
     }
 }
 
-fn neg_lit_val(s: &ScalarLit, domain: &CoeffDomain) -> ScalarLit {
+pub(crate) fn neg_lit_val(s: &ScalarLit, domain: &CoeffDomain) -> ScalarLit {
     match (s, domain) {
         (ScalarLit::Z(n), CoeffDomain::Z) => ScalarLit::int(-n),
         (ScalarLit::Q { num, den }, CoeffDomain::Q) => {

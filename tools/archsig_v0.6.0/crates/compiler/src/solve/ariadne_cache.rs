@@ -301,6 +301,7 @@ fn decode_summary<C: AriadneCoeff>(
     if rec_const.len() != x_sorted.len()
         || rec_from_z.len() != x_sorted.len()
         || rec_from_z.iter().any(|r| r.len() != z_sorted.len())
+        || internal_kernel_basis.iter().any(|v| v.len() != x_sorted.len())
     {
         return None;
     }

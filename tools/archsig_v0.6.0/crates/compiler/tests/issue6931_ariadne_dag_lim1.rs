@@ -383,3 +383,153 @@ archmap TowerM using TowerS {
             .contains(&BackendKind::Diagnostics)
     );
 }
+
+#[test]
+fn issue6931_compiler_review_regressions_strict_preconditions() {
+    let tmp = TempDir::new("issue6931_rev") ;
+    let ctrl = Control::new(|_| None);
+
+    // 1. solve --diagnose で閉サイクルや追加境界制約がある場合は塔診断を誤適用しない
+    let schema = r#"
+schema StrictTowerS version 1 {
+  entity Stage2D "2次元段階" { u: Z "u"; v: Z "v"; }
+  entity ChainNode "連鎖" { idx: Z "idx"; val: Z "val"; }
+  arrow Link owned by owner: ChainNode "遷移" {
+    from: ChainNode; to: ChainNode; from_idx: Z "fi"; to_idx: Z "ti"; delta: Z "d";
+  }
+}
+"#;
+    let law = r#"
+law StrictTowerL using StrictTowerS {
+  correspondence domain_restricted(prev: ChainNode -> next: ChainNode) {
+    domain prev.val >= 0;
+    map prev.val -> 2 * next.val + 1;
+  }
+  correspondence sym_non_ml(prev: Stage2D -> next: Stage2D) {
+    map prev.u -> 2 * next.u + next.v + 1;
+    map prev.v -> next.u + 2 * next.v;
+  }
+  migration rollout(s: Stage2D) {
+    max_steps 4;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step hop from p0 to p1 changes [s.u] cost 1 width 1;
+  }
+  migration rollout_c(s: ChainNode) {
+    max_steps 4;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step hop from p0 to p1 changes [s.val] cost 1 width 1;
+  }
+  invariant required chain_step(l: Link, f: ChainNode, t: ChainNode)
+    when (l.from_idx == f.idx and l.to_idx == t.idx) {
+    f.val - 2 * t.val == l.delta
+  }
+  invariant required start_zero(c: ChainNode) when (c.idx == 0) {
+    c.val == 0
+  }
+  change adj(s0: ChainNode, s1: ChainNode, s2: ChainNode, d0: Z, d1: Z, d2: Z) {
+    allow s0.val = d0 cost 1;
+    allow s1.val = d1 cost 1;
+    allow s2.val = d2 cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap StrictTowerM using StrictTowerS {
+  origin o observed via static_analysis @ "t.rs:1";
+  snapshot v_bnd by o {
+    subject s0: ChainNode { idx = 0; val = 0; }
+    subject s1: ChainNode { idx = 1; val = 0; }
+    subject s2: ChainNode { idx = 2; val = 0; }
+    subject e0: Link owned by s0 { from = @v_bnd/s0; to = @v_bnd/s1; from_idx = 0; to_idx = 1; delta = 1; }
+    subject e1: Link owned by s1 { from = @v_bnd/s1; to = @v_bnd/s2; from_idx = 1; to_idx = 2; delta = 0; }
+  }
+  snapshot v_cyc by o {
+    subject s0: ChainNode { idx = 0; val = 0; }
+    subject s1: ChainNode { idx = 1; val = 0; }
+    subject s2: ChainNode { idx = 2; val = 0; }
+    subject e0: Link owned by s0 { from = @v_cyc/s0; to = @v_cyc/s1; from_idx = 0; to_idx = 1; delta = 1; }
+    subject e1: Link owned by s1 { from = @v_cyc/s1; to = @v_cyc/s2; from_idx = 1; to_idx = 2; delta = 0; }
+    subject e2: Link owned by s2 { from = @v_cyc/s2; to = @v_cyc/s0; from_idx = 2; to_idx = 0; delta = 1; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: Some(&tmp.path),
+        control: &ctrl,
+        no_cache: true,
+        no_fsync: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    let mut b_bnd = std::collections::BTreeMap::new();
+    let mut b_cyc = std::collections::BTreeMap::new();
+    for i in 0..3 {
+        b_bnd.insert(format!("s{i}"), ("v_bnd".to_owned(), format!("s{i}")));
+        b_cyc.insert(format!("s{i}"), ("v_cyc".to_owned(), format!("s{i}")));
+    }
+
+    let (bnd_env, bnd_ev) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            change: "StrictTowerL.adj".to_owned(),
+            snapshot: Some("v_bnd".to_owned()),
+            targets: vec![
+                "StrictTowerL.chain_step".to_owned(),
+                "StrictTowerL.start_zero".to_owned(),
+            ],
+            bindings: b_bnd,
+            diagnose: true,
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert!(!bnd_ev.certificates.contains_key("tower_lim1"));
+    assert!(!bnd_env.findings.iter().any(|f| f.code == "tower_lim1_obstruction"));
+
+    let (cyc_env, cyc_ev) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            change: "StrictTowerL.adj".to_owned(),
+            snapshot: Some("v_cyc".to_owned()),
+            targets: vec!["StrictTowerL.chain_step".to_owned()],
+            bindings: b_cyc,
+            diagnose: true,
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert!(!cyc_ev.certificates.contains_key("tower_lim1"));
+    assert!(!cyc_env.findings.iter().any(|f| f.code == "tower_lim1_obstruction"));
+
+    // 2. domain 制限つき correspondence は tower_lim1 で Refuted 誤適用しない
+    let (_, dom_ev) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("StrictTowerL.rollout_c".to_owned()),
+            correspondences: vec!["StrictTowerL.domain_restricted".to_owned()],
+            max_steps: Some(4),
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap();
+    assert!(!dom_ev.certificates.contains_key("tower_lim1"));
+
+    // 3. 2D 対称非 ML 系 (lim1_status = Undetermined) は Established にせず Undetermined で停止
+    let (und_env, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("StrictTowerL.rollout".to_owned()),
+            correspondences: vec!["StrictTowerL.sym_non_ml".to_owned()],
+            max_steps: Some(4),
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(und_env.verdict, Verdict::Undetermined);
+}
