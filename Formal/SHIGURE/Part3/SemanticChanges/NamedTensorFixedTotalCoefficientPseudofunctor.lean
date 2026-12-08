@@ -21,8 +21,11 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k}
 
-/-- Actual whole fixed total categories and their scalar comparisons form
-a pseudofunctor on all coefficient extensions of the original datum. -/
+/-- Setup 7.1 for the ordinary tensor total category with fixed data. The theory
+functor, shared declaration names, and support witnesses for the chosen
+representative arrows are fixed inputs. The rooted extension of the original
+datum determines the target fibers, with the native unit and compositor and
+their coherence supplied by the preceding total-category comparisons. -/
 def rootedTotalCoefficientPseudofunctor (data : TensorStructure R K) :
     Pseudofunctor (LocallyDiscrete (Under R)) Cat :=
   catPseudofunctorOfPointwiseComparisons
