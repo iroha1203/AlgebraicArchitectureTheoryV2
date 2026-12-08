@@ -7,7 +7,8 @@ use crate::verify::safe_scheme_control_specialize::{
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::format_ir_value;
 use archsig_ir::{
-    BinaryOp, IrInvariant, IrOperation, IrValue, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr,
+    BinaryOp, IrInvariant, IrOperation, IrValue, TypedExpr, TypedExprKind, TypedQuantDomain,
+    UnaryOp, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -455,7 +456,13 @@ fn expr_has_if_or_match_inlined(expr: &TypedExpr) -> bool {
                 || expr_has_if_or_match_inlined(iter)
                 || filter.as_deref().is_some_and(expr_has_if_or_match_inlined)
         }
-        TypedExprKind::Quant { body, .. } => expr_has_if_or_match_inlined(body),
+        TypedExprKind::Quant { domain, body, .. } => {
+            let dom_has = match domain {
+                TypedQuantDomain::Collection(c) => expr_has_if_or_match_inlined(c),
+                TypedQuantDomain::Type(_) => false,
+            };
+            dom_has || expr_has_if_or_match_inlined(body)
+        }
         TypedExprKind::Unit
         | TypedExprKind::Bool(_)
         | TypedExprKind::String(_)
@@ -695,30 +702,31 @@ fn all_branch_conditions_inlined(
         }
         TypedExprKind::ListComp {
             elem,
+            var,
+            var_ty: _,
             iter,
             filter,
-            ..
         }
         | TypedExprKind::SetComp {
             elem,
+            var,
+            var_ty: _,
             iter,
             filter,
-            ..
         } => {
-            all_branch_conditions_inlined(elem, entity_param, control_fields, finite_locals, ir)
-                && all_branch_conditions_inlined(
-                    iter,
-                    entity_param,
-                    control_fields,
-                    finite_locals,
-                    ir,
-                )
+            if !all_branch_conditions_inlined(iter, entity_param, control_fields, finite_locals, ir)
+            {
+                return false;
+            }
+            let mut inner_locals = finite_locals.clone();
+            inner_locals.remove(var);
+            all_branch_conditions_inlined(elem, entity_param, control_fields, &inner_locals, ir)
                 && filter.as_deref().is_none_or(|f| {
                     all_branch_conditions_inlined(
                         f,
                         entity_param,
                         control_fields,
-                        finite_locals,
+                        &inner_locals,
                         ir,
                     )
                 })
@@ -753,8 +761,21 @@ fn all_branch_conditions_inlined(
             }
             all_branch_conditions_inlined(body, entity_param, control_fields, &inner_locals, ir)
         }
-        TypedExprKind::Quant { body, .. } => {
-            all_branch_conditions_inlined(body, entity_param, control_fields, finite_locals, ir)
+        TypedExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let dom_ok = match domain {
+                TypedQuantDomain::Collection(c) => {
+                    all_branch_conditions_inlined(c, entity_param, control_fields, finite_locals, ir)
+                }
+                TypedQuantDomain::Type(_) => true,
+            };
+            if !dom_ok {
+                return false;
+            }
+            let mut inner_locals = finite_locals.clone();
+            inner_locals.remove(var);
+            all_branch_conditions_inlined(body, entity_param, control_fields, &inner_locals, ir)
         }
         TypedExprKind::Unit
         | TypedExprKind::Bool(_)
@@ -860,7 +881,10 @@ fn collect_used_fields_inlined(
                 collect_used_fields_inlined(f, entity_param, control_fields, out);
             }
         }
-        TypedExprKind::Quant { body, .. } => {
+        TypedExprKind::Quant { domain, body, .. } => {
+            if let TypedQuantDomain::Collection(c) = domain {
+                collect_used_fields_inlined(c, entity_param, control_fields, out);
+            }
             collect_used_fields_inlined(body, entity_param, control_fields, out);
         }
         _ => {}

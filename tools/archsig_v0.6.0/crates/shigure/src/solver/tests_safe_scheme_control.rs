@@ -506,4 +506,66 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
         Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
             if limit_name == "max_enum_points"
     ));
+
+    // 6. Backtracking over Fp(2): f(u, v) = (1 - u)*(v^2 + v) + u vanishes at u=0 for all v in Fp(2),
+    // so backtracking must advance to u=1, v=0 and refute cleanly with a concrete witness.
+    let fp2_backtrack = validate_safe_scheme_task(SafeSchemeTaskSpec {
+        name: "Fp2Backtrack".into(),
+        coeff_domain: CoeffDomain::Fp(BigUint::from(2u32)),
+        provenance: sample_prov(),
+        vars: vec!["x".into()],
+        laws: vec![],
+        operations: vec![],
+        control_locations: vec![SafeSchemeControlLocationSpec {
+            id: "L".into(),
+            laws: vec![SafeSchemeLawSpec {
+                name: "zero".into(),
+                poly: pv("x"),
+            }],
+        }],
+        control_transitions: vec![SafeSchemeControlTransitionSpec {
+            name: "step2".into(),
+            from_location: "L".into(),
+            to_location: "L".into(),
+            arg_vars: vec!["u".into(), "v".into()],
+            updates: BTreeMap::from([(
+                "x".into(),
+                PolyExpr::Add(
+                    Box::new(pv("x")),
+                    Box::new(PolyExpr::Add(
+                        Box::new(PolyExpr::Mul(
+                            Box::new(PolyExpr::Sub(
+                                Box::new(PolyExpr::Const(lit_for(&CoeffDomain::Fp(BigUint::from(2u32)), 1))),
+                                Box::new(pa("u")),
+                            )),
+                            Box::new(PolyExpr::Add(
+                                Box::new(PolyExpr::Pow(Box::new(pa("v")), 2)),
+                                Box::new(pa("v")),
+                            )),
+                        )),
+                        Box::new(pa("u")),
+                    )),
+                ),
+            )]),
+        }],
+        initial_states: vec![SafeSchemeInitialStateSpec {
+            id: "s0".into(),
+            control_location: Some("L".into()),
+            values: BTreeMap::from([(
+                "x".into(),
+                lit_for(&CoeffDomain::Fp(BigUint::from(2u32)), 0),
+            )]),
+        }],
+        dual_states: vec![],
+        unobserved_slots: vec![],
+    })
+    .unwrap();
+    let out_bt = solve_safe_scheme_task(&fp2_backtrack);
+    assert_eq!(out_bt.verdict, Verdict::Refuted);
+    let ss_bt = out_bt.safe_scheme().unwrap();
+    assert!(ss_bt.reevaluation.matched);
+    let st_bt = &ss_bt.initial_state_results[0];
+    assert!(st_bt.verified);
+    let bt_args = st_bt.counterexample_args.as_ref().expect("bt args");
+    assert_eq!(bt_args[0].get("u").map(String::as_str), Some("1"));
 }

@@ -2,7 +2,7 @@
 
 use archsig_ir::{
     BinaryOp, IrRat, IrValue, TypedExpr, TypedExprKind, TypedMatchArm, TypedPattern,
-    TypedPatternKind, UnaryOp, UnifiedIr,
+    TypedPatternKind, TypedQuantDomain, UnaryOp, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,6 +82,74 @@ fn substitute_vars(expr: &TypedExpr, subst: &BTreeMap<String, TypedExpr>) -> Typ
                 kind: TypedExprKind::Match {
                     scrutinee: Box::new(sc),
                     arms: new_arms,
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => {
+            let new_iter = substitute_vars(iter, subst);
+            let mut inner = subst.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::ListComp {
+                    elem: Box::new(substitute_vars(elem, &inner)),
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    iter: Box::new(new_iter),
+                    filter: filter.as_ref().map(|f| Box::new(substitute_vars(f, &inner))),
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::SetComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => {
+            let new_iter = substitute_vars(iter, subst);
+            let mut inner = subst.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::SetComp {
+                    elem: Box::new(substitute_vars(elem, &inner)),
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    iter: Box::new(new_iter),
+                    filter: filter.as_ref().map(|f| Box::new(substitute_vars(f, &inner))),
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::Quant {
+            kind: qkind,
+            var,
+            var_ty,
+            domain,
+            body,
+        } => {
+            let new_domain = match domain {
+                TypedQuantDomain::Collection(c) => {
+                    TypedQuantDomain::Collection(Box::new(substitute_vars(c, subst)))
+                }
+                TypedQuantDomain::Type(t) => TypedQuantDomain::Type(t.clone()),
+            };
+            let mut inner = subst.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::Quant {
+                    kind: *qkind,
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    domain: new_domain,
+                    body: Box::new(substitute_vars(body, &inner)),
                 },
                 ty: expr.ty.clone(),
             }
@@ -183,11 +251,60 @@ fn map_typed_expr_children(
             value: Box::new(f(value)),
             body: Box::new(f(body)),
         },
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => TypedExprKind::ListComp {
+            elem: Box::new(f(elem)),
+            var: var.clone(),
+            var_ty: var_ty.clone(),
+            iter: Box::new(f(iter)),
+            filter: filter.as_ref().map(|flt| Box::new(f(flt))),
+        },
+        TypedExprKind::SetComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => TypedExprKind::SetComp {
+            elem: Box::new(f(elem)),
+            var: var.clone(),
+            var_ty: var_ty.clone(),
+            iter: Box::new(f(iter)),
+            filter: filter.as_ref().map(|flt| Box::new(f(flt))),
+        },
+        TypedExprKind::Quant {
+            kind: qkind,
+            var,
+            var_ty,
+            domain,
+            body,
+        } => TypedExprKind::Quant {
+            kind: *qkind,
+            var: var.clone(),
+            var_ty: var_ty.clone(),
+            domain: match domain {
+                TypedQuantDomain::Collection(c) => TypedQuantDomain::Collection(Box::new(f(c))),
+                TypedQuantDomain::Type(t) => TypedQuantDomain::Type(t.clone()),
+            },
+            body: Box::new(f(body)),
+        },
         TypedExprKind::ViewCall { view_qname, args } => TypedExprKind::ViewCall {
             view_qname: view_qname.clone(),
             args: args.iter().map(&mut f).collect(),
         },
-        _ => expr.kind.clone(),
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None
+        | TypedExprKind::Var(_) => expr.kind.clone(),
     };
     TypedExpr {
         kind,

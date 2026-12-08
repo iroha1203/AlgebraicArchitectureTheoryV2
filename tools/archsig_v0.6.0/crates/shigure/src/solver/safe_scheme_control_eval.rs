@@ -307,64 +307,126 @@ fn max_degree_of_var<C: RingCoeff>(p: &Poly<C>, var_idx: usize) -> u64 {
 }
 
 fn peel_nonzero_witness<C: RingCoeff, D: ControlDomainOps<C>>(
-    mut poly_c: Poly<C>,
-    mut poly_e: Option<Poly<C>>,
+    poly_c: Poly<C>,
+    poly_e: Option<Poly<C>>,
     total_args: usize,
     dom: &D,
     limits: &ShigureLimits,
 ) -> Result<Option<Vec<C>>, SilenceReason> {
-    let mut fixed = Vec::with_capacity(total_args);
-    for v_idx in 0..total_args {
-        let deg = max_degree_of_var(&poly_c, v_idx)
-            .max(poly_e.as_ref().map_or(0, |pe| max_degree_of_var(pe, v_idx)));
-        if deg == 0 {
-            fixed.push(dom.zero_coeff());
+    let mut eval_budget = limits
+        .max_enum_points
+        .max(1)
+        .saturating_mul(total_args.max(1));
+    let mut acc = Vec::with_capacity(total_args);
+    peel_witness_rec(
+        0,
+        total_args,
+        &poly_c,
+        poly_e.as_ref(),
+        dom,
+        limits,
+        &mut eval_budget,
+        &mut acc,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
+    v_idx: usize,
+    total_args: usize,
+    poly_c: &Poly<C>,
+    poly_e: Option<&Poly<C>>,
+    dom: &D,
+    limits: &ShigureLimits,
+    eval_budget: &mut usize,
+    acc: &mut Vec<C>,
+) -> Result<Option<Vec<C>>, SilenceReason> {
+    if v_idx == total_args {
+        let nonzero = !poly_c.is_zero() || poly_e.is_some_and(|e| !e.is_zero());
+        return Ok(nonzero.then(|| acc.clone()));
+    }
+    let deg = max_degree_of_var(poly_c, v_idx)
+        .max(poly_e.map_or(0, |pe| max_degree_of_var(pe, v_idx)));
+    if deg == 0 {
+        acc.push(dom.zero_coeff());
+        let res = peel_witness_rec(v_idx + 1, total_args, poly_c, poly_e, dom, limits, eval_budget, acc);
+        acc.pop();
+        return res;
+    }
+
+    let cand_set = dom.peel_candidates(deg, limits.max_enum_points);
+    let mut pending_limit_err: Option<SilenceReason> = None;
+    for cand in cand_set.values {
+        if *eval_budget == 0 {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: limits.max_enum_points as u64,
+                observed: limits.max_enum_points.saturating_add(1) as u64,
+                detail: format!(
+                    "counterexample argument witness search exceeded backtracking probe budget derived from max_enum_points ({})",
+                    limits.max_enum_points
+                ),
+            });
+        }
+        *eval_budget -= 1;
+
+        let bind = BTreeMap::from([(v_idx, cand.clone())]);
+        let next_c = poly_c.partial_eval(&bind);
+        limits
+            .check_poly(&next_c, "safe_scheme_control_peel")
+            .map_err(map_algebra_err)?;
+        let next_e = match poly_e {
+            Some(pe) => {
+                let ne = pe.partial_eval(&bind);
+                limits
+                    .check_poly(&ne, "safe_scheme_control_peel_eps")
+                    .map_err(map_algebra_err)?;
+                Some(ne)
+            }
+            None => None,
+        };
+        if next_c.is_zero() && next_e.as_ref().is_none_or(Poly::is_zero) {
             continue;
         }
-        let mut chosen = None;
-        let cand_set = dom.peel_candidates(deg, limits.max_enum_points);
-        for cand in cand_set.values {
-            let bind = BTreeMap::from([(v_idx, cand.clone())]);
-            let next_c = poly_c.partial_eval(&bind);
-            limits
-                .check_poly(&next_c, "safe_scheme_control_peel")
-                .map_err(map_algebra_err)?;
-            let next_e = match &poly_e {
-                Some(pe) => {
-                    let ne = pe.partial_eval(&bind);
-                    limits
-                        .check_poly(&ne, "safe_scheme_control_peel_eps")
-                        .map_err(map_algebra_err)?;
-                    Some(ne)
+        acc.push(cand);
+        let sub = peel_witness_rec(
+            v_idx + 1,
+            total_args,
+            &next_c,
+            next_e.as_ref(),
+            dom,
+            limits,
+            eval_budget,
+            acc,
+        );
+        acc.pop();
+        match sub {
+            Ok(Some(found)) => return Ok(Some(found)),
+            Ok(None) => {}
+            Err(e @ SilenceReason::ResourceLimitExceeded { .. }) => {
+                if pending_limit_err.is_none() {
+                    pending_limit_err = Some(e);
                 }
-                None => None,
-            };
-            let nonzero = !next_c.is_zero() || next_e.as_ref().is_some_and(|e| !e.is_zero());
-            if nonzero {
-                poly_c = next_c;
-                poly_e = next_e;
-                chosen = Some(cand);
-                break;
             }
+            Err(e) => return Err(e),
         }
-        let Some(val) = chosen else {
-            if cand_set.truncated_by_limit {
-                return Err(SilenceReason::ResourceLimitExceeded {
-                    limit_name: "max_enum_points".to_owned(),
-                    limit: limits.max_enum_points as u64,
-                    observed: deg.saturating_add(1),
-                    detail: format!(
-                        "counterexample argument witness search requires up to {} points, truncated by max_enum_points ({})",
-                        deg.saturating_add(1),
-                        limits.max_enum_points
-                    ),
-                });
-            }
-            return Ok(None);
-        };
-        fixed.push(val);
     }
-    Ok(Some(fixed))
+    if let Some(err) = pending_limit_err {
+        return Err(err);
+    }
+    if cand_set.truncated_by_limit {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_enum_points".to_owned(),
+            limit: limits.max_enum_points as u64,
+            observed: deg.saturating_add(1),
+            detail: format!(
+                "counterexample argument witness search requires up to {} points, truncated by max_enum_points ({})",
+                deg.saturating_add(1),
+                limits.max_enum_points
+            ),
+        });
+    }
+    Ok(None)
 }
 
 /// 有限制御付きの通常初期状態評価・最短反例パス／引数抽出・順方向再評価検算。
