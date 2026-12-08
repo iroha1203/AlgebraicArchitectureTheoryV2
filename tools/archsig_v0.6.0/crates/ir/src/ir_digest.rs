@@ -486,11 +486,16 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
             .traces
             .iter()
             .map(|(tid, tr)| {
-            let trace_schemas: Vec<String> = tr
+            let mut trace_schemas: Vec<String> = tr
                 .on_types
                 .iter()
                 .filter_map(|t| t.split('.').next().map(str::to_owned))
                 .collect();
+            for s in &ir.object_model.schema_topo {
+                if !trace_schemas.contains(s) {
+                    trace_schemas.push(s.clone());
+                }
+            }
             let entries: Vec<WireJson> = tr
                     .entries
                     .iter()

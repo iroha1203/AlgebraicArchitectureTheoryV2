@@ -817,8 +817,10 @@ fn eval_if(
                     Ok(v) => Ok((Some(v), btrace)),
                     Err(e @ EvalError::Interrupted { .. }) => Err(e),
                     Err(EvalError::Undetermined {
-                        missing_slots: ms, ..
-                    }) => {
+                        code,
+                        missing_slots: ms,
+                        ..
+                    }) if code != UndeterminedCode::ResourceLimitExceeded => {
                         missing_slots.extend(ms);
                         Ok((None, EvalTrace::default()))
                     }

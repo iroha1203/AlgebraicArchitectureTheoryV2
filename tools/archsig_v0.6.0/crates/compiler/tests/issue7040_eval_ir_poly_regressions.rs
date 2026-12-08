@@ -99,14 +99,42 @@ schema S version 1 {
   data Mode "mode" { A "a"; B "b"; }
   entity E "e" {
     fp_set: Set<Fp(7)> "fp_set";
+    fp_val: Fp(7) "fp_val";
+    q_val: Q "q_val";
+    x: Q "x";
     mode: Mode "mode";
   }
 }
 "#;
-    let law = r#"
+    let law_unformatted = r#"
 law L using S {
   invariant required ok(e: E) {
-    6 mod 7 in e.fp_set and e.mode == Mode.B
+    (8 mod 7) in e.fp_set
+    and e.mode == Mode.B
+    and (match e.fp_val { -1 mod 7 => (8 mod 7) == (1 mod 7); _ => false; })
+    and (match e.q_val { 2/4 => true; _ => false; })
+  }
+  change touch_mode(e: E, m: Mode, dx: Q) {
+    allow e.mode = m;
+    allow e.x = e.x + dx;
+    goal e.x' == 1/2 and m == Mode.B and (match e.fp_val { -1 mod 7 => true; _ => false; })
+      and (match e.q_val { 2/4 => true; _ => false; });
+  }
+}
+"#;
+    let law_formatted = r#"
+law L using S {
+  invariant required ok(e: E) {
+    (1 mod 7) in e.fp_set
+    and e.mode == S.Mode.B
+    and (match e.fp_val { 6 mod 7 => (1 mod 7) == (1 mod 7); _ => false; })
+    and (match e.q_val { 1/2 => true; _ => false; })
+  }
+  change touch_mode(e: E, m: Mode, dx: Q) {
+    allow e.mode = m;
+    allow e.x = e.x + dx;
+    goal e.x' == 1/2 and m == S.Mode.B and (match e.fp_val { 6 mod 7 => true; _ => false; })
+      and (match e.q_val { 1/2 => true; _ => false; });
   }
 }
 "#;
@@ -115,8 +143,11 @@ archmap M using S {
   origin o0 observed via static_analysis @ "src/a.rs:1";
   snapshot v1 by o0 {
     subject e1: E {
-      fp_set = {-1 mod 7, 6 mod 7};
-      mode = Mode.B;
+      fp_set = {-1 mod 7, 6 mod 7, 8 mod 7};
+      fp_val = 6 mod 7;
+      q_val = 1/2;
+      x = 0;
+      mode = Mode.A;
     }
   }
 }
@@ -126,14 +157,17 @@ archmap M using S {
   origin o0 observed via static_analysis @ "src/a.rs:1";
   snapshot v1 by o0 {
     subject e1: E {
-      fp_set = {6 mod 7};
-      mode = S.Mode.B;
+      fp_set = {6 mod 7, 1 mod 7};
+      fp_val = 6 mod 7;
+      q_val = 2/4;
+      x = 0;
+      mode = S.Mode.A;
     }
   }
 }
 "#;
-    let ir1 = compile_inline(schema, law, map_unformatted);
-    let ir2 = compile_inline(schema, law, map_formatted);
+    let ir1 = compile_inline(schema, law_unformatted, map_unformatted);
+    let ir2 = compile_inline(schema, law_formatted, map_formatted);
 
     let e1_a = &ir1.object_model.snapshots["v1"].subjects["e1"];
     let e1_b = &ir2.object_model.snapshots["v1"].subjects["e1"];
@@ -146,6 +180,54 @@ archmap M using S {
         "short and qualified Ctor names must lower to identical FQCN"
     );
     assert_eq!(ir1.ir_digest, ir2.ir_digest);
+
+    // Mixed coalgebra_specialize match on -1 mod 7 and 2/4 against canonical snapshot values (separate rings)
+    let ctrl = Control::unlimited();
+    let ir_fp = compile_inline(
+        r#"schema S version 1 { data Mode "m" { A "a"; B "b"; } entity E "e" { fp_val: Fp(7) "fp"; y: Fp(7) "y"; mode: Mode "m"; } }"#,
+        r#"law L using S {
+          invariant required ok(e: E) { e.mode == Mode.B and (match e.fp_val { -1 mod 7 => e.y == 1 mod 7; _ => false; }) }
+          change ch(e: E, m: Mode, dy: Fp(7)) {
+            allow e.mode = m;
+            allow e.y = e.y + dy;
+            goal e.y' == 1 mod 7 and m == Mode.B and (match e.fp_val { -1 mod 7 => true; _ => false; });
+          }
+        }"#,
+        r#"archmap M using S { origin o0 observed via static_analysis @ "src/a.rs:1"; snapshot v1 by o0 { subject e1: E { fp_val = 6 mod 7; y = 0 mod 7; mode = Mode.A; } } }"#,
+    );
+    let (env_fp, _) = compile_and_run_solve(
+        &mk_ctx(&ir_fp, &ctrl),
+        &SolveRequest {
+            change: "L.ch".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_fp.verdict, Verdict::Established, "env_fp={env_fp:?}");
+
+    let ir_q = compile_inline(
+        r#"schema S version 1 { data Mode "m" { A "a"; B "b"; } entity E "e" { q_val: Q "q"; x: Q "x"; mode: Mode "m"; } }"#,
+        r#"law L using S {
+          invariant required ok(e: E) { e.mode == Mode.B and (match e.q_val { 2/4 => e.x == 1/2; _ => false; }) }
+          change ch(e: E, m: Mode, dx: Q) {
+            allow e.mode = m;
+            allow e.x = e.x + dx;
+            goal e.x' == 1/2 and m == Mode.B and (match e.q_val { 2/4 => true; _ => false; });
+          }
+        }"#,
+        r#"archmap M using S { origin o0 observed via static_analysis @ "src/a.rs:1"; snapshot v1 by o0 { subject e1: E { q_val = 1/2; x = 0; mode = Mode.A; } } }"#,
+    );
+    let (env_q, _) = compile_and_run_solve(
+        &mk_ctx(&ir_q, &ctrl),
+        &SolveRequest {
+            change: "L.ch".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_q.verdict, Verdict::Established, "env_q={env_q:?}");
 }
 
 #[test]
@@ -186,6 +268,9 @@ archmap M using S {
     subject e_on: E { pub_x = 1; secret = 0; active = true; }
     subject e_off_ok: E { pub_x = 1; secret = 0; active = false; }
     subject o_1: Other { tag = 42; }
+  }
+  snapshot v2 extends v1 by o0 {
+    subject e_off_bad: E { pub_x = 0; secret = 0; active = false; }
   }
 }
 "#;
@@ -229,6 +314,21 @@ archmap M using S {
         }
         other => panic!("expected Established with 2 E subjects, got {other:?}"),
     }
+
+    // On v2, both e_off_ok (pub_ok=true) and e_off_bad (pub_ok=false) have active=false -> both yield None fiber -> Refuted
+    let fiber_v2 = check_fiber_sufficiency(
+        &ir,
+        Some("v2"),
+        &["L.ex".to_owned()],
+        "L.pub_ok",
+        Some(&ctrl),
+    )
+    .unwrap();
+    assert!(
+        matches!(fiber_v2.status, FiberCheckStatus::Refuted { .. }),
+        "when=false must collide differing subjects on None fiber, got {:?}",
+        fiber_v2.status
+    );
 }
 
 #[test]
@@ -276,6 +376,12 @@ law L using S {
   }
   invariant required big_data_quant(e: E) {
     exists b: Big. b == Big.Pair(0 mod 5, 0 mod 5)
+  }
+  invariant required if_limit(e: E) {
+    if e.flag then (exists b: Big. b == Big.Pair(0 mod 5, 0 mod 5)) else true
+  }
+  invariant required option_quant(e: E) {
+    exists o: Option<Bool>. o == some(true)
   }
   invariant required empty_sum_fp(e: E) {
     some(sum(([] : List<Fp(7)>))) == some(0 mod 7)
@@ -414,6 +520,7 @@ archmap M using S {
             targets: vec![
                 "L.payload_data_quant".to_owned(),
                 "L.tuple_quant".to_owned(),
+                "L.option_quant".to_owned(),
                 "L.empty_sum_fp".to_owned(),
                 "L.empty_sum_q".to_owned(),
             ],
@@ -440,6 +547,38 @@ archmap M using S {
     assert_eq!(env_lim.exit_code, 2);
     assert_eq!(
         env_lim.findings[0].code,
+        UndeterminedCode::ResourceLimitExceeded.as_str()
+    );
+
+    // eval_if with Unknown cond must preserve ResourceLimitExceeded from branch (not swallow as UnobservedDependency)
+    let eval_if_lim = archsig_eval::evaluate_invariants(
+        &ir_small_limit,
+        &archsig_eval::VerifyEvalOptions {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.if_limit".to_owned()],
+            ..Default::default()
+        },
+        Some(&ctrl2),
+    );
+    match eval_if_lim {
+        Err(archsig_eval::EvalError::Undetermined { code, .. }) => {
+            assert_eq!(code, UndeterminedCode::ResourceLimitExceeded);
+        }
+        other => panic!("expected Err(ResourceLimitExceeded) from eval_if branch, got {other:?}"),
+    }
+    let (env_if_lim, _) = compile_and_run_verify(
+        &mk_ctx(&ir_small_limit, &ctrl2),
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.if_limit".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_if_lim.verdict, Verdict::Undetermined);
+    assert_eq!(env_if_lim.exit_code, 2);
+    assert_eq!(
+        env_if_lim.findings[0].code,
         UndeterminedCode::ResourceLimitExceeded.as_str()
     );
 

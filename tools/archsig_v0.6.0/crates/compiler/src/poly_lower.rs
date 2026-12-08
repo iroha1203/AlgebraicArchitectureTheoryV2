@@ -325,7 +325,8 @@ pub fn expr_to_poly(
                 if let Some(pv) = env.field_vars.get(&(param.clone(), field.clone())) {
                     return Ok(pv.clone());
                 }
-                if let Some(sid) = env.snapshot_id
+                if !env.entity_params.contains(param)
+                    && let Some(sid) = env.snapshot_id
                     && let Some(snap) = env.ir.object_model.snapshots.get(sid)
                     && let Some(subj) = snap.subjects.get(param)
                 {
@@ -417,33 +418,41 @@ pub(crate) fn build_view_sub_env<'a>(
     };
     for ((pname, pty), arg_expr) in v.params.iter().zip(args.iter()) {
         if entity_or_arrow_qname(pty).is_some() {
-            if let TypedExprKind::Var(caller_name) = &arg_expr.kind {
-                let mut copied_any = false;
-                for ((ep, f), poly) in &env.field_vars {
-                    if ep == caller_name {
-                        sub.field_vars.insert((pname.clone(), f.clone()), poly.clone());
-                        copied_any = true;
-                    }
+            let TypedExprKind::Var(caller_name) = &arg_expr.kind else {
+                return Err(PolyLowerError::NonPolynomial(format!(
+                    "view `{}` entity/arrow parameter `{pname}` requires variable argument",
+                    v.qname
+                )));
+            };
+            let mut copied_any = false;
+            for ((ep, f), poly) in &env.field_vars {
+                if ep == caller_name {
+                    sub.field_vars.insert((pname.clone(), f.clone()), poly.clone());
+                    copied_any = true;
                 }
-                for ((ep, f), poly) in &env.post_field_vars {
-                    if ep == caller_name {
-                        sub.post_field_vars
-                            .insert((pname.clone(), f.clone()), poly.clone());
-                        copied_any = true;
-                    }
+            }
+            for ((ep, f), poly) in &env.post_field_vars {
+                if ep == caller_name {
+                    sub.post_field_vars
+                        .insert((pname.clone(), f.clone()), poly.clone());
+                    copied_any = true;
                 }
-                if env.entity_params.contains(caller_name) {
-                    sub.entity_params.insert(pname.clone());
-                }
-                if !copied_any
-                    && let Some(sid) = env.snapshot_id
-                    && let Some(snap) = env.ir.object_model.snapshots.get(sid)
-                    && let Some(subj) = snap.subjects.get(caller_name)
-                {
-                    for fname in subj.fields.keys() {
-                        if let Ok(poly) = subject_field_to_poly(subj, fname, &env.domain) {
-                            sub.field_vars.insert((pname.clone(), fname.clone()), poly);
-                        }
+            }
+            sub.entity_params.insert(pname.clone());
+            if !copied_any && !env.entity_params.contains(caller_name) {
+                let Some(subj) = env
+                    .snapshot_id
+                    .and_then(|sid| env.ir.object_model.snapshots.get(sid))
+                    .and_then(|snap| snap.subjects.get(caller_name))
+                else {
+                    return Err(PolyLowerError::NonPolynomial(format!(
+                        "unknown entity argument `{caller_name}` for view `{}`",
+                        v.qname
+                    )));
+                };
+                for fname in subj.fields.keys() {
+                    if let Ok(poly) = subject_field_to_poly(subj, fname, &env.domain) {
+                        sub.field_vars.insert((pname.clone(), fname.clone()), poly);
                     }
                 }
             }
@@ -892,5 +901,67 @@ mod issue7040_tests {
         let b2 = ExprBindings::params_only(&vo);
         let p2 = Poly::from_expr_q(&xy, &b2).unwrap();
         assert!(try_affine_row_from_poly(&p2, 2, &Rat::zero()).is_none());
+
+        // Non-Var entity argument in ViewCall must be rejected (no silent empty env + snapshot shadowing)
+        let mut ir_with_e1_param = ir.clone();
+        ir_with_e1_param.visibility_cover.views.insert(
+            "L.v_collide".to_owned(),
+            archsig_ir::IrView {
+                qname: "L.v_collide".to_owned(),
+                module: "L".to_owned(),
+                name: "v_collide".to_owned(),
+                params: vec![("e1".to_owned(), ResolvedType::Entity("S.E".to_owned()))],
+                ret_ty: ResolvedType::Q,
+                body: TypedExpr {
+                    kind: TypedExprKind::FieldAccess {
+                        target: Box::new(TypedExpr {
+                            kind: TypedExprKind::Var("e1".to_owned()),
+                            ty: ResolvedType::Entity("S.E".to_owned()),
+                        }),
+                        field: "x".to_owned(),
+                        primed: false,
+                        owner_type_qname: "S.E".to_owned(),
+                    },
+                    ty: ResolvedType::Q,
+                },
+                ..ir.visibility_cover.views["L.v_ent"].clone()
+            },
+        );
+        let env_col = PolyLowerEnv {
+            ir: &ir_with_e1_param,
+            ..env.clone()
+        };
+        let bad_non_var = TypedExpr {
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.v_collide".to_owned(),
+                args: vec![TypedExpr {
+                    kind: TypedExprKind::If {
+                        cond: Box::new(TypedExpr { kind: TypedExprKind::Bool(true), ty: ResolvedType::Bool }),
+                        then_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
+                        else_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
+                    },
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }],
+            },
+            ty: ResolvedType::Q,
+        };
+        assert!(expr_to_poly(&bad_non_var, &env_col, 0).is_err());
+
+        // Bound entity parameter with missing field mapping must NOT pierce into snapshot subject of same name
+        let mut env_bound_missing = env_col.clone();
+        env_bound_missing.entity_params.insert("e1".to_owned());
+        let access_bound = TypedExpr {
+            kind: TypedExprKind::FieldAccess {
+                target: Box::new(TypedExpr {
+                    kind: TypedExprKind::Var("e1".to_owned()),
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }),
+                field: "x".to_owned(),
+                primed: false,
+                owner_type_qname: "S.E".to_owned(),
+            },
+            ty: ResolvedType::Q,
+        };
+        assert!(expr_to_poly(&access_bound, &env_bound_missing, 0).is_err());
     }
 }
