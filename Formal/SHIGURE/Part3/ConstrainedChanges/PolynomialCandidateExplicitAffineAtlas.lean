@@ -22,7 +22,15 @@ noncomputable def affineAtlasCover (U : X.AffineOpenCover) : FppfCover.{u,u} X :
 /-- Independent affine chart cores and framed vertex descent data.
 `model_eq` identifies the decoded primitive operations with the local
 models used by the given C2 transitions. Every mixed edge and every named
-relation will be read from the chart cores. -/
+relation will be read from the chart cores.
+
+## Implementation notes
+
+The vertex datum retains the existing C2 models and their primitive-preserving
+transition cocycle. One could instead index the transitions by the decoded
+models from the start. Keeping the existing datum and aligning it with
+`model_eq` lets the construction reuse C2 effectivity and its counit directly,
+without transporting the transition cocycle to a new dependent record. -/
 structure ExplicitAffineAtlas {k : Type u} [CommRing k]
     (P : PolynomialDiagramSpec k) (U : X.AffineOpenCover) where
   core (r : U.I₀) : ExplicitChartCore P (U.X r)
