@@ -14,6 +14,7 @@ local instance twoThreeCoefficientTargetFinite : Finite theory.signature.SortTyp
 
 local notation "A" => polynomialDescendedModel actualEquations (fun _ => 1) quadraticBounds localCover localData
 local notation "Cᵣ" => sharedEndpointFrameCover actualEquations (fun _ => 1) quadraticBounds localCover localData globalModel
+local notation "a" => Interpretation.identity theory
 local notation "B" => LocallyFreePolynomialModels.interpretationPullback (Interpretation.identity theory)
   (LocallyFreePolynomialModels.ofBounded globalModel)
 
@@ -42,13 +43,18 @@ private abbrev coefficientAt (i : (Cᵣ).I₀) :=
 identification to each shared affine test. Its original evaluation condition
 on that test gives the same written value in the chart's section ring. -/
 theorem twoThreeMarkedEndpoint_coefficient (i : (Cᵣ).I₀) :
-    ∃ x : EvaluatedFiber twoThreeOriginalProbeEvaluation twoThreeOriginalProbeLocus,
-      x.fst.fst.fst = twoThreeMarkedOriginalRecord ∧
-        let y := (coefficientAt i).obj x
-        y.fst = (pullMarkedEndpoint twoThreeMarkedSourceReadout B SortName.state sourceModule ((Cᵣ).f i)).obj
-          x.fst ∧ y.snd.as.val = 1 + 1 := by
-  obtain ⟨whole, _, x, reads, _⟩ := twoThreeMarkedOriginalEndpoint_solution
-  refine ⟨x, ?_, rfl, ((coefficientAt i).obj x).snd.as.property⟩
+    ∃ whole : SheafPolynomialEndpointIso a A globalModel,
+      originalCoverEndpoint actualEquations (fun _ => 1) quadraticBounds localCover localData globalModel a whole =
+        originalFixedEndpoint ∧
+      ∃ x : EvaluatedFiber twoThreeOriginalProbeEvaluation twoThreeOriginalProbeLocus,
+        x.fst = boundedMarkedEndpointObj twoThreeMarkedSourceReadout SortName.state
+          twoThreeMarkedOriginalRecord twoThreeMarkedOriginalRecord_source whole ∧
+        x.fst.fst.fst = twoThreeMarkedOriginalRecord ∧
+          let y := (coefficientAt i).obj x
+          y.fst = (pullMarkedEndpoint twoThreeMarkedSourceReadout B SortName.state sourceModule ((Cᵣ).f i)).obj
+            x.fst ∧ y.snd.as.val = 1 + 1 := by
+  obtain ⟨whole, recovers, x, reads, _⟩ := twoThreeMarkedOriginalEndpoint_solution
+  refine ⟨whole, recovers, x, reads, ?_, rfl, ((coefficientAt i).obj x).snd.as.property⟩
   exact congrArg (fun endpoint => endpoint.fst.fst) reads
 
 end SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples

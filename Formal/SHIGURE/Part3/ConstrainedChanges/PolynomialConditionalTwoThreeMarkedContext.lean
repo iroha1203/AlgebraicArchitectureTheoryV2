@@ -14,6 +14,7 @@ open SHIGURE.ConstrainedChanges ActualModelExamples SheafPolynomialQuadraticExam
 open NaturalInterpretationContextExamples
 
 local notation "A" => polynomialDescendedModel actualEquations (fun _ => 1) quadraticBounds localCover localData
+local notation "a" => Interpretation.identity theory
 local notation "B" => LocallyFreePolynomialModels.interpretationPullback (Interpretation.identity theory)
   (LocallyFreePolynomialModels.ofBounded globalModel)
 
@@ -144,15 +145,24 @@ private abbrev restrictSolution :=
 record, its state identification, and the same authored section value. -/
 theorem twoThreeMarkedEndpoint_context :
     properContext ≠ fullContext ∧
+      ∃ whole : SheafPolynomialEndpointIso a A globalModel,
+      originalCoverEndpoint actualEquations (fun _ => 1) quadraticBounds localCover localData globalModel a whole =
+        originalFixedEndpoint ∧
       ∃ x : EvaluatedFiber twoThreeOriginalProbeEvaluation twoThreeOriginalProbeLocus,
-        let y := (displaySolution ⋙ restrictSolution).obj x
-        y.fst.fst.fst = twoThreeMarkedOriginalRecord ∧ y.snd.as.val = 1 + 1 := by
+        x.fst = boundedMarkedEndpointObj twoThreeMarkedSourceReadout SortName.state
+          twoThreeMarkedOriginalRecord twoThreeMarkedOriginalRecord_source whole ∧
+          let y := (displaySolution ⋙ restrictSolution).obj x
+          y.fst.fst.fst = twoThreeMarkedOriginalRecord ∧ y.snd.as.val = 1 + 1 ∧ y.snd.as.val ≠ 0 := by
   obtain ⟨whole, recovers, x, reads, _⟩ := twoThreeMarkedOriginalEndpoint_solution
   have computed : (twoThreeOriginalProbeEvaluation.obj x.fst).as = 1 + 1 := by
     rw [reads, boundedMarkedEndpointProbeValue]
     exact twoThreeGlobalProbe_of_original_recovery whole recovers
-  refine ⟨properContext_ne_full, x, ?_, ?_⟩
+  refine ⟨properContext_ne_full, whole, recovers, x, reads, ?_, ?_⟩
   · exact congrArg (fun (endpoint : originalEndpoint) => endpoint.fst.fst) reads
-  · exact (Discrete.eq_of_hom x.iso.hom).symm.trans computed
+  · have value := (Discrete.eq_of_hom x.iso.hom).symm.trans computed
+    refine ⟨value, fun zero => ?_⟩
+    have integer := congrArg (Scheme.ΓSpecIso (.of ℤ)).hom (value.symm.trans zero)
+    simp only [map_add, map_one, map_zero] at integer
+    exact (by decide : ¬ ((1 : ℤ) + 1 = 0)) integer
 
 end SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
