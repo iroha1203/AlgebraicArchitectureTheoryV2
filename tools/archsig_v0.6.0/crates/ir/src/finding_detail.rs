@@ -176,6 +176,26 @@ pub fn why_not_allow_detail(
     allowed_values: Option<Vec<String>>,
     detail: impl Into<String>,
 ) -> WireJson {
+    why_not_allow_detail_with_pinned(
+        reason,
+        subject,
+        field,
+        assigned,
+        allowed_values,
+        &[],
+        detail,
+    )
+}
+
+pub fn why_not_allow_detail_with_pinned(
+    reason: &str,
+    subject: &str,
+    field: &str,
+    assigned: impl Into<String>,
+    allowed_values: Option<Vec<String>>,
+    pinned_unspecified_slots: &[String],
+    detail: impl Into<String>,
+) -> WireJson {
     let mut map = WireJsonObject::new();
     map.insert("reason".to_owned(), WireJson::Str(reason.to_owned()));
     map.insert("subject".to_owned(), WireJson::Str(subject.to_owned()));
@@ -186,6 +206,18 @@ pub fn why_not_allow_detail(
         map.insert(
             "allowed_values".to_owned(),
             WireJson::Arr(allowed.into_iter().map(WireJson::Str).collect()),
+        );
+    }
+    if !pinned_unspecified_slots.is_empty() {
+        map.insert(
+            "pinned_unspecified_slots".to_owned(),
+            WireJson::Arr(
+                pinned_unspecified_slots
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
         );
     }
     WireJson::Obj(map)
@@ -659,6 +691,11 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
             req_str(obj, "ir_digest", code)?;
             req_str(obj, "ir_sync", code)?;
             req_nat(obj, "fact_count", code)?;
+            req_nat(obj, "total_fact_count", code)?;
+            req_bool(obj, "truncated", code)?;
+            req_nat(obj, "omitted_count", code)?;
+            req_nat(obj, "missing_fact_count", code)?;
+            req_str(obj, "facts_scope", code)?;
             req_arr(obj, "facts", code)?;
         }
         "explain_applicability" => {

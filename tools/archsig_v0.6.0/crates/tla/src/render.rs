@@ -389,16 +389,10 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
     };
     envelope.validate(true)?;
 
-    let applicability_checks = archsig_ir::explain_facts::default_scope_applicability_checks(
-        args.applicability_checks,
-        args.scope_kind,
-        &[BackendKind::TlaBridge],
-        args.applicability_satisfied,
-    );
     let evidence = EvidenceDoc {
         inputs: args.inputs_doc,
         ir_digest: args.ir_digest.to_owned(),
-        applicability_checks,
+        applicability_checks: args.applicability_checks,
         certificates: args.certificates,
         reevaluation: args.reevaluation_doc,
     };

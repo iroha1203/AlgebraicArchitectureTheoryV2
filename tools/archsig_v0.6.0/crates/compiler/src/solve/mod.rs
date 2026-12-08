@@ -25,6 +25,8 @@ pub(crate) mod tor1_diag;
 pub(crate) mod tower_diag;
 pub(crate) mod why_not;
 pub(crate) mod why_not_alg;
+pub(crate) mod why_not_alg_solve;
+pub(crate) mod why_not_reeval;
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,

@@ -67,10 +67,16 @@ fn explain_covers_verify_solve_triage_diff_tla_offline_and_drift() -> TRes {
     let v_env = parse_env(&v_out)?;
     let v_h = v_env.handle.clone().unwrap();
 
-    // `EvidenceDoc` に `observed_facts` と `applicability_checks` が構造化保存されている。
+    // `EvidenceDoc` に `observed_facts` が構造化保存され、未実施の `scope_applicability` は合成されない（S-4）。
     let v_ev_bytes = fs::read(ws.root.join(v_env.evidence_ref.as_deref().unwrap()))?;
     let v_ev = EvidenceDoc::from_json_bytes(&v_ev_bytes)?;
-    assert!(!v_ev.applicability_checks.is_empty());
+    assert!(
+        !v_ev
+            .applicability_checks
+            .iter()
+            .any(|c| c.name == "scope_applicability"),
+        "fabricated scope_applicability must not be synthesized"
+    );
     assert!(matches!(
         wire_field(&v_ev.inputs, "observed_facts"),
         Some(WireJson::Arr(a)) if !a.is_empty()
@@ -316,5 +322,124 @@ fn solve_why_not_cli_validation_and_human_output() -> TRes {
     );
     assert_eq!(ref_h.exit_code, 0);
     assert!(ref_h.stdout.contains("[ESTABLISHED] solve"));
+    Ok(())
+}
+
+#[test]
+fn explain_p1_p2_s4_dependency_facts_truncation_load_error_and_corrupt_origin() -> TRes {
+    // 1. P-1: 依存フィルタ・欠測スロット含有・>256 件切り捨て明示
+    let ws = TempWs::new("explain_p1_p2_s4")?;
+    let schema = r#"
+schema Big version 1 {
+  entity Node "node" {
+    active: Z "a";
+    opt: Z "o";
+    noise: Z "n";
+  }
+}
+"#;
+    let law = r#"
+law BigLaw using Big {
+  invariant required check_active(n: Node) { n.active >= 0 and n.opt >= 0 }
+}
+"#;
+    let mut map = String::from(
+        "archmap BigMap using Big {\n  origin o1 observed via static_analysis @ \"src/main.rs:1\";\n  snapshot s0 by o1 {\n",
+    );
+    for i in 0..140 {
+        map.push_str(&format!(
+            "    subject n{i}: Node {{ active = {i}; noise = {i}; }}\n"
+        ));
+    }
+    map.push_str("  }\n}\n");
+    ws.setup_ws(schema, law, &map)?;
+
+    let v_out = cli(&ws, &["verify", "--snapshot", "s0", "--no-cache"]);
+    assert_eq!(v_out.exit_code, 2, "stderr={}", v_out.stderr);
+    let v_env = parse_env(&v_out)?;
+    let v_h = v_env.handle.clone().unwrap();
+
+    let ex_out = cli(&ws, &["explain", &v_h]);
+    assert_eq!(ex_out.exit_code, 0, "stderr={}", ex_out.stderr);
+    let ex_env = parse_env(&ex_out)?;
+    let f0 = &ex_env.findings[0].detail;
+    // 依存フィールド active + opt (missing) の計 280 件（noise 140 件は除外 -> dependency_scoped）が 256 件へ切り捨てられる。
+    assert_eq!(
+        wire_field(f0, "facts_scope"),
+        Some(&WireJson::Str("dependency_scoped".to_owned()))
+    );
+    assert_eq!(wire_field(f0, "fact_count"), Some(&WireJson::Nat(256)));
+    assert_eq!(
+        wire_field(f0, "total_fact_count"),
+        Some(&WireJson::Nat(280))
+    );
+    assert_eq!(wire_field(f0, "truncated"), Some(&WireJson::Bool(true)));
+    assert_eq!(wire_field(f0, "omitted_count"), Some(&WireJson::Nat(24)));
+    assert_eq!(
+        wire_field(f0, "missing_fact_count"),
+        Some(&WireJson::Nat(140))
+    );
+    let facts_arr = match wire_field(f0, "facts") {
+        Some(WireJson::Arr(a)) => a,
+        other => panic!("expected facts array, got {other:?}"),
+    };
+    assert!(
+        facts_arr.iter().any(|item| {
+            wire_field(item, "state") == Some(&WireJson::Str("missing".to_owned()))
+                && wire_field(item, "field") == Some(&WireJson::Str("opt".to_owned()))
+        }),
+        "missing slot `opt` must be included in explain facts"
+    );
+    assert!(
+        !facts_arr
+            .iter()
+            .any(|item| wire_field(item, "field") == Some(&WireJson::Str("noise".to_owned()))),
+        "unrelated field `noise` must not displace dependency facts"
+    );
+
+    let ex_h = cli(&ws, &["explain", &v_h, "-H"]);
+    assert_eq!(ex_h.exit_code, 0);
+    assert!(
+        ex_h.stdout
+            .contains("truncated: showing 256/280, omitted=24"),
+        "human output must report truncation: {}",
+        ex_h.stdout
+    );
+
+    // 2. P-2: 壊れた Law があるワークスペースは `"offline"` に偽装せず `"load_error"` + `ir_sync_error` を返す。
+    ws.write("laws/l.law", "law Broken { ??? syntax error")?;
+    let ex_err = cli(&ws, &["explain", &v_h]);
+    assert_eq!(ex_err.exit_code, 0, "stderr={}", ex_err.stderr);
+    let ex_err_env = parse_env(&ex_err)?;
+    assert_eq!(
+        wire_field(&ex_err_env.findings[0].detail, "ir_sync"),
+        Some(&WireJson::Str("load_error".to_owned()))
+    );
+    assert!(
+        matches!(
+            wire_field(&ex_err_env.findings[0].detail, "ir_sync_error"),
+            Some(WireJson::Str(s)) if !s.is_empty()
+        ),
+        "load_error must record ir_sync_error"
+    );
+
+    // 3. P-2: 破損した由来文字列（`origin_mode: "bogus"`）を含む evidence.json は黙って observed へ変換せず exit 65。
+    let ev_path = ws.root.join(v_env.evidence_ref.as_deref().unwrap());
+    let ev_raw = fs::read_to_string(&ev_path)?;
+    let corrupted = ev_raw.replacen(
+        "\"origin_mode\": \"observed\"",
+        "\"origin_mode\": \"bogus\"",
+        1,
+    );
+    assert_ne!(ev_raw, corrupted, "must replace at least one origin_mode");
+    fs::write(&ev_path, corrupted)?;
+    let ex_corrupt = cli(&ws, &["explain", &v_h]);
+    assert_eq!(
+        ex_corrupt.exit_code, 65,
+        "corrupt origin_mode must fail closed with exit 65, got {}: {}",
+        ex_corrupt.exit_code, ex_corrupt.stdout
+    );
+    let corrupt_env = parse_env(&ex_corrupt)?;
+    assert_eq!(corrupt_env.verdict, Verdict::Invalid);
     Ok(())
 }
