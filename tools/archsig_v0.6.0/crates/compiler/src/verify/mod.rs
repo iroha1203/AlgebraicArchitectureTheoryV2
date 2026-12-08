@@ -402,6 +402,18 @@ pub fn compile_and_run_verify_with_jobs(
                     // 欠測あり不変条件が別にある場合は `partial` で確実な反証保存違反を検査するため引き継ぐ。
                     unpreserved_open_refutation = Some(report);
                 } else {
+                    let mut extra_actions = Vec::new();
+                    for f in &non_missing_undet_findings {
+                        if let Some(code) = archsig_ir::UndeterminedCode::parse(&f.code) {
+                            if code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                                extra_actions
+                                    .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+                            } else if extra_actions.is_empty() {
+                                extra_actions
+                                    .extend(default_next_actions_for_undetermined(code, &f.title));
+                            }
+                        }
+                    }
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         &snap_id,
@@ -413,7 +425,7 @@ pub fn compile_and_run_verify_with_jobs(
                         vec![BackendKind::BasicEval, BackendKind::Partial],
                         Vec::new(),
                         non_missing_undet_findings,
-                        Vec::new(),
+                        extra_actions,
                     );
                 }
             }

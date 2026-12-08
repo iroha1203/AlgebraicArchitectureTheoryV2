@@ -509,11 +509,13 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     let primary = open_report.build_uncovered_finding(ctx, snap_id, &missing_slots);
     let summary = primary.title.clone();
     let mut findings = vec![primary];
+    let has_extra_undet = !extra_findings.is_empty();
     findings.extend(extra_findings);
     let mut next_actions = open_report.build_next_actions(snap_id);
     next_actions.extend(extra_next_actions);
-    let applicability_ok =
-        extra_checks.iter().all(|c| c.passed) && open_report.checks.iter().all(|c| c.passed);
+    let applicability_ok = !has_extra_undet
+        && extra_checks.iter().all(|c| c.passed)
+        && open_report.checks.iter().all(|c| c.passed);
     extra_checks.extend(open_report.checks);
     finalize_compute_outcome(
         ctx,

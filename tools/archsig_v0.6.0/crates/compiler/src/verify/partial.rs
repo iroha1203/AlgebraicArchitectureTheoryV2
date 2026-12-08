@@ -716,6 +716,11 @@ fn finalize_partial_result(
             acc.applicability_all &= combined.checks.iter().all(|c| c.passed);
             acc.checks.extend(combined.checks);
         } else if pos_uncovered {
+            acc.undet_findings.push(open_report.build_uncovered_finding(
+                ctx,
+                snap_id,
+                &missing_slot_entries,
+            ));
             acc.next_actions
                 .extend(open_report.build_next_actions(snap_id));
             certs.insert(
