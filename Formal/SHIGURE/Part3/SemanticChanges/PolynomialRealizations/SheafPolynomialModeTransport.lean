@@ -15,7 +15,7 @@ open AlgebraicGeometry CategoryTheory Opposite
 
 /-- Read the original ordinary-functor compositor as its own object-equality
 transport, with the row and all endpoints still abstract. -/
-private theorem polynomialModeOrdinaryKappa_eq {I : Type*} [Category* I]
+theorem polynomialModeOrdinaryKappa_eq {I : Type*} [Category* I]
     (F : I ⥤ Cat.{u,u+1}) {A B C : I} (f : A ⟶ B) (g : B ⟶ C)
     (M : F.obj A) :
     (F.toPseudoFunctor'.mapComp f.toLoc g.toLoc).inv.toNatTrans.app M =
