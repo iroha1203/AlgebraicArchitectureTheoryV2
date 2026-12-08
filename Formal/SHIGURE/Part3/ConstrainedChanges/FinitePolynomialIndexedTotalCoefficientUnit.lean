@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCoefficientUnitReadout
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeFixedCoefficientNormalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedNormalForms
 
@@ -22,21 +23,6 @@ private def wholeUnit :
     totalCoefficientMap poly (𝟙 A) ≅ 𝟭 (TotalCategory (poly.obj ⟨A⟩)) :=
   Cat.Hom.toNatIso ((totalCoefficientFamily poly).mapId ⟨A⟩)
 
-/-- The lifting unit inserts the original fixed-fiber unit and the equality from the total lift. -/
-private theorem wholeUnit_hom_generic
-    {D : Type d} [Category.{hd} D] {J : Type j} [Category.{hj} J]
-    (G : CoefficientTheoryFamily.{d,j,hd,hj,hc,c} D J) (R : D)
-    (X : TotalCategory (G.obj ⟨R⟩)) :
-    (Cat.Hom.toNatIso ((totalCoefficientFamily G).mapId ⟨R⟩)).hom.app X =
-      (ι (G.obj ⟨R⟩) X.base).map ((G.coefficientUnit R X.base).hom.app X.fiber) := by
-  let p := map_id_eq (G.obj ⟨R⟩)
-  change ((totalHomMap _ _).map (G.mapId ⟨R⟩).hom).app X ≫
-      (eqToHom (congrArg Functor.toCatHom p)).toNatTrans.app X = _
-  rw [Cat.eqToHom_app, eqToHom_refl]
-  let h := (ι (G.obj ⟨R⟩) X.base).map ((G.coefficientUnit R X.base).hom.app X.fiber)
-  change h ≫ 𝟙 _ = h
-  exact Category.comp_id h
-
 /-- A fiber equality gives the actual whole unit component by functoriality of inclusion. -/
 private theorem wholeUnit_equality_generic
     {D : Type d} [Category.{hd} D] {J : Type j} [Category.{hj} J]
@@ -45,7 +31,7 @@ private theorem wholeUnit_equality_generic
     (fiber : ∃ e, (G.coefficientUnit R X.base).hom.app X.fiber = eqToHom e) :
     ∃ e, (Cat.Hom.toNatIso ((totalCoefficientFamily G).mapId ⟨R⟩)).hom.app X = eqToHom e := by
   obtain ⟨e, fiber⟩ := fiber
-  rw [wholeUnit_hom_generic G R X, fiber, eqToHom_map]
+  rw [totalCoefficientUnit_hom G R X, fiber, eqToHom_map]
   exact ⟨_, rfl⟩
 
 /-- Its components are actual equality transports on the same whole model. -/
