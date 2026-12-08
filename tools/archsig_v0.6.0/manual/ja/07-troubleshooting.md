@@ -79,6 +79,8 @@
 - **`lock_stale`（exit `65`） / `archsig lock` の exit `1`**: 参照ファイルが編集・行移動されています。`archsig status --freshness` と `archsig diff --impact` で変更内容を確認し、行移動だけなら `archsig lock --relocate`、内容変更を再確定するなら人間確認後に `archsig lock --rehash` を実行してください。
 - **`ambiguous_default_snapshot`（exit `64`）**: 枝分かれしたスナップショット DAG があります。`--snapshot <ID>` を明示するか、`archsig.workspace` に `default_snapshot <ID>;` を設定してください。
 - **`stale_handle`（exit `65`）**: 入力ファイル変更後に古いハンドル `h_...` を参照しています。現在の入力で再計算してください。
+- **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限段まではそれぞれ解けるものの、`c_n - M c_{n+1} = a` のような非単モジュラ反復構造のため全体を一貫して結ぶ大域解が存在しない状態です。対応する遷移係数や補償則を見直してください。
+- **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
 ## 5. 日英用語対応表
 

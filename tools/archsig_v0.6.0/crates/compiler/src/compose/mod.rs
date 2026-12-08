@@ -12,6 +12,7 @@ pub(crate) mod migrate;
 pub(crate) mod migrate_protocol;
 pub(crate) mod migrate_transfer;
 pub(crate) mod migrate_tree;
+pub(crate) mod tower_lim1;
 pub(crate) mod visibility;
 pub(crate) mod visibility_affine;
 

@@ -270,4 +270,27 @@ fn domain_finding_builders_and_negative_validations() {
         );
         assert!(validate_finding_detail(&f_empty).is_err());
     }
+
+    let lim1_f = mk_finding(
+        FindingKind::Obstruction,
+        "tower_lim1_obstruction",
+        WireJson::obj([
+            ("kind", WireJson::Str("tower_lim1_obstruction".to_owned())),
+            ("math_clause", WireJson::Str("aat:ch13:prop13.7".to_owned())),
+            ("period", WireJson::Nat(2)),
+            ("finite_stages_solvable", WireJson::Bool(true)),
+            ("mittag_leffler_holds", WireJson::Bool(false)),
+            ("prime", WireJson::Nat(2)),
+            ("cech_torsion_order", WireJson::Nat(3)),
+            ("residue_class", WireJson::Str("-1/3".to_owned())),
+            ("verified", WireJson::Bool(true)),
+        ]),
+    );
+    validate_finding_detail(&lim1_f).unwrap();
+    let lim1_bad = mk_finding(
+        FindingKind::Obstruction,
+        "tower_lim1_obstruction",
+        WireJson::Obj(archsig_ir::WireJsonObject::new()),
+    );
+    assert!(validate_finding_detail(&lim1_bad).is_err());
 }
