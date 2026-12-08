@@ -2,7 +2,15 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentExe
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateParallelOriginalPathLaw
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeAuthoredProbeCoordinates
 
-/-! # The original parallel collapse along the actual two framed state lines -/
+/-! # The original parallel collapse along the actual two framed state lines
+
+## Implementation notes
+
+The independent input declares the state line as the fixed rank-one block
+so that its original marked column can be followed through the signed
+endpoint identification. The parallel collapse supplies the generators,
+path relation, and polynomial laws used with this choice of fixed block.
+-/
 
 noncomputable section
 

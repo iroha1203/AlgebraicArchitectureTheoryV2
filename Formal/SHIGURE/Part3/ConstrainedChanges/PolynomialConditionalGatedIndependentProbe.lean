@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalIndependentIndexedFixedProbeEvaluation
 
-/-! # The same fixed endpoint observation on the admitted original objects -/
+/-! # The same fixed endpoint observation on the admitted original objects
+
+## Implementation notes
+
+The full-subcategory inclusion carries the original whole comparisons
+and the selected named pin into the independent evaluator. The induced
+endpoint-fiber map carries the given fixed-target isomorphism into that
+same evaluation, allowing the probes to read both directions of the
+transported full pin.
+-/
 
 universe u
 

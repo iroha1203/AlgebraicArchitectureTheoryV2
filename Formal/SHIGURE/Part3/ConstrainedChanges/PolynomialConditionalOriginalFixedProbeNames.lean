@@ -37,6 +37,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = Q} (J : OriginalDiagramIndex P Q same)
     (T : Over (Spec (.of k))) (z : Q.Vertex)
 
+/-- The original fixed labels at this vertex with their prescribed ranks
+and action along the original index. -/
 abbrev originalFixedProbeLabels := J.fixed.toRankedLabels J.rank_map z
 
 /-- Select the fixed branch in the existing family of original names,
