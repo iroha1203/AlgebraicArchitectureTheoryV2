@@ -12,6 +12,7 @@ open CategoryTheory TensorRealization
 /-- The original source presentation is the only chosen theory index. -/
 abbrev Index := Discrete Unit
 
+/-- The sole index of the original source presentation. -/
 def point : Index := ⟨()⟩
 
 private def identityComparison {P Q : Presentation ℚ} (i j : Interpretation P Q)

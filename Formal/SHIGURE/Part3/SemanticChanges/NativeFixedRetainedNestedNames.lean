@@ -11,6 +11,7 @@ open TensorRealization
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
+/-- The context restricted to the original shared primitive names. -/
 abbrev nestedSharedContext (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.rawSharedContext (K := sharedPrimitiveTheory n) (B := P) n n U
 
@@ -58,6 +59,7 @@ private theorem targetAmbientInside (n : Subsignature K P.signature) (U : Contex
     obtain ⟨t, _⟩ := hd
     exact nomatch t
 
+omit [CommRing k] in
 private theorem nameSort (n : Subsignature K P.signature) (U : Context P)
     (s : (nestedSharedContext n U).selected.signature.SortType) :
     U.names.val.onSort ((targetNames n U).val.onSort s) =
@@ -65,6 +67,7 @@ private theorem nameSort (n : Subsignature K P.signature) (U : Context P)
   unfold targetNames RetainedPointwise.retainedNames
   exact Context.namesOfLE_sort (U := targetAmbientContext n U) (V := U) (targetAmbientInside n U) s
 
+omit [CommRing k] in
 private theorem nameTotal (n : Subsignature K P.signature) (U : Context P)
     (f : (nestedSharedContext n U).selected.signature.Total) :
     U.names.val.onTotal ((targetNames n U).val.onTotal f) =
@@ -72,6 +75,7 @@ private theorem nameTotal (n : Subsignature K P.signature) (U : Context P)
   unfold targetNames RetainedPointwise.retainedNames
   exact Context.namesOfLE_total (U := targetAmbientContext n U) (V := U) (targetAmbientInside n U) f
 
+omit [CommRing k] in
 private theorem nameQuantity (n : Subsignature K P.signature) (U : Context P)
     (q : (nestedSharedContext n U).selected.signature.Quantity) :
     U.names.val.onQuantity ((targetNames n U).val.onQuantity q) =
@@ -92,6 +96,7 @@ private theorem names_eq {B C : Signature.{u}} {f g : SignatureNames B C}
   cases quantities
   rfl
 
+omit [CommRing k] in
 /-- The two paths into the larger selected language preserve the same original typed names. -/
 theorem nestedRetainedNameSquare (n : Subsignature K P.signature) {U V : Context P} (h : U ≤ V) :
     (Context.namesOfLE h).val.comp
