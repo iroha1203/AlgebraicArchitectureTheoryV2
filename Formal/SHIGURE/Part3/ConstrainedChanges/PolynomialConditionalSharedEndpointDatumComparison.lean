@@ -34,6 +34,7 @@ local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F
 local notation "A" => polynomialDescendedModel E rank d cover D
 local notation "P" => sheafPolynomialModelsPseudofunctor (equationTheory E) rank d
 
+/-- The actual chart map refines the original member over the identity of the base. -/
 private theorem frameRefinementTriangle (i : (Cᵣ).I₀) :
     sharedEndpointFrameMap E rank d cover D F i ≫ cover.f i.1 =
     (Cᵣ).f i ≫ 𝟙 X :=

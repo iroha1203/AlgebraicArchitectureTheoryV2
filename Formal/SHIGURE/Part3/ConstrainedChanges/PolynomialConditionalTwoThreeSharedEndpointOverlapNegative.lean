@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointNormalizeCompatibility
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalEndpointFineReadout
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeSharedEndpointAffineReadout
 
 /-! # Reject the same nonlinear example on the chosen affine refinement -/
@@ -9,7 +9,9 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open SemanticChanges
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- The original source sort family on both signed charts is finite. -/
 local instance twoThreeSharedNegativeFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- The actual fixed target has the same finite sort family in this example. -/
 local instance twoThreeSharedNegativeFiniteTarget : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1
@@ -25,8 +27,10 @@ overlap of the chosen affine refinement to fail the same whole endpoint compatib
 theorem twoThreeSharedEndpoint_not_pairwise :
     ¬ PolynomialFixedEndpointPairwiseCompatible actualEquations R quadraticBounds Cᵣ Dᵣ
       globalModel (Interpretation.identity theory) Lᵣ :=
-  fun bad => twoThreeSharedEndpoint_not_normalized_compatible
-    (normalizedSharedEndpoint_compatible actualEquations R quadraticBounds localCover localData globalModel
-      (Interpretation.identity theory) Lᵣ bad)
+  fun bad => by
+    obtain ⟨whole, readback, _⟩ :=
+      originalEndpointFamily_recovers_of_sharedFrameOverlaps actualEquations R quadraticBounds
+        localCover localData globalModel (Interpretation.identity theory) wrongFixedEndpoint bad
+    exact wrongFixedEndpoint_no_original_recovery ⟨whole, congrFun readback⟩
 
 end SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples

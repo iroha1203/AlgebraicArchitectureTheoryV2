@@ -1,3 +1,4 @@
+import Mathlib.CategoryTheory.CommSq
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointSourceSquare
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointNormalizedReadout
 
@@ -8,14 +9,6 @@ universe u v
 noncomputable section
 namespace SHIGURE.PolynomialRealizations
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent SemanticChanges RealizationFamilies
-
-private theorem pasteEndpointSquares {C : Type*} [Category C]
-    {A₀ A₁ B₀ B₁ F₀ F₁ : C}
-    (x : A₀ ⟶ B₀) (y : A₁ ⟶ B₁) (p : A₀ ⟶ A₁) (b : B₀ ⟶ B₁)
-    (q : F₀ ⟶ F₁) (h₀ : B₀ ⟶ F₀) (h₁ : B₁ ⟶ F₁)
-    (source : x ≫ b = p ≫ y) (endpoint : h₀ ≫ q = b ≫ h₁) :
-    (x ≫ h₀) ≫ q = p ≫ (y ≫ h₁) := by
-  rw [Category.assoc, endpoint, ← Category.assoc x, source, Category.assoc]
 
 variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite sig.SortType]
   {I : Type u} (E : I → ActualPolynomialEquation sig)
@@ -60,8 +53,7 @@ theorem normalizedSharedEndpoint_square (L : SharedEndpointChartFamily E rank d 
   rw [normalizedSharedEndpoint_hom E rank d cover D F a L i s,
     normalizedSharedEndpoint_hom E rank d cover D F a L j s,
     CategoryTheory.Functor.map_comp, CategoryTheory.Functor.map_comp]
-  exact pasteEndpointSquares left right source transition target
-    ((Scheme.Modules.pullback p).map ((L i).onSort s).hom)
-    ((Scheme.Modules.pullback r).map ((L j).onSort s).hom) sourceSquare endpoint
+  have sourceCommutes : CommSq left source transition right := ⟨sourceSquare⟩
+  exact (sourceCommutes.horiz_comp ⟨endpoint⟩).w
 
 end SHIGURE.PolynomialRealizations

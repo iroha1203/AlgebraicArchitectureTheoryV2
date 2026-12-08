@@ -23,7 +23,6 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
 
 local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
 local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F
-local notation "A" => polynomialDescendedModel E rank d cover D
 
 local notation "norm" => normalizedSharedEndpoint E rank d cover D F a
 

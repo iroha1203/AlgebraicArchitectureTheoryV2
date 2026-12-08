@@ -20,8 +20,6 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
   (a : Interpretation (equationTheory E) U)
 
 local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
-local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F
-local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- Normalization has the source counit as its forward left factor,
 with the independently prescribed target pulled back along the same chart. -/

@@ -9,6 +9,7 @@ noncomputable section
 namespace SHIGURE.PolynomialRealizations
 open AlgebraicGeometry CategoryTheory SchemeDescent SemanticChanges RealizationFamilies
 
+/-- Cancellation of the left source counit recovers the given original endpoint square. -/
 private theorem unpasteEndpointSquare {C : Type*} [Category C]
     {A₀ A₁ B₀ B₁ F₀ F₁ : C}
     (x : A₀ ≅ B₀) (y : A₁ ⟶ B₁) (p : A₀ ⟶ A₁) (b : B₀ ⟶ B₁)

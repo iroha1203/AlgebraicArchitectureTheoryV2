@@ -7,6 +7,7 @@ universe u v
 namespace SHIGURE.PolynomialRealizations
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent
 
+/-- Restrict the module-mark equation on all overlap tests to the literal double overlap. -/
 theorem polynomialModuleMarksPairwise_of_comm
     {X : Scheme.{u}} (cover : FppfCover.{u,v} X) (A B : FppfModuleDescentData cover)
     (mark : ∀ i, (A.obj i).obj ⟶ (B.obj i).obj)
