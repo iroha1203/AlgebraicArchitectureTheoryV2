@@ -758,5 +758,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveEndpointFiber
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveStrictEndpointEquivalence
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveFixedExamples
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaCore
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaEndpointFiber
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
+import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisonExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

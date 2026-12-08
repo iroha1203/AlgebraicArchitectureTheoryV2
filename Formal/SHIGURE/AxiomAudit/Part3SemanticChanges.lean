@@ -306,6 +306,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextRowLaw
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextTotalLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawContextComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaCore
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaEndpointFiber
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
+import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisonExamples
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2257,7 +2264,70 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_simplex,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples.changedComparison_fails_composite_law,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face,
-  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face_onPath
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face_onPath,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.NativeComma,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.toComma,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.ofComma,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.objectEquiv,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.ComparisonGroupoid,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.comparisonEquivalence,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.endpoints,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison.ext,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison.commaIsoEquiv,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison.homEquiv,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison.homEquiv_source,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.Comparison.homEquiv_target,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.StrictEndpointFiber,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointState,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointObject,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointHom,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointHom_ofState,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointHom_strictEndpointObject,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointObject_strictEndpointHom,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointHomEquiv,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointComparison_unique,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointHom_invariant,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointReadout,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictEndpointEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.PrimitiveComparisonGroupoid,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveComparisonEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveComparisonSquare,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveComparisonSquare_iff,
+  SHIGURE.SemanticChanges.TensorTheory.PrimitiveComparison,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveComparisonHomEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.PrimitiveStrictEndpointFiber,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveStrictEndpointEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveStrictEndpoint_inverse_onSort,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.PrimitiveComparisonGroupoid,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveComparisonEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveComparisonSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveComparisonSquare_iff,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.PrimitiveComparison,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveComparisonHomEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.PrimitiveStrictEndpointFiber,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveStrictEndpointEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveStrictEndpoint_inverse_onSort,
+  SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample.merged_strict_projection_not_injective,
+  SHIGURE.SemanticChanges.TensorTheory.NativeGateExamples.distinct_variable_maps_no_strict_comparison,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.merged_specified_strict_whole_map,
+  SHIGURE.SemanticChanges.NativeFixedReduct.primitiveMapEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.pullback,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.primitiveMapEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.ComparisonGroupoid,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.comparisonEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.carrierSquare,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.comparisonHomEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.strictEndpointEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.primitiveMapEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.ComparisonGroupoid,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.comparisonEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.carrierSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.comparisonHomEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.strictEndpointEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.shared_strict_original_map,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.shared_distinct_variable_maps_no_strict_comparison
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
