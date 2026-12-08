@@ -15,6 +15,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveEndpointFiber
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveStrictEndpointEquivalence
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveFixedExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedChangeTransportReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialSharedReduct
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedTotal
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedContextRows
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedContext
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationModel
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationContext
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -174,7 +183,46 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_preservesOnTests,
   SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_fixedInterpretation_roundtrip,
   SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_identity_no_strict_comparison,
-  SHIGURE.PolynomialRealizations.SheafInterpretationExamples.rectangularRawMaps_not_preservesOnTests
+  SHIGURE.PolynomialRealizations.SheafInterpretationExamples.rectangularRawMaps_not_preservesOnTests,
+  SHIGURE.SemanticChanges.NativeFixedReduct.transportChanges_forget,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels.str,
+  SHIGURE.PolynomialRealizations.FixedShared.namedReduct,
+  SHIGURE.PolynomialRealizations.FixedShared.namedReduct_structure,
+  SHIGURE.PolynomialRealizations.FixedShared.namedReduct_map_onSort,
+  SHIGURE.PolynomialRealizations.FixedShared.namedPullbackSquare,
+  SHIGURE.PolynomialRealizations.FixedShared.namedReduct_fixes_iff,
+  SHIGURE.PolynomialRealizations.FixedShared.reductTransformation,
+  SHIGURE.PolynomialRealizations.FixedShared.totalReduct,
+  SHIGURE.PolynomialRealizations.FixedShared.FixedTotal,
+  SHIGURE.PolynomialRealizations.FixedShared.fixes_iff_original_components,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedComparisonEquiv,
+  SHIGURE.PolynomialRealizations.FixedShared.context_reduct_transformation,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictTotal,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictChanges,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictChanges_forget,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.smaller,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.larger,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.inside,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.vertexTheory,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.line,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.model,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.carrierChange,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.row,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.data,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.object,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.ambientChange,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.accepted,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rejectsChangedValue,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.forgetsOriginalObservations,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.retainedCollapse,
+  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct,
+  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct_vertical,
+  SHIGURE.SemanticChanges.NativeFixedReduct.ordinary_row_coefficient_change,
+  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct_precompose,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels.ofStructure,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels.ext,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictChangesForgetIso
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
