@@ -3,7 +3,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpoin
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFramedMode
 
 /-!
-# The rectangular endpoint triangle on the original geometric overlap
+# The rectangular endpoint square on the original geometric overlap
 
 ## Implementation notes
 
