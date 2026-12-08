@@ -9,6 +9,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComparison
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexRouteComparison
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedEdgeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCompositeEdges
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedMixedSimplex
 
 /-! # Kernel audit for the all-length change nerve and its transport -/
 
@@ -184,7 +191,24 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.changePathsToNerveNaturalityDiagramIso,
   SHIGURE.SemanticChanges.changePathsToNerveNaturalityIso,
   SHIGURE.SemanticChanges.changePathsToNerveNaturalityIso_vertex,
-  SHIGURE.SemanticChanges.changeNervePathsMap_evaluate
+  SHIGURE.SemanticChanges.changeNervePathsMap_evaluate,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_evaluation,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_identity,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_composition,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_edge,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_naturality,
+  SHIGURE.SemanticChanges.evaluatedSimplexMap_naturality_paste,
+  SHIGURE.SemanticChanges.evaluatedTransportComparison,
+  SHIGURE.SemanticChanges.EvaluatedTransportComparisonSimplexLaw,
+  SHIGURE.SemanticChanges.evaluatedTransportComparison_simplex,
+  SHIGURE.SemanticChanges.EvaluatedTransportRouteComparisonSimplexLaw,
+  SHIGURE.SemanticChanges.evaluatedTransportRouteComparison_simplex,
+  SHIGURE.SemanticChanges.evaluatedTransport_edge,
+  SHIGURE.SemanticChanges.evaluatedTransport_comp_edge,
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.Commutes,
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.Commutes.app,
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.commutes_pasting
 ]
 
 end SHIGURE.AxiomAudit.Part3ChangeNerve
