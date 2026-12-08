@@ -69,6 +69,7 @@ theorem rawEvaluation_map_rawComparison (X Y : RawChanges)
       rawComparisonChangeHomEquiv A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R data X Y c :=
   rfl
 
+/-- Evaluation is fully faithful on independent comparisons and recovers every actual arrow. -/
 instance : (rawEvaluation A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R data).IsEquivalence where
   faithful := (fullyFaithfulInducedFunctor eval).faithful
   full := (fullyFaithfulInducedFunctor eval).full

@@ -146,29 +146,6 @@ private def completedTotal (raw : TensorDomainStructure.Diagrams scalars sig)
   ⟨index, (RetainedPointwise.Specified.retainedFixedModels (K := theory sig) (P := theory sig)
     (names sig index) (context sig) scalars (complete scalars raw).obj).obj (completedFixed sig raw X)⟩
 
-/-- Reindexing an input tensor reflects injectivity of a domain inclusion after every scalar extension. -/
-private theorem original_slot_admitted {R M N : Type} [CommRing R]
-    [AddCommGroup M] [Module R M] [AddCommGroup N] [Module R N] (e : M ≃ₗ[R] N)
-    (D : Submodule R N) (admitted : UniversallyInjective (D.comap e.toLinearMap).subtype) :
-    UniversallyInjective D.subtype := by
-  intro S _ _ x y same
-  let q := (e.ofSubmodule' D).baseChange R S _ _
-  have square : D.subtype.comp (e.ofSubmodule' D).toLinearMap =
-      e.toLinearMap.comp (D.comap e.toLinearMap).subtype :=
-    LinearMap.ext fun _ => rfl
-  have extended := congrArg (fun f : D.comap e.toLinearMap →ₗ[R] N => f.baseChange S) square
-  simp only [LinearMap.baseChange_comp] at extended
-  have commute z : D.subtype.baseChange S (q z) =
-      e.toLinearMap.baseChange S ((D.comap e.toLinearMap).subtype.baseChange S z) :=
-    DFunLike.congr_fun extended z
-  apply q.symm.injective
-  apply admitted S
-  apply (e.baseChange R S _ _).injective
-  change e.toLinearMap.baseChange S ((D.comap e.toLinearMap).subtype.baseChange S (q.symm x)) =
-      e.toLinearMap.baseChange S ((D.comap e.toLinearMap).subtype.baseChange S (q.symm y))
-  rw [← commute, ← commute, q.apply_symm_apply, q.apply_symm_apply]
-  exact same
-
 /-- The full context keeps each original domain inclusion up to input reindexing. -/
 private theorem original_admitted (raw : TensorDomainStructure.Diagrams scalars sig)
     (admitted : (RetainedPointwise.Specified.retainedData (K := theory sig)
@@ -182,7 +159,7 @@ private theorem original_admitted (raw : TensorDomainStructure.Diagrams scalars 
   let sub := fixedNamesSubstitution (P := theory sig) shared scalars
   let e := domainInputs (S := C.selected.signature) raw.toTensorStructure sub.onSort _ _
     (sub.partialInputs p')
-  exact original_slot_admitted e (raw.dom p) (admitted p')
+  exact admitted_of_comap e (raw.dom p) (admitted p')
 
 end EvenUnary
 

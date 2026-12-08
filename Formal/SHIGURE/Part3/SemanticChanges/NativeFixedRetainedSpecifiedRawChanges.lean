@@ -73,7 +73,8 @@ private theorem rawChange_right_inv (X : Arrow Actual) : toArrow (ofArrow X) = X
   rcases X with ⟨⟨i, M⟩, ⟨l, N⟩, ⟨f, H⟩⟩
   change Arrow.mk (T := Actual) (show (⟨i, M⟩ : Actual) ⟶ ⟨l, N⟩ from
     ⟨f, stateEquivalence f M N ((stateEquivalence f M N).symm H)⟩) = _
-  rw [Equiv.apply_symm_apply] <;> rfl
+  simp only [Equiv.apply_symm_apply]
+  rfl
 
 /-- Every actual change has exactly its independent original primitive data. -/
 def rawArrowEquiv : Raw ≃ Arrow Actual where

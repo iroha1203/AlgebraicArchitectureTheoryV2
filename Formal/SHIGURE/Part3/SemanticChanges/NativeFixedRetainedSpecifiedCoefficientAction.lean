@@ -96,7 +96,8 @@ private theorem nativeCoefficientAt_reduct_const (i : J) :
   intro n d
   rw [← admittedCoefficientAt_forget A U names R data b i, Functor.assoc,
     Functor.Fiber.fiberInclusion_comp_eq_const
-      (p := fixedReduct (P := (U.val i).selected) n S) (S := d)] <;> rfl
+      (p := fixedReduct (P := (U.val i).selected) n S) (S := d)]
+  rfl
 
 /-- The native coefficient functor lands in the full independent fiber over the actual scalar image. -/
 def nativeCoefficientAt (i : J) : Models A U names R data.obj i ⥤

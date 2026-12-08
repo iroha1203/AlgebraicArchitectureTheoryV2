@@ -57,6 +57,7 @@ private theorem twoEdges_adjacent {C : Type*} [Category C] {X Y Z : C}
 def originalChain : ChangeNerveGroupoid SourceTotal 2 :=
   twoEdges (sourceEdge 3) (sourceEdge 5)
 
+/-- The two adjacent arrows of the original chain are the given native maps. -/
 theorem originalChain_adjacent :
     changeNerveEdge originalChain 0 1 (by decide) = sourceEdge 3 ∧
       changeNerveEdge originalChain 1 2 (by decide) = sourceEdge 5 :=
@@ -79,10 +80,12 @@ def coefficientPath :=
   (RawCompletion.supportedCoefficientPaths chosen contexts sharedNames (@kept) (@sharedTrees)
     (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo 2).obj originalPath
 
+/-- The native coefficient functor on the original marked two-edge example. -/
 abbrev actualCoefficient :=
   RawCompletion.originalSupportedCoefficientChange chosen contexts sharedNames (@kept) (@sharedTrees)
     (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo
 
+/-- The target objects whose retained datum admits coefficients at the original ring. -/
 abbrev targetSupport :=
   RawCompletion.originallyAdmitted chosen contexts sharedNames (@kept) (@sharedTrees)
     (@keptRelations) (@keptPartials) fourScalars sourceData
