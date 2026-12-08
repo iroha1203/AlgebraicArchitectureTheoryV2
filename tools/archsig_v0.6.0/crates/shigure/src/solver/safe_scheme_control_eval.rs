@@ -19,12 +19,17 @@ use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use std::collections::BTreeMap;
 
+pub(super) struct PeelCandidates<C> {
+    pub(super) values: Vec<C>,
+    pub(super) truncated_by_limit: bool,
+}
+
 /// 有限制御判定核が利用する係数環演算の共通トレイト。
 pub(super) trait ControlDomainOps<C: RingCoeff> {
     fn zero_coeff(&self) -> C;
     fn parse_expr(&self, expr: &PolyExpr, bindings: &ExprBindings) -> Result<Poly<C>, SilenceReason>;
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Result<C, SilenceReason>;
-    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> Vec<C>;
+    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<C>;
 }
 
 pub(super) struct QDomainOps;
@@ -62,11 +67,17 @@ impl ControlDomainOps<Rat> for QDomainOps {
         scalar_lit_to_rat(lit)
     }
 
-    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> Vec<Rat> {
-        alternating_small_ints(deg, max_enum_points)
+    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<Rat> {
+        let cap = max_enum_points.max(1);
+        let values = alternating_small_ints(deg, cap)
             .into_iter()
             .map(|n| Rat::from_int(BigInt::from(n)))
-            .collect()
+            .collect();
+        let truncated_by_limit = deg.saturating_add(1) > u64::try_from(cap).unwrap_or(u64::MAX);
+        PeelCandidates {
+            values,
+            truncated_by_limit,
+        }
     }
 }
 
@@ -83,11 +94,17 @@ impl ControlDomainOps<BigInt> for ZDomainOps {
         scalar_lit_to_z(lit)
     }
 
-    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> Vec<BigInt> {
-        alternating_small_ints(deg, max_enum_points)
+    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<BigInt> {
+        let cap = max_enum_points.max(1);
+        let values = alternating_small_ints(deg, cap)
             .into_iter()
             .map(BigInt::from)
-            .collect()
+            .collect();
+        let truncated_by_limit = deg.saturating_add(1) > u64::try_from(cap).unwrap_or(u64::MAX);
+        PeelCandidates {
+            values,
+            truncated_by_limit,
+        }
     }
 }
 
@@ -104,16 +121,21 @@ impl ControlDomainOps<FpElem> for FpDomainOps {
         scalar_lit_to_fp(lit, &self.modulus)
     }
 
-    fn peel_candidates(&self, _deg: u64, max_enum_points: usize) -> Vec<FpElem> {
-        let cap = BigUint::from(max_enum_points.max(1) as u64);
-        let top = if self.modulus < cap {
-            usize::try_from(&self.modulus).unwrap_or(max_enum_points)
+    fn peel_candidates(&self, _deg: u64, max_enum_points: usize) -> PeelCandidates<FpElem> {
+        let limit = max_enum_points.max(1);
+        let cap = BigUint::from(limit as u64);
+        let (top, truncated_by_limit) = if self.modulus <= cap {
+            (usize::try_from(&self.modulus).unwrap_or(limit), false)
         } else {
-            max_enum_points.max(1)
+            (limit, true)
         };
-        (0..top)
+        let values = (0..top)
             .map(|v| FpElem::from_checked_prime(BigInt::from(v), self.modulus.clone()))
-            .collect()
+            .collect();
+        PeelCandidates {
+            values,
+            truncated_by_limit,
+        }
     }
 }
 
@@ -300,7 +322,8 @@ fn peel_nonzero_witness<C: RingCoeff, D: ControlDomainOps<C>>(
             continue;
         }
         let mut chosen = None;
-        for cand in dom.peel_candidates(deg, limits.max_enum_points) {
+        let cand_set = dom.peel_candidates(deg, limits.max_enum_points);
+        for cand in cand_set.values {
             let bind = BTreeMap::from([(v_idx, cand.clone())]);
             let next_c = poly_c.partial_eval(&bind);
             limits
@@ -325,6 +348,18 @@ fn peel_nonzero_witness<C: RingCoeff, D: ControlDomainOps<C>>(
             }
         }
         let Some(val) = chosen else {
+            if cand_set.truncated_by_limit {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_enum_points".to_owned(),
+                    limit: limits.max_enum_points as u64,
+                    observed: deg.saturating_add(1),
+                    detail: format!(
+                        "counterexample argument witness search requires up to {} points, truncated by max_enum_points ({})",
+                        deg.saturating_add(1),
+                        limits.max_enum_points
+                    ),
+                });
+            }
             return Ok(None);
         };
         fixed.push(val);
@@ -450,13 +485,17 @@ pub(super) fn evaluate_control_initial_states<C: RingCoeff, D: ControlDomainOps<
         };
 
         let mut args_by_step = None;
-        let mut reached_map = None;
-        let mut residual_str = Some(res_poly.display(
-            &VarOrder::new((0..total_args).map(|i| format!("__u{i}")).collect())
-                .map_err(map_algebra_err)?,
-            MonomialOrder::Grevlex,
-        ));
-        let verified = if let Some(arg_vals) = peeled {
+        let arg_vals = if let Some(av) = peeled {
+            av
+        } else {
+            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!(
+                    "pullback polynomial on `{}` is nonzero in the coordinate ring, but vanishes on all concrete argument points in `{}`",
+                    st.id, spec.control_locations[worst.base_loc_idx].id
+                ),
+            });
+        };
+        let (reached_map, residual_str, verified) = {
             let mut step_arg_maps = Vec::with_capacity(worst.word.len());
             let mut cur_x = x0;
             for (step_idx, &ti) in worst.word.iter().enumerate() {
@@ -489,11 +528,11 @@ pub(super) fn evaluate_control_initial_states<C: RingCoeff, D: ControlDomainOps<
             if total_args > 0 {
                 args_by_step = Some(step_arg_maps);
             }
-            reached_map = Some(reached);
-            residual_str = Some(step_val.to_string());
-            path_valid && cur_loc == worst.base_loc_idx && !step_val.coeff_is_zero()
-        } else {
-            path_valid && cur_loc == worst.base_loc_idx && !res_poly.is_zero()
+            (
+                Some(reached),
+                Some(step_val.to_string()),
+                path_valid && cur_loc == worst.base_loc_idx && !step_val.coeff_is_zero(),
+            )
         };
 
         results.push(SafeSchemeStateResult {
@@ -675,10 +714,17 @@ pub(super) fn evaluate_control_dual_states<C: RingCoeff, D: ControlDomainOps<C>>
         };
 
         let mut args_by_step = None;
-        let mut reached_map = None;
-        let mut res_c_str = None;
-        let mut res_e_str = None;
-        let verified = if let Some(arg_vals) = peeled {
+        let arg_vals = if let Some(av) = peeled {
+            av
+        } else {
+            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!(
+                    "dual-probe pullback polynomial on `{}` is nonzero in the coordinate ring, but vanishes on all concrete argument points in `{}`",
+                    st.id, spec.control_locations[worst.base_loc_idx].id
+                ),
+            });
+        };
+        let (reached_map, res_c_str, res_e_str, verified) = {
             let mut step_arg_maps = Vec::with_capacity(worst.word.len());
             let mut cur_a = a0;
             let mut cur_b = b0;
@@ -715,14 +761,14 @@ pub(super) fn evaluate_control_dual_states<C: RingCoeff, D: ControlDomainOps<C>>
             if total_args > 0 {
                 args_by_step = Some(step_arg_maps);
             }
-            reached_map = Some(reached);
-            res_c_str = Some(step_c.to_string());
-            res_e_str = Some(step_e.to_string());
-            path_valid
-                && cur_loc == worst.base_loc_idx
-                && (!step_c.coeff_is_zero() || !step_e.coeff_is_zero())
-        } else {
-            path_valid && cur_loc == worst.base_loc_idx && (!res_c.is_zero() || !res_e.is_zero())
+            (
+                Some(reached),
+                Some(step_c.to_string()),
+                Some(step_e.to_string()),
+                path_valid
+                    && cur_loc == worst.base_loc_idx
+                    && (!step_c.coeff_is_zero() || !step_e.coeff_is_zero()),
+            )
         };
 
         results.push(SafeSchemeDualStateResult {

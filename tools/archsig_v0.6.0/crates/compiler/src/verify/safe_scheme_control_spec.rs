@@ -284,9 +284,11 @@ pub(super) fn stratify_safe_scheme_system(
             .iter()
             .any(|(tq, fnm)| tq == entity_qname && control_field_map.contains_key(fnm))
     });
-    let has_branches_in_op = ops
-        .iter()
-        .any(|op| op.post_assigns.iter().any(|pa| expr_has_if_or_match(&pa.value)));
+    let has_branches_in_op = ops.iter().any(|op| {
+        op.post_assigns
+            .iter()
+            .any(|pa| expr_has_if_or_match(&pa.value, ir))
+    });
     let has_any_guard = ops.iter().any(|op| op.is_guarded)
         || invs.iter().any(|inv| inv.when_expr.is_some());
 
@@ -412,7 +414,13 @@ pub(super) fn op_entity_param(op: &IrOperation, entity_qname: &str) -> Option<St
         .map(|(n, _)| n.clone())
 }
 
-fn expr_has_if_or_match(expr: &TypedExpr) -> bool {
+fn expr_has_if_or_match(expr: &TypedExpr, ir: &UnifiedIr) -> bool {
+    let mut visited_views = BTreeSet::new();
+    let inlined = inline_views_with_limit(expr, ir, &mut visited_views);
+    expr_has_if_or_match_inlined(&inlined)
+}
+
+fn expr_has_if_or_match_inlined(expr: &TypedExpr) -> bool {
     match &expr.kind {
         TypedExprKind::If { .. } | TypedExprKind::Match { .. } => true,
         TypedExprKind::Some(e)
@@ -423,31 +431,31 @@ fn expr_has_if_or_match(expr: &TypedExpr) -> bool {
         | TypedExprKind::TupleIndex { target: e, .. }
         | TypedExprKind::Pow { base: e, .. }
         | TypedExprKind::Unary { expr: e, .. }
-        | TypedExprKind::OwnedAll { owner: e, .. } => expr_has_if_or_match(e),
+        | TypedExprKind::OwnedAll { owner: e, .. } => expr_has_if_or_match_inlined(e),
         TypedExprKind::Ctor { args, .. }
         | TypedExprKind::ViewCall { args, .. }
         | TypedExprKind::Tuple(args)
         | TypedExprKind::ListLit(args)
-        | TypedExprKind::SetLit(args) => args.iter().any(expr_has_if_or_match),
+        | TypedExprKind::SetLit(args) => args.iter().any(expr_has_if_or_match_inlined),
         TypedExprKind::FnCall { callee, args } => {
-            expr_has_if_or_match(callee) || args.iter().any(expr_has_if_or_match)
+            expr_has_if_or_match_inlined(callee) || args.iter().any(expr_has_if_or_match_inlined)
         }
         TypedExprKind::Index { target, index } => {
-            expr_has_if_or_match(target) || expr_has_if_or_match(index)
+            expr_has_if_or_match_inlined(target) || expr_has_if_or_match_inlined(index)
         }
         TypedExprKind::Binary { lhs, rhs, .. } => {
-            expr_has_if_or_match(lhs) || expr_has_if_or_match(rhs)
+            expr_has_if_or_match_inlined(lhs) || expr_has_if_or_match_inlined(rhs)
         }
         TypedExprKind::Let { value, body, .. } => {
-            expr_has_if_or_match(value) || expr_has_if_or_match(body)
+            expr_has_if_or_match_inlined(value) || expr_has_if_or_match_inlined(body)
         }
         TypedExprKind::ListComp { elem, iter, filter, .. }
         | TypedExprKind::SetComp { elem, iter, filter, .. } => {
-            expr_has_if_or_match(elem)
-                || expr_has_if_or_match(iter)
-                || filter.as_deref().is_some_and(expr_has_if_or_match)
+            expr_has_if_or_match_inlined(elem)
+                || expr_has_if_or_match_inlined(iter)
+                || filter.as_deref().is_some_and(expr_has_if_or_match_inlined)
         }
-        TypedExprKind::Quant { body, .. } => expr_has_if_or_match(body),
+        TypedExprKind::Quant { body, .. } => expr_has_if_or_match_inlined(body),
         TypedExprKind::Unit
         | TypedExprKind::Bool(_)
         | TypedExprKind::String(_)
@@ -657,11 +665,64 @@ fn all_branch_conditions_inlined(
             all_branch_conditions_inlined(e, entity_param, control_fields, finite_locals, ir)
         }
         TypedExprKind::Ctor { args, .. }
+        | TypedExprKind::ViewCall { args, .. }
         | TypedExprKind::Tuple(args)
         | TypedExprKind::ListLit(args)
         | TypedExprKind::SetLit(args) => args.iter().all(|a| {
             all_branch_conditions_inlined(a, entity_param, control_fields, finite_locals, ir)
         }),
+        TypedExprKind::FnCall { callee, args } => {
+            all_branch_conditions_inlined(callee, entity_param, control_fields, finite_locals, ir)
+                && args.iter().all(|a| {
+                    all_branch_conditions_inlined(
+                        a,
+                        entity_param,
+                        control_fields,
+                        finite_locals,
+                        ir,
+                    )
+                })
+        }
+        TypedExprKind::Index { target, index } => {
+            all_branch_conditions_inlined(target, entity_param, control_fields, finite_locals, ir)
+                && all_branch_conditions_inlined(
+                    index,
+                    entity_param,
+                    control_fields,
+                    finite_locals,
+                    ir,
+                )
+        }
+        TypedExprKind::ListComp {
+            elem,
+            iter,
+            filter,
+            ..
+        }
+        | TypedExprKind::SetComp {
+            elem,
+            iter,
+            filter,
+            ..
+        } => {
+            all_branch_conditions_inlined(elem, entity_param, control_fields, finite_locals, ir)
+                && all_branch_conditions_inlined(
+                    iter,
+                    entity_param,
+                    control_fields,
+                    finite_locals,
+                    ir,
+                )
+                && filter.as_deref().is_none_or(|f| {
+                    all_branch_conditions_inlined(
+                        f,
+                        entity_param,
+                        control_fields,
+                        finite_locals,
+                        ir,
+                    )
+                })
+        }
         TypedExprKind::Binary { lhs, rhs, .. } => {
             all_branch_conditions_inlined(lhs, entity_param, control_fields, finite_locals, ir)
                 && all_branch_conditions_inlined(
@@ -695,7 +756,14 @@ fn all_branch_conditions_inlined(
         TypedExprKind::Quant { body, .. } => {
             all_branch_conditions_inlined(body, entity_param, control_fields, finite_locals, ir)
         }
-        _ => true,
+        TypedExprKind::Unit
+        | TypedExprKind::Bool(_)
+        | TypedExprKind::String(_)
+        | TypedExprKind::Int(_)
+        | TypedExprKind::Rat { .. }
+        | TypedExprKind::Fp { .. }
+        | TypedExprKind::None
+        | TypedExprKind::Var(_) => true,
     }
 }
 
@@ -799,7 +867,7 @@ fn collect_used_fields_inlined(
     }
 }
 
-fn ctor_paths_match(a: &str, b: &str) -> bool {
+pub(super) fn ctor_paths_match(a: &str, b: &str) -> bool {
     a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
 }
 

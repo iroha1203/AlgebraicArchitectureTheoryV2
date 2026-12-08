@@ -205,7 +205,7 @@ pub(super) fn specialize_expr_for_control(
 ) -> TypedExpr {
     let mut visited = BTreeSet::new();
     let inlined = inline_views_with_limit(expr, ir, &mut visited);
-    specialize_inlined(&inlined, entity_param, control_fields, local_vals)
+    specialize_inlined(&inlined, entity_param, control_fields, local_vals, ir)
 }
 
 fn specialize_inlined(
@@ -213,11 +213,12 @@ fn specialize_inlined(
     entity_param: &str,
     control_fields: &BTreeMap<String, IrValue>,
     local_vals: &BTreeMap<String, IrValue>,
+    ir: &UnifiedIr,
 ) -> TypedExpr {
     match &expr.kind {
         TypedExprKind::Var(name) => local_vals
             .get(name)
-            .map(|v| ir_value_to_typed_expr(v, &expr.ty))
+            .map(|v| ir_value_to_typed_expr(v, &expr.ty, ir))
             .unwrap_or_else(|| expr.clone()),
         TypedExprKind::FieldAccess {
             target,
@@ -229,7 +230,7 @@ fn specialize_inlined(
                 && matches!(&target.kind, TypedExprKind::Var(v) if v == entity_param)
                 && let Some(val) = control_fields.get(field)
             {
-                return ir_value_to_typed_expr(val, &expr.ty);
+                return ir_value_to_typed_expr(val, &expr.ty, ir);
             }
             TypedExpr {
                 kind: TypedExprKind::FieldAccess {
@@ -238,6 +239,7 @@ fn specialize_inlined(
                         entity_param,
                         control_fields,
                         local_vals,
+                        ir,
                     )),
                     owner_type_qname: owner_type_qname.clone(),
                     field: field.clone(),
@@ -247,7 +249,7 @@ fn specialize_inlined(
             }
         }
         TypedExprKind::TupleIndex { target, index } => {
-            let t = specialize_inlined(target, entity_param, control_fields, local_vals);
+            let t = specialize_inlined(target, entity_param, control_fields, local_vals, ir);
             if let TypedExprKind::Tuple(ref items) = t.kind
                 && let Some(elem) = items.get(*index)
             {
@@ -262,7 +264,7 @@ fn specialize_inlined(
             }
         }
         TypedExprKind::Unary { op, expr: inner } => {
-            let s = specialize_inlined(inner, entity_param, control_fields, local_vals);
+            let s = specialize_inlined(inner, entity_param, control_fields, local_vals, ir);
             if *op == UnaryOp::Not
                 && let TypedExprKind::Bool(b) = s.kind
             {
@@ -277,8 +279,8 @@ fn specialize_inlined(
             }
         }
         TypedExprKind::Binary { op, lhs, rhs } => {
-            let l = specialize_inlined(lhs, entity_param, control_fields, local_vals);
-            let r = specialize_inlined(rhs, entity_param, control_fields, local_vals);
+            let l = specialize_inlined(lhs, entity_param, control_fields, local_vals, ir);
+            let r = specialize_inlined(rhs, entity_param, control_fields, local_vals, ir);
             match op {
                 BinaryOp::And => match (&l.kind, &r.kind) {
                     (TypedExprKind::Bool(false), _) | (_, TypedExprKind::Bool(false)) => {
@@ -327,13 +329,13 @@ fn specialize_inlined(
             then_branch,
             else_branch,
         } => {
-            let sc = specialize_inlined(cond, entity_param, control_fields, local_vals);
+            let sc = specialize_inlined(cond, entity_param, control_fields, local_vals, ir);
             match sc.kind {
                 TypedExprKind::Bool(true) => {
-                    specialize_inlined(then_branch, entity_param, control_fields, local_vals)
+                    specialize_inlined(then_branch, entity_param, control_fields, local_vals, ir)
                 }
                 TypedExprKind::Bool(false) => {
-                    specialize_inlined(else_branch, entity_param, control_fields, local_vals)
+                    specialize_inlined(else_branch, entity_param, control_fields, local_vals, ir)
                 }
                 _ => TypedExpr {
                     kind: TypedExprKind::If {
@@ -343,12 +345,14 @@ fn specialize_inlined(
                             entity_param,
                             control_fields,
                             local_vals,
+                            ir,
                         )),
                         else_branch: Box::new(specialize_inlined(
                             else_branch,
                             entity_param,
                             control_fields,
                             local_vals,
+                            ir,
                         )),
                     },
                     ty: expr.ty.clone(),
@@ -356,7 +360,7 @@ fn specialize_inlined(
             }
         }
         TypedExprKind::Match { scrutinee, arms } => {
-            let sc = specialize_inlined(scrutinee, entity_param, control_fields, local_vals);
+            let sc = specialize_inlined(scrutinee, entity_param, control_fields, local_vals, ir);
             if let Some(sv) = typed_expr_to_ir_value(&sc) {
                 for arm in arms {
                     if let Some(bindings) = match_typed_pattern(&arm.pattern, &sv) {
@@ -367,6 +371,7 @@ fn specialize_inlined(
                             entity_param,
                             control_fields,
                             &inner_locals,
+                            ir,
                         );
                     }
                 }
@@ -390,6 +395,7 @@ fn specialize_inlined(
                                     entity_param,
                                     control_fields,
                                     &inner_locals,
+                                    ir,
                                 ),
                             }
                         })
@@ -399,11 +405,11 @@ fn specialize_inlined(
             }
         }
         TypedExprKind::Let { name, value, body } => {
-            let sv = specialize_inlined(value, entity_param, control_fields, local_vals);
+            let sv = specialize_inlined(value, entity_param, control_fields, local_vals, ir);
             if let Some(iv) = typed_expr_to_ir_value(&sv) {
                 let mut inner = local_vals.clone();
                 inner.insert(name.clone(), iv);
-                return specialize_inlined(body, entity_param, control_fields, &inner);
+                return specialize_inlined(body, entity_param, control_fields, &inner, ir);
             }
             let mut inner = local_vals.clone();
             inner.remove(name);
@@ -416,13 +422,14 @@ fn specialize_inlined(
                         entity_param,
                         control_fields,
                         &inner,
+                        ir,
                     )),
                 },
                 ty: expr.ty.clone(),
             }
         }
         _ => map_typed_expr_children(expr, |c| {
-            specialize_inlined(c, entity_param, control_fields, local_vals)
+            specialize_inlined(c, entity_param, control_fields, local_vals, ir)
         }),
     }
 }
@@ -471,7 +478,7 @@ pub(super) fn typed_expr_to_ir_value(expr: &TypedExpr) -> Option<IrValue> {
     }
 }
 
-fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> TypedExpr {
+fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType, ir: &UnifiedIr) -> TypedExpr {
     let kind = match val {
         IrValue::Unit => TypedExprKind::Unit,
         IrValue::Bool(b) => TypedExprKind::Bool(*b),
@@ -491,7 +498,7 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> TypedExpr {
                 ResolvedType::Option(it) => it.as_ref().clone(),
                 _ => ResolvedType::Unit,
             };
-            TypedExprKind::Some(Box::new(ir_value_to_typed_expr(inner, &inner_ty)))
+            TypedExprKind::Some(Box::new(ir_value_to_typed_expr(inner, &inner_ty, ir)))
         }
         IrValue::Tuple(items) => {
             let tys: Vec<ResolvedType> = match ty {
@@ -503,12 +510,30 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> TypedExpr {
                     .iter()
                     .enumerate()
                     .map(|(i, v)| {
-                        ir_value_to_typed_expr(v, tys.get(i).unwrap_or(&ResolvedType::Unit))
+                        ir_value_to_typed_expr(v, tys.get(i).unwrap_or(&ResolvedType::Unit), ir)
                     })
                     .collect(),
             )
         }
         IrValue::Ctor { path, args } => {
+            let arg_tys: Vec<ResolvedType> = match ty {
+                ResolvedType::Data(dq) => ir
+                    .object_model
+                    .data_types
+                    .get(dq)
+                    .and_then(|dt| {
+                        dt.ctors
+                            .iter()
+                            .find(|c| {
+                                crate::verify::safe_scheme_control_spec::ctor_paths_match(
+                                    &c.qname, path,
+                                )
+                            })
+                            .map(|c| c.args.clone())
+                    })
+                    .unwrap_or_else(|| vec![ResolvedType::Unit; args.len()]),
+                _ => vec![ResolvedType::Unit; args.len()],
+            };
             let (data_qname, ctor_short) = path
                 .rsplit_once('.')
                 .map_or((String::new(), path.clone()), |(d, s)| {
@@ -520,7 +545,10 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> TypedExpr {
                 ctor_short,
                 args: args
                     .iter()
-                    .map(|a| ir_value_to_typed_expr(a, &ResolvedType::Unit))
+                    .enumerate()
+                    .map(|(i, a)| {
+                        ir_value_to_typed_expr(a, arg_tys.get(i).unwrap_or(&ResolvedType::Unit), ir)
+                    })
                     .collect(),
             }
         }

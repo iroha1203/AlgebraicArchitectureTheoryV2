@@ -266,8 +266,22 @@ law L using S {
   }
 }
 "#;
+    let law_view_branch_num = r#"
+law L using S {
+  view clamp_val(v: Z): Z = if v > 0 then v - 1 else 1;
+  invariant required ok(i: Item) { i.amount == 5 }
+  operation clamp(i: Item) {
+    i.amount' = clamp_val(i.amount);
+  }
+}
+"#;
 
-    for law in [law_when_num, law_ctrl_assign_num, law_branch_num] {
+    for law in [
+        law_when_num,
+        law_ctrl_assign_num,
+        law_branch_num,
+        law_view_branch_num,
+    ] {
         let ir = compile_inline(schema, law, map);
         let (env, _) = run_all_words(&ir, "s0", "S.Item", vec![], false);
         assert_eq!(env.verdict, Verdict::Undetermined, "law={law}");

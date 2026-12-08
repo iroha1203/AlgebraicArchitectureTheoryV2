@@ -253,7 +253,11 @@ pub(super) fn build_control_outcome(
                 bounded: false,
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: reeval_ok,
-                caveat: "shortest finite-control counterexample word verified via independent forward evaluation".to_owned(),
+                caveat: if reeval_ok {
+                    "shortest finite-control counterexample word verified via independent forward evaluation".to_owned()
+                } else {
+                    "polynomial pullback is nonzero over coordinate ring without a concrete R-point forward witness".to_owned()
+                },
                 applicability_checks: checks,
                 certificates: certs,
                 reevaluation_doc: reeval_doc,
@@ -319,7 +323,7 @@ fn verify_counterexample_with_eval(
     loc_law_sources: &BTreeMap<(String, String), &IrInvariant>,
 ) -> archsig_eval::EvalResult<bool> {
     if st.reached_state.is_none() {
-        return Ok(st.verified);
+        return Ok(false);
     }
     let Some(word) = &st.counterexample_word else {
         return Ok(true);

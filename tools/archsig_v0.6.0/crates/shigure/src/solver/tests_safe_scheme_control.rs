@@ -399,4 +399,111 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
         Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
             if limit_name == "max_enum_points"
     ));
+
+    // 4. Exhaustive Fp(2) vanishing polynomial (u^2 + u) must fail closed as FiniteEnumerationOutOfScope
+    let frob_fp2 = validate_safe_scheme_task(SafeSchemeTaskSpec {
+        name: "FrobFp2".into(),
+        coeff_domain: CoeffDomain::Fp(BigUint::from(2u32)),
+        provenance: sample_prov(),
+        vars: vec!["x".into()],
+        laws: vec![],
+        operations: vec![],
+        control_locations: vec![
+            SafeSchemeControlLocationSpec {
+                id: "Init".into(),
+                laws: vec![],
+            },
+            SafeSchemeControlLocationSpec {
+                id: "Done".into(),
+                laws: vec![SafeSchemeLawSpec {
+                    name: "zero".into(),
+                    poly: pv("x"),
+                }],
+            },
+        ],
+        control_transitions: vec![SafeSchemeControlTransitionSpec {
+            name: "frob".into(),
+            from_location: "Init".into(),
+            to_location: "Done".into(),
+            arg_vars: vec!["u".into()],
+            updates: BTreeMap::from([(
+                "x".into(),
+                PolyExpr::Add(
+                    Box::new(pv("x")),
+                    Box::new(PolyExpr::Add(
+                        Box::new(PolyExpr::Pow(Box::new(pa("u")), 2)),
+                        Box::new(pa("u")),
+                    )),
+                ),
+            )]),
+        }],
+        initial_states: vec![SafeSchemeInitialStateSpec {
+            id: "c0".into(),
+            control_location: Some("Init".into()),
+            values: BTreeMap::from([(
+                "x".into(),
+                lit_for(&CoeffDomain::Fp(BigUint::from(2u32)), 0),
+            )]),
+        }],
+        dual_states: vec![],
+        unobserved_slots: vec![],
+    })
+    .unwrap();
+    let out_frob = solve_safe_scheme_task(&frob_fp2);
+    assert!(matches!(
+        out_frob.verdict,
+        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { ref detail })
+            if detail.contains("vanishes on all concrete argument points")
+    ));
+
+    // 5. Q witness search truncated by max_enum_points must fail closed with ResourceLimitExceeded
+    let q_trunc = validate_safe_scheme_task(SafeSchemeTaskSpec {
+        name: "QTrunc".into(),
+        coeff_domain: CoeffDomain::Q,
+        provenance: sample_prov(),
+        vars: vec!["x".into()],
+        laws: vec![],
+        operations: vec![],
+        control_locations: vec![SafeSchemeControlLocationSpec {
+            id: "L".into(),
+            laws: vec![SafeSchemeLawSpec {
+                name: "zero".into(),
+                poly: pv("x"),
+            }],
+        }],
+        control_transitions: vec![SafeSchemeControlTransitionSpec {
+            name: "poly".into(),
+            from_location: "L".into(),
+            to_location: "L".into(),
+            arg_vars: vec!["u".into()],
+            updates: BTreeMap::from([(
+                "x".into(),
+                PolyExpr::Add(
+                    Box::new(pv("x")),
+                    Box::new(PolyExpr::Sub(
+                        Box::new(PolyExpr::Pow(Box::new(pa("u")), 2)),
+                        Box::new(pa("u")),
+                    )),
+                ),
+            )]),
+        }],
+        initial_states: vec![SafeSchemeInitialStateSpec {
+            id: "s0".into(),
+            control_location: Some("L".into()),
+            values: BTreeMap::from([("x".into(), lit_for(&CoeffDomain::Q, 0))]),
+        }],
+        dual_states: vec![],
+        unobserved_slots: vec![],
+    })
+    .unwrap();
+    let lim2 = ShigureLimits {
+        max_enum_points: 2,
+        ..ShigureLimits::default()
+    };
+    let out_trunc = with_active_limits(&lim2, || solve_safe_scheme_task(&q_trunc));
+    assert!(matches!(
+        out_trunc.verdict,
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_enum_points"
+    ));
 }
