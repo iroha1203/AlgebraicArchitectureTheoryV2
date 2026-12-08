@@ -62,6 +62,17 @@ def expressionSupport (P : Presentation k) : {X Y : TensorShape P.signature.Sort
       | .smul _ a => expressionSupport P a
       | _ => ∅
 
+omit [CommRing k] in
+/-- Equal typed programs have the same declaration support once their input and output shapes agree. -/
+theorem expressionSupport_eq_of_heq (P : Presentation k)
+    {X Y X' Y' : TensorShape P.signature.SortType}
+    {e : TensorExpression k P.signature X Y} {e' : TensorExpression k P.signature X' Y'}
+    (inputs : X = X') (output : Y = Y') (h : HEq e e') :
+    expressionSupport P e = expressionSupport P e' := by
+  cases inputs
+  cases output
+  exact congrArg (expressionSupport P) (eq_of_heq h)
+
 /-- The declaration support of a written equation in Section 7.1 includes both programs, so
 closure retains their intermediate syntax as well as their boundaries. Named Law leaves
 are recorded separately by `ProofTree.support`. -/

@@ -509,5 +509,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExampl
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingMixedObservationReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedContexts
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorOneReadContext
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorMergedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationContext
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationModels
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedPartialExample
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
