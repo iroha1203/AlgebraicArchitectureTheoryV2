@@ -72,6 +72,25 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExampl
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingMixedObservationReadout
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportComparisonPasting
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportRouteUnits
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportInterchangeUnits
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedTransportEquality
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCellTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportFunctorEquality
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChangeNerveCellTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedNervePastingTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawInterchangeUnits
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportComparisonInverse
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportRouteAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportInterchangeCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawCoefficientPasting
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawContextPasting
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportCompositionCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCompositionAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathNativeComposition
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHigherPastingExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1149,7 +1168,53 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContext_H_map_eq,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContextComparison_toArrowIso_eq,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContext_allComparisons_mapArrow_eq,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.mixedPathsEvaluation_agrees
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.mixedPathsEvaluation_agrees,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_trans,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_whiskerRight,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_whiskerLeft,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_leftUnitor,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_rightUnitor,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_interchange_right_unit,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_interchange_left_unit,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedTotal.reflectsIsoHomTransport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedTotal.liftNativeNatIso_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientUnit_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientComposition_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextUnit_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextComposition_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContext_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_exists_eqToIso,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.changeNerveMapIso_eqToIso,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.changeNerveMapIso_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.changeNerveMapComp_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.changeNerveMapId_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveAlongUnit_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveAlongComposition_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveAlongInterchange_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContextPaths_coefficientUnit,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContextPaths_contextUnit,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_symm,
+  SHIGURE.SemanticChanges.EvaluatedTransport.paste_associator,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_associator,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_interchange_lower_first,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_interchange_upper_first,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContextPaths_coefficientComposition,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContextPaths_contextComposition,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_composition_coherence,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedPathsAlongComposition_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedPathsAlongComposition_assoc_of_target_eq,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientBetween_congr,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientComposition_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedContextSupport.comp_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextComposition_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientPathsComposition_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextPathsComposition_assoc,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.reduceToFour,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.reduceToTwo,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientTower,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientTower_agrees,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientUnit,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientUnit_agrees
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
