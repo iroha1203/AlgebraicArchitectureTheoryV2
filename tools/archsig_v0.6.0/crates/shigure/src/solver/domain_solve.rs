@@ -1,18 +1,20 @@
 //! Z アフィン（Smith 標準形）および F_p 有限全列挙のドメイン特化ソルバ（G-141 D4）。
 
 use crate::algebra::{
-    AffineSolutionZ, ExprBindings, Poly, Rat, VarOrder, rabinowitsch_solve, solve_affine_z,
-    solve_fp_enumeration,
+    AffineSolutionZ, ExprBindings, FpAlgebraicOutcome, FpElem, Poly, Rat, VarOrder,
+    quotient_membership_locus_fp, rabinowitsch_solve, solve_affine_z, solve_fp_algebraic,
+    try_prime_power_refutation_z,
 };
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome};
+use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason, SolverOutcome};
+use crate::ir::term::PolyExpr;
 use crate::ir::validate::CheckedShigureTask;
-use crate::solver::common_solve::{collect_eval_and_extra, lift_z_to_q};
-use crate::solver::context::{SolveCtx, display_polys};
-use crate::solver::preservation::{
-    PreservationObligation, extract_closed_residuals_fp, map_algebra_silence,
+use crate::solver::common_solve::{
+    collect_eval_and_extra, decide_fp_quotient_exact, extract_obligation_ambient_eqs, lift_z_to_q,
 };
+use crate::solver::context::{SolveCtx, display_polys};
+use crate::solver::preservation::{PreservationObligation, map_algebra_silence};
 use crate::solver::restore::{
     find_witness_point_z, polys_to_affine_system_z, restore_and_reeval_fp, restore_and_reeval_z,
 };
@@ -89,6 +91,24 @@ pub(crate) fn solve_affine_direct_z(
                     ));
                     return ctx.refuted(residual_display, None);
                 }
+                let limits = crate::limits::active_limits();
+                if let Ok(Some(obs)) =
+                    try_prime_power_refutation_z(eqs_z, invs_z, param_vars.len(), &limits)
+                    && obs.verified
+                {
+                    ctx.checks.push(ApplicabilityCheck::passed(
+                        "hensel_local_obstruction_verified",
+                        MathClause::AatAppCLemCDot12,
+                    ));
+                    return ctx.refuted(
+                        residual_display,
+                        Some(EmptyWitness {
+                            generators: vec![format!("mod_{}^{} = {}", obs.prime, obs.exponent, obs.modulus)],
+                            cofactors: vec![],
+                            verified: true,
+                        }),
+                    );
+                }
                 let reason = SilenceReason::NonLinearRationalOrIntegerExistence {
                     point_domain: PointDomain::IntegerPoints,
                     detail: "no concrete integer point making invertible expressions units in Z (|g| = 1) was verified within deterministic witness search".to_owned(),
@@ -152,65 +172,182 @@ pub(crate) fn solve_over_fp(
         ));
         return ctx.undetermined(vec![], reason);
     }
-    let residuals = match extract_closed_residuals_fp(obligations, param_vars.vars(), modulus) {
-        Ok(Some(r)) => r,
-        Ok(None) => {
-            let reason = SilenceReason::QuotientIdealOutOfScope {
-                detail: "parametric quotient state-law stratification over F_p is out of scope"
-                    .to_owned(),
-            };
-            ctx.checks.push(ApplicabilityCheck::failed(
-                "fp_quotient_out_of_scope",
-                MathClause::G141D4,
-                reason.code(),
-            ));
-            return ctx.undetermined(vec![], reason);
-        }
+    let limits = crate::limits::active_limits();
+    let Some(zero_fp) = crate::algebra::FpElem::zero(modulus.clone()) else {
+        let reason = SilenceReason::UnsupportedCoeffRing {
+            domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
+            detail: format!("modulus `{modulus}` is not prime"),
+        };
+        return ctx.undetermined(vec![], reason);
+    };
+    let eval_refs: Vec<&EvalCondition> = eval_cond.into_iter().collect();
+    let (all_eqs, strata) = match collect_fp_strata(
+        obligations,
+        &[],
+        &eval_refs,
+        param_vars,
+        modulus,
+        &zero_fp,
+        &limits,
+        &mut ctx.checks,
+    ) {
+        Ok(pair) => pair,
         Err(reason) => return ctx.undetermined(vec![], reason),
     };
-
-    let param_bind = ExprBindings::params_only(param_vars);
-    let mut all_eqs = residuals.clone();
-    let eval_refs: Vec<&EvalCondition> = eval_cond.into_iter().collect();
-    let (ev_eqs, invs) = match collect_eval_and_extra(&[], &eval_refs, &param_bind, |e, b| {
-        Poly::from_expr_fp(e, b, modulus)
-    }) {
-        Ok(pair) => pair,
-        Err(reason) => return ctx.undetermined(display_polys(&residuals, param_vars), reason),
-    };
-    all_eqs.extend(ev_eqs);
-
     let residual_display = display_polys(&all_eqs, param_vars);
-    match solve_fp_enumeration(
-        &all_eqs,
-        &invs,
-        param_vars.len(),
-        modulus,
-        crate::limits::active_limits().max_fp_points,
-    ) {
-        Ok(fp_res) => {
-            ctx.checks.push(ApplicabilityCheck::passed(
-                "fp_finite_enumeration_complete",
-                MathClause::G141D4,
-            ));
-            if let Some(first) = fp_res.solutions.first() {
-                match restore_and_reeval_fp(task.pair(), eval_cond, param_vars, first, modulus) {
+    let mut ref_witness = None;
+    for (s_eqs, s_invs) in &strata {
+        match solve_fp_algebraic(s_eqs, s_invs, param_vars, modulus, 1, &limits) {
+            Ok(FpAlgebraicOutcome::Solutions(sols)) if !sols.is_empty() => {
+                ctx.checks.push(ApplicabilityCheck::passed(
+                    "fp_algebraic_solver_complete",
+                    MathClause::G141D4,
+                ));
+                match restore_and_reeval_fp(task.pair(), eval_cond, param_vars, &sols[0], modulus) {
                     Ok(artifact) if artifact.reeval.matched => {
-                        ctx.established(residual_display, Some(artifact), None)
+                        return ctx.established(residual_display, Some(artifact), None);
                     }
-                    Ok(artifact) => ctx.undetermined(
-                        residual_display,
-                        SilenceReason::ApplicabilityConditionNotMet {
-                            condition: "restored_model_reevaluation_matched".to_owned(),
-                            detail: artifact.reeval.detail,
-                        },
-                    ),
-                    Err(reason) => ctx.undetermined(residual_display, reason),
+                    Ok(artifact) => {
+                        return ctx.undetermined(
+                            residual_display,
+                            SilenceReason::ApplicabilityConditionNotMet {
+                                condition: "restored_model_reevaluation_matched".to_owned(),
+                                detail: artifact.reeval.detail,
+                            },
+                        );
+                    }
+                    Err(reason) => return ctx.undetermined(residual_display, reason),
                 }
-            } else {
-                ctx.refuted(residual_display, None)
+            }
+            Ok(FpAlgebraicOutcome::Solutions(_)) => {}
+            Ok(FpAlgebraicOutcome::Empty { witness }) => {
+                if ref_witness.is_none() {
+                    ref_witness = witness;
+                }
+            }
+            Err(reason) => return ctx.undetermined(residual_display, reason),
+        }
+    }
+    ctx.checks.push(ApplicabilityCheck::passed(
+        "fp_algebraic_solver_complete",
+        MathClause::G141D4,
+    ));
+    ctx.refuted(residual_display, ref_witness)
+}
+
+pub(crate) type FpStrataPair = (Vec<Poly<FpElem>>, Vec<(Vec<Poly<FpElem>>, Vec<Poly<FpElem>>)>);
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn collect_fp_strata(
+    obligations: &[PreservationObligation],
+    extra_param_eqs: &[PolyExpr],
+    eval_conds: &[&EvalCondition],
+    param_vars: &VarOrder,
+    modulus: &BigUint,
+    fp_zero: &FpElem,
+    limits: &crate::limits::ShigureLimits,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<FpStrataPair, SilenceReason> {
+    let param_bind = ExprBindings::params_only(param_vars);
+    let mut ambient_eqs = Vec::new();
+    let mut quotient_groups = Vec::new();
+    for ob in obligations {
+        if !ob.source_laws.is_empty() {
+            if param_vars.is_empty() {
+                match decide_fp_quotient_exact(ob, modulus)? {
+                    Some(true) => continue,
+                    Some(false) => {
+                        ambient_eqs.push(Poly::one(0, fp_zero.clone()));
+                        continue;
+                    }
+                    None => {
+                        let reason = SilenceReason::QuotientIdealOutOfScope {
+                            detail: "nonlinear multi-generator quotient state-law membership over F_p is out of scope".to_owned(),
+                        };
+                        checks.push(ApplicabilityCheck::failed(
+                            "fp_quotient_out_of_scope",
+                            MathClause::G141D4,
+                            reason.code(),
+                        ));
+                        return Err(reason);
+                    }
+                }
+            }
+            let (_, ob_bind) =
+                ExprBindings::from_slices(&ob.state_vars, &ob.arg_vars, param_vars.vars())
+                    .map_err(map_algebra_silence)?;
+            let target_p =
+                Poly::from_expr_fp(&ob.target, &ob_bind, modulus).map_err(map_algebra_silence)?;
+            if target_p.is_zero() {
+                continue;
+            }
+            let mut src_polys = Vec::new();
+            for l in &ob.source_laws {
+                let p = Poly::from_expr_fp(l, &ob_bind, modulus).map_err(map_algebra_silence)?;
+                if !p.is_zero() {
+                    src_polys.push(p);
+                }
+            }
+            let sa = ob.state_vars.len() + ob.arg_vars.len();
+            match quotient_membership_locus_fp(
+                &target_p,
+                &src_polys,
+                sa,
+                param_vars,
+                fp_zero,
+                limits,
+            ) {
+                Ok(grp) => quotient_groups.push(grp),
+                Err(reason) => {
+                    checks.push(ApplicabilityCheck::failed(
+                        "fp_quotient_out_of_scope",
+                        MathClause::G141D4,
+                        reason.code(),
+                    ));
+                    return Err(reason);
+                }
+            }
+            continue;
+        }
+        extract_obligation_ambient_eqs(
+            ob,
+            param_vars,
+            |e, b| Poly::from_expr_fp(e, b, modulus),
+            &mut ambient_eqs,
+        )?;
+    }
+
+    let (ex_eqs, invs_fp) =
+        collect_eval_and_extra(extra_param_eqs, eval_conds, &param_bind, |e, b| {
+            Poly::from_expr_fp(e, b, modulus)
+        })?;
+    ambient_eqs.extend(ex_eqs);
+    let mut strata = vec![(ambient_eqs.clone(), invs_fp)];
+    for grp in quotient_groups {
+        if grp.is_empty() {
+            strata.clear();
+            break;
+        }
+        let mut next = Vec::new();
+        for (cur_eqs, cur_invs) in &strata {
+            for s in &grp {
+                if next.len() >= limits.max_quotient_branches {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_quotient_branches".to_owned(),
+                        limit: limits.max_quotient_branches as u64,
+                        observed: next.len().saturating_add(1) as u64,
+                        detail: "Fp quotient branch intersection exceeded max_quotient_branches"
+                            .to_owned(),
+                    });
+                }
+                let mut eqs = cur_eqs.clone();
+                eqs.extend(s.equations.iter().cloned());
+                let mut invs = cur_invs.clone();
+                invs.extend(s.invertibles.iter().cloned());
+                next.push((eqs, invs));
             }
         }
-        Err(reason) => ctx.undetermined(residual_display, reason),
+        strata = next;
     }
+    Ok((ambient_eqs, strata))
 }

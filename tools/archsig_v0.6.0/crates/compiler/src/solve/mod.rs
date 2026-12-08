@@ -1,7 +1,11 @@
 //! Stage B-2 パス 2 `solve` 全 7 経路ディスパッチャおよび経路 1（有限修復核）。
 
 pub(crate) mod algebraic;
+pub(crate) mod algebraic_advanced;
 pub(crate) mod algebraic_finalize;
+pub(crate) mod coalgebra_lower;
+pub(crate) mod coalgebra_solve;
+pub(crate) mod coalgebra_specialize;
 pub(crate) mod diagnose;
 pub(crate) mod future_req;
 pub(crate) mod future_req_lower;

@@ -1,6 +1,9 @@
 //! `solve` 候補復元・独立再評価検算・`CandidateEntry` 構築。
 
 use crate::shigure_bridge::CompileCtx;
+use crate::solve::coalgebra_lower::{
+    ReconstructedDiscrete, format_discrete_param_assignments, reconstruct_discrete_assignments,
+};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use archsig_eval::repair::resolve_change_decl;
 use archsig_eval::{
@@ -76,10 +79,28 @@ pub(crate) fn restore_and_reeval_candidate(
     let mut changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
     let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
 
+    let reconstructed = if !prob.discrete_params.is_empty() {
+        Some(reconstruct_discrete_assignments(prob, param_lits)?)
+    } else {
+        None
+    };
+
     for slot in &prob.allow_slots {
-        let post_lit = eval_poly_expr_at(&slot.post_poly, param_lits, &prob.domain)
-            .map_err(EvalError::invalid)?;
-        let ir_val = scalar_to_typed_ir_value(&post_lit, &slot.field_ty);
+        let ir_val = if let Some(dpost) = &slot.discrete_post {
+            let idx = reconstructed
+                .as_ref()
+                .map(|r| r.active_combo_idx)
+                .ok_or_else(|| EvalError::invalid("missing reconstructed discrete state for slot"))?;
+            dpost
+                .branch_values
+                .get(idx)
+                .cloned()
+                .ok_or_else(|| EvalError::invalid("discrete slot branch index out of bounds"))?
+        } else {
+            let post_lit = eval_poly_expr_at(&slot.post_poly, param_lits, &prob.domain)
+                .map_err(EvalError::invalid)?;
+            scalar_to_typed_ir_value(&post_lit, &slot.field_ty)
+        };
         let key = (slot.subject_id.clone(), slot.field_name.clone());
         overlay.insert_known(key.clone(), ir_val.clone());
         assignments.insert(key.clone(), ir_val.clone());
@@ -93,7 +114,8 @@ pub(crate) fn restore_and_reeval_candidate(
         }
     }
 
-    let (reeval_ok, detail_msg) = independent_reevaluate(ctx, prob, param_lits, &overlay)?;
+    let (reeval_ok, detail_msg) =
+        independent_reevaluate(ctx, prob, param_lits, reconstructed.as_ref(), &overlay)?;
 
     let assign_json: Vec<WireJson> = assignments
         .iter()
@@ -109,13 +131,25 @@ pub(crate) fn restore_and_reeval_candidate(
         .iter()
         .map(|(s, f)| WireJson::Str(format!("{s}.{f}")))
         .collect();
-    let param_json: BTreeMap<String, WireJson> = param_lits
+    let mut display_params: BTreeMap<String, String> = param_lits
         .iter()
-        .map(|(k, v)| (k.clone(), WireJson::Str(v.to_string())))
+        .filter(|(k, _)| {
+            reconstructed
+                .as_ref()
+                .is_none_or(|r| !r.indicator_vars.contains(*k))
+        })
+        .map(|(k, v)| (k.clone(), v.to_string()))
+        .collect();
+    if let Some(rec) = &reconstructed {
+        display_params.extend(format_discrete_param_assignments(rec));
+    }
+    let param_json: BTreeMap<String, WireJson> = display_params
+        .iter()
+        .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
         .collect();
 
-    let label = if !param_lits.is_empty() {
-        param_lits
+    let label = if !display_params.is_empty() {
+        display_params
             .iter()
             .map(|(k, v)| format!("{k}={v}"))
             .collect::<Vec<_>>()
@@ -156,6 +190,7 @@ fn independent_reevaluate(
     ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
     param_lits: &BTreeMap<String, ScalarLit>,
+    reconstructed: Option<&ReconstructedDiscrete>,
     overlay: &SnapshotOverlay,
 ) -> Result<(bool, String), EvalError> {
     let mut inv_targets = prob.active_targets.clone();
@@ -264,6 +299,9 @@ fn independent_reevaluate(
                 }
             }
             for (pname, lit) in param_lits {
+                if reconstructed.is_some_and(|r| r.indicator_vars.contains(pname)) {
+                    continue;
+                }
                 let pty = ch
                     .params
                     .iter()
@@ -274,6 +312,11 @@ fn independent_reevaluate(
                     pname.clone(),
                     EvalVal::Known(scalar_to_typed_ir_value(lit, &pty)),
                 );
+            }
+            if let Some(rec) = reconstructed {
+                for (dname, dval) in &rec.values {
+                    env.insert(dname.clone(), EvalVal::Known(dval.clone()));
+                }
             }
             let mut trace = EvalTrace::default();
             for g in &ch.goal_exprs {

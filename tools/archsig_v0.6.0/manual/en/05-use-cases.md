@@ -24,8 +24,8 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 ## Use Case 3: Pre-Edit Repair Search, Optimization & Future Requirements
 - **Assets**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **Flow**:
-  1. `archsig solve --change Rules.fix_pair --snapshot v0` returns `established` (exit `0`) with indexed candidates `h_...#0, #1, ...`; chain `show h#0`, `explain h`, and `verify --on h#0`.
-  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness`, and minimal conflicting clauses; `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
+  1. `archsig solve --change Rules.fix_pair --snapshot v0` returns `established` (exit `0`) with indexed candidates `h_...#0, #1, ...`; chain `show h#0`, `explain h`, and `verify --on h#0` (supports mixed finite `Bool`/`data` + `Z`/`Q`/`Fp` parameters, large-prime `Fp(p)` polynomial systems, and Hensel–Newton simple-root lifting over `Z`/`Q`).
+  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), and minimal conflicting clauses; `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
   3. `--optimize scope,cost` produces Pareto-optimal repair scopes vs observation costs; `--future-req ... --compare-law AltRules` computes first-order lifting obstructions and smooth charts.
 
 ## Use Case 4: Lock Freshness, Safe Relocation, Impact & Internal Replacement

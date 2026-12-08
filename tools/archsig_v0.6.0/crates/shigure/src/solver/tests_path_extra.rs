@@ -468,8 +468,21 @@ fn path_review_regressions_m01_m02_m04() {
         }),
         provenance: Provenance::new(vec![orig("m01")], vec![MathClause::G140P5Dot2]),
     };
+    // x^2 - 2 = 0 (Z, IntegerPoints) は補題 C.12 の mod 4 局所不能により厳密に Refuted。
+    assert_eq!(
+        solve_path_task(&CheckedPathTask::validate(m01_path.clone()).unwrap()).verdict,
+        Verdict::Refuted
+    );
+
+    // 局所不能のない Hasse 反例 (x^2 - 17)(x^2 - 13)(x^2 - 221) = 0 は M-01 の通り Undetermined を維持。
+    let x = PolyExpr::state("x");
+    let hasse_expr = (PolyExpr::pow(x.clone(), 2) - clit(&z, 17))
+        * (PolyExpr::pow(x.clone(), 2) - clit(&z, 13))
+        * (PolyExpr::pow(x, 2) - clit(&z, 221));
+    let mut m01_hasse = m01_path;
+    m01_hasse.protocol.as_mut().unwrap().start_laws[0].polynomial = hasse_expr;
     assert!(matches!(
-        solve_path_task(&CheckedPathTask::validate(m01_path).unwrap()).verdict,
+        solve_path_task(&CheckedPathTask::validate(m01_hasse).unwrap()).verdict,
         Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::IntegerPoints,
             ..
