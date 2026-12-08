@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalEndpointContextFamilyPullback
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalEndpointContextFamilyEvaluatedComparison
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextMatrixEvaluation
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialCoefficientModFourReduction
 
@@ -173,15 +173,9 @@ private theorem reducedOriginalIdentityForward :
   change (Pi.single (0 : Fin 1) (1 : ZMod 2) : Fin 1 → ZMod 2) 0 = 1
   exact Pi.single_eq_same (M := fun _ : Fin 1 => ZMod 2) (0 : Fin 1) 1
 
-/-- The same original rich identity record carries one permitted two-entry
-witness through both orders and both strict displays under ℤ/4 → ℤ/2. -/
-theorem properModFour_nonflat_mixed_identity_witness :
-    (letI := modFourToModTwoAlgebra; ¬ Module.Flat (ZMod 4) (ZMod 2)) ∧
-    ∃ x : EvaluatedFiber sourceEvaluation reducedCondition,
-      x.fst = properMatrixMarkedRecord false ∧
-      ((leftConditional).obj x).snd = x.snd ∧ ((rightConditional).obj x).snd = x.snd ∧
-      ((leftStrict).obj x).snd = x.snd ∧ ((rightStrict).obj x).snd = x.snd := by
-  refine ⟨modFourToModTwo_not_flat, ?_⟩
+/-- The chosen accepted identity is the original whole marked record
+with its evaluated forward and inverse parameter entries. -/
+def properModFourMixedEvaluatedIdentity : EvaluatedFiber sourceEvaluation reducedCondition := by
   have accepted : ((sourceEvaluation).obj (properMatrixMarkedRecord false)).as ∈ reducedCondition := by
     change (fun _ : Fin 1 => ((sourceEvaluation).obj (properMatrixMarkedRecord false)).as 0) ∈
       PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 2)
@@ -191,8 +185,34 @@ theorem properModFour_nonflat_mixed_identity_witness :
       simp only [parameterEquation, map_sub, MvPolynomial.aeval_X, map_one, sub_self]
     · intro j
       simpa only [parameterUnit, MvPolynomial.aeval_X] using (show IsUnit (1 : ZMod 2) from isUnit_one)
-  let x : EvaluatedFiber sourceEvaluation reducedCondition :=
-    ⟨properMatrixMarkedRecord false, Discrete.mk ⟨_, accepted⟩, Iso.refl _⟩
-  exact ⟨x, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨properMatrixMarkedRecord false, Discrete.mk ⟨_, accepted⟩, Iso.refl _⟩
+
+/-- The same original rich identity record carries one permitted two-entry
+witness through both orders and both strict displays under ℤ/4 → ℤ/2. -/
+theorem properModFour_nonflat_mixed_identity_witness :
+    (letI := modFourToModTwoAlgebra; ¬ Module.Flat (ZMod 4) (ZMod 2)) ∧
+    ∃ x : EvaluatedFiber sourceEvaluation reducedCondition,
+      x.fst = properMatrixMarkedRecord false ∧
+      ((leftConditional).obj x).snd = x.snd ∧ ((rightConditional).obj x).snd = x.snd ∧
+      ((leftStrict).obj x).snd = x.snd ∧ ((rightStrict).obj x).snd = x.snd :=
+  ⟨modFourToModTwo_not_flat, properModFourMixedEvaluatedIdentity, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The actual mixed comparison for the accepted original matrix fixture
+under the same coefficient map and retained parameter probes. -/
+def properModFourMixedEvaluatedComparison :=
+  endpointCoefficientContextEvaluatedComparison (P) (Q) (same) (T)
+    properMatrixEdge EndpointChoice.source (U) (trees) (closed) (srt) (tot) (qty) (ext) (unt) (A)
+    properMatrixRecord reduce properMatrixSupport (K := ZMod 2) reducedOriginalProbes
+    reducedRetainedProbes reducedSlots reducedOriginalInvariant (reducedRetainedInvariant right)
+    reducedCondition
+
+/-- Display the same actual comparison at the strict fixed endpoint of the
+retained matrix fixture. -/
+def properModFourMixedStrictComparison :=
+  endpointCoefficientContextStrictComparison (P) (Q) (same) (T)
+    properMatrixEdge EndpointChoice.source (U) (trees) (closed) (srt) (tot) (qty) (ext) (unt) (A)
+    properMatrixRecord reduce properMatrixSupport (K := ZMod 2) reducedOriginalProbes
+    reducedRetainedProbes reducedSlots reducedOriginalInvariant (reducedRetainedInvariant right)
+    reducedCondition
 
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture
