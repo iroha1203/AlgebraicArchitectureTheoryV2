@@ -753,5 +753,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplic
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateScalarFppf
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAtlasUnitEffectivity
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplicitAtlasUnitEffective
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplicitAtlasExtraConditions
 
 /-! # Admissible rules and conditional changes with fixed identification -/

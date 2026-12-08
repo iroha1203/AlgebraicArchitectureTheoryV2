@@ -544,6 +544,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplic
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateScalarFppf
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAtlasUnitEffectivity
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplicitAtlasUnitEffective
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeExplicitAtlasExtraConditions
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3577,7 +3578,9 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialEvaluationChart.section_zero_of_fppf,
   SHIGURE.ConstrainedChanges.PolynomialEvaluationChart.section_unit_of_fppf,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitAffineAtlas.chartExtraWitness_inverse_descends,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.authoredUnitAtlas_inverse_descends
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.authoredUnitAtlas_inverse_descends,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.authoredUnitAtlas_extraConditions,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.authoredAtlas_rejects_nonunitCondition
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
