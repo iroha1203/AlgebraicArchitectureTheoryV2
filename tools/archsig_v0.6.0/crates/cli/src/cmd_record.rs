@@ -836,9 +836,50 @@ pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrRes
                 })
             }
         }
+        "complete" => {
+            let rest = target.trim();
+            if rest.is_empty() {
+                return Err(IrError::usage(
+                    "invalid_remove",
+                    "`--remove complete` expects TypeRef or `TypeRef where field==subj`",
+                ));
+            }
+            let (ty_raw, filter_field, filter_subject) =
+                if let Some((lhs, rhs)) = split_complete_where_target(rest) {
+                    let (f, s) = parse_complete_where_cli(rhs)?;
+                    (lhs, Some(f), Some(s))
+                } else {
+                    (rest, None, None)
+                };
+            Ok(RemoveDecl::Complete {
+                ty: parse_type_ref_str(ty_raw)?,
+                filter_field,
+                filter_subject,
+                span: sp,
+            })
+        }
         other => Err(IrError::usage(
             "invalid_remove",
-            format!("unknown --remove kind `{other}` (expected subject|field|candidate)"),
+            format!("unknown --remove kind `{other}` (expected subject|field|complete|candidate)"),
         )),
     }
+}
+
+pub(crate) fn split_complete_where_target(raw: &str) -> Option<(&str, &str)> {
+    let bytes = raw.as_bytes();
+    let needle = b"where";
+    if bytes.len() <= needle.len() + 2 {
+        return None;
+    }
+    for i in 1..bytes.len().saturating_sub(needle.len()) {
+        if bytes[i - 1].is_ascii_whitespace()
+            && bytes[i..i + needle.len()].eq_ignore_ascii_case(needle)
+            && bytes
+                .get(i + needle.len())
+                .is_some_and(|b| b.is_ascii_whitespace())
+        {
+            return Some((raw[..i].trim(), raw[i + needle.len()..].trim()));
+        }
+    }
+    None
 }

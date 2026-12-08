@@ -28,7 +28,16 @@ pub(crate) struct MigrateProtocolOutcome {
     pub(crate) outcome: SolverOutcome,
     pub(crate) direct_switch_outcome: Option<SolverOutcome>,
     pub(crate) direct_switch_rejected: bool,
+    pub(crate) has_direct_declared: bool,
+    pub(crate) rejected_direct_step_ids: BTreeSet<String>,
     pub(crate) checked_lengths: Vec<usize>,
+}
+
+pub(crate) enum MigrateProtoExec {
+    None,
+    Ready(Box<MigrateProtocolOutcome>),
+    Inapplicable(String),
+    Interrupted(Signal, String),
 }
 
 struct ProtoPhaseInfo {
@@ -41,7 +50,6 @@ struct ProtoStepInfo {
     from_phase: String,
     to_phase: String,
     via: Option<String>,
-    changes: Vec<(String, String, String)>,
 }
 
 /// `migration` にフェーズ不変条件 (`when`) または操作指定 (`via`) が含まれる場合、
@@ -52,7 +60,7 @@ pub(crate) fn run_migrate_protocol(
     start_phase_opt: Option<&str>,
     end_phase_opt: Option<&str>,
     eff_max_steps: usize,
-) -> IrResult<Result<Option<MigrateProtocolOutcome>, (Signal, String)>> {
+) -> IrResult<MigrateProtoExec> {
     let mut phases: Vec<ProtoPhaseInfo> = Vec::new();
     let mut steps: Vec<ProtoStepInfo> = Vec::new();
     for cl in &mig.clauses {
@@ -68,7 +76,6 @@ pub(crate) fn run_migrate_protocol(
                 from_phase,
                 to_phase,
                 via,
-                changes,
                 ..
             } => {
                 if let (Some(fp), Some(tp)) = (from_phase, to_phase) {
@@ -77,7 +84,6 @@ pub(crate) fn run_migrate_protocol(
                         from_phase: fp.clone(),
                         to_phase: tp.clone(),
                         via: via.clone(),
-                        changes: changes.clone(),
                     });
                 }
             }
@@ -88,7 +94,7 @@ pub(crate) fn run_migrate_protocol(
     let has_phase_guards = phases.iter().any(|p| p.when_expr.is_some());
     let has_via_ops = steps.iter().any(|s| s.via.is_some());
     if phases.len() < 2 || (!has_phase_guards && !has_via_ops) || steps.is_empty() {
-        return Ok(Ok(None));
+        return Ok(MigrateProtoExec::None);
     }
 
     let start_phase = start_phase_opt
@@ -112,18 +118,23 @@ pub(crate) fn run_migrate_protocol(
             collect_field_names(w, &mut coord_names);
         }
     }
-    for st in &steps {
-        for (_, f, _) in &st.changes {
-            coord_names.insert(f.clone());
-        }
-        if let Some(via_name) = &st.via
-            && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
+    for cl in &mig.clauses {
+        if let IrMigrationClause::Step {
+            via, changes, ..
+        } = cl
         {
-            for pa in &op.post_assigns {
-                coord_names.insert(pa.field.clone());
+            for (_, _, f) in changes {
+                coord_names.insert(f.clone());
             }
-            if let Some(w) = &op.when_expr {
-                collect_field_names(w, &mut coord_names);
+            if let Some(via_name) = via
+                && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
+            {
+                for pa in &op.post_assigns {
+                    coord_names.insert(pa.field.clone());
+                }
+                if let Some(w) = &op.when_expr {
+                    collect_field_names(w, &mut coord_names);
+                }
             }
         }
     }
@@ -183,15 +194,23 @@ pub(crate) fn run_migrate_protocol(
         let mut laws = Vec::new();
         if let Some(w) = &ph.when_expr {
             let env = make_proto_env(ctx.ir, &mig.module, &domain, &entity_params, &coord_names);
-            if let Ok(polys) = formula_to_poly_equations(w, &env) {
-                for (li, poly) in polys.into_iter().enumerate() {
-                    laws.push(StateLaw {
-                        name: format!("{}_law_{li}", ph.id),
-                        kind: LawKind::Semantic,
-                        polynomial: poly,
-                        provenance: sref.clone(),
-                    });
+            let polys = match formula_to_poly_equations(w, &env) {
+                Ok(p) => p,
+                Err(e) => {
+                    return Ok(MigrateProtoExec::Inapplicable(format!(
+                        "phase `{}` `when` clause requires polynomial equality for protocol lowering: {}",
+                        ph.id,
+                        e.message()
+                    )));
                 }
+            };
+            for (li, poly) in polys.into_iter().enumerate() {
+                laws.push(StateLaw {
+                    name: format!("{}_law_{li}", ph.id),
+                    kind: LawKind::Semantic,
+                    polynomial: poly,
+                    provenance: sref.clone(),
+                });
             }
         }
         phase_laws_map.insert(ph.id.clone(), laws);
@@ -202,9 +221,18 @@ pub(crate) fn run_migrate_protocol(
     for st in &steps {
         let mut updates = id_updates.clone();
         let mut domain_laws = Vec::new();
-        if let Some(via_name) = &st.via
-            && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
-        {
+        if let Some(via_name) = &st.via {
+            let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name) else {
+                return Ok(MigrateProtoExec::Inapplicable(format!(
+                    "step `{}` references unknown operation `{via_name}`",
+                    st.id
+                )));
+            };
+            if let Some((arg_name, _)) = op.params.iter().find(|(_, ty)| !is_entity_ty(ty)) {
+                return Ok(MigrateProtoExec::Inapplicable(format!(
+                    "operation `{via_name}` uses scalar parameter `{arg_name}` unsupported by parameter-free protocol lowering"
+                )));
+            }
             let op_entities: BTreeSet<String> = op
                 .params
                 .iter()
@@ -213,15 +241,34 @@ pub(crate) fn run_migrate_protocol(
                 .collect();
             let env = make_proto_env(ctx.ir, &op.module, &domain, &op_entities, &coord_names);
             for pa in &op.post_assigns {
-                if coord_names.contains(&pa.field)
-                    && let Ok(pe) = expr_to_poly(&pa.value, &env, 0)
-                {
-                    updates.insert(pa.field.clone(), pe);
+                if !coord_names.contains(&pa.field) {
+                    return Ok(MigrateProtoExec::Inapplicable(format!(
+                        "operation `{via_name}` post-assigns unmodeled field `{}`",
+                        pa.field
+                    )));
                 }
+                let pe = match expr_to_poly(&pa.value, &env, 0) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return Ok(MigrateProtoExec::Inapplicable(format!(
+                            "operation `{via_name}` post-assignment to `{}` is non-polynomial: {}",
+                            pa.field,
+                            e.message()
+                        )));
+                    }
+                };
+                updates.insert(pa.field.clone(), pe);
             }
-            if let Some(w) = &op.when_expr
-                && let Ok(polys) = formula_to_poly_equations(w, &env)
-            {
+            if let Some(w) = &op.when_expr {
+                let polys = match formula_to_poly_equations(w, &env) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return Ok(MigrateProtoExec::Inapplicable(format!(
+                            "operation `{via_name}` `when` guard requires polynomial equality: {}",
+                            e.message()
+                        )));
+                    }
+                };
                 for (wi, p) in polys.into_iter().enumerate() {
                     domain_laws.push(StateLaw {
                         name: format!("{}_guard_{wi}", st.id),
@@ -232,14 +279,19 @@ pub(crate) fn run_migrate_protocol(
                 }
             }
         }
-        for (_, fname, rhs_val) in &st.changes {
-            if coord_names.contains(fname)
-                && let Ok(n) = rhs_val.trim().parse::<i64>()
-            {
-                updates.insert(
-                    fname.clone(),
-                    PolyExpr::Const(archsig_shigure::ir::term::ScalarLit::rat(n, 1).expect("rat")),
-                );
+        // 中間フェーズの `when` 制約は `op.updates` 適用後・未到着状態の性質として `domain_laws` で検査する。
+        if st.to_phase != start_phase
+            && st.to_phase != end_phase
+            && let Some(mid_laws) = phase_laws_map.get(&st.to_phase)
+        {
+            for (mi, ml) in mid_laws.iter().enumerate() {
+                let pulled = substitute_state_poly(&ml.polynomial, &updates);
+                domain_laws.push(StateLaw {
+                    name: format!("{}_mid_{}_{mi}", st.id, st.to_phase),
+                    kind: LawKind::Semantic,
+                    polynomial: pulled,
+                    provenance: sref.clone(),
+                });
             }
         }
         ops_declared.push(OperationDecl {
@@ -397,9 +449,18 @@ pub(crate) fn run_migrate_protocol(
     };
     let direct_out = match eval_path_spec(ctx, direct_spec)? {
         Ok(o) => o,
-        Err(sig) => return Ok(Err(sig)),
+        Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
     };
     let direct_switch_rejected = matches!(direct_out.verdict, ShVerdict::Refuted);
+    let rejected_direct_step_ids: BTreeSet<String> = if direct_switch_rejected {
+        steps
+            .iter()
+            .filter(|s| s.from_phase == start_phase && s.to_phase == end_phase)
+            .map(|s| s.id.clone())
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
 
     // 2. 宣言された許容ステップを用いた 1..=eff_max_steps の合法実行経路探索
     let (main_before_ops, main_wt) = mirror_before_ops(&ops_declared);
@@ -452,7 +513,7 @@ pub(crate) fn run_migrate_protocol(
         };
         let out = match eval_path_spec(ctx, path_spec)? {
             Ok(o) => o,
-            Err(sig) => return Ok(Err(sig)),
+            Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
         };
         let found = matches!(out.verdict, ShVerdict::Established);
         let undet = matches!(out.verdict, ShVerdict::Undetermined(_));
@@ -463,10 +524,12 @@ pub(crate) fn run_migrate_protocol(
     }
 
     let outcome = final_out.unwrap_or(direct_out.clone());
-    Ok(Ok(Some(MigrateProtocolOutcome {
+    Ok(MigrateProtoExec::Ready(Box::new(MigrateProtocolOutcome {
         outcome,
         direct_switch_outcome: Some(direct_out),
         direct_switch_rejected,
+        has_direct_declared,
+        rejected_direct_step_ids,
         checked_lengths,
     })))
 }
@@ -525,6 +588,36 @@ fn make_proto_env<'a>(
         field_vars,
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
+    }
+}
+
+fn substitute_state_poly(expr: &PolyExpr, state_map: &BTreeMap<String, PolyExpr>) -> PolyExpr {
+    match expr {
+        PolyExpr::Const(c) => PolyExpr::Const(c.clone()),
+        PolyExpr::StateVar(v) => state_map
+            .get(v)
+            .cloned()
+            .unwrap_or_else(|| PolyExpr::StateVar(v.clone())),
+        PolyExpr::ArgVar(v) => PolyExpr::ArgVar(v.clone()),
+        PolyExpr::ParamVar(v) => PolyExpr::ParamVar(v.clone()),
+        PolyExpr::Unobserved { slot, origin } => PolyExpr::Unobserved {
+            slot: slot.clone(),
+            origin: origin.clone(),
+        },
+        PolyExpr::Neg(a) => PolyExpr::negate(substitute_state_poly(a, state_map)),
+        PolyExpr::Add(a, b) => PolyExpr::sum(
+            substitute_state_poly(a, state_map),
+            substitute_state_poly(b, state_map),
+        ),
+        PolyExpr::Sub(a, b) => PolyExpr::diff(
+            substitute_state_poly(a, state_map),
+            substitute_state_poly(b, state_map),
+        ),
+        PolyExpr::Mul(a, b) => PolyExpr::prod(
+            substitute_state_poly(a, state_map),
+            substitute_state_poly(b, state_map),
+        ),
+        PolyExpr::Pow(a, e) => PolyExpr::pow(substitute_state_poly(a, state_map), *e),
     }
 }
 

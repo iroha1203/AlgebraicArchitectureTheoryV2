@@ -1,16 +1,18 @@
 //! 開領域の全称網羅検査・`.archmap` `complete` 宣言との照合・SHIGURE `OpenDomainSpec` 接続。
 
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
+    finalize_compute_outcome, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
 };
 use crate::verify::open_domain_scan::{
     FiberFilterSpec, OpenQuantKind, collect_quantifiers_in_expr,
 };
 use archsig_ir::model::IrCompleteDecl;
+use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, IrError, IrInvariant, IrResult, IrSnapshot, IrValue, NextAction,
-    UnifiedIr, WireJson,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrInvariant,
+    IrResult, IrSnapshot, IrValue, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
+    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::ir::partial::{
     AffineRestrictionSpec, FiberCoverageCheckSpec, OpenDomainSpec, OpenOpTable, OpenRelTable,
@@ -137,11 +139,11 @@ impl OpenDomainReport {
         for m in &self.missing_completes {
             let cmd = match &m.filter {
                 Some((field, subj)) => format!(
-                    "archsig record --snapshot {snap_id} --complete {} --where {field}=={subj} --by <origin>",
+                    "archsig record --snapshot {snap_id} --complete {} --where {field}=={subj} --origin <origin>",
                     m.type_qname
                 ),
                 None => format!(
-                    "archsig record --snapshot {snap_id} --complete {} --by <origin>",
+                    "archsig record --snapshot {snap_id} --complete {} --origin <origin>",
                     m.type_qname
                 ),
             };
@@ -230,55 +232,19 @@ pub(crate) fn evaluate_open_domain_coverage(
         });
     }
 
-    let mut covered_set = BTreeSet::new();
-    let mut missing_completes = Vec::new();
-    let mut missing_seen = BTreeSet::new();
+    let (covered_set, missing_completes) =
+        collect_missing_completes_for_specs(snap, &type_wide_specs);
 
-    for (inv_qname, type_qname, filter) in &type_wide_specs {
-        if let Some(decl) = find_unfiltered_complete(&snap.completes, type_qname) {
-            covered_set.insert(format_complete_decl(decl));
-            continue;
-        }
-        match filter {
-            Some(ff) if !ff.unresolved_target => {
-                for target_subj in &ff.required_targets {
-                    if let Some(decl) =
-                        find_filtered_complete(&snap.completes, type_qname, &ff.field, target_subj)
-                    {
-                        covered_set.insert(format_complete_decl(decl));
-                    } else {
-                        let key = (
-                            inv_qname.clone(),
-                            type_qname.clone(),
-                            Some((ff.field.clone(), target_subj.clone())),
-                        );
-                        if missing_seen.insert(key.clone()) {
-                            missing_completes.push(MissingCompleteSpec {
-                                invariant: key.0,
-                                type_qname: key.1,
-                                filter: key.2,
-                            });
-                        }
-                    }
-                }
-            }
-            _ => {
-                let key = (inv_qname.clone(), type_qname.clone(), None);
-                if missing_seen.insert(key.clone()) {
-                    missing_completes.push(MissingCompleteSpec {
-                        invariant: key.0,
-                        type_qname: key.1,
-                        filter: None,
-                    });
-                }
-            }
-        }
-    }
-
-    let all_covered = missing_completes.is_empty();
     let od_spec = build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
     let (open_domain_result, checks) =
         execute_shigure_open_domain(ctx, invs, od_spec, "open_domain_coverage")?;
+    let shigure_covered = open_domain_result.as_ref().is_some_and(|od| {
+        od.is_full_substructure
+            && od.all_fibers_locally_exhaustive
+            && od.law_evaluations_match
+            && od.reevaluation.as_ref().is_none_or(|r| r.matched)
+    });
+    let all_covered = missing_completes.is_empty() && shigure_covered;
 
     Ok(OpenDomainReport {
         has_any_forall,
@@ -292,6 +258,158 @@ pub(crate) fn evaluate_open_domain_coverage(
         open_domain_result,
         checks,
     })
+}
+
+/// 開領域未網羅が判明したときに `Undetermined` (`UnobservedDependency`) 応答を確定する共通ヘルパ。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finalize_open_domain_undetermined(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    open_report: OpenDomainReport,
+    mut certificates: BTreeMap<String, WireJson>,
+    mut extra_checks: Vec<ApplicabilityCheck>,
+    backends_used: Vec<BackendKind>,
+    missing_slots: Vec<MissingSlot>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    certificates.insert(
+        "open_domain".to_owned(),
+        open_report.to_certificate_wire_json(false),
+    );
+    let missing_labels: Vec<String> = open_report
+        .missing_completes
+        .iter()
+        .map(|m| match &m.filter {
+            Some((field, subj)) => format!("complete:{}[{field}=={subj}]", m.type_qname),
+            None => format!("complete:{}", m.type_qname),
+        })
+        .collect();
+    let detail = if missing_labels.is_empty() {
+        format!("type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage")
+    } else {
+        format!(
+            "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
+            missing_labels.join(", ")
+        )
+    };
+    let first_inv = open_report
+        .missing_completes
+        .first()
+        .map(|m| m.invariant.clone())
+        .unwrap_or_default();
+    let mut locs: Vec<_> = ctx
+        .ir
+        .object_model
+        .snapshots
+        .get(snap_id)
+        .and_then(|s| provenance_to_location(&s.provenance))
+        .into_iter()
+        .collect();
+    for m in &missing_slots {
+        locs.extend(m.suggested_locations.clone());
+    }
+    let next_actions = open_report.build_next_actions(snap_id);
+    let applicability_ok =
+        extra_checks.iter().all(|c| c.passed) && open_report.checks.iter().all(|c| c.passed);
+    extra_checks.extend(open_report.checks);
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "verify",
+            canonical_args,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![Finding {
+                id: "f_open_domain_uncovered".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                    detail,
+                    missing_labels,
+                    &[("invariant", WireJson::Str(first_inv))],
+                ),
+                locations: locs,
+            }],
+            candidates: Vec::new(),
+            missing_slots,
+            next_actions,
+            scope_kind: ProofScopeKind::PartialEvaluation,
+            backends_used,
+            applicability_satisfied: applicability_ok,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "open-domain universal quantifier lacks matching `complete` observation"
+                .to_owned(),
+            applicability_checks: extra_checks,
+            certificates,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+        },
+    )
+}
+
+fn collect_missing_completes_for_specs(
+    snap: &IrSnapshot,
+    type_wide_specs: &[(String, String, Option<FiberFilterSpec>)],
+) -> (BTreeSet<String>, Vec<MissingCompleteSpec>) {
+    let mut covered_set = BTreeSet::new();
+    let mut missing_completes = Vec::new();
+    let mut missing_seen = BTreeSet::new();
+    let mut push_missing = |inv_qname: &str, type_qname: &str, filter: Option<(String, String)>| {
+        let key = (inv_qname.to_owned(), type_qname.to_owned(), filter);
+        if missing_seen.insert(key.clone()) {
+            missing_completes.push(MissingCompleteSpec {
+                invariant: key.0,
+                type_qname: key.1,
+                filter: key.2,
+            });
+        }
+    };
+
+    for (inv_qname, type_qname, filter) in type_wide_specs {
+        if let Some(decl) = find_unfiltered_complete(&snap.completes, type_qname) {
+            covered_set.insert(format_complete_decl(decl));
+            continue;
+        }
+        match filter {
+            Some(ff) if !ff.unresolved_target => {
+                if ff.required_targets.is_empty() {
+                    if let Some(target_ty) = &ff.target_type_qname {
+                        if let Some(decl) = find_unfiltered_complete(&snap.completes, target_ty) {
+                            covered_set.insert(format_complete_decl(decl));
+                        } else {
+                            push_missing(inv_qname, target_ty, None);
+                        }
+                    } else {
+                        push_missing(inv_qname, type_qname, None);
+                    }
+                } else {
+                    for target_subj in &ff.required_targets {
+                        if let Some(decl) =
+                            find_filtered_complete(&snap.completes, type_qname, &ff.field, target_subj)
+                        {
+                            covered_set.insert(format_complete_decl(decl));
+                        } else {
+                            push_missing(
+                                inv_qname,
+                                type_qname,
+                                Some((ff.field.clone(), target_subj.clone())),
+                            );
+                        }
+                    }
+                }
+            }
+            _ => push_missing(inv_qname, type_qname, None),
+        }
+    }
+
+    (covered_set, missing_completes)
 }
 
 /// 単一不変条件から `partial_lower` 用の `OpenDomainSpec` を構築する。
@@ -319,33 +437,7 @@ pub(crate) fn build_partial_open_domain_spec(
         return None;
     }
 
-    let mut missing = Vec::new();
-    for (inv_qname, type_qname, filter) in &type_wide_specs {
-        if find_unfiltered_complete(&snap.completes, type_qname).is_some() {
-            continue;
-        }
-        match filter {
-            Some(ff) if !ff.unresolved_target => {
-                for target_subj in &ff.required_targets {
-                    if find_filtered_complete(&snap.completes, type_qname, &ff.field, target_subj)
-                        .is_none()
-                    {
-                        missing.push(MissingCompleteSpec {
-                            invariant: inv_qname.clone(),
-                            type_qname: type_qname.clone(),
-                            filter: Some((ff.field.clone(), target_subj.clone())),
-                        });
-                    }
-                }
-            }
-            _ => missing.push(MissingCompleteSpec {
-                invariant: inv_qname.clone(),
-                type_qname: type_qname.clone(),
-                filter: None,
-            }),
-        }
-    }
-
+    let (_, missing) = collect_missing_completes_for_specs(snap, &type_wide_specs);
     let mut od = build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing);
     od.affine_restriction = affine_restriction;
     Some(od)

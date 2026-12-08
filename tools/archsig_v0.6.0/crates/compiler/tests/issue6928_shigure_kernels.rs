@@ -216,6 +216,134 @@ archmap AffMap using Aff {
             .unwrap()
             .contains_key("affine_unique_repair_exists")
     );
+
+    // 5. 欠測併存 (`partial` 経路) でも `complete` 欠落の型全体 `forall` は Established にならず Undetermined
+    let sch_mix = r#"
+schema OrgMix version 1 {
+  entity Emp "社員" {
+    active: Bool "有効";
+    budget: Z "予算";
+  }
+}
+"#;
+    let law_mixed = r#"
+law RMixed using OrgMix {
+  invariant required flag_tautology(e: Emp) {
+    e.active == true or e.active == false
+  }
+  invariant required all_positive(e: Emp) {
+    forall x: Emp . x.budget >= 0
+  }
+  invariant required eq_false_exists(e: Emp) {
+    (exists x: Emp . x.budget < 0) == false
+  }
+}
+"#;
+    let map_mixed = r#"
+archmap MMixed using OrgMix {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s_part by o {
+    subject e1: Emp { active = true; budget = 10; }
+    subject e2: Emp { budget = 10; }
+  }
+  snapshot s_ground by o {
+    subject e1: Emp { active = true; budget = 10; }
+  }
+}
+"#;
+    let ir_mixed = compile_inline(sch_mix, law_mixed, map_mixed);
+    let (env_mixed, ev_mixed) = run_ver(
+        &ir_mixed,
+        &VerifyRequest {
+            snapshot: Some("s_part".to_owned()),
+            targets: vec![
+                "RMixed.flag_tautology".to_owned(),
+                "RMixed.all_positive".to_owned(),
+            ],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_mixed.verdict, Verdict::Undetermined);
+    assert_eq!(
+        env_mixed.findings[0].code,
+        UndeterminedCode::UnobservedDependency.as_str()
+    );
+    assert!(ev_mixed.certificates.contains_key("open_domain"));
+    assert!(env_mixed.next_actions.iter().any(|a| matches!(
+        a,
+        NextAction::RunCommand { command, .. } if command.contains("--origin <origin>")
+    )));
+
+    // 6. `(exists x: Emp . x.budget < 0) == false` は反転極性として type-wide universal に捕捉される
+    let (env_eqf, _) = run_ver(
+        &ir_mixed,
+        &VerifyRequest {
+            snapshot: Some("s_ground".to_owned()),
+            targets: vec!["RMixed.eq_false_exists".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_eqf.verdict, Verdict::Undetermined);
+    assert_eq!(
+        env_eqf.findings[0].code,
+        UndeterminedCode::UnobservedDependency.as_str()
+    );
+    assert!(env_eqf.next_actions.iter().any(|a| matches!(
+        a,
+        NextAction::RunCommand { command, .. } if command.contains("--complete")
+    )));
+
+    // 7. フィルタ対象型 Dept が 0 件のときは complete Dept を要求し、追加後は Established
+    let map_zero_dept = r#"
+archmap MZero using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s_zero by o {
+    complete Emp by o @ "org.rs:1-4";
+  }
+}
+"#;
+    // Empty snapshot on Dept/Emp with no complete Dept when filter target type is 0 subjects
+    let map_zero_need_dept = r#"
+archmap MZeroDept using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s_zero by o { }
+}
+"#;
+    let ir_zero = compile_inline(schema, law, map_zero_need_dept);
+    let (env_zero, _) = run_ver(
+        &ir_zero,
+        &VerifyRequest {
+            snapshot: Some("s_zero".to_owned()),
+            targets: vec!["R.dept_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_zero.verdict, Verdict::Undetermined);
+    assert!(env_zero.next_actions.iter().any(|a| matches!(
+        a,
+        NextAction::RunCommand { command, .. } if command.contains("--complete Org.Dept") && command.contains("--origin")
+    )));
+
+    let map_zero_cov = r#"
+archmap MZeroCov using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s_zero by o {
+    complete Org.Dept by o @ "org.rs:1-4";
+  }
+}
+"#;
+    let ir_zero_cov = compile_inline(schema, law, map_zero_cov);
+    let (env_zero_cov, _) = run_ver(
+        &ir_zero_cov,
+        &VerifyRequest {
+            snapshot: Some("s_zero".to_owned()),
+            targets: vec!["R.dept_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_zero_cov.verdict, Verdict::Established, "zero_cov={env_zero_cov:?}");
+    let _ = ir_zero;
+    let _ = map_zero_dept;
 }
 
 #[test]
@@ -507,6 +635,108 @@ archmap M using Svc {
             .as_bool("b")
             .unwrap()
     );
+
+    // 4. 危険 1 段直接ステップと安全 2 段経路が併存する場合:
+    //    Established かつ危険 1 段を候補から除外し、Warning `protocol_direct_switch_rejected` を出力
+    let law_mixed_mig = r#"
+law MixedMig using Svc {
+  operation drain_step(s: Server) when s.busy == 1 { s.busy' = 0; }
+  operation finish_idle(s: Server) when s.busy == 0 { s.busy' = 0; }
+  operation keep_busy(s: Server) { s.busy' = s.busy; }
+
+  migration mixed(s: Server) {
+    max_steps 2;
+    phase active resource 1 when s.busy == 1;
+    phase drained resource 1 when s.busy == 0;
+    phase idle resource 1 when s.busy == 0;
+    step unsafe_direct from active to idle via keep_busy changes [s.busy] cost 1 width 1;
+    step safe_drain from active to drained via drain_step changes [s.busy] cost 2 width 1;
+    step safe_finish from drained to idle via finish_idle changes [s.busy] cost 2 width 1;
+  }
+
+  migration mid_violate(s: Server) {
+    max_steps 2;
+    phase active resource 1 when s.busy == 1;
+    phase mid_req_zero resource 1 when s.busy == 0;
+    phase idle resource 1 when s.busy == 0;
+    step s1 from active to mid_req_zero via keep_busy changes [s.busy] cost 1 width 1;
+    step s2 from mid_req_zero to idle via drain_step changes [s.busy] cost 1 width 1;
+  }
+
+  migration ineq_guard(s: Server) {
+    max_steps 1;
+    phase active resource 1 when s.busy >= 1;
+    phase idle resource 1 when s.busy == 0;
+    step hop from active to idle via drain_step changes [s.busy] cost 1 width 1;
+  }
+}
+"#;
+    let ir_mm = compile_inline(schema, law_mixed_mig, map);
+    let ctx_mm = CompileCtx {
+        ir: &ir_mm,
+        state_dir: None::<&Path>,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    let (env_mixed, _) = compile_and_run_compose(
+        &ctx_mm,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MixedMig.mixed".to_owned()),
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate mixed");
+    assert_eq!(env_mixed.verdict, Verdict::Established, "mixed={env_mixed:?}");
+    assert!(
+        env_mixed
+            .findings
+            .iter()
+            .any(|f| f.code == "protocol_direct_switch_rejected"
+                && f.severity == archsig_ir::Severity::Warning)
+    );
+    assert!(!env_mixed.candidates.is_empty());
+    for c in &env_mixed.candidates {
+        assert!(
+            !c.label.contains("unsafe_direct"),
+            "dangerous direct step leaked into candidates: {:?}",
+            c.label
+        );
+    }
+
+    // 5. 中間フェーズ `when` 違反は検出されて Refuted
+    let (env_mid, _) = compile_and_run_compose(
+        &ctx_mm,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MixedMig.mid_violate".to_owned()),
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate mid_violate");
+    assert_eq!(env_mid.verdict, Verdict::Refuted, "mid={env_mid:?}");
+
+    // 6. 非多項式不等式 `when` ガードはサイレント脱落させず Undetermined (`ApplicabilityConditionNotMet`)
+    let (env_ineq, _) = compile_and_run_compose(
+        &ctx_mm,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MixedMig.ineq_guard".to_owned()),
+            max_steps: Some(1),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate ineq_guard");
+    assert_eq!(env_ineq.verdict, Verdict::Undetermined, "ineq={env_ineq:?}");
+    assert_eq!(
+        env_ineq.findings[0].code,
+        UndeterminedCode::ApplicabilityConditionNotMet.as_str()
+    );
 }
 
 #[test]
@@ -514,10 +744,10 @@ fn ac4_closed_scope_multipatch_non_identity_transport_and_ambient_extension() {
     let schema = r#"
 schema Coupled version 1 {
   entity Left "left" { x: Q "x"; }
-  entity Right "right" { y: Q "y"; }
+  entity Right "right" { y: Q "y"; z: Q "z"; }
 }
 "#;
-    let law = r#"
+    let law_no_amb = r#"
 law ClosedLaw using Coupled {
   expose patch_left(l: Left) {
     reads l.x;
@@ -534,18 +764,40 @@ law ClosedLaw using Coupled {
   }
 }
 "#;
+    let law_with_amb = r#"
+law ClosedAmbLaw using Coupled {
+  expose patch_left(l: Left) {
+    reads l.x;
+  }
+  expose patch_right(r: Right) {
+    reads r.y;
+  }
+  invariant required sum_ok(l: Left, r: Right) {
+    2 * l.x + 3 * r.y == 10
+  }
+  invariant required amb_z_ok(r: Right) {
+    5 * r.z == 15
+  }
+  change only_fixed(l: Left, r: Right) {
+    allow r.z = 0 cost 1;
+    fix l.x;
+    fix r.y;
+  }
+}
+"#;
     let map = r#"
 archmap ClosedMap using Coupled {
   origin o observed via static_analysis @ "coupled.rs:1-5";
   snapshot s0 by o {
     subject l1: Left { x = 1; }
-    subject r1: Right { y = 1; }
+    subject r1: Right { y = 1; z = 1; }
   }
 }
 "#;
-    let ir = compile_inline(schema, law, map);
-    let (env, ev) = run_ver(
-        &ir,
+    // 1. 周囲不変条件なし -> ambient_pullback_verified は None (Null) で安易な恒真を返さない
+    let ir_no_amb = compile_inline(schema, law_no_amb, map);
+    let (env_na, ev_na) = run_ver(
+        &ir_no_amb,
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["ClosedLaw.sum_ok".to_owned()],
@@ -555,6 +807,35 @@ archmap ClosedMap using Coupled {
                 "ClosedLaw.patch_right".to_owned(),
             ],
             change: Some("ClosedLaw.only_fixed".to_owned()),
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_na.verdict, Verdict::Refuted, "env_na={env_na:?}");
+    assert!(!env_na.findings[0].locations.is_empty());
+    let ci_na = ev_na.certificates["open_repair"]
+        .as_obj("or")
+        .unwrap()["closed_impossibility"]
+        .as_obj("ci")
+        .unwrap();
+    assert!(ci_na["impossibility_confirmed"].as_bool("b").unwrap());
+    assert!(
+        !ci_na.contains_key("ambient_pullback_verified"),
+        "expected absent ambient_pullback_verified when no ambient invariants exist: {ci_na:?}"
+    );
+
+    // 2. 実在の非公開周辺 `required invariant` がある場合 -> ambient_extension が実データから構成され引き戻し検証通過
+    let ir_amb = compile_inline(schema, law_with_amb, map);
+    let (env, ev) = run_ver(
+        &ir_amb,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["ClosedAmbLaw.sum_ok".to_owned()],
+            closed_scope: true,
+            exposes: vec![
+                "ClosedAmbLaw.patch_left".to_owned(),
+                "ClosedAmbLaw.patch_right".to_owned(),
+            ],
+            change: Some("ClosedAmbLaw.only_fixed".to_owned()),
             ..VerifyRequest::default()
         },
     );
@@ -572,5 +853,42 @@ archmap ClosedMap using Coupled {
             .unwrap()["matched"]
             .as_bool("b")
             .unwrap()
+    );
+
+    // 3. 整数係数環 Z は closed-scope で早期に Undetermined (UnsupportedCoeffRing)
+    let sch_z = r#"
+schema CoupledZ version 1 {
+  entity Left "left" { x: Z "x"; }
+}
+"#;
+    let law_z = r#"
+law ClosedZ using CoupledZ {
+  expose patch_left(l: Left) { reads l.x; }
+  invariant required eq_z(l: Left) { l.x == 10 }
+  change fix_z(l: Left) { fix l.x; }
+}
+"#;
+    let map_z = r#"
+archmap MapZ using CoupledZ {
+  origin o observed via static_analysis @ "cz.rs:1";
+  snapshot s0 by o { subject l1: Left { x = 1; } }
+}
+"#;
+    let ir_z = compile_inline(sch_z, law_z, map_z);
+    let (env_z, _) = run_ver(
+        &ir_z,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["ClosedZ.eq_z".to_owned()],
+            closed_scope: true,
+            exposes: vec!["ClosedZ.patch_left".to_owned()],
+            change: Some("ClosedZ.fix_z".to_owned()),
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_z.verdict, Verdict::Undetermined, "env_z={env_z:?}");
+    assert_eq!(
+        env_z.findings[0].code,
+        UndeterminedCode::UnsupportedCoeffRing.as_str()
     );
 }

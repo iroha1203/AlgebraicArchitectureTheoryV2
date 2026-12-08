@@ -6,10 +6,9 @@ use crate::poly_lower::{
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir};
 use archsig_common::control::Checkpoint;
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr};
-use archsig_ir::model::IrExpose;
 use archsig_ir::{
-    FieldState, IrChange, IrInvariant, IrResult, IrValue, IrView, TypedExpr, TypedExprKind,
-    UnifiedIr, visit_typed_expr,
+    FieldState, InvariantRole, IrChange, IrInvariant, IrResult, IrValue, IrView, TypedExpr,
+    TypedExprKind, UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::open_repair::{
@@ -27,6 +26,7 @@ pub(crate) enum ComplexBuildOutcome {
     EmptyFiber,
     Unobserved(BTreeSet<SlotKey>),
     Inapplicable(String),
+    UnsupportedRing(String),
     Interrupted(archsig_common::control::Signal, String),
 }
 
@@ -181,14 +181,14 @@ struct ComplexBuilder {
     vertices: Vec<String>,
     fixed_vertices: Vec<String>,
     edges: Vec<OpenRepairEdgeSpec>,
+    extra_edges: Vec<OpenRepairEdgeSpec>,
     var_edges: BTreeMap<(String, String), String>,
     scale_edges: BTreeMap<FieldScalar, String>,
-    field_to_patch: BTreeMap<(String, String), String>,
-    patch_bridges: BTreeMap<String, (String, String)>,
+    ambient_mode: bool,
 }
 
 impl ComplexBuilder {
-    fn new(exposes: &[&IrExpose], domain: &CoeffDomain) -> Self {
+    fn new() -> Self {
         let base_vertex = "__closed_base".to_owned();
         let e_id = OpenRepairEdgeSpec {
             name: "e_id".to_owned(),
@@ -199,92 +199,27 @@ impl ComplexBuilder {
             allowed_ambient: Some(false),
             transport: None,
         };
-        let mut vertices = vec![base_vertex.clone()];
-        let mut fixed_vertices = vec![base_vertex.clone()];
-        let mut edges = vec![e_id];
-        let mut field_to_patch = BTreeMap::new();
-        let mut patch_bridges = BTreeMap::new();
-
-        if exposes.len() >= 2 && !matches!(domain, CoeffDomain::Z) {
-            for (p_idx, ex) in exposes.iter().enumerate() {
-                let pv = format!("__patch_{p_idx}_{}", ex.name);
-                vertices.push(pv.clone());
-                fixed_vertices.push(pv.clone());
-                for tf in &ex.reads_fields {
-                    field_to_patch.entry(tf.clone()).or_insert_with(|| pv.clone());
-                }
-                let one_lit = crate::poly_lower::int_to_scalar(&BigInt::from(1), domain)
-                    .unwrap_or_else(|_| ScalarLit::int(1));
-                let (tau_lit, tau_inv_lit) = if p_idx == 0 {
-                    (one_lit.clone(), one_lit)
-                } else {
-                    let scale = FieldScalar::from_lit(
-                        &crate::poly_lower::int_to_scalar(
-                            &BigInt::from((p_idx as i64) + 1),
-                            domain,
-                        )
-                        .unwrap_or_else(|_| one_lit.clone()),
-                        domain,
-                    )
-                    .ok()
-                    .filter(|s| !s.is_zero());
-                    if let Some(t) = scale {
-                        let inv_t = t.inv().ok();
-                        if let (Some(tl), Some(il)) = (
-                            t.to_lit().ok(),
-                            inv_t.and_then(|v| v.to_lit().ok()),
-                        ) {
-                            (tl, il)
-                        } else {
-                            (one_lit.clone(), one_lit)
-                        }
-                    } else {
-                        (one_lit.clone(), one_lit)
-                    }
-                };
-                let e_to = format!("e_to_patch_{p_idx}");
-                let e_from = format!("e_from_patch_{p_idx}");
-                edges.push(OpenRepairEdgeSpec {
-                    name: e_to.clone(),
-                    src: base_vertex.clone(),
-                    dst: pv.clone(),
-                    role: OpenRepairEdgeRole::Fixed,
-                    allowed_local: Some(false),
-                    allowed_ambient: Some(false),
-                    transport: Some(vec![vec![tau_lit]]),
-                });
-                edges.push(OpenRepairEdgeSpec {
-                    name: e_from.clone(),
-                    src: pv.clone(),
-                    dst: base_vertex.clone(),
-                    role: OpenRepairEdgeRole::Fixed,
-                    allowed_local: Some(false),
-                    allowed_ambient: Some(false),
-                    transport: Some(vec![vec![tau_inv_lit]]),
-                });
-                patch_bridges.insert(pv, (e_to, e_from));
-            }
-        }
-
         Self {
-            base_vertex,
-            vertices,
-            fixed_vertices,
-            edges,
+            base_vertex: base_vertex.clone(),
+            vertices: vec![base_vertex.clone()],
+            fixed_vertices: vec![base_vertex],
+            edges: vec![e_id],
+            extra_edges: Vec::new(),
             var_edges: BTreeMap::new(),
             scale_edges: BTreeMap::new(),
-            field_to_patch,
-            patch_bridges,
+            ambient_mode: false,
         }
     }
 
-    fn ensure_var_edge(
-        &mut self,
-        type_qname: &str,
-        sid: &str,
-        fname: &str,
-        allowed: bool,
-    ) -> String {
+    fn push_edge(&mut self, edge: OpenRepairEdgeSpec) {
+        if self.ambient_mode {
+            self.extra_edges.push(edge);
+        } else {
+            self.edges.push(edge);
+        }
+    }
+
+    fn ensure_var_edge(&mut self, sid: &str, fname: &str, allowed: bool) -> String {
         let key = (sid.to_owned(), fname.to_owned());
         if let Some(en) = self.var_edges.get(&key) {
             return en.clone();
@@ -295,34 +230,18 @@ impl ComplexBuilder {
         } else {
             OpenRepairEdgeRole::Fixed
         };
-        let vertex = self
-            .field_to_patch
-            .get(&(type_qname.to_owned(), fname.to_owned()))
-            .cloned()
-            .unwrap_or_else(|| self.base_vertex.clone());
-        self.edges.push(OpenRepairEdgeSpec {
+        let base = self.base_vertex.clone();
+        self.push_edge(OpenRepairEdgeSpec {
             name: ename.clone(),
-            src: vertex.clone(),
-            dst: vertex,
+            src: base.clone(),
+            dst: base,
             role,
-            allowed_local: Some(allowed),
+            allowed_local: Some(if self.ambient_mode { false } else { allowed }),
             allowed_ambient: Some(allowed),
             transport: None,
         });
         self.var_edges.insert(key, ename.clone());
         ename
-    }
-
-    fn wrap_var_edge_for_patch(&self, type_qname: &str, fname: &str, ename: &str, out: &mut Vec<String>) {
-        if let Some(pv) = self.field_to_patch.get(&(type_qname.to_owned(), fname.to_owned()))
-            && let Some((e_to, e_from)) = self.patch_bridges.get(pv)
-        {
-            out.push(e_to.clone());
-            out.push(ename.to_owned());
-            out.push(e_from.clone());
-            return;
-        }
-        out.push(ename.to_owned());
     }
 
     fn ensure_scale_edge(&mut self, c: &FieldScalar) -> Result<String, String> {
@@ -331,10 +250,11 @@ impl ComplexBuilder {
         }
         let lit = c.to_lit()?;
         let ename = format!("e_s_{}", self.scale_edges.len());
-        self.edges.push(OpenRepairEdgeSpec {
+        let base = self.base_vertex.clone();
+        self.push_edge(OpenRepairEdgeSpec {
             name: ename.clone(),
-            src: self.base_vertex.clone(),
-            dst: self.base_vertex.clone(),
+            src: base.clone(),
+            dst: base,
             role: OpenRepairEdgeRole::Fixed,
             allowed_local: Some(false),
             allowed_ambient: Some(false),
@@ -343,23 +263,26 @@ impl ComplexBuilder {
         self.scale_edges.insert(c.clone(), ename.clone());
         Ok(ename)
     }
-}
 
-impl FieldScalar {
-    fn inv(&self) -> Result<Self, String> {
-        match self {
-            Self::Q { .. } => Self::Q {
-                num: BigInt::from(1),
-                den: BigInt::from(1),
-            }
-            .div(self),
-            Self::Fp { m, .. } => Self::Fp {
-                val: BigInt::from(1),
-                m: m.clone(),
-            }
-            .div(self),
+    fn snapshot_ambient_state(&self) -> AmbientBuilderCheckpoint {
+        AmbientBuilderCheckpoint {
+            var_edges: self.var_edges.clone(),
+            scale_edges: self.scale_edges.clone(),
+            extra_edges_len: self.extra_edges.len(),
         }
     }
+
+    fn restore_ambient_state(&mut self, snap: AmbientBuilderCheckpoint) {
+        self.var_edges = snap.var_edges;
+        self.scale_edges = snap.scale_edges;
+        self.extra_edges.truncate(snap.extra_edges_len);
+    }
+}
+
+struct AmbientBuilderCheckpoint {
+    var_edges: BTreeMap<(String, String), String>,
+    scale_edges: BTreeMap<FieldScalar, String>,
+    extra_edges_len: usize,
 }
 
 pub(crate) fn param_type_qname(ty: &ResolvedType) -> Option<&str> {
@@ -370,148 +293,37 @@ pub(crate) fn build_closed_complex(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     ch: &IrChange,
-    exposes: &[&IrExpose],
     invs: &[&IrInvariant],
     domain: &CoeffDomain,
 ) -> IrResult<ComplexBuildOutcome> {
+    if matches!(domain, CoeffDomain::Z) {
+        return Ok(ComplexBuildOutcome::UnsupportedRing(
+            "closed-scope 2-cell complex requires a field coefficient domain (Q or Fp); integer domain Z is not supported"
+                .to_owned(),
+        ));
+    }
+
     let snap = &ctx.ir.object_model.snapshots[snap_id];
     let allow_fields: BTreeSet<(String, String)> =
         ch.allows.iter().map(|a| a.type_field.clone()).collect();
-    let mut cb = ComplexBuilder::new(exposes, domain);
+    let mut cb = ComplexBuilder::new();
     let mut faces = Vec::new();
     let mut face_counter = 0usize;
 
     for inv in invs {
-        // `when g` が変更可能フィールド（`allow \ fix`）に依存する場合、無ガード多項式を要する
-        // 代数バックエンドの適用条件違反（`law.md §2.5.3`）として `ApplicabilityConditionNotMet` を返す。
-        if let Some(w) = &inv.when_expr {
-            let mut when_fields = BTreeSet::new();
-            collect_expr_field_refs(w, ctx.ir, &mut when_fields, 0);
-            if when_fields
-                .iter()
-                .any(|tf| allow_fields.contains(tf) && !ch.fixed_fields.contains(tf))
-            {
-                return Ok(ComplexBuildOutcome::Inapplicable(format!(
-                    "guarded invariant `{}` references mutable field(s) in `when` clause; requires bounded model checking",
-                    inv.qname
-                )));
-            }
-        }
-
-        let subject_tuples: Vec<Vec<(&str, &str, &archsig_ir::IrSubject)>> =
-            if inv.entity_params.is_empty() {
-                vec![Vec::new()]
-            } else {
-                let mut acc: Vec<Vec<(&str, &str, &archsig_ir::IrSubject)>> = vec![Vec::new()];
-                for (pn, pt) in &inv.entity_params {
-                    let Some(tq) = type_qname(pt) else {
-                        return Ok(ComplexBuildOutcome::Inapplicable(format!(
-                            "invariant `{}` has non-entity parameter",
-                            inv.qname
-                        )));
-                    };
-                    let candidates: Vec<(&str, &archsig_ir::IrSubject)> = snap
-                        .subjects
-                        .iter()
-                        .filter(|(_, s)| s.type_qname == tq)
-                        .map(|(sid, s)| (sid.as_str(), s))
-                        .collect();
-                    let next_len = acc.len().saturating_mul(candidates.len());
-                    if next_len > ctx.ir.limits.max_enum_points {
-                        return Ok(ComplexBuildOutcome::Inapplicable(format!(
-                            "subject tuple count {next_len} exceeds max_enum_points={}",
-                            ctx.ir.limits.max_enum_points
-                        )));
-                    }
-                    let mut next = Vec::with_capacity(next_len);
-                    for prefix in &acc {
-                        for &(sid, s) in &candidates {
-                            let mut row = prefix.clone();
-                            row.push((pn.as_str(), sid, s));
-                            next.push(row);
-                        }
-                    }
-                    acc = next;
-                }
-                acc
-            };
-
-        for subj_tuple in subject_tuples {
-            if let Err(sig) = ctx.control.checkpoint(Checkpoint::FiniteIteration) {
-                return Ok(ComplexBuildOutcome::Interrupted(
-                    sig,
-                    format!("open_repair interrupted at `{}`", inv.qname),
-                ));
-            }
-
-            if let Some(w) = &inv.when_expr {
-                let ectx = EvalCtx {
-                    ir: ctx.ir,
-                    snapshot_id: snap_id,
-                    overlay: None,
-                    post_overlay: None,
-                    module_name: &inv.module,
-                    using_schemas: &snap.using_schemas,
-                    control: Some(ctx.control),
-                    excluded_subjects: None,
-                };
-                let mut env_eval = BTreeMap::new();
-                for &(pn, sid, _) in &subj_tuple {
-                    env_eval.insert(
-                        pn.to_owned(),
-                        EvalVal::Known(IrValue::SubjectRef {
-                            snapshot: snap_id.to_owned(),
-                            subject: sid.to_owned(),
-                        }),
-                    );
-                }
-                let mut trace = EvalTrace::default();
-                let when_res = match eval_expr(&ectx, w, &env_eval, &mut trace, 0) {
-                    Ok(v) => v,
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(ComplexBuildOutcome::Interrupted(signal, detail));
-                    }
-                    Err(e) => return Err(eval_err_to_ir(e)),
-                };
-                match when_res {
-                    EvalVal::Known(IrValue::Bool(false)) => continue,
-                    EvalVal::Unknown { missing_slots } => {
-                        return Ok(ComplexBuildOutcome::Unobserved(missing_slots));
-                    }
-                    _ => {}
-                }
-            }
-
-            if matches!(domain, CoeffDomain::Z) {
-                face_counter += 1;
-                faces.push(OpenRepairFaceSpec {
-                    name: format!("face_z_{face_counter}_{}", inv.name),
-                    lhs_path: vec!["e_id".to_owned()],
-                    rhs_path: vec!["e_id".to_owned()],
-                    fixed: false,
-                    defect: vec![ScalarLit::int(1)],
-                });
-                continue;
-            }
-
-            let mut bend = ComplexEqCtx {
-                ctx,
-                snap_id,
-                inv,
-                domain,
-                allow_fields: &allow_fields,
-                ch,
-                cb: &mut cb,
-                faces: &mut faces,
-                face_counter: &mut face_counter,
-            };
-            match append_subject_equation_faces(&mut bend, &subj_tuple) {
-                Ok(()) => {}
-                Err(DefectErr::Unobserved(ms)) => return Ok(ComplexBuildOutcome::Unobserved(ms)),
-                Err(DefectErr::Inapplicable(reason)) => {
-                    return Ok(ComplexBuildOutcome::Inapplicable(reason));
-                }
-            }
+        if let Some(outcome) = collect_invariant_faces(
+            ctx,
+            snap_id,
+            snap,
+            ch,
+            &allow_fields,
+            inv,
+            domain,
+            &mut cb,
+            &mut faces,
+            &mut face_counter,
+        )? {
+            return Ok(outcome);
         }
     }
 
@@ -519,35 +331,52 @@ pub(crate) fn build_closed_complex(
         return Ok(ComplexBuildOutcome::EmptyFiber);
     }
 
-    let total_local_cells = cb.vertices.len() + cb.edges.len() + faces.len();
-    let ambient_extension = if !matches!(domain, CoeffDomain::Z)
-        && total_local_cells + 3 <= ctx.ir.limits.max_open_repair_cells
-    {
-        let zero_lit = match domain {
-            CoeffDomain::Fp(p) => {
-                ScalarLit::fp(BigInt::from(0), p.clone()).expect("fp zero")
+    let local_qnames: BTreeSet<&str> = invs.iter().map(|i| i.qname.as_str()).collect();
+    cb.ambient_mode = true;
+    let mut extra_faces = Vec::new();
+    for amb_inv in ctx.ir.constraint_system.invariants.values() {
+        if amb_inv.role != InvariantRole::Required || local_qnames.contains(amb_inv.qname.as_str())
+        {
+            continue;
+        }
+        let snap_state = cb.snapshot_ambient_state();
+        let saved_fc = face_counter;
+        let mut cand_faces = Vec::new();
+        match collect_invariant_faces(
+            ctx,
+            snap_id,
+            snap,
+            ch,
+            &allow_fields,
+            amb_inv,
+            domain,
+            &mut cb,
+            &mut cand_faces,
+            &mut face_counter,
+        ) {
+            Ok(None) if !cand_faces.is_empty() => {
+                extra_faces.extend(cand_faces);
             }
-            CoeffDomain::Q | CoeffDomain::Z => ScalarLit::rat(0, 1).expect("rat zero"),
-        };
+            Ok(Some(ComplexBuildOutcome::Interrupted(sig, detail))) => {
+                return Ok(ComplexBuildOutcome::Interrupted(sig, detail));
+            }
+            Ok(_) | Err(_) => {
+                cb.restore_ambient_state(snap_state);
+                face_counter = saved_fc;
+            }
+        }
+    }
+
+    let total_local_cells = cb.vertices.len() + cb.edges.len() + faces.len();
+    let total_amb_extra = cb.extra_edges.len() + extra_faces.len();
+    let ambient_extension = if !extra_faces.is_empty()
+        && total_local_cells + total_amb_extra <= ctx.ir.limits.max_open_repair_cells
+    {
         Some(AmbientExtensionSpec {
-            extra_vertices: vec!["__ambient_ext".to_owned()],
+            extra_vertices: Vec::new(),
             extra_fixed_vertices: Vec::new(),
-            extra_edges: vec![OpenRepairEdgeSpec {
-                name: "__e_ambient_ext".to_owned(),
-                src: cb.base_vertex.clone(),
-                dst: "__ambient_ext".to_owned(),
-                role: OpenRepairEdgeRole::AlwaysAllowed,
-                allowed_local: Some(false),
-                allowed_ambient: Some(true),
-                transport: None,
-            }],
-            extra_faces: vec![OpenRepairFaceSpec {
-                name: "__face_ambient_ext".to_owned(),
-                lhs_path: vec!["__e_ambient_ext".to_owned()],
-                rhs_path: vec!["__e_ambient_ext".to_owned()],
-                fixed: false,
-                defect: vec![zero_lit],
-            }],
+            extra_edges: cb.extra_edges,
+            extra_faces,
         })
     } else {
         None
@@ -562,6 +391,141 @@ pub(crate) fn build_closed_complex(
         faces,
         ambient_extension,
     }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_invariant_faces(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    snap: &archsig_ir::IrSnapshot,
+    ch: &IrChange,
+    allow_fields: &BTreeSet<(String, String)>,
+    inv: &IrInvariant,
+    domain: &CoeffDomain,
+    cb: &mut ComplexBuilder,
+    faces: &mut Vec<OpenRepairFaceSpec>,
+    face_counter: &mut usize,
+) -> IrResult<Option<ComplexBuildOutcome>> {
+    // `when g` が変更可能フィールド（`allow \ fix`）に依存する場合、無ガード多項式を要する
+    // 代数バックエンドの適用条件違反（`law.md §2.5.3`）として `ApplicabilityConditionNotMet` を返す。
+    if let Some(w) = &inv.when_expr {
+        let mut when_fields = BTreeSet::new();
+        collect_expr_field_refs(w, ctx.ir, &mut when_fields, 0);
+        if when_fields
+            .iter()
+            .any(|tf| allow_fields.contains(tf) && !ch.fixed_fields.contains(tf))
+        {
+            return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
+                "guarded invariant `{}` references mutable field(s) in `when` clause; requires bounded model checking",
+                inv.qname
+            ))));
+        }
+    }
+
+    let subject_tuples: Vec<Vec<(&str, &str, &archsig_ir::IrSubject)>> =
+        if inv.entity_params.is_empty() {
+            vec![Vec::new()]
+        } else {
+            let mut acc: Vec<Vec<(&str, &str, &archsig_ir::IrSubject)>> = vec![Vec::new()];
+            for (pn, pt) in &inv.entity_params {
+                let Some(tq) = type_qname(pt) else {
+                    return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
+                        "invariant `{}` has non-entity parameter",
+                        inv.qname
+                    ))));
+                };
+                let candidates: Vec<(&str, &archsig_ir::IrSubject)> = snap
+                    .subjects
+                    .iter()
+                    .filter(|(_, s)| s.type_qname == tq)
+                    .map(|(sid, s)| (sid.as_str(), s))
+                    .collect();
+                let next_len = acc.len().saturating_mul(candidates.len());
+                if next_len > ctx.ir.limits.max_enum_points {
+                    return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
+                        "subject tuple count {next_len} exceeds max_enum_points={}",
+                        ctx.ir.limits.max_enum_points
+                    ))));
+                }
+                let mut next = Vec::with_capacity(next_len);
+                for prefix in &acc {
+                    for &(sid, s) in &candidates {
+                        let mut row = prefix.clone();
+                        row.push((pn.as_str(), sid, s));
+                        next.push(row);
+                    }
+                }
+                acc = next;
+            }
+            acc
+        };
+
+    for subj_tuple in subject_tuples {
+        if let Err(sig) = ctx.control.checkpoint(Checkpoint::FiniteIteration) {
+            return Ok(Some(ComplexBuildOutcome::Interrupted(
+                sig,
+                format!("open_repair interrupted at `{}`", inv.qname),
+            )));
+        }
+
+        if let Some(w) = &inv.when_expr {
+            let ectx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: snap_id,
+                overlay: None,
+                post_overlay: None,
+                module_name: &inv.module,
+                using_schemas: &snap.using_schemas,
+                control: Some(ctx.control),
+                excluded_subjects: None,
+            };
+            let mut env_eval = BTreeMap::new();
+            for &(pn, sid, _) in &subj_tuple {
+                env_eval.insert(
+                    pn.to_owned(),
+                    EvalVal::Known(IrValue::SubjectRef {
+                        snapshot: snap_id.to_owned(),
+                        subject: sid.to_owned(),
+                    }),
+                );
+            }
+            let mut trace = EvalTrace::default();
+            let when_res = match eval_expr(&ectx, w, &env_eval, &mut trace, 0) {
+                Ok(v) => v,
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Ok(Some(ComplexBuildOutcome::Interrupted(signal, detail)));
+                }
+                Err(e) => return Err(eval_err_to_ir(e)),
+            };
+            match when_res {
+                EvalVal::Known(IrValue::Bool(false)) => continue,
+                EvalVal::Unknown { missing_slots } => {
+                    return Ok(Some(ComplexBuildOutcome::Unobserved(missing_slots)));
+                }
+                _ => {}
+            }
+        }
+
+        let mut bend = ComplexEqCtx {
+            ctx,
+            snap_id,
+            inv,
+            domain,
+            allow_fields,
+            ch,
+            cb,
+            faces,
+            face_counter,
+        };
+        match append_subject_equation_faces(&mut bend, &subj_tuple) {
+            Ok(()) => {}
+            Err(DefectErr::Unobserved(ms)) => return Ok(Some(ComplexBuildOutcome::Unobserved(ms))),
+            Err(DefectErr::Inapplicable(reason)) => {
+                return Ok(Some(ComplexBuildOutcome::Inapplicable(reason)));
+            }
+        }
+    }
+    Ok(None)
 }
 
 enum DefectErr {
@@ -648,7 +612,6 @@ fn append_subject_equation_faces(
     subj_tuple: &[(&str, &str, &archsig_ir::IrSubject)],
 ) -> Result<(), DefectErr> {
     struct CoordInfo {
-        type_qname: String,
         sid: String,
         fname: String,
         cur_val: Option<FieldScalar>,
@@ -689,7 +652,6 @@ fn append_subject_equation_faces(
                     .contains(&(subj.type_qname.clone(), fname.clone()));
             coord_names.push(vname.clone());
             coords.push(CoordInfo {
-                type_qname: subj.type_qname.clone(),
                 sid: sid.to_owned(),
                 fname: fname.clone(),
                 cur_val,
@@ -727,7 +689,7 @@ fn append_subject_equation_faces(
             .map_err(|e| DefectErr::Inapplicable(e.message()))?;
         let rhs = FieldScalar::from_lit(&rhs_lit, b.domain).map_err(DefectErr::Inapplicable)?;
         let mut lhs_eval = FieldScalar::zero(b.domain);
-        let mut terms: Vec<(String, String, String, FieldScalar)> = Vec::new();
+        let mut terms: Vec<(String, FieldScalar)> = Vec::new();
         let mut missing = BTreeSet::new();
 
         for (ci, clit) in coeffs_lit.iter().enumerate() {
@@ -742,10 +704,8 @@ fn append_subject_equation_faces(
                     missing.insert((b.snap_id.to_owned(), meta.sid.clone(), meta.fname.clone()));
                 }
             }
-            let ename = b
-                .cb
-                .ensure_var_edge(&meta.type_qname, &meta.sid, &meta.fname, meta.allowed);
-            terms.push((meta.type_qname.clone(), meta.fname.clone(), ename, c));
+            let ename = b.cb.ensure_var_edge(&meta.sid, &meta.fname, meta.allowed);
+            terms.push((ename, c));
         }
         if !missing.is_empty() {
             return Err(DefectErr::Unobserved(missing));
@@ -756,30 +716,25 @@ fn append_subject_equation_faces(
         let (lhs_path, rhs_path) = if terms.is_empty() {
             (vec!["e_id".to_owned()], vec!["e_id".to_owned()])
         } else {
-            let mut lpath = Vec::with_capacity(terms.len() * 4);
-            b.cb.wrap_var_edge_for_patch(&terms[0].0, &terms[0].1, &terms[0].2, &mut lpath);
+            let mut lpath = Vec::with_capacity(terms.len() * 2);
+            lpath.push(terms[0].0.clone());
             for j in 0..terms.len() - 1 {
                 let ratio = terms[j]
-                    .3
-                    .div(&terms[j + 1].3)
+                    .1
+                    .div(&terms[j + 1].1)
                     .map_err(DefectErr::Inapplicable)?;
                 lpath.push(
                     b.cb.ensure_scale_edge(&ratio)
                         .map_err(DefectErr::Inapplicable)?,
                 );
-                b.cb.wrap_var_edge_for_patch(
-                    &terms[j + 1].0,
-                    &terms[j + 1].1,
-                    &terms[j + 1].2,
-                    &mut lpath,
-                );
+                lpath.push(terms[j + 1].0.clone());
             }
             lpath.push(
-                b.cb.ensure_scale_edge(&terms[terms.len() - 1].3)
+                b.cb.ensure_scale_edge(&terms[terms.len() - 1].1)
                     .map_err(DefectErr::Inapplicable)?,
             );
             let rpath = vec![
-                b.cb.ensure_scale_edge(&terms[0].3)
+                b.cb.ensure_scale_edge(&terms[0].1)
                     .map_err(DefectErr::Inapplicable)?,
             ];
             (lpath, rpath)

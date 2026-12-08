@@ -148,9 +148,9 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
   --change ModA.local_fix --snapshot v1              # 閉部分観測の外部非依存不能証明
 ```
 
-* `--bind param=@snap/subj` で特定個体へ束縛可能。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
-* 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
-* `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。
+* `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
+* 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
+* `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・局所対象外の `required invariant` 由来の周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。
 
 #### `archsig solve`
 保存ルールを守りながら、修復案・変更パラメータ・最小変更範囲・パレート最適案・将来要求耐性を探索する。
@@ -216,6 +216,7 @@ archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api
 
 ```sh
 archsig plan-obs --from h_ver_12b0                   # 未決ハンドルから欠測スロットと最小追加観測を計算
+archsig plan-obs --snapshot v1 --change BillingRules.adjust_discount [--target BillingRules.discount_within_cap]
 archsig plan-obs --interpretation legacy_tax \
   [--change BillingRules.adjust_discount] [--target BillingRules.discount_within_cap] [--adaptive]
 archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 \

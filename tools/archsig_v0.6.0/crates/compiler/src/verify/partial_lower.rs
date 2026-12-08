@@ -228,13 +228,18 @@ fn compile_subject_spec(
             }
             // 未確認 candidate を確定事実レコードとして混入させない（candidate は `triage` 専用）。
             let eval_law = lower_finite_law(ctx, snap_id, inv, subject_bind, &slot_names, opts)?;
-            let inv_missing_slots =
-                crate::partial_quantifier::collect_inv_missing_slots(ctx, snap_id, inv);
+            let inv_missing_slots = crate::partial_quantifier::collect_inv_missing_slots(
+                ctx,
+                snap_id,
+                inv,
+                opts.overlay.as_ref(),
+            );
             let quantifier_spec = crate::partial_quantifier::build_verify_quantifier_spec(
                 ctx,
                 snap_id,
                 std::slice::from_ref(&inv.qname),
                 &inv_missing_slots,
+                opts.overlay.as_ref(),
             )
             .ok()
             .flatten();

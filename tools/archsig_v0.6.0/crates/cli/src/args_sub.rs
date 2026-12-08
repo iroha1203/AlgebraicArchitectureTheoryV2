@@ -390,6 +390,12 @@ pub(crate) fn parse_verify_args(args: &[String]) -> IrResult<VerifyOpts> {
             "`--on` on `archsig verify` cannot be combined with `--all-words` or `--closed-scope`",
         ));
     }
+    if !out.bindings.is_empty() && (out.closed_scope || out.all_words) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--bind` on `archsig verify` cannot be combined with `--all-words` or `--closed-scope`",
+        ));
+    }
     if out.eval_view.is_some() && !out.targets.is_empty() {
         return Err(IrError::usage(
             "conflicting_flags",
@@ -671,10 +677,16 @@ pub(crate) fn parse_plan_obs_args(args: &[String]) -> IrResult<PlanObsOpts> {
             "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers",
         ));
     }
-    if (out.adaptive || out.change.is_some()) && out.interpretation.is_none() {
+    if out.adaptive && out.interpretation.is_none() {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--adaptive` and `--change` on `archsig plan-obs` require `--interpretation`",
+            "`--adaptive` on `archsig plan-obs` requires `--interpretation`",
+        ));
+    }
+    if out.change.is_some() && (out.from_trace.is_some() || out.check_fibers) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--change` on `archsig plan-obs` cannot be combined with `--from-trace` or `--check-fibers`",
         ));
     }
     if (!out.max_state_dims.is_empty() || out.compare.is_some() || out.check_minimality)

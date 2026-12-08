@@ -34,8 +34,12 @@ pub fn run_verify_partial_with_jobs(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
     let mut target_invs: Vec<&IrInvariant> = Vec::new();
+    let mut all_target_invs: Vec<&IrInvariant> = Vec::new();
     let mut prior_not_applicable = 0usize;
     for out in eval_outcomes {
+        if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname) {
+            all_target_invs.push(inv);
+        }
         if let InvariantStatus::Established {
             not_applicable_tuples,
             ..
@@ -75,7 +79,14 @@ pub fn run_verify_partial_with_jobs(
     }
 
     if target_invs.is_empty() {
-        return finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc);
+        return finalize_partial_result(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            acc,
+            &all_target_invs,
+        );
     }
 
     enum PreparedSubject<'a> {
@@ -350,7 +361,7 @@ pub fn run_verify_partial_with_jobs(
     }
     }
 
-    finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc)
+    finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc, &all_target_invs)
 }
 
 struct PartialAgg {
@@ -456,6 +467,7 @@ fn finalize_partial_result(
     canonical_args: &str,
     cache_key: Option<&CommandCacheKey>,
     mut acc: PartialAgg,
+    all_target_invs: &[&IrInvariant],
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
@@ -480,9 +492,23 @@ fn finalize_partial_result(
         );
     }
 
+    let open_report = crate::verify::open_domain::evaluate_open_domain_coverage(
+        ctx,
+        snap_id,
+        all_target_invs,
+    )?;
+
     if !acc.refuted_findings.is_empty() {
         let summary = acc.refuted_findings[0].title.clone();
         let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
+        if open_report.has_any_forall {
+            certs.insert(
+                "open_domain".to_owned(),
+                open_report.to_certificate_wire_json(true),
+            );
+            acc.applicability_all &= open_report.checks.iter().all(|c| c.passed);
+            acc.checks.extend(open_report.checks);
+        }
         return finalize_compute_outcome(
             ctx,
             cache_key,
@@ -557,6 +583,21 @@ fn finalize_partial_result(
                 reason: "plan minimal observations to resolve missing dependencies".to_owned(),
             });
         }
+        if open_report.has_type_wide_forall && !open_report.all_covered {
+            acc.next_actions.extend(open_report.build_next_actions(snap_id));
+            certs.insert(
+                "open_domain".to_owned(),
+                open_report.to_certificate_wire_json(false),
+            );
+            acc.applicability_all &= open_report.checks.iter().all(|c| c.passed);
+            acc.checks.extend(open_report.checks);
+        } else if open_report.has_any_forall {
+            certs.insert(
+                "open_domain".to_owned(),
+                open_report.to_certificate_wire_json(false),
+            );
+            acc.checks.extend(open_report.checks);
+        }
         let summary = acc
             .undet_findings
             .first()
@@ -588,6 +629,28 @@ fn finalize_partial_result(
                 inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
             },
         );
+    }
+
+    if open_report.has_type_wide_forall && !open_report.all_covered {
+        return crate::verify::open_domain::finalize_open_domain_undetermined(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            open_report,
+            certs,
+            acc.checks,
+            vec![BackendKind::Partial],
+            missing_slot_entries,
+        );
+    }
+    if open_report.has_any_forall {
+        certs.insert(
+            "open_domain".to_owned(),
+            open_report.to_certificate_wire_json(false),
+        );
+        acc.applicability_all &= open_report.checks.iter().all(|c| c.passed);
+        acc.checks.extend(open_report.checks);
     }
 
     let summary = if acc.not_applicable_tuples > 0 {

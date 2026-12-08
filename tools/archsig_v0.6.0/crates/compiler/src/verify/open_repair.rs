@@ -67,13 +67,26 @@ pub fn run_verify_open_repair(
         }
     };
 
-    let ci = match build_closed_complex(ctx, snap_id, ch, &exposes, &invs, &domain)? {
+    let ci = match build_closed_complex(ctx, snap_id, ch, &invs, &domain)? {
         ComplexBuildOutcome::Ready(ci) => ci,
         ComplexBuildOutcome::EmptyFiber => {
             return finalize_empty_fiber(ctx, snap_id, canonical_args, cache_key, ch);
         }
         ComplexBuildOutcome::Inapplicable(reason) => {
             return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+        }
+        ComplexBuildOutcome::UnsupportedRing(reason) => {
+            return finalize_closed_scope_undet(
+                ctx,
+                snap_id,
+                canonical_args,
+                cache_key,
+                ch,
+                UndeterminedCode::UnsupportedCoeffRing,
+                reason,
+                "unsupported_coeff_ring",
+                "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+            );
         }
         ComplexBuildOutcome::Unobserved(missing_slots) => {
             return finalize_unobserved(
@@ -390,6 +403,31 @@ fn finalize_inapplicable(
     ch: &IrChange,
     reason: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_closed_scope_undet(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        ch,
+        UndeterminedCode::ApplicabilityConditionNotMet,
+        reason,
+        "linear_closed_cover_boundary",
+        "nonlinear, inequality, or external boundary leak",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalize_closed_scope_undet(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    ch: &IrChange,
+    code: UndeterminedCode,
+    reason: String,
+    check_name: &str,
+    check_detail: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -403,14 +441,9 @@ fn finalize_inapplicable(
                 id: "f_open_app".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::ApplicabilityConditionNotMet
-                    .as_str()
-                    .to_owned(),
+                code: code.as_str().to_owned(),
                 title: reason.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    reason,
-                ),
+                detail: archsig_ir::finding_detail::undetermined_detail(code, reason),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
@@ -425,9 +458,9 @@ fn finalize_inapplicable(
             caveat: "closed-scope 2-cell complex requires linear / affine closed cover equalities"
                 .to_owned(),
             applicability_checks: vec![ApplicabilityCheck {
-                name: "linear_closed_cover_boundary".to_owned(),
+                name: check_name.to_owned(),
                 passed: false,
-                detail: "nonlinear, inequality, or external boundary leak".to_owned(),
+                detail: check_detail.to_owned(),
             }],
             certificates: BTreeMap::new(),
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),

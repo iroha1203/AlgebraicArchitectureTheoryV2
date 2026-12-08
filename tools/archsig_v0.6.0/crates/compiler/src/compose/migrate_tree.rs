@@ -9,6 +9,13 @@ use archsig_shigure::ir::migration_plan::{
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
+struct StepScheduleItem {
+    id: String,
+    after: Vec<String>,
+    touched_fields: BTreeSet<String>,
+    cost: Option<Rat>,
+}
+
 /// `migration` 宣言内の `phase` / `step` / `bridge` / `after` / `cost` の相互作用ハイパーグラフから
 /// 最小次数（fill-in）木分解 `(bags, tree_edges)` と `TreeGroupoidSpec` を自動構築する。
 pub(crate) fn build_auto_tree_groupoid(
@@ -17,9 +24,10 @@ pub(crate) fn build_auto_tree_groupoid(
     max_enum_points: usize,
     start_phase_opt: Option<&str>,
     end_phase_opt: Option<&str>,
+    excluded_steps: &BTreeSet<String>,
 ) -> IrResult<Result<Option<TreeGroupoidSpec>, String>> {
     let mut phase_names: Vec<String> = Vec::new();
-    let mut step_items: Vec<(String, Vec<String>, Option<Rat>)> = Vec::new();
+    let mut step_items: Vec<StepScheduleItem> = Vec::new();
     let mut directed_steps: Vec<(String, String, String, Rat)> = Vec::new();
     let mut bridge_pairs: Vec<(String, String, String)> = Vec::new();
 
@@ -44,15 +52,20 @@ pub(crate) fn build_auto_tree_groupoid(
                 changes,
                 ..
             } => {
-                let c_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
-                let mut touched = after.clone();
-                for (target, field, _) in changes {
-                    let key = format!("{target}.{field}");
-                    if !touched.contains(&key) {
-                        touched.push(key);
-                    }
+                if excluded_steps.contains(id) {
+                    continue;
                 }
-                step_items.push((id.clone(), touched, c_rat.clone()));
+                let c_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
+                let mut touched_fields = BTreeSet::new();
+                for (target, _owner_type, field) in changes {
+                    touched_fields.insert(format!("{target}.{field}"));
+                }
+                step_items.push(StepScheduleItem {
+                    id: id.clone(),
+                    after: after.clone(),
+                    touched_fields,
+                    cost: c_rat.clone(),
+                });
                 if let (Some(fp), Some(tp)) = (from_phase, to_phase) {
                     directed_steps.push((
                         id.clone(),
@@ -67,7 +80,7 @@ pub(crate) fn build_auto_tree_groupoid(
     }
 
     let has_explicit_after = mig.clauses.iter().any(|cl| {
-        matches!(cl, IrMigrationClause::Step { after, .. } if !after.is_empty())
+        matches!(cl, IrMigrationClause::Step { id, after, .. } if !excluded_steps.contains(id) && !after.is_empty())
     });
 
     if !has_explicit_after && !directed_steps.is_empty() && phase_names.len() >= 2 {
@@ -87,7 +100,7 @@ pub(crate) fn build_auto_tree_groupoid(
     }
 
     // 変数集合を構築（ステップ変数またはフェーズ/ブリッジ単位）
-    let mut var_names: Vec<String> = step_items.iter().map(|(id, _, _)| id.clone()).collect();
+    let mut var_names: Vec<String> = step_items.iter().map(|s| s.id.clone()).collect();
     for (_, l, r) in &bridge_pairs {
         if !var_names.contains(l) {
             var_names.push(l.clone());
@@ -145,9 +158,9 @@ pub(crate) fn build_auto_tree_groupoid(
         }
     }
 
-    for (sid, touched, _) in &step_items {
-        let si = var_idx[sid.as_str()];
-        for dep in touched {
+    for st in &step_items {
+        let si = var_idx[st.id.as_str()];
+        for dep in &st.after {
             if let Some(&di) = var_idx.get(dep.as_str())
                 && di != si
             {
@@ -159,16 +172,50 @@ pub(crate) fn build_auto_tree_groupoid(
                     }
                 }
                 relations.push(TreeRelationSpec {
-                    id: format!("ord_{dep}_{sid}"),
-                    vars: vec![dep.clone(), sid.clone()],
+                    id: format!("ord_{dep}_{}", st.id),
+                    vars: vec![dep.clone(), st.id.clone()],
                     tuples,
                 });
             }
         }
     }
 
+    // 同一 `{target}.{field}` を変更するステップ同士は同時ステージ実行不可（`ti != tj`）
+    for i in 0..step_items.len() {
+        for j in (i + 1)..step_items.len() {
+            let has_shared = step_items[i]
+                .touched_fields
+                .iter()
+                .any(|tf| step_items[j].touched_fields.contains(tf));
+            if !has_shared {
+                continue;
+            }
+            let si = var_idx[step_items[i].id.as_str()];
+            let sj = var_idx[step_items[j].id.as_str()];
+            if si == sj {
+                continue;
+            }
+            hyperedges.push(vec![si, sj]);
+            let mut tuples = Vec::new();
+            for ti in 0..eff_steps {
+                for tj in 0..eff_steps {
+                    if ti != tj {
+                        tuples.push(vec![stage_dom[ti].clone(), stage_dom[tj].clone()]);
+                    }
+                }
+            }
+            relations.push(TreeRelationSpec {
+                id: format!("mutex_{}_{}", step_items[i].id, step_items[j].id),
+                vars: vec![step_items[i].id.clone(), step_items[j].id.clone()],
+                tuples,
+            });
+        }
+    }
+
     let mut cost_fns = Vec::new();
-    for (sid, _, c_opt) in &step_items {
+    for st in &step_items {
+        let sid = &st.id;
+        let c_opt = &st.cost;
         let base_c = c_opt
             .clone()
             .unwrap_or_else(|| Rat::from_int(BigInt::from(1)));

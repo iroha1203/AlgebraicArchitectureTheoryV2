@@ -32,6 +32,9 @@ law Policy using App {
   invariant required quota_eq(a: Account) {
     a.quota == 10
   }
+  invariant required amb_busy_zero(a: Account) {
+    a.busy == 0
+  }
   invariant required active_tier(a: Account) {
     (a.active == true and a.tier == Tier.Pro) or (a.active == false and a.tier == Tier.Free)
   }
@@ -89,6 +92,7 @@ archmap AppMap using App {
     assert_eq!(parse_env(&lock_out)?.verdict, Verdict::Established, "lock={}", lock_out.stdout);
 
     // 2. Verify without `complete Account` -> Undetermined (unobserved_dependency)
+    //    and returned `--origin` command in `next_actions` works directly when executed.
     let ver_uncov = parse_env(&cli(
         &ws,
         &[
@@ -104,6 +108,15 @@ archmap AppMap using App {
         ver_uncov.findings[0].code,
         UndeterminedCode::UnobservedDependency.as_str()
     );
+    let has_valid_origin_flag = ver_uncov.next_actions.iter().any(|a| match a {
+        archsig_ir::NextAction::RunCommand { command, .. } => {
+            command.contains("--complete")
+                && command.contains("--origin <origin>")
+                && !command.contains("--by <origin>")
+        }
+        _ => false,
+    });
+    assert!(has_valid_origin_flag, "next_actions={:?}", ver_uncov.next_actions);
 
     // 3. `archsig record --complete Account` -> now `verify` is Established
     let rec_comp = parse_env(&cli(
@@ -178,7 +191,7 @@ archmap AppMap using App {
         Verdict::Established
     );
 
-    // 5. `solve` on `s_part` outputs quantifier_hierarchy certificate in evidence
+    // 5. `solve` on `s_part` and `plan-obs --change` without `--interpretation`
     let slv = cli(
         &ws,
         &[
@@ -195,6 +208,23 @@ archmap AppMap using App {
     let e_slv = parse_env(&slv)?;
     assert_eq!(e_slv.verdict, Verdict::Undetermined);
     assert!(slv.stdout.contains("quantifier_hierarchy"));
+
+    let po_chg = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--snapshot",
+            "s_part",
+            "--change",
+            "Policy.fix_tier",
+            "--target",
+            "Policy.active_tier",
+            "--full-evidence",
+        ],
+    );
+    let e_po = parse_env(&po_chg)?;
+    assert_eq!(e_po.verdict, Verdict::Established, "po_chg={}", po_chg.stdout);
+    assert!(po_chg.stdout.contains("quantifier_hierarchy"));
 
     // 6. `compose --migrate` (equal-cost paths + protocol violation)
     let mig_opt = parse_env(&cli(
@@ -222,7 +252,27 @@ archmap AppMap using App {
     ))?;
     assert_eq!(mig_bad.verdict, Verdict::Refuted, "mig_bad={mig_bad:?}");
 
-    // 7. `verify --closed-scope` with 2 exposes verifies ambient_pullback_verified
+    // 7. `verify --closed-scope` with `--bind` rejected with exit 64 (`conflicting_flags`)
+    let cs_bind = cli(
+        &ws,
+        &[
+            "verify",
+            "--closed-scope",
+            "--snapshot",
+            "s_closed",
+            "--target",
+            "Policy.quota_eq",
+            "--expose",
+            "Policy.patch_busy,Policy.patch_quota",
+            "--change",
+            "Policy.fix_nothing",
+            "--bind",
+            "a=@s_closed/acc_c",
+        ],
+    );
+    assert_eq!(cs_bind.exit_code, 64, "cs_bind={}", cs_bind.stdout);
+
+    // 8. `verify --closed-scope` with 2 exposes + real ambient invariant verifies ambient_pullback_verified
     let cs = cli(
         &ws,
         &[
@@ -252,6 +302,85 @@ archmap AppMap using App {
             .as_bool("b")
             .unwrap()
     );
+
+    // 9. `record --remove complete Account` and `record --batch` complete registration/removal
+    let rem_comp = parse_env(&cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa",
+            "--remove",
+            "complete",
+            "Account",
+        ],
+    ))?;
+    assert_eq!(rem_comp.verdict, Verdict::Established, "rem={rem_comp:?}");
+    let ver_after_rem = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+        ],
+    ))?;
+    assert_eq!(ver_after_rem.verdict, Verdict::Undetermined);
+
+    let batch_json = r#"[{"snapshot":"s1","origin":"sa","at":"src/main.rs:1-4","complete":"Account"}]"#;
+    ws.write("batch_complete.json", batch_json)?;
+    let batch_add = parse_env(&cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--batch",
+            "batch_complete.json",
+        ],
+    ))?;
+    assert_eq!(batch_add.verdict, Verdict::Established, "batch_add={batch_add:?}");
+    let ver_after_batch = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+        ],
+    ))?;
+    assert_eq!(ver_after_batch.verdict, Verdict::Established);
+
+    let batch_rem_json = r#"[{"snapshot":"s1","remove":"complete Account"}]"#;
+    ws.write("batch_complete_rem.json", batch_rem_json)?;
+    let batch_rem = parse_env(&cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--batch",
+            "batch_complete_rem.json",
+        ],
+    ))?;
+    assert_eq!(batch_rem.verdict, Verdict::Established, "batch_rem={batch_rem:?}");
+    let ver_after_batch_rem = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+        ],
+    ))?;
+    assert_eq!(ver_after_batch_rem.verdict, Verdict::Undetermined);
 
     Ok(())
 }

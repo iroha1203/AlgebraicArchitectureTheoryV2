@@ -116,6 +116,45 @@ pub(crate) fn collect_quantifiers_in_expr(
             collect_quantifiers_in_expr(ir, snap, inv, lhs, !positive, visited_views, out);
             collect_quantifiers_in_expr(ir, snap, inv, rhs, positive, visited_views, out);
         }
+        TypedExprKind::Binary {
+            op: BinaryOp::Eq | BinaryOp::NotEq,
+            lhs,
+            rhs,
+        } => {
+            let is_eq = matches!(
+                expr.kind,
+                TypedExprKind::Binary {
+                    op: BinaryOp::Eq,
+                    ..
+                }
+            );
+            let rhs_bool = if let TypedExprKind::Bool(b) = rhs.kind {
+                Some(b)
+            } else {
+                None
+            };
+            let lhs_bool = if let TypedExprKind::Bool(b) = lhs.kind {
+                Some(b)
+            } else {
+                None
+            };
+            if let Some(b) = rhs_bool {
+                let eff_pos = if b == is_eq { positive } else { !positive };
+                collect_quantifiers_in_expr(ir, snap, inv, lhs, eff_pos, visited_views, out);
+            } else if let Some(b) = lhs_bool {
+                let eff_pos = if b == is_eq { positive } else { !positive };
+                collect_quantifiers_in_expr(ir, snap, inv, rhs, eff_pos, visited_views, out);
+            } else if matches!(lhs.ty, ResolvedType::Bool) || matches!(rhs.ty, ResolvedType::Bool) {
+                // 非定数 Bool 等式/非等式は肯定・否定の両文脈で内部量化子が効くため両極性で走査する。
+                for pol in [true, false] {
+                    collect_quantifiers_in_expr(ir, snap, inv, lhs, pol, visited_views, out);
+                    collect_quantifiers_in_expr(ir, snap, inv, rhs, pol, visited_views, out);
+                }
+            } else {
+                collect_quantifiers_in_expr(ir, snap, inv, lhs, positive, visited_views, out);
+                collect_quantifiers_in_expr(ir, snap, inv, rhs, positive, visited_views, out);
+            }
+        }
         TypedExprKind::Binary { lhs, rhs, .. } => {
             collect_quantifiers_in_expr(ir, snap, inv, lhs, positive, visited_views, out);
             collect_quantifiers_in_expr(ir, snap, inv, rhs, positive, visited_views, out);

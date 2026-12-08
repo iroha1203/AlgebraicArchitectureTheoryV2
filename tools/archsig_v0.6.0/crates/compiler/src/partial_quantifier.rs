@@ -6,8 +6,8 @@ use crate::shigure_bridge::{
 };
 use archsig_eval::{
     FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, InvariantStatus, SlotKey,
-    VerifyEvalOptions, enumerate_domain_values, evaluate_invariants, format_ir_value,
-    solve_finite_repair_with_options,
+    SnapshotOverlay, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
+    format_ir_value, solve_finite_repair_with_options,
 };
 use archsig_ir::model::FieldState;
 use archsig_ir::{
@@ -186,7 +186,7 @@ pub(crate) fn analyze_verify_quantifier_hierarchy(
     targets: &[String],
     missing_slots: &BTreeSet<SlotKey>,
 ) -> IrResult<Option<QuantifierHierarchyReport>> {
-    let Some(q_spec) = build_verify_quantifier_spec(ctx, snap_id, targets, missing_slots)? else {
+    let Some(q_spec) = build_verify_quantifier_spec(ctx, snap_id, targets, missing_slots, None)? else {
         return Ok(None);
     };
     let completion_count = q_spec.completions.len();
@@ -214,7 +214,11 @@ pub(crate) fn build_verify_quantifier_spec(
     snap_id: &str,
     targets: &[String],
     missing_slots: &BTreeSet<SlotKey>,
+    overlay: Option<&SnapshotOverlay>,
 ) -> IrResult<Option<QuantifierHierarchySpec>> {
+    if missing_slots.is_empty() {
+        return Ok(None);
+    }
     let Some(slots_with_domains) = collect_finite_slot_domains(ctx, snap_id, missing_slots)?
     else {
         return Ok(None);
@@ -224,6 +228,7 @@ pub(crate) fn build_verify_quantifier_spec(
     let opts = VerifyEvalOptions {
         snapshot: Some(snap_id.to_owned()),
         targets: targets.to_vec(),
+        overlay: overlay.cloned(),
         ..VerifyEvalOptions::default()
     };
 
@@ -267,18 +272,30 @@ pub(crate) fn collect_inv_missing_slots(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     inv: &IrInvariant,
+    overlay: Option<&SnapshotOverlay>,
 ) -> BTreeSet<SlotKey> {
     let mut out = BTreeSet::new();
     let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id) else {
         return out;
     };
+    let ov_applies = overlay
+        .is_some_and(|ov| ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id));
     for (sid, subj) in &snap.subjects {
         for (fname, fstate) in &subj.fields {
-            if matches!(fstate, FieldState::Missing { .. })
-                && inv
-                    .support_fields
-                    .contains(&(subj.type_qname.clone(), fname.clone()))
+            if !inv
+                .support_fields
+                .contains(&(subj.type_qname.clone(), fname.clone()))
             {
+                continue;
+            }
+            let is_missing = if ov_applies
+                && let Some(val_opt) = overlay.and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
+            {
+                val_opt.is_none()
+            } else {
+                matches!(fstate, FieldState::Missing { .. })
+            };
+            if is_missing {
                 out.insert((snap_id.to_owned(), sid.clone(), fname.clone()));
             }
         }
