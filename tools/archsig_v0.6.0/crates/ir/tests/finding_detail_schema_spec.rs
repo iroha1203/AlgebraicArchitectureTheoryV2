@@ -360,7 +360,7 @@ fn domain_finding_builders_and_negative_validations() {
         (
             "derived_intersection_tor1_nonzero",
             WireJson::obj([
-                ("math_clause", WireJson::Str("aat.ch12.thm12_9".to_owned())),
+                ("math_clause", WireJson::Str("aat:ch12:thm12.9".to_owned())),
                 ("vars", WireJson::Arr(vec![WireJson::Str("t".to_owned())])),
                 ("common_solution_exists", WireJson::Bool(true)),
                 ("intersection_gb_len", WireJson::Nat(1)),
@@ -372,7 +372,7 @@ fn domain_finding_builders_and_negative_validations() {
         (
             "spectral_mode_mismatch",
             WireJson::obj([
-                ("math_clause", WireJson::Str("aat.ch16.thm16_32".to_owned())),
+                ("math_clause", WireJson::Str("aat:ch16:thm16.32".to_owned())),
                 ("coarse_char_poly", WireJson::Str("z - 1".to_owned())),
                 ("fine_char_poly", WireJson::Str("z - 2".to_owned())),
                 ("coarse_sqfree", WireJson::Str("z - 1".to_owned())),
@@ -385,7 +385,7 @@ fn domain_finding_builders_and_negative_validations() {
         (
             "spectral_monodromy_obstruction",
             WireJson::obj([
-                ("math_clause", WireJson::Str("aat.app_d.prop_d_9".to_owned())),
+                ("math_clause", WireJson::Str("aat:appd:propD.9".to_owned())),
                 ("param_var", WireJson::Str("t".to_owned())),
                 ("total_degree_z", WireJson::Nat(2)),
                 ("separable_degree_z", WireJson::Nat(2)),

@@ -87,6 +87,7 @@ archmap ModMap using ModSch {
     let (env_fp2, ev_fp2) = compile_and_run_compose(&ctx, &req_fp2).expect("fp2 run");
     env_fp2.validate(true).expect("env valid");
     assert_eq!(env_fp2.verdict, Verdict::Refuted);
+    assert_eq!(env_fp2.findings.len(), 1, "{:?}", env_fp2.findings);
     let leak_f = env_fp2
         .findings
         .iter()
@@ -235,6 +236,35 @@ law ModY using TorSch {
     );
     let cert_k = ev_k.certificates["derived_tor1"].to_canonical_json_line();
     assert!(cert_k.contains("\"tor1_nonzero\":false"), "{cert_k}");
+
+    // Bool 離散分岐で互いに素な不変条件では偽陽性 derived_intersection_tor1_nonzero を出さない（Major #2 回帰防止）
+    let law_disc = r#"
+law ModDiscA using TorSch {
+  invariant required r_da(p: Pt, b: Bool) { (not b) or (p.t == 0/1) }
+  change fix_disc(p: Pt, b: Bool, vt: Q) {
+    allow p.t = vt cost 1;
+  }
+}
+law ModDiscB using TorSch {
+  invariant required r_db(p: Pt, b: Bool) { b or (p.t == 0/1) }
+}
+"#;
+    let ir_disc = compile_inline(schema, law_disc, map);
+    let ctx_disc = ctx_for(&ir_disc, &ctrl);
+    let req_disc = SolveRequest {
+        change: "ModDiscA.fix_disc".to_owned(),
+        snapshot: Some("v0".to_owned()),
+        diagnose: true,
+        ..SolveRequest::default()
+    };
+    let (env_disc, _) = compile_and_run_solve(&ctx_disc, &req_disc).expect("solve diag disc");
+    env_disc.validate(true).expect("env valid");
+    assert!(
+        !env_disc
+            .findings
+            .iter()
+            .any(|f| f.code == "derived_intersection_tor1_nonzero")
+    );
 }
 
 #[test]
@@ -358,6 +388,39 @@ archmap MonoMap using SpecSch {
     );
     let cs = ev_split.certificates["spectral_monodromy"].to_canonical_json_line();
     assert!(cs.contains("\"global_mode_selectable\":true"), "{cs}");
+    assert!(cs.contains("\"two_invertible_in_diag_ring\":true"), "{cs}");
+
+    // 未観測フィールドに対する spectral モノドロミーおよび compose undet の fail-closed スキーマ整合
+    let map_missing = r#"
+archmap MonoMiss using SpecSch {
+  origin o1 observed via static_analysis @ "src/mono.rs:1-40";
+  snapshot v_miss by o1 {
+    subject s0: Vec2 { x = 1/1; y = 1/1; gain = missing; }
+  }
+  interpretation i_miss on v_miss {
+    branch br_t(t: Q) where t != 0/1 by o1 {
+      s0.x = 1/1;
+    }
+  }
+}
+"#;
+    let ir_miss = compile_inline(schema, law_swap, map_missing);
+    let ctx_miss = ctx_for(&ir_miss, &ctrl);
+    let req_miss = PlanObsRequest {
+        mode: PlanObsMode::Interpretation,
+        interpretation: Some("i_miss".to_owned()),
+        snapshot: Some("v_miss".to_owned()),
+        ..PlanObsRequest::default()
+    };
+    let (env_miss, _) = compile_and_run_plan_obs(&ctx_miss, &req_miss).expect("miss mono");
+    env_miss.validate(true).expect("miss env valid");
+    assert_eq!(env_miss.verdict, Verdict::Undetermined);
+    assert!(
+        env_miss
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str())
+    );
 
     let ir_swap = compile_inline(schema, law_swap, map_mono);
     let ctx_swap = ctx_for(&ir_swap, &ctrl);

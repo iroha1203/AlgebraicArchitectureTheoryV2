@@ -319,6 +319,7 @@ fn run_modular_domain_pair_checks(
                         &rep,
                         &op.qname,
                         None,
+                        true,
                         &op.ambient_fields,
                         &locations,
                         &mut report_wires,
@@ -333,13 +334,14 @@ fn run_modular_domain_pair_checks(
                     let op_u = &extracted[i];
                     let op_v = &extracted[j];
                     let specs = build_pair_specs(op_u, op_v, target_domain);
-                    for (label_v, spec) in specs {
+                    for (label_u, label_v, emit_intersection, spec) in specs {
                         match run_single_domain_spec(ctx, &spec, &limits) {
                             Ok(rep) => {
                                 push_report_and_findings(
                                     &rep,
-                                    &op_u.qname,
+                                    label_u,
                                     Some(label_v),
+                                    emit_intersection,
                                     &op_u.ambient_fields,
                                     &locations,
                                     &mut report_wires,
@@ -367,9 +369,11 @@ fn build_pair_specs<'a>(
     op_u: &'a ExtractedGuardedOp,
     op_v: &'a ExtractedGuardedOp,
     target_domain: &CoeffDomain,
-) -> Vec<(&'a str, ModularDomainSpec)> {
+) -> Vec<(&'a str, &'a str, bool, ModularDomainSpec)> {
     let mut out = vec![(
+        op_u.qname.as_str(),
         op_v.qname.as_str(),
+        true,
         ModularDomainSpec {
             ambient_dim: op_u.ambient_fields.len(),
             ambient_relations: Vec::new(),
@@ -382,6 +386,8 @@ fn build_pair_specs<'a>(
     if op_v.value_map_u.is_some() {
         out.push((
             op_v.qname.as_str(),
+            op_u.qname.as_str(),
+            false,
             ModularDomainSpec {
                 ambient_dim: op_u.ambient_fields.len(),
                 ambient_relations: Vec::new(),
@@ -444,10 +450,12 @@ fn run_single_domain_spec(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_report_and_findings(
     rep: &ModularDomainReport,
     op_u: &str,
     op_v: Option<&str>,
+    emit_intersection: bool,
     ambient_fields: &[String],
     locations: &[SourceLocation],
     report_wires: &mut Vec<WireJson>,
@@ -456,6 +464,12 @@ fn push_report_and_findings(
     report_wires.push(shigure_json_to_wire(&rep.to_json()));
     if !rep.is_obstructed() {
         return;
+    }
+    if rep.intersection_growth_dim > 0 && !emit_intersection {
+        // 対称ペア {op_u, op_v} の交差膨張 finding は重複報告せず、値写像降下失敗のみ追検証する
+        if !rep.value_map_checked || rep.value_map_descends {
+            return;
+        }
     }
     let witness_strs: Vec<String> = rep
         .leaked_witness_vectors
@@ -469,13 +483,14 @@ fn push_report_and_findings(
             format!("({})", named.join(", "))
         })
         .collect();
-    let kind = if rep.intersection_growth_dim > 0 {
+    let emit_growth = rep.intersection_growth_dim > 0 && emit_intersection;
+    let kind = if emit_growth {
         "intersection_growth"
     } else {
         "value_descent_failure"
     };
     let pair_desc = op_v.map_or_else(|| op_u.to_owned(), |v| format!("{op_u} & {v}"));
-    let title = if rep.intersection_growth_dim > 0 {
+    let title = if emit_growth {
         format!(
             "剰余演算化（{}）によりガード条件が同時成立する入力が新たに生じます（{pair_desc}、すり抜け入力例: {}）",
             rep.target_domain,
@@ -700,17 +715,27 @@ fn extract_guarded_op(
 
     let d = ambient_fields.len();
     let mut kept_kernel = Vec::new();
+    let mut zero_proj_kernel = Vec::new();
     let mut u_gens = Vec::new();
     for k in &snf.kernel_basis {
         let proj = k[..d].to_vec();
         if proj.iter().any(|x| !x.is_zero()) {
             u_gens.push(proj);
             kept_kernel.push(k.clone());
+        } else {
+            zero_proj_kernel.push(k.clone());
         }
     }
 
     let value_map_u = if !op.post_assigns.is_empty() && !kept_kernel.is_empty() {
-        extract_post_assign_value_map(op, &ent_param, &env, &all_vars, &kept_kernel)
+        extract_post_assign_value_map(
+            op,
+            &ent_param,
+            &env,
+            &all_vars,
+            &kept_kernel,
+            &zero_proj_kernel,
+        )
     } else {
         None
     };
@@ -751,6 +776,7 @@ fn extract_post_assign_value_map(
     env: &PolyLowerEnv<'_>,
     all_vars: &[String],
     kept_kernel: &[Vec<BigInt>],
+    zero_proj_kernel: &[Vec<BigInt>],
 ) -> Option<Vec<Vec<BigInt>>> {
     let mut assign_rows = Vec::new();
     for pa in &op.post_assigns {
@@ -773,6 +799,15 @@ fn extract_post_assign_value_map(
             })
             .collect();
         assign_rows.push(zrow?);
+    }
+    // 状態射影が 0 の補助変数カーネル（未束縛補助変数）に値写像が依存する場合は Z 上で well-defined でないため除外
+    for zk in zero_proj_kernel {
+        for row in &assign_rows {
+            let val: BigInt = row.iter().zip(zk.iter()).map(|(a, b)| a * b).sum();
+            if !val.is_zero() {
+                return None;
+            }
+        }
     }
     let mut cols = Vec::with_capacity(kept_kernel.len());
     for kvec in kept_kernel {

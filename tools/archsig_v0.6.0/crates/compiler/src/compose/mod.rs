@@ -471,6 +471,14 @@ pub(crate) fn finalize_compose_undet(
     if acts.is_empty() && args.code == UndeterminedCode::ResourceLimitExceeded {
         acts = build_limit_actions_from_code(ctx.ir, args.code, &args.detail);
     }
+    let mut finding = crate::shigure_bridge::make_undetermined_finding(
+        "f_compose_undet",
+        args.code,
+        args.detail.clone(),
+        args.detail.clone(),
+        &[],
+    );
+    finding.locations = args.locations;
     finalize_compute_outcome(
         ctx,
         args.cache_key,
@@ -480,15 +488,7 @@ pub(crate) fn finalize_compose_undet(
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
             summary: args.detail.clone(),
-            findings: vec![Finding {
-                id: "f_compose_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: args.code.as_str().to_owned(),
-                title: args.detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail(args.code, &args.detail),
-                locations: args.locations,
-            }],
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: Vec::new(),
             next_actions: acts,

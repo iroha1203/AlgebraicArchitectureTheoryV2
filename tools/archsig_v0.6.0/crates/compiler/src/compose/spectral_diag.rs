@@ -26,7 +26,7 @@ use archsig_shigure::algebra::scalar::{Rat, RingCoeff};
 use archsig_shigure::algebra::spectral_monodromy::{
     analyze_parametric_monodromy_q, compare_spectral_patches,
 };
-use num_traits::Zero;
+use archsig_shigure::ir::provenance::MathClause;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum SpectralRunOutcome {
@@ -131,7 +131,7 @@ pub(crate) fn run_spectral_patch_checks(
         let detail = WireJson::obj([
             (
                 "math_clause",
-                WireJson::Str("aat.ch16.thm16_32".to_owned()),
+                WireJson::Str(MathClause::AatCh16Thm16Dot32.stable_id().to_owned()),
             ),
             (
                 "coarse_char_poly",
@@ -323,15 +323,10 @@ pub(crate) fn append_interpretation_spectral_monodromy(
             continue;
         }
         let param_name = &param.0;
-        let invert_param = br
-            .where_expr
-            .as_ref()
-            .is_some_and(|w| has_nonzero_param_guard(w, param_name));
-
         let mut field_polys = build_branch_field_polys(snap, &br.assigns, param_name);
-        // operation ごとに entity 型のスナップショット個体と突き合わせる
+        // operation ごとに entity 型のスナップショット個体と突き合わせる（無ガード線形自己準同型のみ）
         for op in ctx.ir.operation_system.operations.values() {
-            if op.post_assigns.is_empty() {
+            if op.when_expr.is_some() || op.post_assigns.is_empty() {
                 continue;
             }
             let [(ent_param, ent_ty)] = op.params.as_slice() else {
@@ -344,13 +339,22 @@ pub(crate) fn append_interpretation_spectral_monodromy(
                 continue;
             };
             for sid in subj_ids {
-                let Some(mat_qt) =
-                    extract_parametric_endomorphism(ctx, op, ent_param, ent_qname, sid, param_name, &mut field_polys)?
+                let Some(mat_qt) = extract_parametric_endomorphism(
+                    ctx,
+                    op,
+                    ent_param,
+                    ent_qname,
+                    &snap.id,
+                    sid,
+                    param_name,
+                    &mut field_polys,
+                )?
                 else {
                     continue;
                 };
+                // 診断環は Q（标数 != 2）なので diag_char_two は常に false
                 let report = match run_shigure_guarded(ctx.ir, ctx.control, || {
-                    analyze_parametric_monodromy_q(param_name, &mat_qt, invert_param, &limits)
+                    analyze_parametric_monodromy_q(param_name, &mat_qt, false, &limits)
                 }) {
                     Ok(Ok(r)) => r,
                     Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
@@ -392,7 +396,7 @@ pub(crate) fn append_interpretation_spectral_monodromy(
                     let detail = WireJson::obj([
                         (
                             "math_clause",
-                            WireJson::Str("aat.app_d.prop_d_9".to_owned()),
+                            WireJson::Str(MathClause::AatAppDPropDDot9.stable_id().to_owned()),
                         ),
                         ("param_var", WireJson::Str(param_name.clone())),
                         ("total_degree_z", WireJson::Nat(mat_qt.len() as u64)),
@@ -539,11 +543,13 @@ fn build_branch_field_polys(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn extract_parametric_endomorphism(
     ctx: &CompileCtx<'_>,
     op: &IrOperation,
     ent_param: &str,
     ent_qname: &str,
+    snap_id: &str,
     subj_id: &str,
     param_name: &str,
     field_polys: &mut BTreeMap<(String, String), Option<PolyT>>,
@@ -605,10 +611,15 @@ fn extract_parametric_endomorphism(
         let aff = match lower_expr_aff_t(&pa.value, ent_param, param_name, &env, d) {
             Ok(a) => a,
             Err(LowerTError::Unobserved(field)) => {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!("unobserved slot `{subj_id}.{field}` in spectral operation"),
-                ));
+                return Err(EvalError::Undetermined {
+                    code: UndeterminedCode::UnobservedDependency,
+                    detail: format!("unobserved slot `{subj_id}.{field}` in spectral operation"),
+                    missing_slots: BTreeSet::from([(
+                        snap_id.to_owned(),
+                        subj_id.to_owned(),
+                        field,
+                    )]),
+                });
             }
             Err(LowerTError::NonLinearOrOutOfScope) => return Ok(None),
         };
@@ -735,31 +746,6 @@ fn value_expr_to_poly_t(kind: &ValueExprKind, param_name: &str) -> Option<PolyT>
         ValueExprKind::Ident(v) if v == param_name => Some(vec![Rat::zero(), Rat::one()]),
         ValueExprKind::Annotated { expr, .. } => value_expr_to_poly_t(&expr.kind, param_name),
         _ => None,
-    }
-}
-
-fn has_nonzero_param_guard(expr: &TypedExpr, param_name: &str) -> bool {
-    match &expr.kind {
-        TypedExprKind::Binary { op: BinaryOp::And, lhs, rhs } => {
-            has_nonzero_param_guard(lhs, param_name) || has_nonzero_param_guard(rhs, param_name)
-        }
-        TypedExprKind::Binary { op: BinaryOp::NotEq, lhs, rhs } => {
-            (is_param_var(lhs, param_name) && is_zero_expr(rhs))
-                || (is_param_var(rhs, param_name) && is_zero_expr(lhs))
-        }
-        _ => false,
-    }
-}
-
-fn is_param_var(expr: &TypedExpr, param_name: &str) -> bool {
-    matches!(&expr.kind, TypedExprKind::Var(v) if v == param_name)
-}
-
-fn is_zero_expr(expr: &TypedExpr) -> bool {
-    match &expr.kind {
-        TypedExprKind::Int(n) => n.is_zero(),
-        TypedExprKind::Rat { num, .. } => num.is_zero(),
-        _ => false,
     }
 }
 

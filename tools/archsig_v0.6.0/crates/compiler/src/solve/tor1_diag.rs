@@ -30,7 +30,8 @@ pub(crate) fn append_derived_tor1_diagnostics(
     findings: &mut Vec<Finding>,
     certs: &mut BTreeMap<String, WireJson>,
 ) -> Result<(), EvalError> {
-    if prob.search_vars.is_empty() || prob.equalities.len() < 2 {
+    if !prob.discrete_params.is_empty() || prob.search_vars.is_empty() || prob.equalities.len() < 2
+    {
         return Ok(());
     }
     let groups = partition_invariant_groups(&prob.equalities);
