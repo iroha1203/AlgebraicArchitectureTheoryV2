@@ -125,6 +125,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdm
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdmissionExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalCoefficientComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletion
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionRows
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionTotal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientLocalReadback
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorNonDescendingPartialExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionEmptyExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1521,7 +1527,20 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientUnit,
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientUnit_reduct,
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientComposition,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientComposition_reduct
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientComposition_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.complete,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.coefficientImage,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.pullback_complete,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedData_complete_of_model,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedAt_fullyFaithful,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedAt_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedRows,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedTotal,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalToCompletedTotal_fullyFaithful,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.coefficientImage_retainedData,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.even_unary_value_does_not_descend,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.even_domain_completion_can_inhabit
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
