@@ -143,7 +143,8 @@ theorem merged_partial_domain_and_value (p : sourceTheory.Partial) :
         ((TensorDomainStructure.forgetHom mergingNative.hom).onSort _).comp (sourceModel.obj.partialValue p) :=
   TensorDomainStructure.dom_factor mergingNative.hom p
 
-private def valueNames : Subsignature TensorTheory.TensorObservationExample.valueSignature sourceTheory.signature :=
+/-- The fixed value subsignature of the original specified source model. -/
+def valueNames : Subsignature TensorTheory.TensorObservationExample.valueSignature sourceTheory.signature :=
   ⟨{
     onSort := TensorTheory.TensorObservationExample.valueNames.val.onSort
     onTotal := Empty.elim, onRel := Empty.elim, onPartial := Empty.elim, onQuantity := Empty.elim
@@ -159,7 +160,8 @@ private def valueNames : Subsignature TensorTheory.TensorObservationExample.valu
       · intro p; exact nomatch p
       · intro q; exact nomatch q⟩
 
-private def valueData := (fixedReduct valueNames scalars).obj sourceModel
+/-- The specified fixed value model read from the original source. -/
+def valueData := (fixedReduct valueNames scalars).obj sourceModel
 
 private theorem value_eq {A B : TensorDomainStructure.Diagrams ℚ TensorTheory.TensorObservationExample.valueSignature}
     (carriers : A.carrier = B.carrier) : A = B := by
@@ -188,11 +190,14 @@ private theorem value_eq {A B : TensorDomainStructure.Diagrams ℚ TensorTheory.
       cases hv
       rfl
 
-private def sourceFixed : FixedModels valueNames scalars valueData := ⟨sourceModel, rfl⟩
+/-- The original source with its prescribed fixed value data. -/
+def sourceFixed : FixedModels valueNames scalars valueData := ⟨sourceModel, rfl⟩
 
-private def targetFixed : FixedModels valueNames scalars valueData := ⟨pulledModel, value_eq rfl⟩
+/-- The original merged target, viewed through the source interpretation and the same value data. -/
+def targetFixed : FixedModels valueNames scalars valueData := ⟨pulledModel, value_eq rfl⟩
 
-private def fixedMap : sourceFixed ⟶ targetFixed :=
+/-- The original native map over the common fixed value, with its specified partial structure. -/
+def fixedMap : sourceFixed ⟶ targetFixed :=
   (NativeFixedReduct.homEquiv (fixedReduct valueNames scalars)
     sourceFixed targetFixed).symm ⟨mergingNative, by
       let F := fixedReduct valueNames scalars

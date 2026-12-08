@@ -130,6 +130,13 @@ private theorem subst_names_cancel {A B C : Signature.{u}} (n : Subsignature B C
       (congrArg (fun g => (TensorShape.sort (g (A.quantityArity q).output)).rename n.val.onSort) hs)
     exact hi.symm.trans (hq.trans hj)
 
+omit [CommRing k] in
+/-- An injective name inclusion reflects equality of the programs postcomposed with it. -/
+theorem Substitution.ofNames_comp_cancel {A B C : Signature.{u}} (n : Subsignature B C)
+    {i j : Substitution k A B}
+    (h : (Substitution.ofNames n.val).comp i = (Substitution.ofNames n.val).comp j) : i = j :=
+  subst_names_cancel n h
+
 /-- A larger selected presentation contains a unique name for each smaller name. -/
 def Context.namesOfLE {U V : Context P} (h : U ≤ V) : Subsignature U.selected.signature V.selected.signature := by
   let sort (s) := V.readSort (U.names.val.onSort s) (h (show Declaration.sort _ ∈ U.kept from ⟨s,rfl⟩))
