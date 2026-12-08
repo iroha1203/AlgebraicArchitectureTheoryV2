@@ -13,7 +13,7 @@ use crate::plan_obs::hankel::run_plan_obs_hankel;
 use crate::plan_obs::interp::run_plan_obs_interpretation;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_error, make_cache_key, try_load_cached_compute,
+    finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::{SlotKey, plan_needed_observations, resolve_target_snapshot};
@@ -450,7 +450,7 @@ fn finalize_needed_outcome(
         .iter()
         .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
         .collect();
-    let qh_report = if let Some(ch) = &req.change {
+    let qh_exec = if let Some(ch) = &req.change {
         let ch_qname = resolve_named_decl(&ctx.ir.change_model.changes, ch, "change")?.0;
         crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
             ctx,
@@ -467,6 +467,21 @@ fn finalize_needed_outcome(
             &req.targets,
             &slot_key_set,
         )?
+    };
+    let qh_report = match qh_exec {
+        crate::partial_quantifier::QuantifierReportOutcome::Ready(r) => Some(*r),
+        crate::partial_quantifier::QuantifierReportOutcome::Unavailable => None,
+        crate::partial_quantifier::QuantifierReportOutcome::Interrupted(signal, det) => {
+            return finalize_interrupted(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                signal,
+                det,
+                vec![BackendKind::Needed, BackendKind::Observe, BackendKind::Partial],
+                inputs_doc,
+            );
+        }
     };
 
     let mut backends_used = vec![BackendKind::Needed, BackendKind::Observe];

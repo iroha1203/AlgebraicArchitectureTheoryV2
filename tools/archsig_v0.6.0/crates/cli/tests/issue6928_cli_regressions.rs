@@ -382,5 +382,44 @@ archmap AppMap using App {
     ))?;
     assert_eq!(ver_after_batch_rem.verdict, Verdict::Undetermined);
 
+    // 10. CLI conflicting_flags: `record --where` without `--complete`/`--interpretation`,
+    //     and `record --complete` with `--trace` -> exit 64
+    let bad_where = cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa",
+            "--where",
+            "quota==acc1",
+        ],
+    );
+    assert_eq!(bad_where.exit_code, 64, "bad_where={}", bad_where.stdout);
+    let bad_comp_trace = cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--trace",
+            "t1",
+            "--on",
+            "Account",
+            "--observing",
+            "Q",
+            "--origin",
+            "sa",
+            "--entry",
+            "[]=0",
+            "--complete",
+            "Account",
+        ],
+    );
+    assert_eq!(bad_comp_trace.exit_code, 64, "bad_comp_trace={}", bad_comp_trace.stdout);
+
     Ok(())
 }

@@ -525,14 +525,28 @@ fn finalize_finite_undetermined(
 
     let qh_report = if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty()
     {
-        crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
+        match crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
             ctx,
             snap_id,
             change_qname,
             targets,
             bindings,
             missing_slots,
-        )?
+        )? {
+            crate::partial_quantifier::QuantifierReportOutcome::Ready(r) => Some(*r),
+            crate::partial_quantifier::QuantifierReportOutcome::Unavailable => None,
+            crate::partial_quantifier::QuantifierReportOutcome::Interrupted(signal, det) => {
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    canon,
+                    signal,
+                    det,
+                    vec![BackendKind::FiniteRepair, BackendKind::Partial],
+                    inputs_doc,
+                );
+            }
+        }
     } else {
         None
     };

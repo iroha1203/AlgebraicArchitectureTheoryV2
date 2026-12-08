@@ -112,10 +112,28 @@ pub(crate) fn run_migrate_protocol(
         .map(|(n, _)| n.clone())
         .collect();
 
-    let mut coord_names: BTreeSet<String> = BTreeSet::new();
+    let multi_entity = entity_params.len() > 1;
+    let mig_param_by_type = map_unique_param_by_type(&mig.params);
+    let mut coord_map: BTreeMap<(String, String), String> = BTreeMap::new();
+    let mut reg_coord = |ep: &str, field: &str| {
+        let key = if multi_entity {
+            format!("{ep}__{field}")
+        } else {
+            field.to_owned()
+        };
+        coord_map
+            .entry((ep.to_owned(), field.to_owned()))
+            .or_insert(key);
+    };
+
     for ph in &phases {
         if let Some(w) = &ph.when_expr {
-            collect_field_names(w, &mut coord_names);
+            let mut pairs = Vec::new();
+            collect_param_field_pairs(w, &mut pairs);
+            for (ep, f) in pairs {
+                let canonical_ep = resolve_mig_param(&ep, None, &entity_params, &mig_param_by_type);
+                reg_coord(&canonical_ep, &f);
+            }
         }
     }
     for cl in &mig.clauses {
@@ -123,21 +141,43 @@ pub(crate) fn run_migrate_protocol(
             via, changes, ..
         } = cl
         {
-            for (_, _, f) in changes {
-                coord_names.insert(f.clone());
+            for (target, _, f) in changes {
+                let canonical_ep =
+                    resolve_mig_param(target, None, &entity_params, &mig_param_by_type);
+                reg_coord(&canonical_ep, f);
             }
             if let Some(via_name) = via
                 && let Some(op) = resolve_op_opt(ctx.ir, &mig.module, via_name)
             {
+                let op_param_tys = map_param_types(&op.params);
                 for pa in &op.post_assigns {
-                    coord_names.insert(pa.field.clone());
+                    let op_ty = op_param_tys.get(pa.target.as_str()).copied();
+                    let canonical_ep = resolve_mig_param(
+                        &pa.target,
+                        op_ty,
+                        &entity_params,
+                        &mig_param_by_type,
+                    );
+                    reg_coord(&canonical_ep, &pa.field);
                 }
                 if let Some(w) = &op.when_expr {
-                    collect_field_names(w, &mut coord_names);
+                    let mut pairs = Vec::new();
+                    collect_param_field_pairs(w, &mut pairs);
+                    for (op_ep, f) in pairs {
+                        let op_ty = op_param_tys.get(op_ep.as_str()).copied();
+                        let canonical_ep = resolve_mig_param(
+                            &op_ep,
+                            op_ty,
+                            &entity_params,
+                            &mig_param_by_type,
+                        );
+                        reg_coord(&canonical_ep, &f);
+                    }
                 }
             }
         }
     }
+    let mut coord_names: BTreeSet<String> = coord_map.values().cloned().collect();
     if coord_names.is_empty() {
         coord_names.insert("_state".to_owned());
     }
@@ -193,7 +233,16 @@ pub(crate) fn run_migrate_protocol(
     for ph in &phases {
         let mut laws = Vec::new();
         if let Some(w) = &ph.when_expr {
-            let env = make_proto_env(ctx.ir, &mig.module, &domain, &entity_params, &coord_names);
+            let env = make_proto_env(
+                ctx.ir,
+                &mig.module,
+                &domain,
+                &entity_params,
+                &coord_map,
+                &mig.params,
+                &entity_params,
+                &mig_param_by_type,
+            );
             let polys = match formula_to_poly_equations(w, &env) {
                 Ok(p) => p,
                 Err(e) => {
@@ -239,14 +288,31 @@ pub(crate) fn run_migrate_protocol(
                 .filter(|(_, ty)| is_entity_ty(ty))
                 .map(|(n, _)| n.clone())
                 .collect();
-            let env = make_proto_env(ctx.ir, &op.module, &domain, &op_entities, &coord_names);
+            let op_param_tys = map_param_types(&op.params);
+            let env = make_proto_env(
+                ctx.ir,
+                &op.module,
+                &domain,
+                &op_entities,
+                &coord_map,
+                &op.params,
+                &entity_params,
+                &mig_param_by_type,
+            );
             for pa in &op.post_assigns {
-                if !coord_names.contains(&pa.field) {
+                let op_ty = op_param_tys.get(pa.target.as_str()).copied();
+                let canonical_ep = resolve_mig_param(
+                    &pa.target,
+                    op_ty,
+                    &entity_params,
+                    &mig_param_by_type,
+                );
+                let Some(coord_key) = coord_map.get(&(canonical_ep, pa.field.clone())) else {
                     return Ok(MigrateProtoExec::Inapplicable(format!(
-                        "operation `{via_name}` post-assigns unmodeled field `{}`",
-                        pa.field
+                        "operation `{via_name}` post-assigns unmodeled field `{}.{}`",
+                        pa.target, pa.field
                     )));
-                }
+                };
                 let pe = match expr_to_poly(&pa.value, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
@@ -257,7 +323,7 @@ pub(crate) fn run_migrate_protocol(
                         )));
                     }
                 };
-                updates.insert(pa.field.clone(), pe);
+                updates.insert(coord_key.clone(), pe);
             }
             if let Some(w) = &op.when_expr {
                 let polys = match formula_to_poly_equations(w, &env) {
@@ -348,25 +414,13 @@ pub(crate) fn run_migrate_protocol(
         provenance: prov.clone(),
     };
 
-    // 1. 長さ 1 の直接切替検査（宣言済み直接ステップがあればそれを用い、無ければ恒等直接プローブで検証）
-    let mut probe_ops = ops_declared.clone();
-    let mut probe_allowed = allowed_ops.clone();
-    let has_direct_declared = steps
+    // 1. 長さ 1 の直接切替検査（宣言済み直接ステップがあれば個別に検査し、無ければ直接切替検査用操作で確認）
+    let declared_direct_ops: Vec<OperationDecl> = ops_declared
         .iter()
-        .any(|s| s.from_phase == start_phase && s.to_phase == end_phase);
-    if !has_direct_declared {
-        let probe_name = "__direct_switch_probe".to_owned();
-        probe_ops.push(OperationDecl {
-            name: probe_name.clone(),
-            source_phase: start_phase.clone(),
-            target_phase: end_phase.clone(),
-            args: Vec::new(),
-            domain_laws: Vec::new(),
-            updates: id_updates,
-            provenance: sref.clone(),
-        });
-        probe_allowed.push(probe_name);
-    }
+        .filter(|op| op.source_phase == start_phase && op.target_phase == end_phase)
+        .cloned()
+        .collect();
+    let has_direct_declared = !declared_direct_ops.is_empty();
     let mirror_before_ops = |ops: &[OperationDecl]| -> (Vec<OperationDecl>, WordTranslation) {
         let before_ops = ops
             .iter()
@@ -395,21 +449,6 @@ pub(crate) fn run_migrate_protocol(
         };
         (before_ops, wt)
     };
-
-    let (direct_before_ops, direct_wt) = mirror_before_ops(&probe_ops);
-    let direct_before = Presentation {
-        operations: direct_before_ops,
-        ..before_pres.clone()
-    };
-    let direct_after = Presentation {
-        name: "ProtoAfterDirect".to_owned(),
-        coeff_domain: domain.clone(),
-        sorts: before_pres.sorts.clone(),
-        phases: phase_decls.clone(),
-        operations: probe_ops,
-        observations: Vec::new(),
-        provenance: prov.clone(),
-    };
     let all_state_comparisons: Vec<StateComparison> = phases
         .iter()
         .map(|ph| StateComparison {
@@ -419,47 +458,91 @@ pub(crate) fn run_migrate_protocol(
             provenance: sref.clone(),
         })
         .collect();
-    let direct_cmp = ComparisonPair {
-        before: direct_before,
-        after: direct_after,
-        state_comparisons: all_state_comparisons.clone(),
-        word_translation: direct_wt,
+
+    let build_direct_spec = |single_ops: Vec<OperationDecl>, suffix: &str| -> PathSpec {
+        let (b_ops, b_wt) = mirror_before_ops(&single_ops);
+        let allowed: Vec<String> = single_ops.iter().map(|o| o.name.clone()).collect();
+        let cmp = ComparisonPair {
+            before: Presentation {
+                operations: b_ops,
+                ..before_pres.clone()
+            },
+            after: Presentation {
+                name: "ProtoAfterDirect".to_owned(),
+                coeff_domain: domain.clone(),
+                sorts: before_pres.sorts.clone(),
+                phases: phase_decls.clone(),
+                operations: single_ops,
+                observations: Vec::new(),
+                provenance: prov.clone(),
+            },
+            state_comparisons: all_state_comparisons.clone(),
+            word_translation: b_wt,
+        };
+        PathSpec {
+            name: format!("{}_{suffix}", mig.qname),
+            kind: PathKind::EnlargedProtocolExecutionPath,
+            direction: MorphismDirection::TimeOrder,
+            query_mode: PathQueryMode::Find,
+            length: Some(1),
+            vertices: BTreeMap::new(),
+            rules: Vec::new(),
+            start: None,
+            end: None,
+            protocol: Some(ProtocolExecutionSpec {
+                comparison: cmp,
+                start_phase: start_phase.clone(),
+                start_laws: start_laws.clone(),
+                end_phase: end_phase.clone(),
+                end_laws: end_laws.clone(),
+                allowed_ops: allowed,
+            }),
+            change_spec: change_spec.clone(),
+            eval_condition: None,
+            provenance: prov.clone(),
+        }
     };
-    let direct_spec = PathSpec {
-        name: format!("{}_direct_switch", mig.qname),
-        kind: PathKind::EnlargedProtocolExecutionPath,
-        direction: MorphismDirection::TimeOrder,
-        query_mode: PathQueryMode::Find,
-        length: Some(1),
-        vertices: BTreeMap::new(),
-        rules: Vec::new(),
-        start: None,
-        end: None,
-        protocol: Some(ProtocolExecutionSpec {
-            comparison: direct_cmp,
-            start_phase: start_phase.clone(),
-            start_laws: start_laws.clone(),
-            end_phase: end_phase.clone(),
-            end_laws: end_laws.clone(),
-            allowed_ops: probe_allowed,
-        }),
-        change_spec: change_spec.clone(),
-        eval_condition: None,
-        provenance: prov.clone(),
-    };
-    let direct_out = match eval_path_spec(ctx, direct_spec)? {
-        Ok(o) => o,
-        Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
-    };
-    let direct_switch_rejected = matches!(direct_out.verdict, ShVerdict::Refuted);
-    let rejected_direct_step_ids: BTreeSet<String> = if direct_switch_rejected {
-        steps
-            .iter()
-            .filter(|s| s.from_phase == start_phase && s.to_phase == end_phase)
-            .map(|s| s.id.clone())
-            .collect()
+
+    let mut rejected_direct_step_ids = BTreeSet::new();
+    let direct_out = if declared_direct_ops.is_empty() {
+        let probe_op = OperationDecl {
+            name: "__direct_switch_probe".to_owned(),
+            source_phase: start_phase.clone(),
+            target_phase: end_phase.clone(),
+            args: Vec::new(),
+            domain_laws: Vec::new(),
+            updates: id_updates,
+            provenance: sref.clone(),
+        };
+        let spec = build_direct_spec(vec![probe_op], "direct_switch");
+        match eval_path_spec(ctx, spec)? {
+            Ok(o) => o,
+            Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
+        }
     } else {
-        BTreeSet::new()
+        let mut first_rejected = None;
+        let mut first_any = None;
+        for (di, dop) in declared_direct_ops.iter().enumerate() {
+            let spec = build_direct_spec(vec![dop.clone()], &format!("direct_switch_{di}"));
+            let out = match eval_path_spec(ctx, spec)? {
+                Ok(o) => o,
+                Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
+            };
+            if matches!(out.verdict, ShVerdict::Refuted) {
+                rejected_direct_step_ids.insert(dop.name.clone());
+                if first_rejected.is_none() {
+                    first_rejected = Some(out);
+                }
+            } else if first_any.is_none() {
+                first_any = Some(out);
+            }
+        }
+        first_rejected.or(first_any).expect("at least one direct op")
+    };
+    let direct_switch_rejected = if declared_direct_ops.is_empty() {
+        matches!(direct_out.verdict, ShVerdict::Refuted)
+    } else {
+        !rejected_direct_step_ids.is_empty()
     };
 
     // 2. 宣言された許容ステップを用いた 1..=eff_max_steps の合法実行経路探索
@@ -565,17 +648,66 @@ fn is_entity_ty(ty: &ResolvedType) -> bool {
     )
 }
 
+fn map_param_types(params: &[(String, ResolvedType)]) -> BTreeMap<&str, &ResolvedType> {
+    params.iter().map(|(n, ty)| (n.as_str(), ty)).collect()
+}
+
+fn map_unique_param_by_type(params: &[(String, ResolvedType)]) -> BTreeMap<String, String> {
+    let mut counts: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (n, ty) in params {
+        if is_entity_ty(ty) {
+            counts
+                .entry(format!("{ty:?}"))
+                .or_default()
+                .push(n.clone());
+        }
+    }
+    counts
+        .into_iter()
+        .filter_map(|(k, mut v)| (v.len() == 1).then(|| (k, v.remove(0))))
+        .collect()
+}
+
+fn resolve_mig_param(
+    param_name: &str,
+    param_ty: Option<&ResolvedType>,
+    mig_entities: &BTreeSet<String>,
+    unique_by_type: &BTreeMap<String, String>,
+) -> String {
+    if mig_entities.contains(param_name) {
+        return param_name.to_owned();
+    }
+    if let Some(ty) = param_ty
+        && let Some(m) = unique_by_type.get(&format!("{ty:?}"))
+    {
+        return m.clone();
+    }
+    if mig_entities.len() == 1 {
+        return mig_entities.iter().next().cloned().unwrap_or_else(|| param_name.to_owned());
+    }
+    param_name.to_owned()
+}
+
+#[allow(clippy::too_many_arguments)]
 fn make_proto_env<'a>(
     ir: &'a UnifiedIr,
     module_name: &'a str,
     domain: &'a CoeffDomain,
     entity_params: &BTreeSet<String>,
-    coords: &BTreeSet<String>,
+    coord_map: &BTreeMap<(String, String), String>,
+    own_params: &[(String, ResolvedType)],
+    mig_entities: &BTreeSet<String>,
+    unique_by_type: &BTreeMap<String, String>,
 ) -> PolyLowerEnv<'a> {
+    let own_tys = map_param_types(own_params);
     let mut field_vars = BTreeMap::new();
     for ep in entity_params {
-        for c in coords {
-            field_vars.insert((ep.clone(), c.clone()), PolyExpr::state(c));
+        let op_ty = own_tys.get(ep.as_str()).copied();
+        let canonical_ep = resolve_mig_param(ep, op_ty, mig_entities, unique_by_type);
+        for ((m_ep, fname), coord_key) in coord_map {
+            if *m_ep == canonical_ep {
+                field_vars.insert((ep.clone(), fname.clone()), PolyExpr::state(coord_key));
+            }
         }
     }
     PolyLowerEnv {
@@ -589,6 +721,16 @@ fn make_proto_env<'a>(
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
     }
+}
+
+fn collect_param_field_pairs(expr: &TypedExpr, out: &mut Vec<(String, String)>) {
+    archsig_ir::typed::visit_typed_expr(expr, &mut |node| {
+        if let TypedExprKind::FieldAccess { target, field, .. } = &node.kind
+            && let TypedExprKind::Var(p) = &target.kind
+        {
+            out.push((p.clone(), field.clone()));
+        }
+    });
 }
 
 fn substitute_state_poly(expr: &PolyExpr, state_map: &BTreeMap<String, PolyExpr>) -> PolyExpr {
@@ -619,12 +761,4 @@ fn substitute_state_poly(expr: &PolyExpr, state_map: &BTreeMap<String, PolyExpr>
         ),
         PolyExpr::Pow(a, e) => PolyExpr::pow(substitute_state_poly(a, state_map), *e),
     }
-}
-
-fn collect_field_names(expr: &TypedExpr, out: &mut BTreeSet<String>) {
-    archsig_ir::typed::visit_typed_expr(expr, &mut |node| {
-        if let TypedExprKind::FieldAccess { field, .. } = &node.kind {
-            out.insert(field.clone());
-        }
-    });
 }

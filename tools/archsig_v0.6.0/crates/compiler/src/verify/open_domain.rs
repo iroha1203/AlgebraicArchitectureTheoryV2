@@ -2,11 +2,13 @@
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    finalize_compute_outcome, run_shigure_guarded, shigure_checks_to_ir,
 };
 use crate::verify::open_domain_scan::{
     FiberFilterSpec, OpenQuantKind, collect_quantifiers_in_expr,
 };
+use archsig_common::control::Signal;
+use archsig_eval::EvalError;
 use archsig_ir::model::IrCompleteDecl;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -51,6 +53,7 @@ pub(crate) struct OpenDomainReport {
     pub(crate) missing_completes: Vec<MissingCompleteSpec>,
     pub(crate) open_domain_result: Option<OpenDomainResultDetail>,
     pub(crate) checks: Vec<ApplicabilityCheck>,
+    pub(crate) interrupted: Option<(Signal, String)>,
 }
 
 impl OpenDomainReport {
@@ -167,6 +170,16 @@ pub(crate) fn evaluate_open_domain_coverage(
     snap_id: &str,
     invs: &[&IrInvariant],
 ) -> IrResult<OpenDomainReport> {
+    evaluate_open_domain_coverage_with_polarity(ctx, snap_id, invs, true)
+}
+
+/// 極性指定付き開領域網羅検査（`initial_positive = true` で成立保証、`false` で反証保存の網羅要求を検査）。
+pub(crate) fn evaluate_open_domain_coverage_with_polarity(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    invs: &[&IrInvariant],
+    initial_positive: bool,
+) -> IrResult<OpenDomainReport> {
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage(
             "unknown_snapshot",
@@ -177,17 +190,19 @@ pub(crate) fn evaluate_open_domain_coverage(
     let mut collection_count = 0usize;
     let mut owned_count = 0usize;
     let mut type_wide_specs: Vec<(String, String, Option<FiberFilterSpec>)> = Vec::new();
+    let mut has_pos_quantifier = false;
 
     for inv in invs {
         let mut collected = Vec::new();
         let mut visited_views = BTreeSet::new();
+        // `invariant when W { B }` は `W => B` なので `when_expr` の極性は `!initial_positive`。
         if let Some(when_e) = &inv.when_expr {
             collect_quantifiers_in_expr(
                 ctx.ir,
                 snap,
                 inv,
                 when_e,
-                true,
+                !initial_positive,
                 &mut visited_views,
                 &mut collected,
             );
@@ -197,7 +212,7 @@ pub(crate) fn evaluate_open_domain_coverage(
             snap,
             inv,
             &inv.body,
-            true,
+            initial_positive,
             &mut visited_views,
             &mut collected,
         );
@@ -211,15 +226,44 @@ pub(crate) fn evaluate_open_domain_coverage(
                 }
             }
         }
+
+        if !initial_positive {
+            let mut pos_collected = Vec::new();
+            let mut pos_views = BTreeSet::new();
+            if let Some(when_e) = &inv.when_expr {
+                collect_quantifiers_in_expr(
+                    ctx.ir,
+                    snap,
+                    inv,
+                    when_e,
+                    false,
+                    &mut pos_views,
+                    &mut pos_collected,
+                );
+            }
+            collect_quantifiers_in_expr(
+                ctx.ir,
+                snap,
+                inv,
+                &inv.body,
+                true,
+                &mut pos_views,
+                &mut pos_collected,
+            );
+            if !pos_collected.is_empty() {
+                has_pos_quantifier = true;
+            }
+        }
     }
 
     let type_wide_count = type_wide_specs.len();
     let has_type_wide_forall = type_wide_count > 0;
-    let has_any_forall = has_type_wide_forall || owned_count > 0 || collection_count > 0;
+    let has_active_forall = has_type_wide_forall || owned_count > 0 || collection_count > 0;
+    let has_any_forall = has_active_forall || has_pos_quantifier;
 
-    if !has_any_forall {
+    if !has_active_forall {
         return Ok(OpenDomainReport {
-            has_any_forall: false,
+            has_any_forall,
             has_type_wide_forall: false,
             all_covered: true,
             collection_count: 0,
@@ -229,6 +273,7 @@ pub(crate) fn evaluate_open_domain_coverage(
             missing_completes: Vec::new(),
             open_domain_result: None,
             checks: Vec::new(),
+            interrupted: None,
         });
     }
 
@@ -236,14 +281,19 @@ pub(crate) fn evaluate_open_domain_coverage(
         collect_missing_completes_for_specs(snap, &type_wide_specs);
 
     let od_spec = build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
-    let (open_domain_result, checks) =
-        execute_shigure_open_domain(ctx, invs, od_spec, "open_domain_coverage")?;
-    let shigure_covered = open_domain_result.as_ref().is_some_and(|od| {
-        od.is_full_substructure
-            && od.all_fibers_locally_exhaustive
-            && od.law_evaluations_match
-            && od.reevaluation.as_ref().is_none_or(|r| r.matched)
-    });
+    let exec = execute_shigure_open_domain(ctx, invs, od_spec, "open_domain_coverage")?;
+    let OpenDomainShigureExec {
+        detail: open_domain_result,
+        checks,
+        interrupted,
+    } = exec;
+    let shigure_covered = interrupted.is_none()
+        && open_domain_result.as_ref().is_some_and(|od| {
+            od.is_full_substructure
+                && od.all_fibers_locally_exhaustive
+                && od.law_evaluations_match
+                && od.reevaluation.as_ref().is_none_or(|r| r.matched)
+        });
     let all_covered = missing_completes.is_empty() && shigure_covered;
 
     Ok(OpenDomainReport {
@@ -257,6 +307,7 @@ pub(crate) fn evaluate_open_domain_coverage(
         missing_completes,
         open_domain_result,
         checks,
+        interrupted,
     })
 }
 
@@ -423,7 +474,7 @@ pub(crate) fn build_partial_open_domain_spec(
     let mut collected = Vec::new();
     let mut visited_views = BTreeSet::new();
     if let Some(when_e) = &inv.when_expr {
-        collect_quantifiers_in_expr(ir, snap, inv, when_e, true, &mut visited_views, &mut collected);
+        collect_quantifiers_in_expr(ir, snap, inv, when_e, false, &mut visited_views, &mut collected);
     }
     collect_quantifiers_in_expr(ir, snap, inv, &inv.body, true, &mut visited_views, &mut collected);
 
@@ -443,12 +494,18 @@ pub(crate) fn build_partial_open_domain_spec(
     Some(od)
 }
 
+struct OpenDomainShigureExec {
+    detail: Option<OpenDomainResultDetail>,
+    checks: Vec<ApplicabilityCheck>,
+    interrupted: Option<(Signal, String)>,
+}
+
 fn execute_shigure_open_domain(
     ctx: &CompileCtx<'_>,
     invs: &[&IrInvariant],
     od: OpenDomainSpec,
     task_suffix: &str,
-) -> IrResult<(Option<OpenDomainResultDetail>, Vec<ApplicabilityCheck>)> {
+) -> IrResult<OpenDomainShigureExec> {
     let name = invs
         .first()
         .map_or_else(|| task_suffix.to_owned(), |i| format!("{}#{task_suffix}", i.qname));
@@ -482,20 +539,31 @@ fn execute_shigure_open_domain(
             format!("open-domain partial validation failed: {e}"),
         )
     })?;
-    let outcome = run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked))
-        .map_err(eval_err_to_ir)?;
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(OpenDomainShigureExec {
+                detail: None,
+                checks: Vec::new(),
+                interrupted: Some((signal, detail)),
+            });
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
 
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(reason) => {
-            let (_code, msg, _) = map_silence_reason(reason);
-            Err(IrError::internal(
-                "open_domain_shigure_undetermined",
-                format!("open-domain shigure evaluation returned undetermined: {msg}"),
-            ))
-        }
+        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec {
+            detail: None,
+            checks,
+            interrupted: None,
+        }),
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
-            Some(detail) => Ok((detail.open_domain.clone(), checks)),
+            Some(detail) => Ok(OpenDomainShigureExec {
+                detail: detail.open_domain.clone(),
+                checks,
+                interrupted: None,
+            }),
             None => Err(IrError::internal(
                 "open_domain_unexpected_detail",
                 format!(
@@ -601,7 +669,10 @@ fn build_open_domain_spec_from_quantifiers(
                     });
                     let missing_target = missing_completes
                         .iter()
-                        .find(|m| m.type_qname == *type_qname)
+                        .find(|m| {
+                            m.type_qname == *type_qname
+                                && m.filter.as_ref().is_some_and(|(f, _)| f == &ff.field)
+                        })
                         .and_then(|m| m.filter.as_ref().map(|(_, t)| t.clone()))
                         .unwrap_or_else(|| known_targets[0].clone());
                     for elem in &amb_carriers[type_qname] {
@@ -639,18 +710,26 @@ fn build_open_domain_spec_from_quantifiers(
         }
 
         if !handled_fiber {
-            let op_name = format!("scope_{}_{}", sanitize_ident(type_qname), idx);
+            // 0-subject filter target のときは検査対象側（target_type_qname）キャリアを scope として検査する。
+            let scope_sort = match filter {
+                Some(ff) if !ff.unresolved_target && ff.required_targets.is_empty() => ff
+                    .target_type_qname
+                    .as_deref()
+                    .unwrap_or(type_qname.as_str()),
+                _ => type_qname.as_str(),
+            };
+            let op_name = format!("scope_{}_{}", sanitize_ident(scope_sort), idx);
             if added_op_names.insert(op_name.clone()) {
                 let mut sub_entries = BTreeMap::new();
-                for sid in &sub_carriers[type_qname] {
+                for sid in &sub_carriers[scope_sort] {
                     sub_entries.insert(vec![sid.clone()], Some(SCOPE_ELEM.to_owned()));
                 }
                 let mut amb_entries = sub_entries.clone();
                 let is_uncovered = missing_completes
                     .iter()
-                    .any(|m| m.type_qname == *type_qname);
-                for elem in &amb_carriers[type_qname] {
-                    if !sub_carriers[type_qname].contains(elem) {
+                    .any(|m| m.type_qname == scope_sort);
+                for elem in &amb_carriers[scope_sort] {
+                    if !sub_carriers[scope_sort].contains(elem) {
                         amb_entries.insert(
                             vec![elem.clone()],
                             if is_uncovered {
@@ -663,19 +742,19 @@ fn build_open_domain_spec_from_quantifiers(
                 }
                 sub_ops.push(OpenOpTable {
                     name: op_name.clone(),
-                    arg_sorts: vec![type_qname.clone()],
+                    arg_sorts: vec![scope_sort.to_owned()],
                     out_sort: SCOPE_SORT.to_owned(),
                     entries: sub_entries,
                 });
                 amb_ops.push(OpenOpTable {
                     name: op_name.clone(),
-                    arg_sorts: vec![type_qname.clone()],
+                    arg_sorts: vec![scope_sort.to_owned()],
                     out_sort: SCOPE_SORT.to_owned(),
                     entries: amb_entries,
                 });
                 fiber_checks.push(FiberCoverageCheckSpec {
                     op_name,
-                    arg_sort: type_qname.clone(),
+                    arg_sort: scope_sort.to_owned(),
                     target_sort: SCOPE_SORT.to_owned(),
                     known_targets: vec![SCOPE_ELEM.to_owned()],
                 });

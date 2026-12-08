@@ -367,11 +367,7 @@ pub(crate) fn build_closed_complex(
         }
     }
 
-    let total_local_cells = cb.vertices.len() + cb.edges.len() + faces.len();
-    let total_amb_extra = cb.extra_edges.len() + extra_faces.len();
-    let ambient_extension = if !extra_faces.is_empty()
-        && total_local_cells + total_amb_extra <= ctx.ir.limits.max_open_repair_cells
-    {
+    let ambient_extension = if !extra_faces.is_empty() {
         Some(AmbientExtensionSpec {
             extra_vertices: Vec::new(),
             extra_fixed_vertices: Vec::new(),

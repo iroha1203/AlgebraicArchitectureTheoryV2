@@ -492,22 +492,47 @@ fn finalize_partial_result(
         );
     }
 
-    let open_report = crate::verify::open_domain::evaluate_open_domain_coverage(
-        ctx,
-        snap_id,
-        all_target_invs,
-    )?;
-
     if !acc.refuted_findings.is_empty() {
+        let ref_report =
+            crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
+                ctx,
+                snap_id,
+                all_target_invs,
+                false,
+            )?;
+        if let Some((sig, detail)) = ref_report.interrupted {
+            return finalize_interrupted(
+                ctx,
+                "verify",
+                canonical_args,
+                sig,
+                detail,
+                vec![BackendKind::Partial],
+                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            );
+        }
+        if ref_report.has_type_wide_forall && !ref_report.all_covered {
+            return crate::verify::open_domain::finalize_open_domain_undetermined(
+                ctx,
+                snap_id,
+                canonical_args,
+                cache_key,
+                ref_report,
+                certs,
+                acc.checks,
+                vec![BackendKind::Partial],
+                missing_slot_entries,
+            );
+        }
         let summary = acc.refuted_findings[0].title.clone();
         let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
-        if open_report.has_any_forall {
+        if ref_report.has_any_forall {
             certs.insert(
                 "open_domain".to_owned(),
-                open_report.to_certificate_wire_json(true),
+                ref_report.to_certificate_wire_json(true),
             );
-            acc.applicability_all &= open_report.checks.iter().all(|c| c.passed);
-            acc.checks.extend(open_report.checks);
+            acc.applicability_all &= ref_report.checks.iter().all(|c| c.passed);
+            acc.checks.extend(ref_report.checks);
         }
         return finalize_compute_outcome(
             ctx,
@@ -583,6 +608,22 @@ fn finalize_partial_result(
                 reason: "plan minimal observations to resolve missing dependencies".to_owned(),
             });
         }
+        let open_report = crate::verify::open_domain::evaluate_open_domain_coverage(
+            ctx,
+            snap_id,
+            all_target_invs,
+        )?;
+        if let Some((sig, detail)) = open_report.interrupted {
+            return finalize_interrupted(
+                ctx,
+                "verify",
+                canonical_args,
+                sig,
+                detail,
+                vec![BackendKind::Partial],
+                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            );
+        }
         if open_report.has_type_wide_forall && !open_report.all_covered {
             acc.next_actions.extend(open_report.build_next_actions(snap_id));
             certs.insert(
@@ -631,6 +672,22 @@ fn finalize_partial_result(
         );
     }
 
+    let open_report = crate::verify::open_domain::evaluate_open_domain_coverage(
+        ctx,
+        snap_id,
+        all_target_invs,
+    )?;
+    if let Some((sig, detail)) = open_report.interrupted {
+        return finalize_interrupted(
+            ctx,
+            "verify",
+            canonical_args,
+            sig,
+            detail,
+            vec![BackendKind::Partial],
+            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+        );
+    }
     if open_report.has_type_wide_forall && !open_report.all_covered {
         return crate::verify::open_domain::finalize_open_domain_undetermined(
             ctx,

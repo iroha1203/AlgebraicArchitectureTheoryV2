@@ -46,7 +46,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 ("fact", "--snapshot ID [--extends ID] --origin ID [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL..."),
                 ("candidate", "--candidate --snapshot ID --origin ID --mode proposed --via KIND [--at PATH:L1-L2] (--set SUBJ.FIELD=VAL | --alias S1==S2)"),
                 ("complete", "--snapshot ID --complete TypeRef [--where FIELD==SUBJ] --origin ID [--via KIND] [--at PATH:L1-L2]"),
-                ("remove", "--snapshot ID --remove (subject|field|candidate) TARGET [--origin ID]"),
+                ("remove", "--snapshot ID --remove (subject|field|complete|candidate) TARGET [--origin ID]"),
                 ("interpretation", "--interpretation ID --on SNAP --branch ID --origin ID [--at PATH:L1-L2] [--where EXPR] [--param P:Type]... --set ..."),
                 ("trace", "--trace ID --on TypeRef --observing TypeExpr --origin ID [--at PATH:L1-L2] --entry ..."),
                 ("batch", "--batch <FILE|-> [--map PATH] [--snapshot ID] [--origin ID] [--via KIND] [--mode MODE]"),

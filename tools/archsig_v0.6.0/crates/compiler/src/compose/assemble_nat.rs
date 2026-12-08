@@ -149,8 +149,8 @@ pub(crate) fn check_translate_naturality(
             .first()
             .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
         let rtq = c
-            .params
-            .get(1)
+            .right_params
+            .first()
             .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
 
         for (from_op, to_ops) in translates {

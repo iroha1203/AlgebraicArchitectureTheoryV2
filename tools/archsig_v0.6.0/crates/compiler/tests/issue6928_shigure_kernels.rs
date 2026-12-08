@@ -342,8 +342,38 @@ archmap MZeroCov using Org {
         },
     );
     assert_eq!(env_zero_cov.verdict, Verdict::Established, "zero_cov={env_zero_cov:?}");
-    let _ = ir_zero;
-    let _ = map_zero_dept;
+
+    // 8. 反証側開領域: `exists x: Emp . x.budget < 0`（全件 >= 0）で complete Emp 欠落時は Refuted にせず Undetermined、記録後は Refuted
+    let law_neg = r#"
+law RNeg using OrgMix {
+  invariant required exists_neg(e: Emp) { exists x: Emp . x.budget < 0 }
+  invariant required when_exists(e: Emp) when (exists x: Emp . x.budget >= 0) { e.active == true }
+  view has_neg(e: Emp): Bool = exists x: Emp . x.budget < 0;
+  invariant required view_eq(e: Emp) { has_neg(e) == has_neg(e) }
+}
+"#;
+    let map_neg_uncov = r#"
+archmap MNegUncov using OrgMix {
+  origin o observed via static_analysis @ "org.rs:1";
+  snapshot s0 by o { subject e1: Emp { active = true; budget = 5; } }
+}
+"#;
+    let map_neg_cov = r#"
+archmap MNegCov using OrgMix {
+  origin o observed via static_analysis @ "org.rs:1";
+  snapshot s0 by o {
+    subject e1: Emp { active = true; budget = 5; }
+    complete Emp by o @ "org.rs:1";
+  }
+}
+"#;
+    let ir_nu = compile_inline(sch_mix, law_neg, map_neg_uncov);
+    let ir_nc = compile_inline(sch_mix, law_neg, map_neg_cov);
+    assert_eq!(run_ver(&ir_nu, &VerifyRequest { snapshot: Some("s0".to_owned()), targets: vec!["RNeg.exists_neg".to_owned()], ..VerifyRequest::default() }).0.verdict, Verdict::Undetermined);
+    assert_eq!(run_ver(&ir_nc, &VerifyRequest { snapshot: Some("s0".to_owned()), targets: vec!["RNeg.exists_neg".to_owned()], ..VerifyRequest::default() }).0.verdict, Verdict::Refuted);
+    assert_eq!(run_ver(&ir_nu, &VerifyRequest { snapshot: Some("s0".to_owned()), targets: vec!["RNeg.when_exists".to_owned()], ..VerifyRequest::default() }).0.verdict, Verdict::Undetermined);
+    assert_eq!(run_ver(&ir_nu, &VerifyRequest { snapshot: Some("s0".to_owned()), targets: vec!["RNeg.view_eq".to_owned()], ..VerifyRequest::default() }).0.verdict, Verdict::Undetermined);
+    let _ = (ir_zero, map_zero_dept);
 }
 
 #[test]
@@ -891,4 +921,59 @@ archmap MapZ using CoupledZ {
         env_z.findings[0].code,
         UndeterminedCode::UnsupportedCoeffRing.as_str()
     );
+
+    // 4. Bool 不変条件 (`ExprClass::Finite`) は closed-scope で UnsupportedCoeffRing ではなく ApplicabilityConditionNotMet
+    //    `goal` 付き変更の可解時は誤 Established せず ApplicabilityConditionNotMet、未知 `--target` は Usage エラー
+    let sch_fin = "schema FinS version 1 { entity F \"f\" { x: Q \"x\"; b: Bool \"b\"; } }\n";
+    let law_fin = r#"
+law FinL using FinS {
+  expose obs(f: F) { reads f.x, f.b; }
+  invariant required bool_inv(f: F) { f.b == true }
+  invariant required q_ok(f: F) { f.x == 1 }
+  change chg_goal(f: F) { allow f.x = 1 cost 1; goal f.x == 99; }
+}
+"#;
+    let map_fin = r#"
+archmap FinM using FinS {
+  origin o observed via static_analysis @ "fin.rs:1";
+  snapshot s0 by o { subject f1: F { x = 1; b = true; } }
+}
+"#;
+    let ir_fin = compile_inline(sch_fin, law_fin, map_fin);
+    let env_fin = run_ver(&ir_fin, &VerifyRequest {
+        snapshot: Some("s0".to_owned()),
+        targets: vec!["FinL.bool_inv".to_owned()],
+        closed_scope: true,
+        exposes: vec!["FinL.obs".to_owned()],
+        change: Some("FinL.chg_goal".to_owned()),
+        ..VerifyRequest::default()
+    }).0;
+    assert_eq!(env_fin.verdict, Verdict::Undetermined);
+    assert_eq!(env_fin.findings[0].code, UndeterminedCode::ApplicabilityConditionNotMet.as_str());
+    let env_goal = run_ver(&ir_fin, &VerifyRequest {
+        snapshot: Some("s0".to_owned()),
+        targets: vec!["FinL.q_ok".to_owned()],
+        closed_scope: true,
+        exposes: vec!["FinL.obs".to_owned()],
+        change: Some("FinL.chg_goal".to_owned()),
+        ..VerifyRequest::default()
+    }).0;
+    assert_eq!(env_goal.verdict, Verdict::Undetermined);
+    assert_eq!(env_goal.findings[0].code, UndeterminedCode::ApplicabilityConditionNotMet.as_str());
+    let err_unk = compile_and_run_verify(&CompileCtx {
+        ir: &ir_fin,
+        state_dir: None::<&Path>,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    }, &VerifyRequest {
+        snapshot: Some("s0".to_owned()),
+        targets: vec!["FinL.q_ok".to_owned(), "FinL.does_not_exist".to_owned()],
+        closed_scope: true,
+        exposes: vec!["FinL.obs".to_owned()],
+        change: Some("FinL.chg_goal".to_owned()),
+        ..VerifyRequest::default()
+    });
+    assert!(err_unk.is_err());
 }

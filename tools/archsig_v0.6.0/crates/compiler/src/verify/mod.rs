@@ -16,7 +16,7 @@ pub(crate) mod safe_scheme;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
     default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    make_cache_key, try_load_cached_compute,
+    finalize_interrupted, make_cache_key, try_load_cached_compute,
 };
 use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::run_verify_partial_with_jobs;
@@ -377,18 +377,46 @@ pub fn compile_and_run_verify_with_jobs(
             .filter(|out| matches!(out.status, InvariantStatus::Refuted { .. }))
             .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
             .collect();
-        let open_report =
-            crate::verify::open_domain::evaluate_open_domain_coverage(ctx, &snap_id, &violated_invs)?;
+        let ref_report = crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
+            ctx,
+            &snap_id,
+            &violated_invs,
+            false,
+        )?;
+        if let Some((sig, detail)) = ref_report.interrupted {
+            return finalize_interrupted(
+                ctx,
+                "verify",
+                &canon,
+                sig,
+                detail,
+                vec![BackendKind::BasicEval, BackendKind::Partial],
+                WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            );
+        }
+        if ref_report.has_type_wide_forall && !ref_report.all_covered {
+            return crate::verify::open_domain::finalize_open_domain_undetermined(
+                ctx,
+                &snap_id,
+                &canon,
+                Some(&cache_key),
+                ref_report,
+                BTreeMap::new(),
+                Vec::new(),
+                vec![BackendKind::BasicEval, BackendKind::Partial],
+                Vec::new(),
+            );
+        }
         let mut certificates = BTreeMap::new();
         let mut backends_used = vec![BackendKind::BasicEval];
         let mut checks = Vec::new();
-        let caveat = if open_report.has_any_forall {
+        let caveat = if ref_report.has_any_forall {
             certificates.insert(
                 "open_domain".to_owned(),
-                open_report.to_certificate_wire_json(true),
+                ref_report.to_certificate_wire_json(true),
             );
             backends_used.push(BackendKind::Partial);
-            checks = open_report.checks;
+            checks = ref_report.checks;
             "concrete counterexample verified by Strong Kleene evaluator (open-domain refutation preserved)"
                 .to_owned()
         } else {
@@ -502,6 +530,17 @@ pub fn compile_and_run_verify_with_jobs(
         .collect();
     let open_report =
         crate::verify::open_domain::evaluate_open_domain_coverage(ctx, &snap_id, &target_invs)?;
+    if let Some((sig, detail)) = open_report.interrupted {
+        return finalize_interrupted(
+            ctx,
+            "verify",
+            &canon,
+            sig,
+            detail,
+            vec![BackendKind::BasicEval, BackendKind::Partial],
+            WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+        );
+    }
     if open_report.has_type_wide_forall && !open_report.all_covered {
         return crate::verify::open_domain::finalize_open_domain_undetermined(
             ctx,

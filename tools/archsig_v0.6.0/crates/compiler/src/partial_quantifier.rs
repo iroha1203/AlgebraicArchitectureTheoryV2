@@ -1,8 +1,7 @@
 //! 解の量化 4 階層 $E/U/G/Q$・$G \iff U \wedge Q$ 検証・必要スロット極小横断集合の計算接続。
 
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded, shigure_checks_to_ir,
 };
 use archsig_eval::{
     FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, InvariantStatus, SlotKey,
@@ -67,6 +66,12 @@ impl QuantifierHierarchyReport {
     }
 }
 
+pub(crate) enum QuantifierReportOutcome {
+    Ready(Box<QuantifierHierarchyReport>),
+    Unavailable,
+    Interrupted(archsig_common::control::Signal, String),
+}
+
 /// 修復タスク（`change` 付き）に対して欠測スロットの有限補完族を列挙し、
 /// 4 階層 $E/U/G/Q$・$G \iff U \wedge Q$ 検証・必要スロット極小横断集合を計算する。
 pub(crate) fn analyze_repair_quantifier_hierarchy(
@@ -76,10 +81,10 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     targets: &[String],
     bindings: &BTreeMap<String, (String, String)>,
     missing_slots: &BTreeSet<SlotKey>,
-) -> IrResult<Option<QuantifierHierarchyReport>> {
+) -> IrResult<QuantifierReportOutcome> {
     let Some(slots_with_domains) = collect_finite_slot_domains(ctx, snap_id, missing_slots)?
     else {
-        return Ok(None);
+        return Ok(QuantifierReportOutcome::Unavailable);
     };
     let completions_list = enumerate_completion_assignments(&slots_with_domains, ctx)?;
 
@@ -119,15 +124,16 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
                     (keys, out_str)
                 }
                 FiniteRepairStatus::Refuted { .. } => (Vec::new(), "refuted".to_owned()),
-                FiniteRepairStatus::Undetermined { .. } => return Ok(None),
+                FiniteRepairStatus::Undetermined { .. } => {
+                    return Ok(QuantifierReportOutcome::Unavailable);
+                }
             },
             Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                return Err(eval_err_to_ir(archsig_eval::EvalError::Interrupted {
-                    signal,
-                    detail,
-                }));
+                return Ok(QuantifierReportOutcome::Interrupted(signal, detail));
             }
-            Err(archsig_eval::EvalError::Undetermined { .. }) => return Ok(None),
+            Err(archsig_eval::EvalError::Undetermined { .. }) => {
+                return Ok(QuantifierReportOutcome::Unavailable);
+            }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
 
@@ -157,11 +163,17 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
         completions: completion_specs,
         max_steps: ctx.ir.limits.max_hitting_set_steps.max(1024),
     };
-    let (detail, checks) = execute_quantifier_spec(
+    let (detail, checks) = match execute_quantifier_spec(
         ctx,
         format!("{change_qname}#quantifier_hierarchy"),
         q_spec,
-    )?;
+    ) {
+        QuantifierSpecExec::Ready(qh, checks) => (qh, checks),
+        QuantifierSpecExec::Unavailable => return Ok(QuantifierReportOutcome::Unavailable),
+        QuantifierSpecExec::Interrupted(sig, detail) => {
+            return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
+        }
+    };
     let common_unique_solution = if detail.q_holds {
         common_candidates
             .and_then(|mut s| s.pop_first())
@@ -170,13 +182,13 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
         None
     };
 
-    Ok(Some(QuantifierHierarchyReport {
+    Ok(QuantifierReportOutcome::Ready(Box::new(QuantifierHierarchyReport {
         detail,
         checks,
         completion_count: completions_list.len(),
         all_infeasible,
         common_unique_solution,
-    }))
+    })))
 }
 
 /// 検証タスク（`change` なし）または `plan-obs` 向けに 4 階層 $E/U/G/Q$ を計算する。
@@ -185,27 +197,33 @@ pub(crate) fn analyze_verify_quantifier_hierarchy(
     snap_id: &str,
     targets: &[String],
     missing_slots: &BTreeSet<SlotKey>,
-) -> IrResult<Option<QuantifierHierarchyReport>> {
+) -> IrResult<QuantifierReportOutcome> {
     let Some(q_spec) = build_verify_quantifier_spec(ctx, snap_id, targets, missing_slots, None)? else {
-        return Ok(None);
+        return Ok(QuantifierReportOutcome::Unavailable);
     };
     let completion_count = q_spec.completions.len();
     let all_infeasible = q_spec
         .completions
         .iter()
         .all(|c| c.valid_candidates.is_empty());
-    let (detail, checks) = execute_quantifier_spec(
+    let (qh_opt, _checks) = match execute_quantifier_spec(
         ctx,
         format!("verify:{snap_id}#quantifier_hierarchy"),
         q_spec,
-    )?;
-    Ok(Some(QuantifierHierarchyReport {
-        detail,
-        checks,
+    ) {
+        QuantifierSpecExec::Ready(qh, checks) => (Some(qh), checks),
+        QuantifierSpecExec::Unavailable => return Ok(QuantifierReportOutcome::Unavailable),
+        QuantifierSpecExec::Interrupted(sig, detail) => {
+            return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
+        }
+    };
+    Ok(QuantifierReportOutcome::Ready(Box::new(QuantifierHierarchyReport {
+        detail: qh_opt.expect("qh detail"),
+        checks: _checks,
         completion_count,
         all_infeasible,
         common_unique_solution: None,
-    }))
+    })))
 }
 
 /// 有限部分提示タスク（`partial_lower`）用の `QuantifierHierarchySpec` を構築する。
@@ -303,11 +321,17 @@ pub(crate) fn collect_inv_missing_slots(
     out
 }
 
+enum QuantifierSpecExec {
+    Ready(QuantifierHierarchyDetail, Vec<ApplicabilityCheck>),
+    Unavailable,
+    Interrupted(archsig_common::control::Signal, String),
+}
+
 fn execute_quantifier_spec(
     ctx: &CompileCtx<'_>,
     name: String,
     q_spec: QuantifierHierarchySpec,
-) -> IrResult<(QuantifierHierarchyDetail, Vec<ApplicabilityCheck>)> {
+) -> QuantifierSpecExec {
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Prop18Dot11]);
     let spec = PartialTaskSpec {
         name,
@@ -327,40 +351,25 @@ fn execute_quantifier_spec(
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = validate_partial_task(spec).map_err(|e| {
-        IrError::internal(
-            "quantifier_hierarchy_validation_failed",
-            format!("quantifier hierarchy validation failed: {e}"),
-        )
-    })?;
-    let outcome = run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked))
-        .map_err(eval_err_to_ir)?;
+    let Ok(checked) = validate_partial_task(spec) else {
+        return QuantifierSpecExec::Unavailable;
+    };
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
+        Ok(o) => o,
+        Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+            return QuantifierSpecExec::Interrupted(signal, detail);
+        }
+        Err(_) => return QuantifierSpecExec::Unavailable,
+    };
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(reason) => {
-            let (_code, msg, _) = map_silence_reason(reason);
-            Err(IrError::internal(
-                "quantifier_hierarchy_shigure_undetermined",
-                format!("quantifier hierarchy shigure evaluation undetermined: {msg}"),
-            ))
-        }
+        ShVerdict::Undetermined(_) => QuantifierSpecExec::Unavailable,
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
-            Some(detail) => {
-                let qh = detail.quantifier_hierarchy.clone().ok_or_else(|| {
-                    IrError::internal(
-                        "quantifier_hierarchy_missing",
-                        "missing quantifier_hierarchy in shigure result",
-                    )
-                })?;
-                Ok((qh, checks))
-            }
-            None => Err(IrError::internal(
-                "quantifier_hierarchy_unexpected_detail",
-                format!(
-                    "unexpected shigure detail kind for quantifier hierarchy: {:?}",
-                    outcome.detail
-                ),
-            )),
+            Some(detail) => match &detail.quantifier_hierarchy {
+                Some(qh) => QuantifierSpecExec::Ready(qh.clone(), checks),
+                None => QuantifierSpecExec::Unavailable,
+            },
+            None => QuantifierSpecExec::Unavailable,
         },
     }
 }

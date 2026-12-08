@@ -34,7 +34,7 @@ pub(crate) fn collect_quantifiers_in_expr(
     inv: &IrInvariant,
     expr: &TypedExpr,
     positive: bool,
-    visited_views: &mut BTreeSet<String>,
+    visited_views: &mut BTreeSet<(String, bool)>,
     out: &mut Vec<OpenQuantKind>,
 ) {
     match &expr.kind {
@@ -88,7 +88,8 @@ pub(crate) fn collect_quantifiers_in_expr(
             for a in args {
                 collect_quantifiers_in_expr(ir, snap, inv, a, positive, visited_views, out);
             }
-            if visited_views.insert(view_qname.clone())
+            let view_key = (view_qname.clone(), positive);
+            if visited_views.insert(view_key.clone())
                 && let Some(view) = ir.visibility_cover.views.get(view_qname)
             {
                 collect_quantifiers_in_expr(
@@ -100,6 +101,7 @@ pub(crate) fn collect_quantifiers_in_expr(
                     visited_views,
                     out,
                 );
+                visited_views.remove(&view_key);
             }
         }
         TypedExprKind::Unary {

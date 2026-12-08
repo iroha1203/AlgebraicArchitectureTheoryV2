@@ -90,6 +90,18 @@ pub(crate) fn run_record(
             "`archsig record` accepts only one of snapshot (`--snapshot`/`--extends`), `--interpretation`, or `--trace`",
         ));
     }
+    if !opts.completes.is_empty() && (opts.interpretation.is_some() || opts.trace.is_some()) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--complete` on `archsig record` cannot be combined with `--interpretation` or `--trace`",
+        ));
+    }
+    if opts.where_expr.is_some() && opts.interpretation.is_none() && opts.completes.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--where` on `archsig record` requires `--interpretation` or `--complete`",
+        ));
+    }
 
     let is_pure_remove = opts.extends.is_none()
         && !opts.candidate
