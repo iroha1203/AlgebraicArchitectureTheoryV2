@@ -20,26 +20,24 @@ theorem twoThreeSharedSortFinite : Finite signature.SortType := by
   cases s <;> cases t <;> decide
 
 local instance twoThreeSharedFramesFinite : Finite signature.SortType := twoThreeSharedSortFinite
-
-/-- The ambient original theory identification, with its unchanged nonempty Law. -/
-def twoThreeSharedTheoryIso : equationTheory actualEquations ≅ theory := Iso.refl theory
+local instance twoThreeSharedTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 /-- The generic construction selects the same affine opens for the original
 changed-frame source and for the independently fixed integral quadratic target. -/
 def twoThreeSharedFrameCover : FppfCover base :=
   sharedEndpointFrameCover actualEquations (fun _ => 1) quadraticBounds localCover
-    localData globalModel twoThreeSharedTheoryIso
+    localData globalModel
 
 /-- Each selected affine chart maps back to its actual D(2) or D(3) member. -/
 def twoThreeSharedFrameMap (i : twoThreeSharedFrameCover.I₀) :
     twoThreeSharedFrameCover.X i ⟶ localCover.X i.1 :=
   sharedEndpointFrameMap actualEquations (fun _ => 1) quadraticBounds localCover
-    localData globalModel twoThreeSharedTheoryIso i
+    localData globalModel i
 
 /-- The chosen refinement retains the original composite scheme maps. -/
 theorem twoThreeSharedFrameMap_comp (i : twoThreeSharedFrameCover.I₀) :
     twoThreeSharedFrameMap i ≫ localCover.f i.1 = twoThreeSharedFrameCover.f i :=
   sharedEndpointFrameMap_comp actualEquations (fun _ => 1) quadraticBounds localCover
-    localData globalModel twoThreeSharedTheoryIso i
+    localData globalModel i
 
 end SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples

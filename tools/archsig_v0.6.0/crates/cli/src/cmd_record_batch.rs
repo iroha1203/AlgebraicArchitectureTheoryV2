@@ -3,17 +3,18 @@
 use crate::args::{GlobalOpts, RecordOpts};
 use crate::cmd_maint::CmdResult;
 use crate::cmd_record::{
-    build_origin_decl, finish_record_outcome, parse_expr_str, parse_param_str, parse_remove_cli,
-    parse_set_field_value, parse_source_anchor_cli, parse_trace_entry_cli, parse_type_expr_str,
-    parse_type_ref_str, parse_value_expr_str, resolve_target_map_rel, split_subject_type,
+    build_origin_decl, finish_record_outcome, parse_complete_where_cli, parse_expr_str,
+    parse_param_str, parse_remove_cli, parse_set_field_value, parse_source_anchor_cli,
+    parse_trace_entry_cli, parse_type_expr_str, parse_type_ref_str, parse_value_expr_str,
+    resolve_target_map_rel, split_complete_where_target, split_subject_type,
 };
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::json_wire::parse_wire_json;
 use archsig_ir::{IrError, IrResult, WireJson, WireJsonExt, WireJsonObject};
 use archsig_lang::ast::archmap::{
-    BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, RemoveDecl, SourceAnchor,
-    SubjectDecl, UpdateDecl, ValueExpr,
+    BranchAssign, BranchDecl, BranchVal, CandidateDecl, CompleteDecl, FieldAssign, RemoveDecl,
+    SourceAnchor, SubjectDecl, UpdateDecl, ValueExpr,
 };
 use archsig_lang::ast::types::Param;
 use archsig_lang::parser::workspace::parse_workspace_file;
@@ -34,6 +35,7 @@ pub(crate) fn run_record_batch(
         || !opts.sets.is_empty()
         || opts.candidate
         || !opts.aliases.is_empty()
+        || !opts.completes.is_empty()
         || !opts.removes.is_empty()
         || opts.interpretation.is_some()
         || opts.trace.is_some()
@@ -424,11 +426,14 @@ fn lower_batch_item(
     let owned_by_opt = opt_str(item, "owned_by", item_no)?;
     let is_cand = opt_bool(item, "candidate", item_no)?;
     let aliases = opt_str_list(item, "alias", "aliases", item_no)?;
+    let has_complete = !matches!(item.get("complete"), None | Some(WireJson::Null))
+        || !matches!(item.get("completes"), None | Some(WireJson::Null));
     let is_pure_remove_ctx = extends_opt.is_none()
         && !is_cand
         && subject_opt.is_none()
         && matches!(item.get("set"), None | Some(WireJson::Null))
         && aliases.is_empty()
+        && !has_complete
         && interp_opt.is_none()
         && trace_opt.is_none()
         && snap_opt.is_some()
@@ -673,7 +678,7 @@ fn lower_batch_item(
                 ty,
                 owned_by: owned_by_opt.map(str::to_owned),
                 by_origin: Some(origin_id.to_owned()),
-                anchor: at_anchor,
+                anchor: at_anchor.clone(),
                 assigns,
                 span: sp,
             },
@@ -710,6 +715,13 @@ fn lower_batch_item(
         }
     }
 
+    for comp in parse_batch_completes(item, item_no, origin_id, &at_anchor, sp)? {
+        actions.push(RecordAction::AddComplete {
+            snapshot_id: snap_id.clone(),
+            complete: comp,
+        });
+    }
+
     for rem in removes {
         actions.push(RecordAction::RemoveItem {
             snapshot_id: snap_id.clone(),
@@ -717,6 +729,135 @@ fn lower_batch_item(
         });
     }
     Ok(())
+}
+
+fn parse_batch_completes(
+    m: &WireJsonObject,
+    item_no: usize,
+    default_origin: &str,
+    default_anchor: &Option<SourceAnchor>,
+    sp: Span,
+) -> IrResult<Vec<CompleteDecl>> {
+    let mut out = Vec::new();
+    for key in ["complete", "completes"] {
+        match m.get(key) {
+            None | Some(WireJson::Null) => {}
+            Some(WireJson::Str(s)) => {
+                out.push(parse_batch_complete_str(
+                    s,
+                    default_origin,
+                    default_anchor.clone(),
+                    sp,
+                )?);
+            }
+            Some(WireJson::Obj(obj)) => {
+                out.push(parse_batch_complete_obj(
+                    obj,
+                    item_no,
+                    default_origin,
+                    default_anchor.clone(),
+                    sp,
+                )?);
+            }
+            Some(WireJson::Arr(arr)) => {
+                for v in arr {
+                    match v {
+                        WireJson::Str(s) => out.push(parse_batch_complete_str(
+                            s,
+                            default_origin,
+                            default_anchor.clone(),
+                            sp,
+                        )?),
+                        WireJson::Obj(obj) => out.push(parse_batch_complete_obj(
+                            obj,
+                            item_no,
+                            default_origin,
+                            default_anchor.clone(),
+                            sp,
+                        )?),
+                        _ => {
+                            return Err(IrError::invalid(
+                                "invalid_batch_item",
+                                format!(
+                                    "batch item #{item_no}: `complete` entries must be string or object"
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+            _ => {
+                return Err(IrError::invalid(
+                    "invalid_batch_item",
+                    format!(
+                        "batch item #{item_no}: `{key}` must be string, object, or array"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn parse_batch_complete_str(
+    raw: &str,
+    origin: &str,
+    anchor: Option<SourceAnchor>,
+    span: Span,
+) -> IrResult<CompleteDecl> {
+    let trimmed = raw.trim();
+    let (ty_raw, filter_field, filter_subject) =
+        if let Some((lhs, rhs)) = split_complete_where_target(trimmed) {
+            let (f, s) = parse_complete_where_cli(rhs)?;
+            (lhs, Some(f), Some(s))
+        } else {
+            (trimmed, None, None)
+        };
+    Ok(CompleteDecl {
+        ty: parse_type_ref_str(ty_raw)?,
+        filter_field,
+        filter_subject,
+        by_origin: origin.to_owned(),
+        anchor,
+        span,
+    })
+}
+
+fn parse_batch_complete_obj(
+    obj: &WireJsonObject,
+    item_no: usize,
+    default_origin: &str,
+    default_anchor: Option<SourceAnchor>,
+    span: Span,
+) -> IrResult<CompleteDecl> {
+    let ty_raw = opt_str(obj, "type", item_no)?.ok_or_else(|| {
+        IrError::invalid(
+            "invalid_batch_item",
+            format!("batch item #{item_no}: complete object requires `type`"),
+        )
+    })?;
+    let (filter_field, filter_subject) = match opt_str(obj, "where", item_no)? {
+        Some(w) => {
+            let (f, s) = parse_complete_where_cli(w)?;
+            (Some(f), Some(s))
+        }
+        None => (None, None),
+    };
+    let by_origin = opt_str(obj, "origin", item_no)?
+        .unwrap_or(default_origin)
+        .to_owned();
+    let anchor = opt_str(obj, "at", item_no)?
+        .map(parse_source_anchor_cli)
+        .transpose()?
+        .or(default_anchor);
+    Ok(CompleteDecl {
+        ty: parse_type_ref_str(ty_raw)?,
+        filter_field,
+        filter_subject,
+        by_origin,
+        anchor,
+        span,
+    })
 }
 
 fn parse_batch_removes(

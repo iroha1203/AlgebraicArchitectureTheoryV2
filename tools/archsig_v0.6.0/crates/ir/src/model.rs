@@ -201,6 +201,14 @@ pub struct IrSubject {
     pub missing_map_keys: BTreeMap<String, BTreeSet<String>>,
 }
 
+/// 1. `ObjectModel` 内の検索完了観測宣言（開領域での全称網羅記録）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IrCompleteDecl {
+    pub type_qname: String,
+    pub filter: Option<(String, String)>,
+    pub provenance: ProvenanceRef,
+}
+
 /// 1. `ObjectModel` 内のスナップショット。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IrSnapshot {
@@ -211,6 +219,7 @@ pub struct IrSnapshot {
     pub using_schemas: Vec<String>,
     pub subjects: BTreeMap<String, IrSubject>,
     pub subjects_by_type: BTreeMap<String, Vec<String>>,
+    pub completes: Vec<IrCompleteDecl>,
 }
 
 impl IrSnapshot {

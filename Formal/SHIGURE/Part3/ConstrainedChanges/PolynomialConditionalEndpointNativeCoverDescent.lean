@@ -1,5 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCarrier
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointCarrierRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCompatibility
 
 /-! # Effective descent at the originally specified polynomial endpoints -/
 
@@ -23,12 +22,10 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
 the prescribed models and recovers every original local endpoint. -/
 theorem endpointNativeCover_existsUnique (compatible : EndpointNativeCoverCompatible cover L) :
     ∃! c : SheafPolynomialEndpointIso a A F, ∀ i, c.pullback (cover.f i) = L i := by
-  let maps (s : S.signature.SortType) :=
-    Classical.choose (endpointNativeCoverCarrier_exists cover L compatible s)
-  have readout (i : cover.I₀) (s : S.signature.SortType) :
-      (Scheme.Modules.pullback (cover.f i)).mapIso (maps s) = (L i).onSort s :=
-    (Classical.choose_spec (endpointNativeCoverCarrier_exists cover L compatible s) i).trans
-      (endpointNativeCoverLocalIso_onSort cover L s i)
-  exact endpointOfFppfCarriers_existsUnique cover L maps readout
+  obtain ⟨c, reads, unique⟩ :=
+    SheafPolynomialEndpointIso.existsUnique_of_fppf (A := A) (B := F) a cover L compatible.onSort
+  refine ⟨c, fun i => SheafPolynomialEndpointIso.ext (funext (reads i)), ?_⟩
+  intro other otherReads
+  exact unique other (fun i s => congrArg (fun endpoint => endpoint.onSort s) (otherReads i))
 
 end SHIGURE.PolynomialRealizations

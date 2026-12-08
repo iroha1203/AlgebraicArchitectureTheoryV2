@@ -1,5 +1,5 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialChangeComparisons
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalModuleIsoDescent
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialChangePullback
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialDescentCarrierComparison
 
 /-! # Effective descent at the originally specified polynomial endpoints -/
 
@@ -19,23 +19,29 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
   {a : Interpretation S U} (cover : FppfCover.{u,v} X)
   (L : ∀ i, SheafPolynomialEndpointIso a (A.pullback (cover.f i)) (F.pullback (cover.f i)))
 
-/-- The local endpoint at one sort, typed in the module categories used
-directly by the effective module descent theorem. -/
-def endpointNativeCoverLocalIso (s : S.signature.SortType) (i : cover.I₀) :
-    (Scheme.Modules.pullback (cover.f i)).obj (A.str.carrier s) ≅
-      (Scheme.Modules.pullback (cover.f i)).obj (F.str.carrier (a.onSort s)) :=
-  (L i).onSort s
-
-/-- The module-typed local carrier is the original whole endpoint at this sort. -/
-theorem endpointNativeCoverLocalIso_onSort (s : S.signature.SortType) (i : cover.I₀) :
-    endpointNativeCoverLocalIso cover L s i = (L i).onSort s :=
-  rfl
-
-/-- Each actual native module isomorphism obeys the original comparison square. -/
+/-- At each source sort, the original sheaf isomorphism satisfies the canonical
+module descent square on every test of two cover members. -/
 structure EndpointNativeCoverCompatible : Prop where
-  /-- The original module square at each actual source sort. -/
-  onSort (s : S.signature.SortType) : ModuleIsoCoverCompatible cover (A.str.carrier s) (F.str.carrier (a.onSort s))
-    (A.carrierRank s).1.quasiCoherent (F.carrierRank (a.onSort s)).1.quasiCoherent
-    (endpointNativeCoverLocalIso cover L s)
+  /-- The native square of the forward arrow of the local endpoint isomorphisms. -/
+  onSort (s : S.signature.SortType) {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}
+      (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j) (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q) :
+    (Scheme.Modules.pullback p).map ((L i).onSort s).hom ≫
+        canonicalModuleTransition cover (F.str.carrier (a.onSort s))
+          (F.carrierRank (a.onSort s)).1.quasiCoherent q p r hp hr =
+      canonicalModuleTransition cover (A.str.carrier s) (A.carrierRank s).1.quasiCoherent q p r hp hr ≫
+        (Scheme.Modules.pullback r).map ((L j).onSort s).hom
+
+/-- A recovered local family satisfies the native square of the same original global
+endpoint on every test. -/
+theorem endpointNativeCoverCompatible_of_readout (c : SheafPolynomialEndpointIso a A F)
+    (readout : ∀ i, c.pullback (cover.f i) = L i) : EndpointNativeCoverCompatible cover L := by
+  have compatible : EndpointNativeCoverCompatible cover (fun i => c.pullback (cover.f i)) := by
+    refine ⟨fun s {Y} q {i j} p r hp hr => ?_⟩
+    let C := fppfModuleComparison cover
+    let source := C.obj ⟨A.str.carrier s, (A.carrierRank s).1.quasiCoherent⟩
+    let target := C.obj ⟨F.str.carrier (a.onSort s), (F.carrierRank (a.onSort s)).1.quasiCoherent⟩
+    let map : source ⟶ target := C.map (ObjectProperty.homMk (c.onSort s).hom)
+    exact @moduleDatumMap_comm X cover source target map Y q i j p r hp hr
+  exact (funext readout) ▸ compatible
 
 end SHIGURE.PolynomialRealizations

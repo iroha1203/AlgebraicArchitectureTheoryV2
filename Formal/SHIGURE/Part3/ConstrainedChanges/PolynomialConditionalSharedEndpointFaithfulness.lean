@@ -17,24 +17,25 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
   {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
   (D : FppfPolynomialDescentData (equationTheory E) rank d cover)
   {U : Theory.{u}} [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
+  [Finite U.signature.SortType]
   {n : U.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds U.signature}
   (F : SheafPolynomialModel X U n e)
-  (a : Interpretation (equationTheory E) U) (τ : equationTheory E ≅ U)
+  (a : Interpretation (equationTheory E) U)
 
-local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F τ
+local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
 local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- Effective descent supplies the whole original global endpoint and
 recovery of all actual affine charts through the original cover members. -/
-theorem sharedEndpoint_existsUnique_originalReadout (L : SharedEndpointChartFamily E rank d cover D F a τ)
-    (compatible : EndpointNativeCoverCompatible Cᵣ (normalizedSharedEndpoint E rank d cover D F a τ L)) :
+theorem sharedEndpoint_existsUnique_originalReadout (L : SharedEndpointChartFamily E rank d cover D F a)
+    (compatible : EndpointNativeCoverCompatible Cᵣ (normalizedSharedEndpoint E rank d cover D F a L)) :
     ∃! c : SheafPolynomialEndpointIso a A F,
-      (∀ i, c.pullback ((Cᵣ).f i) = normalizedSharedEndpoint E rank d cover D F a τ L i) ∧
-      ∀ i : (Cᵣ).I₀, restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F τ i)
+      (∀ i, c.pullback ((Cᵣ).f i) = normalizedSharedEndpoint E rank d cover D F a L i) ∧
+      ∀ i : (Cᵣ).I₀, restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F i)
         (originalCoverEndpoint E rank d cover D F a c i.1) = L i := by
   obtain ⟨c, hc, unique⟩ :=
-    endpointNativeCover_existsUnique Cᵣ (normalizedSharedEndpoint E rank d cover D F a τ L) compatible
-  exact ⟨c, ⟨hc, originalCoverEndpoint_recovers E rank d cover D F a τ L c hc⟩,
+    endpointNativeCover_existsUnique Cᵣ (normalizedSharedEndpoint E rank d cover D F a L) compatible
+  exact ⟨c, ⟨hc, originalCoverEndpoint_recovers E rank d cover D F a L c hc⟩,
     fun c' h => unique c' h.1⟩
 
 end SHIGURE.PolynomialRealizations

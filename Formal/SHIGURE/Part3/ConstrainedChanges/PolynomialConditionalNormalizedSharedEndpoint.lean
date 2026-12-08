@@ -15,12 +15,13 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
   {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
   (D : FppfPolynomialDescentData (equationTheory E) rank d cover)
   {U : Theory.{u}} [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
+  [Finite U.signature.SortType]
   {n : U.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds U.signature}
   (F : SheafPolynomialModel X U n e)
-  (a : Interpretation (equationTheory E) U) (τ : equationTheory E ≅ U)
+  (a : Interpretation (equationTheory E) U)
 
-local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F τ
-local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F τ
+local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
+local notation "Dᵣ" => sharedEndpointRefinedData E rank d cover D F
 local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- The complete refined chart maps have the actual refined datum as source
@@ -30,18 +31,18 @@ abbrev SharedEndpointChartFamily :=
 
 /-- Normalize only the source, along the composite of the actual coarse
 counit and actual pullback composition. -/
-def normalizedSharedEndpoint (L : SharedEndpointChartFamily E rank d cover D F a τ) (i : (Cᵣ).I₀) :
+def normalizedSharedEndpoint (L : SharedEndpointChartFamily E rank d cover D F a) (i : (Cᵣ).I₀) :
     SheafPolynomialEndpointIso a ((A).pullback ((Cᵣ).f i)) (F.pullback ((Cᵣ).f i)) :=
   SheafPolynomialEndpointIso.conjugateByModelIso
-    (sharedEndpointRefinedSourceCounit E rank d cover D F τ i) (Iso.refl _) (L i)
+    (sharedEndpointRefinedSourceCounit E rank d cover D F i) (Iso.refl _) (L i)
 
 /-- The original refined chart is recovered with both of its actual carrier arrows. -/
-theorem normalizedSharedEndpoint_recovers (L : SharedEndpointChartFamily E rank d cover D F a τ)
+theorem normalizedSharedEndpoint_recovers (L : SharedEndpointChartFamily E rank d cover D F a)
     (i : (Cᵣ).I₀) :
     SheafPolynomialEndpointIso.conjugateByModelIso
-      (sharedEndpointRefinedSourceCounit E rank d cover D F τ i).symm (Iso.refl _)
-      (normalizedSharedEndpoint E rank d cover D F a τ L i) = L i :=
+      (sharedEndpointRefinedSourceCounit E rank d cover D F i).symm (Iso.refl _)
+      (normalizedSharedEndpoint E rank d cover D F a L i) = L i :=
   SheafPolynomialEndpointIso.conjugateByModelIso_symm
-    (sharedEndpointRefinedSourceCounit E rank d cover D F τ i) (Iso.refl _) (L i)
+    (sharedEndpointRefinedSourceCounit E rank d cover D F i) (Iso.refl _) (L i)
 
 end SHIGURE.PolynomialRealizations

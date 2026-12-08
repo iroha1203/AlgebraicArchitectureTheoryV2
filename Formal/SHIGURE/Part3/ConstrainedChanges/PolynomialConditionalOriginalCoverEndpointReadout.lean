@@ -32,28 +32,29 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
   {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
   (D : FppfPolynomialDescentData (equationTheory E) rank d cover)
   {U : Theory.{u}} [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
+  [Finite U.signature.SortType]
   {n : U.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds U.signature}
   (F : SheafPolynomialModel X U n e)
-  (a : Interpretation (equationTheory E) U) (τ : equationTheory E ≅ U)
+  (a : Interpretation (equationTheory E) U)
 
-local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F τ
+local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
 local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- Restrict the actual coarse recovery, or recover from the global model
 on the refined chart: both ways use the same whole original endpoint. -/
 theorem originalCoverEndpoint_refinement (c : SheafPolynomialEndpointIso a A F) (i : (Cᵣ).I₀) :
-    restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F τ i)
+    restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F i)
       (originalCoverEndpoint E rank d cover D F a c i.1) =
     SheafPolynomialEndpointIso.conjugateByModelIso
-      (sharedEndpointRefinedSourceCounit E rank d cover D F τ i).symm (Iso.refl _)
+      (sharedEndpointRefinedSourceCounit E rank d cover D F i).symm (Iso.refl _)
       (c.pullback ((Cᵣ).f i)) := by
   apply SheafPolynomialEndpointIso.ext
   funext s
   apply Iso.ext
-  let g := sharedEndpointFrameMap E rank d cover D F τ i
+  let g := sharedEndpointFrameMap E rank d cover D F i
   let f := cover.f i.1
   let coarse := polynomialDescendedLocalModelIso E rank d cover D i.1
-  let refined := sharedEndpointRefinedSourceCounit E rank d cover D F τ i
+  let refined := sharedEndpointRefinedSourceCounit E rank d cover D F i
   let lhs := originalCoverEndpoint E rank d cover D F a c i.1
   let rhs := conjugateFixedEndpointSource refined.symm (c.pullback ((Cᵣ).f i))
   have hl : (lhs.onSort s).hom =
@@ -65,7 +66,7 @@ theorem originalCoverEndpoint_refinement (c : SheafPolynomialEndpointIso a A F) 
   have source : refined.inv.onSort s =
       (Scheme.Modules.pullback g).map (coarse.inv.onSort s) ≫
         (Scheme.Modules.pullbackComp g f).hom.app ((A).str.carrier s) :=
-    sharedEndpointRefinedSourceCounit_inv_onSort E rank d cover D F τ i s
+    sharedEndpointRefinedSourceCounit_inv_onSort E rank d cover D F i s
   change ((restrictEndpointAlong f g lhs).onSort s).hom = (rhs.onSort s).hom
   rw [restrictEndpointAlong_carrierHom, hl, hr, source,
     SheafPolynomialModel.pullbackCompIso_hom_onSort, Functor.map_comp]
@@ -75,13 +76,13 @@ theorem originalCoverEndpoint_refinement (c : SheafPolynomialEndpointIso a A F) 
 
 /-- The coarse member isomorphisms obtained from the descended endpoint
 recover the original refined chart isomorphisms after actual restriction. -/
-theorem originalCoverEndpoint_recovers (L : SharedEndpointChartFamily E rank d cover D F a τ)
+theorem originalCoverEndpoint_recovers (L : SharedEndpointChartFamily E rank d cover D F a)
     (c : SheafPolynomialEndpointIso a A F)
-    (readout : ∀ i, c.pullback ((Cᵣ).f i) = normalizedSharedEndpoint E rank d cover D F a τ L i)
+    (readout : ∀ i, c.pullback ((Cᵣ).f i) = normalizedSharedEndpoint E rank d cover D F a L i)
     (i : (Cᵣ).I₀) :
-    restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F τ i)
+    restrictEndpointAlong (cover.f i.1) (sharedEndpointFrameMap E rank d cover D F i)
       (originalCoverEndpoint E rank d cover D F a c i.1) = L i := by
-  rw [originalCoverEndpoint_refinement E rank d cover D F a τ, readout i]
-  exact normalizedSharedEndpoint_recovers E rank d cover D F a τ L i
+  rw [originalCoverEndpoint_refinement E rank d cover D F a, readout i]
+  exact normalizedSharedEndpoint_recovers E rank d cover D F a L i
 
 end SHIGURE.PolynomialRealizations

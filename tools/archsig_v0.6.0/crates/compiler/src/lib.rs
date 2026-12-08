@@ -4,6 +4,7 @@ pub(crate) mod compose;
 pub(crate) mod diff;
 pub(crate) mod inv_subject_collect;
 pub(crate) mod inv_support;
+pub(crate) mod partial_quantifier;
 pub(crate) mod plan_obs;
 pub(crate) mod poly_lower;
 pub(crate) mod shigure_bridge;

@@ -146,6 +146,22 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                     ])
                 })
                 .collect();
+            let comp_items: Vec<WireJson> = s
+                .completes
+                .iter()
+                .map(|c| {
+                    let filt = match &c.filter {
+                        Some((f, sub)) => format!("where({f}=={sub})"),
+                        None => "all".to_owned(),
+                    };
+                    WireJson::Str(format!(
+                        "{}:{}:{}",
+                        c.type_qname,
+                        filt,
+                        provenance_digest_tag(&c.provenance)
+                    ))
+                })
+                .collect();
             WireJson::obj([
                 ("id", WireJson::Str(sid.clone())),
                 ("mode", WireJson::Str(s.mode.as_str().to_owned())),
@@ -161,6 +177,7 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                     WireJson::Arr(s.using_schemas.iter().cloned().map(WireJson::Str).collect()),
                 ),
                 ("subjects", WireJson::Arr(subj_items)),
+                ("completes", WireJson::Arr(comp_items)),
             ])
         })
         .collect()
