@@ -70,7 +70,7 @@ pub(crate) fn run_diff_revision(
     let dep_mode = args.dep_mode;
 
     let invs = collect_diff_invariants(ctx.ir, req)?;
-    let active_support = if invs.is_empty() {
+    let active_support = if invs.is_empty() || dep_mode == DepAnalysisMode::NaiveOracle {
         None
     } else {
         let mut fields = BTreeSet::new();
@@ -149,7 +149,8 @@ pub(crate) fn run_diff_revision(
                 continue;
             }
             let after_val_opt: Option<&IrValue> = if let Some(ov) = after_overlay_opt {
-                ov.get_field(ctx.ir, summary_in.base_id, subj_id, fname)
+                ov.lookup_field(ctx.ir, summary_in.base_id, subj_id, fname)
+                    .known_value()
             } else if let Some(after_s) = after_snap_opt {
                 match after_s
                     .subjects
@@ -175,8 +176,8 @@ pub(crate) fn run_diff_revision(
     }
 
     if let Some(ov) = after_overlay_opt {
-        for ((subj_id, fname), val_opt) in &ov.overrides {
-            let Some(val) = val_opt else {
+        for ((subj_id, fname), entry) in ov.override_iter() {
+            let Some(val) = entry.as_known() else {
                 continue;
             };
             let coord = format!("{subj_id}.{fname}");
@@ -664,7 +665,7 @@ fn infer_diff_coeff_domain(
         }
     }
     if let Some(ov) = overlay_opt {
-        for ((subj_id, fname), val_opt) in &ov.overrides {
+        for ((subj_id, fname), entry) in ov.override_iter() {
             if let Some(af) = active_support
                 && let Some(subj) = base
                     .subjects
@@ -674,7 +675,7 @@ fn infer_diff_coeff_domain(
             {
                 continue;
             }
-            if let Some(val) = val_opt {
+            if let Some(val) = entry.as_known() {
                 match val {
                     IrValue::Rat(_) => stats.has_q = true,
                     IrValue::Int(_) => stats.has_typed_z = true,

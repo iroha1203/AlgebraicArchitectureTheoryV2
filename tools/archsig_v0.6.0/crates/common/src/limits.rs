@@ -92,10 +92,37 @@ fn read_reader_bounded_with_cap(
     Ok(bytes)
 }
 
+/// ファイル・ストリーム読込のサイズ上限超過を表す専用エラー型（通常の `io::ErrorKind::InvalidData` と区別する）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileSizeLimitExceeded {
+    pub observed: u64,
+    pub limit: u64,
+}
+
+impl std::fmt::Display for FileSizeLimitExceeded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "file size {} bytes exceeds limit of {} bytes",
+            self.observed, self.limit
+        )
+    }
+}
+
+impl std::error::Error for FileSizeLimitExceeded {}
+
+/// `io::Error` がサイズ上限超過（`FileSizeLimitExceeded`）由来か厳密に判別する。
+pub fn size_limit_exceeded_info(err: &std::io::Error) -> Option<&FileSizeLimitExceeded> {
+    err.get_ref()?.downcast_ref::<FileSizeLimitExceeded>()
+}
+
 fn size_exceeded_error(observed: u64, max_bytes: u64) -> std::io::Error {
     std::io::Error::new(
         std::io::ErrorKind::InvalidData,
-        format!("file size {observed} bytes exceeds limit of {max_bytes} bytes"),
+        FileSizeLimitExceeded {
+            observed,
+            limit: max_bytes,
+        },
     )
 }
 
@@ -129,5 +156,15 @@ mod tests {
         let reader_err = read_reader_bounded(&b"hello!"[..], 5).unwrap_err();
         assert_eq!(reader_err.kind(), std::io::ErrorKind::InvalidData);
         assert!(reader_err.to_string().contains("exceeds limit of 5 bytes"));
+        assert_eq!(
+            size_limit_exceeded_info(&reader_err),
+            Some(&FileSizeLimitExceeded {
+                observed: 6,
+                limit: 5
+            })
+        );
+        // 本物の io::ErrorKind::InvalidData はサイズ上限超過と取り違えないこと。
+        let genuine_invalid = std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt block");
+        assert!(size_limit_exceeded_info(&genuine_invalid).is_none());
     }
 }

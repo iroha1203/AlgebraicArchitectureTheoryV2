@@ -2,16 +2,16 @@
 
 use crate::plan_obs::PlanObsRequest;
 use crate::plan_obs::hankel_law::{
-    CompareTargetArgs, CompareTargetErr, eval_body_path, synthesize_compare_target,
-    value_expr_canonical_key,
+    CompareTargetArgs, CompareTargetErr, eval_body_path, synthesis_to_body_spec,
+    synthesize_compare_target, value_expr_canonical_key, value_expr_to_scalar_vec,
 };
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    map_shigure_verdict, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
-    shigure_checks_to_ir,
+    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
 };
+use crate::shigure_silence::finalize_guarded_undetermined_outcome;
 use archsig_ir::model::IrTrace;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -21,10 +21,9 @@ use archsig_ir::{
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::ir::HankelSynthesisDetail;
 use archsig_shigure::ir::hankel::{
-    HankelCompareSpec, HankelOpSpec, HankelRealizationBodySpec, HankelSortSpec,
-    HankelTableEntrySpec, HankelTaskSpec, validate_hankel_task,
+    HankelCompareSpec, HankelOpSpec, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec,
+    validate_hankel_task,
 };
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
@@ -291,6 +290,40 @@ pub(crate) fn run_plan_obs_hankel(
                             detail,
                             vec![BackendKind::HankelRealization],
                             inputs_doc,
+                        );
+                    }
+                    Err(CompareTargetErr::Guarded {
+                        guarded_operations,
+                        law_module,
+                        detail,
+                    }) => {
+                        let cmd = format!(
+                            "archsig tla export --law-module {law_module} --out .archsig/tla/run1 --create-parents"
+                        );
+                        let reason = format!(
+                            "guarded operation(s) `{}` require bounded TLA+ model checking",
+                            guarded_operations.join(", ")
+                        );
+                        return finalize_guarded_undetermined_outcome(
+                            ctx,
+                            Some(cache_key),
+                            UndeterminedOutcomeArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                code: UndeterminedCode::GuardedOperationRequiresModelCheck,
+                                detail,
+                                backends_used: vec![BackendKind::HankelRealization],
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                vacuously_true_empty_fiber: false,
+                                missing_slots: Vec::new(),
+                                next_actions: vec![NextAction::RunTla {
+                                    command: cmd,
+                                    reason,
+                                }],
+                                inputs_doc,
+                            },
+                            guarded_operations,
+                            req.snapshot.as_deref(),
                         );
                     }
                     Err(CompareTargetErr::Undetermined {
@@ -902,65 +935,4 @@ pub(crate) fn build_hankel_from_trace(
         table_conflicts,
         extra_long_entries,
     })
-}
-
-fn value_expr_to_scalar_vec(ve: &ValueExpr, domain: &CoeffDomain) -> Option<Vec<ScalarLit>> {
-    match &ve.kind {
-        ValueExprKind::Int(n) => int_to_scalar(n, domain).ok().map(|s| vec![s]),
-        ValueExprKind::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain)
-            .ok()
-            .map(|s| vec![s]),
-        ValueExprKind::Rat { num, den } => match domain {
-            CoeffDomain::Q => ScalarLit::rat(num.clone(), den.clone()).map(|s| vec![s]),
-            CoeffDomain::Z if *den == BigInt::from(1) => Some(vec![ScalarLit::int(num.clone())]),
-            _ => None,
-        },
-        ValueExprKind::Fp(fp) => match domain {
-            CoeffDomain::Fp(m) if *m == fp.modulus => {
-                ScalarLit::fp(fp.value.clone(), m.clone()).map(|s| vec![s])
-            }
-            _ => None,
-        },
-        ValueExprKind::Tuple(items) | ValueExprKind::List(items) => {
-            let mut out = Vec::with_capacity(items.len());
-            for it in items {
-                out.extend(value_expr_to_scalar_vec(it, domain)?);
-            }
-            Some(out)
-        }
-        ValueExprKind::Annotated { expr, .. } => value_expr_to_scalar_vec(expr, domain),
-        _ => None,
-    }
-}
-
-pub(crate) fn synthesis_to_body_spec(
-    synth: &HankelSynthesisDetail,
-    domain: &CoeffDomain,
-) -> Option<HankelRealizationBodySpec> {
-    let mut inputs = BTreeMap::new();
-    let mut outputs = BTreeMap::new();
-    let mut op_matrices = BTreeMap::new();
-
-    for sr in &synth.reconstructed_sorts {
-        inputs.insert(sr.sort.clone(), parse_matrix(&sr.input_matrix, domain)?);
-        outputs.insert(sr.sort.clone(), parse_matrix(&sr.output_matrix, domain)?);
-    }
-    for op in &synth.reconstructed_ops {
-        op_matrices.insert(op.op.clone(), parse_matrix(&op.matrix, domain)?);
-    }
-    Some(HankelRealizationBodySpec {
-        inputs,
-        outputs,
-        op_matrices,
-    })
-}
-
-fn parse_matrix(raw: &[Vec<String>], domain: &CoeffDomain) -> Option<Vec<Vec<ScalarLit>>> {
-    raw.iter()
-        .map(|row| {
-            row.iter()
-                .map(|cell| parse_scalar_lit_str(cell, domain))
-                .collect::<Option<Vec<_>>>()
-        })
-        .collect()
 }

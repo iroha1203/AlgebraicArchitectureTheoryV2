@@ -34,7 +34,7 @@ pub use envelope::{
 pub use error::{IrError, IrResult};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
-pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr};
+pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr, try_lower_value_expr};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
     DependencyGraph, ExprClass, FieldState, IrAliasCandidate, IrAllowRule, IrCandidate, IrChange,
@@ -43,8 +43,9 @@ pub use model::{
     OperationClass, OperationSystem, UnifiedIr, VisibilityCover,
 };
 pub use overlay::{
-    HandleAssignments, SnapshotOverlay, decode_wire_ir_value, decode_wire_opt_ir_value,
-    encode_ir_value, encode_opt_ir_value, extract_handle_assignments, extract_overlay_from_handle,
+    HandleAssignments, OverlayEntry, OverlayFieldState, SnapshotOverlay, decode_wire_ir_value,
+    decode_wire_opt_ir_value, encode_ir_value, encode_opt_ir_value, extract_handle_assignments,
+    extract_overlay_from_handle,
 };
 pub use provenance::{
     ProvenanceRef, SourceLocation, byte_span_to_line_range, provenance_to_location,

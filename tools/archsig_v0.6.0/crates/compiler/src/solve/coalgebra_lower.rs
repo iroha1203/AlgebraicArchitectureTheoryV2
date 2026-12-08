@@ -193,10 +193,7 @@ pub(crate) fn build_discrete_branches(
         assignments: BTreeMap::new(),
         active_indices: Vec::new(),
         weight: PolyExpr::Const(ScalarLit::Z(BigInt::one())),
-        post_overlay: SnapshotOverlay {
-            snapshot_id: Some(snap_id.to_owned()),
-            ..Default::default()
-        },
+        post_overlay: SnapshotOverlay::for_snapshot(snap_id),
     }];
 
     for (d_idx, dp) in params.iter().enumerate() {

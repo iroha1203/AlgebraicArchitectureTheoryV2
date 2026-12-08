@@ -264,7 +264,9 @@ fn probe_deferred_quant_subjects(
             continue;
         };
         for (fname, fstate) in &subj.fields {
-            if !field_matches_support_set(subj, fname, &sctx.info.support_fields) {
+            if sctx.dep_mode == DepAnalysisMode::Pruned
+                && !field_matches_support_set(subj, fname, &sctx.info.support_fields)
+            {
                 continue;
             }
             let fty = match fstate {
@@ -273,7 +275,8 @@ fn probe_deferred_quant_subjects(
             if is_ref_like_ty(fty) {
                 continue;
             }
-            if field_matches_support_set(subj, fname, &sctx.info.guard_cond_fields)
+            if sctx.dep_mode == DepAnalysisMode::Pruned
+                && field_matches_support_set(subj, fname, &sctx.info.guard_cond_fields)
                 && !field_matches_support_set(subj, fname, &sctx.info.non_guard_fields)
                 && !sctx.varying_coords.contains(&format!("{sid}.{fname}"))
             {

@@ -511,10 +511,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
     let mut overlays = Vec::with_capacity(param_tuples.len());
 
     for (ri, ptup) in param_tuples.iter().enumerate() {
-        let mut ov = archsig_eval::SnapshotOverlay {
-            snapshot_id: Some(snap.id.clone()),
-            ..Default::default()
-        };
+        let mut ov = archsig_eval::SnapshotOverlay::for_snapshot(snap.id.clone());
         let ectx_base = EvalCtx {
             ir,
             snapshot_id: &snap.id,
@@ -596,7 +593,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
         let coord_vals: Vec<String> = slot_coords
             .iter()
             .map(|(sid, fld, _)| {
-                ov.get_field(ir, &snap.id, sid, fld)
+                ov.lookup_field(ir, &snap.id, sid, fld)
+                    .known_value()
                     .map_or_else(|| "missing".to_owned(), format_ir_value)
             })
             .collect();

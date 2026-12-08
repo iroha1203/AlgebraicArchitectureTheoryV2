@@ -226,6 +226,80 @@ pub(crate) fn missing_slot_labels(missing_slots: &[MissingSlot]) -> Vec<String> 
         .collect()
 }
 
+/// `detail` 文面からガード付き操作名リストを抽出する（`[a, b]` または `` `a` `` 形式に対応）。
+fn extract_guarded_ops_from_detail(detail: &str) -> Vec<String> {
+    let mut ops = Vec::new();
+    for marker in ["guarded operations [", "guarded operation(s) ["] {
+        if let Some((_, rest)) = detail.split_once(marker)
+            && let Some((inside, _)) = rest.split_once(']')
+        {
+            for part in inside.split(',') {
+                let trimmed = part.trim();
+                if !trimmed.is_empty() {
+                    ops.push(trimmed.to_owned());
+                }
+            }
+        }
+    }
+    if ops.is_empty() {
+        let mut rest = detail;
+        while let Some((_, after_open)) = rest.split_once('`') {
+            let Some((inside, after_close)) = after_open.split_once('`') else {
+                break;
+            };
+            rest = after_close;
+            for part in inside.split(',') {
+                let trimmed = part.trim();
+                if !trimmed.is_empty() && !matches!(trimmed, "when" | "operation" | "tla") {
+                    ops.push(trimmed.to_owned());
+                }
+            }
+        }
+    }
+    ops.sort();
+    ops.dedup();
+    ops
+}
+
+/// `UnifiedIr` に実在するガード付き操作の `op.qname` のみを受理して抽出し、一致なし時は IR 全件へフォールバックする。
+fn extract_guarded_ops_from_detail_for_ir(ir: &UnifiedIr, detail: &str) -> Vec<String> {
+    let raw = extract_guarded_ops_from_detail(detail);
+    let mut matched = Vec::new();
+    for cand in raw {
+        if let Some(op) = ir.operation_system.operations.get(&cand)
+            && op.is_guarded
+        {
+            matched.push(op.qname.clone());
+            continue;
+        }
+        for op in ir.operation_system.operations.values() {
+            if op.is_guarded && (op.name == cand || op.qname.ends_with(&format!(".{cand}"))) {
+                matched.push(op.qname.clone());
+            }
+        }
+    }
+    matched.sort();
+    matched.dedup();
+    if matched.is_empty() {
+        collect_ir_guarded_operations(ir)
+    } else {
+        matched
+    }
+}
+
+fn collect_ir_guarded_operations(ir: &UnifiedIr) -> Vec<String> {
+    let mut ops: Vec<String> = ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|op| op.is_guarded)
+        .map(|op| op.qname.clone())
+        .collect();
+    ops.sort();
+    ops.dedup();
+    ops
+}
+
 /// `SilenceReason` を `finding_detail` 統一スキーマへ変換する。
 pub(crate) fn silence_reason_to_finding_detail(
     reason: &SilenceReason,
@@ -271,7 +345,8 @@ pub(crate) fn silence_reason_to_finding_detail(
         }
         SilenceReason::ApplicabilityConditionNotMet { condition, .. } => {
             if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-                archsig_ir::finding_detail::guarded_ops_detail(detail, Vec::new(), None)
+                let ops = extract_guarded_ops_from_detail(&detail);
+                archsig_ir::finding_detail::guarded_ops_detail(detail, ops, None)
             } else {
                 archsig_ir::finding_detail::undetermined_detail_with_extras(
                     code,
@@ -302,7 +377,8 @@ pub fn make_undetermined_finding(
             )
         }
         UndeterminedCode::GuardedOperationRequiresModelCheck => {
-            archsig_ir::finding_detail::guarded_ops_detail(d, Vec::new(), None)
+            let ops = extract_guarded_ops_from_detail(&d);
+            archsig_ir::finding_detail::guarded_ops_detail(d, ops, None)
         }
         _ => archsig_ir::finding_detail::undetermined_detail(code, d),
     };
@@ -334,12 +410,102 @@ pub struct UndeterminedOutcomeArgs<'a> {
     pub inputs_doc: WireJson,
 }
 
+/// ガード付き操作名リストを明示して `guarded_operation_requires_model_check` の `Finding` を構築する。
+pub fn make_guarded_undetermined_finding(
+    id: impl Into<String>,
+    title: impl Into<String>,
+    detail: impl Into<String>,
+    mut guarded_operations: Vec<String>,
+    snapshot: Option<&str>,
+) -> Finding {
+    guarded_operations.sort();
+    guarded_operations.dedup();
+    let d = detail.into();
+    Finding {
+        id: id.into(),
+        kind: archsig_ir::FindingKind::UndeterminedReason,
+        severity: archsig_ir::Severity::Blocking,
+        code: UndeterminedCode::GuardedOperationRequiresModelCheck
+            .as_str()
+            .to_owned(),
+        title: title.into(),
+        detail: archsig_ir::finding_detail::guarded_ops_detail(d, guarded_operations, snapshot),
+        locations: Vec::new(),
+    }
+}
+
+/// ガード付き操作の `Verdict::Undetermined` 確定ヘルパ（`guarded_operations` に実 `op.qname` 列を格納する）。
+pub fn finalize_guarded_undetermined_outcome(
+    ctx: &CompileCtx<'_>,
+    cache_key: Option<&CommandCacheKey>,
+    args: UndeterminedOutcomeArgs<'_>,
+    guarded_operations: Vec<String>,
+    snapshot: Option<&str>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ops = if guarded_operations.is_empty() {
+        collect_ir_guarded_operations(ctx.ir)
+    } else {
+        guarded_operations
+    };
+    let eff_actions = if !args.next_actions.is_empty() {
+        args.next_actions
+    } else {
+        default_next_actions_for_undetermined(args.code, &args.detail)
+    };
+    let finding = make_guarded_undetermined_finding(
+        format!("{}.undetermined.0", args.command),
+        format!("{}: undetermined ({})", args.command, args.code.as_str()),
+        args.detail.clone(),
+        ops,
+        snapshot,
+    );
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: args.command,
+            canonical_args: args.canonical_args,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: format!(
+                "{}: undetermined ({}): {}",
+                args.command,
+                args.code.as_str(),
+                args.detail
+            ),
+            findings: vec![finding],
+            candidates: Vec::new(),
+            missing_slots: args.missing_slots,
+            next_actions: eff_actions,
+            scope_kind: args.scope_kind,
+            backends_used: args.backends_used,
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
+            reevaluation_verified: false,
+            caveat: "undetermined; inspect next_actions or undetermined_code".to_owned(),
+            applicability_checks: vec![ApplicabilityCheck {
+                name: args.code.as_str().to_owned(),
+                passed: false,
+                detail: args.detail,
+            }],
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: args.inputs_doc,
+        },
+    )
+}
+
 /// 共通の `Verdict::Undetermined` 確定ヘルパ。
 pub fn finalize_undetermined_outcome(
     ctx: &CompileCtx<'_>,
     cache_key: Option<&CommandCacheKey>,
     args: UndeterminedOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        let extracted = extract_guarded_ops_from_detail_for_ir(ctx.ir, &args.detail);
+        return finalize_guarded_undetermined_outcome(ctx, cache_key, args, extracted, None);
+    }
     let eff_actions = if !args.next_actions.is_empty() {
         args.next_actions
     } else if args.code == UndeterminedCode::ResourceLimitExceeded {

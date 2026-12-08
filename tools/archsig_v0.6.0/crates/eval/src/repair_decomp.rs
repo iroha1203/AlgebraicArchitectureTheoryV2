@@ -323,10 +323,7 @@ fn enumerate_component(
                 missing_slots: BTreeSet::new(),
             });
         }
-        let mut ov = SnapshotOverlay {
-            snapshot_id: Some(args.snap_id.to_owned()),
-            ..Default::default()
-        };
+        let mut ov = SnapshotOverlay::for_snapshot(args.snap_id);
         let mut changed_count = 0usize;
         let mut cost = IrRat::new(BigInt::from(0), BigInt::from(1));
         for (k, (val, c, chg)) in current.iter() {
@@ -762,15 +759,10 @@ fn verify_global_candidate(
     cand: FiniteRepairSolution,
     last_undet: &mut Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
 ) -> EvalResult<Option<FiniteRepairSolution>> {
-    let overlay = SnapshotOverlay {
-        snapshot_id: Some(args.snap_id.to_owned()),
-        overrides: cand
-            .assignments
-            .iter()
-            .map(|(k, v)| (k.clone(), Some(v.clone())))
-            .collect(),
-        ..Default::default()
-    };
+    let mut overlay = SnapshotOverlay::for_snapshot(args.snap_id);
+    for (k, v) in &cand.assignments {
+        overlay.insert_known(k.clone(), v.clone());
+    }
     let opts = VerifyEvalOptions {
         snapshot: Some(args.snap_id.to_owned()),
         targets: args.effective_targets.to_vec(),

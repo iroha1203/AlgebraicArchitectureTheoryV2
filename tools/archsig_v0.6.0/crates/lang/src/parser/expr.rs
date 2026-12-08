@@ -15,19 +15,21 @@ use num_bigint::BigInt;
 use num_traits::Zero;
 
 pub fn parse_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
-    if p.at_kw("let") {
-        return parse_let_expr(p);
-    }
-    if p.at_kw("if") {
-        return parse_if_expr(p);
-    }
-    if p.at_kw("match") {
-        return parse_match_expr(p);
-    }
-    if p.at_kw("forall") || p.at_kw("exists") {
-        return parse_quant_expr(p);
-    }
-    parse_implies_expr(p)
+    p.with_depth(|p| {
+        if p.at_kw("let") {
+            return parse_let_expr(p);
+        }
+        if p.at_kw("if") {
+            return parse_if_expr(p);
+        }
+        if p.at_kw("match") {
+            return parse_match_expr(p);
+        }
+        if p.at_kw("forall") || p.at_kw("exists") {
+            return parse_quant_expr(p);
+        }
+        parse_implies_expr(p)
+    })
 }
 
 fn with_reset_expr_flags<T>(
@@ -240,7 +242,7 @@ fn parse_implies_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let lhs = parse_or_expr(p)?;
     if p.eat_kw("implies") {
-        let rhs = parse_implies_expr(p)?;
+        let rhs = p.with_depth(parse_implies_expr)?;
         Ok(Expr {
             kind: ExprKind::Binary {
                 op: BinaryOp::Implies,
@@ -257,7 +259,10 @@ fn parse_implies_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_or_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut lhs = parse_and_expr(p)?;
+    let mut chain = 0usize;
     while p.eat_kw("or") {
+        chain += 1;
+        p.check_chain_depth(chain)?;
         let rhs = parse_and_expr(p)?;
         lhs = Expr {
             kind: ExprKind::Binary {
@@ -274,7 +279,10 @@ fn parse_or_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_and_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut lhs = parse_cmp_expr(p)?;
+    let mut chain = 0usize;
     while p.eat_kw("and") {
+        chain += 1;
+        p.check_chain_depth(chain)?;
         let rhs = parse_cmp_expr(p)?;
         lhs = Expr {
             kind: ExprKind::Binary {
@@ -329,12 +337,15 @@ fn parse_cmp_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_add_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut lhs = parse_mul_expr(p)?;
+    let mut chain = 0usize;
     loop {
         let op = match p.peek_kind() {
             TokenKind::Plus => BinaryOp::Add,
             TokenKind::Minus => BinaryOp::Sub,
             _ => break,
         };
+        chain += 1;
+        p.check_chain_depth(chain)?;
         p.bump();
         let rhs = parse_mul_expr(p)?;
         lhs = Expr {
@@ -352,7 +363,10 @@ fn parse_add_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_mul_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut lhs = parse_pow_expr(p)?;
+    let mut chain = 0usize;
     while p.eat(&TokenKind::Star) {
+        chain += 1;
+        p.check_chain_depth(chain)?;
         let rhs = parse_pow_expr(p)?;
         lhs = Expr {
             kind: ExprKind::Binary {
@@ -386,7 +400,7 @@ fn parse_pow_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     if p.eat_kw("not") {
-        let inner = parse_unary_expr(p)?;
+        let inner = p.with_depth(parse_unary_expr)?;
         return Ok(Expr {
             kind: ExprKind::Unary {
                 op: UnaryOp::Not,
@@ -396,7 +410,7 @@ fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         });
     }
     if p.eat(&TokenKind::Minus) {
-        let inner = parse_unary_expr(p)?;
+        let inner = p.with_depth(parse_unary_expr)?;
         match &inner.kind {
             ExprKind::Int(n) if n.is_zero() => {
                 return Err(p.err_at(
@@ -428,6 +442,7 @@ fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut expr = parse_atom_expr(p)?;
+    let mut chain = 0usize;
     loop {
         if *p.peek_kind() == TokenKind::Dot {
             if p.quant_stop_dot_pos == Some(p.pos()) {
@@ -440,6 +455,8 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
             if p.in_quant_domain && (!next_is_member || p.peek().span.end < next.span.start) {
                 break;
             }
+            chain += 1;
+            p.check_chain_depth(chain)?;
             p.bump();
             if let TokenKind::IntLit(idx_big) = p.peek_kind().clone() {
                 let tok_span = p.peek().span;
@@ -467,6 +484,8 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
                 };
             }
         } else if p.eat(&TokenKind::LParen) {
+            chain += 1;
+            p.check_chain_depth(chain)?;
             let mut args = Vec::new();
             if *p.peek_kind() != TokenKind::RParen {
                 args.push(parse_expr_reset_in(p)?);
@@ -483,6 +502,8 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
                 span: p.span_from(start),
             };
         } else if p.eat(&TokenKind::LBracket) {
+            chain += 1;
+            p.check_chain_depth(chain)?;
             let index = parse_expr_reset_in(p)?;
             p.expect(&TokenKind::RBracket)?;
             expr = Expr {
@@ -749,6 +770,10 @@ fn parse_collection_or_comp(p: &mut Parser<'_>, start: usize, is_set: bool) -> L
 }
 
 pub fn parse_pattern(p: &mut Parser<'_>) -> LangResult<Pattern> {
+    p.with_depth(parse_pattern_inner)
+}
+
+fn parse_pattern_inner(p: &mut Parser<'_>) -> LangResult<Pattern> {
     let start = p.peek().span.start;
     if p.eat(&TokenKind::Underscore) {
         return Ok(Pattern {

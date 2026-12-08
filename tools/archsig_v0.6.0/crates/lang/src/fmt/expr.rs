@@ -50,6 +50,10 @@ fn prec_of(expr: &Expr) -> u8 {
 }
 
 fn fmt_expr_prec(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
+    archsig_common::maybe_grow_stack(|| fmt_expr_prec_inner(expr, min_prec, out, indent));
+}
+
+fn fmt_expr_prec_inner(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
     let my_prec = prec_of(expr);
     let need_parens = my_prec < min_prec;
     if need_parens {

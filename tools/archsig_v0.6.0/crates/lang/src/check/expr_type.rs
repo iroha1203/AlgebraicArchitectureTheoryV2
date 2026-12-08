@@ -38,6 +38,7 @@ pub struct ExprCheckEnv<'a> {
     pub allow_prime: bool,
     pub allow_views: bool,
     pub next_anon_owner: usize,
+    pub depth: usize,
 }
 
 impl<'a> ExprCheckEnv<'a> {
@@ -87,6 +88,29 @@ pub fn is_int_literal(expr: &Expr) -> bool {
 }
 
 pub fn check_expr(
+    expr: &Expr,
+    expected: Option<&ResolvedType>,
+    env: &mut ExprCheckEnv<'_>,
+    files: &[SourceFile],
+) -> LangResult<TypedExpr> {
+    if env.depth >= crate::parser::MAX_NESTING_DEPTH {
+        return Err(span_err(
+            files,
+            expr.span,
+            "nesting_depth_exceeded",
+            format!(
+                "expression nesting depth exceeds maximum allowed ({})",
+                crate::parser::MAX_NESTING_DEPTH
+            ),
+        ));
+    }
+    env.depth += 1;
+    let res = archsig_common::maybe_grow_stack(|| check_expr_inner(expr, expected, env, files));
+    env.depth -= 1;
+    res
+}
+
+fn check_expr_inner(
     expr: &Expr,
     expected: Option<&ResolvedType>,
     env: &mut ExprCheckEnv<'_>,

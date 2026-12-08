@@ -22,6 +22,7 @@ enum Space {
     ConstLit,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn check_pattern(
     pat: &Pattern,
     expected: &ResolvedType,
@@ -30,6 +31,65 @@ pub fn check_pattern(
     outer_vars: &HashMap<String, ResolvedType>,
     arm_vars: &mut HashMap<String, ResolvedType>,
     files: &[SourceFile],
+) -> LangResult<TypedPattern> {
+    check_pattern_depth(
+        pat,
+        expected,
+        using_schemas,
+        catalog,
+        outer_vars,
+        arm_vars,
+        files,
+        0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_pattern_depth(
+    pat: &Pattern,
+    expected: &ResolvedType,
+    using_schemas: &[String],
+    catalog: &CheckedSchemaCatalog,
+    outer_vars: &HashMap<String, ResolvedType>,
+    arm_vars: &mut HashMap<String, ResolvedType>,
+    files: &[SourceFile],
+    depth: usize,
+) -> LangResult<TypedPattern> {
+    if depth >= crate::parser::MAX_NESTING_DEPTH {
+        return Err(span_err(
+            files,
+            pat.span,
+            "nesting_depth_exceeded",
+            format!(
+                "pattern nesting depth exceeds maximum allowed ({})",
+                crate::parser::MAX_NESTING_DEPTH
+            ),
+        ));
+    }
+    archsig_common::maybe_grow_stack(|| {
+        check_pattern_depth_inner(
+            pat,
+            expected,
+            using_schemas,
+            catalog,
+            outer_vars,
+            arm_vars,
+            files,
+            depth,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_pattern_depth_inner(
+    pat: &Pattern,
+    expected: &ResolvedType,
+    using_schemas: &[String],
+    catalog: &CheckedSchemaCatalog,
+    outer_vars: &HashMap<String, ResolvedType>,
+    arm_vars: &mut HashMap<String, ResolvedType>,
+    files: &[SourceFile],
+    depth: usize,
 ) -> LangResult<TypedPattern> {
     let wrap = |kind: TypedPatternKind| TypedPattern {
         kind,
@@ -100,7 +160,7 @@ pub fn check_pattern(
         },
         PatternKind::Some(inner) => match expected {
             ResolvedType::Option(t) => {
-                let typed_inner = check_pattern(
+                let typed_inner = check_pattern_depth(
                     inner,
                     t,
                     using_schemas,
@@ -108,6 +168,7 @@ pub fn check_pattern(
                     outer_vars,
                     arm_vars,
                     files,
+                    depth + 1,
                 )?;
                 Ok(wrap(TypedPatternKind::Some(Box::new(typed_inner))))
             }
@@ -122,7 +183,7 @@ pub fn check_pattern(
             ResolvedType::Tuple(ts) if ts.len() == items.len() => {
                 let mut typed_items = Vec::with_capacity(items.len());
                 for (sub_p, sub_t) in items.iter().zip(ts.iter()) {
-                    typed_items.push(check_pattern(
+                    typed_items.push(check_pattern_depth(
                         sub_p,
                         sub_t,
                         using_schemas,
@@ -130,6 +191,7 @@ pub fn check_pattern(
                         outer_vars,
                         arm_vars,
                         files,
+                        depth + 1,
                     )?);
                 }
                 Ok(wrap(TypedPatternKind::Tuple(typed_items)))
@@ -178,7 +240,7 @@ pub fn check_pattern(
             }
             let mut typed_args = Vec::with_capacity(args.len());
             for (sub_p, sub_t) in args.iter().zip(&ctor.args) {
-                typed_args.push(check_pattern(
+                typed_args.push(check_pattern_depth(
                     sub_p,
                     sub_t,
                     using_schemas,
@@ -186,6 +248,7 @@ pub fn check_pattern(
                     outer_vars,
                     arm_vars,
                     files,
+                    depth + 1,
                 )?);
             }
             Ok(wrap(TypedPatternKind::Ctor {

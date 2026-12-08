@@ -837,6 +837,7 @@ fn rewrite_archmap_anchors(
 fn fs_err_to_lang(err: FsError) -> LangError {
     match err.kind {
         FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
+        FsErrorKind::TooLarge => LangError::invalid("input_too_large", err.message),
         FsErrorKind::NotFound | FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
             LangError::invalid("invalid_source_file", err.message)
         }

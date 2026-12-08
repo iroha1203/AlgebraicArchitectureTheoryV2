@@ -216,11 +216,10 @@ fn enumerate_allowed_tuples(
                 Some(scalar_to_ir_value(lit, &ty)),
             );
         }
-        let overlay = SnapshotOverlay {
-            snapshot_id: Some(lc.snap_id.to_owned()),
-            overrides,
-            ..Default::default()
-        };
+        let mut overlay = SnapshotOverlay::for_snapshot(lc.snap_id);
+        for (k, v) in overrides {
+            overlay.insert_opt(k, v);
+        }
         let opts = VerifyEvalOptions {
             snapshot: Some(lc.snap_id.to_owned()),
             targets: vec![inv.qname.clone()],
@@ -695,7 +694,9 @@ pub(crate) fn lower_triage_constraints_with_jobs(
         let mut has_inv_missing = false;
         for (subj_id, subj) in &lc.snap.subjects {
             for (fname, fstate) in &subj.fields {
-                if !field_matches_support_set(subj, fname, &inv_info.support_fields) {
+                if lc.dep_mode == crate::inv_support::DepAnalysisMode::Pruned
+                    && !field_matches_support_set(subj, fname, &inv_info.support_fields)
+                {
                     continue;
                 }
                 let coord = format!("{subj_id}.{fname}");
@@ -748,7 +749,8 @@ fn try_lower_homogeneous_linear_for_subject(
     subj: &IrSubject,
     inv_info: &InvSupportInfo,
 ) -> Option<Vec<RevisionConstraintSpec>> {
-    if inv.when_expr.is_some()
+    if lc.dep_mode == crate::inv_support::DepAnalysisMode::NaiveOracle
+        || inv.when_expr.is_some()
         || inv.entity_params.len() != 1
         || inv_info.has_quant
         || inv_info

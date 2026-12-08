@@ -696,6 +696,10 @@ fn parse_trace_step(p: &mut Parser<'_>) -> LangResult<TraceStep> {
 }
 
 pub fn parse_value_expr(p: &mut Parser<'_>) -> LangResult<ValueExpr> {
+    p.with_depth(parse_value_expr_inner)
+}
+
+fn parse_value_expr_inner(p: &mut Parser<'_>) -> LangResult<ValueExpr> {
     let start = p.peek().span.start;
     if p.eat_kw("missing") {
         return Ok(ValueExpr {

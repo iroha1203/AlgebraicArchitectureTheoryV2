@@ -403,64 +403,136 @@ fn eval_universal_q(
     })
 }
 
-fn poly_to_dense_q(p: &Poly<Rat>) -> Vec<Rat> {
-    if p.is_zero() {
-        return vec![];
+fn check_rat_bits(r: &Rat, max_bits: u64) -> Result<(), SilenceReason> {
+    let observed = r.num().bits().max(r.den().bits());
+    if observed > max_bits {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_bigint_bits".to_owned(),
+            limit: max_bits,
+            observed,
+            detail: format!("Q dense polynomial coefficient bit length {observed} > {max_bits}"),
+        });
     }
+    Ok(())
+}
+
+fn check_dense_terms(len: usize, max_terms: usize) -> Result<(), SilenceReason> {
+    if len > max_terms {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_poly_terms".to_owned(),
+            limit: max_terms as u64,
+            observed: len as u64,
+            detail: format!("Q dense polynomial degree/length {len} > {max_terms}"),
+        });
+    }
+    Ok(())
+}
+
+fn check_fp_poly_limits(p: &Poly<FpElem>) -> Result<(), SilenceReason> {
+    let limits = crate::limits::active_limits();
+    let terms = p.terms().len();
+    if terms > limits.max_poly_terms {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_poly_terms".to_owned(),
+            limit: limits.max_poly_terms as u64,
+            observed: terms as u64,
+            detail: format!(
+                "Fp polynomial term count {terms} > {}",
+                limits.max_poly_terms
+            ),
+        });
+    }
+    let mod_bits = p.zero_coeff().modulus().bits();
+    if mod_bits > limits.max_bigint_bits {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_bigint_bits".to_owned(),
+            limit: limits.max_bigint_bits,
+            observed: mod_bits,
+            detail: format!(
+                "Fp modulus bit length {mod_bits} > {}",
+                limits.max_bigint_bits
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn poly_to_dense_q(p: &Poly<Rat>) -> Result<Vec<Rat>, SilenceReason> {
+    if p.is_zero() {
+        return Ok(vec![]);
+    }
+    let limits = crate::limits::active_limits();
     let deg = p.total_degree() as usize;
+    check_dense_terms(deg.saturating_add(1), limits.max_poly_terms)?;
     let mut coeffs = vec![Rat::zero(); deg + 1];
     for (m, c) in p.terms() {
+        check_rat_bits(c, limits.max_bigint_bits)?;
         coeffs[m.exps()[0] as usize] = c.clone();
     }
     while coeffs.last().is_some_and(Rat::is_zero) {
         coeffs.pop();
     }
-    coeffs
+    Ok(coeffs)
 }
 
-fn dense_deriv_q(p: &[Rat]) -> Vec<Rat> {
+fn dense_deriv_q(p: &[Rat]) -> Result<Vec<Rat>, SilenceReason> {
     if p.len() <= 1 {
-        return vec![];
+        return Ok(vec![]);
     }
-    let mut out: Vec<Rat> = p
-        .iter()
-        .enumerate()
-        .skip(1)
-        .map(|(k, c)| c * &Rat::from_int(k as i64))
-        .collect();
+    let limits = crate::limits::active_limits();
+    let mut out = Vec::with_capacity(p.len() - 1);
+    for (k, c) in p.iter().enumerate().skip(1) {
+        crate::control::check_cancelled("robustness_dense_deriv_q").map_err(map_algebra_silence)?;
+        let term = c * &Rat::from_int(k as i64);
+        check_rat_bits(&term, limits.max_bigint_bits)?;
+        out.push(term);
+    }
     while out.last().is_some_and(Rat::is_zero) {
         out.pop();
     }
-    out
+    Ok(out)
 }
 
-fn dense_rem_q(a: &[Rat], b: &[Rat]) -> Vec<Rat> {
+fn dense_rem_q(a: &[Rat], b: &[Rat]) -> Result<Vec<Rat>, SilenceReason> {
+    let limits = crate::limits::active_limits();
+    check_dense_terms(a.len(), limits.max_poly_terms)?;
+    check_dense_terms(b.len(), limits.max_poly_terms)?;
     let mut r = a.to_vec();
     while r.last().is_some_and(Rat::is_zero) {
         r.pop();
     }
     if b.is_empty() {
-        return r;
+        return Ok(r);
     }
     let b_deg = b.len() - 1;
     let b_lc_inv = b[b_deg].inv().expect("leading coeff nonzero");
     while r.len() > b_deg {
+        crate::control::check_cancelled("robustness_dense_rem_q").map_err(map_algebra_silence)?;
         let shift = (r.len() - 1) - b_deg;
         let factor = r.last().expect("nonempty") * &b_lc_inv;
+        check_rat_bits(&factor, limits.max_bigint_bits)?;
         for i in 0..=b_deg {
             let sub = &factor * &b[i];
             r[i + shift] = &r[i + shift] - &sub;
+            check_rat_bits(&r[i + shift], limits.max_bigint_bits)?;
         }
         while r.last().is_some_and(Rat::is_zero) {
             r.pop();
         }
     }
-    r
+    Ok(r)
 }
 
-fn dense_gcd_q(mut a: Vec<Rat>, mut b: Vec<Rat>) -> Vec<Rat> {
+fn dense_gcd_q(mut a: Vec<Rat>, mut b: Vec<Rat>) -> Result<Vec<Rat>, SilenceReason> {
+    let limits = crate::limits::active_limits();
+    check_dense_terms(a.len(), limits.max_poly_terms)?;
+    check_dense_terms(b.len(), limits.max_poly_terms)?;
+    for c in a.iter().chain(b.iter()) {
+        check_rat_bits(c, limits.max_bigint_bits)?;
+    }
     while !b.is_empty() {
-        let r = dense_rem_q(&a, &b);
+        crate::control::check_cancelled("robustness_dense_gcd_q").map_err(map_algebra_silence)?;
+        let r = dense_rem_q(&a, &b)?;
         a = b;
         b = r;
     }
@@ -469,17 +541,21 @@ fn dense_gcd_q(mut a: Vec<Rat>, mut b: Vec<Rat>) -> Vec<Rat> {
     {
         for c in &mut a {
             *c = &*c * &inv;
+            check_rat_bits(c, limits.max_bigint_bits)?;
         }
     }
-    a
+    Ok(a)
 }
 
-fn dense_eval_q(p: &[Rat], x: &Rat) -> Rat {
+fn dense_eval_q(p: &[Rat], x: &Rat) -> Result<Rat, SilenceReason> {
+    let limits = crate::limits::active_limits();
     let mut acc = Rat::zero();
     for c in p.iter().rev() {
+        crate::control::check_cancelled("robustness_dense_eval_q").map_err(map_algebra_silence)?;
         acc = &(&acc * x) + c;
+        check_rat_bits(&acc, limits.max_bigint_bits)?;
     }
-    acc
+    Ok(acc)
 }
 
 fn format_dual(c0: &Rat, c1: &Rat) -> String {
@@ -518,23 +594,22 @@ fn derive_univariate_dual_counterexample(
     good_eqs: &[Poly<Rat>],
     good_invs: &[Poly<Rat>],
 ) -> Result<Option<DualNumberCounterexample>, SilenceReason> {
-    let dense_gens: Vec<Vec<Rat>> = u_gens
-        .iter()
-        .filter(|g| !g.is_zero())
-        .map(poly_to_dense_q)
-        .collect();
+    let mut dense_gens: Vec<Vec<Rat>> = Vec::new();
+    for g in u_gens.iter().filter(|g| !g.is_zero()) {
+        dense_gens.push(poly_to_dense_q(g)?);
+    }
     if dense_gens.is_empty() {
         return Ok(None);
     }
     let mut g_all = dense_gens[0].clone();
     for next in &dense_gens[1..] {
-        g_all = dense_gcd_q(g_all, next.clone());
+        g_all = dense_gcd_q(g_all, next.clone())?;
     }
     if g_all.len() <= 2 {
         return Ok(None);
     }
-    let dg = dense_deriv_q(&g_all);
-    let rep = dense_gcd_q(g_all, dg);
+    let dg = dense_deriv_q(&g_all)?;
+    let rep = dense_gcd_q(g_all, dg)?;
     if rep.len() <= 1 {
         return Ok(None);
     }
@@ -549,27 +624,31 @@ fn derive_univariate_dual_counterexample(
         return Ok(None);
     };
     for a in roots {
-        if u_loc_invs
-            .iter()
-            .any(|g| dense_eval_q(&poly_to_dense_q(g), &a).is_zero())
-        {
+        let mut loc_zero = false;
+        for g in u_loc_invs {
+            if dense_eval_q(&poly_to_dense_q(g)?, &a)?.is_zero() {
+                loc_zero = true;
+                break;
+            }
+        }
+        if loc_zero {
             continue;
         }
         let mut nonzero = Vec::new();
         for f in good_eqs {
-            let df = poly_to_dense_q(f);
-            let f_deriv = dense_deriv_q(&df);
-            let c0 = dense_eval_q(&df, &a);
-            let c1 = dense_eval_q(&f_deriv, &a);
+            let df = poly_to_dense_q(f)?;
+            let f_deriv = dense_deriv_q(&df)?;
+            let c0 = dense_eval_q(&df, &a)?;
+            let c1 = dense_eval_q(&f_deriv, &a)?;
             if !c0.is_zero() || !c1.is_zero() {
                 nonzero.push(format_dual(&c0, &c1));
             }
         }
         for h in good_invs {
-            let dh = poly_to_dense_q(h);
-            let c0 = dense_eval_q(&dh, &a);
+            let dh = poly_to_dense_q(h)?;
+            let c0 = dense_eval_q(&dh, &a)?;
             if c0.is_zero() {
-                let c1 = dense_eval_q(&dense_deriv_q(&dh), &a);
+                let c1 = dense_eval_q(&dense_deriv_q(&dh)?, &a)?;
                 nonzero.push(format!("non_unit({})", format_dual(&c0, &c1)));
             }
         }
@@ -701,9 +780,11 @@ fn fp_reduce(
     basis: &[Poly<FpElem>],
     order: MonomialOrder,
 ) -> Result<Poly<FpElem>, SilenceReason> {
+    check_fp_poly_limits(target)?;
     let mut cur = target.clone();
     let mut rem = Poly::zero(target.num_vars(), target.zero_coeff().clone());
     while let Some((lm_cur, lc_cur)) = cur.leading_term(order) {
+        crate::control::check_cancelled("robustness_fp_reduce").map_err(map_algebra_silence)?;
         let lm_cur = lm_cur.clone();
         let lc_cur = lc_cur.clone();
         let mut divided = false;
@@ -715,6 +796,7 @@ fn fp_reduce(
                 let factor = lc_cur.mul_ref(&inv_g);
                 cur.checked_sub_mul_term_assign(g, &shift, &factor)
                     .map_err(map_algebra_silence)?;
+                check_fp_poly_limits(&cur)?;
                 divided = true;
                 break;
             }
@@ -722,6 +804,7 @@ fn fp_reduce(
         if !divided {
             cur.remove_term(&lm_cur);
             rem.add_term(lm_cur, lc_cur);
+            check_fp_poly_limits(&rem)?;
         }
     }
     Ok(rem)
@@ -734,9 +817,11 @@ fn fp_groebner(
     let mut basis: Vec<Poly<FpElem>> = Vec::new();
     let mut lms: Vec<Monomial> = Vec::new();
     for g in generators {
+        crate::control::check_cancelled("robustness_fp_groebner").map_err(map_algebra_silence)?;
         if g.is_zero() {
             continue;
         }
+        check_fp_poly_limits(g)?;
         let m = fp_make_monic(g, order);
         let Some((lm, _)) = m.leading_term(order) else {
             continue;
@@ -757,6 +842,7 @@ fn fp_groebner(
     let mut processed = 0usize;
     let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
     while let Some((i, j)) = pairs.pop() {
+        crate::control::check_cancelled("robustness_fp_groebner").map_err(map_algebra_silence)?;
         let key = if i < j { (i, j) } else { (j, i) };
         if !seen.insert(key) {
             continue;
@@ -785,8 +871,10 @@ fn fp_groebner(
             .map_err(map_algebra_silence)?;
         s.checked_sub_mul_term_assign(&basis[j], &shift_j, &one)
             .map_err(map_algebra_silence)?;
+        check_fp_poly_limits(&s)?;
         let red = fp_reduce(&s, &basis, order)?;
         if !red.is_zero() {
+            check_fp_poly_limits(&red)?;
             let monic = fp_make_monic(&red, order);
             let Some((new_lm, _)) = monic.leading_term(order) else {
                 continue;
@@ -805,4 +893,74 @@ fn fp_groebner(
         }
     }
     Ok(basis)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::control::{with_active_control, with_active_limits};
+    use crate::limits::ShigureLimits;
+    use archsig_common::control::Control;
+    use std::sync::{Arc, atomic::AtomicI32};
+
+    #[test]
+    fn p7_dense_gcd_q_and_fp_groebner_enforce_cancellation_and_limits() {
+        let ctl = Control::from_signal_flag(Arc::new(AtomicI32::new(1)), 1, 2);
+
+        // 1. Q GCD cancellation
+        let a = vec![Rat::from_int(1), Rat::from_int(1), Rat::from_int(1)];
+        let b = vec![Rat::from_int(1), Rat::from_int(2)];
+        let gcd_cancel = with_active_control(&ctl, || dense_gcd_q(a.clone(), b.clone()));
+        assert!(matches!(
+            gcd_cancel,
+            Err(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+                if condition.starts_with("cancelled:")
+        ));
+
+        // 2. Q GCD bit-length limit
+        let tight_bits = ShigureLimits {
+            max_bigint_bits: 4,
+            ..ShigureLimits::default()
+        };
+        let big_a = vec![Rat::from_int(1), Rat::from_int(1000)];
+        let gcd_bits = with_active_limits(&tight_bits, || dense_gcd_q(big_a, b.clone()));
+        assert!(matches!(
+            gcd_bits,
+            Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+                if limit_name == "max_bigint_bits"
+        ));
+
+        // 3. Fp Groebner cancellation & term limit
+        let p = BigUint::from(7u32);
+        let z = FpElem::zero(p.clone()).expect("prime 7");
+        let one = FpElem::one(p).expect("prime 7");
+        let mut g1 = Poly::zero(2, z.clone());
+        g1.add_term(Monomial::from_exps(vec![2, 0]), one.clone());
+        g1.add_term(Monomial::from_exps(vec![0, 1]), one.clone());
+        let mut g2 = Poly::zero(2, z);
+        g2.add_term(Monomial::from_exps(vec![1, 1]), one.clone());
+        g2.add_term(Monomial::from_exps(vec![0, 0]), one);
+
+        let fp_cancel = with_active_control(&ctl, || {
+            fp_groebner(&[g1.clone(), g2.clone()], MonomialOrder::Grevlex)
+        });
+        assert!(matches!(
+            fp_cancel,
+            Err(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+                if condition.starts_with("cancelled:")
+        ));
+
+        let tight_terms = ShigureLimits {
+            max_poly_terms: 1,
+            ..ShigureLimits::default()
+        };
+        let fp_terms = with_active_limits(&tight_terms, || {
+            fp_groebner(&[g1, g2], MonomialOrder::Grevlex)
+        });
+        assert!(matches!(
+            fp_terms,
+            Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+                if limit_name == "max_poly_terms"
+        ));
+    }
 }

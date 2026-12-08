@@ -560,10 +560,7 @@ fn enumerate_repairs(
             });
         }
 
-        let mut overlay = SnapshotOverlay {
-            snapshot_id: Some(rctx.snap_id.to_owned()),
-            ..Default::default()
-        };
+        let mut overlay = SnapshotOverlay::for_snapshot(rctx.snap_id);
         let mut assignments = BTreeMap::new();
         let mut changed_scope = BTreeSet::new();
         let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));

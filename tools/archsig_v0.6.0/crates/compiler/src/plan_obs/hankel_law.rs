@@ -1,10 +1,11 @@
 //! Stage B-4 `plan-obs --from-trace` 補助：行列演算・Law モジュール最小実現構築・Span 非依存引数キー。
 
 use crate::plan_obs::PlanObsRequest;
-use crate::plan_obs::hankel::{build_hankel_from_trace, synthesis_to_body_spec};
+use crate::plan_obs::hankel::build_hankel_from_trace;
 use crate::poly_lower::{PolyLowerEnv, expr_to_poly, int_to_scalar, poly_to_affine_row};
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, map_silence_reason, run_shigure_guarded, slot_keys_to_missing_slots,
+    CompileCtx, eval_err_to_ir, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
+    slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_common::control::Signal;
@@ -12,6 +13,7 @@ use archsig_ir::model::{FieldState, IrTrace};
 use archsig_ir::{IrError, IrExposeClause, MissingSlot, NextAction, UndeterminedCode};
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::HankelSynthesisDetail;
 use archsig_shigure::ir::hankel::{
     HankelRealizationBodySpec, HankelSortSpec, validate_hankel_task,
 };
@@ -145,6 +147,11 @@ fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Option<Scal
 pub(crate) enum CompareTargetErr {
     Interrupted {
         signal: Signal,
+        detail: String,
+    },
+    Guarded {
+        guarded_operations: Vec<String>,
+        law_module: String,
         detail: String,
     },
     Undetermined {
@@ -300,16 +307,27 @@ pub(crate) fn build_law_module_realization(
     req: &PlanObsRequest,
     domain: &CoeffDomain,
 ) -> Result<HankelRealizationBodySpec, CompareTargetErr> {
-    for op in mod_ops {
-        if op.is_guarded {
-            return Err(CompareTargetErr::undetermined(
-                UndeterminedCode::GuardedOperationRequiresModelCheck,
-                format!(
-                    "operation `{}` in Law module is guarded and requires bounded model checking",
-                    op.qname
-                ),
-            ));
-        }
+    let mut guarded_operations: Vec<String> = mod_ops
+        .iter()
+        .filter(|op| op.is_guarded)
+        .map(|op| op.qname.clone())
+        .collect();
+    guarded_operations.sort();
+    guarded_operations.dedup();
+    if !guarded_operations.is_empty() {
+        let law_module = mod_ops
+            .iter()
+            .find(|op| op.is_guarded)
+            .map(|op| op.module.clone())
+            .unwrap_or_else(|| "<MOD>".to_owned());
+        return Err(CompareTargetErr::Guarded {
+            detail: format!(
+                "operation(s) `{}` in Law module `{law_module}` are guarded and require bounded model checking",
+                guarded_operations.join(", ")
+            ),
+            guarded_operations,
+            law_module,
+        });
     }
 
     let snap = resolve_law_compare_snapshot(ctx, req)?;
@@ -756,4 +774,68 @@ fn param_matches_sort(ty: &ResolvedType, sort: &str) -> bool {
 
 fn sort_matches_type(a: &str, b: &str) -> bool {
     a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
+}
+
+pub(crate) fn value_expr_to_scalar_vec(
+    ve: &ValueExpr,
+    domain: &CoeffDomain,
+) -> Option<Vec<ScalarLit>> {
+    match &ve.kind {
+        ValueExprKind::Int(n) => int_to_scalar(n, domain).ok().map(|s| vec![s]),
+        ValueExprKind::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain)
+            .ok()
+            .map(|s| vec![s]),
+        ValueExprKind::Rat { num, den } => match domain {
+            CoeffDomain::Q => ScalarLit::rat(num.clone(), den.clone()).map(|s| vec![s]),
+            CoeffDomain::Z if *den == BigInt::from(1) => Some(vec![ScalarLit::int(num.clone())]),
+            _ => None,
+        },
+        ValueExprKind::Fp(fp) => match domain {
+            CoeffDomain::Fp(m) if *m == fp.modulus => {
+                ScalarLit::fp(fp.value.clone(), m.clone()).map(|s| vec![s])
+            }
+            _ => None,
+        },
+        ValueExprKind::Tuple(items) | ValueExprKind::List(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for it in items {
+                out.extend(value_expr_to_scalar_vec(it, domain)?);
+            }
+            Some(out)
+        }
+        ValueExprKind::Annotated { expr, .. } => value_expr_to_scalar_vec(expr, domain),
+        _ => None,
+    }
+}
+
+pub(crate) fn synthesis_to_body_spec(
+    synth: &HankelSynthesisDetail,
+    domain: &CoeffDomain,
+) -> Option<HankelRealizationBodySpec> {
+    let mut inputs = BTreeMap::new();
+    let mut outputs = BTreeMap::new();
+    let mut op_matrices = BTreeMap::new();
+
+    for sr in &synth.reconstructed_sorts {
+        inputs.insert(sr.sort.clone(), parse_matrix(&sr.input_matrix, domain)?);
+        outputs.insert(sr.sort.clone(), parse_matrix(&sr.output_matrix, domain)?);
+    }
+    for op in &synth.reconstructed_ops {
+        op_matrices.insert(op.op.clone(), parse_matrix(&op.matrix, domain)?);
+    }
+    Some(HankelRealizationBodySpec {
+        inputs,
+        outputs,
+        op_matrices,
+    })
+}
+
+fn parse_matrix(raw: &[Vec<String>], domain: &CoeffDomain) -> Option<Vec<Vec<ScalarLit>>> {
+    raw.iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| parse_scalar_lit_str(cell, domain))
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect()
 }

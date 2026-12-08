@@ -271,6 +271,10 @@ pub fn parse_fp_lit_after_signed_int(
 }
 
 pub fn parse_type_expr(p: &mut Parser<'_>) -> LangResult<TypeExpr> {
+    p.with_depth(parse_type_expr_inner)
+}
+
+fn parse_type_expr_inner(p: &mut Parser<'_>) -> LangResult<TypeExpr> {
     let start = p.peek().span.start;
     match p.peek_kind().clone() {
         TokenKind::BuiltinType(name) => {

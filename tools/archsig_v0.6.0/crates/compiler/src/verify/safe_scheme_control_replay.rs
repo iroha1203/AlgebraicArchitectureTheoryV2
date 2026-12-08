@@ -329,10 +329,7 @@ fn verify_counterexample_with_eval(
         return Ok(true);
     };
     let snap = &ctx.ir.object_model.snapshots[snap_id];
-    let mut working_overlay = SnapshotOverlay {
-        snapshot_id: Some(snap_id.to_owned()),
-        ..SnapshotOverlay::default()
-    };
+    let mut working_overlay = SnapshotOverlay::for_snapshot(snap_id);
     let subj_ref = EvalVal::Known(IrValue::SubjectRef {
         snapshot: snap_id.to_owned(),
         subject: st.id.clone(),
