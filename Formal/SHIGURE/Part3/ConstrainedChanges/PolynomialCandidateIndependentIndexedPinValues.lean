@@ -61,16 +61,19 @@ private abbrev pinPosition (v : S.Vertex) {n : ℕ} (p : originalPin same A law 
   cast (congrArg (fun U : PolynomialTheory => U.obj.signature.SortType)
     (independentDiagramAtShape_vertexTheory same A law v)) p.1
 
+/-- The given shared-source pin has its incidence sort at the indexed vertex. -/
 theorem independentSharedSourcePin_position (v : S.Vertex) (p : SharedSourceNames P S same v) :
     pinPosition same A law v (independentSharedSourcePin same A law v p) = sharedSourceSort P S same v p := by
   cases same
   rfl
 
+/-- The given shared-target pin has its interpreted incidence sort at the indexed vertex. -/
 theorem independentSharedTargetPin_position (v : S.Vertex) (p : SharedTargetNames P S same v) :
     pinPosition same A law v (independentSharedTargetPin same A law v p) = sharedTargetSort P S same v p := by
   cases same
   rfl
 
+/-- The given fixed pin occupies the original included sort of that fixed name. -/
 theorem independentFixedPin_position (v : S.Vertex) (p : FixedNames P S same v) :
     pinPosition same A law v (independentFixedPin same A law v p) = fixedSort P S same v p := by
   cases same
@@ -78,6 +81,7 @@ theorem independentFixedPin_position (v : S.Vertex) (p : FixedNames P S same v) 
   subst v
   rfl
 
+/-- The given parameter pin occupies the declared retained sort. -/
 theorem independentParameterPin_position (v : S.Vertex) (p : ParameterNames P S same v) :
     pinPosition same A law v (independentParameterPin same A law v p) = parameterSort P S same v p := by
   cases same

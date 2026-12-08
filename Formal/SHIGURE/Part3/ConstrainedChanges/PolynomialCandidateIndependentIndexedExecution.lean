@@ -23,6 +23,7 @@ def independentDiagramAtShape :
     S.Execution ⥤ TotalCategory (sheafPolynomialDiagramSemantics T.left) :=
   (PolynomialCandidateCommonShape.executionOfEq same.symm).functor ⋙ A.originalExecution law
 
+/-- The given independent diagram retains the original vertex theory on the common shape. -/
 theorem independentDiagramAtShape_vertexTheory (v : S.Vertex) :
     ((independentDiagramAtShape same A law).obj ((Quotient.functor S.NamedRelation).obj v)).base =
       theoryAtShape P S same v := by

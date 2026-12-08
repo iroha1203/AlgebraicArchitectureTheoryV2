@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalIndexedTheory
 
-/-! # Original whole-comparison fibers at the actual index arrows -/
+/-! # Original whole-comparison fibers at the actual index arrows
+
+## Implementation notes
+
+The index arrow prescribes the theory action at each vertex. The original
+comparison and the common-shape comparison have the same native vertex
+components and hence the same action on the quotient Execution diagram.
+-/
 
 universe u
 
@@ -39,6 +46,7 @@ theorem vertexBase_label_iff {C : Type*} [Category* C]
   simp only [eqToHom_refl, Category.id_comp, Category.comp_id] at h ⊢
   rw [h]
 
+/-- Every common-shape vertex comes from an original vertex. -/
 theorem vertexOfEq_surjective {A B : FiniteDiagramPresentation.{u}} (h : A = B) :
     Function.Surjective (vertexOfEq h) := by
   cases h
@@ -46,6 +54,7 @@ theorem vertexOfEq_surjective {A B : FiniteDiagramPresentation.{u}} (h : A = B) 
 
 variable {k : Type u} [CommRing k]
 
+/-- The common-shape action has the same descended model at the corresponding original vertex. -/
 theorem diagramAtShape_vertex {B : PolynomialDiagramSpec k} {S : FiniteDiagramPresentation.{u}}
     (h : B.shape = S) {T : Over (Spec (.of k))} {C : FppfCover.{u,u} T.left}
     (D : RawPairwiseGL B T C) (v : B.shape.Vertex) :
@@ -83,6 +92,7 @@ private def commonIsoEquiv :
     (F.localDiagram.descendedPaths_respectsRelations lawF) hTarget
 
 omit [Groupoid I] in
+/-- The common-shape target action has the same model as the restricted target at the matched vertex. -/
 theorem targetVertex_original (z : (P i).shape.Vertex) :
     (diagramAtShape (same j) F).obj ((Quotient.functor S.NamedRelation).obj (vertexOfEq (same i) z)) =
       (targetDiagram (same := same) (i := i) F).obj

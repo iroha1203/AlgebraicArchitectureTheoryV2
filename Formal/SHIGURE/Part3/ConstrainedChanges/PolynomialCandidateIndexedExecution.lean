@@ -123,7 +123,7 @@ theorem diagramAtShape_vertexTheory {B : PolynomialDiagramSpec k} {S : FiniteDia
   cases h
   rfl
 
-/-- Descent objects may come from different original fppf covers. Evaluation
+/-- Descent objects may use different original fppf covers in `FppfCover.{u,u}`. Evaluation
 uses each object's own chart data and its original quotient of paths. -/
 def ofPairedCharts (Y : Over (Spec (.of k))) :
     Diagrams (X := Y.left) (P := P) (same := same)

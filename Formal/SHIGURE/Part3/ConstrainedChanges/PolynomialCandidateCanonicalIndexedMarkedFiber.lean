@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndexedPins
 
-/-! # Fixed-index original marked Hom on its actual common shape -/
+/-! # Fixed-index original marked Hom on its actual common shape
+
+## Implementation notes
+
+Each chart object carries its own cover in `FppfCover.{u,u}` over the same base.
+The shape identification aligns their original Execution actions. The two sides
+of the equivalence impose the same named module-map equations, expressed in the
+original descended diagrams and in the common indexed diagram, respectively.
+-/
 
 universe u
 
@@ -17,8 +25,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = S} (J : OriginalDiagramIndex P S same)
     (T : Over (Spec (.of k)))
 
-/-- An original chart object retains its original translation index and
-its own fppf cover and matrix descent record. -/
+/-- An original chart object retains its original translation index and its
+own `FppfCover.{u,u}` with its matrix descent record over the common base. -/
 abbrev IndexedChartObject :=
   Σ i, Σ C : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T C
 
@@ -34,10 +42,12 @@ local notation "α" => originalIndexVertexTheoryIso J.theory φ
 local notation "a" => originalIndexVertexInterpretation J.theory φ
 local notation "ha" => originalIndexVertexInterpretation_arrow J.theory φ
 
+/-- Index each source mark by its original vertex, its arity, and its declared name. -/
 abbrev canonicalMarkedNames :=
   Σ z : (P D.1).shape.Vertex, Σ n : ℕ,
     (((originalNamedPins J T).names n (vertexOfEq (same D.1) z)).obj D.1)
 
+/-- Read the source mark and its translated target mark as a matched pair of native module maps. -/
 def canonicalPins (name : canonicalMarkedNames J T D) :
     RefinedPinPair D.2.2 E.2.2 shape a :=
   canonicalIndexedPinPair J φ D.2.2 E.2.2 name.1 name.2.1 name.2.2
@@ -67,6 +77,7 @@ private theorem originalPins_iff_native (W) :
     exact (canonicalIndexedPinPair_iff J φ D.2.2 E.2.2 p.1 p.2.1 p.2.2 W).1
       (h p.2.1 (vertexOfEq (same D.1) p.1) p.2.2)
 
+/-- The original whole comparison equipped with preservation of every named native pin. -/
 abbrev NativeMarkedHom :=
   {W : Comparison (actualDiagrams (same := same) T) J.theory D E //
     PreservesNamedPins (actualDiagrams (same := same) T) J.theory (originalNamedPins J T) W}

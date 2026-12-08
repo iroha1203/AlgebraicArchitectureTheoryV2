@@ -2,7 +2,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalIndexe
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalWholePinAction
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalMatchedPins
 
-/-! # The same indexed nominal marks supply the common-refinement matrix pins -/
+/-! # Original named module maps on the compared descended diagrams
+
+## Implementation notes
+
+Transport each prescribed marked module map along the actual vertex
+identifications. The sort transports follow the original index action,
+so the matched module equation is equivalent to the common-shape pin equation.
+-/
 
 universe u
 
@@ -98,8 +105,8 @@ private theorem targetPinSort :
     normalizedPinPosition (targetObject F) (v (same := same) z) (targetPin J φ F z n p) at sorted
   rw [originalIndexVertexInterpretation_onSort, ← source, sorted, target, cast_cast, cast_eq]
 
-/-- The matrix comparison at an index arrow uses the very same original
-native mark names and pin values as its indexed native comparison. -/
+/-- The matched module maps use the original indexed name and both of its
+actual pin values at the compared vertices. -/
 def canonicalIndexedPinPair : RefinedPinPair D F shape a where
   vertex := z
   sort := (sourceOriginal J D z n p).1
@@ -112,8 +119,8 @@ def canonicalIndexedPinPair : RefinedPinPair D F shape a where
 local notation "α" => originalIndexVertexTheoryIso J.theory φ
 local notation "ha" => originalIndexVertexInterpretation_arrow J.theory φ
 
-/-- The matrix pin selected from an indexed mark is preserved exactly when
-the same native indexed comparison preserves that original named mark. -/
+/-- The original matched module-map equation holds exactly when the
+common-shape native comparison preserves that same indexed mark. -/
 theorem canonicalIndexedPinPair_iff
     (W : OriginalWholeAtIndex J.theory φ D F) :
     map (K (T := T) n)

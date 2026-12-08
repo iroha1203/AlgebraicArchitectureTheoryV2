@@ -15,7 +15,8 @@ squares. Whole comparisons form the fiber of Execution natural
 isomorphisms with the prescribed theory component. Extending along Paths
 and then taking the relation quotient gives one direction. The inverse
 uses the existing endpoint classification on each vertex. Its uniqueness
-identifies the selected raw data and gives the inverse laws.
+identifies the selected raw data and gives the inverse laws. The two input
+fppf covers may have independent cover-index universes.
 -/
 
 universe u v w

@@ -619,5 +619,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndex
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedPinValues
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedFixedPinNegative
 
 /-! # Admissible rules and conditional changes with fixed identification -/

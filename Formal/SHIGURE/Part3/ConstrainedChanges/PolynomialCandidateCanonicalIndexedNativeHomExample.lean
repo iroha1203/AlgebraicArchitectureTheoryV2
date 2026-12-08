@@ -38,7 +38,7 @@ private def relabelled : Comparison charts index.theory chart chart where
   whole := identity.whole
   vertex_base := identity.vertex_base
 
-/-- The original nonlinear diagram and all its marked columns over the
+/-- The original nonlinear diagram and all its named module-map marks over the
 actual D(2), D(3) cover retain the nonidentity permutation of the index. -/
 def originalQuadraticIndexedSwap : NativeMarkedHom index integralTest chart chart :=
   ⟨relabelled, PreservesNamedPins.refl (N := charts) (T := index.theory)

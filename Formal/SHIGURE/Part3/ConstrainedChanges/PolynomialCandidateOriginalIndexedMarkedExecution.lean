@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalIndexedPinValues
 
-/-! # The original index acts on every original named pin of the descended object -/
+/-! # The original index acts on every original named pin of the descended object
+
+## Implementation notes
+
+Each mark is read as a full module map from the free module of its prescribed
+rank. The disjoint sum preserves the distinction among shared-source,
+shared-target, fixed-reduct, and retained-parameter names.
+-/
 
 universe u w
 
@@ -44,10 +51,12 @@ variable {k : Type u} [CommRing k]
   {same : ∀ i, (P i).shape = Q} {X : Scheme.{u}} {O : I → Type w}
   {N : Diagrams (X := X) (same := same) O}
 
+/-- Combine two families of native marks with a disjoint sum of their names. -/
 def combinePins (A B : NamedPins N) : NamedPins N where
   names n v := sumNames (A.names n v) (B.names n v)
   pin D n v := Sum.elim (A.pin D n v) (B.pin D n v)
 
+/-- Read ranked original marks at their prescribed arity. -/
 def fromRankedPins (names : Q.Vertex → RankedLabels (I := I))
     (pin : ∀ (D : Σ i, O i) (v : Q.Vertex) (p : (names v).labels.obj D.1),
       PolynomialCandidateNativePins.Points (Marked.freeModuleSheaf X ((names v).rank D.1 p))
@@ -59,6 +68,7 @@ def fromRankedPins (names : Q.Vertex → RankedLabels (I := I))
     subst n
     exact pin D v p
 
+/-- Read a native pin's sort in the corresponding indexed vertex theory. -/
 abbrev normalizedPinPosition (D : Σ i, O i) (v : Q.Vertex) {n : ℕ}
     (p : PolynomialCandidateNativePins.Points (Marked.freeModuleSheaf X n)
       ((N.diagram D.1 D.2).obj ((Quotient.functor Q.NamedRelation).obj v))) :=
@@ -71,6 +81,7 @@ def PinsRespectIndex (J : OriginalTheoryIndex P Q same) (pins : NamedPins N) : P
     Theory.sortMap (J.map φ v).hom (normalizedPinPosition D v (pins.pin D n v p)) =
       normalizedPinPosition E v (pins.pin E n v ((pins.names n v).map φ p))
 
+/-- The disjoint sum preserves indexed sort positions when both families do. -/
 theorem combinePins_respectsIndex (J : OriginalTheoryIndex P Q same)
     {A B : NamedPins N} (ha : PinsRespectIndex J A) (hb : PinsRespectIndex J B) :
     PinsRespectIndex J (combinePins A B) := by
@@ -90,6 +101,7 @@ private theorem fromRankedPins_position (names : Q.Vertex → RankedLabels (I :=
   subst n
   rfl
 
+/-- The ranked pins respect the index when their given sort positions follow its sort action. -/
 theorem fromRankedPins_respectsIndex (J : OriginalTheoryIndex P Q same)
     (names : Q.Vertex → RankedLabels (I := I))
     (pin : ∀ (D : Σ i, O i) (v : Q.Vertex) (p : (names v).labels.obj D.1),
@@ -137,6 +149,7 @@ def originalNamedPins : NamedPins (charts (P := P) (same := same) T) :=
   combinePins (sharedSourcePins J T)
     (combinePins (sharedTargetPins J T) (combinePins (fixedPins J T) (parameterPins J T)))
 
+/-- All actual original chart pins follow the declared indexed sort action. -/
 theorem originalNamedPins_respectsIndex :
     PinsRespectIndex J.theory (originalNamedPins J T) := by
   apply combinePins_respectsIndex

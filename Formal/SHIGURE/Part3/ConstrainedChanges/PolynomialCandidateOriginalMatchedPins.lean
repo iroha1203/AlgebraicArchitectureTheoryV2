@@ -49,12 +49,14 @@ abbrev NativeWhole :=
     ∀ z : P.shape.Vertex, (TotalEndpointIso.ofIso
       (W.app ((Quotient.functor P.shape.NamedRelation).obj z))).theoryIso = ObjectProperty.isoMk _ (α z)}
 
+/-- Read the bounded native endpoint of the whole comparison at the original vertex. -/
 abbrev nativeEndpoint (W : NativeWhole D F shape α) (z : P.shape.Vertex) :=
   PolynomialCandidateGlobalHom.readEndpoint D.localDiagram F.localDiagram (comparisonQuiver shape)
     lawD lawF targetRelations a α ha W z
 
 variable (pin : RefinedPinPair D F shape a)
 
+/-- The native endpoint maps the given source module map to the matched target module map. -/
 abbrev originalPinEquation (W : NativeWhole D F shape α) : Prop :=
   pin.source ≫ ((nativeEndpoint D F shape a α ha W pin.vertex).onSort pin.sort).hom = pin.target
 

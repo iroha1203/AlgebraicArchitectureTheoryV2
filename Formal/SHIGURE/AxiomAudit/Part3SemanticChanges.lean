@@ -276,6 +276,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSuppo
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeTower
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveStrictStageComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveTowerPasting
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientUnit
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientTower
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveComparisonLaws
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveComparisonLawsOfTargetEq
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportCoherenceOfTargetEq
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedTransportNerveCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientLaws
+import Formal.SHIGURE.Part3.SemanticChanges.CatPseudofunctorOfIsomorphismComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientPseudofunctor
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawCoefficientComparisons
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2121,7 +2131,32 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.strictSupportedNerveStageComposition,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageLeft,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageRight,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStage_relativeAssociativity
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStage_relativeAssociativity,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientNerveUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientUnit_paste,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientNerveTower,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_paste,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_assoc,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_left_unit,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_right_unit,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_assoc_of_target_eq,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_left_unit_of_target_eq,
+  SHIGURE.SemanticChanges.changeNerveMap_comparison_right_unit_of_target_eq,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_composition_coherence_of_target_eq,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_left_unit_coherence_of_target_eq,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_right_unit_coherence_of_target_eq,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_nerve_composition_coherence,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_nerve_left_unit_coherence,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_nerve_right_unit_coherence,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_assoc,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_left_unit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_right_unit,
+  SHIGURE.SemanticChanges.catPseudofunctorOfIsomorphismComparisons,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientPseudofunctor,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_unit_readout,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_readout
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

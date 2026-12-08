@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndexedMarkedFiber
 
-/-! # All original whole marked comparisons at every original index arrow -/
+/-! # All original whole marked comparisons at every original index arrow
+
+## Implementation notes
+
+Take the dependent sum of the fixed-index equivalences over the original
+index Hom type. The result is a native marked Hom equivalence for the
+independently chosen covers of the two chart objects.
+-/
 
 universe u
 

@@ -11,9 +11,11 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution
 open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.CompletionCandidates
 open PolynomialIndexedOriginalDiagrams
 
+/-- Transport an original vertex along an equality of presentations. -/
 abbrev vertexOfEq {A B : FiniteDiagramPresentation.{u}} (h : A = B) :=
   (PolynomialCandidateCommonShape.quiverOfEq h).obj
 
+/-- Matched source and target vertices give the same vertex of the common shape. -/
 theorem targetVertexAtCommon {A B S : FiniteDiagramPresentation.{u}}
     (a : A = S) (b : B = S) (z : A.Vertex) :
     vertexOfEq b (vertexOfEq (a.trans b.symm) z) = vertexOfEq a z := by
@@ -23,6 +25,7 @@ theorem targetVertexAtCommon {A B S : FiniteDiagramPresentation.{u}}
 
 variable {k : Type u} [CommRing k]
 
+/-- Reading the theory at the transported vertex returns the original vertex theory. -/
 theorem originalTheory_atShape (P : PolynomialDiagramSpec k) {S : FiniteDiagramPresentation.{u}}
     (h : P.shape = S) (z : P.shape.Vertex) :
     theoryAtShape P S h (vertexOfEq h z) = polynomialCandidateVertexTheory P z := by
@@ -34,8 +37,10 @@ variable {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = S} (J : OriginalTheoryIndex P S same)
     {i j : I} (φ : i ⟶ j) (z : (P i).shape.Vertex)
 
+/-- Read the matched target vertex through the two given common-shape identifications. -/
 abbrev comparedVertex := vertexOfEq ((same i).trans (same j).symm) z
 
+/-- The target theory at the common vertex equals the theory at its matched original vertex. -/
 theorem targetTheory_atShape :
     theoryAtShape (P j) S (same j) (vertexOfEq (same i) z) =
       polynomialCandidateVertexTheory (P j) (comparedVertex (same := same) (j := j) z) :=
@@ -59,11 +64,13 @@ def originalIndexVertexInterpretation :
     Interpretation ((P i).theory z) ((P j).theory (comparedVertex (same := same) (j := j) z)) :=
   polynomialTheoryRepresentative (originalIndexVertexTheoryIso J φ z).hom
 
+/-- The chosen interpretation represents the actual original index theory arrow. -/
 theorem originalIndexVertexInterpretation_arrow :
     Theory.ofInterpretation (originalIndexVertexInterpretation J φ z) =
       (originalIndexVertexTheoryIso J φ z).hom :=
   polynomialTheoryRepresentative_arrow _
 
+/-- The type of declared sorts of a polynomial theory. -/
 abbrev SortType (A : PolynomialTheory.{u}) := A.obj.signature.SortType
 
 private theorem transported_sort {A B U V : PolynomialTheory.{u}}

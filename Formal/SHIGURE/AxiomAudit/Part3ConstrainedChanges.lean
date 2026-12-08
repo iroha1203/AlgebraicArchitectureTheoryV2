@@ -411,6 +411,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndex
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedPinValues
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedFixedPinNegative
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3080,7 +3081,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentParameterPin_position,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentNamedPins,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentNamedPins_respectsIndex,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedGroupoid
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedGroupoid,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameWhole_rejects_changed_namedFixedPin
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
