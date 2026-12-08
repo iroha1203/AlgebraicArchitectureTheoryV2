@@ -75,11 +75,11 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         },
         CmdHelp {
             name: "verify",
-            usage: "archsig verify [--snapshot ID] [--target DECL]... [--eval VIEW | --on H | --all-words | --closed-scope]",
+            usage: "archsig verify [--snapshot ID] [--target DECL]... [--max-violations N | --all-violations] [--eval VIEW | --on H | --all-words | --closed-scope]",
             modes: &[
                 (
                     "default",
-                    "[--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H]",
+                    "[--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H] [--max-violations N | --all-violations]",
                 ),
                 (
                     "eval",

@@ -15,6 +15,29 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// `archsig verify` の既定 1 `invariant` あたり違反列挙上限（P-14）。
+pub const DEFAULT_MAX_VIOLATIONS: usize = 50;
+
+/// 違反タプル収集ポリシー（P-14）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ViolationLimit {
+    /// 最初の 1 件で即打ち切り（内部探索・修復候補検算向け）。
+    #[default]
+    FirstOnly,
+    /// `max_enum_points` 内の全タプルを走査し、最大 `n` 件（`n >= 1`）を収集しつつ違反総数・打ち切りを記録する。
+    UpTo(usize),
+    /// `max_enum_points` 内の全違反タプルを無制限に収集する（`--all-violations`）。
+    All,
+}
+
+/// 1 違反タプルの反証詳細。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViolationRecord {
+    pub bindings: BTreeMap<String, IrValue>,
+    pub detail: String,
+    pub locations: Vec<SourceLocation>,
+}
+
 /// 基本評価の入力オプション。
 #[derive(Clone, Debug, Default)]
 pub struct VerifyEvalOptions {
@@ -45,6 +68,9 @@ pub enum InvariantStatus {
         bindings: BTreeMap<String, IrValue>,
         detail: String,
         locations: Vec<SourceLocation>,
+        violations: Vec<ViolationRecord>,
+        total_violations: usize,
+        truncated: bool,
     },
     Undetermined {
         code: UndeterminedCode,
@@ -195,6 +221,17 @@ pub fn evaluate_invariants_with_jobs(
     control: Option<&Control>,
     jobs: usize,
 ) -> EvalResult<Vec<InvariantEvalOutcome>> {
+    evaluate_invariants_with_limit(ir, opts, control, jobs, ViolationLimit::FirstOnly)
+}
+
+/// ワーカー数 `--jobs` と違反列挙上限 `limit` を指定して全不変条件を評価する（P-14）。
+pub fn evaluate_invariants_with_limit(
+    ir: &UnifiedIr,
+    opts: &VerifyEvalOptions,
+    control: Option<&Control>,
+    jobs: usize,
+    limit: ViolationLimit,
+) -> EvalResult<Vec<InvariantEvalOutcome>> {
     let snap_id = resolve_target_snapshot(ir, opts.snapshot.as_deref())?;
     let snap = &ir.object_model.snapshots[&snap_id];
     let selected: Vec<&IrInvariant> = if opts.targets.is_empty() {
@@ -205,8 +242,12 @@ pub fn evaluate_invariants_with_jobs(
             .collect()
     } else {
         let mut out = Vec::with_capacity(opts.targets.len());
+        let mut seen = BTreeSet::new();
         for t in &opts.targets {
-            out.push(resolve_invariant(ir, t)?);
+            let inv = resolve_invariant(ir, t)?;
+            if seen.insert(inv.qname.as_str()) {
+                out.push(inv);
+            }
         }
         out
     };
@@ -221,6 +262,7 @@ pub fn evaluate_invariants_with_jobs(
             opts,
             control,
             jobs.max(1),
+            limit,
         )?;
         results.push(InvariantEvalOutcome {
             qname: inv.qname.clone(),
@@ -231,6 +273,7 @@ pub fn evaluate_invariants_with_jobs(
     Ok(results)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_single_invariant(
     ir: &UnifiedIr,
     snap_id: &str,
@@ -239,6 +282,7 @@ fn evaluate_single_invariant(
     opts: &VerifyEvalOptions,
     control: Option<&Control>,
     jobs: usize,
+    limit: ViolationLimit,
 ) -> EvalResult<InvariantStatus> {
     if !inv.scalar_params.is_empty() {
         return Ok(InvariantStatus::Undetermined {
@@ -318,6 +362,7 @@ fn evaluate_single_invariant(
             &param_domains,
             total_tuples,
             jobs,
+            limit,
         );
     }
 
@@ -338,20 +383,26 @@ fn evaluate_single_invariant(
         inv,
         domains: &param_domains,
         control,
+        limit,
         checked: 0,
         not_applicable: 0,
         missing_acc: BTreeSet::new(),
         unknown_locs: BTreeSet::new(),
+        refuted: Vec::new(),
+        total_violations: 0,
     };
-    let outcome = recurse_tuples(&mut rstate, 0, &mut env)?;
+    recurse_tuples(&mut rstate, 0, &mut env)?;
     let checked = rstate.checked;
     let not_applicable = rstate.not_applicable;
     let missing_acc = rstate.missing_acc;
     let unknown_locs = rstate.unknown_locs;
+    let refuted = rstate.refuted;
+    let total_violations = rstate.total_violations;
 
     finalize_single_invariant_status(
         inv,
-        outcome,
+        refuted,
+        total_violations,
         checked,
         not_applicable,
         missing_acc,
@@ -359,33 +410,57 @@ fn evaluate_single_invariant(
     )
 }
 
+fn build_violation_record(
+    inv: &IrInvariant,
+    counter_env: BTreeMap<String, EvalVal>,
+    trace: EvalTrace,
+) -> ViolationRecord {
+    let mut pretty_binds = BTreeMap::new();
+    for (k, v) in counter_env {
+        if let Some(iv) = v.into_ir_value() {
+            pretty_binds.insert(k, iv);
+        }
+    }
+    let detail = format!(
+        "invariant `{}` violated at {}",
+        inv.qname,
+        pretty_binds
+            .iter()
+            .map(|(k, v)| format!("{k}={}", format_ir_value(v)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    ViolationRecord {
+        bindings: pretty_binds,
+        detail,
+        locations: trace.to_locations(),
+    }
+}
+
 fn finalize_single_invariant_status(
     inv: &IrInvariant,
-    outcome: Option<(BTreeMap<String, EvalVal>, EvalTrace)>,
+    refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
+    total_violations: usize,
     checked: usize,
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
 ) -> EvalResult<InvariantStatus> {
-    if let Some((counter_env, trace)) = outcome {
-        let mut pretty_binds = BTreeMap::new();
-        for (k, v) in counter_env {
-            if let Some(iv) = v.into_ir_value() {
-                pretty_binds.insert(k, iv);
-            }
-        }
+    if !refuted.is_empty() {
+        let violations: Vec<ViolationRecord> = refuted
+            .into_iter()
+            .map(|(counter_env, trace)| build_violation_record(inv, counter_env, trace))
+            .collect();
+        let total = total_violations.max(violations.len());
+        let truncated = total > violations.len();
+        let first = violations[0].clone();
         return Ok(InvariantStatus::Refuted {
-            detail: format!(
-                "invariant `{}` violated at {}",
-                inv.qname,
-                pretty_binds
-                    .iter()
-                    .map(|(k, v)| format!("{k}={}", format_ir_value(v)))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            bindings: pretty_binds,
-            locations: trace.to_locations(),
+            bindings: first.bindings,
+            detail: first.detail,
+            locations: first.locations,
+            violations,
+            total_violations: total,
+            truncated,
         });
     }
 
@@ -414,7 +489,8 @@ struct ParallelTupleChunkResult {
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
-    best_refuted: Option<(usize, BTreeMap<String, EvalVal>, EvalTrace)>,
+    refuted: Vec<(usize, BTreeMap<String, EvalVal>, EvalTrace)>,
+    total_violations: usize,
     first_non_int_err: Option<(usize, EvalError)>,
     interrupted: Option<EvalError>,
 }
@@ -430,10 +506,17 @@ fn evaluate_single_invariant_parallel(
     param_domains: &[(String, Vec<IrValue>)],
     total_tuples: usize,
     jobs: usize,
+    limit: ViolationLimit,
 ) -> EvalResult<InvariantStatus> {
     const CHUNK_SIZE: usize = 64;
     let next_chunk = AtomicUsize::new(0);
     let earliest_refuted = AtomicUsize::new(usize::MAX);
+    let stop_on_first = matches!(limit, ViolationLimit::FirstOnly);
+    let cap = match limit {
+        ViolationLimit::FirstOnly => 1,
+        ViolationLimit::UpTo(n) => n.max(1),
+        ViolationLimit::All => usize::MAX,
+    };
     let worker_count = jobs.min(total_tuples.div_ceil(CHUNK_SIZE)).max(1);
     let shared_ctrl = control.map(Control::shared);
 
@@ -460,12 +543,14 @@ fn evaluate_single_invariant_parallel(
                 'chunk_loop: loop {
                     let chunk_idx = next_ref.fetch_add(1, Ordering::Relaxed);
                     let start = chunk_idx.saturating_mul(CHUNK_SIZE);
-                    if start >= total_tuples || start >= earliest_ref.load(Ordering::Acquire) {
+                    if start >= total_tuples
+                        || (stop_on_first && start >= earliest_ref.load(Ordering::Acquire))
+                    {
                         break;
                     }
                     let end = start.saturating_add(CHUNK_SIZE).min(total_tuples);
                     for tuple_idx in start..end {
-                        if tuple_idx >= earliest_ref.load(Ordering::Acquire) {
+                        if stop_on_first && tuple_idx >= earliest_ref.load(Ordering::Acquire) {
                             break 'chunk_loop;
                         }
                         if let Some(ctl) = worker_ctrl.as_ref()
@@ -516,9 +601,14 @@ fn evaluate_single_invariant_parallel(
                         match val {
                             EvalVal::Known(IrValue::Bool(true)) => {}
                             EvalVal::Known(IrValue::Bool(false)) => {
-                                earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
-                                res.best_refuted = Some((tuple_idx, env.clone(), trace));
-                                break 'chunk_loop;
+                                res.total_violations += 1;
+                                if stop_on_first {
+                                    earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
+                                    res.refuted.push((tuple_idx, env.clone(), trace));
+                                    break 'chunk_loop;
+                                } else if res.refuted.len() < cap {
+                                    res.refuted.push((tuple_idx, env.clone(), trace));
+                                }
                             }
                             EvalVal::Unknown { missing_slots } => {
                                 res.missing_acc.extend(missing_slots);
@@ -555,7 +645,8 @@ fn evaluate_single_invariant_parallel(
     let mut not_applicable = 0usize;
     let mut missing_acc = BTreeSet::new();
     let mut unknown_locs = BTreeSet::new();
-    let mut best_refuted: Option<(usize, BTreeMap<String, EvalVal>, EvalTrace)> = None;
+    let mut all_refuted: Vec<(usize, BTreeMap<String, EvalVal>, EvalTrace)> = Vec::new();
+    let mut total_violations = 0usize;
     let mut first_non_int_err: Option<(usize, EvalError)> = None;
 
     for w in worker_results {
@@ -566,13 +657,8 @@ fn evaluate_single_invariant_parallel(
         not_applicable += w.not_applicable;
         missing_acc.extend(w.missing_acc);
         unknown_locs.extend(w.unknown_locs);
-        if let Some((idx, env, trace)) = w.best_refuted
-            && best_refuted
-                .as_ref()
-                .is_none_or(|(b_idx, _, _)| idx < *b_idx)
-        {
-            best_refuted = Some((idx, env, trace));
-        }
+        total_violations += w.total_violations;
+        all_refuted.extend(w.refuted);
         if let Some((idx, e)) = w.first_non_int_err
             && first_non_int_err
                 .as_ref()
@@ -582,16 +668,27 @@ fn evaluate_single_invariant_parallel(
         }
     }
 
-    let min_refuted_idx = best_refuted.as_ref().map_or(usize::MAX, |(i, _, _)| *i);
+    all_refuted.sort_by_key(|(idx, _, _)| *idx);
+    let min_refuted_idx = all_refuted.first().map_or(usize::MAX, |(i, _, _)| *i);
     if let Some((e_idx, e)) = first_non_int_err
-        && e_idx < min_refuted_idx
+        && (!stop_on_first || e_idx < min_refuted_idx)
     {
         return Err(e);
     }
-    let outcome = best_refuted.map(|(_, env, trace)| (env, trace));
+    let kept: Vec<(BTreeMap<String, EvalVal>, EvalTrace)> = all_refuted
+        .into_iter()
+        .take(cap)
+        .map(|(_, env, trace)| (env, trace))
+        .collect();
+    let eff_total = if stop_on_first {
+        kept.len()
+    } else {
+        total_violations
+    };
     finalize_single_invariant_status(
         inv,
-        outcome,
+        kept,
+        eff_total,
         checked,
         not_applicable,
         missing_acc,
@@ -604,17 +701,20 @@ struct TupleEvalAcc<'a> {
     inv: &'a IrInvariant,
     domains: &'a [(String, Vec<IrValue>)],
     control: Option<&'a Control>,
+    limit: ViolationLimit,
     checked: usize,
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+    refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
+    total_violations: usize,
 }
 
 fn recurse_tuples(
     acc: &mut TupleEvalAcc<'_>,
     idx: usize,
     env: &mut BTreeMap<String, EvalVal>,
-) -> EvalResult<Option<(BTreeMap<String, EvalVal>, EvalTrace)>> {
+) -> EvalResult<bool> {
     if let Some(ctl) = acc.control {
         ctl.checkpoint(Checkpoint::FiniteIteration)
             .map_err(|s| EvalError::interrupted(s, "invariant evaluation cancelled"))?;
@@ -630,12 +730,12 @@ fn recurse_tuples(
         )? {
             GuardedEval::NotApplicable => {
                 acc.not_applicable += 1;
-                return Ok(None);
+                return Ok(false);
             }
             GuardedEval::UnknownGuard { missing_slots } => {
                 acc.missing_acc.extend(missing_slots);
                 acc.unknown_locs.extend(trace.accessed_provenances);
-                return Ok(None);
+                return Ok(false);
             }
             GuardedEval::Evaluated(v) => {
                 acc.checked += 1;
@@ -643,14 +743,30 @@ fn recurse_tuples(
             }
         };
         match val {
-            EvalVal::Known(IrValue::Bool(true)) => return Ok(None),
+            EvalVal::Known(IrValue::Bool(true)) => return Ok(false),
             EvalVal::Known(IrValue::Bool(false)) => {
-                return Ok(Some((env.clone(), trace)));
+                acc.total_violations += 1;
+                match acc.limit {
+                    ViolationLimit::FirstOnly => {
+                        acc.refuted.push((env.clone(), trace));
+                        return Ok(true);
+                    }
+                    ViolationLimit::UpTo(n) => {
+                        if acc.refuted.len() < n.max(1) {
+                            acc.refuted.push((env.clone(), trace));
+                        }
+                        return Ok(false);
+                    }
+                    ViolationLimit::All => {
+                        acc.refuted.push((env.clone(), trace));
+                        return Ok(false);
+                    }
+                }
             }
             EvalVal::Unknown { missing_slots } => {
                 acc.missing_acc.extend(missing_slots);
                 acc.unknown_locs.extend(trace.accessed_provenances);
-                return Ok(None);
+                return Ok(false);
             }
             _ => {
                 return Err(EvalError::invalid(format!(
@@ -664,12 +780,12 @@ fn recurse_tuples(
     let (pname, vals) = &acc.domains[idx];
     for val in vals {
         env.insert(pname.clone(), EvalVal::Known(val.clone()));
-        if let Some(found) = recurse_tuples(acc, idx + 1, env)? {
-            return Ok(Some(found));
+        if recurse_tuples(acc, idx + 1, env)? {
+            return Ok(true);
         }
     }
     env.remove(pname);
-    Ok(None)
+    Ok(false)
 }
 
 fn check_bound_subject_type(

@@ -732,6 +732,7 @@ pub(crate) fn run_solve_why_not(
                         bindings,
                         detail,
                         locations,
+                        ..
                     } => {
                         let formatted_bindings: BTreeMap<String, String> = bindings
                             .iter()

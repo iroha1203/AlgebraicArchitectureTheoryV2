@@ -238,7 +238,7 @@ fn run_merge_two_diagram(
                 cache_key,
                 canon,
                 backends,
-                code: "merge_slot_conflict",
+                code: archsig_ir::DomainFindingCode::MergeSlotConflict,
                 messages: conflicts,
                 diagram_wire: WireJson::Obj(Default::default()),
                 inputs_doc,
@@ -353,7 +353,8 @@ fn run_merge_two_diagram(
                                     cache_key,
                                     canon,
                                     backends,
-                                    code: "diagram_commutativity_refuted",
+                                    code:
+                                        archsig_ir::DomainFindingCode::DiagramCommutativityRefuted,
                                     messages: vec![reason_msg],
                                     diagram_wire: out.to_json(),
                                     inputs_doc,
@@ -487,7 +488,7 @@ fn run_merge_two_diagram(
                 cache_key,
                 canon,
                 backends,
-                code: "merged_invariant_violated",
+                code: archsig_ir::DomainFindingCode::MergedInvariantViolated,
                 messages: inv_refuted,
                 diagram_wire: diagram_cert.unwrap_or_else(|| WireJson::Obj(Default::default())),
                 inputs_doc,
@@ -564,7 +565,7 @@ struct MergeRefutedArgs<'a> {
     cache_key: Option<&'a CommandCacheKey>,
     canon: &'a str,
     backends: Vec<BackendKind>,
-    code: &'a str,
+    code: archsig_ir::DomainFindingCode,
     messages: Vec<String>,
     diagram_wire: WireJson,
     inputs_doc: WireJson,
@@ -590,7 +591,7 @@ fn finalize_merge_refuted(
             id: format!("f_merge_ref_{i}"),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: code.to_owned(),
+            code: code.as_str().to_owned(),
             title: m.clone(),
             detail: WireJson::obj([("detail", WireJson::Str(m.clone()))]),
             locations: Vec::new(),
@@ -600,7 +601,7 @@ fn finalize_merge_refuted(
     certs.insert(
         "empty_witness".to_owned(),
         WireJson::obj([
-            ("kind", WireJson::Str(code.to_owned())),
+            ("kind", WireJson::Str(code.as_str().to_owned())),
             (
                 "conflicts",
                 WireJson::Arr(messages.iter().cloned().map(WireJson::Str).collect()),
@@ -616,7 +617,10 @@ fn finalize_merge_refuted(
             canonical_args: canon,
             verdict: Verdict::Refuted,
             interrupt_kind: None,
-            summary: messages.first().cloned().unwrap_or_else(|| code.to_owned()),
+            summary: messages
+                .first()
+                .cloned()
+                .unwrap_or_else(|| code.as_str().to_owned()),
             findings,
             candidates: Vec::new(),
             missing_slots: Vec::new(),

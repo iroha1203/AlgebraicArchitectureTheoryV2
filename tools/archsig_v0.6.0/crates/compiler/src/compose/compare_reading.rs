@@ -326,22 +326,17 @@ pub fn run_compare_reading(
             );
         }
         LawComparisonOutcome::Incompatible { detail, witness } => {
-            let mut wit_map: archsig_ir::WireJsonObject = witness
+            let wit_map: archsig_ir::WireJsonObject = witness
                 .into_iter()
                 .map(|(k, v)| (k, WireJson::Str(v)))
                 .collect();
-            if wit_map.is_empty() {
-                wit_map.insert("detail".to_owned(), WireJson::Str(detail.clone()));
-            }
-            let wit_wire = WireJson::Obj(wit_map);
+            let detail_wire =
+                archsig_ir::finding_detail::compare_reading_law_incompatibility_detail(
+                    detail.clone(),
+                    wit_map,
+                );
             let mut certs = BTreeMap::new();
-            certs.insert(
-                "empty_witness".to_owned(),
-                WireJson::obj([
-                    ("detail", WireJson::Str(detail.clone())),
-                    ("witness", wit_wire.clone()),
-                ]),
-            );
+            certs.insert("empty_witness".to_owned(), detail_wire.clone());
             return finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -357,9 +352,11 @@ pub fn run_compare_reading(
                         id: "f_cmp_law_incompat".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "compare_reading_law_incompatibility".to_owned(),
+                        code: archsig_ir::DomainFindingCode::CompareReadingLawIncompatibility
+                            .as_str()
+                            .to_owned(),
                         title: detail.clone(),
-                        detail: wit_wire,
+                        detail: detail_wire,
                         locations: Vec::new(),
                     }],
                     candidates: Vec::new(),
@@ -785,11 +782,23 @@ pub fn run_compare_reading(
             if let Some(ew) = &o.empty_witness {
                 certs.insert("empty_witness".to_owned(), ew.to_json());
             }
+            let code = match *tag {
+                "diagnostics" => archsig_ir::DomainFindingCode::CompareReadingDiagnosticsRefuted,
+                "atlas" => archsig_ir::DomainFindingCode::CompareReadingAtlasRefuted,
+                "integer_obstruction" => {
+                    archsig_ir::DomainFindingCode::CompareReadingIntegerObstructionRefuted
+                }
+                other => {
+                    return Err(IrError::invalid_envelope(format!(
+                        "unexpected compare-reading outcome tag `{other}`"
+                    )));
+                }
+            };
             findings.push(Finding {
                 id: format!("f_cmp_{tag}"),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: format!("compare_reading_{tag}_refuted"),
+                code: code.as_str().to_owned(),
                 title: format!(
                     "compare-reading {tag} refuted (verified={})",
                     o.empty_witness.as_ref().is_some_and(|ew| ew.verified)

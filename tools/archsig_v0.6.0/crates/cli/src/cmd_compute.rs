@@ -101,6 +101,8 @@ pub(crate) fn run_verify(
         closed_scope: opts.closed_scope,
         exposes: opts.exposes.clone(),
         change: opts.change.clone(),
+        max_violations: opts.max_violations,
+        all_violations: opts.all_violations,
     };
 
     run_ir_compute("verify", global, cwd, control, stderr, |_ir, cctx| {

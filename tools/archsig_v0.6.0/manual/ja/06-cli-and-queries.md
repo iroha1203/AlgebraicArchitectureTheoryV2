@@ -13,7 +13,7 @@
 | 準備・保守 | `lock` | ロック更新・検査・安全追従・明示再ハッシュ: `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
 | 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | 準備・保守 | `status` | 入力一括静的検査・宣言一覧・欠測一覧・鮮度照合: `archsig status [--freshness]` |
-| 中核計算 | `verify` | 設計ルール検証・値評価・部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot S] [--target DECL]... [--eval V \| --on H \| --all-words \| --closed-scope]` |
+| 中核計算 | `verify` | 設計ルール検証（既定 1 invariant あたり上限 50 件まで違反列挙）・値評価・部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot S] [--target DECL]... [--max-violations N \| --all-violations] [--eval V \| --on H \| --all-words \| --closed-scope]` |
 | 中核計算 | `solve` | 修復案・最小範囲・パレート・障害診断・将来要求耐性・却下理由照会: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | 中核計算 | `compose` | 分担統合・並行合流・公開境界補完・内部置換・段階移行・解像度比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | 中核計算 | `triage` | 複数情報源競合トリアージ・別名文脈同値性: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
