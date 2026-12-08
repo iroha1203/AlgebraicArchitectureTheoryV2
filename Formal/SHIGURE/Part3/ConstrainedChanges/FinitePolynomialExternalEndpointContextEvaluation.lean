@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointContextPoints
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointRetainedCoordinates
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextChartMap
 
 /-! # Retained polynomial evaluation on the actual restricted endpoint
