@@ -293,4 +293,64 @@ fn domain_finding_builders_and_negative_validations() {
         WireJson::Obj(archsig_ir::WireJsonObject::new()),
     );
     assert!(validate_finding_detail(&lim1_bad).is_err());
+
+    let issue6932_cases = [
+        (
+            "guarded_op_domain_conflict",
+            WireJson::obj([
+                ("lhs_state", WireJson::Str("s0".to_owned())),
+                ("rhs_state", WireJson::Str("s1".to_owned())),
+                ("reason", WireJson::Str("guard_domain_mismatch".to_owned())),
+                ("word", WireJson::Arr(vec![WireJson::Str("bump".to_owned())])),
+                ("lhs_defined", WireJson::Bool(true)),
+                ("rhs_defined", WireJson::Bool(false)),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "normalization_section_missing",
+            WireJson::obj([
+                ("class_index", WireJson::Nat(0)),
+                (
+                    "candidate_states",
+                    WireJson::Arr(vec![WireJson::Str("a".to_owned()), WireJson::Str("b".to_owned())]),
+                ),
+                ("op_name", WireJson::Str("toggle".to_owned())),
+                ("detail", WireJson::Str("no fixed point".to_owned())),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "normalization_info_loss",
+            WireJson::obj([
+                ("fiber_class_index", WireJson::Nat(0)),
+                ("fixed_rep", WireJson::Str("canonical".to_owned())),
+                ("kernel_size", WireJson::Nat(2)),
+                ("detail", WireJson::Str("non-trivial K_Y".to_owned())),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "symmetry_lift_h2_obstruction",
+            WireJson::obj([
+                ("kind", WireJson::Str("h2_cocycle_obstruction".to_owned())),
+                ("failing_pair", WireJson::Arr(vec![WireJson::Str("g".to_owned())])),
+                ("failing_word", WireJson::Arr(vec![WireJson::Str("g".to_owned())])),
+                ("vertical_group_order", WireJson::Nat(2)),
+                ("vertical_group_abelian", WireJson::Bool(true)),
+                ("detail", WireJson::Str("unsplit extension".to_owned())),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+    ];
+    for (code, ok_detail) in issue6932_cases {
+        let ok_f = mk_finding(FindingKind::Obstruction, code, ok_detail);
+        validate_finding_detail(&ok_f).unwrap_or_else(|e| panic!("failed for {code}: {e}"));
+        let bad_f = mk_finding(
+            FindingKind::Obstruction,
+            code,
+            WireJson::Obj(archsig_ir::WireJsonObject::new()),
+        );
+        assert!(validate_finding_detail(&bad_f).is_err());
+    }
 }
