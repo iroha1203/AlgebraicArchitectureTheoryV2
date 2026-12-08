@@ -1,5 +1,6 @@
 //! AAT 第24章（§24.1–24.6）全域多項式操作の最大安全状態スキーム・安定語長計算核入口。
 
+use super::safe_scheme_control::solve_safe_scheme_control;
 use super::safe_scheme_field::{solve_safe_scheme_fp, solve_safe_scheme_q};
 use super::safe_scheme_z::solve_safe_scheme_z;
 use crate::algebra::poly_expr::AlgebraError;
@@ -57,46 +58,55 @@ pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
         MathClause::G140P0Dot1,
     ));
 
-    // 命題 24.7: ガード分岐を持つ操作では初期値独立な一様語長が存在しない。
-    let guarded_ops: Vec<&str> = spec
-        .operations
-        .iter()
-        .filter(|op| op.guard.is_some())
-        .map(|op| op.name.as_str())
-        .collect();
-    if !guarded_ops.is_empty() {
-        clauses.push(MathClause::AatCh24Prop24Dot7);
-        let detail = format!(
-            "guarded operations [{}] preclude uniform algebraic word-length bound",
-            guarded_ops.join(", ")
-        );
-        checks.push(ApplicabilityCheck::failed(
-            "unguarded_global_polynomial_operations",
-            MathClause::AatCh24Prop24Dot7,
-            &detail,
+    // 命題 24.7 / 問題 24.8: 有限制御位置付き区分多項式系か、あるいは無ガード全域多項式系かを分岐する。
+    let res = if !spec.control_locations.is_empty() {
+        clauses.push(MathClause::AatCh24Prob24Dot8);
+        checks.push(ApplicabilityCheck::passed(
+            "finite_control_piecewise_polynomial_operations",
+            MathClause::AatCh24Prob24Dot8,
         ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet {
-                condition: "unguarded_global_polynomial_operations".to_owned(),
-                detail,
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            Vec::new(),
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unguarded_global_polynomial_operations",
-        MathClause::AatCh24Set24Dot1,
-    ));
+        solve_safe_scheme_control(spec, &mut clauses, &mut checks)
+    } else {
+        let guarded_ops: Vec<&str> = spec
+            .operations
+            .iter()
+            .filter(|op| op.guard.is_some())
+            .map(|op| op.name.as_str())
+            .collect();
+        if !guarded_ops.is_empty() {
+            clauses.push(MathClause::AatCh24Prop24Dot7);
+            let detail = format!(
+                "guarded operations [{}] preclude uniform algebraic word-length bound",
+                guarded_ops.join(", ")
+            );
+            checks.push(ApplicabilityCheck::failed(
+                "unguarded_global_polynomial_operations",
+                MathClause::AatCh24Prop24Dot7,
+                &detail,
+            ));
+            return build_outcome(
+                Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet {
+                    condition: "unguarded_global_polynomial_operations".to_owned(),
+                    detail,
+                }),
+                domain,
+                point_domain,
+                checks,
+                Provenance::new(origins, clauses),
+                Vec::new(),
+                None,
+            );
+        }
+        checks.push(ApplicabilityCheck::passed(
+            "unguarded_global_polynomial_operations",
+            MathClause::AatCh24Set24Dot1,
+        ));
 
-    let res = match &domain {
-        CoeffDomain::Q => solve_safe_scheme_q(spec, &mut clauses, &mut checks),
-        CoeffDomain::Fp(p) => solve_safe_scheme_fp(spec, p, &mut clauses, &mut checks),
-        CoeffDomain::Z => solve_safe_scheme_z(spec, &mut clauses, &mut checks),
+        match &domain {
+            CoeffDomain::Q => solve_safe_scheme_q(spec, &mut clauses, &mut checks),
+            CoeffDomain::Fp(p) => solve_safe_scheme_fp(spec, p, &mut clauses, &mut checks),
+            CoeffDomain::Z => solve_safe_scheme_z(spec, &mut clauses, &mut checks),
+        }
     };
 
     match res {

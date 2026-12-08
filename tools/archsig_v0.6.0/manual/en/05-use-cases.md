@@ -18,7 +18,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Flow**:
   1. `archsig verify --snapshot v_miss` returns `undetermined` (exit `2`) with `missing_slots[]` and suggests `plan-obs --from <handle>`.
   2. Conflicting unverified candidates (`v_part`) extract minimal inconsistent subsets (MUS) via the `partial` backend.
-  3. `archsig verify --all-words --entity NodeSchema.Node --param-val d=1 --target NodeRules.k_ok` computes stabilization word length $m_0$, maximal safe state scheme, and shortest counterexample words on unguarded polynomial `operation`s.
+  3. `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` computes stabilization word length $m_0$, maximal safe state schemes, per-location closure identities, and shortest counterexample words on both unguarded and finite-control (`Bool`/finite `data`/`Option`/tuple) guarded piecewise-polynomial `operation`s.
   4. `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` checks external-independent repair impossibility via the 2-cell complex and dual functional.
 
 ## Use Case 3: Pre-Edit Repair Search, Optimization & Future Requirements
@@ -59,7 +59,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 ## Use Case 8: Guarded Transitions & TLA+ (TLC) Round-Trip
 - **Assets**: `skills/archsig-observe/assets/uc8-tla-bridge/`
 - **Flow**:
-  1. Running `verify --all-words` on a `when`-guarded `operation` returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export`.
+  1. Running `verify --all-words` on a `when`-guarded `operation` whose guard/branch depends on numeric or unbounded values (e.g., `d >= 1`) returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export` (while purely finite-control `Bool`/enum guards are decided directly without TLC).
   2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` emits `.tla`, `.cfg` (deadlock checking enabled by default; disable with `--no-check-deadlock`), and `tla-mapping.json` for `Z`, `Bool`, nullary finite `data` enums, and non-recursive `view`s.
   3. `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` also reads outputs under a workspace directory separate from `workspace.root` and records counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`).
 

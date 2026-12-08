@@ -50,6 +50,18 @@ pub fn run_verify_safe_scheme(
         ));
     }
 
+    if let Some(outcome) = crate::verify::safe_scheme_control::try_run_finite_control_safe_scheme(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        req,
+        &entity_qname,
+        &ops,
+    )? {
+        return Ok(outcome);
+    }
+
     // ガード付き操作が含まれる場合は `guarded_operation_requires_model_check` + `tla export` を返す
     let guarded: Vec<String> = ops
         .iter()
@@ -348,12 +360,14 @@ pub fn run_verify_safe_scheme(
                     }
                     dual_states.push(SafeSchemeDualStateSpec {
                         id: format!("{sid}__dual_{dir_var}"),
+                        control_location: None,
                         values: dvals,
                     });
                 }
             }
             initial_states.push(SafeSchemeInitialStateSpec {
                 id: sid.clone(),
+                control_location: None,
                 values,
             });
         }
@@ -366,6 +380,8 @@ pub fn run_verify_safe_scheme(
         vars,
         laws: sh_laws,
         operations: sh_ops,
+        control_locations: Vec::new(),
+        control_transitions: Vec::new(),
         initial_states,
         dual_states,
         unobserved_slots,
@@ -591,7 +607,7 @@ pub fn run_verify_safe_scheme(
     }
 }
 
-fn finalize_applicability_undet(
+pub(super) fn finalize_applicability_undet(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     canonical_args: &str,
@@ -654,7 +670,7 @@ fn finalize_applicability_undet(
     )
 }
 
-fn resolve_target_entity(ir: &UnifiedIr, explicit: Option<&str>) -> IrResult<String> {
+pub(super) fn resolve_target_entity(ir: &UnifiedIr, explicit: Option<&str>) -> IrResult<String> {
     if let Some(raw) = explicit {
         if ir.object_model.entities.contains_key(raw) {
             return Ok(raw.to_owned());
@@ -692,7 +708,7 @@ fn resolve_target_entity(ir: &UnifiedIr, explicit: Option<&str>) -> IrResult<Str
     ))
 }
 
-fn operation_targets_entity(op: &IrOperation, entity_qname: &str) -> bool {
+pub(super) fn operation_targets_entity(op: &IrOperation, entity_qname: &str) -> bool {
     op.mutated_fields.iter().any(|(tq, _)| tq == entity_qname)
         || op
             .params
@@ -700,7 +716,7 @@ fn operation_targets_entity(op: &IrOperation, entity_qname: &str) -> bool {
             .any(|(_, t)| type_qname(t).as_deref() == Some(entity_qname))
 }
 
-fn collect_target_entity_invariants<'a>(
+pub(super) fn collect_target_entity_invariants<'a>(
     ir: &'a UnifiedIr,
     entity_qname: &str,
     explicit_targets: &[String],
@@ -759,7 +775,7 @@ fn infer_safe_scheme_domain(
     detect_coeff_domain(&exprs, &params, ir, mod_name).map_err(|e| e.message())
 }
 
-fn type_qname(ty: &ResolvedType) -> Option<String> {
+pub(super) fn type_qname(ty: &ResolvedType) -> Option<String> {
     match ty {
         ResolvedType::Entity(q)
         | ResolvedType::Ref(q)
@@ -769,7 +785,7 @@ fn type_qname(ty: &ResolvedType) -> Option<String> {
     }
 }
 
-fn is_domain_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {
+pub(super) fn is_domain_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {
     match (ty, domain) {
         (ResolvedType::Z, CoeffDomain::Z) | (ResolvedType::Q, CoeffDomain::Q) => true,
         (ResolvedType::Fp(p1), CoeffDomain::Fp(p2)) => p1 == p2,
