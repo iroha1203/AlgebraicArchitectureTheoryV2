@@ -348,6 +348,19 @@ pub enum MathClause {
     AatCh13Prop13Dot7,
     AatCh13Prop13Dot9,
     AatAppCSecCDot4,
+    /// Issue #6932: AAT 第9章・第15章・第20章（商修復区間・部分操作全域化・保存切断・情報損失核・holonomy 中心化群・群切断 $H^2$ 障害）。
+    AatCh9Thm9Dot5,
+    AatCh9Thm9Dot8,
+    AatCh9Thm9Dot12,
+    AatCh9Cor9Dot13,
+    AatCh9Const9Dot19,
+    AatCh9Thm9Dot20,
+    AatCh9Thm9Dot21,
+    AatCh9Thm9Dot23,
+    AatCh15Thm15Dot4,
+    AatCh15Thm15Dot8,
+    AatCh15Thm15Dot12,
+    AatCh20Cor20Dot16,
 }
 
 impl MathClause {
@@ -554,6 +567,18 @@ impl MathClause {
             MathClause::AatCh13Prop13Dot7 => "aat:ch13:prop13.7",
             MathClause::AatCh13Prop13Dot9 => "aat:ch13:prop13.9",
             MathClause::AatAppCSecCDot4 => "aat:appC:secC.4",
+            MathClause::AatCh9Thm9Dot5 => "aat:ch9:thm9.5",
+            MathClause::AatCh9Thm9Dot8 => "aat:ch9:thm9.8",
+            MathClause::AatCh9Thm9Dot12 => "aat:ch9:thm9.12",
+            MathClause::AatCh9Cor9Dot13 => "aat:ch9:cor9.13",
+            MathClause::AatCh9Const9Dot19 => "aat:ch9:const9.19",
+            MathClause::AatCh9Thm9Dot20 => "aat:ch9:thm9.20",
+            MathClause::AatCh9Thm9Dot21 => "aat:ch9:thm9.21",
+            MathClause::AatCh9Thm9Dot23 => "aat:ch9:thm9.23",
+            MathClause::AatCh15Thm15Dot4 => "aat:ch15:thm15.4",
+            MathClause::AatCh15Thm15Dot8 => "aat:ch15:thm15.8",
+            MathClause::AatCh15Thm15Dot12 => "aat:ch15:thm15.12",
+            MathClause::AatCh20Cor20Dot16 => "aat:ch20:cor20.16",
         }
     }
 }

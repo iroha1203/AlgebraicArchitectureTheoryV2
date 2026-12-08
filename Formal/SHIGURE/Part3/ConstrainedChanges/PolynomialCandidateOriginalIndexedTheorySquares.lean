@@ -36,7 +36,8 @@ private theorem originalTheoryEdge_atShape (P : PolynomialDiagramSpec k)
         (originalTheory_atShape P h e.2.1)).symm := by
   subst f
   cases h
-  simp only [eqToHom_refl, Category.id_comp, Category.comp_id] <;> rfl
+  simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
+  rfl
 
 private theorem conjugateTheorySquare {C : Type*} [Category* C]
     {A B A' B' U V U' V' : C}

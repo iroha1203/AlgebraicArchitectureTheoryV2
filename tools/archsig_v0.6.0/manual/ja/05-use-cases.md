@@ -47,7 +47,7 @@
 - **サンプル資産**: `skills/archsig-observe/assets/uc6-compose-migrate/`
 - **流れ**:
   1. 担当別スナップショットを `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` で統合
-  2. 複数 `solve` ハンドルを `archsig compose --merge <h1#0> <h2#0>` で可換合流（3 本+ PR や 3 パッチ+ 非可換対称重なりにも対応）
+  2. 複数 `solve` ハンドルを `archsig compose --merge <h1#0> <h2#0>` で可換合流（3 本+ PR、3 パッチ+ 非可換重なり、および `symmetry` 付き可逆プロトコルの Holonomy / 往復リフト整合検証に対応）
   3. `archsig compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv` で最小追加公開セット・偽一致反例を抽出
   4. `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` で同時変更幅・最小一時橋・状態遷移・自動木分解最適経路に加え、周期連接塔での $\lim^1$ 大域整合障害（有限段成立のみで誤って `established` としない）を検査
 
@@ -55,7 +55,7 @@
 - **サンプル資産**: `skills/archsig-observe/assets/uc7-multilang-aliases/`
 - **流れ**:
   1. `.go` / `.ts` / `.rs` アンカーをそれぞれ持つ `v_go` / `v_ts` / `v_rs` に対し `archsig verify` が拡張子や言語名に依存せず同一判定を返す
-  2. `candidate alias u1 == b1` に対し `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` で使用文脈に基づく同値性・分離反例を検出
+  2. `candidate alias u1 == b1` に対し `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` で使用文脈に基づく同値性・分離反例、`when` ガード定義域の衝突（`guarded_op_domain_conflict`）、正規化代表元の有無および背後自由度（`K_Y`）を検出
 
 ## ケース 8: 並行処理・ガード付き遷移の TLA+（TLC）双方向連携
 - **サンプル資産**: `skills/archsig-observe/assets/uc8-tla-bridge/`

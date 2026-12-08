@@ -35,30 +35,7 @@ private theorem q (e : quadraticSpec.shape.Edge) :
 private theorem ranks (z : quadraticSpec.shape.Vertex) (s : (quadraticSpec.signature z).SortType) :
     quadraticSpec.rank z ((a z).onSort s) = quadraticSpec.rank z s := rfl
 
-private abbrev law := D.originalPointLocalLaws
-private abbrev targetRelations := polynomialCandidateTargetRelations_of_commonShape sameShape D.localDiagram law
-
-private def identityEndpoint (w : quadraticSpec.shape.Vertex) :
-    SheafPolynomialEndpointIso (a w) (D.globalModel w) (D.globalModel w) where
-  onSort _ := Iso.refl _
-  preserves := (SheafPolynomialHom.toIdentityChange (𝟙 (D.globalModel w))).preserves
-
-private def rawIdentity : PolynomialCandidateGlobalHom.Raw D.localDiagram D.localDiagram ρ law law a α ha q := by
-  refine ⟨identityEndpoint, ?_⟩
-  rintro ⟨x, y, f⟩ s
-  change (D.localDiagram.descendedChange law ⟨x, y, f⟩).onSort s ≫ 𝟙 _ =
-    (𝟙 _ ≫ (D.localDiagram.descendedChange law ⟨x, y, f⟩).onSort s) ≫ 𝟙 _
-  simp only [Category.comp_id, Category.id_comp]
-
-private abbrev wholeEquiv :=
-  PolynomialCandidateGlobalHom.homEquiv D.localDiagram D.localDiagram ρ law law targetRelations a α ha q
-
-private def W : NativeWhole D D sameShape α := wholeEquiv rawIdentity
-
-private theorem identityEndpoint_recovered (w : quadraticSpec.shape.Vertex) :
-    nativeEndpoint D D sameShape a α ha W w = identityEndpoint w :=
-  congrArg (fun cmp : PolynomialCandidateGlobalHom.Raw D.localDiagram D.localDiagram ρ law law a α ha q =>
-    cmp.val w) (wholeEquiv.symm_apply_apply rawIdentity)
+private abbrev W := originalQuadraticIdentityComparison
 
 private abbrev block : quadraticSpec.FixedBlock := ()
 private abbrev fixedSort : (quadraticSpec.fixedSignature block).SortType := false
@@ -87,8 +64,10 @@ private theorem fixedPinChartTest_iff (target : type_of% pin) : fixedPinChartTes
   rw [roundtrip] at test
   change pin ≫ ((nativeEndpoint D D sameShape a α ha W z).onSort s).hom = target ↔
       fixedPinChartTest target at test
-  rw [identityEndpoint_recovered] at test
-  simpa only [identityEndpoint, Iso.refl_hom, Category.comp_id] using test.symm
+  have identity : ((nativeEndpoint D D sameShape a α ha W z).onSort s).hom =
+      𝟙 ((D.globalModel z).str.carrier s) := originalQuadraticIdentityComparison_onSort z s
+  rw [identity, Category.comp_id] at test
+  exact test.symm
 
 private abbrev three : localCover.I₀ := (1 : Fin 2)
 private abbrev localPin := D.originalLocalFixedComparisonPin block fixedSort three

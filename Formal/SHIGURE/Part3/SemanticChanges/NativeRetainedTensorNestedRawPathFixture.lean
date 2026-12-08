@@ -4,6 +4,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawCoeffici
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawCoefficientContextSimplex
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedMixedSimplex
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexRouteComparison
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
 import Mathlib.CategoryTheory.Types.Basic
 
 /-! # The original proper nonflat retained change as a raw two-edge path -/
@@ -152,5 +153,12 @@ theorem changedComparison_fails_mixed_law :
   obtain ⟨good, known⟩ := positive
   refine ⟨good, known, fun broken => changedFace_ne good ?_⟩
   exact Commutes.whiskerLeft_eq broken known (changeAtZero_one good)
+
+/-- The same swap on the inhabited path fails when a composite route is compared
+with a single direct transport. -/
+theorem changedComparison_fails_composite_law :
+    ¬ EvaluatedTransportCompositeSimplexLaw pointEvaluation boolEvaluation (𝟭 Point) mark mark
+      action action read read (changeAtZero ordinaryGood) face :=
+  changedComparison_fails_raw_laws.1
 
 end SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples

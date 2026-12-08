@@ -46,7 +46,7 @@ abbrev endpointMaps : ∀ r, SheafPolynomialCarrierMaps a (A.pullback (R.f r)) (
 theorem nativeCompatibleOfPairwise
     (h : PairwiseCompatible A B a R (endpointMaps A B a R L)) : EndpointNativeCoverCompatible R L :=
   ⟨fun s {Y} q {r l} p t hp ht =>
-    canonicalModulePairwise_comm R (A.carrierRank s).1.quasiCoherent
+    canonicalModulePairwise_comm (Y := Y) R (A.carrierRank s).1.quasiCoherent
       (B.carrierRank (a.onSort s)).1.quasiCoherent
       (fun i => endpointMaps A B a R L i s) (h s) q (i := r) (j := l) p t hp ht⟩
 
