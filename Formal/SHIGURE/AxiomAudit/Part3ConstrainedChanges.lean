@@ -375,6 +375,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentAct
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitChartExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderNegative
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRelativeEndpointReadout
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRelativeEndpointNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedEndpointEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedEndpointNativeReadout
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalMarkedEndpointSolution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedEndpointProbe
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedEndpointSolution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedEndpointNegative
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2890,7 +2898,28 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.decodedPaths_respectsRelations,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.executionOn,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.originalPaths_decode,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram_not_affineMatrixRelations
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram_not_affineMatrixRelations,
+  SHIGURE.ConstrainedChanges.markedEndpointReadout,
+  SHIGURE.ConstrainedChanges.relativeEndpointIso,
+  SHIGURE.ConstrainedChanges.relativeEndpointIso_eq,
+  SHIGURE.ConstrainedChanges.relativeEndpointEvaluation,
+  SHIGURE.ConstrainedChanges.markedSourceEndpoint,
+  SHIGURE.ConstrainedChanges.markedEndpointCarrierIso,
+  SHIGURE.ConstrainedChanges.markedEndpointProbeEvaluation,
+  SHIGURE.ConstrainedChanges.boundedMarkedEndpointObj,
+  SHIGURE.ConstrainedChanges.boundedMarkedEndpointCarrierIso,
+  SHIGURE.ConstrainedChanges.boundedMarkedEndpointProbeValue,
+  SHIGURE.ConstrainedChanges.boundedMarkedEndpointNativeProbeValue,
+  SHIGURE.ConstrainedChanges.originalMarkedEndpoint_exists_solution,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeForwardGlobalProbe,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeReverseGlobalProbe,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeGlobalProbe_of_original_recovery,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeGlobalProbe_chartValue,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedSourceReadout,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedOriginalRecord,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedOriginalRecord_source,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedOriginalEndpoint_solution,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedOriginalEndpoint_no_zero_solution
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
