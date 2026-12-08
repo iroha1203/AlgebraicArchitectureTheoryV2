@@ -40,7 +40,8 @@ pub use value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
 };
 pub use verify_eval::{
-    InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions, ViewEvalOutcome,
-    enumerate_domain_values, evaluate_invariants, evaluate_invariants_with_jobs, evaluate_view,
+    DEFAULT_MAX_VIOLATIONS, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
+    ViewEvalOutcome, ViolationLimit, ViolationRecord, enumerate_domain_values, evaluate_invariants,
+    evaluate_invariants_with_jobs, evaluate_invariants_with_limit, evaluate_view,
     resolve_invariant, resolve_target_snapshot, resolve_view_decl,
 };

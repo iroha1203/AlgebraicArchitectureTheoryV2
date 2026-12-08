@@ -1,14 +1,16 @@
 //! Issue #6918 Pillar 1: `findings[].detail` の統一スキーマと fail-closed 実行時検証テスト。
 
 use archsig_ir::finding_detail::{
-    anchor_drift_detail, detail_text, guarded_ops_detail, handle_candidate_detail,
-    invariant_violated_detail, partial_refuted_detail, subset_certificate_detail,
-    undetermined_detail, unobserved_dependency_detail, why_not_allow_detail, why_not_fix_detail,
-    why_not_goal_detail, why_not_invariant_detail,
+    anchor_drift_detail, compare_reading_law_incompatibility_detail, composite_certificate_detail,
+    detail_text, guarded_ops_detail, handle_candidate_detail, invariant_violated_detail,
+    invariant_violated_detail_with_counts, partial_refuted_detail, protocol_direct_switch_detail,
+    subset_certificate_detail, undetermined_detail, unobserved_dependency_detail,
+    why_not_allow_detail, why_not_fix_detail, why_not_goal_detail, why_not_invariant_detail,
 };
 use archsig_ir::{
-    Finding, FindingKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Severity,
-    UndeterminedCode, Verdict, WireJson, validate_finding_detail,
+    DomainFindingCode, Finding, FindingCode, FindingKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
+    ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson, WireJsonObject,
+    validate_finding_detail,
 };
 use std::collections::BTreeMap;
 
@@ -278,23 +280,39 @@ fn domain_finding_builders_and_negative_validations() {
     );
     assert!(explain_env.validate(false).is_ok());
 
-    for code in [
+    let mig_proto = mk_finding(
+        FindingKind::Obstruction,
         "migrate_protocol_refuted",
+        WireJson::obj([
+            ("verdict", WireJson::Str("refuted".to_owned())),
+            ("coeff_domain", WireJson::Str("Q".to_owned())),
+            ("point_domain", WireJson::Str("Q".to_owned())),
+        ]),
+    );
+    validate_finding_detail(&mig_proto).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Obstruction,
+            "migrate_protocol_refuted",
+            WireJson::obj([("detail", WireJson::Str("missing outcome fields".to_owned()))]),
+        ))
+        .is_err()
+    );
+
+    let direct_sw = mk_finding(
+        FindingKind::Obstruction,
         "protocol_direct_switch_rejected",
-    ] {
-        let f = mk_finding(
+        protocol_direct_switch_detail(true, "direct switch rejected", None),
+    );
+    validate_finding_detail(&direct_sw).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
             FindingKind::Obstruction,
-            code,
-            WireJson::obj([("detail", WireJson::Str("protocol violation".to_owned()))]),
-        );
-        validate_finding_detail(&f).unwrap_or_else(|e| panic!("failed for {code}: {e}"));
-        let f_empty = mk_finding(
-            FindingKind::Obstruction,
-            code,
-            WireJson::Obj(archsig_ir::WireJsonObject::new()),
-        );
-        assert!(validate_finding_detail(&f_empty).is_err());
-    }
+            "protocol_direct_switch_rejected",
+            WireJson::obj([("rejected", WireJson::Bool(true))]),
+        ))
+        .is_err()
+    );
 
     let lim1_f = mk_finding(
         FindingKind::Obstruction,
@@ -447,4 +465,146 @@ fn domain_finding_builders_and_negative_validations() {
         );
         assert!(validate_finding_detail(&bad_f).is_err());
     }
+}
+
+#[test]
+fn p4_p5_unified_single_shape_schemas_false_match_and_exhaustive_finding_codes() {
+    // 1. 全 122 種の FindingCode が重複なく往復パースできる
+    let all = FindingCode::all_codes();
+    assert_eq!(
+        all.len(),
+        UndeterminedCode::ALL.len() + DomainFindingCode::ALL.len()
+    );
+    let mut seen = std::collections::BTreeSet::new();
+    for fc in &all {
+        let s = fc.as_str();
+        assert!(seen.insert(s), "duplicate FindingCode string `{s}`");
+        assert_eq!(FindingCode::parse(s), Some(*fc));
+    }
+
+    // 2. 旧 2 形状（証明書 JSON か固定文か）の 4 コード＋compare_reading_law_incompatibility の単一形状検証
+    for code in [
+        DomainFindingCode::ClosedScopeRepairImpossible,
+        DomainFindingCode::RevisionRefuted,
+        DomainFindingCode::InterpretationRobustnessRefuted,
+    ] {
+        let ok_null = mk_finding(
+            FindingKind::Obstruction,
+            code.as_str(),
+            composite_certificate_detail("refuted", None),
+        );
+        validate_finding_detail(&ok_null).unwrap();
+        let ok_obj = mk_finding(
+            FindingKind::Obstruction,
+            code.as_str(),
+            composite_certificate_detail(
+                "refuted",
+                Some(WireJson::obj([("verified", WireJson::Bool(true))])),
+            ),
+        );
+        validate_finding_detail(&ok_obj).unwrap();
+        // certificate 欠落や非 Object/Null は拒否
+        assert!(
+            validate_finding_detail(&mk_finding(
+                FindingKind::Obstruction,
+                code.as_str(),
+                detail_text("only detail without certificate key"),
+            ))
+            .is_err()
+        );
+        assert!(
+            validate_finding_detail(&mk_finding(
+                FindingKind::Obstruction,
+                code.as_str(),
+                WireJson::obj([
+                    ("detail", WireJson::Str("refuted".to_owned())),
+                    ("certificate", WireJson::Str("bad_type".to_owned())),
+                ]),
+            ))
+            .is_err()
+        );
+    }
+
+    let cmp_ok = mk_finding(
+        FindingKind::Obstruction,
+        DomainFindingCode::CompareReadingLawIncompatibility.as_str(),
+        compare_reading_law_incompatibility_detail("incompatible laws", WireJsonObject::new()),
+    );
+    validate_finding_detail(&cmp_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Obstruction,
+            DomainFindingCode::CompareReadingLawIncompatibility.as_str(),
+            WireJson::obj([("x", WireJson::Str("1".to_owned()))]),
+        ))
+        .is_err()
+    );
+
+    // 3. `false_match_counterexample` の必須 7 キー検証
+    let fm_ok = mk_finding(
+        FindingKind::Counterexample,
+        DomainFindingCode::FalseMatchCounterexample.as_str(),
+        WireJson::obj([
+            ("local_selections", WireJson::Obj(WireJsonObject::new())),
+            ("mismatched_coord", WireJson::Str("a1.x".to_owned())),
+            ("left_patch", WireJson::Str("P1".to_owned())),
+            ("left_value", WireJson::Str("1".to_owned())),
+            ("right_patch", WireJson::Str("P2".to_owned())),
+            ("right_value", WireJson::Str("2".to_owned())),
+            ("verified", WireJson::Bool(true)),
+        ]),
+    );
+    validate_finding_detail(&fm_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Counterexample,
+            DomainFindingCode::FalseMatchCounterexample.as_str(),
+            WireJson::obj([("mismatched_coord", WireJson::Str("a1.x".to_owned()))]),
+        ))
+        .is_err()
+    );
+
+    // 4. `conflict_set` の `priority` は `high_llm_candidate | medium_conflict | low_unverified` のみ許可
+    let mk_triage = |prio: &str| {
+        mk_finding(
+            FindingKind::Conflict,
+            DomainFindingCode::ConflictSet.as_str(),
+            WireJson::obj([
+                ("priority", WireJson::Str(prio.to_owned())),
+                ("kind", WireJson::Str("conflict_set".to_owned())),
+                ("source_ids", WireJson::Arr(Vec::new())),
+                ("candidate_ids", WireJson::Arr(Vec::new())),
+                ("origin_kinds", WireJson::Arr(Vec::new())),
+                ("reason", WireJson::Str("conflict".to_owned())),
+                ("locations", WireJson::Arr(Vec::new())),
+            ]),
+        )
+    };
+    validate_finding_detail(&mk_triage("high_llm_candidate")).unwrap();
+    validate_finding_detail(&mk_triage("medium_conflict")).unwrap();
+    validate_finding_detail(&mk_triage("low_unverified")).unwrap();
+    assert!(validate_finding_detail(&mk_triage("unknown_priority")).is_err());
+
+    // 5. `invariant_violated_detail_with_counts`（P-14）
+    let binds = BTreeMap::from([("e".to_owned(), "@s0/e1".to_owned())]);
+    let iv_ok = mk_finding(
+        FindingKind::Violation,
+        DomainFindingCode::InvariantViolated.as_str(),
+        invariant_violated_detail_with_counts("L.inv", &binds, "violated", 0, 70, true),
+    );
+    validate_finding_detail(&iv_ok).unwrap();
+    assert!(
+        validate_finding_detail(&mk_finding(
+            FindingKind::Violation,
+            DomainFindingCode::InvariantViolated.as_str(),
+            WireJson::obj([
+                ("invariant", WireJson::Str("L.inv".to_owned())),
+                ("target_kind", WireJson::Str("invariant".to_owned())),
+                ("bindings", WireJson::Obj(WireJsonObject::new())),
+                ("detail", WireJson::Str("violated".to_owned())),
+                ("truncated", WireJson::Str("not_a_bool".to_owned())),
+            ]),
+        ))
+        .is_err()
+    );
 }

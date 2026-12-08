@@ -204,13 +204,14 @@ pub fn run_verify_open_repair(
                         id: "f_open_imposs".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "closed_scope_repair_impossible".to_owned(),
+                        code: archsig_ir::DomainFindingCode::ClosedScopeRepairImpossible
+                            .as_str()
+                            .to_owned(),
                         title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
-                        detail: certs.get("open_repair").cloned().unwrap_or_else(|| {
-                            archsig_ir::finding_detail::detail_text(
-                                "closed-scope repair proved impossible",
-                            )
-                        }),
+                        detail: archsig_ir::finding_detail::composite_certificate_detail(
+                            "closed-scope repair proved impossible",
+                            certs.get("open_repair").cloned(),
+                        ),
                         locations: locs,
                     }],
                     candidates: Vec::new(),

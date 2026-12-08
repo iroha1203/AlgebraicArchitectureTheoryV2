@@ -688,15 +688,18 @@ pub(crate) fn run_plan_obs_interpretation(
                 id: format!("plan_obs.interp.refuted.{interp_id}"),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "interpretation_robustness_refuted".to_owned(),
+                code: archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted
+                    .as_str()
+                    .to_owned(),
                 title: format!(
                     "interpretation `{interp_id}` failed robustness or observation sufficiency"
                 ),
-                detail: certificates.get("robustness").cloned().unwrap_or_else(|| {
-                    archsig_ir::finding_detail::detail_text(format!(
+                detail: archsig_ir::finding_detail::composite_certificate_detail(
+                    format!(
                         "interpretation `{interp_id}` failed robustness or observation sufficiency"
-                    ))
-                }),
+                    ),
+                    certificates.get("robustness").cloned(),
+                ),
                 locations: Vec::new(),
             });
         }

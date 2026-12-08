@@ -573,12 +573,22 @@ pub fn run_migrate(
         checks.extend(shigure_checks_to_ir(&o.applicability));
         if matches!(o.verdict, ShVerdict::Refuted) {
             if let Some(ew) = &o.empty_witness {
+                let code = match *tag {
+                    "migration_plan" => archsig_ir::DomainFindingCode::MigrateMigrationPlanRefuted,
+                    "path" => archsig_ir::DomainFindingCode::MigratePathRefuted,
+                    "transfer" => archsig_ir::DomainFindingCode::MigrateTransferRefuted,
+                    other => {
+                        return Err(IrError::invalid_envelope(format!(
+                            "unexpected migration outcome tag `{other}`"
+                        )));
+                    }
+                };
                 certs.insert("empty_witness".to_owned(), ew.to_json());
                 findings.push(Finding {
                     id: format!("f_mig_{tag}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: format!("migrate_{tag}_refuted"),
+                    code: code.as_str().to_owned(),
                     title: format!("migration {tag} refuted (verified={})", ew.verified),
                     detail: ew.to_json(),
                     locations: Vec::new(),
@@ -588,7 +598,9 @@ pub fn run_migrate(
                     id: "f_mig_protocol".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "migrate_protocol_refuted".to_owned(),
+                    code: archsig_ir::DomainFindingCode::MigrateProtocolRefuted
+                        .as_str()
+                        .to_owned(),
                     title: "migration protocol execution refuted within step bound".to_owned(),
                     detail: o.to_json(),
                     locations: Vec::new(),
@@ -634,13 +646,15 @@ pub fn run_migrate(
                 id: "f_mig_direct_switch".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity,
-                code: "protocol_direct_switch_rejected".to_owned(),
+                code: archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected
+                    .as_str()
+                    .to_owned(),
                 title: "direct active-phase switch rejected by protocol execution check".to_owned(),
-                detail: pr
-                    .direct_switch_outcome
-                    .as_ref()
-                    .map(|o| o.to_json())
-                    .unwrap_or_else(|| WireJson::obj([("rejected", WireJson::Bool(true))])),
+                detail: archsig_ir::finding_detail::protocol_direct_switch_detail(
+                    true,
+                    "direct active-phase switch rejected by protocol execution check",
+                    pr.direct_switch_outcome.as_ref().map(|o| o.to_json()),
+                ),
                 locations: Vec::new(),
             });
         }

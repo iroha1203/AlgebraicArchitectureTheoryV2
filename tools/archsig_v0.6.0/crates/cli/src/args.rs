@@ -226,6 +226,8 @@ pub struct VerifyOpts {
     pub closed_scope: bool,
     pub exposes: Vec<String>,
     pub change: Option<String>,
+    pub max_violations: Option<usize>,
+    pub all_violations: bool,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -138,8 +138,10 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 設計ルール検証・値評価・欠測下部分評価・全語安全性・閉部分観測の修復不能証明を実行する。
 
 ```sh
-archsig verify                                       # 全 required invariant を既定 snapshot で一括検証
+archsig verify                                       # 全 required invariant を既定 snapshot で一括検証（1 invariant あたり既定上限 50 件まで違反列挙）
 archsig verify --target BillingRules.non_negative_total --snapshot v1
+archsig verify --max-violations 10 --snapshot v1     # 1 invariant あたりの違反列挙上限を 10 件に変更
+archsig verify --all-violations --snapshot v1        # max_enum_points 内の全違反タプルを取得
 archsig verify --eval BillingRules.net_amount --bind inv=@v1/inv_cancel
 archsig verify --on h_sol_7f3a#0                     # solve が返した候補ハンドル上で再検証
 archsig verify --all-words [--entity Invoice] [--target BillingRules.non_negative_total] \
@@ -148,6 +150,9 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
   --change ModA.local_fix --snapshot v1              # 閉部分観測の外部非依存不能証明
 ```
 
+* 通常評価経路では、`max_enum_points` 内のタプルを走査し、既定で 1 `invariant` あたり最大 **50 件** までの違反タプルを `findings[]`（`code: "invariant_violated"`）へ列挙する。
+  * `--max-violations <N>`（`N >= 1`、0 や非整数は exit `64`）で 1 `invariant` あたりの列挙上限を変更でき、`--all-violations` で `max_enum_points` 内の全違反タプルを取得できる。`--max-violations` と `--all-violations` の併用、および `--eval` / `--all-words` / `--closed-scope` との併用は不可（exit `64`）。
+  * 走査した違反総数と打ち切り有無は、各 `invariant_violated` の `detail`（`violation_index`, `total_violations`, `truncated`）、応答 `summary`、および監査証跡 `certificates.verify_violations` に明記する（`--jobs N` でも `--jobs 1` と順序・内容が一致する）。
 * `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
 * 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
 * `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・局所対象外の `required invariant` 由来の周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。

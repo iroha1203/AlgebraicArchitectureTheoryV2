@@ -359,8 +359,33 @@ pub fn run_visibility(
 
     let mut cands = Vec::new();
     let mut certs = BTreeMap::new();
+    let mut findings = Vec::new();
     if let Some(vd) = &sh_out.visibility() {
         certs.insert("visibility_detail".to_owned(), vd.to_json());
+        if let Some(cx) = &vd.false_match_counterexample {
+            let sev = if matches!(
+                sh_out.verdict,
+                archsig_shigure::ir::result::Verdict::Refuted
+            ) {
+                archsig_ir::Severity::Blocking
+            } else {
+                archsig_ir::Severity::Warning
+            };
+            findings.push(archsig_ir::Finding {
+                id: "f_vis_false_match".to_owned(),
+                kind: archsig_ir::FindingKind::Counterexample,
+                severity: sev,
+                code: archsig_ir::DomainFindingCode::FalseMatchCounterexample
+                    .as_str()
+                    .to_owned(),
+                title: format!(
+                    "false match counterexample on `{}` ({} vs {})",
+                    cx.mismatched_coord, cx.left_patch, cx.right_patch
+                ),
+                detail: cx.to_json(),
+                locations: Vec::new(),
+            });
+        }
         for (idx, mset) in vd.min_cost_completions.iter().enumerate() {
             cands.push(CandidateEntry {
                 index: idx,
@@ -397,7 +422,7 @@ pub fn run_visibility(
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             summary,
             candidates: cands,
-            findings: Vec::new(),
+            findings,
             next_actions: Vec::new(),
             extra_certs: certs,
             inputs_doc,

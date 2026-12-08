@@ -360,6 +360,27 @@ pub(crate) fn parse_verify_args(args: &[String]) -> IrResult<VerifyOpts> {
             }
             "--expose" => push_csv(&mut out.exposes, &next_val(args, &mut i, iv, k)?),
             "--change" => out.change = Some(next_val(args, &mut i, iv, k)?),
+            "--max-violations" => {
+                let raw = next_val(args, &mut i, iv, k)?;
+                let n: usize = raw.parse().map_err(|_| {
+                    IrError::usage(
+                        "invalid_flag_value",
+                        format!("`--max-violations` expects a positive integer >= 1, got `{raw}`"),
+                    )
+                })?;
+                if n == 0 {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--max-violations` must be >= 1",
+                    ));
+                }
+                out.max_violations = Some(n);
+            }
+            "--all-violations" => {
+                reject_inline_val(k, iv)?;
+                out.all_violations = true;
+                i += 1;
+            }
             other => return Err(unknown_flag_or_pos(other, "verify")),
         }
     }
@@ -400,6 +421,20 @@ pub(crate) fn parse_verify_args(args: &[String]) -> IrResult<VerifyOpts> {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--eval` on `archsig verify` cannot be combined with `--target`",
+        ));
+    }
+    if out.max_violations.is_some() && out.all_violations {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-violations` and `--all-violations` on `archsig verify` cannot be combined",
+        ));
+    }
+    if (out.max_violations.is_some() || out.all_violations)
+        && (out.eval_view.is_some() || out.all_words || out.closed_scope)
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-violations` / `--all-violations` on `archsig verify` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
         ));
     }
     Ok(out)

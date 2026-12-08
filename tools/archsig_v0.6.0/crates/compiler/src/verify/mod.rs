@@ -26,9 +26,9 @@ use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::run_verify_partial_with_jobs;
 use crate::verify::safe_scheme::run_verify_safe_scheme;
 use archsig_eval::{
-    EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
-    evaluate_invariants, evaluate_invariants_with_jobs, evaluate_view, extract_overlay_from_handle,
-    format_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
+    DEFAULT_MAX_VIOLATIONS, EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus,
+    VerifyEvalOptions, ViolationLimit, evaluate_invariants_with_limit, evaluate_view,
+    extract_overlay_from_handle, format_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
@@ -52,11 +52,13 @@ pub struct VerifyRequest {
     pub closed_scope: bool,
     pub exposes: Vec<String>,
     pub change: Option<String>,
+    pub max_violations: Option<usize>,
+    pub all_violations: bool,
 }
 
 impl VerifyRequest {
     pub fn canonical_args(&self, snap_id: &str) -> String {
-        let wire = WireJson::obj([
+        let mut pairs = vec![
             ("snapshot", WireJson::Str(snap_id.to_owned())),
             (
                 "targets",
@@ -111,8 +113,14 @@ impl VerifyRequest {
                     .as_ref()
                     .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
             ),
-        ]);
-        wire.to_canonical_json_line()
+        ];
+        if self.all_violations {
+            pairs.push(("all_violations", WireJson::Bool(true)));
+        }
+        if let Some(mv) = self.max_violations {
+            pairs.push(("max_violations", WireJson::Nat(mv as u64)));
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
     }
 }
 
@@ -162,6 +170,31 @@ pub fn compile_and_run_verify_with_jobs(
             "cannot combine `--all-words` and `--closed-scope`",
         ));
     }
+    if req.max_violations == Some(0) {
+        return Err(IrError::usage(
+            "invalid_flag_value",
+            "`--max-violations` must be >= 1",
+        ));
+    }
+    if req.max_violations.is_some() && req.all_violations {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--max-violations` and `--all-violations`",
+        ));
+    }
+    if (req.max_violations.is_some() || req.all_violations)
+        && (req.eval_view.is_some() || req.all_words || req.closed_scope)
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-violations` / `--all-violations` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
+        ));
+    }
+    let violation_limit = if req.all_violations {
+        ViolationLimit::All
+    } else {
+        ViolationLimit::UpTo(req.max_violations.unwrap_or(DEFAULT_MAX_VIOLATIONS))
+    };
     if req.all_words {
         return run_verify_safe_scheme(ctx, &snap_id, &canon, Some(&cache_key), req);
     }
@@ -207,9 +240,9 @@ pub fn compile_and_run_verify_with_jobs(
     };
 
     let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs <= 1 || target_names.is_empty() {
-        evaluate_invariants(ctx.ir, &opts, Some(ctx.control))
+        evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), 1, violation_limit)
     } else if target_names.len() == 1 {
-        evaluate_invariants_with_jobs(ctx.ir, &opts, Some(ctx.control), jobs)
+        evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), jobs, violation_limit)
     } else {
         let worker_count = jobs.min(target_names.len());
         let inner_jobs = (jobs / target_names.len()).max(1);
@@ -242,11 +275,12 @@ pub fn compile_and_run_verify_with_jobs(
                             overlay: opts_ref.overlay.clone(),
                             excluded_subjects: opts_ref.excluded_subjects.clone(),
                         };
-                        let r = evaluate_invariants_with_jobs(
+                        let r = evaluate_invariants_with_limit(
                             ir,
                             &sub_opts,
                             Some(&worker_ctrl),
                             inner_jobs,
+                            violation_limit,
                         );
                         if let Ok(mut slot) = out_ref[idx].lock() {
                             *slot = Some(r);
@@ -295,6 +329,7 @@ pub fn compile_and_run_verify_with_jobs(
 
     // 1. 具体的な違反（Refuted）が 1 件でもあれば欠測よりも先に `refuted` として確定報告する（強 Kleene）。
     let mut violation_findings: Vec<(String, Finding)> = Vec::new();
+    let mut violation_totals_by_inv: BTreeMap<String, (usize, usize, bool)> = BTreeMap::new();
     let mut non_missing_undet_findings = Vec::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
@@ -324,30 +359,59 @@ pub fn compile_and_run_verify_with_jobs(
                 ]));
             }
             InvariantStatus::Refuted {
-                bindings,
-                detail,
-                locations,
+                violations,
+                total_violations,
+                truncated,
+                ..
             } => {
-                let formatted_bindings: BTreeMap<String, String> = bindings
-                    .iter()
-                    .map(|(k, v)| (k.clone(), format_ir_value(v)))
-                    .collect();
-                violation_findings.push((
+                violation_totals_by_inv.insert(
                     out.qname.clone(),
-                    Finding {
-                        id: format!("f_viol_{idx}"),
-                        kind: FindingKind::Violation,
-                        severity: Severity::Blocking,
-                        code: "invariant_violated".to_owned(),
-                        title: detail.clone(),
-                        detail: archsig_ir::finding_detail::invariant_violated_detail(
-                            &out.qname,
-                            &formatted_bindings,
-                            detail,
-                        ),
-                        locations: locations.clone(),
-                    },
-                ));
+                    (violations.len(), *total_violations, *truncated),
+                );
+                inv_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("status", WireJson::Str("refuted".to_owned())),
+                    (
+                        "reported_violations",
+                        WireJson::Nat(violations.len() as u64),
+                    ),
+                    ("total_violations", WireJson::Nat(*total_violations as u64)),
+                    ("truncated", WireJson::Bool(*truncated)),
+                ]));
+                for (v_idx, v) in violations.iter().enumerate() {
+                    let formatted_bindings: BTreeMap<String, String> = v
+                        .bindings
+                        .iter()
+                        .map(|(k, val)| (k.clone(), format_ir_value(val)))
+                        .collect();
+                    let fid = if violations.len() == 1 {
+                        format!("f_viol_{idx}")
+                    } else {
+                        format!("f_viol_{idx}_{v_idx}")
+                    };
+                    violation_findings.push((
+                        out.qname.clone(),
+                        Finding {
+                            id: fid,
+                            kind: FindingKind::Violation,
+                            severity: Severity::Blocking,
+                            code: archsig_ir::DomainFindingCode::InvariantViolated
+                                .as_str()
+                                .to_owned(),
+                            title: v.detail.clone(),
+                            detail:
+                                archsig_ir::finding_detail::invariant_violated_detail_with_counts(
+                                    &out.qname,
+                                    &formatted_bindings,
+                                    &v.detail,
+                                    v_idx,
+                                    *total_violations,
+                                    *truncated,
+                                ),
+                            locations: v.locations.clone(),
+                        },
+                    ));
+                }
             }
             InvariantStatus::Undetermined {
                 code,
@@ -436,6 +500,58 @@ pub fn compile_and_run_verify_with_jobs(
                 let mut certificates = BTreeMap::new();
                 let mut backends_used = vec![BackendKind::BasicEval];
                 let mut checks = Vec::new();
+                let preserved_inv_names: std::collections::BTreeSet<String> = preserved_findings
+                    .iter()
+                    .filter_map(|f| {
+                        f.detail
+                            .as_obj("verify.finding.detail")
+                            .ok()
+                            .and_then(|o| o.get("invariant"))
+                            .and_then(|v| match v {
+                                WireJson::Str(s) => Some(s.clone()),
+                                _ => None,
+                            })
+                    })
+                    .collect();
+                let mut total_violations_sum = 0usize;
+                let mut any_truncated = false;
+                let mut inv_summary_docs = Vec::new();
+                for inv_name in &preserved_inv_names {
+                    if let Some(&(rep, tot, trunc)) = violation_totals_by_inv.get(inv_name) {
+                        total_violations_sum += tot;
+                        any_truncated |= trunc;
+                        inv_summary_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(inv_name.clone())),
+                            ("reported_violations", WireJson::Nat(rep as u64)),
+                            ("total_violations", WireJson::Nat(tot as u64)),
+                            ("truncated", WireJson::Bool(trunc)),
+                        ]));
+                    }
+                }
+                if total_violations_sum < preserved_findings.len() {
+                    total_violations_sum = preserved_findings.len();
+                }
+                let max_per_inv_wire = match violation_limit {
+                    ViolationLimit::All => WireJson::Null,
+                    ViolationLimit::UpTo(n) => WireJson::Nat(n as u64),
+                    ViolationLimit::FirstOnly => WireJson::Nat(1),
+                };
+                certificates.insert(
+                    "verify_violations".to_owned(),
+                    WireJson::obj([
+                        ("max_violations_per_invariant", max_per_inv_wire),
+                        (
+                            "reported_violations",
+                            WireJson::Nat(preserved_findings.len() as u64),
+                        ),
+                        (
+                            "total_violations",
+                            WireJson::Nat(total_violations_sum as u64),
+                        ),
+                        ("truncated", WireJson::Bool(any_truncated)),
+                        ("invariants", WireJson::Arr(inv_summary_docs)),
+                    ]),
+                );
                 let caveat = if ref_report.has_any_forall {
                     certificates.insert(
                         "open_domain".to_owned(),
@@ -448,6 +564,19 @@ pub fn compile_and_run_verify_with_jobs(
                 } else {
                     "concrete counterexample verified by Strong Kleene evaluator".to_owned()
                 };
+                let summary = if any_truncated {
+                    format!(
+                        "{} of {} invariant violation(s) shown on snapshot `{snap_id}` (truncated; pass `--max-violations <N>` or `--all-violations`): {}",
+                        preserved_findings.len(),
+                        total_violations_sum,
+                        preserved_findings[0].title
+                    )
+                } else {
+                    format!(
+                        "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
+                        total_violations_sum, preserved_findings[0].title
+                    )
+                };
                 return finalize_compute_outcome(
                     ctx,
                     Some(&cache_key),
@@ -456,11 +585,7 @@ pub fn compile_and_run_verify_with_jobs(
                         canonical_args: &canon,
                         verdict: Verdict::Refuted,
                         interrupt_kind: None,
-                        summary: format!(
-                            "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
-                            preserved_findings.len(),
-                            preserved_findings[0].title
-                        ),
+                        summary,
                         findings: preserved_findings,
                         candidates: Vec::new(),
                         missing_slots: Vec::new(),

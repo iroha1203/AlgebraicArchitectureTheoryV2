@@ -731,11 +731,21 @@ fn run_triage_multisource(
                     }
                 }
             }
+            let item_code = match item.kind.as_str() {
+                "conflict_set" => archsig_ir::DomainFindingCode::ConflictSet,
+                "support_candidate" => archsig_ir::DomainFindingCode::SupportCandidate,
+                "insufficient_candidates" => archsig_ir::DomainFindingCode::InsufficientCandidates,
+                other => {
+                    return Err(IrError::invalid_envelope(format!(
+                        "unexpected triage item kind `{other}`"
+                    )));
+                }
+            };
             findings.push(Finding {
                 id: format!("triage.item.{i}"),
                 kind: FindingKind::Conflict,
                 severity: Severity::Warning,
-                code: item.kind.clone(),
+                code: item_code.as_str().to_owned(),
                 title: item.reason.clone(),
                 detail: item.to_json(),
                 locations: locs,
