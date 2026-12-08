@@ -2776,7 +2776,6 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.framedEndpointPolynomialProbeValue_eq_value,
   SHIGURE.PolynomialRealizations.sharedEndpointChartProbeValue,
   SHIGURE.PolynomialRealizations.sharedEndpointChartProbeValue_eq_global,
-  SHIGURE.PolynomialRealizations.OriginalEndpointProbeReadout,
   SHIGURE.PolynomialRealizations.originalEndpointProbeReadout_of_recovery,
   SHIGURE.PolynomialRealizations.originalEndpoint_existsUnique_of_sharedGeometricOverlaps_with_probe,
   SHIGURE.PolynomialRealizations.framedPulledEndpointProbeValue,

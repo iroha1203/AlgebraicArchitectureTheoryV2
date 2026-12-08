@@ -24,6 +24,7 @@ local notation "Cᵣ" => sharedEndpointFrameCover E rank d cover D F
 
 variable {P Q k : Type u} [CommRing k]
 
+/-- Identify the pulled-back carrier with the carrier of the pulled-back model. -/
 private noncomputable def pulledModelCarrierIso {X Y : Scheme.{u}} (g : Y ⟶ X)
     {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {m : T.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds T.signature}
@@ -31,6 +32,7 @@ private noncomputable def pulledModelCarrierIso {X Y : Scheme.{u}} (g : Y ⟶ X)
     (Scheme.Modules.pullback g).obj (B.str.carrier s) ≅ (B.pullback g).str.carrier s :=
   Iso.refl _
 
+/-- Identify the two successive pullbacks of the carrier with its pullback along the chart map. -/
 private noncomputable def composedModelCarrierIso {X Y Z : Scheme.{u}}
     (f : Y ⟶ X) (g : Z ⟶ Y) (q : Z ⟶ X) (factor : g ≫ f = q)
     {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]

@@ -2,7 +2,16 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointPoly
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointDatumFrames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalEndpointFamilyOnSharedFrames
 
-/-! # Recover the same nonconstant endpoint probes on the actual shared affine frames -/
+/-!
+# Recover the same nonconstant endpoint probes on the actual shared affine frames
+
+## Implementation notes
+
+The refined datum and the global endpoint pulled back to a chart present the source
+carrier differently. The probe maps use the same source counit as endpoint recovery
+so that the chart matrices evaluate the restricted global seed and functional. The
+target already has the fixed pulled-back carrier.
+-/
 
 universe u v
 

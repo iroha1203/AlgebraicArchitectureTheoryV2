@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ModuleSheafNaturalMaps
 
-/-! # Scalar probes of actual module-sheaf arrows -/
+/-!
+# Scalar probes of actual module-sheaf arrows
+
+## Implementation notes
+
+The seed and linear functional are fixed on the original module sheaves before choosing
+a frame. Their contraction is a global section, so a chart reads it by the same pullback
+as its other coefficients. Transporting the two maps through a frame preserves the probe
+being evaluated.
+-/
 
 universe u
 

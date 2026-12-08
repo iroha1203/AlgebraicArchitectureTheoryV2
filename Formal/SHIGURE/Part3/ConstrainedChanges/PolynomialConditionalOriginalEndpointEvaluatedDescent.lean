@@ -25,21 +25,6 @@ local notation "A" => polynomialDescendedModel E rank d cover D
 
 variable {P Q k : Type u} [CommRing k]
 
-/-- The actual shared matrices retain the prescribed polynomial value at
-each chart of the original cover refinement. -/
-def OriginalEndpointProbeReadout
-    (locals : ∀ r, SheafPolynomialEndpointIso a (D.obj r) (F.pullback (cover.f r)))
-    (sort : sig.SortType)
-    (forwardProbes : P → EndpointScalarProbe ((A).str.carrier sort) (F.str.carrier (a.onSort sort)))
-    (reverseProbes : Q → EndpointScalarProbe (F.str.carrier (a.onSort sort)) ((A).str.carrier sort))
-    (coefficient : k →+* Γ(X, ⊤)) (polynomial : MvPolynomial (P ⊕ Q) k)
-    (whole : SheafPolynomialEndpointIso a A F) : Prop :=
-  let charts : SharedEndpointChartFamily E rank d cover D F a :=
-    originalEndpointFamilyOnSharedFrames E rank d cover D F a locals
-  ∀ i : (Cᵣ).I₀,
-    sharedEndpointChartProbeValue E rank d cover D F a charts sort forwardProbes reverseProbes coefficient polynomial i =
-      ((Cᵣ).f i).appTop (endpointPolynomialProbeValue (whole.onSort sort) forwardProbes reverseProbes coefficient polynomial)
-
 /-- A literal original-family readout determines the chart probe values
 of the same whole endpoint. -/
 theorem originalEndpointProbeReadout_of_recovery
@@ -49,13 +34,13 @@ theorem originalEndpointProbeReadout_of_recovery
     (reverse : Q → EndpointScalarProbe (F.str.carrier (a.onSort s)) ((A).str.carrier s))
     (coeff : k →+* Γ(X, ⊤)) (p : MvPolynomial (P ⊕ Q) k)
     (whole : SheafPolynomialEndpointIso a A F)
-    (recovers : originalCoverEndpoint E rank d cover D F a whole = L) :
-    OriginalEndpointProbeReadout E rank d cover D F a L s forward reverse coeff p whole := by
-  intro i
-  let charts : SharedEndpointChartFamily E rank d cover D F a :=
-    originalEndpointFamilyOnSharedFrames E rank d cover D F a L
-  exact SHIGURE.PolynomialRealizations.sharedEndpointChartProbeValue_eq_global E rank d cover D F a
-    charts s forward reverse coeff p i whole
+    (recovers : originalCoverEndpoint E rank d cover D F a whole = L)
+    (i : (Cᵣ).I₀) :
+    sharedEndpointChartProbeValue E rank d cover D F a
+        (originalEndpointFamilyOnSharedFrames E rank d cover D F a L) s forward reverse coeff p i =
+      ((Cᵣ).f i).appTop (endpointPolynomialProbeValue (whole.onSort s) forward reverse coeff p) :=
+  SHIGURE.PolynomialRealizations.sharedEndpointChartProbeValue_eq_global E rank d cover D F a
+    (originalEndpointFamilyOnSharedFrames E rank d cover D F a L) s forward reverse coeff p i whole
     (originalEndpointFamily_normalized_readout E rank d cover D F a L whole (congrFun recovers) i)
 
 /-- Geometric compatibility recovers the original whole endpoint, and
@@ -70,12 +55,16 @@ theorem originalEndpoint_existsUnique_of_sharedGeometricOverlaps_with_probe
       (originalEndpointFamilyOnSharedFrames E rank d cover D F a L)) :
     ∃! whole : SheafPolynomialEndpointIso a A F,
       originalCoverEndpoint E rank d cover D F a whole = L ∧
-        OriginalEndpointProbeReadout E rank d cover D F a L s forward reverse coeff p whole :=
+        ∀ i : (Cᵣ).I₀,
+          sharedEndpointChartProbeValue E rank d cover D F a
+              (originalEndpointFamilyOnSharedFrames E rank d cover D F a L) s forward reverse coeff p i =
+            ((Cᵣ).f i).appTop (endpointPolynomialProbeValue (whole.onSort s) forward reverse coeff p) :=
   ExistsUnique.elim
     (originalEndpointFamily_recovers_of_sharedFrameOverlaps E rank d cover D F a L checks)
     (fun whole recovers unique =>
       ExistsUnique.intro whole
-        ⟨recovers, originalEndpointProbeReadout_of_recovery E rank d cover D F a L s forward reverse coeff p whole recovers⟩
+        ⟨recovers, fun i =>
+          originalEndpointProbeReadout_of_recovery E rank d cover D F a L s forward reverse coeff p whole recovers i⟩
         (fun other result => unique other result.1))
 
 end SHIGURE.PolynomialRealizations
