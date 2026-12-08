@@ -184,13 +184,18 @@ pub fn solve_fp_algebraic(
     let mut partial = vec![zero_fp.clone(); n];
     let mut node_budget = limits.max_fp_points.max(1);
     let mut exact_complete = true;
+    let tri_ctx = TriangularFpCtx {
+        equations,
+        invertibles,
+        zero_fp: &zero_fp,
+        modulus,
+        limits,
+        max_solutions: max_solutions.max(1),
+    };
     solve_triangular_fp_rec(
         n,
         lex_gb.basis_polys(),
-        &zero_fp,
-        modulus,
-        limits,
-        max_solutions.max(1),
+        &tri_ctx,
         &mut node_budget,
         &mut exact_complete,
         &mut partial,
@@ -287,24 +292,36 @@ fn verify_fp_point(equations: &[Poly<FpElem>], invertibles: &[Poly<FpElem>], pt:
             .all(|g| g.eval_at(pt).is_ok_and(|v| !v.is_zero()))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct TriangularFpCtx<'a> {
+    equations: &'a [Poly<FpElem>],
+    invertibles: &'a [Poly<FpElem>],
+    zero_fp: &'a FpElem,
+    modulus: &'a BigUint,
+    limits: &'a ShigureLimits,
+    max_solutions: usize,
+}
+
 fn solve_triangular_fp_rec(
     remaining_vars: usize,
     basis: &[Poly<FpElem>],
-    zero_fp: &FpElem,
-    modulus: &BigUint,
-    limits: &ShigureLimits,
-    max_solutions: usize,
+    tctx: &TriangularFpCtx<'_>,
     budget: &mut usize,
     exact_complete: &mut bool,
     partial: &mut Vec<FpElem>,
     sols: &mut Vec<Vec<FpElem>>,
 ) -> Result<(), SilenceReason> {
+    let zero_fp = tctx.zero_fp;
+    let modulus = tctx.modulus;
+    let limits = tctx.limits;
+    let max_solutions = tctx.max_solutions;
     if sols.len() >= max_solutions {
+        *exact_complete = false;
         return Ok(());
     }
     if remaining_vars == 0 {
-        sols.push(partial.clone());
+        if verify_fp_point(tctx.equations, tctx.invertibles, partial) {
+            sols.push(partial.clone());
+        }
         return Ok(());
     }
     crate::control::check_cancelled("fp_triangular_solve").map_err(map_fp_alg_err)?;
@@ -343,6 +360,7 @@ fn solve_triangular_fp_rec(
 
     for root in candidates {
         if sols.len() >= max_solutions {
+            *exact_complete = false;
             break;
         }
         if *budget == 0 {
@@ -370,10 +388,7 @@ fn solve_triangular_fp_rec(
         solve_triangular_fp_rec(
             remaining_vars - 1,
             &next_basis,
-            zero_fp,
-            modulus,
-            limits,
-            max_solutions,
+            tctx,
             budget,
             exact_complete,
             partial,

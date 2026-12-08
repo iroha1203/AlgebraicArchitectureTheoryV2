@@ -184,6 +184,30 @@ fn issue6930_fp_groebner_large_prime_cantor_zassenhaus_and_quotient() {
     )
     .unwrap();
     assert!(strata_bad.is_empty(), "y2 ∉ (y1 - c*y2, y1 - y2^2) over Fp(5)[c]");
+
+    // Regression (Finding #3): y - x^2 = 0 with invertible x and max_solutions = 1
+    // must skip (0, 0) on the Zariski closure without consuming max_solutions.
+    let p_big = BigUint::from(1_000_003u64);
+    let xy_vars = VarOrder::new(vec!["x".into(), "y".into()]).unwrap();
+    let xy_bind = ExprBindings::params_only(&xy_vars);
+    let eq_parabola = Poly::from_expr_fp(&(pv("y") - PolyExpr::pow(pv("x"), 2)), &xy_bind, &p_big).unwrap();
+    let inv_x = Poly::from_expr_fp(&pv("x"), &xy_bind, &p_big).unwrap();
+    let fp_res = solve_fp_algebraic(
+        &[eq_parabola],
+        &[inv_x],
+        &xy_vars,
+        &p_big,
+        1,
+        &limits,
+    )
+    .unwrap();
+    match fp_res {
+        FpAlgebraicOutcome::Solutions(pts) => {
+            assert_eq!(pts.len(), 1);
+            assert!(!pts[0][0].is_zero(), "(0, 0) violates invertible x and must be skipped");
+        }
+        other => panic!("expected 1 open point on parabola with x != 0, got {other:?}"),
+    }
 }
 
 #[test]
@@ -302,4 +326,12 @@ fn issue6930_hensel_lemma_c12_refutation_and_newton_lifting() {
     assert!(w_xy.verified);
     assert!(e1.eval_at(&w_xy.point).unwrap().coeff_is_zero());
     assert!(e2.eval_at(&w_xy.point).unwrap().coeff_is_zero());
+
+    // Regression (Finding #2): mismatched num_vars on invs_z must return ArityMismatch, not false obstruction
+    let bad_inv = Poly::from_expr_z(&pv("x"), &bxy).unwrap();
+    let err = try_prime_power_refutation_z(&[], &[bad_inv], 1, &limits);
+    assert!(
+        matches!(err, Err(AlgebraError::ArityMismatch { expected: 1, actual: 2 })),
+        "expected ArityMismatch for invs_z, got {err:?}"
+    );
 }

@@ -529,7 +529,13 @@ pub(crate) fn specialize_expr_for_discrete(
                 }
                 return specialize_expr_for_discrete(lhs, sctx, br, local_env, depth + 1);
             }
-            Ok(expr.clone())
+            let sl = specialize_expr_for_discrete(lhs, sctx, br, local_env, depth + 1)?;
+            let sr = specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1)?;
+            Ok(wrap(TypedExprKind::Binary {
+                op: BinaryOp::Or,
+                lhs: Box::new(sl),
+                rhs: Box::new(sr),
+            }))
         }
         TypedExprKind::Binary { op, lhs, rhs } => {
             let sl = specialize_expr_for_discrete(lhs, sctx, br, local_env, depth + 1)?;

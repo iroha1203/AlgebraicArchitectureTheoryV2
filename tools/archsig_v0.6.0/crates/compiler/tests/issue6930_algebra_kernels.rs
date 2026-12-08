@@ -80,7 +80,7 @@ law HybridLaw using Hybrid {
   change tune(c: Config, t: Tier, k: Q) {
     allow c.tier = t cost 1;
     allow c.active = true cost 1;
-    allow c.limit = if t == Tier.Pro then k * 2 else k cost 1;
+    allow c.limit = if c.tier == Tier.Basic then (if t == Tier.Pro then k * 2 else k) else 99 cost 1;
     goal c.limit' == 10;
   }
 

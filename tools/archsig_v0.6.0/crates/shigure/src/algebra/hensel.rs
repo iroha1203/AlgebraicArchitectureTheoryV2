@@ -40,6 +40,12 @@ pub fn try_prime_power_refutation_z(
     num_vars: usize,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselLocalObstruction>, AlgebraError> {
+    if let Some(bad) = eqs_z.iter().chain(invs_z).find(|p| p.num_vars() != num_vars) {
+        return Err(AlgebraError::ArityMismatch {
+            expected: num_vars,
+            actual: bad.num_vars(),
+        });
+    }
     if num_vars == 0 {
         return Ok(None);
     }
@@ -214,24 +220,28 @@ fn enumerate_base_mod_p(
     out: &mut Vec<Vec<BigInt>>,
 ) -> Result<bool, AlgebraError> {
     if idx == num_vars {
-        let eq_ok = eqs_z
-            .iter()
-            .all(|eq| eq.eval_at(coord).is_ok_and(|v| (v % p_big).is_zero()));
+        let mut eq_ok = true;
+        for eq in eqs_z {
+            if !(eq.eval_at(coord)? % p_big).is_zero() {
+                eq_ok = false;
+                break;
+            }
+        }
         if !eq_ok {
             return Ok(true);
         }
-        let inv_ok = invs_z.iter().all(|g| {
-            g.eval_at(coord).is_ok_and(|v| {
-                let r = v.mod_floor(p_big);
-                r == BigInt::from(1) || r == p_big - BigInt::from(1)
-            })
-        });
-        if inv_ok {
-            if out.len() >= node_cap {
-                return Ok(false);
+        let one = BigInt::from(1);
+        let minus_one = p_big - &one;
+        for g in invs_z {
+            let r = g.eval_at(coord)?.mod_floor(p_big);
+            if r != one && r != minus_one {
+                return Ok(true);
             }
-            out.push(coord.clone());
         }
+        if out.len() >= node_cap {
+            return Ok(false);
+        }
+        out.push(coord.clone());
         return Ok(true);
     }
     for d in 0..p {
@@ -285,16 +295,25 @@ fn push_kernel_lifts(
         }
         tmp /= total.max(1);
         let _ = tmp;
-        let eq_ok = eqs_z
-            .iter()
-            .all(|eq| eq.eval_at(&cand).is_ok_and(|v| (v % next_mod).is_zero()));
-        let inv_ok = invs_z.iter().all(|g| {
-            g.eval_at(&cand).is_ok_and(|v| {
-                let r = v.mod_floor(next_mod);
-                r == BigInt::from(1) || r == next_mod - BigInt::from(1)
-            })
-        });
-        if eq_ok && inv_ok {
+        let mut ok = true;
+        for eq in eqs_z {
+            if !(eq.eval_at(&cand)? % next_mod).is_zero() {
+                ok = false;
+                break;
+            }
+        }
+        if ok {
+            let one = BigInt::from(1);
+            let minus_one = next_mod - &one;
+            for g in invs_z {
+                let r = g.eval_at(&cand)?.mod_floor(next_mod);
+                if r != one && r != minus_one {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if ok {
             if out.len() >= node_cap {
                 return Ok(false);
             }
@@ -324,16 +343,25 @@ fn independently_verify_mod_pk(
                 *coord = BigInt::from(tmp % m_u64);
                 tmp /= m_u64;
             }
-            let eq_ok = eqs_z
-                .iter()
-                .all(|eq| eq.eval_at(&pt).is_ok_and(|v| (v % modulus).is_zero()));
-            let inv_ok = invs_z.iter().all(|g| {
-                g.eval_at(&pt).is_ok_and(|v| {
-                    let r = v.mod_floor(modulus);
-                    r == BigInt::from(1) || r == modulus - BigInt::from(1)
-                })
-            });
-            if eq_ok && inv_ok {
+            let mut ok = true;
+            for eq in eqs_z {
+                if !(eq.eval_at(&pt)? % modulus).is_zero() {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                let one = BigInt::from(1);
+                let minus_one = modulus - &one;
+                for g in invs_z {
+                    let r = g.eval_at(&pt)?.mod_floor(modulus);
+                    if r != one && r != minus_one {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
                 return Ok(false);
             }
         }
@@ -351,6 +379,12 @@ pub fn try_hensel_newton_root_z(
     baseline_hint: Option<&[BigInt]>,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselNewtonWitness<BigInt>>, AlgebraError> {
+    if let Some(bad) = eqs_z.iter().chain(invs_z).find(|p| p.num_vars() != num_vars) {
+        return Err(AlgebraError::ArityMismatch {
+            expected: num_vars,
+            actual: bad.num_vars(),
+        });
+    }
     if num_vars == 0 || eqs_z.is_empty() {
         return Ok(None);
     }
@@ -428,6 +462,12 @@ pub fn try_hensel_newton_root_q(
     baseline_hint: Option<&[Rat]>,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselNewtonWitness<Rat>>, AlgebraError> {
+    if let Some(bad) = eqs_q.iter().chain(invs_q).find(|p| p.num_vars() != num_vars) {
+        return Err(AlgebraError::ArityMismatch {
+            expected: num_vars,
+            actual: bad.num_vars(),
+        });
+    }
     if num_vars == 0 || eqs_q.is_empty() {
         return Ok(None);
     }

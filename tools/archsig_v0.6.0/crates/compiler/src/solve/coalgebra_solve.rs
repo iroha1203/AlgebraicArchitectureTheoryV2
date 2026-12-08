@@ -255,7 +255,7 @@ fn try_coalgebra_global_empty(
                     dctx,
                     RefutedDiagArgs {
                         backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        eqs_q: &eqs_q,
+                        eqs_q: &[],
                         z_affine: None,
                         has_open_conditions: !invs_q.is_empty(),
                         has_ineq: !prob.inequalities_le_zero.is_empty(),

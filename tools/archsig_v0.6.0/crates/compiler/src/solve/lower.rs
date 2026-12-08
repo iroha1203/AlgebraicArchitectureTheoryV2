@@ -323,7 +323,7 @@ pub fn lower_solve_problem(
         entity_params: &entity_params,
         numeric_search_vars: &numeric_search_vars,
         mutable_type_fields: &mutable_type_fields,
-        separate_pre_post: false,
+        separate_pre_post: true,
         domain: &domain,
         control,
     };

@@ -85,6 +85,7 @@ impl StrongGroebnerBasisZ {
         let mut basis_lms: Vec<Monomial> = Vec::new();
         let mut queue: BinaryHeap<PairEntryZ> = BinaryHeap::new();
 
+        let mut early_unit = false;
         for (idx, g) in generators.iter().enumerate() {
             if g.is_zero() {
                 continue;
@@ -102,19 +103,17 @@ impl StrongGroebnerBasisZ {
             if !red.poly.is_zero() {
                 let norm_r = normalize_positive_lc_z(red, order);
                 if push_basis_z(norm_r, &mut basis, &mut basis_lms, &mut queue, order) {
-                    return Ok(Self {
-                        vars,
-                        order,
-                        originals: generators.to_vec(),
-                        basis,
-                        basis_lms,
-                    });
+                    early_unit = true;
+                    break;
                 }
             }
         }
 
         let mut processed = 0usize;
         while let Some(PairEntryZ { i, j, .. }) = queue.pop() {
+            if early_unit {
+                break;
+            }
             crate::control::check_cancelled("strong_gb_z")?;
             processed += 1;
             if processed > max_pairs {
@@ -164,13 +163,7 @@ impl StrongGroebnerBasisZ {
                 if !red_g.poly.is_zero() {
                     let norm_g = normalize_positive_lc_z(red_g, order);
                     if push_basis_z(norm_g, &mut basis, &mut basis_lms, &mut queue, order) {
-                        return Ok(Self {
-                            vars,
-                            order,
-                            originals: generators.to_vec(),
-                            basis,
-                            basis_lms,
-                        });
+                        break;
                     }
                 }
             }
@@ -191,13 +184,7 @@ impl StrongGroebnerBasisZ {
                 if !red_s.poly.is_zero() {
                     let norm_s = normalize_positive_lc_z(red_s, order);
                     if push_basis_z(norm_s, &mut basis, &mut basis_lms, &mut queue, order) {
-                        return Ok(Self {
-                            vars,
-                            order,
-                            originals: generators.to_vec(),
-                            basis,
-                            basis_lms,
-                        });
+                        break;
                     }
                 }
             }
