@@ -11,7 +11,9 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 open RealizationFamilies
 
-private theorem canonicalFramedTransition {X Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
+/-- In the pullbacks of one global free frame, the canonical transition
+is the comparison between the two induced frames. -/
+theorem canonicalFramedTransition {X Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
     (M : X.Modules) (hM : IsQuasiCoherentModule M) {m : ℕ}
     (frame : Marked.freeModuleSheaf X m ≅ M) (q : Y ⟶ X) {r l : cover.I₀}
     (a : Y ⟶ cover.X r) (b : Y ⟶ cover.X l) (ha : a ≫ cover.f r = q) (hb : b ≫ cover.f l = q) :
