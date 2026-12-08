@@ -211,8 +211,10 @@ fn compile_subject_spec(
                         let vals = enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control))
                             .map_err(|e| e.to_string())?;
                         let sort_name = format!("{pname}_{fname}_sort");
-                        let str_vals: Vec<String> =
-                            vals.iter().map(archsig_eval::format_ir_value).collect();
+                        let str_vals: Vec<String> = vals
+                            .iter()
+                            .map(|v| format_partial_ir_value(ctx.ir, v))
+                            .collect();
                         sorts.insert(sort_name.clone(), str_vals.clone());
                         let slot_id = format!("{sid}.{fname}");
                         slots.push(PartialSlotDecl {
@@ -226,6 +228,19 @@ fn compile_subject_spec(
             }
             // 未確認 candidate を確定事実レコードとして混入させない（candidate は `triage` 専用）。
             let eval_law = lower_finite_law(ctx, snap_id, inv, subject_bind, &slot_names, opts)?;
+            let inv_missing_slots =
+                crate::partial_quantifier::collect_inv_missing_slots(ctx, snap_id, inv);
+            let quantifier_spec = crate::partial_quantifier::build_verify_quantifier_spec(
+                ctx,
+                snap_id,
+                std::slice::from_ref(&inv.qname),
+                &inv_missing_slots,
+            )
+            .ok()
+            .flatten();
+            let open_domain = crate::verify::open_domain::build_partial_open_domain_spec(
+                ctx.ir, snap_id, inv, None,
+            );
             Ok(PartialTaskSpec {
                 name: inv.qname.clone(),
                 representation: PartialRepresentation::FiniteTable(FinitePartialPresentation {
@@ -238,8 +253,8 @@ fn compile_subject_spec(
                     max_completions: ctx.ir.limits.max_enum_points,
                 }),
                 eval_laws: vec![eval_law],
-                quantifier_spec: None,
-                open_domain: None,
+                quantifier_spec,
+                open_domain,
                 provenance: prov,
                 undeclared_unobserved_slots: Vec::new(),
             })
@@ -323,6 +338,19 @@ fn compile_subject_spec(
                     poly_to_affine_row(p, &coord_names, &domain).map_err(|e| e.message())?;
                 eval_equations.push((format!("eval_{ei}"), coeffs, rhs));
             }
+            let affine_restriction =
+                crate::verify::open_domain::build_affine_restriction_spec(
+                    domain.clone(),
+                    coord_names.len(),
+                    &eval_equations,
+                    &record_rows,
+                );
+            let open_domain = crate::verify::open_domain::build_partial_open_domain_spec(
+                ctx.ir,
+                snap_id,
+                inv,
+                affine_restriction,
+            );
             Ok(PartialTaskSpec {
                 name: inv.qname.clone(),
                 representation: PartialRepresentation::Affine(AffinePartialPresentation {
@@ -336,7 +364,7 @@ fn compile_subject_spec(
                 }),
                 eval_laws: Vec::new(),
                 quantifier_spec: None,
-                open_domain: None,
+                open_domain,
                 provenance: prov,
                 undeclared_unobserved_slots: Vec::new(),
             })
@@ -556,7 +584,7 @@ fn expr_to_partial_term(
             && let Some(EffectiveField::Known { value, .. }) =
                 effective_field_state(snap_id, subj, field, opts)
         {
-            return Ok(PartialTerm::Const(archsig_eval::format_ir_value(value)));
+            return Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, value)));
         }
     }
     let snap = &ctx.ir.object_model.snapshots[snap_id];
@@ -583,8 +611,68 @@ fn expr_to_partial_term(
     let mut trace = EvalTrace::default();
     let val = eval_expr(&eval_ctx, expr, &env, &mut trace, 0).map_err(|e| e.to_string())?;
     match val.into_ir_value() {
-        Some(iv) => Ok(PartialTerm::Const(archsig_eval::format_ir_value(&iv))),
+        Some(iv) => Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, &iv))),
         None => Err("expression resolved to unknown without slot mapping".to_owned()),
+    }
+}
+
+fn format_partial_ir_value(ir: &UnifiedIr, val: &IrValue) -> String {
+    match val {
+        IrValue::Some(inner) => format!("some({})", format_partial_ir_value(ir, inner)),
+        IrValue::Tuple(xs) => format!(
+            "({})",
+            xs.iter()
+                .map(|x| format_partial_ir_value(ir, x))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::List(xs) => format!(
+            "[{}]",
+            xs.iter()
+                .map(|x| format_partial_ir_value(ir, x))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Set(xs) => format!(
+            "{{{}}}",
+            xs.iter()
+                .map(|x| format_partial_ir_value(ir, x))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Map(ps) => format!(
+            "{{{}}}",
+            ps.iter()
+                .map(|(k, v)| format!(
+                    "{}: {}",
+                    format_partial_ir_value(ir, k),
+                    format_partial_ir_value(ir, v)
+                ))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Ctor { path, args } => {
+            let suffix = format!(".{path}");
+            let canon = ir
+                .object_model
+                .data_types
+                .values()
+                .flat_map(|dt| dt.ctors.iter())
+                .find(|c| c.qname == *path || c.qname.ends_with(&suffix))
+                .map_or_else(|| path.clone(), |c| c.qname.clone());
+            if args.is_empty() {
+                canon
+            } else {
+                format!(
+                    "{canon}({})",
+                    args.iter()
+                        .map(|a| format_partial_ir_value(ir, a))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
+        }
+        other => archsig_eval::format_ir_value(other),
     }
 }
 

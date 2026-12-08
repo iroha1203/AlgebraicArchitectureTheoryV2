@@ -1,0 +1,257 @@
+//! Issue #6928: `record --complete` / `lock --locked` / `verify` / `solve` / `compose --migrate` /
+//! `verify --closed-scope` 実 CLI E2E 回帰テスト。
+
+mod common;
+
+use archsig_ir::{UndeterminedCode, Verdict, WireJsonExt};
+use common::{TRes, TempWs, cli, parse_env};
+use std::fs;
+
+#[test]
+fn e2e_complete_lock_open_domain_quantifier_migrate_and_closed_scope() -> TRes {
+    let ws = TempWs::new("issue6928_e2e")?;
+    let schema = r#"
+schema App version 1 {
+  data Tier "tier" { Free "free"; Pro "pro"; }
+  entity Account "account" {
+    tier: Tier "tier";
+    active: Bool "active";
+    busy: Q "busy";
+    quota: Q "quota";
+  }
+}
+"#;
+    let law = r#"
+law Policy using App {
+  expose patch_busy(a: Account) { reads a.busy; }
+  expose patch_quota(a: Account) { reads a.quota; }
+
+  invariant required all_accounts_ok(a: Account) {
+    forall x: Account . x.quota >= 0
+  }
+  invariant required quota_eq(a: Account) {
+    a.quota == 10
+  }
+  invariant required active_tier(a: Account) {
+    (a.active == true and a.tier == Tier.Pro) or (a.active == false and a.tier == Tier.Free)
+  }
+
+  change fix_tier(a: Account) {
+    allow a.tier = Tier.Pro cost 1;
+    allow a.tier = Tier.Free cost 1;
+    fix a.active;
+    fix a.busy;
+    fix a.quota;
+  }
+  change fix_nothing(a: Account) {
+    fix a.busy;
+    fix a.quota;
+  }
+
+  operation drain(a: Account) when a.busy == 1 {
+    a.busy' = 0;
+  }
+  migration direct_bad(a: Account) {
+    max_steps 1;
+    phase live resource 1 when a.busy == 1;
+    phase stopped resource 1 when a.busy == 0;
+    step hop from live to stopped changes [a.busy] cost 1 width 1;
+  }
+  migration two_routes(a: Account) {
+    max_steps 2;
+    phase s0 resource 1;
+    phase s1 resource 1;
+    phase s2 resource 1;
+    step e1a from s0 to s1 changes [a.busy] cost 1 width 1;
+    step e1b from s0 to s1 changes [a.quota] cost 1 width 1;
+    step e2 from s1 to s2 changes [a.busy] cost 1 width 1;
+  }
+}
+"#;
+    let map = r#"
+archmap AppMap using App {
+  origin sa observed via static_analysis @ "src/main.rs:1-4";
+  snapshot s1 by sa {
+    subject acc1: Account { tier = Tier.Free; active = true; busy = 1; quota = 5; }
+  }
+  snapshot s_part by sa {
+    subject acc_p: Account { tier = Tier.Pro; busy = 1; quota = 5; }
+  }
+  snapshot s_closed by sa {
+    subject acc_c: Account { tier = Tier.Pro; active = true; busy = 1; quota = -1; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+
+    // 1. Lock init
+    let lock_out = cli(&ws, &["lock"]);
+    assert_eq!(parse_env(&lock_out)?.verdict, Verdict::Established, "lock={}", lock_out.stdout);
+
+    // 2. Verify without `complete Account` -> Undetermined (unobserved_dependency)
+    let ver_uncov = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+        ],
+    ))?;
+    assert_eq!(ver_uncov.verdict, Verdict::Undetermined);
+    assert_eq!(
+        ver_uncov.findings[0].code,
+        UndeterminedCode::UnobservedDependency.as_str()
+    );
+
+    // 3. `archsig record --complete Account` -> now `verify` is Established
+    let rec_comp = parse_env(&cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa",
+            "--at",
+            "src/main.rs:1-4",
+            "--via",
+            "static_analysis",
+            "--complete",
+            "Account",
+        ],
+    ))?;
+    assert_eq!(rec_comp.verdict, Verdict::Established, "rec={rec_comp:?}");
+
+    let ver_cov = parse_env(&cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+            "--locked",
+        ],
+    ))?;
+    assert_eq!(ver_cov.verdict, Verdict::Established);
+
+    // 4. Modify anchored source lines -> `--locked` detects drift on complete anchor -> exit 65
+    ws.write(
+        "src/main.rs",
+        "// shifted line\nfn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
+    )?;
+    let ver_drift = cli(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "Policy.all_accounts_ok",
+            "--locked",
+        ],
+    );
+    assert_eq!(ver_drift.exit_code, 65, "drift={}", ver_drift.stdout);
+
+    // Relocate lock recovers cleanly
+    assert_eq!(
+        parse_env(&cli(&ws, &["lock", "--relocate"]))?.verdict,
+        Verdict::Established
+    );
+    assert_eq!(
+        parse_env(&cli(
+            &ws,
+            &[
+                "verify",
+                "--snapshot",
+                "s1",
+                "--target",
+                "Policy.all_accounts_ok",
+                "--locked",
+            ],
+        ))?
+        .verdict,
+        Verdict::Established
+    );
+
+    // 5. `solve` on `s_part` outputs quantifier_hierarchy certificate in evidence
+    let slv = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "Policy.fix_tier",
+            "--target",
+            "Policy.active_tier",
+            "--snapshot",
+            "s_part",
+            "--full-evidence",
+        ],
+    );
+    let e_slv = parse_env(&slv)?;
+    assert_eq!(e_slv.verdict, Verdict::Undetermined);
+    assert!(slv.stdout.contains("quantifier_hierarchy"));
+
+    // 6. `compose --migrate` (equal-cost paths + protocol violation)
+    let mig_opt = parse_env(&cli(
+        &ws,
+        &[
+            "compose",
+            "--migrate",
+            "Policy.two_routes",
+            "--max-steps",
+            "2",
+        ],
+    ))?;
+    assert_eq!(mig_opt.verdict, Verdict::Established);
+    assert!(mig_opt.candidates.len() >= 2);
+
+    let mig_bad = parse_env(&cli(
+        &ws,
+        &[
+            "compose",
+            "--migrate",
+            "Policy.direct_bad",
+            "--max-steps",
+            "1",
+        ],
+    ))?;
+    assert_eq!(mig_bad.verdict, Verdict::Refuted, "mig_bad={mig_bad:?}");
+
+    // 7. `verify --closed-scope` with 2 exposes verifies ambient_pullback_verified
+    let cs = cli(
+        &ws,
+        &[
+            "verify",
+            "--closed-scope",
+            "--snapshot",
+            "s_closed",
+            "--target",
+            "Policy.quota_eq",
+            "--expose",
+            "Policy.patch_busy,Policy.patch_quota",
+            "--change",
+            "Policy.fix_nothing",
+            "--full-evidence",
+        ],
+    );
+    let cs_env = parse_env(&cs)?;
+    assert_eq!(cs_env.verdict, Verdict::Refuted);
+    let ev_path = ws.root.join(cs_env.evidence_ref.as_deref().unwrap());
+    let ev_text = fs::read_to_string(ev_path)?;
+    let ev_wire = archsig_ir::json_wire::parse_wire_json(ev_text.as_bytes())?;
+    let or = ev_wire.as_obj("ev")?["certificates"]
+        .as_obj("c")?["open_repair"]
+        .as_obj("or")?;
+    assert!(
+        or["closed_impossibility"].as_obj("ci")?["ambient_pullback_verified"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    Ok(())
+}

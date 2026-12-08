@@ -297,6 +297,7 @@ pub(crate) fn parse_record_args(args: &[String]) -> IrResult<RecordOpts> {
                 i += 1;
             }
             "--alias" => out.aliases.push(next_val(args, &mut i, iv, k)?),
+            "--complete" => out.completes.push(next_val(args, &mut i, iv, k)?),
             "--remove" => {
                 // 2 トークン（例 `--remove candidate inv.cap` or `--remove subject x` or `--remove field x.y`）
                 if let Some(v) = iv {

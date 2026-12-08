@@ -67,7 +67,7 @@ pub fn run_verify_open_repair(
         }
     };
 
-    let ci = match build_closed_complex(ctx, snap_id, ch, &invs, &domain)? {
+    let ci = match build_closed_complex(ctx, snap_id, ch, &exposes, &invs, &domain)? {
         ComplexBuildOutcome::Ready(ci) => ci,
         ComplexBuildOutcome::EmptyFiber => {
             return finalize_empty_fiber(ctx, snap_id, canonical_args, cache_key, ch);
@@ -140,52 +140,85 @@ pub fn run_verify_open_repair(
     }
 
     match &sh_out.verdict {
-        ShVerdict::Refuted => finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "verify",
-                canonical_args,
-                verdict: Verdict::Refuted,
-                interrupt_kind: None,
-                summary: format!(
-                    "closed-scope repair under `{}` and expose [{}] is provably impossible (dual functional exists)",
-                    ch.qname,
-                    req.exposes.join(", ")
-                ),
-                findings: vec![Finding {
-                    id: "f_open_imposs".to_owned(),
-                    kind: FindingKind::Obstruction,
-                    severity: Severity::Blocking,
-                    code: "closed_scope_repair_impossible".to_owned(),
-                    title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
-                    detail: certs
-                        .get("open_repair")
-                        .cloned()
-                        .unwrap_or_else(|| {
-                            archsig_ir::finding_detail::detail_text(
-                                "closed-scope repair proved impossible",
-                            )
-                        }),
-                    locations: Vec::new(),
-                }],
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::OpenRepair],
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: reeval_ok,
-                caveat: "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
-                    .to_owned(),
-                applicability_checks: checks,
-                certificates: certs,
-                reevaluation_doc: reeval_doc,
-                inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
-            },
-        ),
+        ShVerdict::Refuted => {
+            let snap = &ctx.ir.object_model.snapshots[snap_id];
+            let mut locs = Vec::new();
+            let mut seen_locs = BTreeSet::new();
+            {
+                let mut push_prov = |prov: &archsig_ir::ProvenanceRef| {
+                    if let Some(loc) = archsig_ir::provenance_to_location(prov) {
+                        let key = (loc.path.clone(), loc.line_start, loc.line_end);
+                        if seen_locs.insert(key) {
+                            locs.push(loc);
+                        }
+                    }
+                };
+                for inv in &invs {
+                    for (_, pty) in &inv.entity_params {
+                        if let Some(tq) = crate::verify::open_repair_complex::param_type_qname(pty)
+                            && let Some(ids) = snap.subjects_by_type.get(tq)
+                        {
+                            for sid in ids {
+                                if let Some(subj) = snap.subjects.get(sid) {
+                                    push_prov(&subj.provenance);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if locs.is_empty()
+                && let Some(loc) = archsig_ir::provenance_to_location(&snap.provenance)
+            {
+                locs.push(loc);
+            }
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "verify",
+                    canonical_args,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "closed-scope repair under `{}` and expose [{}] is provably impossible (dual functional exists)",
+                        ch.qname,
+                        req.exposes.join(", ")
+                    ),
+                    findings: vec![Finding {
+                        id: "f_open_imposs".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: "closed_scope_repair_impossible".to_owned(),
+                        title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
+                        detail: certs
+                            .get("open_repair")
+                            .cloned()
+                            .unwrap_or_else(|| {
+                                archsig_ir::finding_detail::detail_text(
+                                    "closed-scope repair proved impossible",
+                                )
+                            }),
+                        locations: locs,
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::OpenRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: reeval_ok,
+                    caveat: "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
+                        .to_owned(),
+                    applicability_checks: checks,
+                    certificates: certs,
+                    reevaluation_doc: reeval_doc,
+                    inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                },
+            )
+        }
         ShVerdict::Established => finalize_compute_outcome(
             ctx,
             cache_key,
@@ -275,9 +308,9 @@ fn check_open_repair_applicability(
                 inv.expr_class.label()
             ));
         }
-        if inv.entity_params.len() > 1 || !inv.scalar_params.is_empty() {
+        if !inv.scalar_params.is_empty() {
             return Some(format!(
-                "invariant `{}` has multiple entity or scalar parameters unsupported in closed-scope complex",
+                "invariant `{}` has scalar parameters unsupported in closed-scope complex",
                 inv.qname
             ));
         }

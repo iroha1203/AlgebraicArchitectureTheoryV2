@@ -212,11 +212,17 @@ pub fn run_migrate(
         None
     };
 
-    // 3. 自動木分解 TreeGroupoidSpec 構成
+    // 3. 自動木分解 TreeGroupoidSpec 構成（groupoid 回復接続）
+    let (sg_start, sg_goal) = match &state_graph {
+        Some(sg) => (Some(sg.start.clone()), Some(sg.goal.clone())),
+        None => (req.from_phase.clone(), req.to_phase.clone()),
+    };
     let tree_groupoid = match build_auto_tree_groupoid(
         mig,
         eff_max_steps.unwrap_or(2) as usize,
         ctx.ir.limits.max_enum_points,
+        sg_start.as_deref(),
+        sg_goal.as_deref(),
     )? {
         Ok(tg) => tg,
         Err(detail) => {
@@ -328,6 +334,23 @@ pub fn run_migrate(
         None => (None, None),
     };
 
+    // 5. フェーズ不変条件・操作遷移を含む場合、ProtocolExecutionSpec による実行経路・直接切替検査を実行
+    let proto_res = match crate::compose::migrate_protocol::run_migrate_protocol(
+        ctx,
+        mig,
+        sg_start.as_deref(),
+        sg_goal.as_deref(),
+        eff_max_steps.unwrap_or(2) as usize,
+    )? {
+        Ok(r) => r,
+        Err((sig, detail)) => {
+            return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
+        }
+    };
+    if proto_res.is_some() && !backends.contains(&BackendKind::Path) {
+        backends.push(BackendKind::Path);
+    }
+
     // 全タスクの結果を集約
     let mut outcomes = vec![("migration_plan", &mp_out)];
     if let Some(ref po) = path_out {
@@ -335,6 +358,9 @@ pub fn run_migrate(
     }
     if let Some(ref to) = transfer_out {
         outcomes.push(("transfer", to));
+    }
+    if let Some(ref pr) = proto_res {
+        outcomes.push(("protocol", &pr.outcome));
     }
 
     for (tag, o) in &outcomes {
@@ -396,36 +422,155 @@ pub fn run_migrate(
     for (tag, o) in &outcomes {
         certs.insert((*tag).to_owned(), o.to_json());
         checks.extend(shigure_checks_to_ir(&o.applicability));
-        if matches!(o.verdict, ShVerdict::Refuted)
-            && let Some(ew) = &o.empty_witness
-        {
-            certs.insert(
-                "empty_witness".to_owned(),
-                ew.to_json());
+        if matches!(o.verdict, ShVerdict::Refuted) {
+            if let Some(ew) = &o.empty_witness {
+                certs.insert("empty_witness".to_owned(), ew.to_json());
+                findings.push(Finding {
+                    id: format!("f_mig_{tag}"),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: format!("migrate_{tag}_refuted"),
+                    title: format!("migration {tag} refuted (verified={})", ew.verified),
+                    detail: ew.to_json(),
+                    locations: Vec::new(),
+                });
+            } else if *tag == "protocol" {
+                findings.push(Finding {
+                    id: "f_mig_protocol".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: "migrate_protocol_refuted".to_owned(),
+                    title: "migration protocol execution refuted within step bound".to_owned(),
+                    detail: o.to_json(),
+                    locations: Vec::new(),
+                });
+            }
+        }
+    }
+
+    if let Some(ref pr) = proto_res {
+        let ds_doc = pr
+            .direct_switch_outcome
+            .as_ref()
+            .map(|o| o.to_json())
+            .unwrap_or(WireJson::Null);
+        certs.insert(
+            "protocol_direct_switch".to_owned(),
+            WireJson::obj([
+                (
+                    "direct_switch_rejected",
+                    WireJson::Bool(pr.direct_switch_rejected),
+                ),
+                (
+                    "checked_lengths",
+                    WireJson::Arr(
+                        pr.checked_lengths
+                            .iter()
+                            .map(|&l| WireJson::Nat(l as u64))
+                            .collect(),
+                    ),
+                ),
+                ("direct_switch_outcome", ds_doc),
+            ]),
+        );
+        if matches!(pr.outcome.verdict, ShVerdict::Refuted) && pr.direct_switch_rejected {
             findings.push(Finding {
-                id: format!("f_mig_{tag}"),
+                id: "f_mig_direct_switch".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: format!("migrate_{tag}_refuted"),
-                title: format!("migration {tag} refuted (verified={})", ew.verified),
-                detail: ew.to_json(),
+                code: "protocol_direct_switch_rejected".to_owned(),
+                title: "direct active-phase switch rejected by protocol execution check"
+                    .to_owned(),
+                detail: pr
+                    .direct_switch_outcome
+                    .as_ref()
+                    .map(|o| o.to_json())
+                    .unwrap_or_else(|| WireJson::obj([("rejected", WireJson::Bool(true))])),
                 locations: Vec::new(),
             });
         }
     }
 
     let cands = if verdict == Verdict::Established {
-        vec![CandidateEntry {
-            index: 0,
-            kind: "migration_plan".to_owned(),
-            label: format!(
-                "migration `{}` verified with max_steps={} (auto tree decomposition + state graph + transfer)",
-                mig.qname,
-                eff_max_steps.unwrap_or(0)
-            ),
-            cost: None,
-            payload: mp_out.to_json(),
-        }]
+        if let Some(mp_detail) = mp_out.migration_plan()
+            && let Some(tg) = &mp_detail.tree_groupoid
+            && !tg.optimal_objects.is_empty()
+        {
+            let mut entries = Vec::with_capacity(tg.optimal_objects.len());
+            for (idx, opt_obj) in tg.optimal_objects.iter().enumerate() {
+                let mut step_pairs: Vec<(usize, &str)> = opt_obj
+                    .iter()
+                    .filter_map(|(k, v)| {
+                        k.strip_prefix("__grp_step_")
+                            .and_then(|s| s.parse::<usize>().ok())
+                            .map(|si| (si, v.as_str()))
+                    })
+                    .collect();
+                step_pairs.sort_by_key(|(si, _)| *si);
+                let path_steps: Vec<String> = step_pairs
+                    .into_iter()
+                    .map(|(_, s)| s.to_owned())
+                    .collect();
+                let cost_str = tg.min_total_cost.clone();
+                let payload = if idx == 0 {
+                    mp_out.to_json()
+                } else {
+                    WireJson::obj([
+                        (
+                            "optimal_path",
+                            WireJson::Arr(path_steps.iter().cloned().map(WireJson::Str).collect()),
+                        ),
+                        (
+                            "assignment",
+                            WireJson::Obj(
+                                opt_obj
+                                    .iter()
+                                    .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "min_total_cost",
+                            cost_str.clone().map_or(WireJson::Null, WireJson::Str),
+                        ),
+                    ])
+                };
+                let label = if path_steps.is_empty() {
+                    format!(
+                        "migration `{}` optimal assignment #{}",
+                        mig.qname, idx
+                    )
+                } else {
+                    format!(
+                        "migration `{}` path #{}: {} (cost={})",
+                        mig.qname,
+                        idx,
+                        path_steps.join(" -> "),
+                        cost_str.as_deref().unwrap_or("?")
+                    )
+                };
+                entries.push(CandidateEntry {
+                    index: idx,
+                    kind: "migration_plan".to_owned(),
+                    label,
+                    cost: cost_str,
+                    payload,
+                });
+            }
+            entries
+        } else {
+            vec![CandidateEntry {
+                index: 0,
+                kind: "migration_plan".to_owned(),
+                label: format!(
+                    "migration `{}` verified with max_steps={} (auto tree decomposition + state graph + transfer)",
+                    mig.qname,
+                    eff_max_steps.unwrap_or(0)
+                ),
+                cost: None,
+                payload: mp_out.to_json(),
+            }]
+        }
     } else {
         Vec::new()
     };

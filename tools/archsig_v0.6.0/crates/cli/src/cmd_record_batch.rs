@@ -34,6 +34,7 @@ pub(crate) fn run_record_batch(
         || !opts.sets.is_empty()
         || opts.candidate
         || !opts.aliases.is_empty()
+        || !opts.completes.is_empty()
         || !opts.removes.is_empty()
         || opts.interpretation.is_some()
         || opts.trace.is_some()

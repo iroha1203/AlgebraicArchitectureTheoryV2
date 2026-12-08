@@ -9,9 +9,9 @@ use archsig_ir::{
     ResponseEnvelope, Severity, Verdict,
 };
 use archsig_lang::ast::archmap::{
-    ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl,
-    OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry, UpdateDecl,
-    ValueExpr,
+    ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, CompleteDecl, FieldAssign,
+    OriginDecl, OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry,
+    UpdateDecl, ValueExpr,
 };
 use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
 use archsig_lang::lexer::lex_source;
@@ -96,6 +96,7 @@ pub(crate) fn run_record(
         && opts.subject.is_none()
         && opts.sets.is_empty()
         && opts.aliases.is_empty()
+        && opts.completes.is_empty()
         && opts.interpretation.is_none()
         && opts.trace.is_none()
         && opts.snapshot.is_some()
@@ -145,7 +146,8 @@ pub(crate) fn run_record(
         || opts.candidate
         || opts.subject.is_some()
         || !opts.sets.is_empty()
-        || !opts.aliases.is_empty();
+        || !opts.aliases.is_empty()
+        || !opts.completes.is_empty();
     let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none() {
         origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id)?
     } else {
@@ -423,6 +425,36 @@ pub(crate) fn run_record(
             }
         }
 
+        if !opts.completes.is_empty() {
+            let (filter_field, filter_subject) = match opts.where_expr.as_deref() {
+                Some(raw_w) => {
+                    if opts.completes.len() > 1 {
+                        return Err(IrError::usage(
+                            "conflicting_flags",
+                            "`--where` cannot be combined with multiple `--complete` flags",
+                        ));
+                    }
+                    let (f, s) = parse_complete_where_cli(raw_w)?;
+                    (Some(f), Some(s))
+                }
+                None => (None, None),
+            };
+            for raw_ty in &opts.completes {
+                let ty = parse_type_ref_str(raw_ty)?;
+                actions.push(RecordAction::AddComplete {
+                    snapshot_id: snap_id.clone(),
+                    complete: CompleteDecl {
+                        ty,
+                        filter_field: filter_field.clone(),
+                        filter_subject: filter_subject.clone(),
+                        by_origin: origin_id.to_owned(),
+                        anchor: at_anchor.clone(),
+                        span: sp,
+                    },
+                });
+            }
+        }
+
         for rem_raw in &opts.removes {
             actions.push(RecordAction::RemoveItem {
                 snapshot_id: snap_id.clone(),
@@ -691,6 +723,15 @@ pub(crate) fn parse_param_str(raw: &str) -> IrResult<Param> {
 
 pub(crate) fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Expr> {
     parse_with("<cli:--where>", raw, parse_expr)
+}
+
+pub(crate) fn parse_complete_where_cli(raw: &str) -> IrResult<(String, String)> {
+    parse_with("<cli:--where>", raw, |p| {
+        let (field, _) = archsig_lang::parser::types::parse_field_key(p)?;
+        p.expect(&archsig_lang::lexer::TokenKind::EqEq)?;
+        let (subj, _) = p.expect_lower()?;
+        Ok((field, subj))
+    })
 }
 
 pub(crate) fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {

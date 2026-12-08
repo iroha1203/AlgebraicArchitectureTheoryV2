@@ -621,7 +621,9 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
         "closed_scope_repair_impossible"
         | "compare_reading_law_incompatibility"
         | "revision_refuted"
-        | "interpretation_robustness_refuted" => {}
+        | "interpretation_robustness_refuted"
+        | "migrate_protocol_refuted"
+        | "protocol_direct_switch_rejected" => {}
         _ => {
             return Err(IrError::invalid_envelope(format!(
                 "unknown finding code `{code}` without schema validator"

@@ -3,8 +3,8 @@
 use archsig_ir::{IrMigration, IrMigrationClause, IrResult};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
-    TreeBagSpec, TreeCostEntrySpec, TreeCostFnSpec, TreeEdgeSpec, TreeGroupoidSpec,
-    TreeRelationSpec, TreeVarSpec,
+    GroupoidStateIsoSpec, GroupoidStepMorSpec, TreeBagSpec, TreeCostEntrySpec, TreeCostFnSpec,
+    TreeEdgeSpec, TreeGroupoidAlgoSpec, TreeGroupoidSpec, TreeRelationSpec, TreeVarSpec,
 };
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,9 +15,12 @@ pub(crate) fn build_auto_tree_groupoid(
     mig: &IrMigration,
     steps: usize,
     max_enum_points: usize,
+    start_phase_opt: Option<&str>,
+    end_phase_opt: Option<&str>,
 ) -> IrResult<Result<Option<TreeGroupoidSpec>, String>> {
     let mut phase_names: Vec<String> = Vec::new();
     let mut step_items: Vec<(String, Vec<String>, Option<Rat>)> = Vec::new();
+    let mut directed_steps: Vec<(String, String, String, Rat)> = Vec::new();
     let mut bridge_pairs: Vec<(String, String, String)> = Vec::new();
 
     for cl in &mig.clauses {
@@ -34,6 +37,8 @@ pub(crate) fn build_auto_tree_groupoid(
             }
             IrMigrationClause::Step {
                 id,
+                from_phase,
+                to_phase,
                 cost,
                 after,
                 changes,
@@ -47,10 +52,34 @@ pub(crate) fn build_auto_tree_groupoid(
                         touched.push(key);
                     }
                 }
-                step_items.push((id.clone(), touched, c_rat));
+                step_items.push((id.clone(), touched, c_rat.clone()));
+                if let (Some(fp), Some(tp)) = (from_phase, to_phase) {
+                    directed_steps.push((
+                        id.clone(),
+                        fp.clone(),
+                        tp.clone(),
+                        c_rat.unwrap_or_else(|| Rat::from_int(BigInt::from(1))),
+                    ));
+                }
             }
             _ => {}
         }
+    }
+
+    let has_explicit_after = mig.clauses.iter().any(|cl| {
+        matches!(cl, IrMigrationClause::Step { after, .. } if !after.is_empty())
+    });
+
+    if !has_explicit_after && !directed_steps.is_empty() && phase_names.len() >= 2 {
+        return Ok(build_phase_path_groupoid(
+            &phase_names,
+            &directed_steps,
+            steps,
+            max_enum_points,
+            start_phase_opt,
+            end_phase_opt,
+        )
+        .map(Some));
     }
 
     if step_items.is_empty() && bridge_pairs.is_empty() {
@@ -251,4 +280,303 @@ fn compute_greedy_tree_decomposition(
     }
 
     (bags, tree_edges)
+}
+
+#[derive(Clone)]
+struct DirectedEdge {
+    id: String,
+    from: String,
+    to: String,
+    cost: Rat,
+}
+
+fn build_phase_path_groupoid(
+    phase_names: &[String],
+    directed_steps: &[(String, String, String, Rat)],
+    steps: usize,
+    max_enum_points: usize,
+    start_phase_opt: Option<&str>,
+    end_phase_opt: Option<&str>,
+) -> Result<TreeGroupoidSpec, String> {
+    let eff_steps = steps.max(1);
+    if eff_steps > max_enum_points.max(1) {
+        return Err(format!(
+            "tree_groupoid stage steps {eff_steps} exceeds max_enum_points={max_enum_points}"
+        ));
+    }
+    let start = start_phase_opt
+        .map(str::to_owned)
+        .unwrap_or_else(|| phase_names[0].clone());
+    let goal = end_phase_opt
+        .map(str::to_owned)
+        .unwrap_or_else(|| phase_names[phase_names.len() - 1].clone());
+
+    let mut all_phases: BTreeSet<String> = phase_names.iter().cloned().collect();
+    all_phases.insert(start.clone());
+    all_phases.insert(goal.clone());
+    for (_, f, t, _) in directed_steps {
+        all_phases.insert(f.clone());
+        all_phases.insert(t.clone());
+    }
+
+    let noop_id = format!("__noop_{goal}");
+    let mut edges: Vec<DirectedEdge> = directed_steps
+        .iter()
+        .map(|(id, f, t, c)| DirectedEdge {
+            id: id.clone(),
+            from: f.clone(),
+            to: t.clone(),
+            cost: c.clone(),
+        })
+        .collect();
+    if eff_steps > 1 || start == goal {
+        edges.push(DirectedEdge {
+            id: noop_id.clone(),
+            from: goal.clone(),
+            to: goal.clone(),
+            cost: Rat::zero(),
+        });
+    }
+
+    let edge_ids: Vec<String> = edges.iter().map(|e| e.id.clone()).collect();
+    let iso_id = |p: &str| format!("id_{p}");
+    let phase_iso_dom: Vec<String> = all_phases.iter().map(|p| iso_id(p)).collect();
+
+    let alpha_var = "__grp_alpha".to_owned();
+    let beta_var = "__grp_beta".to_owned();
+    let mut vars = vec![TreeVarSpec {
+        id: alpha_var.clone(),
+        domain: vec![iso_id(&start)],
+    }];
+    let mut step_vars = Vec::with_capacity(eff_steps);
+    let mut conn_vars = Vec::with_capacity(eff_steps.saturating_sub(1));
+    for k in 0..eff_steps {
+        let sv = format!("__grp_step_{k}");
+        vars.push(TreeVarSpec {
+            id: sv.clone(),
+            domain: edge_ids.clone(),
+        });
+        step_vars.push(sv);
+        if k + 1 < eff_steps {
+            let cv = format!("__grp_conn_{k}");
+            vars.push(TreeVarSpec {
+                id: cv.clone(),
+                domain: phase_iso_dom.clone(),
+            });
+            conn_vars.push(cv);
+        }
+    }
+    vars.push(TreeVarSpec {
+        id: beta_var.clone(),
+        domain: vec![iso_id(&goal)],
+    });
+
+    let mut relations = Vec::new();
+    let start_iso = iso_id(&start);
+    let goal_iso = iso_id(&goal);
+    let start_tuples: Vec<Vec<String>> = edges
+        .iter()
+        .filter(|e| e.from == start)
+        .map(|e| vec![start_iso.clone(), e.id.clone()])
+        .collect();
+    relations.push(TreeRelationSpec {
+        id: "rel_alpha".to_owned(),
+        vars: vec![alpha_var.clone(), step_vars[0].clone()],
+        tuples: start_tuples,
+    });
+
+    for k in 0..eff_steps.saturating_sub(1) {
+        let mut tuples = Vec::new();
+        for e1 in &edges {
+            for e2 in &edges {
+                if e1.to == e2.from && (e1.id != noop_id || e2.id == noop_id) {
+                    tuples.push(vec![e1.id.clone(), iso_id(&e1.to), e2.id.clone()]);
+                }
+            }
+        }
+        relations.push(TreeRelationSpec {
+            id: format!("rel_conn_{k}"),
+            vars: vec![
+                step_vars[k].clone(),
+                conn_vars[k].clone(),
+                step_vars[k + 1].clone(),
+            ],
+            tuples,
+        });
+    }
+
+    let end_tuples: Vec<Vec<String>> = edges
+        .iter()
+        .filter(|e| e.to == goal)
+        .map(|e| vec![e.id.clone(), goal_iso.clone()])
+        .collect();
+    relations.push(TreeRelationSpec {
+        id: "rel_beta".to_owned(),
+        vars: vec![step_vars[eff_steps - 1].clone(), beta_var.clone()],
+        tuples: end_tuples,
+    });
+
+    let cost_fns: Vec<TreeCostFnSpec> = step_vars
+        .iter()
+        .enumerate()
+        .map(|(k, sv)| TreeCostFnSpec {
+            id: format!("cost_step_{k}"),
+            vars: vec![sv.clone()],
+            default_cost: None,
+            entries: edges
+                .iter()
+                .map(|e| TreeCostEntrySpec {
+                    tuple: vec![e.id.clone()],
+                    cost: e.cost.clone(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    let (bags, tree_edges) = if eff_steps == 1 {
+        (
+            vec![TreeBagSpec {
+                id: "bag_0".to_owned(),
+                vars: vec![alpha_var.clone(), step_vars[0].clone(), beta_var.clone()],
+            }],
+            Vec::new(),
+        )
+    } else {
+        let mut b = Vec::with_capacity(eff_steps + 1);
+        b.push(TreeBagSpec {
+            id: "bag_0".to_owned(),
+            vars: vec![alpha_var.clone(), step_vars[0].clone()],
+        });
+        for k in 0..eff_steps - 1 {
+            b.push(TreeBagSpec {
+                id: format!("bag_{}", k + 1),
+                vars: vec![
+                    step_vars[k].clone(),
+                    conn_vars[k].clone(),
+                    step_vars[k + 1].clone(),
+                ],
+            });
+        }
+        b.push(TreeBagSpec {
+            id: format!("bag_{eff_steps}"),
+            vars: vec![step_vars[eff_steps - 1].clone(), beta_var.clone()],
+        });
+        let te = (0..b.len() - 1)
+            .map(|i| TreeEdgeSpec {
+                a: format!("bag_{i}"),
+                b: format!("bag_{}", i + 1),
+            })
+            .collect();
+        (b, te)
+    };
+
+    let state_isos: Vec<GroupoidStateIsoSpec> = all_phases
+        .iter()
+        .map(|p| GroupoidStateIsoSpec {
+            id: iso_id(p),
+            from: p.clone(),
+            to: p.clone(),
+        })
+        .collect();
+    let state_identities: Vec<(String, String)> = all_phases
+        .iter()
+        .map(|p| (p.clone(), iso_id(p)))
+        .collect();
+    let state_compositions: Vec<(String, String, String)> = all_phases
+        .iter()
+        .map(|p| {
+            let i = iso_id(p);
+            (i.clone(), i.clone(), i)
+        })
+        .collect();
+
+    // 等費用並列ステップ間の groupoid 射と合成表を構築
+    let mut parallel_buckets: BTreeMap<(String, String, String), Vec<&DirectedEdge>> =
+        BTreeMap::new();
+    for e in &edges {
+        parallel_buckets
+            .entry((e.from.clone(), e.to.clone(), e.cost.to_string()))
+            .or_default()
+            .push(e);
+    }
+
+    let mut step_mors = Vec::new();
+    let mut step_identities = Vec::new();
+    let mut step_compositions = Vec::new();
+    let step_mor_name = |a: &str, b: &str| -> String {
+        if a == b {
+            format!("id_{a}")
+        } else {
+            format!("mor_{a}_to_{b}")
+        }
+    };
+    for e in &edges {
+        step_identities.push((e.id.clone(), format!("id_{}", e.id)));
+    }
+    for bucket in parallel_buckets.values() {
+        let effective_bucket: Vec<&DirectedEdge> = if bucket.len() <= 6 {
+            bucket.clone()
+        } else {
+            // 巨大並列バケットは恒等射のみで閉性を保つ
+            for e in bucket {
+                let id_m = format!("id_{}", e.id);
+                step_mors.push(GroupoidStepMorSpec {
+                    id: id_m.clone(),
+                    from: e.id.clone(),
+                    to: e.id.clone(),
+                    src_iso: iso_id(&e.from),
+                    dst_iso: iso_id(&e.to),
+                });
+                step_compositions.push((id_m.clone(), id_m.clone(), id_m));
+            }
+            continue;
+        };
+        for ea in &effective_bucket {
+            for eb in &effective_bucket {
+                step_mors.push(GroupoidStepMorSpec {
+                    id: step_mor_name(&ea.id, &eb.id),
+                    from: ea.id.clone(),
+                    to: eb.id.clone(),
+                    src_iso: iso_id(&ea.from),
+                    dst_iso: iso_id(&ea.to),
+                });
+            }
+        }
+        // `recover_and_verify_groupoid`: `a * b` where `b.to == a.from`
+        for x in &effective_bucket {
+            for y in &effective_bucket {
+                for z in &effective_bucket {
+                    let a_mor = step_mor_name(&y.id, &z.id);
+                    let b_mor = step_mor_name(&x.id, &y.id);
+                    let ab_mor = step_mor_name(&x.id, &z.id);
+                    step_compositions.push((a_mor, b_mor, ab_mor));
+                }
+            }
+        }
+    }
+
+    let groupoid = TreeGroupoidAlgoSpec {
+        state_isos,
+        state_identities,
+        state_compositions,
+        state_var: None,
+        alpha_var: Some(alpha_var.clone()),
+        beta_var: Some(beta_var.clone()),
+        step_vars,
+        conn_vars,
+        fixed_vars: vec![alpha_var, beta_var],
+        step_mors,
+        step_identities,
+        step_compositions,
+    };
+
+    Ok(TreeGroupoidSpec {
+        steps: eff_steps,
+        vars,
+        relations,
+        cost_fns,
+        bags,
+        tree_edges,
+        groupoid: Some(groupoid),
+    })
 }

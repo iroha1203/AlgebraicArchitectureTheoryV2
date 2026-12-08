@@ -62,3 +62,5 @@ You never select internal solver names manually. The problem compiler maps your 
 - `solve` -> `show <handle>#0 --evidence` -> `verify --on <handle>#0`
 - Parallel `solve` handles -> `compose --merge <h1#0> <h2#0>`
 - `solve` -> `diff v0 --on <handle>#0` or `tla export --on <handle>#0`
+- **Snapshot binding & open-domain coverage**: Pass `--bind param=@snapshot/subject` to bind a parameter; type-wide `forall x: E` checks require matching `complete E` (or `complete E where field == subj`) records via `archsig record --complete ...`, returning `undetermined` (`unobserved_dependency`) when uncovered while preserving concrete refutations (`refuted`).
+- **Missing-slot quantifier analysis & migration path checks**: `solve` / `plan-obs` evaluate whether a valid or common unique repair exists across finite missing-slot completions and compute minimal separating observation sets; `compose --migrate` enumerates alternative equal-cost optimal paths and checks phase-guarded protocols against unsafe direct switching.

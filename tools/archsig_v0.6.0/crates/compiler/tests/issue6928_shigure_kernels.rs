@@ -1,0 +1,576 @@
+//! Issue #6928: 未接続 SHIGURE 計算核の統一 IR 自動接続テスト。
+
+mod common;
+
+use archsig_common::control::Control;
+use archsig_common::test_support::TempDir;
+use archsig_compiler::{
+    CompileCtx, ComposeMode, ComposeRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    VerifyRequest, compile_and_run_compose, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_verify,
+};
+use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
+use common::compile_inline;
+use std::path::Path;
+
+fn run_ver(
+    ir: &archsig_ir::UnifiedIr,
+    req: &VerifyRequest,
+) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
+    let ctx = CompileCtx {
+        ir,
+        state_dir: None::<&Path>,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    compile_and_run_verify(&ctx, req).expect("verify")
+}
+
+#[test]
+fn ac1_open_domain_collection_owned_type_wide_and_affine_restriction() {
+    let schema = r#"
+schema Org version 1 {
+  entity Dept "部門" { id: Z "ID"; }
+  entity Emp owned by owner: Dept "社員" {
+    dept: Ref<Dept> "部門";
+    budget: Z "予算";
+  }
+}
+"#;
+    let law = r#"
+law R using Org {
+  invariant required all_positive(e: Emp) {
+    forall x: Emp . x.budget >= 0
+  }
+  invariant required dept_positive(d: Ref<Dept>) {
+    forall x: Emp . (x.dept == d) implies (x.budget >= 0)
+  }
+  invariant required owned_or_col(d: Dept) {
+    (forall y in owned<Emp>(d) . y.budget >= 0) and
+    (forall y in [d] . true)
+  }
+}
+"#;
+    let map_uncovered = r#"
+archmap M using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s0 by o {
+    subject d1: Dept { id = 1; }
+    subject e1: Emp owned by d1 { dept = d1; budget = 10; }
+  }
+}
+"#;
+    let ir_uncov = compile_inline(schema, law, map_uncovered);
+
+    // 1. 型全体全称 (`all_positive`) で `complete Emp` が欠落 -> Undetermined (unobserved_dependency)
+    let (env_uncov, ev_uncov) = run_ver(
+        &ir_uncov,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["R.all_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_uncov.verdict, Verdict::Undetermined);
+    assert_eq!(
+        env_uncov.findings[0].code,
+        UndeterminedCode::UnobservedDependency.as_str()
+    );
+    assert!(env_uncov.next_actions.iter().any(|a| matches!(
+        a,
+        NextAction::RunCommand { command, .. } if command.contains("--complete")
+    )));
+    let od_uncov = ev_uncov.certificates["open_domain"]
+        .as_obj("open_domain")
+        .unwrap();
+    assert!(od_uncov["has_type_wide_forall"].as_bool("b").unwrap());
+    assert!(!od_uncov["all_covered"].as_bool("b").unwrap());
+    assert!(
+        !od_uncov["shigure_open_domain"]
+            .as_obj("sh")
+            .unwrap()["all_fibers_locally_exhaustive"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    // 2. フィルタ付き `dept_positive` で `complete Emp where dept == d1` 欠落 -> Undetermined, 記録後は Established
+    let (env_fib_uncov, _) = run_ver(
+        &ir_uncov,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["R.dept_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_fib_uncov.verdict, Verdict::Undetermined);
+
+    let map_covered = r#"
+archmap M using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s0 by o {
+    subject d1: Dept { id = 1; }
+    subject e1: Emp owned by d1 { dept = d1; budget = 10; }
+    complete Emp by o @ "org.rs:1-4";
+    complete Emp where dept == d1 by o @ "org.rs:1-4";
+  }
+}
+"#;
+    let ir_cov = compile_inline(schema, law, map_covered);
+    let (env_cov, ev_cov) = run_ver(
+        &ir_cov,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["R.all_positive".to_owned(), "R.dept_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_cov.verdict, Verdict::Established, "cov={env_cov:?}");
+    let od_cov = ev_cov.certificates["open_domain"]
+        .as_obj("open_domain")
+        .unwrap();
+    assert!(od_cov["all_covered"].as_bool("b").unwrap());
+    assert!(
+        od_cov["shigure_open_domain"]
+            .as_obj("sh")
+            .unwrap()["all_fibers_locally_exhaustive"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    let (env_owned, ev_owned) = run_ver(
+        &ir_uncov,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["R.owned_or_col".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_owned.verdict, Verdict::Established, "owned={env_owned:?}");
+    let od_owned = ev_owned.certificates["open_domain"]
+        .as_obj("open_domain")
+        .unwrap();
+    assert_eq!(od_owned["collection_foralls"].as_u64("c").unwrap(), 1);
+    assert_eq!(od_owned["owned_foralls"].as_u64("o").unwrap(), 1);
+
+    // 3. 具体反例時は `complete` が無くても `Refuted` を保存する
+    let map_refuted = r#"
+archmap M using Org {
+  origin o observed via static_analysis @ "org.rs:1-4";
+  snapshot s_bad by o {
+    subject d1: Dept { id = 1; }
+    subject e1: Emp owned by d1 { dept = d1; budget = -5; }
+  }
+}
+"#;
+    let ir_ref = compile_inline(schema, law, map_refuted);
+    let (env_ref, ev_ref) = run_ver(
+        &ir_ref,
+        &VerifyRequest {
+            snapshot: Some("s_bad".to_owned()),
+            targets: vec!["R.all_positive".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_ref.verdict, Verdict::Refuted);
+    let od_ref = ev_ref.certificates["open_domain"]
+        .as_obj("open_domain")
+        .unwrap();
+    assert!(od_ref["refutation_preserved"].as_bool("b").unwrap());
+
+    // 4. アフィン部分提示に `affine_restriction` が接続される
+    let sch_aff = r#"
+schema Aff version 1 {
+  entity Cell "c" { x: Q "x"; y: Q "y"; }
+}
+"#;
+    let law_aff = r#"
+law AffLaw using Aff {
+  invariant required sum_eq(c: Cell) { c.x + c.y == 10 }
+}
+"#;
+    let map_aff = r#"
+archmap AffMap using Aff {
+  origin o observed via static_analysis @ "aff.rs:1";
+  snapshot s by o {
+    subject c1: Cell { x = 3; }
+  }
+}
+"#;
+    let ir_aff = compile_inline(sch_aff, law_aff, map_aff);
+    let (env_aff, ev_aff) = run_ver(
+        &ir_aff,
+        &VerifyRequest {
+            snapshot: Some("s".to_owned()),
+            targets: vec!["AffLaw.sum_eq".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_aff.verdict, Verdict::Undetermined);
+    let p_cert = ev_aff.certificates["partial"].as_obj("partial").unwrap();
+    let od_aff = p_cert.get("open_domain").expect("affine open_domain present");
+    assert!(
+        od_aff
+            .as_obj("od")
+            .unwrap()
+            .contains_key("affine_unique_repair_exists")
+    );
+}
+
+#[test]
+fn ac2_quantifier_hierarchy_e_u_g_q_in_solve_plan_obs_and_verify() {
+    let dir = TempDir::try_new("qh_4tier").unwrap();
+    let schema = r#"
+schema S version 1 {
+  data Mode "mode" { Safe "safe"; Fast "fast"; }
+  entity Node "node" {
+    flag: Bool "flag";
+    mode: Mode "mode";
+    aux: Bool "aux";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required ok_rule(n: Node) {
+    (n.flag == true and n.mode == Mode.Safe) or (n.flag == false and n.mode == Mode.Fast)
+  }
+  invariant required unique_common(n: Node) {
+    (n.flag == true or n.flag == false) and (n.mode == Mode.Safe)
+  }
+  invariant required impossible_all(n: Node) {
+    n.flag == true and n.flag == false and (n.mode == Mode.Safe or n.mode == Mode.Fast)
+  }
+  change fix_mode(n: Node) {
+    allow n.mode = Mode.Safe cost 1;
+    allow n.mode = Mode.Fast cost 1;
+    fix n.flag;
+    fix n.aux;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "n.rs:1";
+  snapshot s by o {
+    subject n1: Node { mode = Mode.Safe; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: Some(&dir.path),
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // 1. 分岐するケース (`ok_rule` + 未観測 `flag, aux`): E=true, U=true, G=false, Q=false, required_slot_sets 抽出
+    let (env_cont, ev_cont) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            snapshot: Some("s".to_owned()),
+            change: "L.fix_mode".to_owned(),
+            targets: vec!["L.ok_rule".to_owned()],
+            ..SolveRequest::default()
+        },
+    )
+    .expect("solve contingent");
+    assert_eq!(env_cont.verdict, Verdict::Undetermined);
+    let qh = ev_cont.certificates["quantifier_hierarchy"]
+        .as_obj("qh")
+        .unwrap();
+    assert!(qh["E"].as_bool("b").unwrap());
+    assert!(!qh["Q"].as_bool("b").unwrap());
+    assert!(qh["g_iff_u_and_q_verified"].as_bool("b").unwrap());
+    let req_sets = qh["required_slot_sets"].as_arr("req").unwrap();
+    assert!(!req_sets.is_empty());
+
+    // 2. 全補完で共通一意解が存在 (`unique_common`) -> Q=true -> Established
+    let (env_q, ev_q) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            snapshot: Some("s".to_owned()),
+            change: "L.fix_mode".to_owned(),
+            targets: vec!["L.unique_common".to_owned()],
+            ..SolveRequest::default()
+        },
+    )
+    .expect("solve unique_common");
+    assert_eq!(env_q.verdict, Verdict::Established, "env_q={env_q:?}");
+    assert_eq!(env_q.candidates.len(), 1);
+    assert!(
+        ev_q.certificates["quantifier_hierarchy"]
+            .as_obj("qh")
+            .unwrap()["Q"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    // 3. 全補完で修復不可 (`impossible_all`) -> Refuted
+    let (env_imp, ev_imp) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            snapshot: Some("s".to_owned()),
+            change: "L.fix_mode".to_owned(),
+            targets: vec!["L.impossible_all".to_owned()],
+            ..SolveRequest::default()
+        },
+    )
+    .expect("solve impossible_all");
+    assert_eq!(env_imp.verdict, Verdict::Refuted);
+    assert!(
+        !ev_imp.certificates["quantifier_hierarchy"]
+            .as_obj("qh")
+            .unwrap()["E"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    // 4. `plan-obs` でも `quantifier_hierarchy` 出力
+    let (env_po, ev_po) = compile_and_run_plan_obs(
+        &ctx,
+        &PlanObsRequest {
+            mode: PlanObsMode::Needed,
+            snapshot: Some("s".to_owned()),
+            targets: vec!["L.ok_rule".to_owned()],
+            change: Some("L.fix_mode".to_owned()),
+            ..PlanObsRequest::default()
+        },
+    )
+    .expect("plan-obs");
+    assert_eq!(env_po.verdict, Verdict::Established);
+    assert!(
+        ev_po.certificates["quantifier_hierarchy"]
+            .as_obj("qh")
+            .unwrap()["g_iff_u_and_q_verified"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    // 5. `verify` partial でも `partial.quantifier_hierarchy` 出力
+    let (env_vp, ev_vp) = run_ver(
+        &ir,
+        &VerifyRequest {
+            snapshot: Some("s".to_owned()),
+            targets: vec!["L.ok_rule".to_owned()],
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env_vp.verdict, Verdict::Undetermined, "env_vp={env_vp:?}");
+    let partial_doc = ev_vp.certificates["partial"].as_obj("partial").unwrap();
+    assert!(partial_doc.contains_key("quantifier_hierarchy"));
+}
+
+#[test]
+fn ac3_compose_migrate_groupoid_equal_cost_and_protocol_direct_switch() {
+    let schema = r#"
+schema Svc version 1 {
+  entity Server "srv" {
+    busy: Q "busy";
+    v: Q "v";
+  }
+}
+"#;
+    let law = r#"
+law MigLaw using Svc {
+  operation op_drain(s: Server) when s.busy == 1 {
+    s.busy' = 0;
+  }
+  operation op_switch(s: Server) when s.busy == 0 {
+    s.v' = s.v + 1;
+  }
+  operation op_fast_a(s: Server) { s.v' = s.v + 1; }
+  operation op_fast_b(s: Server) { s.v' = s.v + 1; }
+
+  // 等費用代替経路 + 並列同型ステップ
+  migration multi_opt(s: Server) {
+    max_steps 2;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    phase p2 resource 1;
+    step path_a1 from p0 to p1 changes [s.v] cost 1 width 1;
+    step path_a2 from p0 to p1 changes [s.busy] cost 1 width 1;
+    step path_end from p1 to p2 changes [s.v] cost 1 width 1;
+  }
+
+  // 直接切替のみ（active: busy==1 -> idle: busy==0 を 1 ステップ恒等で切替しようとして違反）
+  migration unsafe_direct(s: Server) {
+    max_steps 1;
+    phase active resource 1 when s.busy == 1;
+    phase idle resource 1 when s.busy == 0;
+    step direct_hop from active to idle changes [s.v] cost 1 width 1;
+  }
+
+  // 安全な 2 ステップ移行（active -> draining -> idle、ただし長さ 1 の直接切替は禁止検証される）
+  migration safe_drain(s: Server) {
+    max_steps 2;
+    phase active resource 1 when s.busy == 1;
+    phase draining resource 1;
+    phase idle resource 1 when s.busy == 0;
+    step do_drain from active to draining via op_drain changes [s.busy] cost 1 width 1;
+    step do_switch from draining to idle via op_switch changes [s.v] cost 1 width 1;
+  }
+}
+"#;
+    let map = r#"
+archmap M using Svc {
+  origin o observed via static_analysis @ "srv.rs:1";
+  snapshot s0 by o {
+    subject srv0: Server { busy = 1; v = 0; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None::<&Path>,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // 1. 等費用代替最適経路 (`multi_opt`: path_a1->path_end と path_a2->path_end) + groupoid_verified
+    let (env_opt, ev_opt) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MigLaw.multi_opt".to_owned()),
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate multi_opt");
+    assert_eq!(env_opt.verdict, Verdict::Established, "opt={env_opt:?}");
+    assert!(
+        env_opt.candidates.len() >= 2,
+        "expected >= 2 equal-cost optimal candidates, got {:?}",
+        env_opt.candidates
+    );
+    let tg = ev_opt.certificates["migration_plan"]
+        .as_obj("mp")
+        .unwrap()["migration_plan"]
+        .as_obj("mp_detail")
+        .unwrap()["tree_groupoid"]
+        .as_obj("tg")
+        .unwrap();
+    let grp = tg["groupoid"].as_obj("grp").unwrap();
+    assert!(grp["groupoid_verified"].as_bool("b").unwrap());
+    assert!(grp["cost_invariance_verified"].as_bool("b").unwrap());
+
+    // 2. `unsafe_direct`: 稼働中直接切替違反を検知して Refuted
+    let (env_bad, ev_bad) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MigLaw.unsafe_direct".to_owned()),
+            max_steps: Some(1),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate unsafe_direct");
+    assert_eq!(env_bad.verdict, Verdict::Refuted, "bad={env_bad:?}");
+    assert!(
+        env_bad
+            .findings
+            .iter()
+            .any(|f| f.code == "protocol_direct_switch_rejected" || f.code == "migrate_protocol_refuted")
+    );
+    assert!(
+        ev_bad.certificates["protocol_direct_switch"]
+            .as_obj("pds")
+            .unwrap()["direct_switch_rejected"]
+            .as_bool("b")
+            .unwrap()
+    );
+
+    // 3. `safe_drain`: 1 ステップ直接切替は拒否されつつ、2 ステップ経路が Established
+    let (env_safe, ev_safe) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MigLaw.safe_drain".to_owned()),
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate safe_drain");
+    assert_eq!(env_safe.verdict, Verdict::Established, "safe={env_safe:?}");
+    assert!(
+        ev_safe.certificates["protocol_direct_switch"]
+            .as_obj("pds")
+            .unwrap()["direct_switch_rejected"]
+            .as_bool("b")
+            .unwrap()
+    );
+}
+
+#[test]
+fn ac4_closed_scope_multipatch_non_identity_transport_and_ambient_extension() {
+    let schema = r#"
+schema Coupled version 1 {
+  entity Left "left" { x: Q "x"; }
+  entity Right "right" { y: Q "y"; }
+}
+"#;
+    let law = r#"
+law ClosedLaw using Coupled {
+  expose patch_left(l: Left) {
+    reads l.x;
+  }
+  expose patch_right(r: Right) {
+    reads r.y;
+  }
+  invariant required sum_ok(l: Left, r: Right) {
+    2 * l.x + 3 * r.y == 10
+  }
+  change only_fixed(l: Left, r: Right) {
+    fix l.x;
+    fix r.y;
+  }
+}
+"#;
+    let map = r#"
+archmap ClosedMap using Coupled {
+  origin o observed via static_analysis @ "coupled.rs:1-5";
+  snapshot s0 by o {
+    subject l1: Left { x = 1; }
+    subject r1: Right { y = 1; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let (env, ev) = run_ver(
+        &ir,
+        &VerifyRequest {
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["ClosedLaw.sum_ok".to_owned()],
+            closed_scope: true,
+            exposes: vec![
+                "ClosedLaw.patch_left".to_owned(),
+                "ClosedLaw.patch_right".to_owned(),
+            ],
+            change: Some("ClosedLaw.only_fixed".to_owned()),
+            ..VerifyRequest::default()
+        },
+    );
+    assert_eq!(env.verdict, Verdict::Refuted, "env={env:?}");
+    assert!(!env.findings[0].locations.is_empty());
+    let or = ev.certificates["open_repair"]
+        .as_obj("open_repair")
+        .unwrap();
+    let ci = or["closed_impossibility"].as_obj("ci").unwrap();
+    assert!(ci["impossibility_confirmed"].as_bool("b").unwrap());
+    assert!(ci["ambient_pullback_verified"].as_bool("b").unwrap());
+    assert!(
+        ci["reevaluation"]
+            .as_obj("re")
+            .unwrap()["matched"]
+            .as_bool("b")
+            .unwrap()
+    );
+}

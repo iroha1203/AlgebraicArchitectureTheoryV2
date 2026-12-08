@@ -735,6 +735,11 @@ fn collect_all_anchors(
                 push_anc(&ma.origin_id, anc)?;
             }
         }
+        for mc in &snap.completes {
+            if let Some(anc) = &mc.anchor {
+                push_anc(&mc.origin_id, anc)?;
+            }
+        }
     }
     for interp in bundle.archmap.interpretations.values() {
         for b in &interp.branches {
@@ -806,6 +811,9 @@ fn rewrite_archmap_anchors(
                                     changed |= rewrite_single_anchor(anchor, relocations);
                                 }
                             },
+                            crate::ast::archmap::SnapshotItem::Complete(comp) => {
+                                changed |= rewrite_single_anchor(&mut comp.anchor, relocations);
+                            }
                             crate::ast::archmap::SnapshotItem::Remove(_) => {}
                         }
                     }

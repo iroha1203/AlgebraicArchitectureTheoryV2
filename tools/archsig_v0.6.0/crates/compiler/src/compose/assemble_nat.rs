@@ -428,6 +428,7 @@ pub(crate) fn build_assembled_ir(
             using_schemas,
             subjects,
             subjects_by_type,
+            completes: Vec::new(),
         },
     );
     (out, synth_id)
