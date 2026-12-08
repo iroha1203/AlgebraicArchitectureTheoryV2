@@ -63,5 +63,6 @@
   - `solve` → `show h_sol_...#0 --evidence` → `verify --on h_sol_...#0`
   - `solve`×2（または 3+）→ `compose --merge h_a#0 h_b#0`
   - `solve` → `diff v1 --on h_sol_...#0` / `tla export --on h_sol_...#0`
-- **スナップショット束縛**: `--bind param=@snapshot/subject` で特定個体に束縛でき、未束縛のエンティティ引数は対象スナップショット内の適合個体すべてに全称展開されます。
+- **スナップショット束縛と開領域全称**: `--bind param=@snapshot/subject` で特定個体に束縛でき、未束縛のエンティティ引数は対象スナップショット内の適合個体すべてに展開されます。`forall x: E` のような型全体全称を含むルールを確定するには `.archmap` に `complete E`（`archsig record --complete ... [--where field==subj]`）を記録します。未記録時は `undetermined`（`unobserved_dependency`）となり、反例発見時は `refuted` が保存されます。
+- **未観測スロット下での 4 階層判定と移行経路検証**: `solve` / `plan-obs` は有限な未観測組み合わせ全体で解の存在・一意性・共通修復候補有無と最小追加観測セットを算出します。`compose --migrate` は等費用の代替最適経路と、フェーズ条件付き移行における直接切替違反（drain 等を経ない即座の切替禁止）を検証します。
 - **`--jobs N` の決定論性**: `--jobs 1` と `--jobs 4` は出力順序・JSON・SHA-256 ともにバイト完全一致します。

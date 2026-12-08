@@ -13,7 +13,7 @@ use crate::plan_obs::hankel::run_plan_obs_hankel;
 use crate::plan_obs::interp::run_plan_obs_interpretation;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_error, make_cache_key, try_load_cached_compute,
+    finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::{SlotKey, plan_needed_observations, resolve_target_snapshot};
@@ -273,6 +273,7 @@ fn run_plan_obs_from_handle(
         cache_key,
         canonical_args,
         Some(raw_handle),
+        req,
         &outcome,
         WireJson::obj([
             ("from", WireJson::Str(href.handle)),
@@ -348,6 +349,7 @@ fn run_plan_obs_needed(
         cache_key,
         canonical_args,
         None,
+        req,
         &outcome,
         WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
     )
@@ -358,6 +360,7 @@ fn finalize_needed_outcome(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
     from_handle: Option<&str>,
+    req: &PlanObsRequest,
     outcome: &archsig_eval::observe::NeededObsOutcome,
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
@@ -442,6 +445,55 @@ fn finalize_needed_outcome(
         ]),
     );
 
+    let slot_key_set: BTreeSet<SlotKey> = outcome
+        .missing_slots
+        .iter()
+        .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
+        .collect();
+    let qh_exec = if let Some(ch) = &req.change {
+        let ch_qname = resolve_named_decl(&ctx.ir.change_model.changes, ch, "change")?.0;
+        crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
+            ctx,
+            &outcome.snapshot_id,
+            ch_qname,
+            &req.targets,
+            &BTreeMap::new(),
+            &slot_key_set,
+        )?
+    } else {
+        crate::partial_quantifier::analyze_verify_quantifier_hierarchy(
+            ctx,
+            &outcome.snapshot_id,
+            &req.targets,
+            &slot_key_set,
+        )?
+    };
+    let qh_report = match qh_exec {
+        crate::partial_quantifier::QuantifierReportOutcome::Ready(r) => Some(*r),
+        crate::partial_quantifier::QuantifierReportOutcome::Unavailable => None,
+        crate::partial_quantifier::QuantifierReportOutcome::Interrupted(signal, det) => {
+            return finalize_interrupted(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                signal,
+                det,
+                vec![BackendKind::Needed, BackendKind::Observe, BackendKind::Partial],
+                inputs_doc,
+            );
+        }
+    };
+
+    let mut backends_used = vec![BackendKind::Needed, BackendKind::Observe];
+    let mut applicability_checks = Vec::new();
+    let mut applicability_satisfied = true;
+    if let Some(qh) = qh_report {
+        certificates.insert("quantifier_hierarchy".to_owned(), qh.to_wire_json());
+        backends_used.push(BackendKind::Partial);
+        applicability_satisfied = qh.checks.iter().all(|c| c.passed);
+        applicability_checks = qh.checks;
+    }
+
     let summary = match from_handle {
         Some(h) => format!(
             "plan-obs --from {h}: {} needed observation(s) on `{}`",
@@ -469,13 +521,13 @@ fn finalize_needed_outcome(
             missing_slots,
             next_actions,
             scope_kind: ProofScopeKind::PartialEvaluation,
-            backends_used: vec![BackendKind::Needed, BackendKind::Observe],
-            applicability_satisfied: true,
+            backends_used,
+            applicability_satisfied,
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
             caveat: "cost-ordered missing observation schedule for partial evaluation".to_owned(),
-            applicability_checks: Vec::new(),
+            applicability_checks,
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
             inputs_doc,

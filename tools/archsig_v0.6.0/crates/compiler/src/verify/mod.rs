@@ -5,6 +5,8 @@
 //! 経路 3: `safe_scheme`（`--all-words`・`--dual-probe`・`--param-val`）
 //! 経路 4: `open_repair`（`--closed-scope --expose ... --change ...`）
 
+pub(crate) mod open_domain;
+pub(crate) mod open_domain_scan;
 pub(crate) mod open_repair;
 pub(crate) mod open_repair_complex;
 pub(crate) mod partial;
@@ -14,7 +16,7 @@ pub(crate) mod safe_scheme;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
     default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    make_cache_key, try_load_cached_compute,
+    finalize_interrupted, make_cache_key, try_load_cached_compute,
 };
 use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::run_verify_partial_with_jobs;
@@ -370,6 +372,56 @@ pub fn compile_and_run_verify_with_jobs(
     }
 
     if !violation_findings.is_empty() {
+        let violated_invs: Vec<&archsig_ir::IrInvariant> = eval_res
+            .iter()
+            .filter(|out| matches!(out.status, InvariantStatus::Refuted { .. }))
+            .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
+            .collect();
+        let ref_report = crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
+            ctx,
+            &snap_id,
+            &violated_invs,
+            false,
+        )?;
+        if let Some((sig, detail)) = ref_report.interrupted {
+            return finalize_interrupted(
+                ctx,
+                "verify",
+                &canon,
+                sig,
+                detail,
+                vec![BackendKind::BasicEval, BackendKind::Partial],
+                WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            );
+        }
+        if ref_report.has_type_wide_forall && !ref_report.all_covered {
+            return crate::verify::open_domain::finalize_open_domain_undetermined(
+                ctx,
+                &snap_id,
+                &canon,
+                Some(&cache_key),
+                ref_report,
+                BTreeMap::new(),
+                Vec::new(),
+                vec![BackendKind::BasicEval, BackendKind::Partial],
+                Vec::new(),
+            );
+        }
+        let mut certificates = BTreeMap::new();
+        let mut backends_used = vec![BackendKind::BasicEval];
+        let mut checks = Vec::new();
+        let caveat = if ref_report.has_any_forall {
+            certificates.insert(
+                "open_domain".to_owned(),
+                ref_report.to_certificate_wire_json(true),
+            );
+            backends_used.push(BackendKind::Partial);
+            checks = ref_report.checks;
+            "concrete counterexample verified by Strong Kleene evaluator (open-domain refutation preserved)"
+                .to_owned()
+        } else {
+            "concrete counterexample verified by Strong Kleene evaluator".to_owned()
+        };
         return finalize_compute_outcome(
             ctx,
             Some(&cache_key),
@@ -388,14 +440,14 @@ pub fn compile_and_run_verify_with_jobs(
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::BasicEval],
+                backends_used,
                 applicability_satisfied: true,
                 bounded: false,
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: true,
-                caveat: "concrete counterexample verified by Strong Kleene evaluator".to_owned(),
-                applicability_checks: Vec::new(),
-                certificates: BTreeMap::new(),
+                caveat,
+                applicability_checks: checks,
+                certificates,
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
                 inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
             },
@@ -459,7 +511,7 @@ pub fn compile_and_run_verify_with_jobs(
         );
     }
 
-    // 3. すべて成立
+    // 3. すべて成立（型全体全称の開領域網羅を検査）
     let mut certificates = BTreeMap::new();
     certificates.insert(
         "ground_eval".to_owned(),
@@ -472,6 +524,46 @@ pub fn compile_and_run_verify_with_jobs(
             ("invariants", WireJson::Arr(inv_eval_docs)),
         ]),
     );
+    let target_invs: Vec<&archsig_ir::IrInvariant> = eval_res
+        .iter()
+        .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
+        .collect();
+    let open_report =
+        crate::verify::open_domain::evaluate_open_domain_coverage(ctx, &snap_id, &target_invs)?;
+    if let Some((sig, detail)) = open_report.interrupted {
+        return finalize_interrupted(
+            ctx,
+            "verify",
+            &canon,
+            sig,
+            detail,
+            vec![BackendKind::BasicEval, BackendKind::Partial],
+            WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+        );
+    }
+    if open_report.has_type_wide_forall && !open_report.all_covered {
+        return crate::verify::open_domain::finalize_open_domain_undetermined(
+            ctx,
+            &snap_id,
+            &canon,
+            Some(&cache_key),
+            open_report,
+            certificates,
+            Vec::new(),
+            vec![BackendKind::BasicEval, BackendKind::Partial],
+            Vec::new(),
+        );
+    }
+    let mut backends_used = vec![BackendKind::BasicEval];
+    let mut checks = Vec::new();
+    if open_report.has_any_forall {
+        certificates.insert(
+            "open_domain".to_owned(),
+            open_report.to_certificate_wire_json(false),
+        );
+        backends_used.push(BackendKind::Partial);
+        checks = open_report.checks;
+    }
     let summary = if not_applicable_total > 0 {
         format!(
             "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable)",
@@ -497,13 +589,13 @@ pub fn compile_and_run_verify_with_jobs(
             missing_slots: Vec::new(),
             next_actions: Vec::new(),
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used: vec![BackendKind::BasicEval],
+            backends_used,
             applicability_satisfied: true,
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
             caveat: "all ground subjects verified on typed snapshot model".to_owned(),
-            applicability_checks: Vec::new(),
+            applicability_checks: checks,
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
             inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),

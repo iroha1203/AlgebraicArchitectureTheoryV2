@@ -263,6 +263,8 @@ fn run_finite_repair_path(
                     canon,
                     cache_key,
                     change_qname: &ch.qname,
+                    targets: &req.targets,
+                    bindings: &req.bindings,
                     code: UndeterminedCode::ResourceLimitExceeded,
                     detail: format!(
                         "entity tuple count {actual} exceeds max_enum_points={max_pts}"
@@ -313,6 +315,8 @@ fn run_finite_repair_path(
                 canon,
                 cache_key,
                 change_qname: &ch.qname,
+                targets: &req.targets,
+                bindings: &req.bindings,
                 code,
                 detail,
                 missing_slots: &missing_slots,
@@ -459,6 +463,8 @@ fn run_finite_repair_path(
             canon,
             cache_key,
             change_qname: &ch.qname,
+            targets: &req.targets,
+            bindings: &req.bindings,
             code,
             detail,
             missing_slots: &missing_slots,
@@ -473,6 +479,8 @@ struct FiniteUndetArgs<'a> {
     canon: &'a str,
     cache_key: Option<&'a CommandCacheKey>,
     change_qname: &'a str,
+    targets: &'a [String],
+    bindings: &'a BTreeMap<String, (String, String)>,
     code: UndeterminedCode,
     detail: String,
     missing_slots: &'a std::collections::BTreeSet<SlotKey>,
@@ -488,6 +496,8 @@ fn finalize_finite_undetermined(
         canon,
         cache_key,
         change_qname,
+        targets,
+        bindings,
         code,
         detail,
         missing_slots,
@@ -512,13 +522,178 @@ fn finalize_finite_undetermined(
             }
         })
         .collect();
+
+    let qh_report = if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty()
+    {
+        match crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
+            ctx,
+            snap_id,
+            change_qname,
+            targets,
+            bindings,
+            missing_slots,
+        )? {
+            crate::partial_quantifier::QuantifierReportOutcome::Ready(r) => Some(*r),
+            crate::partial_quantifier::QuantifierReportOutcome::Unavailable => None,
+            crate::partial_quantifier::QuantifierReportOutcome::Interrupted(signal, det) => {
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    canon,
+                    signal,
+                    det,
+                    vec![BackendKind::FiniteRepair, BackendKind::Partial],
+                    inputs_doc,
+                );
+            }
+        }
+    } else {
+        None
+    };
+
+    if let Some(qh) = &qh_report {
+        if qh.detail.q_holds
+            && let Some(sol) = &qh.common_unique_solution
+        {
+            let candidate = finite_solution_to_candidate(0, sol);
+            let mut certs = BTreeMap::new();
+            certs.insert("quantifier_hierarchy".to_owned(), qh.to_wire_json());
+            certs.insert(
+                "finite_repair".to_owned(),
+                WireJson::obj([
+                    ("unique", WireJson::Bool(true)),
+                    ("total_solutions", WireJson::Nat(1)),
+                    (
+                        "minimal_scopes",
+                        WireJson::Arr(vec![WireJson::Str(format_repair_scope(&sol.changed_scope))]),
+                    ),
+                ]),
+            );
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Established,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "{change_qname}: unique repair satisfies all {} completion(s) (Q=true); #0: {}",
+                        qh.completion_count, candidate.label
+                    ),
+                    findings: Vec::new(),
+                    candidates: vec![candidate],
+                    missing_slots: mslots,
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    backends_used: vec![BackendKind::FiniteRepair, BackendKind::Partial],
+                    applicability_satisfied: qh.checks.iter().all(|c| c.passed),
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: sol.reevaluation_verified,
+                    caveat: "unique candidate satisfies all completions (quantifier hierarchy Q holds)"
+                        .to_owned(),
+                    applicability_checks: qh.checks.clone(),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([(
+                        "checked",
+                        WireJson::Bool(sol.reevaluation_verified),
+                    )]),
+                    inputs_doc,
+                },
+            );
+        }
+
+        if qh.all_infeasible {
+            let ref_detail = format!(
+                "`{change_qname}` has no valid finite repair across all {} completion(s) (E=false)",
+                qh.completion_count
+            );
+            let finding = Finding {
+                id: "f_fin_ref".to_owned(),
+                kind: FindingKind::Obstruction,
+                severity: Severity::Blocking,
+                code: "finite_repair_unsatisfiable".to_owned(),
+                title: format!("`{change_qname}` の有限修復候補は存在しません"),
+                detail: WireJson::obj([("detail", WireJson::Str(ref_detail.clone()))]),
+                locations: Vec::new(),
+            };
+            let mut certs = BTreeMap::new();
+            certs.insert("quantifier_hierarchy".to_owned(), qh.to_wire_json());
+            certs.insert(
+                "finite_repair".to_owned(),
+                WireJson::obj([("unsatisfiable", WireJson::Bool(true))]),
+            );
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: ref_detail,
+                    findings: vec![finding],
+                    candidates: Vec::new(),
+                    missing_slots: mslots,
+                    next_actions: vec![NextAction::AskHuman {
+                        gate: HumanGate::ReviewConstraintsOrScope,
+                        options: vec!["expand_allow_scope".to_owned(), "relax_goal".to_owned()],
+                        reason:
+                            "no finite assignment satisfies all constraints in any completion"
+                                .to_owned(),
+                    }],
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    backends_used: vec![BackendKind::FiniteRepair, BackendKind::Partial],
+                    applicability_satisfied: qh.checks.iter().all(|c| c.passed),
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "exhaustive completion search proved no valid repair exists".to_owned(),
+                    applicability_checks: qh.checks.clone(),
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    inputs_doc,
+                },
+            );
+        }
+    }
+
     let mut acts = Vec::new();
     match code {
         UndeterminedCode::UnobservedDependency => {
+            let reason = match &qh_report {
+                Some(qh)
+                    if !qh.detail.required_slot_sets.is_empty()
+                        && !qh.detail.required_slot_sets[0].is_empty() =>
+                {
+                    format!(
+                        "unobserved slots block definitive solve verdict (minimal distinguishing set: [{}])",
+                        qh.detail.required_slot_sets[0].join(", ")
+                    )
+                }
+                _ => "unobserved slots block definitive solve verdict".to_owned(),
+            };
             acts.push(NextAction::RunCommand {
                 command: "archsig plan-obs --from <handle>".to_owned(),
-                reason: "unobserved slots block definitive solve verdict".to_owned(),
+                reason,
             });
+            if let Some(qh) = &qh_report
+                && let Some(first_set) = qh.detail.required_slot_sets.first()
+            {
+                for m in &mslots {
+                    let lbl = format!("{}.{}.{}", m.snapshot, m.subject, m.field);
+                    if first_set.contains(&lbl) {
+                        acts.push(NextAction::RecordObservation {
+                            snapshot: m.snapshot.clone(),
+                            subject: m.subject.clone(),
+                            field: m.field.clone(),
+                            suggested_locations: m.suggested_locations.clone(),
+                            reason: "minimal distinguishing slot in quantifier hierarchy".to_owned(),
+                        });
+                    }
+                }
+            }
         }
         UndeterminedCode::ResourceLimitExceeded => {
             let (lname, cur) = if detail.contains("max_fp_points") {
@@ -535,6 +710,18 @@ fn finalize_finite_undetermined(
         }
         _ => {}
     }
+
+    let mut certs = BTreeMap::new();
+    let mut backends_used = vec![BackendKind::FiniteRepair];
+    let mut applicability_checks = Vec::new();
+    let mut applicability_ok = code == UndeterminedCode::UnobservedDependency;
+    if let Some(qh) = qh_report {
+        certs.insert("quantifier_hierarchy".to_owned(), qh.to_wire_json());
+        backends_used.push(BackendKind::Partial);
+        applicability_ok &= qh.checks.iter().all(|c| c.passed);
+        applicability_checks = qh.checks;
+    }
+
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -572,14 +759,14 @@ fn finalize_finite_undetermined(
             missing_slots: mslots,
             next_actions: acts,
             scope_kind: ProofScopeKind::PartialEvaluation,
-            backends_used: vec![BackendKind::FiniteRepair],
-            applicability_satisfied: code == UndeterminedCode::UnobservedDependency,
+            backends_used,
+            applicability_satisfied: applicability_ok,
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: false,
             caveat: "finite repair could not conclude definitively".to_owned(),
-            applicability_checks: Vec::new(),
-            certificates: BTreeMap::new(),
+            applicability_checks,
+            certificates: certs,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
             inputs_doc,
         },

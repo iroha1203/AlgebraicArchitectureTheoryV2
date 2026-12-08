@@ -52,6 +52,14 @@ private theorem readIdentity (z : quadraticSpec.shape.Vertex) :
     c.val z) (PolynomialCandidateGlobalHom.ofWhole_toWhole D.localDiagram D.localDiagram ρ law law relations
       a α ha q rawIdentity)
 
+/-- The native whole comparison reads the identity on every carrier of
+the same original descended vertex. -/
+theorem originalQuadraticIdentityComparison_onSort (z : quadraticSpec.shape.Vertex)
+    (s : (quadraticSpec.signature z).SortType) :
+    ((D.originalWholeEndpoint D sameShape a α ha originalQuadraticIdentityComparison z).onSort s).hom =
+      𝟙 ((D.globalModel z).str.carrier s) :=
+  congrArg (fun c => (c.onSort s).hom) (readIdentity z)
+
 private abbrev block : quadraticSpec.FixedBlock := ()
 
 /-- The actual whole comparison fixes every original quadratic fixed pin

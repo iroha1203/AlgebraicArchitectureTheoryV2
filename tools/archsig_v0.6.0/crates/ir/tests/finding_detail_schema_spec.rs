@@ -255,4 +255,19 @@ fn domain_finding_builders_and_negative_validations() {
         ],
     );
     assert!(explain_env.validate(false).is_ok());
+
+    for code in ["migrate_protocol_refuted", "protocol_direct_switch_rejected"] {
+        let f = mk_finding(
+            FindingKind::Obstruction,
+            code,
+            WireJson::obj([("detail", WireJson::Str("protocol violation".to_owned()))]),
+        );
+        validate_finding_detail(&f).unwrap_or_else(|e| panic!("failed for {code}: {e}"));
+        let f_empty = mk_finding(
+            FindingKind::Obstruction,
+            code,
+            WireJson::Obj(archsig_ir::WireJsonObject::new()),
+        );
+        assert!(validate_finding_detail(&f_empty).is_err());
+    }
 }

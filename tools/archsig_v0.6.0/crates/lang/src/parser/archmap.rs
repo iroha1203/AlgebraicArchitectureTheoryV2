@@ -2,9 +2,9 @@
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, ArchMapModule, BranchAssign, BranchDecl, BranchVal, CandidateDecl,
-    FieldAssign, InterpretationDecl, OriginDecl, OriginKind, OriginMode, RemoveDecl, SnapshotDecl,
-    SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl, TraceEntry, TraceStep, UpdateDecl,
-    ValueExpr, ValueExprKind,
+    CompleteDecl, FieldAssign, InterpretationDecl, OriginDecl, OriginKind, OriginMode, RemoveDecl,
+    SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl, TraceEntry, TraceStep,
+    UpdateDecl, ValueExpr, ValueExprKind,
 };
 use crate::ast::types::RatOrIntLit;
 use crate::error::LangResult;
@@ -271,15 +271,47 @@ fn parse_snapshot_item(p: &mut Parser<'_>) -> LangResult<SnapshotItem> {
         Ok(SnapshotItem::Remove(parse_remove_decl(p)?))
     } else if p.at_kw("candidate") {
         Ok(SnapshotItem::Candidate(parse_candidate_decl(p)?))
+    } else if matches!(p.peek_kind(), TokenKind::LowerIdent(s) if s == "complete") {
+        Ok(SnapshotItem::Complete(parse_complete_decl(p)?))
     } else {
         Err(p.err_here(
             "syntax_error",
             format!(
-                "expected `subject`, `update`, `remove`, or `candidate`, found {}",
+                "expected `subject`, `update`, `remove`, `candidate`, or `complete`, found {}",
                 p.peek_kind().describe()
             ),
         ))
     }
+}
+
+fn parse_complete_decl(p: &mut Parser<'_>) -> LangResult<CompleteDecl> {
+    let start = p.peek().span.start;
+    p.bump(); // contextual keyword `complete`
+    let ty = parse_type_ref(p)?;
+    let (filter_field, filter_subject) = if p.eat_kw("where") {
+        let (field, _) = parse_field_key(p)?;
+        p.expect(&TokenKind::EqEq)?;
+        let (subj, _) = p.expect_lower()?;
+        (Some(field), Some(subj))
+    } else {
+        (None, None)
+    };
+    let (by_opt, anchor) = parse_opt_by_and_anchor(p)?;
+    let by_origin = by_opt.ok_or_else(|| {
+        p.err_here(
+            "syntax_error",
+            "expected `by <origin>` on `complete` declaration",
+        )
+    })?;
+    p.expect(&TokenKind::Semi)?;
+    Ok(CompleteDecl {
+        ty,
+        filter_field,
+        filter_subject,
+        by_origin,
+        anchor,
+        span: p.span_from(start),
+    })
 }
 
 fn parse_opt_anchor(p: &mut Parser<'_>) -> LangResult<Option<SourceAnchor>> {
@@ -418,6 +450,24 @@ fn parse_remove_decl(p: &mut Parser<'_>) -> LangResult<RemoveDecl> {
                 span: p.span_from(start),
             })
         }
+    } else if matches!(p.peek_kind(), TokenKind::LowerIdent(s) if s == "complete") {
+        p.bump();
+        let ty = parse_type_ref(p)?;
+        let (filter_field, filter_subject) = if p.eat_kw("where") {
+            let (field, _) = parse_field_key(p)?;
+            p.expect(&TokenKind::EqEq)?;
+            let (subj, _) = p.expect_lower()?;
+            (Some(field), Some(subj))
+        } else {
+            (None, None)
+        };
+        p.expect(&TokenKind::Semi)?;
+        Ok(RemoveDecl::Complete {
+            ty,
+            filter_field,
+            filter_subject,
+            span: p.span_from(start),
+        })
     } else {
         let (subject, _) = p.expect_lower()?;
         p.expect(&TokenKind::Dot)?;

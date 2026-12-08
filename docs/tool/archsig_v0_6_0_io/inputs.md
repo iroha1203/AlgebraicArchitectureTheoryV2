@@ -80,7 +80,11 @@ SnapshotDecl  ::= "snapshot" LowerIdent ("extends" LowerIdent)? "by" LowerIdent 
 SnapshotItem  ::= SubjectDecl
                 | UpdateDecl
                 | RemoveDecl
+                | CompleteDecl
                 | CandidateDecl ;
+
+CompleteDecl  ::= "complete" TypeRef ("where" FieldKey "==" LowerIdent)?
+                  "by" LowerIdent SourceAnchor? ";" ;
 
 SubjectDecl   ::= "subject" LowerIdent ":" TypeRef
                   ("owned" "by" LowerIdent)?
@@ -94,6 +98,7 @@ UpdateDecl    ::= "update" LowerIdent ("by" LowerIdent)? SourceAnchor? "{"
 
 RemoveDecl    ::= "remove" "subject" LowerIdent ";"
                 | "remove" LowerIdent "." FieldKey ";"
+                | "remove" "complete" TypeRef ("where" FieldKey "==" LowerIdent)? ";"
                 | "remove" "candidate" LowerIdent "." FieldKey ("by" LowerIdent)? ";"
                 | "remove" "candidate" "alias" LowerIdent "==" LowerIdent ("by" LowerIdent)? ";" ;
 
@@ -162,6 +167,7 @@ MapEntryList  ::= ValueExpr "=>" ValueExpr ("," ValueExpr "=>" ValueExpr)* ","? 
     fee  = 10;
   }
   ```
+* **開領域の全称網羅記録（`complete` 宣言）**: `invariant` で `forall x: E` のような型全体全称を記述した場合、スナップショット側の観測網羅を示す `complete E by <origin> @ "...";` または `complete E where <Field> == <subject> by <origin> @ "...";` を記録できる。この宣言が欠落すると `verify` は過大一般化せず `undetermined`（`unobserved_dependency`）を返し、`complete` に付与されたアンカーも `archsig.lock` の鮮度管理対象に含まれる。なお `complete` はスナップショット項目内の文脈キーワードであり、`FieldKey` や `subject` 名等と衝突しない。
 
 ---
 

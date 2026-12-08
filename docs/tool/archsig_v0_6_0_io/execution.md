@@ -114,9 +114,13 @@ archsig record --map maps/billing.archmap --trace legacy_fsm --on Invoice \
   --observing Q --origin run_trace --mode proposed --via runtime_observation \
   --note "請求割引モジュールの入出力トレース標本" \
   --entry '[]=0' --entry '[apply_discount(1)]=1' --entry '[apply_discount(1),apply_discount(1)]=2'
+
+archsig record --map maps/billing.archmap --snapshot v2 \
+  --origin sa_billing --at services/billing/invoice.rs:1-45 --via static_analysis \
+  --complete Billing.Invoice --where org==org_main
 ```
 
-* 主要フラグ: `--map`, `--batch <FILE|->`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--candidate`, `--alias S1==S2`, `--remove subject|field|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
+* 主要フラグ: `--map`, `--batch <FILE|->`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--complete <TypeRef> [--where <Field>==<Subj>]`, `--candidate`, `--alias S1==S2`, `--remove subject|field|complete|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
 * `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は単独除去時に `--origin ID` で由来絞り込みでき、`--extends` や `--set` との併用時は `TARGET@origin` で由来を指定できる（省略時は全由来を対象とする）。
 * `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。
 * 既存ロック済みアンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
@@ -144,7 +148,9 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
   --change ModA.local_fix --snapshot v1              # 閉部分観測の外部非依存不能証明
 ```
 
-* `--bind param=@snap/subj` で特定個体へ束縛可能。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
+* `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
+* 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
+* `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・局所対象外の `required invariant` 由来の周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。
 
 #### `archsig solve`
 保存ルールを守りながら、修復案・変更パラメータ・最小変更範囲・パレート最適案・将来要求耐性を探索する。
@@ -210,6 +216,7 @@ archsig triage --aliases [--correspondence SvcMap] [--expose SvcRules.public_api
 
 ```sh
 archsig plan-obs --from h_ver_12b0                   # 未決ハンドルから欠測スロットと最小追加観測を計算
+archsig plan-obs --snapshot v1 --change BillingRules.adjust_discount [--target BillingRules.discount_within_cap]
 archsig plan-obs --interpretation legacy_tax \
   [--change BillingRules.adjust_discount] [--target BillingRules.discount_within_cap] [--adaptive]
 archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 \
