@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Spec Check"
+  short_description: "Check whether a codebase conforms to specifications, PRDs, architecture conventions, or coding rules with ArchSig 0.6.0"
+  default_prompt: "Use $archsig-spec-check: resolve `archsig` 0.6.0, translate the given spec/PRD/coding rules into `.atoms` and `.law` (`invariant required`), record provenance-separated observations (`static_analysis` vs `llm_candidate`), and run `verify`, `plan-obs`, and `triage` to report compliance and exact violation locations."
+policy:
+  allow_implicit_invocation: true

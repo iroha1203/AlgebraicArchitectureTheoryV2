@@ -26,7 +26,7 @@
 - **特定のプログラミング言語やフレームワークに依存しない**: あえて言語固有のパーサや解析器を内蔵せず、観測（既存静的解析＋LLM 読解）と計算核を分離することで、言語仕様やフレームワークの枠にとらわれない自由度を実現しています。TypeScript・Python・Go・Rust などが混在するリポジトリやマイクロサービス横断でも、同じスキーマ（**Atom 定義**）と Law で一貫して解析できます。
 - **Rust 製単一バイナリ CLI で高速・クロスコンパイル対応**: Python や Node などの外部ランタイム不要で高速に動作し、クロスコンパイルにより Linux・macOS・Windows など多様なローカル環境・CI・AI エージェント環境で動かせます。
 - **表現力の高い Law DSL（書ける性質なら何でも扱える）**: 統一 DSL（`*.atoms`・`*.law`・`*.archmap`）は、厳密数値型（`Z`・`Q`・`Fp`）、代数的データ型、集合・マップ、参照・所有関係、全称・条件分岐を備え、`view`・`expose`・`invariant`・`operation`・`change`・`correspondence`・`migration` の 7 プリミティブで記述できます。固定のルール集に縛られず、DSL で表現できる性質なら対象を問わずコード化できます。
-- **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL（`archsig-observe`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
+- **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL 群（`archsig-spec-check`・`archsig-diff-check`・`archsig-design-explore`・`archsig-observe`・`archsig-help`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
 - **AAT（Algebraic Architecture Theory）にもとづく SHIGURE エンジン**: 判定・修正案探索・複数変更の統合計算は LLM の推測に委ねず、AAT にもとづく内蔵の代数・制約ソルバエンジン **SHIGURE** が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
 - **ソースコードを基準（SSOT）にし、実装とモデルのずれを抑える**: 現在の実装の基準（Single Source of Truth）はソースコードです。観測事実に実ファイルの行範囲を紐づけて `archsig.lock` でハッシュと鮮度を自動管理し、実コード変更後は影響抽出と再観測で整合性を確認するため、形式手法にありがちな実装とモデルの乖離が起きにくい構成です。
 
@@ -50,9 +50,17 @@ archsig version
 
 （開発ビルドは `--release` なしで `tools/archsig_v0.6.0/target/debug` に出力されます）
 
-### 推奨ルート: 同梱 SKILL（`archsig-observe`）から始める
+### 推奨ルート: 同梱 SKILL 群から始める
 
-実際のコードベースへ適用する場合は、同梱の [archsig-observe SKILL](skills/archsig-observe/SKILL.md) を AI エージェントに読み込ませ、対象リポジトリのパスと守りたい性質を伝えるのが最短です。エージェントが静的解析と LLM 読解から根拠付きの観測を記録し、検証・修正案探索・統合判定まで進め、設計判断が必要な場面だけ人間へ確認します。手順は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
+実際のコードベースへ適用する場合は、同梱 SKILL 群（`skills/_shared/` と各 SKILL フォルダを同じ親ディレクトリへ配置）を AI エージェントに読み込ませ、目的に合う SKILL を選ぶのが最短です。
+
+- **何から始めるか相談したい（読み取り専用）**: [archsig-help](skills/archsig-help/SKILL.md)（最適な SKILL・DSL・コマンド列を提案）
+- **仕様書・PRD・規約・コーディングルールへの適合チェック**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
+- **PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
+- **修復案・設計案・将来要求耐性・段階移行の探索**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
+- **統合 SKILL（複合タスク・大規模構築・TLA+ 連携・全 16 コマンド）**: [archsig-observe](skills/archsig-observe/SKILL.md)
+
+手順は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
 
 ### CLI の最初の一歩（業務仕様の検証と修正案探索）
 
@@ -169,15 +177,20 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 - [日本語マニュアル 目次](manual/ja/README.md)（[English Manual](manual/en/README.md)）
 - [第 1 章: 概要と基本概念](manual/ja/01-overview.md)
 - [第 2 章: クイックスタート](manual/ja/02-quickstart.md)
-- [第 3 章: 同梱 SKILL（`archsig-observe`）ガイド](manual/ja/03-bundled-skill.md)
+- [第 3 章: 同梱 SKILL ガイド（専門 3 本＋統合＋ヘルプ）](manual/ja/03-bundled-skill.md)
 - [第 4 章: 入出力の仕組みと読み方](manual/ja/04-inputs-and-outputs.md)
 - [第 5 章: 実践利用ケース集（全 9 シナリオ）](manual/ja/05-use-cases.md)
 - [第 6 章: CLI コマンドリファレンス（全 16 コマンド）](manual/ja/06-cli-and-queries.md)
 - [第 7 章: トラブルシューティング・制約・用語集](manual/ja/07-troubleshooting.md)
 
-### 同梱 SKILL
+### 同梱 SKILL 群
 
-- [同梱 `archsig-observe` SKILL](skills/archsig-observe/SKILL.md)（参照文書・資産検証スクリプト `verify-assets.sh`・UC-1〜UC-9 および負例の最小統一 DSL 資産。Python・`jq` 不要）
+- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — 仕様書・PRD・設計規約・コーディングルールの適合チェック
+- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）
+- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — 修復案・設計案・将来要求耐性・段階移行の探索
+- [archsig-observe](skills/archsig-observe/SKILL.md) — 統合 SKILL（複合タスク・大規模モデリング・TLA+・全 16 コマンド）
+- [archsig-help](skills/archsig-help/SKILL.md) — リファレンス・マニュアルに基づく読み取り専用ガイド
+- 共有基盤: `skills/_shared/`（共通リファレンス・資産検証スクリプト `verify-assets.sh`・UC-1〜UC-10 および負例の統一 DSL 資産。Python・`jq` 不要）
 
 ## 互換性について
 

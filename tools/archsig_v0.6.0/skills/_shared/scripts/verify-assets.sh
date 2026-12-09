@@ -1,7 +1,7 @@
 #!/bin/sh
-# Verify all bundled archsig-observe Unified DSL assets (UC-1..UC-10 and negative contracts)
+# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 5 SKILLs)
 # against a real archsig 0.6.0 binary in an isolated working directory.
-# Usage: sh scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
+# Usage: sh _shared/scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
 set -eu
 
@@ -13,8 +13,9 @@ fi
 cli=$1
 work=$2
 script_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)
-skill_dir=$(CDPATH= cd -P -- "$script_dir/.." && pwd -P)
-assets="$skill_dir/assets"
+shared_dir=$(CDPATH= cd -P -- "$script_dir/.." && pwd -P)
+skills_dir=$(CDPATH= cd -P -- "$shared_dir/.." && pwd -P)
+assets="$shared_dir/assets"
 
 if [ -z "$work" ] || [ "$work" = "/" ]; then
     echo "unsafe work directory rejected: $work" >&2
@@ -60,9 +61,9 @@ check_safe_work() {
     cand_real=$1
     [ -z "$cand_real" ] && return 1
     case "$cand_real" in
-        /|"$skill_dir"|"$skill_dir"/*) return 1 ;;
+        /|"$skills_dir"|"$skills_dir"/*) return 1 ;;
     esac
-    case "$skill_dir" in
+    case "$skills_dir" in
         "$cand_real"/*) return 1 ;;
     esac
     if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
@@ -474,9 +475,23 @@ run_expect "neg_usage_conflict_64" 64 "$ws_n7" "$cli" lock --relocate --anchor "
 assert_contains "neg_usage_conflict_64" 'conflicting_flags'
 pass_case "neg_usage_64"
 
-# Pure POSIX awk Markdown relative-link verification across SKILL.md and references/*.md
+# Pure POSIX awk Markdown relative-link verification across all 5 SKILLs and _shared/references/*.md
 link_err=0
-for md in "$skill_dir/SKILL.md" "$skill_dir"/references/*.md; do
+skill_names="archsig-observe archsig-spec-check archsig-diff-check archsig-design-explore archsig-help"
+md_files=""
+for sname in $skill_names; do
+    if [ ! -f "$skills_dir/$sname/SKILL.md" ]; then
+        echo "FAIL [skill_layout]: missing $skills_dir/$sname/SKILL.md" >&2
+        link_err=1
+    else
+        md_files="$md_files $skills_dir/$sname/SKILL.md"
+    fi
+    if [ ! -f "$skills_dir/$sname/agents/openai.yaml" ]; then
+        echo "FAIL [skill_layout]: missing $skills_dir/$sname/agents/openai.yaml" >&2
+        link_err=1
+    fi
+done
+for md in $md_files "$shared_dir"/references/*.md; do
     md_dir=$(dirname -- "$md")
     links=$(awk '
         {

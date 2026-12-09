@@ -1,6 +1,6 @@
 # Common Loop, Bootstrap Scale, and Multi-Owner Assembly
 
-See [SKILL.md](../SKILL.md) for the single source of truth on binary resolution, layer boundaries, and the 4-stage freshness recovery guardrail.
+See [Core Rules](core-rules.md) for the single source of truth on binary resolution, layer boundaries, and the 4-stage freshness recovery guardrail.
 
 ## 1. Post-`init` Bootstrap & Scale-Based Observation
 

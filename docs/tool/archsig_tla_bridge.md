@@ -92,4 +92,4 @@ archsig tla ingest \
 - [ArchSig v0.6.0 I/O 仕様（Observation DSL・Lock）](archsig_v0_6_0_io/inputs.md)
 - [ArchSig 公開用語集](archsig_terminology.md)
 - [ArchSig v0.6.0 実装 README](../../tools/archsig_v0.6.0/README.md)
-- [同梱 SKILL: TLA+ 双方向連携手順](../../tools/archsig_v0.6.0/skills/archsig-observe/references/tla-bridge.md)
+- [同梱 SKILL: TLA+ 双方向連携手順](../../tools/archsig_v0.6.0/skills/_shared/references/tla-bridge.md)

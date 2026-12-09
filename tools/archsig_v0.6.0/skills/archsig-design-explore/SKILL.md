@@ -1,0 +1,91 @@
+---
+name: archsig-design-explore
+description: Explore repair candidates, design alternatives, Pareto-optimal change scopes, future-requirement resilience, internal implementation replacements, and staged migration plans using ArchSig 0.6.0 (`solve`, `show`, `explain`, `verify --on`, and `compose`). Use when asked to find minimal fixes for rule violations, compare design options, diagnose why a design change is infeasible, or plan a safe refactor/migration.
+compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
+---
+
+# ArchSig Design Explore
+
+Explore and compare valid design alternatives, minimal repairs, future-requirement resilience, boundary-preserving internal replacements, and staged migrations using ArchSig 0.6.0 (`solve`, `verify --on`, `show`, `explain`, and `compose`).
+
+## 1. Resolve the CLI Binary and Workspace
+
+Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsig"` -> `command -v archsig`) and confirm `archsig version` reports `semantics: "archsig/0.6.0"` (details: [Core Rules](../_shared/references/core-rules.md#1-binary-resolution-and-workspace-separation)). Never build the binary from source if missing.
+
+- **Reuse an existing workspace** whenever available.
+- **If no workspace exists yet**, confirm the 4-tuple with the user (current baseline, preserved `invariant required`, permitted `change` / `fix` boundaries, and exploration goal) and initialize a minimal separated workspace (`--root "$repo" --dir "$work/ws"`) before exploring.
+
+## 2. Shared References to Load as Needed
+
+- [Core Rules](../_shared/references/core-rules.md): Layer separation, 5 non-confusion rules, 4 HumanGates
+- [Goal Routing and SHIGURE Operation](../_shared/references/shigure-routing.md): Choosing the right `solve` / `compose` flags for each design question
+- [Unified Inputs and DSL](../_shared/references/inputs-and-dsl.md): Authoring `change` (`fix`, `allow ... [cost C]`, `goal`, `invertible`), `expose`, `correspondence`, `migration`
+- [CLI Workflow](../_shared/references/cli-workflow.md): Handle chaining (`h#0`), exit codes, `UndeterminedCode` recovery, `--limit KEY=N`
+
+## 3. Design Exploration Workflow
+
+### Step 1: Model the Permitted Design Space (`*.law`)
+
+Keep preserved constraints and permitted edits cleanly separated:
+
+- **Preserved rules**: `invariant required` (never weaken or remove without human approval at `review_constraints_or_scope`).
+- **Permitted changes (`change`)**: Explicitly `fix` immutable slots/interfaces and list only modifiable slots in `allow` (optionally with `cost C`, `goal`, or `invertible`). Never put a `fix`ed field in `allow`.
+- **Boundaries & migrations (when applicable)**: Declare `expose` for public API boundaries, `correspondence` for cross-module links, and `migration` (`phase`, `step`, `bridge`, `max_steps`) for staged rollouts.
+
+Validate before computing:
+
+```sh
+"$cli" fmt --workspace "$ws/archsig.workspace" --check
+"$cli" status --workspace "$ws/archsig.workspace" --freshness
+```
+
+### Step 2: Run the Targeted Exploration Command
+
+Pick the command chain matching the user's design question (never select internal solver backends manually):
+
+- **Minimal repair / feasible design candidates**:
+  ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap>
+  ```
+- **Minimal change scope / cost Pareto frontier**:
+  ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --optimize scope,cost
+  ```
+- **Future-requirement resilience & alternative law comparison**:
+  ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> \
+    --future-req <Law.future> [--req-dir k=v] [--compare-law <AltLaw>]
+  ```
+- **Diagnose infeasibility or why a specific proposal fails**:
+  ```sh
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --diagnose
+  "$cli" solve --workspace "$ws/archsig.workspace" --change <Law.chg> --snapshot <snap> --why-not s.slot=val
+  ```
+- **Boundary-preserving internal replacement / visibility / staged migration / abstraction comparison**:
+  ```sh
+  "$cli" compose --workspace "$ws/archsig.workspace" --internal-replace --expose <Law.pub> --before-law <ModA> --after-law <ModB> --snapshot <snap>
+  "$cli" compose --workspace "$ws/archsig.workspace" --visibility --expose <Law.pub> --change <Law.chg> --snapshot <snap>
+  "$cli" compose --workspace "$ws/archsig.workspace" --migrate <Law.mig> [--correspondence <Law.c>] --max-steps N --snapshots <snap>
+  "$cli" compose --workspace "$ws/archsig.workspace" --compare-reading --coarse <ModA> --fine <ModB> [--coeff-target Fp(2)]
+  ```
+
+### Step 3: Inspect and Independently Re-Verify Candidates
+
+For each feasible candidate handle (`h_sol_XXXXXX#0`, `#1`, ...):
+
+```sh
+"$cli" show --workspace "$ws/archsig.workspace" <handle>#0 --evidence
+"$cli" explain --workspace "$ws/archsig.workspace" <handle>
+"$cli" verify --workspace "$ws/archsig.workspace" --on <handle>#0
+```
+
+- Remember **Non-Confusion Rule #4**: Multiple feasible candidates return `established`, not `refuted`—present the options rather than picking silently.
+- Remember **Non-Confusion Rule #3**: If `solve` returns `undetermined` (e.g., `nonlinear_point_existence_out_of_scope` or `integer_inequality_out_of_scope`), report the exact boundary instead of approximating; only pass `--rational-relax` when the user explicitly wants rational comparison.
+
+### Step 4: Present Trade-Offs and Pause for Human Decision
+
+Deliver a structured comparison table and pause at the appropriate `HumanGate`:
+
+1. **`choose_among_solutions`**: Compare valid candidates (`h#0, h#1, ...`) by modified fields, scope/cost, and future-requirement resilience.
+2. **`review_constraints_or_scope`**: When `refuted` (with `empty_witness`, MUS, `hensel_local_obstruction`, `tower_lim1_obstruction`, or `derived_intersection_tor1_nonzero`) or `undetermined` (`resource_limit_exceeded` -> show `limit_name` / `observed` before tuning `--limit KEY=N`), ask which invariant, `fix` boundary, or limit to revise.
+3. **Post-approval path (Non-Confusion Rule #5)**: Model re-evaluation (`exact_algebraic_model`) is not a real-code proof. After the user selects a design and edits real source code, re-verify via [archsig-diff-check](../archsig-diff-check/SKILL.md) (`v2 extends v1`, `diff`, and real tests).

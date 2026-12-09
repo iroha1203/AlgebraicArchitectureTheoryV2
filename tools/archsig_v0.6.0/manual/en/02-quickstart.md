@@ -17,7 +17,7 @@ cli="$bundle/bin/archsig"
 To verify all bundled UC-1..UC-9 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
 
 ```sh
-sh "$bundle/skills/archsig-observe/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
+sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
 Seeing `ALL CHECKS PASSED (25 cases)` confirms the binary and assets work end-to-end.

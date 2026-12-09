@@ -1,6 +1,6 @@
 # Static Analysis Intake and Conflict Triage
 
-See [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules) for the canonical `Origin.mode`/`via` matrix and conclusion-injection ban. This reference gives concrete multi-language extraction recipes for `via static_analysis` and multi-source conflict resolution via `triage`.
+See [Core Rules](core-rules.md) for the canonical `Origin.mode`/`via` matrix and conclusion-injection ban. This reference gives concrete multi-language extraction recipes for `via static_analysis` and multi-source conflict resolution via `triage`.
 
 ## 1. Mechanical Certainty Boundary (`static_analysis` vs `llm_candidate`)
 
