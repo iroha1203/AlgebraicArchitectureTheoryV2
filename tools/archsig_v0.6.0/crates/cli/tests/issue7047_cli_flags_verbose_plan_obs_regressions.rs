@@ -508,5 +508,93 @@ archmap CM using CS {
         asm.stdout,
         asm.stderr
     );
+
+    // symmetry 名 (flip/rot) と同名 operation が自モジュール / use モジュールに共存しても
+    // Transition が symmetry 優先のまま compose --merge で破綻しないこと
+    let ws_ov = TempWs::new("sym_op_shadow_merge")?;
+    ws_ov.write("src/main.rs", "fn a() {}\n")?;
+    ws_ov.write(
+        "archsig.workspace",
+        "workspace T {\n  root \".\";\n  schemas [\"schemas/ov.atoms\"];\n  laws [\"laws/base_ov.law\", \"laws/ov.law\"];\n  maps [\"maps/ov.archmap\"];\n}\n",
+    )?;
+    ws_ov.write(
+        "schemas/ov.atoms",
+        r#"
+schema OvSch version 1 {
+  data Role "r" { A "a"; B "b"; C "c"; }
+  entity Node "n" { r: Role "r"; }
+}
+"#,
+    )?;
+    ws_ov.write(
+        "laws/base_ov.law",
+        r#"
+law BaseOv using OvSch {
+  operation rot(n: Node) { n.r' = n.r; }
+}
+"#,
+    )?;
+    ws_ov.write(
+        "laws/ov.law",
+        r#"
+law OvLaw using OvSch {
+  use BaseOv;
+  operation flip(n: Node) { n.r' = n.r; }
+  expose p1(n: Node) { reads n.r; }
+  expose p2(n: Node) { reads n.r; }
+  expose p3(n: Node) { reads n.r; }
+  correspondence link12(n1: Node -> n2: Node) {
+    symmetry rot { A -> B; B -> C; C -> A; }
+    transition rot;
+  }
+  correspondence link23(n1: Node -> n2: Node) {
+    symmetry flip { A -> B; B -> A; }
+    transition flip;
+  }
+  correspondence link13(n1: Node -> n2: Node) {
+    symmetry flip { A -> B; B -> A; }
+    transition flip;
+  }
+}
+"#,
+    )?;
+    ws_ov.write(
+        "maps/ov.archmap",
+        r#"
+archmap OvMap using OvSch {
+  origin o observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by o { subject n1: Node { r = Role.A; } }
+}
+"#,
+    )?;
+    let mrg = cli(
+        &ws_ov,
+        &[
+            "compose",
+            "--merge",
+            "--expose",
+            "OvLaw.p1",
+            "--expose",
+            "OvLaw.p2",
+            "--expose",
+            "OvLaw.p3",
+            "--correspondence",
+            "OvLaw.link12",
+            "--correspondence",
+            "OvLaw.link23",
+            "--correspondence",
+            "OvLaw.link13",
+            "--snapshot",
+            "s1",
+        ],
+    );
+    let mrg_env = parse_env(&mrg)?;
+    assert_eq!(
+        mrg_env.verdict,
+        Verdict::Established,
+        "stdout={} stderr={}",
+        mrg.stdout,
+        mrg.stderr
+    );
     Ok(())
 }

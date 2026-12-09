@@ -484,6 +484,14 @@ pub(crate) fn lower_correspondence_model(
             let mut support_fields = BTreeSet::new();
             let mut has_symmetry = false;
             let mut ir_clauses = Vec::with_capacity(corr.clauses.len());
+            let sym_names: HashSet<&str> = corr
+                .clauses
+                .iter()
+                .filter_map(|cl| match cl {
+                    CheckedCorrClause::Symmetry { name, .. } => Some(name.as_str()),
+                    _ => None,
+                })
+                .collect();
 
             for cl in &corr.clauses {
                 match cl {
@@ -596,7 +604,11 @@ pub(crate) fn lower_correspondence_model(
                         });
                     }
                     CheckedCorrClause::Transition { name } => {
-                        let resolved_tr = resolve_op_qname(name, mn, laws);
+                        let resolved_tr = if sym_names.contains(name.as_str()) {
+                            None
+                        } else {
+                            resolve_op_qname(name, mn, laws)
+                        };
                         if let Some(oq) = &resolved_tr {
                             referenced_ops.insert(oq.clone());
                         }
