@@ -1,7 +1,9 @@
 //! `compose --migrate` の反復連接列に対する Mittag–Leffler / $\lim^1$ 大域整合判定（第13章 定理13.5・命題13.7・命題13.9）。
 
 use crate::compose::resolve_correspondence_ir;
-use crate::poly_lower::{PolyLowerEnv, coeff_domain_from_stats, expr_to_poly, poly_to_affine_row};
+use crate::poly_lower::{
+    PolyLowerEnv, PolyLowerError, coeff_domain_from_stats, expr_to_poly, poly_to_affine_row,
+};
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_eval::EvalError;
 use archsig_ir::{
@@ -42,8 +44,10 @@ pub(crate) fn check_migrate_correspondence_tower(
     for name in corr_names {
         corrs.push(resolve_correspondence_ir(ctx.ir, name)?);
     }
-    let Some(spec) = extract_periodic_tower_from_corrs(ctx, &corrs) else {
-        return Ok(MigrateTowerOutcome::None);
+    let spec = match extract_periodic_tower_from_corrs(ctx, &corrs) {
+        Ok(Some(spec)) => spec,
+        Ok(None) => return Ok(MigrateTowerOutcome::None),
+        Err(early) => return Ok(early),
     };
 
     let limits = ctx.ir.limits.clone();
@@ -178,19 +182,43 @@ fn collect_entity_scalar_fields(
     (!scalar_fields.is_empty()).then_some(scalar_fields)
 }
 
+fn poly_lower_err_to_tower(err: PolyLowerError) -> Result<(), MigrateTowerOutcome> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => {
+            Err(MigrateTowerOutcome::Interrupted(signal, detail))
+        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(MigrateTowerOutcome::ResourceLimitExceeded(format!(
+                "[{}] {detail}",
+                info.limit_name
+            )))
+        }
+        PolyLowerError::Unobserved(_) | PolyLowerError::UnsupportedCoeffDomain(_) => {
+            Err(MigrateTowerOutcome::Undetermined(err.message()))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 fn extract_periodic_tower_from_corrs(
     ctx: &CompileCtx<'_>,
     corrs: &[&IrCorrespondence],
-) -> Option<PeriodicTowerSpec> {
-    let first = corrs.first()?;
-    let last = corrs.last()?;
+) -> Result<Option<PeriodicTowerSpec>, MigrateTowerOutcome> {
+    let Some(first) = corrs.first() else {
+        return Ok(None);
+    };
+    let Some(last) = corrs.last() else {
+        return Ok(None);
+    };
     if first.left_params.len() != 1 || last.right_params.len() != 1 {
-        return None;
+        return Ok(None);
     }
     let first_lty = &first.left_params[0].1;
     let last_rty = &last.right_params[0].1;
     if first_lty != last_rty {
-        return None;
+        return Ok(None);
     }
 
     let mut stats = CoeffDomainStats::default();
@@ -198,41 +226,52 @@ fn extract_periodic_tower_from_corrs(
     let mut expected_dim: Option<usize> = None;
     for (idx, c) in corrs.iter().enumerate() {
         if c.left_params.len() != 1 || c.right_params.len() != 1 {
-            return None;
+            return Ok(None);
         }
         if idx > 0 && corrs[idx - 1].right_params[0].1 != c.left_params[0].1 {
-            return None;
+            return Ok(None);
         }
-        let lf = collect_entity_scalar_fields(ctx, &c.left_params[0].1, &mut stats)?;
-        let rf = collect_entity_scalar_fields(ctx, &c.right_params[0].1, &mut stats)?;
+        let Some(lf) = collect_entity_scalar_fields(ctx, &c.left_params[0].1, &mut stats) else {
+            return Ok(None);
+        };
+        let Some(rf) = collect_entity_scalar_fields(ctx, &c.right_params[0].1, &mut stats) else {
+            return Ok(None);
+        };
         if lf.len() != rf.len() {
-            return None;
+            return Ok(None);
         }
         if let Some(d0) = expected_dim {
             if lf.len() != d0 {
-                return None;
+                return Ok(None);
             }
         } else {
             expected_dim = Some(lf.len());
         }
         per_step_fields.push((lf, rf));
     }
-    let d = expected_dim?;
-    let domain = coeff_domain_from_stats(&stats, "correspondence_tower").ok()?;
+    let Some(d) = expected_dim else {
+        return Ok(None);
+    };
+    let domain = match coeff_domain_from_stats(&stats, "correspondence_tower") {
+        Ok(d) => d,
+        Err(_) => return Ok(None),
+    };
 
     let mut steps = Vec::with_capacity(corrs.len());
     for (c, (lf, rf)) in corrs.iter().zip(&per_step_fields) {
-        let step = extract_step_from_corr(ctx, c, lf, rf, &domain)?;
+        let Some(step) = extract_step_from_corr(ctx, c, lf, rf, &domain)? else {
+            return Ok(None);
+        };
         steps.push(step);
     }
 
-    Some(PeriodicTowerSpec {
+    Ok(Some(PeriodicTowerSpec {
         domain,
         stage_dim: d,
         period_steps: steps,
         free_tail_dim: 0,
         degreewise_surjective: true,
-    })
+    }))
 }
 
 fn extract_step_from_corr(
@@ -241,10 +280,14 @@ fn extract_step_from_corr(
     left_fields: &[(String, archsig_lang::check::schema::ResolvedType)],
     right_fields: &[(String, archsig_lang::check::schema::ResolvedType)],
     domain: &CoeffDomain,
-) -> Option<TowerStepSpec> {
+) -> Result<Option<TowerStepSpec>, MigrateTowerOutcome> {
     let d = left_fields.len();
-    let l_param = corr.left_params.first()?.0.as_str();
-    let r_param = corr.right_params.first()?.0.as_str();
+    let Some(l_param) = corr.left_params.first().map(|(p, _)| p.as_str()) else {
+        return Ok(None);
+    };
+    let Some(r_param) = corr.right_params.first().map(|(p, _)| p.as_str()) else {
+        return Ok(None);
+    };
 
     let mut var_names = Vec::with_capacity(2 * d);
     let mut field_vars = BTreeMap::new();
@@ -275,8 +318,20 @@ fn extract_step_from_corr(
     for cl in &corr.clauses {
         match cl {
             IrCorrClause::Map { left, right } => {
-                let lp = expr_to_poly(left, &env, 0).ok()?;
-                let rp = expr_to_poly(right, &env, 0).ok()?;
+                let lp = match expr_to_poly(left, &env, 0) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        poly_lower_err_to_tower(e)?;
+                        return Ok(None);
+                    }
+                };
+                let rp = match expr_to_poly(right, &env, 0) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        poly_lower_err_to_tower(e)?;
+                        return Ok(None);
+                    }
+                };
                 relation_eqs.push(PolyExpr::diff(lp, rp));
             }
             IrCorrClause::Lift {
@@ -286,38 +341,54 @@ fn extract_step_from_corr(
                 ..
             } if target == l_param => {
                 let lhs = PolyExpr::param(format!("__t_l_{field}"));
-                let rhs = expr_to_poly(expr, &env, 0).ok()?;
+                let rhs = match expr_to_poly(expr, &env, 0) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        poly_lower_err_to_tower(e)?;
+                        return Ok(None);
+                    }
+                };
                 relation_eqs.push(PolyExpr::diff(lhs, rhs));
             }
-            _ => return None,
+            _ => return Ok(None),
         }
     }
     if relation_eqs.len() != d {
-        return None;
+        return Ok(None);
     }
 
-    let var_order = VarOrder::new(var_names).ok()?;
+    let Ok(var_order) = VarOrder::new(var_names) else {
+        return Ok(None);
+    };
     let bindings = ExprBindings::params_only(&var_order);
-    let zero_lit = zero_lit_for_domain(domain)?;
+    let Some(zero_lit) = zero_lit_for_domain(domain) else {
+        return Ok(None);
+    };
     let mut matrix = vec![vec![zero_lit.clone(); d]; d];
     let mut forcing = vec![zero_lit.clone(); d];
     let mut assigned_rows = vec![false; d];
 
     for eq in &relation_eqs {
-        let (row, rhs) = poly_to_affine_row(eq, var_order.vars(), domain).ok()?;
+        let (row, rhs) = match poly_to_affine_row(eq, var_order.vars(), domain) {
+            Ok(pair) => pair,
+            Err(e) => {
+                poly_lower_err_to_tower(e)?;
+                return Ok(None);
+            }
+        };
         let left_nz: Vec<usize> = (0..d).filter(|&i| !is_zero_lit(&row[i])).collect();
         let [coord] = left_nz.as_slice() else {
-            return None;
+            return Ok(None);
         };
         let sign = if is_one_lit(&row[*coord], domain) {
             1i8
         } else if is_neg_one_lit(&row[*coord], domain) {
             -1i8
         } else {
-            return None;
+            return Ok(None);
         };
         if assigned_rows[*coord] {
-            return None;
+            return Ok(None);
         }
         assigned_rows[*coord] = true;
         // row[*coord]*c_n + row[d+j]*c_{n+1} = rhs
@@ -337,11 +408,11 @@ fn extract_step_from_corr(
         }
     }
     if !assigned_rows.iter().all(|&b| b) {
-        return None;
+        return Ok(None);
     }
 
     let _ = bindings;
-    Some(TowerStepSpec { matrix, forcing })
+    Ok(Some(TowerStepSpec { matrix, forcing }))
 }
 
 pub(crate) fn zero_lit_for_domain(domain: &CoeffDomain) -> Option<ScalarLit> {

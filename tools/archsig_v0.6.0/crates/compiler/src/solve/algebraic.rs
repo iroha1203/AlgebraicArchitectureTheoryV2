@@ -271,20 +271,13 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                             break;
                         }
                         Ok(_) => {}
-                        Err(
-                            e @ (EvalError::Interrupted { .. }
-                            | EvalError::Undetermined {
-                                code: UndeterminedCode::ResourceLimitExceeded,
-                                ..
-                            }),
-                        ) => {
+                        Err(e) => {
                             return crate::solve::ariadne_finalize::handle_diag_eval_error(
                                 dctx,
                                 vec![BackendKind::Snf, BackendKind::ShigureSolve],
                                 e,
                             );
                         }
-                        Err(_) => {}
                     }
                 }
                 if all_units {

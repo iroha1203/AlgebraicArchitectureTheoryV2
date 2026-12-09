@@ -831,3 +831,70 @@ archmap MV using SV {
         env.missing_slots
     );
 }
+
+#[test]
+fn issue7060_visibility_non_poly_expose_not_misclassified_as_nonlinear() {
+    let schema = r#"
+schema SNP version 1 {
+  entity E "e" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law = r#"
+law LNP using SNP {
+  expose ex(e: E) {
+    reads (if e.x == 1/1 then e.x else e.y);
+  }
+  invariant required sum_ok(e: E) {
+    e.x + e.y == 10/1
+  }
+  change adj(e: E, k: Q) {
+    allow e.x = k;
+    allow e.y = 10/1 - k;
+  }
+}
+"#;
+    let map = r#"
+archmap MNP using SNP {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 3/1;
+      y = 7/1;
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            snapshots: vec!["v1".to_owned()],
+            exposes: vec!["LNP.ex".to_owned()],
+            change: Some("LNP.adj".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str()),
+        "expected ApplicabilityConditionNotMet, got {:?}",
+        env.findings
+    );
+    assert!(
+        env.findings
+            .iter()
+            .all(|f| f.code != UndeterminedCode::NonlinearPointExistenceOutOfScope.as_str()),
+        "non-polynomial `if` must not be misclassified as nonlinear_point_existence_out_of_scope: {:?}",
+        env.findings
+    );
+}

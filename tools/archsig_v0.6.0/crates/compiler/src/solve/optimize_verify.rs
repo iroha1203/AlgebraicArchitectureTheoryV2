@@ -1,6 +1,6 @@
 //! `solve --optimize` の観測クエリ収集・具象点 `v0` 復元および元仕様再評価検算。
 
-use crate::poly_lower::{PolyLowerEnv, expr_to_poly, poly_to_affine_row};
+use crate::poly_lower::{PolyLowerEnv, PolyLowerError, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, run_shigure_guarded};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use crate::solve::lower_expr::entity_or_arrow_qname;
@@ -164,10 +164,20 @@ pub(crate) fn collect_optimize_queries(
                     )
                         .into());
                 }
-                if let Ok(poly) = expr_to_poly(inner, &env, 0)
-                    && let Ok((row_lits, _)) =
-                        poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
-                {
+                let poly_opt = match expr_to_poly(inner, &env, 0) {
+                    Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
+                        Ok((row_lits, _)) => Some(row_lits),
+                        Err(e) => {
+                            opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                        None
+                    }
+                };
+                if let Some(row_lits) = poly_opt {
                     let coeffs: Vec<BigInt> = row_lits.iter().map(lit_to_z_lossless).collect();
                     if coeffs.iter().any(|c| c != &BigInt::zero()) {
                         let qid = format!("{qkind_prefix}_rem_{qi}_t{ti}");
@@ -186,8 +196,20 @@ pub(crate) fn collect_optimize_queries(
                     }
                 }
             }
-            if let Ok(poly) = expr_to_poly(body_expr, &env, 0)
-                && let Ok((row_lits, _)) = poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
+            let lin_opt = match expr_to_poly(body_expr, &env, 0) {
+                Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
+                    Ok((row_lits, _)) => Some(row_lits),
+                    Err(e) => {
+                        opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                        None
+                    }
+                },
+                Err(e) => {
+                    opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                    None
+                }
+            };
+            if let Some(row_lits) = lin_opt
                 && row_lits.iter().any(|c| !is_zero_lit(c))
             {
                 let qid = format!("{qkind_prefix}_lin_{qi}_t{ti}");
@@ -229,6 +251,48 @@ pub(crate) fn collect_optimize_queries(
     }
 
     Ok(queries)
+}
+
+fn opt_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), OptimizeLowerErr> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => {
+            Err(OptimizeLowerErr::Interrupted { signal, detail })
+        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail,
+                missing_slots: BTreeSet::new(),
+                limit_info: Some(info),
+            })
+        }
+        PolyLowerError::Unobserved(raw) => {
+            let mut missing_slots = BTreeSet::new();
+            for s in &raw {
+                if let Some((sid, fld)) = s.split_once('.') {
+                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+                }
+            }
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "unobserved slot(s) in optimize query: {}",
+                    raw.into_iter().collect::<Vec<_>>().join(", ")
+                ),
+                missing_slots,
+                limit_info: None,
+            })
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => Err(OptimizeLowerErr::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            detail,
+            missing_slots: BTreeSet::new(),
+            limit_info: None,
+        }),
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
 }
 
 pub(crate) enum ParetoVerifyOutcome {

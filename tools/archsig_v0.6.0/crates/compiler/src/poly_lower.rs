@@ -490,22 +490,34 @@ fn inline_view_typed_call(
     expr_to_poly(&v.body, &sub, depth + 1)
 }
 
-fn map_alg_to_poly_lower<T>(res: Result<T, AlgebraError>) -> Result<Option<T>, PolyLowerError> {
-    match res {
-        Ok(v) => Ok(Some(v)),
-        Err(AlgebraError::Cancelled { signal, detail }) => {
-            Err(PolyLowerError::Cancelled { signal, detail })
-        }
-        Err(AlgebraError::ResourceLimitExceeded {
+fn map_alg_err_to_poly_lower(err: AlgebraError) -> PolyLowerError {
+    match err {
+        AlgebraError::Cancelled { signal, detail } => PolyLowerError::Cancelled { signal, detail },
+        AlgebraError::ResourceLimitExceeded {
             limit_name,
             limit,
             observed,
             detail,
-        }) => Err(PolyLowerError::resource_limit(
+        } => PolyLowerError::resource_limit(
             ResourceLimitInfo::new(limit_name, limit, observed),
             detail,
-        )),
-        Err(_) => Ok(None),
+        ),
+        AlgebraError::UnobservedDependency { slots } => {
+            PolyLowerError::Unobserved(slots.into_iter().collect())
+        }
+        AlgebraError::DomainMismatch { expected, actual } => PolyLowerError::UnsupportedCoeffDomain(
+            format!("coefficient domain mismatch: expected {expected}, got {actual}"),
+        ),
+        AlgebraError::InvalidPrimeModulus { modulus } => {
+            PolyLowerError::UnsupportedCoeffDomain(format!("invalid prime modulus Fp({modulus})"))
+        }
+        AlgebraError::UnknownVariable { name } => {
+            PolyLowerError::NonPolynomial(format!("unknown variable `{name}`"))
+        }
+        AlgebraError::ArityMismatch { expected, actual } => PolyLowerError::NonPolynomial(
+            format!("arity mismatch: expected {expected}, got {actual}"),
+        ),
+        AlgebraError::OutOfScope { detail } => PolyLowerError::NonPolynomial(detail),
     }
 }
 
@@ -530,19 +542,22 @@ pub(crate) fn polyexpr_to_affine_row(
 ) -> Result<Option<(Vec<ScalarLit>, ScalarLit)>, PolyLowerError> {
     let n = var_order.len();
     Ok(match domain {
-        CoeffDomain::Q => map_alg_to_poly_lower(Poly::from_expr_q(pe, bindings))?.and_then(|p| {
+        CoeffDomain::Q => {
+            let p = Poly::from_expr_q(pe, bindings).map_err(map_alg_err_to_poly_lower)?;
             affine_poly_lits(p, n, |r| {
                 ScalarLit::rat(r.num().clone(), r.den().clone())
             })
-        }),
-        CoeffDomain::Z => map_alg_to_poly_lower(Poly::from_expr_z(pe, bindings))?
-            .and_then(|p| affine_poly_lits(p, n, |z| Some(ScalarLit::Z(z)))),
-        CoeffDomain::Fp(m) => map_alg_to_poly_lower(Poly::from_expr_fp(pe, bindings, m))?
-            .and_then(|p| {
-                affine_poly_lits(p, n, |fp| {
-                    ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone())
-                })
-            }),
+        }
+        CoeffDomain::Z => {
+            let p = Poly::from_expr_z(pe, bindings).map_err(map_alg_err_to_poly_lower)?;
+            affine_poly_lits(p, n, |z| Some(ScalarLit::Z(z)))
+        }
+        CoeffDomain::Fp(m) => {
+            let p = Poly::from_expr_fp(pe, bindings, m).map_err(map_alg_err_to_poly_lower)?;
+            affine_poly_lits(p, n, |fp| {
+                ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone())
+            })
+        }
     })
 }
 
@@ -954,5 +969,41 @@ mod issue7040_tests {
             ty: ResolvedType::Q,
         };
         assert!(expr_to_poly(&access_bound, &env_bound_missing, 0).is_err());
+
+        // polyexpr_to_affine_row must return Ok(None) ONLY for degree >= 2 polynomials and
+        // preserve AlgebraError (Unobserved, DomainMismatch, etc.) as Err(PolyLowerError).
+        assert_eq!(
+            polyexpr_to_affine_row(&xy, &b2, &vo, &CoeffDomain::Q).unwrap(),
+            None
+        );
+        let unobs_pe = PolyExpr::unobserved("e1.y", None);
+        assert!(matches!(
+            polyexpr_to_affine_row(&unobs_pe, &b2, &vo, &CoeffDomain::Q),
+            Err(PolyLowerError::Unobserved(ref s)) if s.contains("e1.y")
+        ));
+        let rat_pe = PolyExpr::constant(ScalarLit::rat(BigInt::from(1), BigInt::from(2)).unwrap());
+        assert!(matches!(
+            polyexpr_to_affine_row(&rat_pe, &b2, &vo, &CoeffDomain::Z),
+            Err(PolyLowerError::UnsupportedCoeffDomain(_))
+        ));
+
+        // poly_err_to_solve_outcome must retain SlotKey entries on PolyLowerError::Unobserved.
+        let out = crate::solve::lower_expr::poly_err_to_solve_outcome(
+            &PolyLowerError::Unobserved(BTreeSet::from(["e1.y".to_owned()])),
+            Some("v1"),
+            None,
+            Vec::new(),
+        );
+        match out {
+            crate::solve::lower::SolveLowerOutcome::Undetermined {
+                code,
+                missing_slots,
+                ..
+            } => {
+                assert_eq!(code, archsig_ir::UndeterminedCode::UnobservedDependency);
+                assert!(missing_slots.contains(&archsig_eval::SlotKey::new("v1", "e1", "y")));
+            }
+            other => panic!("expected Undetermined outcome, got {other:?}"),
+        }
     }
 }

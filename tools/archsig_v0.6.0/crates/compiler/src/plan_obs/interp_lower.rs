@@ -292,7 +292,7 @@ pub(crate) fn build_interp_family_spec(
             inp.target_invs,
             &branch_coords,
             &allowed_change_coords,
-        )
+        )?
     } else {
         None
     };

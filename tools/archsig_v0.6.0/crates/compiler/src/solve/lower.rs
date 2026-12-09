@@ -158,7 +158,7 @@ pub fn lower_solve_problem(
     }
     let domain = match detect_coeff_domain(&domain_exprs, &all_params, ir, &ch.module) {
         Ok(d) => d,
-        Err(e) => return Ok(poly_err_to_solve_outcome(&e, None, Vec::new())),
+        Err(e) => return Ok(poly_err_to_solve_outcome(&e, Some(snap_id), None, Vec::new())),
     };
 
     let discrete_collect = match collect_discrete_params(
@@ -473,6 +473,7 @@ pub fn lower_solve_problem(
                     Err(e) => {
                         return Ok(poly_err_to_solve_outcome(
                             &e,
+                            Some(snap_id),
                             Some(format!("allow `{target}.{field}`: {}", e.message())),
                             provenance_to_location(slot_prov).into_iter().collect(),
                         ));
@@ -600,6 +601,7 @@ pub fn lower_solve_problem(
                 Err(e) => {
                     return Ok(poly_err_to_solve_outcome(
                         &e,
+                        Some(snap_id),
                         Some(format!("invertible clause: {}", e.message())),
                         Vec::new(),
                     ));
@@ -850,6 +852,7 @@ pub fn lower_solve_problem(
                 (Err(e), _) | (_, Err(e)) => {
                     return Ok(poly_err_to_solve_outcome(
                         &e,
+                        Some(snap_id),
                         Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
                         Vec::new(),
                     ));

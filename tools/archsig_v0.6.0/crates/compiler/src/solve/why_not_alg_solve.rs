@@ -754,6 +754,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
                     return OverlayGoalLowerOutcome::Early(
                         match poly_err_to_solve_outcome(
                             &e,
+                            Some(&prob.snapshot_id),
                             Some(format!(
                                 "invertible clause on target overlay: {}",
                                 e.message()

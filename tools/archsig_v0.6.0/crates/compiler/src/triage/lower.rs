@@ -6,7 +6,8 @@ use crate::inv_support::{
     subject_matches_inv,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
+    PolyLowerEnv, PolyLowerError, formula_to_poly_equations, poly_to_affine_row,
+    scalar_from_typed_ir_value,
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::lower_fast::{
@@ -441,7 +442,13 @@ fn lower_target_constraints(
     }
 
     if let Some(subj) = subj_opt
-        && let Some(lin_con) = try_lower_homogeneous_linear_for_subject(lc, inv, subj, inv_info)
+        && let Some(lin_con) = try_lower_homogeneous_linear_for_subject(
+            lc,
+            inv,
+            subj,
+            inv_info,
+            &mut out.missing_slots,
+        )?
     {
         out.constraints.extend(lin_con);
         return Ok(None);
@@ -761,12 +768,40 @@ pub(crate) fn lower_triage_constraints_with_jobs(
     Ok(out)
 }
 
+fn triage_poly_lower_err(
+    snap_id: &str,
+    err: PolyLowerError,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<()> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => Err(EvalError::interrupted(signal, detail)),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(EvalError::resource_limit(info, detail))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => {
+            Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
+        }
+        PolyLowerError::Unobserved(raw) => {
+            for s in raw {
+                if let Some((sid, fld)) = s.split_once('.') {
+                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+                }
+            }
+            Ok(())
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 fn try_lower_homogeneous_linear_for_subject(
     lc: &TriageLowerCtx<'_>,
     inv: &IrInvariant,
     subj: &IrSubject,
     inv_info: &InvSupportInfo,
-) -> Option<Vec<RevisionConstraintSpec>> {
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Option<Vec<RevisionConstraintSpec>>> {
     if lc.dep_mode == crate::inv_support::DepAnalysisMode::NaiveOracle
         || inv.when_expr.is_some()
         || inv.entity_params.len() != 1
@@ -776,7 +811,7 @@ fn try_lower_homogeneous_linear_for_subject(
             .iter()
             .any(|(ent, _)| !entity_matches_qname(&subj.type_qname, ent))
     {
-        return None;
+        return Ok(None);
     }
     let (param_name, _) = &inv.entity_params[0];
     let mut field_vars = BTreeMap::new();
@@ -804,12 +839,24 @@ fn try_lower_homogeneous_linear_for_subject(
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
     };
-    let eqs = formula_to_poly_equations(&inv.body, &env).ok()?;
+    let eqs = match formula_to_poly_equations(&inv.body, &env) {
+        Ok(eqs) => eqs,
+        Err(e) => {
+            triage_poly_lower_err(lc.snap_id, e, missing_slots)?;
+            return Ok(None);
+        }
+    };
     let mut out = Vec::with_capacity(eqs.len());
     for (idx, poly) in eqs.iter().enumerate() {
-        let (coeffs, rhs) = poly_to_affine_row(poly, &var_names, lc.coeff_domain).ok()?;
+        let (coeffs, rhs) = match poly_to_affine_row(poly, &var_names, lc.coeff_domain) {
+            Ok(pair) => pair,
+            Err(e) => {
+                triage_poly_lower_err(lc.snap_id, e, missing_slots)?;
+                return Ok(None);
+            }
+        };
         if !scalar_is_zero(&rhs) {
-            return None;
+            return Ok(None);
         }
         let mut terms = Vec::new();
         let mut support = Vec::new();
@@ -827,7 +874,7 @@ fn try_lower_homogeneous_linear_for_subject(
             });
         }
     }
-    Some(out)
+    Ok(Some(out))
 }
 
 pub(crate) fn is_scalar_coord_ty(ty: &ResolvedType) -> bool {

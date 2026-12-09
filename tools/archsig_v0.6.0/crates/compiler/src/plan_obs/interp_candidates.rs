@@ -5,7 +5,7 @@ use crate::plan_obs::interp_lower::{
     resolve_entity_type_name,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
+    PolyLowerEnv, PolyLowerError, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
 };
 use crate::shigure_bridge::{FieldObserveCosts, collect_field_observe_costs};
 use archsig_eval::{EvalVal, SlotKey};
@@ -279,6 +279,48 @@ pub(crate) fn collect_allowed_change_coords(
     out
 }
 
+fn interp_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), InterpLowerStop> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => Err(InterpLowerStop::Interrupted(
+            archsig_eval::EvalError::interrupted(signal, detail),
+        )),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(InterpLowerStop::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(info),
+                missing_slots: BTreeSet::new(),
+                detail,
+            })
+        }
+        PolyLowerError::Unobserved(raw) => {
+            let mut missing_slots = BTreeSet::new();
+            for s in &raw {
+                if let Some((sid, fld)) = s.split_once('.') {
+                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
+                }
+            }
+            Err(InterpLowerStop::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                missing_slots,
+                detail: format!(
+                    "unobserved slot(s) in target lowering: {}",
+                    raw.into_iter().collect::<Vec<_>>().join(", ")
+                ),
+            })
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => Err(InterpLowerStop::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
+            missing_slots: BTreeSet::new(),
+            detail,
+        }),
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 /// すべてのターゲット不変条件・全該当 subject を記号等式へ完全に低下できたときのみ `Some` を返す。
 pub(crate) fn try_lower_target_equations_with_change(
     ir: &UnifiedIr,
@@ -288,9 +330,9 @@ pub(crate) fn try_lower_target_equations_with_change(
     target_invs: &[&IrInvariant],
     branch_coords: &BTreeSet<String>,
     allowed_change_coords: &BTreeSet<String>,
-) -> Option<Vec<NamedPoly>> {
+) -> Result<Option<Vec<NamedPoly>>, InterpLowerStop> {
     if target_invs.is_empty() {
-        return Some(Vec::new());
+        return Ok(Some(Vec::new()));
     }
     let mut allowed_vars: Vec<String> = Vec::new();
     let mut seen_vars = BTreeSet::new();
@@ -310,7 +352,7 @@ pub(crate) fn try_lower_target_equations_with_change(
     for inv in target_invs {
         if inv.when_expr.is_some() || !inv.scalar_params.is_empty() || inv.entity_params.len() != 1
         {
-            return None;
+            return Ok(None);
         }
         let (pname, pty) = &inv.entity_params[0];
         let target_tq = resolve_entity_type_name(pty);
@@ -324,7 +366,7 @@ pub(crate) fn try_lower_target_equations_with_change(
             })
             .collect();
         if matching_subjects.is_empty() {
-            return None;
+            return Ok(None);
         }
         for subj in matching_subjects {
             let mut field_vars = BTreeMap::new();
@@ -352,12 +394,21 @@ pub(crate) fn try_lower_target_equations_with_change(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = formula_to_poly_equations(&inv.body, &env).ok()?;
+            let polys = match formula_to_poly_equations(&inv.body, &env) {
+                Ok(polys) => polys,
+                Err(e) => {
+                    interp_poly_lower_err(snap_id, e)?;
+                    return Ok(None);
+                }
+            };
             if polys.is_empty() {
-                return None;
+                return Ok(None);
             }
             for (idx, p) in polys.into_iter().enumerate() {
-                poly_to_affine_row(&p, &allowed_vars, domain).ok()?;
+                if let Err(e) = poly_to_affine_row(&p, &allowed_vars, domain) {
+                    interp_poly_lower_err(snap_id, e)?;
+                    return Ok(None);
+                }
                 out.push(NamedPoly::new(
                     format!("{}:{}:{idx}", inv.qname, subj.id),
                     p,
@@ -365,7 +416,7 @@ pub(crate) fn try_lower_target_equations_with_change(
             }
         }
     }
-    Some(out)
+    Ok(Some(out))
 }
 
 pub(crate) fn extract_single_candidate_overrides(

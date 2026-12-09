@@ -222,6 +222,7 @@ pub(crate) fn lower_fixed_view_branches_tup(
         Err(e) => {
             return Some(poly_err_to_solve_outcome(
                 &e,
+                Some(cfg.snap_id),
                 Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
                 Vec::new(),
             ));
@@ -266,6 +267,7 @@ pub(crate) fn lower_allow_value_across_branches(
             Err(e) => {
                 return Err(poly_err_to_solve_outcome(
                     &e,
+                    Some(sctx.snap_id),
                     Some(format!("allow `{allow_label}`: {}", e.message())),
                     slot_locs,
                 ));
@@ -385,6 +387,7 @@ pub(crate) fn lower_poly_expr_across_branches(
         let poly = expr_to_poly(&spec_expr, &env, 0).map_err(|e| {
             poly_err_to_solve_outcome(
                 &e,
+                Some(sctx.snap_id),
                 Some(format!("{err_ctx}: {}", e.message())),
                 args.locs.to_vec(),
             )

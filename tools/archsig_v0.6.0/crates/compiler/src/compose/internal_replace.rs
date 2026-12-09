@@ -710,10 +710,23 @@ fn build_strict_iso_from_corrs(
                         Ok(Err(PolyLowerError::ResourceLimitExceeded { info, detail })) => {
                             return Ok(Err(EvalError::resource_limit(info, detail)));
                         }
+                        Ok(Err(PolyLowerError::UnsupportedCoeffDomain(msg))) => {
+                            return Ok(Err(EvalError::undetermined(
+                                UndeterminedCode::UnsupportedCoeffRing,
+                                msg,
+                            )));
+                        }
+                        Ok(Err(PolyLowerError::Unobserved(slots))) => {
+                            return Ok(Err(EvalError::undetermined(
+                                UndeterminedCode::UnobservedDependency,
+                                format!(
+                                    "unobserved slot(s) in correspondence lift: {}",
+                                    slots.into_iter().collect::<Vec<_>>().join(", ")
+                                ),
+                            )));
+                        }
                         Ok(Err(_)) => None,
-                        Err(e @ EvalError::Interrupted { .. })
-                        | Err(e @ EvalError::Undetermined { .. }) => return Ok(Err(e)),
-                        Err(_) => None,
+                        Err(e) => return Ok(Err(e)),
                     };
                     if let Some((coeffs, neg_beta)) = aff_opt
                         && let Some(inv_pe) = invert_affine_with_shared(

@@ -2,7 +2,9 @@
 //! （AAT 第14章 §14.6 定理14.13・例14.14・命題14.15・命題14.16・付録C §C.8 命題C.10）。
 
 use crate::compose::{ComposeUndetArgs, finalize_compose_undet, parse_coeff_target};
-use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row};
+use crate::poly_lower::{
+    PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row,
+};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, finalize_interrupted,
     run_shigure_guarded, try_load_cached_compute,
@@ -643,25 +645,27 @@ fn extract_guarded_op(
     let ncols = all_vars.len();
     let mut mat_rows = Vec::new();
     for (lhs, rhs) in eq_pairs {
-        let Ok(lp) = expr_to_poly(lhs, &env, 0) else {
-            return Ok(None);
+        let lp = match expr_to_poly(lhs, &env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
         };
-        let Ok(rp) = expr_to_poly(rhs, &env, 0) else {
-            return Ok(None);
+        let rp = match expr_to_poly(rhs, &env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
         };
         let diff = PolyExpr::diff(lp, rp);
         let (row, rhs_lit) = match poly_to_affine_row(&diff, &all_vars, &CoeffDomain::Z) {
             Ok(pair) => pair,
-            Err(crate::poly_lower::PolyLowerError::Unobserved(slots)) => {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!(
-                        "unobserved dependency: {}",
-                        slots.into_iter().collect::<Vec<_>>().join(", ")
-                    ),
-                ));
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
             }
-            Err(_) => return Ok(None),
         };
         let ScalarLit::Z(c_rhs) = rhs_lit else {
             return Ok(None);
@@ -729,7 +733,7 @@ fn extract_guarded_op(
             &all_vars,
             &kept_kernel,
             &zero_proj_kernel,
-        )
+        )?
     } else {
         None
     };
@@ -761,6 +765,28 @@ fn flatten_eq_conj<'a>(expr: &'a TypedExpr, out: &mut Vec<(&'a TypedExpr, &'a Ty
     }
 }
 
+fn poly_lower_err_to_eval_opt(err: PolyLowerError) -> archsig_eval::EvalResult<()> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => Err(EvalError::interrupted(signal, detail)),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(EvalError::resource_limit(info, detail))
+        }
+        PolyLowerError::Unobserved(slots) => Err(EvalError::undetermined(
+            UndeterminedCode::UnobservedDependency,
+            format!(
+                "unobserved dependency: {}",
+                slots.into_iter().collect::<Vec<_>>().join(", ")
+            ),
+        )),
+        PolyLowerError::UnsupportedCoeffDomain(msg) => {
+            Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 fn extract_post_assign_value_map(
     op: &IrOperation,
     ent_param: &str,
@@ -768,19 +794,31 @@ fn extract_post_assign_value_map(
     all_vars: &[String],
     kept_kernel: &[Vec<BigInt>],
     zero_proj_kernel: &[Vec<BigInt>],
-) -> Option<Vec<Vec<BigInt>>> {
+) -> archsig_eval::EvalResult<Option<Vec<Vec<BigInt>>>> {
     let mut assign_rows = Vec::new();
     for pa in &op.post_assigns {
         if pa.target != ent_param {
-            return None;
+            return Ok(None);
         }
-        let pe = expr_to_poly(&pa.value, env, 0).ok()?;
-        let (row, rhs_lit) = poly_to_affine_row(&pe, all_vars, &CoeffDomain::Z).ok()?;
+        let pe = match expr_to_poly(&pa.value, env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
+        };
+        let (row, rhs_lit) = match poly_to_affine_row(&pe, all_vars, &CoeffDomain::Z) {
+            Ok(pair) => pair,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
+        };
         let ScalarLit::Z(c_rhs) = rhs_lit else {
-            return None;
+            return Ok(None);
         };
         if !c_rhs.is_zero() {
-            return None;
+            return Ok(None);
         }
         let zrow: Option<Vec<BigInt>> = row
             .into_iter()
@@ -789,14 +827,17 @@ fn extract_post_assign_value_map(
                 _ => None,
             })
             .collect();
-        assign_rows.push(zrow?);
+        let Some(zrow) = zrow else {
+            return Ok(None);
+        };
+        assign_rows.push(zrow);
     }
     // 状態射影が 0 の補助変数カーネル（未束縛補助変数）に値写像が依存する場合は Z 上で well-defined でないため除外
     for zk in zero_proj_kernel {
         for row in &assign_rows {
             let val: BigInt = row.iter().zip(zk.iter()).map(|(a, b)| a * b).sum();
             if !val.is_zero() {
-                return None;
+                return Ok(None);
             }
         }
     }
@@ -810,7 +851,7 @@ fn extract_post_assign_value_map(
         cols.push(img);
     }
     let _ = &op.qname;
-    Some(cols)
+    Ok(Some(cols))
 }
 
 fn entity_locations(
