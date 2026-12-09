@@ -384,3 +384,224 @@ fn cli_omits_single_map_and_handles_standard_ws_ingest() -> TRes {
     assert_eq!(show.exit_code, 0, "stdout={}", show.stdout);
     Ok(())
 }
+
+#[test]
+fn cli_limit_and_no_root_propagate_to_tla_ingest_handle_and_lock_skip() -> TRes {
+    // 1. `--limit KEY=N` 付き `tla ingest` と同一 `--limit` 付き `explain` が `ir_sync == "matched"` になること
+    let ws = TempWs::new("7045_limit_sync")?;
+    ws.write("src/acct.rs", "fn acct() {}\n")?;
+    ws.setup_ws(SCHEMA, LAW, MAP_CLAIM)?;
+    let tla_out = ws.root.join(".archsig/tla/lim");
+    let exp = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "SafeRules",
+            "--snapshot",
+            "v0",
+            "--bound",
+            "bal=0..12",
+            "--param",
+            "inc.d=1..4",
+            "--out",
+            tla_out.to_str().unwrap_or(""),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(exp.exit_code, 0, "stdout={}", exp.stdout);
+    let mapping_p = tla_out.join("tla-mapping.json");
+    let log_p = tla_out.join("tlc.log");
+    fs::write(
+        &log_p,
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n6 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+    )?;
+    let ing_lim = cli(
+        &ws,
+        &[
+            "--limit",
+            "max_buchberger_pairs=8192",
+            "tla",
+            "ingest",
+            "--mapping",
+            mapping_p.to_str().unwrap_or(""),
+            "--tlc-log",
+            log_p.to_str().unwrap_or(""),
+            "--snapshot",
+            "tla_lim",
+        ],
+    );
+    assert_eq!(
+        ing_lim.exit_code, 0,
+        "stderr={} stdout={}",
+        ing_lim.stderr, ing_lim.stdout
+    );
+    let h_lim = parse_env(&ing_lim)?.handle.ok_or("missing limit handle")?;
+    let exp_lim = cli(
+        &ws,
+        &["--limit", "max_buchberger_pairs=8192", "explain", &h_lim],
+    );
+    assert_eq!(exp_lim.exit_code, 0, "stdout={}", exp_lim.stdout);
+    let exp_lim_env = parse_env(&exp_lim)?;
+    let lim_obs = exp_lim_env
+        .findings
+        .iter()
+        .find(|f| f.code == "explain_observed_facts")
+        .ok_or("missing explain_observed_facts")?;
+    let WireJson::Obj(lim_detail) = &lim_obs.detail else {
+        return Err("expected object detail".into());
+    };
+    assert_eq!(
+        lim_detail.get("ir_sync"),
+        Some(&WireJson::Str("matched".to_owned()))
+    );
+
+    // 2. `root "missing_root"` + `--no-root` で `tla ingest` が archsig.lock を作成せず成功し、`explain --no-root` で `ir_sync == "matched"`
+    let nr = TempDir::try_new("cli_7045_noroot")?;
+    nr.try_write(
+        "archsig.workspace",
+        "workspace NoRootWs {\n  root \"missing_root\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/claim.archmap\"];\n}\n",
+    )?;
+    nr.try_write("schemas/s.atoms", SCHEMA)?;
+    nr.try_write("laws/l.law", LAW)?;
+    nr.try_write("maps/claim.archmap", MAP_CLAIM)?;
+
+    let nr_out = nr.path.join(".archsig/tla/nr");
+    let nr_exp = run_in(
+        &nr.path,
+        &[
+            "--no-root",
+            "tla",
+            "export",
+            "--law-module",
+            "SafeRules",
+            "--snapshot",
+            "v0",
+            "--bound",
+            "bal=0..12",
+            "--param",
+            "inc.d=1..4",
+            "--out",
+            nr_out.to_str().unwrap_or(""),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(nr_exp.exit_code, 0, "stdout={}", nr_exp.stdout);
+    let nr_map = nr_out.join("tla-mapping.json");
+    let nr_log = nr_out.join("tlc.log");
+    fs::write(
+        &nr_log,
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+    )?;
+    let nr_ing = run_in(
+        &nr.path,
+        &[
+            "--no-root",
+            "tla",
+            "ingest",
+            "--mapping",
+            nr_map.to_str().unwrap_or(""),
+            "--tlc-log",
+            nr_log.to_str().unwrap_or(""),
+            "--snapshot",
+            "tla_nr",
+        ],
+    );
+    assert_eq!(
+        nr_ing.exit_code, 0,
+        "stderr={} stdout={}",
+        nr_ing.stderr, nr_ing.stdout
+    );
+    assert!(
+        !nr.path.join("archsig.lock").exists(),
+        "--no-root must not create archsig.lock"
+    );
+    let h_nr = parse_env(&nr_ing)?.handle.ok_or("missing no-root handle")?;
+    let nr_explain = run_in(&nr.path, &["--no-root", "explain", &h_nr]);
+    assert_eq!(nr_explain.exit_code, 0, "stdout={}", nr_explain.stdout);
+    let nr_exp_env = parse_env(&nr_explain)?;
+    let nr_obs = nr_exp_env
+        .findings
+        .iter()
+        .find(|f| f.code == "explain_observed_facts")
+        .ok_or("missing explain_observed_facts")?;
+    let WireJson::Obj(nr_detail) = &nr_obs.detail else {
+        return Err("expected object detail".into());
+    };
+    assert_eq!(
+        nr_detail.get("ir_sync"),
+        Some(&WireJson::Str("matched".to_owned()))
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_rejects_cwd_parent_symlink_dir_on_tla_ingest_map() -> TRes {
+    let work = TempDir::try_new("cli_7045_sym_map")?;
+    work.try_write("repo/src/acct.rs", "fn acct() {}\n")?;
+    work.try_write(
+        "ws/archsig.workspace",
+        "workspace ClaimWs {\n  root \"../repo\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/claim.archmap\"];\n}\n",
+    )?;
+    work.try_write("ws/schemas/s.atoms", SCHEMA)?;
+    work.try_write("ws/laws/l.law", LAW)?;
+    work.try_write("ws/maps/claim.archmap", MAP_CLAIM)?;
+
+    let repo_dir = work.path.join("repo");
+    let ws_file = work.path.join("ws/archsig.workspace");
+    let ws_str = ws_file.to_str().ok_or("utf8 ws path")?;
+    let tla_out = work.path.join("ws/.archsig/tla/sym");
+    let exp = run_in(
+        &repo_dir,
+        &[
+            "tla",
+            "export",
+            "--workspace",
+            ws_str,
+            "--law-module",
+            "SafeRules",
+            "--snapshot",
+            "v0",
+            "--bound",
+            "bal=0..12",
+            "--param",
+            "inc.d=1..4",
+            "--out",
+            tla_out.to_str().unwrap_or(""),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(exp.exit_code, 0, "stdout={}", exp.stdout);
+
+    let mapping_p = tla_out.join("tla-mapping.json");
+    let log_p = tla_out.join("tlc.log");
+    fs::write(
+        &log_p,
+        "TLC2 Version 2.18\nParsing file /tmp/SafeRules_v0.tla\nModel checking completed. No error has been found.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\n",
+    )?;
+    std::os::unix::fs::symlink(work.path.join("ws/maps"), repo_dir.join("evil_link"))?;
+
+    let sym_ing = run_in(
+        &repo_dir,
+        &[
+            "tla",
+            "ingest",
+            "--workspace",
+            ws_str,
+            "--mapping",
+            mapping_p.to_str().unwrap_or(""),
+            "--tlc-log",
+            log_p.to_str().unwrap_or(""),
+            "--map",
+            "evil_link/claim.archmap",
+            "--snapshot",
+            "tla_sym",
+        ],
+    );
+    assert_eq!(sym_ing.exit_code, 65, "stdout={}", sym_ing.stdout);
+    let sym_env = parse_env(&sym_ing)?;
+    assert_eq!(sym_env.issues[0].code, "symlink_rejected");
+    Ok(())
+}

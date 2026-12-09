@@ -12,7 +12,7 @@ use archsig_lang::ast::law::LawFile;
 use archsig_lang::ast::lock::LockFile;
 use archsig_lang::ast::schema::SchemaFile;
 use archsig_lang::ast::types::TypeRef;
-use archsig_lang::ast::workspace::WorkspaceFile;
+use archsig_lang::ast::workspace::{LimitDecl, WorkspaceFile};
 use archsig_lang::check::schema::{CheckedSchemaCatalog, resolve_type_ref_in_schemas};
 use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
@@ -27,7 +27,7 @@ use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::{SourceFile, Span};
 use num_bigint::BigInt;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub(crate) struct AppendSnapshotCtx<'a> {
@@ -56,6 +56,7 @@ pub(crate) struct LoadedWorkspaceForIngest {
     ws_ast: WorkspaceFile,
     pub(crate) root_dir: PathBuf,
     lock_path: PathBuf,
+    no_root: bool,
     schema_asts: Vec<SchemaFile>,
     law_asts: Vec<LawFile>,
     map_asts: Vec<ArchMapFile>,
@@ -66,8 +67,7 @@ pub(crate) struct LoadedWorkspaceForIngest {
 }
 
 pub(crate) struct PreparedWorkspaceIngest {
-    pub(crate) lock_path: PathBuf,
-    pub(crate) next_lock: LockFile,
+    pub(crate) lock_update: Option<(PathBuf, LockFile)>,
     pub(crate) post_ingest_ir: UnifiedIr,
     pub(crate) drift_warnings: Vec<LockDriftWarning>,
 }
@@ -379,53 +379,14 @@ fn resolve_entity_qname_in_catalog(
     catalog: &CheckedSchemaCatalog,
 ) -> IrResult<String> {
     let tr = parse_type_ref(raw);
-    if tr.segments.len() >= 2 {
-        let qname = tr.segments.join(".");
-        if catalog.entities.contains_key(&qname) {
-            return Ok(qname);
-        }
-        let resolved = resolve_type_ref_in_schemas(&tr, using_schemas, catalog, &[])?;
-        if catalog.entities.contains_key(&resolved) {
-            return Ok(resolved);
-        }
-        return Err(IrError::invalid(
-            "unknown_entity",
-            format!("type `{raw}` resolved to `{resolved}`, which is not a declared entity"),
-        ));
+    let resolved = resolve_type_ref_in_schemas(&tr, using_schemas, catalog, &[])?;
+    if catalog.entities.contains_key(&resolved) {
+        return Ok(resolved);
     }
-    let Some(short) = tr.segments.first() else {
-        return Err(IrError::invalid(
-            "unknown_entity",
-            format!("invalid empty entity reference `{raw}`"),
-        ));
-    };
-    let mut candidates = BTreeSet::new();
-    for schema in using_schemas {
-        let cand = format!("{schema}.{short}");
-        if catalog.entities.contains_key(&cand) {
-            candidates.insert(cand);
-        }
-    }
-    match candidates.len() {
-        1 => Ok(candidates.into_iter().next().unwrap_or_default()),
-        0 => Err(IrError::invalid(
-            "unknown_entity",
-            format!(
-                "entity `{raw}` not found in `using` schemas [{}]",
-                using_schemas.join(", ")
-            ),
-        )),
-        _ => {
-            let list: Vec<String> = candidates.into_iter().collect();
-            Err(IrError::invalid(
-                "ambiguous_entity",
-                format!(
-                    "entity `{raw}` is ambiguous across schemas [{}]; pass qualified name",
-                    list.join(", ")
-                ),
-            ))
-        }
-    }
+    Err(IrError::invalid(
+        "unknown_entity",
+        format!("type `{raw}` resolved to `{resolved}`, which is not a declared entity"),
+    ))
 }
 
 fn resolve_owner_for_ingest(
@@ -558,6 +519,8 @@ pub(crate) fn load_workspace_for_ingest(
     root_override: Option<&Path>,
     map_path: &Path,
     map_ast: &ArchMapFile,
+    limits: &BTreeMap<String, u64>,
+    no_root: bool,
     max_file_bytes: u64,
 ) -> IrResult<LoadedWorkspaceForIngest> {
     let ws_dir = ws_path
@@ -569,7 +532,18 @@ pub(crate) fn load_workspace_for_ingest(
         ws_path.display().to_string(),
         read_bounded_opt_no_symlink(ws_path, Some(max_file_bytes))?,
     );
-    let ws_ast = parse_workspace_file(&ws_src)?;
+    let mut ws_ast = parse_workspace_file(&ws_src)?;
+    for (k, v) in limits {
+        if let Some(existing) = ws_ast.limits.iter_mut().find(|l| l.key == *k) {
+            existing.value = *v;
+        } else {
+            ws_ast.limits.push(LimitDecl {
+                key: k.clone(),
+                value: *v,
+                span: Span::new(0, 0, 0),
+            });
+        }
+    }
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &ws_ast.root)?,
@@ -632,16 +606,20 @@ pub(crate) fn load_workspace_for_ingest(
     };
 
     let lock_path = ws_dir.join("archsig.lock");
-    reject_symlink_if_exists(&lock_path)?;
-    let lock_ast = if lock_path.exists() {
-        let src = SourceFile::new(
-            files.len(),
-            lock_path.display().to_string(),
-            read_bounded_opt_no_symlink(&lock_path, Some(max_file_bytes))?,
-        );
-        let parsed = parse_lock_file(&src)?;
-        files.push(src);
-        Some(parsed)
+    let lock_ast = if !no_root {
+        reject_symlink_if_exists(&lock_path)?;
+        if lock_path.exists() {
+            let src = SourceFile::new(
+                files.len(),
+                lock_path.display().to_string(),
+                read_bounded_opt_no_symlink(&lock_path, Some(max_file_bytes))?,
+            );
+            let parsed = parse_lock_file(&src)?;
+            files.push(src);
+            Some(parsed)
+        } else {
+            None
+        }
     } else {
         None
     };
@@ -659,6 +637,7 @@ pub(crate) fn load_workspace_for_ingest(
         ws_ast,
         root_dir,
         lock_path,
+        no_root,
         schema_asts,
         law_asts,
         map_asts,
@@ -687,60 +666,66 @@ pub(crate) fn finalize_workspace_ingest(
 
     let mut source_cache = SourceFileCache::with_max_file_bytes(max_file_bytes);
     let mut drift_warnings = Vec::new();
-    let next_lock = if let Some(mut existing) = loaded.lock_ast {
-        for anc in new_anchors {
-            let (fdig, fbytes, lentry) =
-                compute_anchor_entry_cached(&loaded.root_dir, anc, &mut source_cache)?;
-            if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == anc.path) {
-                if let Some(old) = src_entry
-                    .anchors
-                    .iter()
-                    .find(|a| a.range_label == lentry.range_label)
-                {
-                    if old.excerpt_digest != lentry.excerpt_digest {
+    let lock_update = if loaded.no_root {
+        post_bundle.lock = None;
+        None
+    } else {
+        let next_lock = if let Some(mut existing) = loaded.lock_ast {
+            for anc in new_anchors {
+                let (fdig, fbytes, lentry) =
+                    compute_anchor_entry_cached(&loaded.root_dir, anc, &mut source_cache)?;
+                if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == anc.path) {
+                    if let Some(old) = src_entry
+                        .anchors
+                        .iter()
+                        .find(|a| a.range_label == lentry.range_label)
+                    {
+                        if old.excerpt_digest != lentry.excerpt_digest {
+                            drift_warnings.push(LockDriftWarning {
+                                path: anc.path.clone(),
+                                range_label: lentry.range_label.clone(),
+                                message: format!(
+                                    "existing locked anchor `{}:{}` has conflicting excerpt_digest; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
+                                    anc.path, lentry.range_label
+                                ),
+                            });
+                        }
+                    } else if src_entry.digest == fdig {
+                        src_entry.anchors.push(lentry);
+                        src_entry
+                            .anchors
+                            .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+                    } else {
                         drift_warnings.push(LockDriftWarning {
                             path: anc.path.clone(),
                             range_label: lentry.range_label.clone(),
                             message: format!(
-                                "existing locked anchor `{}:{}` has conflicting excerpt_digest; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
+                                "source file `{}` digest drifted from existing lock entry; preserved existing lock digest instead of overwriting for anchor `{}` (run `archsig lock --relocate` or `archsig status`)",
                                 anc.path, lentry.range_label
                             ),
                         });
                     }
-                } else if src_entry.digest == fdig {
-                    src_entry.anchors.push(lentry);
-                    src_entry
-                        .anchors
-                        .sort_by(|a, b| a.range_label.cmp(&b.range_label));
                 } else {
-                    drift_warnings.push(LockDriftWarning {
-                        path: anc.path.clone(),
-                        range_label: lentry.range_label.clone(),
-                        message: format!(
-                            "source file `{}` digest drifted from existing lock entry; preserved existing lock digest instead of overwriting for anchor `{}` (run `archsig lock --relocate` or `archsig status`)",
-                            anc.path, lentry.range_label
-                        ),
-                    });
+                    existing
+                        .sources
+                        .push(archsig_lang::ast::lock::LockSourceEntry {
+                            path: anc.path.clone(),
+                            digest: fdig,
+                            bytes: fbytes,
+                            anchors: vec![lentry],
+                            span: Span::new(0, 0, 0),
+                        });
+                    existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
                 }
-            } else {
-                existing
-                    .sources
-                    .push(archsig_lang::ast::lock::LockSourceEntry {
-                        path: anc.path.clone(),
-                        digest: fdig,
-                        bytes: fbytes,
-                        anchors: vec![lentry],
-                        span: Span::new(0, 0, 0),
-                    });
-                existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
             }
-        }
-        existing
-    } else {
-        build_full_lock_with_cache(&loaded.root_dir, &post_bundle, &mut source_cache)?
+            existing
+        } else {
+            build_full_lock_with_cache(&loaded.root_dir, &post_bundle, &mut source_cache)?
+        };
+        post_bundle.lock = Some(next_lock.clone());
+        Some((loaded.lock_path, next_lock))
     };
 
-    post_bundle.lock = Some(next_lock.clone());
     let post_ingest_ir = archsig_ir::lower_bundle_with_cache(
         &post_bundle,
         Some(&loaded.root_dir),
@@ -748,8 +733,7 @@ pub(crate) fn finalize_workspace_ingest(
     )?;
 
     Ok(PreparedWorkspaceIngest {
-        lock_path: loaded.lock_path,
-        next_lock,
+        lock_update,
         post_ingest_ir,
         drift_warnings,
     })

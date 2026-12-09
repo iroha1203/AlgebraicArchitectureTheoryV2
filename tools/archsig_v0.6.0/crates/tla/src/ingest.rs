@@ -43,6 +43,8 @@ pub struct TlaIngestRequest {
     pub record_entity: Option<String>,
     pub record_subject: Option<String>,
     pub out_opts: TlaOutOptions,
+    pub limits: BTreeMap<String, u64>,
+    pub no_root: bool,
     pub max_file_bytes: u64,
     pub source_freshness: SourceFreshness,
 }
@@ -174,6 +176,8 @@ pub fn run_tla_ingest(
             req.root_dir.as_deref(),
             &req.map_path,
             &map_ast,
+            &req.limits,
+            req.no_root,
             max_bytes,
         )?),
         None => None,
@@ -222,7 +226,8 @@ pub fn run_tla_ingest(
     } else {
         OriginMode::Proposed
     };
-    let note = if log_base == PathOriginBase::Root {
+    let attach_root_anchor = !req.no_root && eff_root.is_some() && log_base == PathOriginBase::Root;
+    let note = if attach_root_anchor {
         format!(
             "correspondence={effective_corr}; verdict={}; bounded_vars={}; assumptions=[{}]; mapping={map_rel_path}",
             parsed_log.outcome.verdict_str(),
@@ -238,9 +243,9 @@ pub fn run_tla_ingest(
         )
     };
 
-    let verdict_anc = (eff_root.is_some() && log_base == PathOriginBase::Root)
+    let verdict_anc = attach_root_anchor
         .then(|| make_log_anchor(log_text, &log_rel_path, parsed_log.verdict_span));
-    let trace_anc = (eff_root.is_some() && log_base == PathOriginBase::Root)
+    let trace_anc = attach_root_anchor
         .then(|| {
             parsed_log
                 .final_state_span
@@ -316,8 +321,10 @@ pub fn run_tla_ingest(
         formatted_map.as_bytes(),
         req.out_opts.no_fsync,
     )?;
-    if let Some(prep) = &prepared_opt {
-        write_lock_atomic_opts(&prep.lock_path, &prep.next_lock, req.out_opts.no_fsync)?;
+    if let Some(prep) = &prepared_opt
+        && let Some((lock_path, next_lock)) = &prep.lock_update
+    {
+        write_lock_atomic_opts(lock_path, next_lock, req.out_opts.no_fsync)?;
     }
 
     build_ingest_outcome(IngestOutcomeInput {

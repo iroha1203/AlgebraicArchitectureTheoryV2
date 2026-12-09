@@ -316,6 +316,8 @@ pub(crate) fn run_tla_ingest_cmd(
             overwrite: global.overwrite,
             no_fsync: global.no_fsync,
         },
+        limits: global.limits.clone(),
+        no_root: global.no_root,
         max_file_bytes: global.max_file_bytes,
         source_freshness: freshness,
     };
@@ -386,6 +388,7 @@ fn resolve_ingest_map_path(
         if meta.file_type().is_symlink() {
             return Ok(cwd_cand);
         }
+        reject_symlink_rel_components(cwd, raw)?;
         if let Ok(canon_cwd) = std::fs::canonicalize(&cwd_cand)
             && ws_maps_canon.contains(&canon_cwd)
         {
@@ -409,4 +412,28 @@ fn resolve_ingest_map_path(
         }
     }
     Ok(cwd_cand)
+}
+
+fn reject_symlink_rel_components(base: &Path, rel: &Path) -> Result<(), IrError> {
+    let mut cur = base.to_path_buf();
+    for comp in rel.components() {
+        match comp {
+            std::path::Component::CurDir => continue,
+            std::path::Component::Normal(seg) => {
+                cur.push(seg);
+                archsig_lang::lock::reject_symlink_if_exists(&cur)?;
+            }
+            std::path::Component::ParentDir => {
+                cur.push("..");
+                archsig_lang::lock::reject_symlink_if_exists(&cur)?;
+            }
+            std::path::Component::RootDir | std::path::Component::Prefix(_) => {
+                return Err(IrError::invalid(
+                    "invalid_path",
+                    format!("expected relative path, got `{}`", rel.display()),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
