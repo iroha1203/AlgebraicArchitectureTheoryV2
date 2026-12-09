@@ -580,9 +580,9 @@ pub(crate) fn resolve_target_map_rel(
     ws_dir: &Path,
     cwd: &Path,
     global: &GlobalOpts,
-    opts: &RecordOpts,
+    _opts: &RecordOpts,
 ) -> IrResult<String> {
-    let explicit: Option<&PathBuf> = opts.map_path.as_ref().or(match global.maps.as_slice() {
+    let explicit: Option<&PathBuf> = match global.maps.as_slice() {
         [] => None,
         [single] => Some(single),
         _ => {
@@ -591,7 +591,7 @@ pub(crate) fn resolve_target_map_rel(
                 "`archsig record` accepts at most one `--map` path",
             ));
         }
-    });
+    };
     if let Some(p) = explicit {
         let abs = resolve_cli_path(cwd, p);
         let rel = abs.strip_prefix(ws_dir).unwrap_or(p.as_path());

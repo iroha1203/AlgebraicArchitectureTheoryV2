@@ -457,13 +457,19 @@ fn schema_field_type(
         .schemas
         .entities
         .get(type_qname)
-        .and_then(|e| e.fields.iter().find(|f| f.name == field).map(|f| f.ty.clone()))
+        .and_then(|e| {
+            e.fields
+                .iter()
+                .find(|f| f.name == field)
+                .map(|f| f.ty.clone())
+        })
         .or_else(|| {
-            bundle
-                .schemas
-                .arrows
-                .get(type_qname)
-                .and_then(|a| a.fields.iter().find(|f| f.name == field).map(|f| f.ty.clone()))
+            bundle.schemas.arrows.get(type_qname).and_then(|a| {
+                a.fields
+                    .iter()
+                    .find(|f| f.name == field)
+                    .map(|f| f.ty.clone())
+            })
         })
 }
 
@@ -600,10 +606,8 @@ fn lower_value_expr_depth_inner(
                 Some(ResolvedType::Option(t)) => Some(t.as_ref()),
                 _ => None,
             };
-            Ok(
-                lower_value_expr_depth(inner, inner_ty, lctx, depth + 1)?
-                    .map(|v| IrValue::Some(Box::new(v))),
-            )
+            Ok(lower_value_expr_depth(inner, inner_ty, lctx, depth + 1)?
+                .map(|v| IrValue::Some(Box::new(v))))
         }
         ValueExprKind::Annotated { expr, .. } => {
             lower_value_expr_depth(expr, expected_ty, lctx, depth + 1)

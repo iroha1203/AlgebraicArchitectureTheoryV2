@@ -51,11 +51,7 @@ pub(crate) fn has_non_null_field(m: &WireJsonObject, key: &str) -> bool {
     !matches!(m.get(key), None | Some(WireJson::Null))
 }
 
-fn check_allowed_keys(
-    obj: &WireJsonObject,
-    allowed: &[&str],
-    context: &str,
-) -> IrResult<()> {
+fn check_allowed_keys(obj: &WireJsonObject, allowed: &[&str], context: &str) -> IrResult<()> {
     for key in obj.keys() {
         if !allowed.contains(&key.as_str()) {
             return Err(IrError::usage(
@@ -118,9 +114,7 @@ pub(crate) fn validate_batch_item_keys_and_modes(
             if has_non_null_field(item, forbidden) {
                 return Err(IrError::usage(
                     "conflicting_flags",
-                    format!(
-                        "batch item #{item_no}: `trace` cannot be combined with `{forbidden}`"
-                    ),
+                    format!("batch item #{item_no}: `trace` cannot be combined with `{forbidden}`"),
                 ));
             }
         }
@@ -147,7 +141,9 @@ pub(crate) fn validate_batch_item_keys_and_modes(
         if is_cand && has_non_null_field(item, "owned_by") {
             return Err(IrError::usage(
                 "conflicting_flags",
-                format!("batch item #{item_no}: `candidate: true` cannot be combined with `owned_by`"),
+                format!(
+                    "batch item #{item_no}: `candidate: true` cannot be combined with `owned_by`"
+                ),
             ));
         }
     }

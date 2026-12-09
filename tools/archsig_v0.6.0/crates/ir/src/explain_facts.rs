@@ -519,7 +519,6 @@ pub fn summarize_certificates(certs: &BTreeMap<String, WireJson>) -> WireJson {
             WireJson::Bool(b) => format!("bool({b})"),
             WireJson::Nat(n) => format!("nat({n})"),
             WireJson::Int(n) => format!("int({n})"),
-            WireJson::NodeReferences(refs) => format!("node_refs(len={})", refs.len()),
             WireJson::Null => "null".to_owned(),
         };
         out.insert(name.clone(), WireJson::Str(summary));

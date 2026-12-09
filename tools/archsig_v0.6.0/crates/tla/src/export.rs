@@ -1,11 +1,11 @@
 //! `archsig tla export`: 統一 IR（`operation` / `invariant` / `--on <handle>#<idx>`）から
 //! TLA+（`.tla` / `.cfg` / `tla-mapping.json`）への厳密 fail-closed 導出（`archsig_tla_bridge.md §2`）。
 
+use crate::TlaOutOptions;
 use crate::export_lower::{
     CollectFieldsInput, TranslateOpsInput, collect_export_fields, translate_invariants,
     translate_operations,
 };
-use crate::fs_atomic::{TlaOutOptions, publish_output_dir, validate_output_dir};
 use crate::ident::{allocate_tla_ident, is_valid_tla_module_name};
 use crate::render::{
     IntBound, MappingBuildInput, RenderMeta, TlaInterruptedArgs, TlaOutcomeArgs,
@@ -13,6 +13,8 @@ use crate::render::{
     render_tla_module,
 };
 use archsig_common::control::{Checkpoint, Control};
+use archsig_common::fs as cfs;
+use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::model::{IrInvariant, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
@@ -110,7 +112,7 @@ pub fn run_tla_export(
     ctx: TlaExportCtx<'_>,
     req: &TlaExportRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    validate_output_dir(&req.out_dir, req.out_opts)?;
+    cfs::validate_output_dir(&req.out_dir, req.out_opts).map_err(fs_err_to_ir)?;
     let limits_digest = digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
     let early_canon = req.canonical_args(
         req.snapshot.as_deref().unwrap_or(""),
@@ -329,7 +331,7 @@ pub fn run_tla_export(
 
     let tla_file_name = format!("{module_name}.tla");
     let cfg_file_name = format!("{module_name}.cfg");
-    publish_output_dir(
+    cfs::publish_output_dir(
         &req.out_dir,
         &[
             (&tla_file_name, tla_text.as_bytes()),
@@ -337,7 +339,8 @@ pub fn run_tla_export(
             ("tla-mapping.json", mapping_text.as_bytes()),
         ],
         req.out_opts,
-    )?;
+    )
+    .map_err(fs_err_to_ir)?;
 
     let tla_full_path = req.out_dir.join(&tla_file_name);
     let mapping_path = req.out_dir.join("tla-mapping.json");

@@ -622,7 +622,11 @@ fn ordered_key(sort: &str, a: &str, b: &str) -> (String, String, String) {
 
 type FixedArgCombos = Vec<(Vec<String>, Vec<String>)>;
 
-fn check_combo_limit(next_len: usize, factor: usize, max_tuples: usize) -> Result<usize, AlgebraError> {
+fn check_combo_limit(
+    next_len: usize,
+    factor: usize,
+    max_tuples: usize,
+) -> Result<usize, AlgebraError> {
     let prod = next_len.saturating_mul(factor);
     if prod > max_tuples {
         return Err(AlgebraError::ResourceLimitExceeded {
@@ -757,17 +761,41 @@ pub fn enumerate_set_partitions(
         let elem = &sorted[idx];
         for bi in 0..blocks.len() {
             blocks[bi].push(elem.clone());
-            backtrack(idx + 1, sorted, blocks, result, max_partitions, max_steps, steps)?;
+            backtrack(
+                idx + 1,
+                sorted,
+                blocks,
+                result,
+                max_partitions,
+                max_steps,
+                steps,
+            )?;
             blocks[bi].pop();
         }
         blocks.push(vec![elem.clone()]);
-        backtrack(idx + 1, sorted, blocks, result, max_partitions, max_steps, steps)?;
+        backtrack(
+            idx + 1,
+            sorted,
+            blocks,
+            result,
+            max_partitions,
+            max_steps,
+            steps,
+        )?;
         blocks.pop();
         Ok(())
     }
 
     let _ = n;
-    backtrack(0, &sorted, &mut blocks, &mut result, max_partitions, max_steps, &mut steps)?;
+    backtrack(
+        0,
+        &sorted,
+        &mut blocks,
+        &mut result,
+        max_partitions,
+        max_steps,
+        &mut steps,
+    )?;
     Ok(result)
 }
 

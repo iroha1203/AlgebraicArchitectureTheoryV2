@@ -40,9 +40,10 @@ pub(super) fn scalar_lit_to_fp_checked(
     p: &BigUint,
 ) -> Result<FpElem, SilenceReason> {
     match lit {
-        ScalarLit::Fp { value, modulus } if modulus == p => {
-            Ok(FpElem::from_checked_prime(BigInt::from(value.clone()), p.clone()))
-        }
+        ScalarLit::Fp { value, modulus } if modulus == p => Ok(FpElem::from_checked_prime(
+            BigInt::from(value.clone()),
+            p.clone(),
+        )),
         ScalarLit::Z(n) => Ok(FpElem::from_checked_prime(n.clone(), p.clone())),
         _ => Err(SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Fp(p.clone()),

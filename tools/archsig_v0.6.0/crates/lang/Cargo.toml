@@ -3,6 +3,11 @@ name = "archsig-lang"
 version = "0.6.0"
 edition = "2024"
 publish = false
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
 
 [dependencies]
 archsig-common = { path = "../common" }
@@ -12,3 +17,6 @@ num-traits = "0.2"
 
 [dev-dependencies]
 archsig-common = { path = "../common", features = ["test-support"] }
+
+[features]
+test-support = []

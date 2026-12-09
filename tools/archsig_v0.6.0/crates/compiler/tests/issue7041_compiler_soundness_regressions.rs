@@ -1,6 +1,6 @@
 //! Issue #7041（P0-B: 問題コンパイラの判定健全性と独立再評価の是正）回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::{Control, Signal};
 use archsig_compiler::{
@@ -356,7 +356,11 @@ archmap M using S {
         },
     )
     .unwrap();
-    assert_eq!(env_mut.verdict, Verdict::Undetermined, "env_mut={env_mut:?}");
+    assert_eq!(
+        env_mut.verdict,
+        Verdict::Undetermined,
+        "env_mut={env_mut:?}"
+    );
     assert_eq!(
         env_mut.findings[0].code,
         UndeterminedCode::ApplicabilityConditionNotMet.as_str()
@@ -734,7 +738,11 @@ archmap MR using SR {
         },
     )
     .unwrap();
-    assert_eq!(env_rep.verdict, Verdict::Undetermined, "env_rep={env_rep:?}");
+    assert_eq!(
+        env_rep.verdict,
+        Verdict::Undetermined,
+        "env_rep={env_rep:?}"
+    );
     assert_eq!(env_rep.exit_code, 2);
 
     // 3. `diff`: missing Bool coordinate in `base` gets {0, 1} completion domain (passes after_undetermined guard and reaches seed_bool_domain).
@@ -771,7 +779,11 @@ archmap MD using SD {
         },
     )
     .unwrap();
-    assert_eq!(env_diff.verdict, Verdict::Established, "env_diff={env_diff:?}");
+    assert_eq!(
+        env_diff.verdict,
+        Verdict::Established,
+        "env_diff={env_diff:?}"
+    );
     let rev_json = ev_diff
         .certificates
         .get("revision")

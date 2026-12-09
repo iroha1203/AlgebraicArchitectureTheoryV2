@@ -4,7 +4,7 @@ use crate::error::{EvalError, EvalResult};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
     BinaryOp, IrRat, IrValue, ProvenanceRef, SourceLocation, TypedPattern, TypedPatternKind,
-    UnaryOp, UndeterminedCode, UnifiedIr, provenance_to_location,
+    UnaryOp, UndeterminedCode, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::{BigInt, BigUint};
@@ -128,22 +128,6 @@ pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
     }
 }
 
-/// 短縮コンストラクタ名（`InvoiceStatus.Cancelled`）を完全修飾名へ正規化する。
-pub fn canonical_ctor_path(path: &str, using_schemas: &[String], ir: &UnifiedIr) -> String {
-    let segs: Vec<&str> = path.split('.').collect();
-    if segs.len() == 2 {
-        for s in using_schemas {
-            let cand_data = format!("{s}.{}", segs[0]);
-            if let Some(dt) = ir.object_model.data_types.get(&cand_data)
-                && dt.ctors.iter().any(|c| c.name == segs[1])
-            {
-                return format!("{cand_data}.{}", segs[1]);
-            }
-        }
-    }
-    path.to_owned()
-}
-
 pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     let v = match val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
@@ -259,12 +243,18 @@ pub fn eval_pow(
     check_eval_control(control, "eval_pow interrupted")?;
     match val {
         EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
-        EvalVal::LitInt(n) => {
-            Ok(EvalVal::LitInt(pow_bigint_checked(n, exp, max_bigint_bits, control)?))
-        }
-        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(
-            pow_bigint_checked(n, exp, max_bigint_bits, control)?,
-        ))),
+        EvalVal::LitInt(n) => Ok(EvalVal::LitInt(pow_bigint_checked(
+            n,
+            exp,
+            max_bigint_bits,
+            control,
+        )?)),
+        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(pow_bigint_checked(
+            n,
+            exp,
+            max_bigint_bits,
+            control,
+        )?))),
         EvalVal::Known(IrValue::Rat(r)) => {
             let num = pow_bigint_checked(r.num, exp, max_bigint_bits, control)?;
             let den = pow_bigint_checked(r.den, exp, max_bigint_bits, control)?;
@@ -677,8 +667,4 @@ pub fn format_ir_value(val: &IrValue) -> String {
         ),
         IrValue::Fn { params, body_repr } => format!("fn({}) => {body_repr}", params.join(", ")),
     }
-}
-
-pub fn check_not_signed_zero(n: &BigInt) -> bool {
-    n.is_zero()
 }

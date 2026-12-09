@@ -1,43 +1,13 @@
 //! Issue #7047 DSL 回帰テスト: `////`・ブロック内 `///`・UTF-8 境界・`(-x)^2`・`fmt/lock`・`Owned` 型注釈・`use` `operation`・`bridge`・重複 `match`。
 
 use archsig_lang::ast::lock::{LockAnchorEntry, LockFile, LockSchemaEntry, LockSourceEntry};
-use archsig_lang::check::check_bundle;
 use archsig_lang::fmt::law::format_law_file;
 use archsig_lang::fmt::lock::format_lock_file;
 use archsig_lang::lexer::lex_source;
-use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
-use archsig_lang::parser::schema::parse_schema_file;
-use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::span::{SourceFile, Span};
 
-fn check_inline_multi(
-    schema: &str,
-    laws: &[(&str, &str)],
-    archmap: &str,
-) -> Result<archsig_lang::check::CheckedBundle, archsig_lang::error::LangError> {
-    let law_list: Vec<String> = laws.iter().map(|(n, _)| format!("\"{n}\"")).collect();
-    let ws = format!(
-        "workspace T {{\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [{}];\n  maps [\"a.archmap\"];\n}}\n",
-        law_list.join(", ")
-    );
-    let mut files = vec![
-        SourceFile::new(0, "archsig.workspace", ws),
-        SourceFile::new(1, "a.atoms", schema.to_owned()),
-    ];
-    let w = parse_workspace_file(&files[0])?;
-    let s = parse_schema_file(&files[1])?;
-    let mut parsed_laws = Vec::with_capacity(laws.len());
-    for (i, (name, src)) in laws.iter().enumerate() {
-        let sf = SourceFile::new(2 + i, *name, (*src).to_owned());
-        parsed_laws.push(parse_law_file(&sf)?);
-        files.push(sf);
-    }
-    let m_sf = SourceFile::new(2 + laws.len(), "a.archmap", archmap.to_owned());
-    let m = parse_archmap_file(&m_sf)?;
-    files.push(m_sf);
-    check_bundle(files, &w, &[s], &parsed_laws, &[m], None)
-}
+use archsig_lang::test_support::check_inline_multi;
 
 #[test]
 fn issue7047_fmt_comments_pow_paren_lock_and_utf8_lexer() {

@@ -1,6 +1,6 @@
 //! Stage B-3 統合テスト（前半）: `compose` モード 1 (`--assemble`)・モード 2 (`--merge`)・モード 3 (`--visibility`)。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

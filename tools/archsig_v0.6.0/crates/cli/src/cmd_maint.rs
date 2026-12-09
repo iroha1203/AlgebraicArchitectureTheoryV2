@@ -123,10 +123,10 @@ pub(crate) fn run_init(
     }
 
     let ws_name = opts.name.clone().unwrap_or_else(|| "Workspace".to_owned());
-    let root_str = opts
+    let root_str = global
         .root
-        .clone()
-        .or_else(|| global.root.as_ref().map(|p| p.display().to_string()))
+        .as_ref()
+        .map(|p| p.display().to_string())
         .unwrap_or_else(|| ".".to_owned());
     let ast = WorkspaceFile {
         doc_comments: Vec::new(),

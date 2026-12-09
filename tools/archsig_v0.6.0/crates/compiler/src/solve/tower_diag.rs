@@ -1,8 +1,8 @@
 //! `solve --diagnose` の反復矢印連鎖に対する Mittag–Leffler / $\lim^1$ 大域整合診断（第13章 定理13.5・命題13.7）。
 
 use crate::compose::tower_lim1::{
-    is_neg_one_lit, is_one_lit, is_zero_lit, neg_lit_val, shigure_json_to_wire,
-    tower_report_to_finding, zero_lit_for_domain,
+    is_neg_one_lit, is_one_lit, is_zero_lit, neg_lit_val, tower_report_to_finding,
+    zero_lit_for_domain,
 };
 use crate::poly_lower::poly_to_affine_row;
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
@@ -40,10 +40,7 @@ pub(crate) fn append_tower_lim1_diagnostics(
     if !backends.contains(&BackendKind::Diagnostics) {
         backends.push(BackendKind::Diagnostics);
     }
-    certs.insert(
-        "tower_lim1".to_owned(),
-        shigure_json_to_wire(&report.to_json()),
-    );
+    certs.insert("tower_lim1".to_owned(), report.to_json());
     let severity = if refuted {
         Severity::Blocking
     } else {

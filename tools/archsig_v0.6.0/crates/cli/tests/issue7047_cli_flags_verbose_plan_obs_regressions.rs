@@ -1,6 +1,6 @@
 //! Issue #7047 CLI 回帰テスト: plan-obs `--from-trace --compare --expose` / `--change` 連携、フラグ検証 exit 64、`--verbose`/`--progress` stderr、`status --freshness`、`help` 同期。
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

@@ -394,14 +394,16 @@ fn independent_reevaluate(
                 let mut t1 = EvalTrace::default();
                 let mut t2 = EvalTrace::default();
                 let pre_val = archsig_eval::eval_expr(&pre_vctx, &view.body, &venv, &mut t1, 0)?;
-                let post_val =
-                    archsig_eval::eval_expr(&post_vctx, &view.body, &venv, &mut t2, 0)?;
+                let post_val = archsig_eval::eval_expr(&post_vctx, &view.body, &venv, &mut t2, 0)?;
                 match (pre_val.into_ir_value(), post_val.into_ir_value()) {
                     (Some(a), Some(b)) if values_equal(&a, &b) => {}
                     _ => {
                         return Ok((
                             false,
-                            format!("fixed declaration `{}` changed value during solve", view.qname),
+                            format!(
+                                "fixed declaration `{}` changed value during solve",
+                                view.qname
+                            ),
                         ));
                     }
                 }

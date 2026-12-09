@@ -1,6 +1,6 @@
 //! Issue #7044 回帰テスト: 中断時の確定済みハンドル保護、先行キャッシュ非ヒット、`ariadne_cache` symlink・patch_id、`diff --impact` 正規化。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::{Control, Signal};
 use archsig_compiler::{
@@ -173,7 +173,11 @@ fn handle_input_commands_do_not_bypass_load_handle_checked_on_cache_hit() {
         "unknown_handle"
     );
 
-    fs::write(tmp.path.join("store").join(format!("{h_sa}.json")), "{corrupt").unwrap();
+    fs::write(
+        tmp.path.join("store").join(format!("{h_sa}.json")),
+        "{corrupt",
+    )
+    .unwrap();
     assert!(compile_and_run_diff(&ctx, &diff_req).is_err());
     assert!(compile_and_run_compose(&ctx, &merge_req).is_err());
     let _ = load_handle(&tmp.path, &h_sb).unwrap();

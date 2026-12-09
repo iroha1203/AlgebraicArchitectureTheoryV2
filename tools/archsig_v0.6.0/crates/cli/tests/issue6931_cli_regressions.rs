@@ -1,7 +1,7 @@
 //! Issue #6931: 12 パッチ結合問題の第 2 段 DAG キャッシュ再計算 `--no-cache` 1 バイト一致と
 //! `compose --migrate` 反復塔 `lim^1` 大域整合障害の実 CLI 回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

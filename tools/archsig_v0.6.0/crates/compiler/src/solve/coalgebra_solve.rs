@@ -412,7 +412,11 @@ fn try_coalgebra_global_empty(
                     )?));
                 }
                 Ok(Err(err @ AlgebraError::ResourceLimitExceeded { .. })) => {
-                    return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, err)?));
+                    return Ok(Some(handle_alg_error(
+                        dctx,
+                        BackendKind::ShigureSolve,
+                        err,
+                    )?));
                 }
                 _ => {}
             }

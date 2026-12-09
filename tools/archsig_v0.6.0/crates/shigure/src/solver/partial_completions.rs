@@ -377,7 +377,18 @@ fn backtrack_completions(
         DecisionVar::Slot { name, domain } => {
             for v in domain {
                 cur.slots.insert(name.clone(), v.clone());
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
+                backtrack_completions(
+                    idx + 1,
+                    vars,
+                    fin,
+                    records,
+                    enforce_limit,
+                    max_c,
+                    max_steps,
+                    steps,
+                    cur,
+                    out,
+                )?;
                 cur.slots.remove(name);
                 if !enforce_limit && !out.is_empty() {
                     return Ok(());
@@ -394,7 +405,18 @@ fn backtrack_completions(
                     .get_mut(op_name)
                     .expect("op table")
                     .insert(args.clone(), opt.clone());
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
+                backtrack_completions(
+                    idx + 1,
+                    vars,
+                    fin,
+                    records,
+                    enforce_limit,
+                    max_c,
+                    max_steps,
+                    steps,
+                    cur,
+                    out,
+                )?;
                 cur.op_tables
                     .get_mut(op_name)
                     .expect("op table")
@@ -421,7 +443,18 @@ fn backtrack_completions(
                         .expect("rel table")
                         .remove(args);
                 }
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
+                backtrack_completions(
+                    idx + 1,
+                    vars,
+                    fin,
+                    records,
+                    enforce_limit,
+                    max_c,
+                    max_steps,
+                    steps,
+                    cur,
+                    out,
+                )?;
                 cur.rel_tables
                     .get_mut(rel_name)
                     .expect("rel table")

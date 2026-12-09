@@ -1,31 +1,15 @@
 use archsig_common::test_support::TempDir;
-use archsig_lang::check::{check_bundle, load_workspace};
-use archsig_lang::error::{LangError, LangExitKind};
+use archsig_lang::check::load_workspace;
+use archsig_lang::error::LangExitKind;
 use archsig_lang::fmt::law::format_law_file;
 use archsig_lang::lock::{check_lock, relocate_lock, update_lock_safe};
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
-use archsig_lang::parser::schema::parse_schema_file;
 use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::span::SourceFile;
 use std::fs;
 
-fn check_inline(
-    schema: &str,
-    law: &str,
-    archmap: &str,
-) -> Result<archsig_lang::check::CheckedBundle, LangError> {
-    let ws = "workspace Edge {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
-    let f0 = SourceFile::new(0, "archsig.workspace", ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms", schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law", law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap", archmap.to_owned());
-    let w = parse_workspace_file(&f0)?;
-    let s = parse_schema_file(&f1)?;
-    let l = parse_law_file(&f2)?;
-    let m = parse_archmap_file(&f3)?;
-    check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None)
-}
+use archsig_lang::test_support::check_inline_result as check_inline;
 
 #[test]
 fn f1_expr_formatter_precedence_let_in_and_nested_tuple_roundtrip() {

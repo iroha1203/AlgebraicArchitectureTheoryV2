@@ -20,8 +20,7 @@ pub use expr::{
     slot_key_to_ir_type,
 };
 pub use observe::{
-    FiberCheckOutcome, FiberCheckStatus, FiberCounterexamplePair, FieldObserveCosts,
-    NeededObsOutcome, ObservationSuggestion, check_fiber_sufficiency, collect_field_observe_costs,
+    FieldObserveCosts, NeededObsOutcome, ObservationSuggestion, collect_field_observe_costs,
     plan_needed_observations,
 };
 pub use overlay::{

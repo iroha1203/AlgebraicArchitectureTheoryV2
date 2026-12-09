@@ -8,6 +8,8 @@ use crate::algebra::scalar::Rat;
 use crate::algebra::snf::{SnfFactorizationQ, SnfFactorizationZ};
 use crate::algebra::syzygy::compute_syzygies_field_with_limits;
 use crate::ir::change::{ChangeSpec, EditableTarget, FixedTarget, ParamDecl};
+use crate::ir::morphism::MorphismDirection;
+use crate::ir::path::{CheckedPathTask, PathKind, PathQueryMode, PathSpec, ProtocolExecutionSpec};
 use crate::ir::presentation::{
     ComparisonPair, CoordDecl, ObservationDecl, OperationDecl, PhaseDecl, Presentation, SortDecl,
     StateComparison, TranslatedStep, TranslatedWord, WordTranslation,
@@ -15,9 +17,8 @@ use crate::ir::presentation::{
 use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
-use crate::ir::validate::CheckedShigureTask;
 use crate::limits::{ShigureLimits, active_limits, with_active_limits};
-use crate::solver::{ShigureQueryKind, execute_shigure_task};
+use crate::solver::solve_path_task;
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
 
@@ -275,18 +276,38 @@ fn with_active_limits_scopes_solver_to_undetermined_resource_limit() {
                 after_phase: "S".to_owned(),
             },
         ],
-        provenance: Provenance::new(vec![origin], vec![]),
+        provenance: Provenance::new(vec![origin.clone()], vec![]),
     };
-    let task = CheckedShigureTask::validate(pair, change_spec, None).unwrap();
+    let task = CheckedPathTask::validate(PathSpec {
+        name: "limit_test".to_owned(),
+        kind: PathKind::EnlargedProtocolExecutionPath,
+        direction: MorphismDirection::TimeOrder,
+        query_mode: PathQueryMode::Find,
+        length: Some(1),
+        vertices: BTreeMap::new(),
+        rules: vec![],
+        start: None,
+        end: None,
+        protocol: Some(ProtocolExecutionSpec {
+            comparison: pair,
+            start_phase: "S".to_owned(),
+            start_laws: vec![],
+            end_phase: "S".to_owned(),
+            end_laws: vec![],
+            allowed_ops: vec!["step".to_owned()],
+        }),
+        change_spec,
+        eval_condition: None,
+        provenance: Provenance::new(vec![origin], vec![]),
+    })
+    .unwrap();
 
     let before_limits = active_limits();
     let strict = ShigureLimits {
         max_poly_terms: 1,
         ..Default::default()
     };
-    let outcome = with_active_limits(&strict, || {
-        execute_shigure_task(&task, ShigureQueryKind::ConditionalSolutionSpace)
-    });
+    let outcome = with_active_limits(&strict, || solve_path_task(&task));
     assert_eq!(active_limits(), before_limits);
     match outcome.verdict {
         Verdict::Undetermined(SilenceReason::ResourceLimitExceeded {

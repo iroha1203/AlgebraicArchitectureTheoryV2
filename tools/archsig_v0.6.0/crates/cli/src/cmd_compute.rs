@@ -11,9 +11,7 @@ use archsig_compiler::{
     compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
     stale_anchor_keys_from_lock_report,
 };
-use archsig_ir::{
-    FieldState, IrError, IrResult, UnifiedIr, try_lower_value_expr_with_type,
-};
+use archsig_ir::{FieldState, IrError, IrResult, UnifiedIr, try_lower_value_expr_with_type};
 use archsig_lang::check::value_type::{ValueTypeCtx, check_value_expr};
 use archsig_lang::lock::LockCheckMode;
 use std::collections::{BTreeMap, BTreeSet, HashMap};

@@ -1,7 +1,6 @@
 //! `compose --compare-reading --coeff-target` 用：非平坦係数変更時の定義域交差増分・値写像降下検査
 //! （AAT 第14章 §14.6 定理14.13・例14.14・命題14.15・命題14.16・付録C §C.8 命題C.10）。
 
-use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::compose::{ComposeUndetArgs, finalize_compose_undet, parse_coeff_target};
 use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{
@@ -462,7 +461,7 @@ fn push_report_and_findings(
     report_wires: &mut Vec<WireJson>,
     findings: &mut Vec<Finding>,
 ) {
-    report_wires.push(shigure_json_to_wire(&rep.to_json()));
+    report_wires.push(rep.to_json());
     if !rep.is_obstructed() {
         return;
     }

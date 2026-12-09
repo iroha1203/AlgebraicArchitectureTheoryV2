@@ -1,6 +1,6 @@
 //! Stage B-4 統合テスト: `plan-obs`（`--from` / `--check-fibers` / `--interpretation` + N-12 / `--from-trace` Hankel）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

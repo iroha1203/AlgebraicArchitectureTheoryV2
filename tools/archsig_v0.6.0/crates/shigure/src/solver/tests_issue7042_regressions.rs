@@ -40,7 +40,10 @@ use std::collections::BTreeMap;
 
 fn prov() -> Provenance {
     Provenance::new(
-        vec![SourceRef::new("tests/issue7042.rs", OriginKind::StaticAnalysis)],
+        vec![SourceRef::new(
+            "tests/issue7042.rs",
+            OriginKind::StaticAnalysis,
+        )],
         Vec::new(),
     )
 }

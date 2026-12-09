@@ -58,3 +58,62 @@ impl Drop for TempDir {
         let _ = fs::remove_dir_all(&self.path);
     }
 }
+
+/// テスト用の一時ワークスペース（`TempDir` の RAII ラッパ＋標準ファイル配置）。
+pub struct TempWs {
+    _dir: TempDir,
+    pub root: PathBuf,
+}
+
+impl TempWs {
+    pub fn new(prefix: &str) -> std::io::Result<Self> {
+        let dir = TempDir::try_new(prefix)?;
+        let root = dir.path.clone();
+        Ok(Self { _dir: dir, root })
+    }
+
+    pub fn write(&self, rel: &str, content: &str) -> std::io::Result<PathBuf> {
+        self._dir.try_write(rel, content)
+    }
+
+    pub fn ws_path(&self) -> PathBuf {
+        self.root.join("archsig.workspace")
+    }
+
+    pub fn map_path(&self) -> PathBuf {
+        self.root.join("maps/m.archmap")
+    }
+
+    pub fn state_dir(&self) -> PathBuf {
+        self.root.join(".archsig/state")
+    }
+
+    pub fn setup_ws(&self, schema: &str, law: &str, map: &str) -> std::io::Result<()> {
+        self.setup_ws_extra(schema, law, map, "")
+    }
+
+    pub fn setup_ws_extra(
+        &self,
+        schema: &str,
+        law: &str,
+        map: &str,
+        extra_ws: &str,
+    ) -> std::io::Result<()> {
+        self.write(
+            "archsig.workspace",
+            &format!(
+                "workspace TestWs {{\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/m.archmap\"];\n{extra_ws}}}\n"
+            ),
+        )?;
+        self.write("schemas/s.atoms", schema)?;
+        self.write("laws/l.law", law)?;
+        self.write("maps/m.archmap", map)?;
+        if !self.root.join("src/main.rs").exists() {
+            self.write(
+                "src/main.rs",
+                "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
+            )?;
+        }
+        Ok(())
+    }
+}

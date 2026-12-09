@@ -551,7 +551,8 @@ fn small_int_divisors(n: &BigInt, limits: &ShigureLimits) -> Result<Vec<BigInt>,
             limit_name: "max_rational_root_coeff".to_owned(),
             limit: limits.max_rational_root_coeff,
             observed: u64::MAX,
-            detail: "constant/leading coefficient exceeds u64 rational root search bound".to_owned(),
+            detail: "constant/leading coefficient exceeds u64 rational root search bound"
+                .to_owned(),
         });
     };
     let div_cap = limits.max_rational_root_divisors;
@@ -569,7 +570,9 @@ fn small_int_divisors(n: &BigInt, limits: &ShigureLimits) -> Result<Vec<BigInt>,
                     limit_name: "max_rational_root_divisors".to_owned(),
                     limit: div_cap as u64,
                     observed: divs.len() as u64,
-                    detail: format!("divisor count exceeded max_rational_root_divisors ({div_cap})"),
+                    detail: format!(
+                        "divisor count exceeded max_rational_root_divisors ({div_cap})"
+                    ),
                 });
             }
         }

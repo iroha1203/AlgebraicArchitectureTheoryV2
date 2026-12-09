@@ -2,33 +2,16 @@
 
 use archsig_common::control::Control;
 use archsig_eval::{
-    AssembleStatus, EvalVal, FiberCheckStatus, FiniteRepairStatus, InvariantStatus, SlotKey,
-    VerifyEvalOptions, assemble_snapshots, check_fiber_sufficiency, evaluate_invariants,
-    evaluate_view, plan_needed_observations, solve_finite_repair,
+    AssembleStatus, EvalVal, FiniteRepairStatus, InvariantStatus, SlotKey, VerifyEvalOptions,
+    assemble_snapshots, evaluate_invariants, evaluate_view, plan_needed_observations,
+    solve_finite_repair,
 };
 use archsig_ir::{IrRat, IrValue, UndeterminedCode, lower_bundle};
-use archsig_lang::check::{check_bundle, load_workspace};
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
+use archsig_lang::check::load_workspace;
+use archsig_lang::test_support::check_inline;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-
-fn check_inline(schema: &str, law: &str, map: &str) -> archsig_lang::check::CheckedBundle {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap()
-}
 
 #[test]
 fn billing_example_v1_v2_and_evaluate_view() {
@@ -488,7 +471,7 @@ archmap M using S {
 }
 
 #[test]
-fn plan_needed_observations_and_fiber_sufficiency() {
+fn plan_needed_observations_orders_by_cost() {
     let schema = r#"
 schema S version 1 {
   entity Account "口座" {
@@ -503,12 +486,6 @@ law L using S {
     reads a.public_tier;
     optional_reads a.secret_balance cost 7;
   }
-  expose full_obs(a: Account) {
-    reads a.public_tier, a.secret_balance;
-  }
-  invariant required positive_balance(a: Account) {
-    a.secret_balance > 0
-  }
   change obs_tier(a: Account) {
     observe_cost a.public_tier = 2;
   }
@@ -518,14 +495,6 @@ law L using S {
 archmap M using S {
   origin o observed via static_analysis @ "acct.rs:1-5";
   snapshot s1 by o {
-    subject a_ok: Account {
-      public_tier = 1;
-      secret_balance = 50;
-    }
-    subject a_bad: Account {
-      public_tier = 1;
-      secret_balance = -10;
-    }
     subject a_miss: Account {
     }
   }
@@ -558,40 +527,6 @@ archmap M using S {
         plan.missing_slots[1].observe_cost,
         IrRat::new(BigInt::from(7), BigInt::from(1))
     );
-
-    // Fiber sufficiency: pub_obs cannot separate a_ok and a_bad -> Refuted
-    let fiber_bad = check_fiber_sufficiency(
-        &ir,
-        Some("s1"),
-        &["L.pub_obs".to_owned()],
-        "L.positive_balance",
-        None,
-    )
-    .unwrap();
-    match &fiber_bad.status {
-        FiberCheckStatus::Refuted { counterexamples } => {
-            assert_eq!(counterexamples.len(), 1);
-            assert_eq!(counterexamples[0].true_subject, "a_ok");
-            assert_eq!(counterexamples[0].false_subject, "a_bad");
-        }
-        other => panic!("expected FiberCheckStatus::Refuted, got {other:?}"),
-    }
-
-    // Fiber sufficiency: full_obs separates all subjects -> Established
-    let fiber_ok = check_fiber_sufficiency(
-        &ir,
-        Some("s1"),
-        &["L.full_obs".to_owned()],
-        "L.positive_balance",
-        None,
-    )
-    .unwrap();
-    match &fiber_ok.status {
-        FiberCheckStatus::Established { checked_subjects } => {
-            assert_eq!(*checked_subjects, 2);
-        }
-        other => panic!("expected FiberCheckStatus::Established, got {other:?}"),
-    }
 }
 
 #[test]

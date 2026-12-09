@@ -1,6 +1,6 @@
 //! Issue #6912 検証健全性・キャッシュ・`next_actions`・部分評価位置・`observe_cost` 回帰テスト群。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

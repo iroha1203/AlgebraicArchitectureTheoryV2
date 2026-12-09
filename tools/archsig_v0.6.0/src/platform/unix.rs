@@ -1,6 +1,5 @@
 use super::PlatformError;
 use archsig_common::control::{Control, Signal};
-use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
@@ -91,18 +90,6 @@ pub(super) fn begin_delivery(code: u8) -> Result<(), PlatformError> {
         Ordering::SeqCst,
     );
     unblock_sigint_sigterm()
-}
-
-pub(super) fn write_stdout_bytes(bytes: &[u8]) -> std::io::Result<()> {
-    let mut out = std::io::BufWriter::with_capacity(64 * 1024, std::io::stdout().lock());
-    out.write_all(bytes)?;
-    out.flush()
-}
-
-pub(super) fn write_stderr_bytes(bytes: &[u8]) -> std::io::Result<()> {
-    let mut err = std::io::BufWriter::with_capacity(64 * 1024, std::io::stderr().lock());
-    err.write_all(bytes)?;
-    err.flush()
 }
 
 pub(super) fn send_signal(pid: u32, signal: Signal) -> Result<(), PlatformError> {

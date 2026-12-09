@@ -1,6 +1,6 @@
 //! `$tool-review` 指摘 1〜4 および残余観察項目の回帰・fail-closed テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

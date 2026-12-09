@@ -10,6 +10,7 @@ use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::solve_lift_task;
+use crate::test_support::{add, cz, mul, pow, sub, sv};
 use num_bigint::{BigInt, BigUint};
 
 fn prov(clauses: Vec<MathClause>) -> Provenance {
@@ -19,16 +20,8 @@ fn prov(clauses: Vec<MathClause>) -> Provenance {
     )
 }
 
-fn sv(name: &str) -> PolyExpr {
-    PolyExpr::StateVar(name.into())
-}
-
 fn pv(name: &str) -> PolyExpr {
     PolyExpr::ParamVar(name.into())
-}
-
-fn cz(n: i64) -> PolyExpr {
-    PolyExpr::Const(ScalarLit::Z(BigInt::from(n)))
 }
 
 fn cfp(v: u32, p: u32) -> PolyExpr {
@@ -36,22 +29,6 @@ fn cfp(v: u32, p: u32) -> PolyExpr {
         value: BigUint::from(v),
         modulus: BigUint::from(p),
     })
-}
-
-fn sub(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Sub(Box::new(a), Box::new(b))
-}
-
-fn add(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Add(Box::new(a), Box::new(b))
-}
-
-fn mul(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Mul(Box::new(a), Box::new(b))
-}
-
-fn pow(a: PolyExpr, e: u32) -> PolyExpr {
-    PolyExpr::Pow(Box::new(a), e)
 }
 
 fn np(name: &str, expr: PolyExpr) -> NamedPoly {

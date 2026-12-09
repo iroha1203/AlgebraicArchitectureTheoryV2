@@ -325,10 +325,14 @@ fn solve_affine_fp_points(
         let mut cand = particular.to_vec();
         for (bi, basis_vec) in kernel_basis.iter().enumerate() {
             prng = prng.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = prng ^ ((bi as u64).wrapping_add(1).wrapping_mul(0xbf58_476d_1ce4_e5b9));
+            let mut z = prng
+                ^ ((bi as u64)
+                    .wrapping_add(1)
+                    .wrapping_mul(0xbf58_476d_1ce4_e5b9));
             z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
             z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            let coeff = FpElem::from_checked_prime(BigInt::from((z ^ (z >> 31)) | 1), modulus.clone());
+            let coeff =
+                FpElem::from_checked_prime(BigInt::from((z ^ (z >> 31)) | 1), modulus.clone());
             for j in 0..n {
                 cand[j] = cand[j].add_ref(&basis_vec[j].mul_ref(&coeff));
             }

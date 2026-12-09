@@ -1,6 +1,6 @@
 //! Issue #6929: 有限制御ガード付き多項式操作の無界 `verify --all-words` 決定核統合テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{CompileCtx, VerifyRequest, compile_and_run_verify};

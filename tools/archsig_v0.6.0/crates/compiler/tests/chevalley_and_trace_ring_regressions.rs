@@ -1,6 +1,6 @@
 //! Stage B-4 `$tool-review` Rerun 5 指摘 5 件（F1–F5）の回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

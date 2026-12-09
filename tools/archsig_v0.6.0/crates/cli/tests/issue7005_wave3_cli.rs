@@ -1,7 +1,7 @@
 //! Issue #7005 Wave 3 (S-3 CLI exit 65): 350 段の括弧入れ子 Law を CLI で実行しても
 //! スタックオーバーフローせず位置付き `nesting_depth_exceeded`（exit 65 / Verdict::Invalid）を返す回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

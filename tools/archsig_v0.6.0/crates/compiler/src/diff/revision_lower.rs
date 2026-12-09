@@ -384,7 +384,6 @@ fn lower_allowed_tuples_for_snap(
                 overlay: base_overlay,
                 ref_graph: Some(&ref_graph),
                 varying_coords,
-                varying_rev_reachable: None,
                 coord_domains: inp.coord_domains,
                 field_types: inp.field_types,
                 dep_mode: inp.dep_mode,

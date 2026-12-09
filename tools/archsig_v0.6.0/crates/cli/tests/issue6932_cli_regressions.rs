@@ -2,7 +2,7 @@
 //! - `triage --aliases`: exit `1` (`guarded_op_domain_conflict`), exit `0` + `normalization_section_missing` / `normalization_info_loss`, exit `2` (`unobserved_dependency`)
 //! - `compose --merge`: 可逆プロトコル＋`symmetry` の exit `1` (`symmetry_lift_h2_obstruction`), exit `0` (`symmetry_group_section`), `evidence.json` 分離保存
 
-mod common;
+use crate::common;
 
 use archsig_ir::{UndeterminedCode, Verdict};
 use common::{TRes, TempWs, cli, parse_env};

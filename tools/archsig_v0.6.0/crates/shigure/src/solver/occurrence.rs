@@ -927,7 +927,9 @@ pub(super) fn is_partition_sound(
                     limit_name: "max_subset_steps".to_owned(),
                     limit: max_tuples as u64,
                     observed: total as u64,
-                    detail: format!("sound partition full tuple enumeration {total} exceeds limit ({max_tuples})"),
+                    detail: format!(
+                        "sound partition full tuple enumeration {total} exceeds limit ({max_tuples})"
+                    ),
                 });
             }
         }

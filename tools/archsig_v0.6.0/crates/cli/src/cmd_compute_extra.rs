@@ -326,18 +326,12 @@ pub(crate) fn run_tla_ingest_cmd(
 }
 
 fn resolve_ingest_map_path(
-    opts: &TlaIngestOpts,
+    _opts: &TlaIngestOpts,
     global: &GlobalOpts,
     cwd: &Path,
     ws_info: Option<(&Path, &archsig_lang::ast::workspace::WorkspaceFile)>,
 ) -> Result<PathBuf, IrError> {
-    if opts.map_path.is_some() && !global.maps.is_empty() {
-        return Err(IrError::usage(
-            "ambiguous_map",
-            "`archsig tla ingest` accepts at most one `--map <PATH>`",
-        ));
-    }
-    let map_raw = opts.map_path.as_ref().or(match global.maps.as_slice() {
+    let map_raw = match global.maps.as_slice() {
         [] => None,
         [single] => Some(single),
         _ => {
@@ -346,7 +340,7 @@ fn resolve_ingest_map_path(
                 "`archsig tla ingest` accepts exactly one `--map <PATH>`",
             ));
         }
-    });
+    };
     let Some(raw) = map_raw else {
         let Some((ws_dir, ws_ast)) = ws_info else {
             return Err(IrError::usage(

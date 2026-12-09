@@ -14,26 +14,9 @@ use crate::ir::visibility::{
 };
 use crate::limits::{ShigureLimits, with_active_limits};
 use crate::solver::solve_visibility_task;
-use num_bigint::{BigInt, BigUint};
+use crate::test_support::{q_lit as q, sample_prov, z_lit as z};
+use num_bigint::BigUint;
 use std::collections::BTreeMap;
-
-fn sample_prov() -> Provenance {
-    Provenance::new(
-        vec![SourceRef::new("src", OriginKind::StaticAnalysis)],
-        vec![],
-    )
-}
-
-fn z(n: i64) -> ScalarLit {
-    ScalarLit::Z(BigInt::from(n))
-}
-
-fn q(n: i64) -> ScalarLit {
-    ScalarLit::Q {
-        num: BigInt::from(n),
-        den: BigInt::from(1),
-    }
-}
 
 fn fp(n: u64, p: u64) -> ScalarLit {
     ScalarLit::Fp {

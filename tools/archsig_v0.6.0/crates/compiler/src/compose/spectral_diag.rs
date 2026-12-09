@@ -2,7 +2,6 @@
 //! 線形操作系の特性多項式スペクトル根整合およびパラメータ付きモノドロミー大域選択診断
 //! （AAT 第16章 §16.13 構成16.31・定理16.32・付録D §D.5–D.6 補題D.6・定理D.8・命題D.9・例D.10）。
 
-use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, finalize_compute_outcome,
@@ -172,7 +171,7 @@ pub(crate) fn run_spectral_patch_checks(
     };
 
     Ok(SpectralRunOutcome::Done {
-        report_wire: shigure_json_to_wire(&report.to_json()),
+        report_wire: report.to_json(),
         mismatch_finding,
     })
 }
@@ -395,7 +394,7 @@ pub(crate) fn append_interpretation_spectral_monodromy(
                         "spectral monodromy independent verification failed".to_owned(),
                     ));
                 }
-                reports_wire.push(shigure_json_to_wire(&report.to_json()));
+                reports_wire.push(report.to_json());
                 if !report.global_mode_selectable {
                     let mut locs = Vec::new();
                     if let Some(loc) = branch_locs.get(br.id.as_str()) {

@@ -415,7 +415,6 @@ fn format_wire_summary(v: &WireJson) -> String {
                 format!("object({} keys: {}{suffix})", map.len(), preview.join(", "))
             }
         }
-        WireJson::NodeReferences(refs) => format!("node_refs({} ref(s))", refs.len()),
     }
 }
 
@@ -426,7 +425,7 @@ fn compact_wire(v: &WireJson) -> String {
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
         WireJson::Str(s) => s.clone(),
-        WireJson::Arr(_) | WireJson::NodeReferences(_) | WireJson::Obj(_) => format_wire_summary(v),
+        WireJson::Arr(_) | WireJson::Obj(_) => format_wire_summary(v),
     }
 }
 

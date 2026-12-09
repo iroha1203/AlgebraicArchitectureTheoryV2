@@ -1,6 +1,6 @@
 //! Issue #6916: マルチスキーマ＋`use ... as ...` エイリアス＋型付きコア IR 全コマンド E2E テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{EvidenceDoc, NextAction, UndeterminedCode, Verdict};
 use common::{TRes, TempWs, cli, parse_env};

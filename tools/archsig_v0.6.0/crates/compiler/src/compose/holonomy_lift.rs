@@ -1,7 +1,6 @@
 //! `compose` 用：可逆プロトコル・可視対称変換に対する holonomy 群・垂直変更群 $K$・
 //! $H^2(H, K)$ 群切断リフト検証（AAT 第9章 定理 9.12・系 9.13・命題 9.14/9.15・定理 9.23）。
 
-use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir,
 };
@@ -146,10 +145,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
         ),
         HolonomyCheckOutcome::Report { report, finding } => {
             let mut certs = BTreeMap::new();
-            certs.insert(
-                "holonomy_h2".to_owned(),
-                shigure_json_to_wire(&report.to_json()),
-            );
+            certs.insert("holonomy_h2".to_owned(), report.to_json());
             let mut findings = Vec::new();
             let mut candidates = Vec::new();
             let mut next_actions = Vec::new();
@@ -170,7 +166,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
                         report.visible_group_order, report.vertical_group_order
                     ),
                     cost: None,
-                    payload: shigure_json_to_wire(&report.to_json()),
+                    payload: report.to_json(),
                 });
                 Verdict::Established
             };

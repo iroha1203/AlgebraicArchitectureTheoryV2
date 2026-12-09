@@ -1,49 +1,17 @@
 use archsig_common::test_support::TempDir;
 use archsig_lang::ast::archmap::{CompleteDecl, SourceAnchor};
 use archsig_lang::ast::types::TypeRef;
-use archsig_lang::check::check_bundle;
 use archsig_lang::check::load_workspace;
-use archsig_lang::error::{LangError, LangExitKind};
+use archsig_lang::error::LangExitKind;
 use archsig_lang::fmt::archmap::format_archmap_file;
 use archsig_lang::lock::{
     AnchorStatus, check_lock, relocate_lock, update_lock_safe, verify_locked,
 };
 use archsig_lang::parser::archmap::parse_archmap_file;
-use archsig_lang::parser::law::parse_law_file;
-use archsig_lang::parser::schema::parse_schema_file;
-use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::record::{RecordAction, RecordRequest, record_fact};
 use archsig_lang::span::{SourceFile, Span};
 
-fn check_inline(
-    schema: &str,
-    law: &str,
-    archmap: &str,
-) -> Result<archsig_lang::check::CheckedBundle, LangError> {
-    let ws = r#"workspace Inline {
-  root ".";
-  schemas ["a.atoms"];
-  laws ["a.law"];
-  maps ["a.archmap"];
-}
-"#;
-    let f0 = SourceFile::new(0, "archsig.workspace", ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms", schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law", law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap", archmap.to_owned());
-    let p_ws = parse_workspace_file(&f0)?;
-    let p_sch = parse_schema_file(&f1)?;
-    let p_law = parse_law_file(&f2)?;
-    let p_map = parse_archmap_file(&f3)?;
-    check_bundle(
-        vec![f0, f1, f2, f3],
-        &p_ws,
-        &[p_sch],
-        &[p_law],
-        &[p_map],
-        None,
-    )
-}
+use archsig_lang::test_support::check_inline_result as check_inline;
 
 #[test]
 fn complete_decl_parse_fmt_extends_remove_and_contextual_keyword() {

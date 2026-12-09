@@ -1,6 +1,6 @@
 //! Issue #7045 CLI 回帰テスト: 分離ワークスペース `--workspace` + 相対 `--map` / 単一 map 省略、`tla ingest` ハンドルの `show`/`explain` 整合、`tla export` オフライン・変更後 `explain` での `observed_facts` 保持、`--max-file-bytes` 拒否。
 
-mod common;
+use crate::common;
 
 use archsig_cli::{CliOutput, run_cli};
 use archsig_common::test_support::TempDir;

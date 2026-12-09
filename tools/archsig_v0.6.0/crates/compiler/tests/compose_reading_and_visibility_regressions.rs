@@ -1,6 +1,6 @@
 //! Stage B-3 PR #6884 Rerun 1 指摘 (F-R1〜F-R10) の回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

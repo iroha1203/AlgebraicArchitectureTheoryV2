@@ -1,8 +1,6 @@
 //! `archsig tla ingest`: TLC2 実行ログと `tla-mapping.json` から `.archmap` へ差分スナップショット還流を行う（`archsig_tla_bridge.md §3`）。
 
-use crate::fs_atomic::{
-    PathOriginBase, TlaOutOptions, read_bounded_no_symlink, relative_slash_path_in_root_or_ws,
-};
+use crate::TlaOutOptions;
 use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
 use crate::ingest_map::{
     AppendSnapshotCtx, LockDriftWarning, append_ingest_snapshot, finalize_workspace_ingest,
@@ -14,7 +12,9 @@ use crate::render::{
 };
 use crate::tlc_log::{ParsedTlcLog, TlcOutcomeKind, parse_tlc_log};
 use archsig_common::control::{Checkpoint, Control};
+use archsig_common::fs::{self as cfs, PathOriginBase};
 use archsig_common::limits::DEFAULT_MAX_FILE_BYTES;
+use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::provenance::byte_span_to_line_range;
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
@@ -79,6 +79,16 @@ impl TlaIngestRequest {
     }
 }
 
+fn read_bounded_input(path: &Path, max_bytes: u64) -> IrResult<Vec<u8>> {
+    cfs::read_bounded_no_symlink(path, max_bytes).map_err(|e| match e.kind {
+        cfs::FsErrorKind::NotRegularFile => IrError::invalid(
+            "invalid_input_file",
+            format!("`{}` is not a regular file", path.display()),
+        ),
+        _ => fs_err_to_ir(e),
+    })
+}
+
 pub fn run_tla_ingest(
     req: &TlaIngestRequest,
     control: &Control,
@@ -88,9 +98,9 @@ pub fn run_tla_ingest(
     } else {
         req.max_file_bytes
     };
-    let mapping_bytes = read_bounded_no_symlink(&req.mapping_path, max_bytes)?;
-    let log_bytes = read_bounded_no_symlink(&req.tlc_log_path, max_bytes)?;
-    let map_bytes = read_bounded_no_symlink(&req.map_path, max_bytes)?;
+    let mapping_bytes = read_bounded_input(&req.mapping_path, max_bytes)?;
+    let log_bytes = read_bounded_input(&req.tlc_log_path, max_bytes)?;
+    let map_bytes = read_bounded_input(&req.map_path, max_bytes)?;
     let inputs_digest = digest_bytes(
         &[
             digest_bytes(&mapping_bytes),
@@ -198,9 +208,11 @@ pub fn run_tla_ingest(
             }
         });
     let (log_rel_path, log_base) =
-        relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)?;
+        cfs::relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)
+            .map_err(fs_err_to_ir)?;
     let (map_rel_path, _) =
-        relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)?;
+        cfs::relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)
+            .map_err(fs_err_to_ir)?;
 
     let id_tag = sanitize_id(&snap_id);
     let orig_verdict_id = format!("o_tlc_run_{id_tag}");

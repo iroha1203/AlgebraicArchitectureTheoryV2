@@ -107,12 +107,18 @@ pub fn check_cancelled_silence(context: &str) -> Result<(), SilenceReason> {
 pub fn is_prime_checked(n: &BigUint, context: &str) -> Result<bool, AlgebraError> {
     check_cancelled(context)?;
     active_limits().check_biguint_bits(n, context)?;
-    match is_prime_controlled::<CheckFailure<Box<Issue>>>(n, &active_control(), Checkpoint::PrimeCheck)
-    {
+    match is_prime_controlled::<CheckFailure<Box<Issue>>>(
+        n,
+        &active_control(),
+        Checkpoint::PrimeCheck,
+    ) {
         Ok(prime) => Ok(prime),
         Err(CheckFailure::Stopped(signal)) => Err(AlgebraError::Cancelled {
             signal,
-            detail: format!("{context} interrupted during prime check ({})", signal.wire()),
+            detail: format!(
+                "{context} interrupted during prime check ({})",
+                signal.wire()
+            ),
         }),
         Err(CheckFailure::Input(issue)) => Err(AlgebraError::OutOfScope {
             detail: format!("{context}: prime check failed: {}", issue.message),

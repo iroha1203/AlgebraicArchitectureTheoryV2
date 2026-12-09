@@ -1,6 +1,6 @@
 //! Stage B-4 Rerun 13 指摘回帰テスト（F-1a/1b/1c, F-2, F-5）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

@@ -559,10 +559,7 @@ pub fn run_assemble(
                     );
                 }
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
-                    certs.insert(
-                        "holonomy_h2".to_owned(),
-                        crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
-                    );
+                    certs.insert("holonomy_h2".to_owned(), report.to_json());
                     checks.push(ApplicabilityCheck {
                         name: "symmetry_lift_h2_checked".to_owned(),
                         passed: finding.is_none(),

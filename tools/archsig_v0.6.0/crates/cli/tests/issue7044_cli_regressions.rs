@@ -1,12 +1,10 @@
 //! Issue #7044 CLI 回帰テスト: `--out DIR`/確定済みハンドル保持、`--no-root`→`--root` キャッシュ非汚染、`record --batch` 検証、`--locked`/exit code 統一、`lock --rehash --anchor path:file`。
 
-mod common;
+use crate::common;
 
 use archsig_cli::run_cli_with_control;
 use archsig_common::control::{Checkpoint, Control, Signal};
-use archsig_ir::{
-    EvidenceDoc, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict,
-};
+use archsig_ir::{EvidenceDoc, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict};
 use common::{TRes, TempWs, cli, parse_env};
 use std::fs;
 
@@ -58,7 +56,10 @@ fn cli_interrupted_preserves_out_dir_and_confirmed_handle() -> TRes {
     assert_eq!(ok.exit_code, 0, "stderr={}", ok.stderr);
     let ok_env = parse_env(&ok)?;
     let handle = ok_env.handle.unwrap();
-    let store_p = ws.root.join(".archsig/store").join(format!("{handle}.json"));
+    let store_p = ws
+        .root
+        .join(".archsig/store")
+        .join(format!("{handle}.json"));
     let ev_p = ws
         .root
         .join(".archsig/evidence")
@@ -157,7 +158,10 @@ fn cli_no_root_missing_root_does_not_poison_root_dot_locations_cache() -> TRes {
     assert_eq!(r1.exit_code, 1);
     let e1 = parse_env(&r1)?;
     assert!(!e1.findings.is_empty());
-    assert!(e1.findings.iter().all(|f| f.locations.is_empty()), "e1={e1:?}");
+    assert!(
+        e1.findings.iter().all(|f| f.locations.is_empty()),
+        "e1={e1:?}"
+    );
 
     // 2. `--root .` で再実行 -> 同一キャッシュを誤再利用せず、解決済み locations を返す
     let r2 = cli(&ws, &["verify", "--snapshot", "s0", "--root", "."]);
@@ -173,7 +177,8 @@ fn cli_no_root_missing_root_does_not_poison_root_dot_locations_cache() -> TRes {
 }
 
 #[test]
-fn cli_record_batch_validation_rejects_unknown_keys_bad_alias_mixed_modes_and_bad_subject_type() -> TRes {
+fn cli_record_batch_validation_rejects_unknown_keys_bad_alias_mixed_modes_and_bad_subject_type()
+-> TRes {
     let ws = TempWs::new("cli_7044_batch_val")?;
     ws.setup_ws(
         SCHEMA,
@@ -185,18 +190,40 @@ fn cli_record_batch_validation_rejects_unknown_keys_bad_alias_mixed_modes_and_ba
     )?;
 
     let cases = [
-        ("unknown_item_key", r#"{"snapshot":"s1","extends":"s0","origin":"o0","sets":{"e1.x":"2"}}"#),
-        ("unknown_wrapper_key", r#"{"items":[{"snapshot":"s1","origin":"o0"}],"extra":1}"#),
-        ("alias_without_candidate", r#"{"snapshot":"s1","extends":"s0","origin":"o0","alias":"e1==e1"}"#),
-        ("mixed_interp_and_snapshot", r#"{"interpretation":"i1","on":"s0","branch":"b1","snapshot":"s1","origin":"o0"}"#),
-        ("candidate_bad_subject_type", r#"{"snapshot":"s1","extends":"s0","origin":"o0","candidate":true,"subject":"e1:Missing<Type","set":{"x":"2"}}"#),
-        ("unknown_set_nested_key", r#"{"snapshot":"s1","extends":"s0","origin":"o0","set":{"e1.x":{"value":"2","unknown_k":"v"}}}"#),
+        (
+            "unknown_item_key",
+            r#"{"snapshot":"s1","extends":"s0","origin":"o0","sets":{"e1.x":"2"}}"#,
+        ),
+        (
+            "unknown_wrapper_key",
+            r#"{"items":[{"snapshot":"s1","origin":"o0"}],"extra":1}"#,
+        ),
+        (
+            "alias_without_candidate",
+            r#"{"snapshot":"s1","extends":"s0","origin":"o0","alias":"e1==e1"}"#,
+        ),
+        (
+            "mixed_interp_and_snapshot",
+            r#"{"interpretation":"i1","on":"s0","branch":"b1","snapshot":"s1","origin":"o0"}"#,
+        ),
+        (
+            "candidate_bad_subject_type",
+            r#"{"snapshot":"s1","extends":"s0","origin":"o0","candidate":true,"subject":"e1:Missing<Type","set":{"x":"2"}}"#,
+        ),
+        (
+            "unknown_set_nested_key",
+            r#"{"snapshot":"s1","extends":"s0","origin":"o0","set":{"e1.x":{"value":"2","unknown_k":"v"}}}"#,
+        ),
     ];
 
     for (label, json) in cases {
         let p = ws.write(&format!("batch_{label}.json"), json)?;
         let out = cli(&ws, &["record", "--batch", p.to_str().unwrap()]);
-        assert_ne!(out.exit_code, 0, "expected failure for {label}: stdout={}", out.stdout);
+        assert_ne!(
+            out.exit_code, 0,
+            "expected failure for {label}: stdout={}",
+            out.stdout
+        );
         let env = ResponseEnvelope::from_json_bytes(out.stdout.trim_end_matches('\n').as_bytes())?;
         assert_eq!(env.format, RESPONSE_FORMAT);
         assert_eq!(env.semantics, RESPONSE_SEMANTICS);

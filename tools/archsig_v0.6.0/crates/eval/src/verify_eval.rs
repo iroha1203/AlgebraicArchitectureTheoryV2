@@ -621,7 +621,8 @@ fn evaluate_single_invariant_parallel(
                                 res.missing_acc.extend(missing_slots.iter().cloned());
                                 res.unknown_locs.extend(trace.accessed_provenances);
                                 if res.first_undet.is_none() {
-                                    res.first_undet = Some((tuple_idx, code, detail, missing_slots));
+                                    res.first_undet =
+                                        Some((tuple_idx, code, detail, missing_slots));
                                 }
                                 continue;
                             }

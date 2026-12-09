@@ -462,18 +462,18 @@ fn recover_search_params_from_w(
             return Ok(None);
         };
         let (pname, coeff_c) = &model.slot_param_scales[j];
-        let z_val = match run_shigure_guarded(ctx.ir, ctx.control, || div_lit(&delta, coeff_c, domain))?
-        {
-            Ok(v) => v,
-            Err(
-                e @ (EvalError::Interrupted { .. }
-                | EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    ..
-                }),
-            ) => return Err(e),
-            Err(_) => return Ok(None),
-        };
+        let z_val =
+            match run_shigure_guarded(ctx.ir, ctx.control, || div_lit(&delta, coeff_c, domain))? {
+                Ok(v) => v,
+                Err(
+                    e @ (EvalError::Interrupted { .. }
+                    | EvalError::Undetermined {
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        ..
+                    }),
+                ) => return Err(e),
+                Err(_) => return Ok(None),
+            };
         param_lits.insert(pname.clone(), z_val);
     }
     Ok(Some(param_lits))

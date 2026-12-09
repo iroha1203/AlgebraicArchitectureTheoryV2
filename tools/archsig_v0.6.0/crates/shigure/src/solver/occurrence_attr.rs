@@ -5,10 +5,10 @@ use crate::algebra::congruence::{
 };
 use crate::algebra::partition::SeparatingWitness;
 use crate::ir::occurrence::{CheckedOccurrenceTask, OccurrenceReadingSpec};
-use crate::ir::result::{ReevalCheck, SilenceReason};
 use crate::ir::result::occurrence_partial::{
     AttributeRealizationDetail, OccurrenceCollisionDetail, SeparatingContextDetail,
 };
+use crate::ir::result::{ReevalCheck, SilenceReason};
 use crate::solver::occurrence::is_partition_sound;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -263,7 +263,11 @@ pub(super) fn compute_attribute_realization(
                 rejected_ker_p_pairs.join("; ")
             )
         };
-        return Ok(compute_attribute_failure_with_eval_kappa(task, context_classes, &reason));
+        return Ok(compute_attribute_failure_with_eval_kappa(
+            task,
+            context_classes,
+            &reason,
+        ));
     };
 
     let best_lookup = build_class_lookup(best_part);

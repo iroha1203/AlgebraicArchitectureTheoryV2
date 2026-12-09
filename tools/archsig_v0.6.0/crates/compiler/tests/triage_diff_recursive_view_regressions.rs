@@ -1,6 +1,6 @@
 //! Stage B-4 PR #6892 Rerun 3・4・5 回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

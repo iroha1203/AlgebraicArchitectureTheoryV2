@@ -1,6 +1,6 @@
 //! `tool-review` 指摘事項（`B-1`〜`B-5`・Notes 1〜2）に対する敵対回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

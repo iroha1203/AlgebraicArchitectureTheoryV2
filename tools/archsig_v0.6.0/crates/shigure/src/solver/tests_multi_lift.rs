@@ -10,15 +10,9 @@ use crate::ir::provenance::Provenance;
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::limits::{ShigureLimits, with_active_limits};
+use crate::test_support::{add, mul, pow, q_lit as rat, sub};
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
-
-fn rat(n: i64) -> ScalarLit {
-    ScalarLit::Q {
-        num: BigInt::from(n),
-        den: BigInt::from(1),
-    }
-}
 
 fn fp(v: u64, p: u64) -> ScalarLit {
     ScalarLit::Fp {
@@ -33,22 +27,6 @@ fn vec_map<const N: usize>(items: [(&str, ScalarLit); N]) -> BTreeMap<String, Sc
 
 fn v(s: &str) -> PolyExpr {
     PolyExpr::state(s)
-}
-
-fn mul(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Mul(Box::new(a), Box::new(b))
-}
-
-fn sub(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Sub(Box::new(a), Box::new(b))
-}
-
-fn add(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Add(Box::new(a), Box::new(b))
-}
-
-fn pow(a: PolyExpr, k: u32) -> PolyExpr {
-    PolyExpr::Pow(Box::new(a), k)
 }
 
 fn ex1217_task(domain: CoeffDomain) -> CheckedMultiLiftTask {

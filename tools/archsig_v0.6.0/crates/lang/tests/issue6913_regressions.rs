@@ -4,7 +4,7 @@
 //! - Area 3: 結論注入判定の単語トークン精度化・`.archmap` 拡張・`.law` 適用外
 
 use archsig_common::test_support::TempDir;
-use archsig_lang::check::{check_bundle, load_workspace};
+use archsig_lang::check::load_workspace;
 use archsig_lang::error::{LangError, LangExitKind};
 use archsig_lang::fmt::archmap::format_archmap_file;
 use archsig_lang::fmt::law::format_law_file;
@@ -13,7 +13,6 @@ use archsig_lang::lock::{AnchorStatus, check_lock, relocate_lock, update_lock_sa
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
 use archsig_lang::parser::schema::parse_schema_file;
-use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::span::SourceFile;
 use std::fs;
 use std::path::PathBuf;
@@ -24,35 +23,12 @@ fn check_inline_in(
     law: &str,
     archmap: &str,
 ) -> Result<(PathBuf, archsig_lang::check::CheckedBundle), LangError> {
-    let ws = r#"workspace Inline {
-  root ".";
-  schemas ["a.atoms"];
-  laws ["a.law"];
-  maps ["a.archmap"];
-}
-"#;
+    let ws = "workspace Inline {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
     let ws_path = td.write("archsig.workspace", ws);
     td.write("a.atoms", schema);
     td.write("a.law", law);
     td.write("a.archmap", archmap);
-
-    let ws_file = SourceFile::new(0, "archsig.workspace", ws.to_owned());
-    let ws_ast = parse_workspace_file(&ws_file)?;
-    let s_file = SourceFile::new(1, "a.atoms", schema.to_owned());
-    let s_ast = parse_schema_file(&s_file)?;
-    let l_file = SourceFile::new(2, "a.law", law.to_owned());
-    let l_ast = parse_law_file(&l_file)?;
-    let m_file = SourceFile::new(3, "a.archmap", archmap.to_owned());
-    let m_ast = parse_archmap_file(&m_file)?;
-
-    let bundle = check_bundle(
-        vec![ws_file, s_file, l_file, m_file],
-        &ws_ast,
-        &[s_ast],
-        &[l_ast],
-        &[m_ast],
-        None,
-    )?;
+    let bundle = archsig_lang::test_support::check_inline_result(schema, law, archmap)?;
     Ok((ws_path, bundle))
 }
 

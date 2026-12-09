@@ -25,27 +25,6 @@ impl Signal {
             Signal::Timeout => "timeout",
         }
     }
-    /// 取消のIssue。要求固有の依存は呼出し側が付ける。
-    pub fn issue(self) -> crate::canonical::Json {
-        use crate::canonical::Json;
-        let (message, details) = match self {
-            Signal::Int | Signal::Term => (
-                format!("interrupted by signal {}", self.wire()),
-                Json::obj([("signal", Json::str(self.wire()))]),
-            ),
-            Signal::Timeout => (
-                "interrupted by timeout".to_owned(),
-                Json::obj([("reason", Json::str("timeout"))]),
-            ),
-        };
-        Json::obj([
-            ("code", Json::str("cancelled")),
-            ("dependencies", Json::Arr(vec![])),
-            ("missing", Json::Arr(vec![])),
-            ("message", Json::str(message)),
-            ("details", details),
-        ])
-    }
 }
 
 /// 原始演算または有限反復の境界。試験用 probe も同じ境界を受け取る。

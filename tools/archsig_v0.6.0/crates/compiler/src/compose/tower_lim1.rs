@@ -3,7 +3,6 @@
 use crate::compose::resolve_correspondence_ir;
 use crate::poly_lower::{PolyLowerEnv, coeff_domain_from_stats, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
-use archsig_common::canonical::Json;
 use archsig_eval::EvalError;
 use archsig_ir::{
     CoeffDomainStats, Finding, FindingKind, IrCorrClause, IrCorrespondence, IrResult, Severity,
@@ -145,23 +144,6 @@ pub(crate) fn tower_report_to_finding(
         ]),
         locations: Vec::new(),
     })
-}
-
-pub(crate) fn shigure_json_to_wire(j: &Json) -> WireJson {
-    match j {
-        Json::Null => WireJson::Null,
-        Json::Bool(b) => WireJson::Bool(*b),
-        Json::Int(n) => WireJson::Int(*n),
-        Json::Nat(n) => WireJson::Nat(*n),
-        Json::Str(s) => WireJson::Str(s.clone()),
-        Json::Arr(xs) => WireJson::Arr(xs.iter().map(shigure_json_to_wire).collect()),
-        Json::Obj(m) => WireJson::Obj(
-            m.iter()
-                .map(|(k, v)| (k.clone(), shigure_json_to_wire(v)))
-                .collect(),
-        ),
-        Json::NodeReferences(v) => WireJson::NodeReferences(v.clone()),
-    }
 }
 
 fn collect_entity_scalar_fields(

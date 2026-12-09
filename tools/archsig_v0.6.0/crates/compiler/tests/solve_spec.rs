@@ -1,6 +1,6 @@
 //! `archsig-compiler` `solve` 経路 1〜4 + `billing` E2E + キャッシュ / `Control` 総合テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

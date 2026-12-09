@@ -1,6 +1,6 @@
 //! `archsig-tla` 双方向ブリッジ総合テスト（ユースケース 8・5種対応・`--on <handle>`・`lock` 保持）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

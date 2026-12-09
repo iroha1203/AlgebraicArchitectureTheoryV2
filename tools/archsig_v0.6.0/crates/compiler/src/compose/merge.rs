@@ -374,7 +374,9 @@ fn run_merge_two_diagram(
                         diagram_cert = Some(out.to_json());
                     }
                     Err(e) => {
-                        return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+                        return handle_eval_err_or_undet(
+                            ctx, "compose", canon, backends, inputs_doc, e,
+                        );
                     }
                 }
             }

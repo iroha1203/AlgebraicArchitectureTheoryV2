@@ -1,6 +1,6 @@
 //! PR #6900 `$tool-review` 指摘（F-1〜F-8）および追加網羅経路の回帰テスト群。
 
-mod common;
+use crate::common;
 
 use archsig_cli::{CliOutput, run_cli_with_control};
 use archsig_common::control::{Checkpoint, Control, Signal};

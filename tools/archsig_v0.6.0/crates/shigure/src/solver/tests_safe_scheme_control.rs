@@ -1,48 +1,19 @@
 //! AAT 第24章 問題24.8・補題24.2(1)：有限制御区分多項式操作の昇鎖・記号引数・双対数・上限テスト。
 
-use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::safe_scheme::{
     SafeSchemeControlLocationSpec, SafeSchemeControlTransitionSpec, SafeSchemeDualStateSpec,
     SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
-use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::limits::{ShigureLimits, with_active_limits};
 use crate::solver::solve_safe_scheme_task;
-use num_bigint::{BigInt, BigUint};
+use crate::test_support::{lit_for, sample_prov, sv as pv};
+use num_bigint::BigUint;
 use std::collections::BTreeMap;
-
-fn sample_prov() -> Provenance {
-    Provenance::new(
-        vec![SourceRef::new("src", OriginKind::StaticAnalysis)],
-        vec![],
-    )
-}
-
-fn pv(s: &str) -> PolyExpr {
-    PolyExpr::StateVar(s.to_owned())
-}
 
 fn pa(s: &str) -> PolyExpr {
     PolyExpr::ArgVar(s.to_owned())
-}
-
-fn lit_for(domain: &CoeffDomain, n: i64) -> ScalarLit {
-    match domain {
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::from(n),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Z => ScalarLit::Z(BigInt::from(n)),
-        CoeffDomain::Fp(p) => {
-            let m = BigInt::from(p.clone());
-            let v = ((BigInt::from(n) % &m) + &m) % &m;
-            ScalarLit::Fp {
-                value: v.to_biguint().unwrap(),
-                modulus: p.clone(),
-            }
-        }
-    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! PR #6882 敵対レビュー Finding 1〜5 に対する回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

@@ -30,7 +30,9 @@ fn checked_mat_vec_z(
         let mut acc = BigInt::zero();
         for (a, b) in row.iter().zip(v.iter()) {
             acc += a * b;
-            limits.check_bigint_bits(&acc, ctx).map_err(map_algebra_err)?;
+            limits
+                .check_bigint_bits(&acc, ctx)
+                .map_err(map_algebra_err)?;
         }
         out.push(acc);
     }
@@ -54,7 +56,9 @@ fn checked_mat_mul_z(
             let mut acc = BigInt::zero();
             for (k, b_row) in b.iter().enumerate() {
                 acc += &a_row[k] * &b_row[c];
-                limits.check_bigint_bits(&acc, ctx).map_err(map_algebra_err)?;
+                limits
+                    .check_bigint_bits(&acc, ctx)
+                    .map_err(map_algebra_err)?;
             }
             row.push(acc);
         }
@@ -420,7 +424,8 @@ pub(super) fn eval_shared_matching_z(
                 &limits,
                 "visibility_z_match_ht",
             )?;
-            if let Some(bad_col) = (0..total_free).find(|&c| h_t.iter().any(|row| !row[c].is_zero()))
+            if let Some(bad_col) =
+                (0..total_free).find(|&c| h_t.iter().any(|row| !row[c].is_zero()))
             {
                 let mut cand = Vec::with_capacity(total_x);
                 for r in 0..total_x {

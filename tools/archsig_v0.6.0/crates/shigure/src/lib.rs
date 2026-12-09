@@ -8,6 +8,8 @@ pub mod control;
 pub mod ir;
 pub mod limits;
 pub mod solver;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 pub use limits::{ShigureLimits, ShigureLimitsExt};
 

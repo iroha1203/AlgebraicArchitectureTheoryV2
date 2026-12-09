@@ -2,7 +2,7 @@
 //! - 12 パッチ結合単一連結成分でのアリアドネ局所消去・極小範囲・第 2 段 DAG キャッシュ再利用・`--no-cache` 1 バイト一致
 //! - `compose --migrate` / `solve --diagnose` における反復塔 Mittag-Leffler / `lim^1` 大域整合判定
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

@@ -195,7 +195,9 @@ fn lower_binary_constraint(
                 });
                 None
             }
-            (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
+            (Err(e), _) | (_, Err(e)) => {
+                Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone()))
+            }
         },
         BinaryOp::LtEq | BinaryOp::GtEq => {
             if matches!(acc.domain, CoeffDomain::Z) {
@@ -235,7 +237,9 @@ fn lower_binary_constraint(
                     });
                     None
                 }
-                (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
+                (Err(e), _) | (_, Err(e)) => {
+                    Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone()))
+                }
             }
         }
         BinaryOp::Lt | BinaryOp::Gt => {

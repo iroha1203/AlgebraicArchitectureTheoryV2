@@ -1,6 +1,6 @@
 //! `archsig-compiler` `verify` 全 4 経路総合テスト（基本 / partial / safe_scheme / open_repair / cache / Control）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

@@ -1,6 +1,6 @@
 //! Stage B-4 統合テスト: `triage`（多源統合 `multisource` ＋ 別名/文脈同値 `occurrence`）＆キャッシュ等価性。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

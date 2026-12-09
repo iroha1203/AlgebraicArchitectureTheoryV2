@@ -1,6 +1,6 @@
 //! Issue #6928: 未接続 SHIGURE 計算核の統一 IR 自動接続テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_common::test_support::TempDir;

@@ -252,21 +252,15 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                         ),
                     ));
                 }
-                let (row, c) = match try_affine_row_checked(
-                    ir,
-                    control,
-                    &pe,
-                    &bindings,
-                    &var_order,
-                    domain,
-                ) {
-                    Ok(Some(v)) => v,
-                    Ok(None) => {
-                        nonlinear = true;
-                        break;
-                    }
-                    Err(early) => return Ok(early),
-                };
+                let (row, c) =
+                    match try_affine_row_checked(ir, control, &pe, &bindings, &var_order, domain) {
+                        Ok(Some(v)) => v,
+                        Ok(None) => {
+                            nonlinear = true;
+                            break;
+                        }
+                        Err(early) => return Ok(early),
+                    };
                 eval_matrix.push(row);
                 eval_offset.push(c);
             }
@@ -569,27 +563,24 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
             if !miss.is_empty() {
                 return ExposeMatOutcome::Unobserved(
                     miss,
-                    format!("expose `{}` expression depends on unobserved slot(s)", ex.qname),
+                    format!(
+                        "expose `{}` expression depends on unobserved slot(s)",
+                        ex.qname
+                    ),
                 );
             }
-            let (row, _) = match try_affine_row_checked(
-                ir,
-                control,
-                &pe,
-                bindings,
-                var_order,
-                domain,
-            ) {
-                Ok(Some(v)) => v,
-                Ok(None) => return ExposeMatOutcome::Nonlinear,
-                Err(AffineVisBuild::Interrupted(sig, msg)) => {
-                    return ExposeMatOutcome::Interrupted(sig, msg);
-                }
-                Err(AffineVisBuild::Undetermined(code, msg)) => {
-                    return ExposeMatOutcome::Undetermined(code, msg);
-                }
-                Err(_) => return ExposeMatOutcome::Nonlinear,
-            };
+            let (row, _) =
+                match try_affine_row_checked(ir, control, &pe, bindings, var_order, domain) {
+                    Ok(Some(v)) => v,
+                    Ok(None) => return ExposeMatOutcome::Nonlinear,
+                    Err(AffineVisBuild::Interrupted(sig, msg)) => {
+                        return ExposeMatOutcome::Interrupted(sig, msg);
+                    }
+                    Err(AffineVisBuild::Undetermined(code, msg)) => {
+                        return ExposeMatOutcome::Undetermined(code, msg);
+                    }
+                    Err(_) => return ExposeMatOutcome::Nonlinear,
+                };
             rows.push(row);
         }
     }
@@ -630,7 +621,11 @@ fn build_coupled_direction_matrix(
         ext_coords.push(format!("__p_{sp}"));
     }
     let Ok((ext_order, ext_bindings)) = ExprBindings::from_slices(&ext_coords, &[], &[]) else {
-        return Ok((vec![vec![zero_lit_domain(domain)]; n], false, BTreeSet::new()));
+        return Ok((
+            vec![vec![zero_lit_domain(domain)]; n],
+            false,
+            BTreeSet::new(),
+        ));
     };
 
     let mut dir_cols: Vec<Vec<ScalarLit>> =
@@ -822,7 +817,10 @@ pub(super) fn eval_expose_exprs(
                 Ok(_) => {
                     return Err(FiniteEvalErr::Undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!("expose `{}` `when` guard did not evaluate to bool", ex.qname),
+                        format!(
+                            "expose `{}` `when` guard did not evaluate to bool",
+                            ex.qname
+                        ),
                     ));
                 }
                 Err(EvalError::Interrupted { signal, detail }) => {

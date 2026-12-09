@@ -1,12 +1,12 @@
-//! 意味保存・条件付き解空間・相互作用エンジン（Step 3 実装）。
+//! 意味保存・図式補完・変更経路・有効状態移送エンジン。
 //!
 //! 責務:
-//! - `preservation`: 検証済み IR（`CheckedShigureTask`）からの 4 族の保存義務生成、
+//! - `preservation`: 検証済み IR からの保存義務生成、
 //!   商環上の状態 Law 閉性層別、ideal 交わりと Zariski 閉性判定
 //! - `restore` / `restore_format`: 抽出されたアフィン／具体解からの操作式・状態表示・状態比較 h・
 //!   語翻訳 τ 復元と独立した数学モデル再評価検算（`ReevalCheck`）
-//! - `solve` / `domain_solve` / `interaction_query`: 適用条件検査、係数域・点集合域ごとの計算分岐、
-//!   沈黙（`Verdict::Undetermined`）規律、座標面支持による相互作用解析の統合実行
+//! - `diagram` / `path` / `transfer` / `family_*`: 適用条件検査、係数域・点集合域ごとの計算分岐、
+//!   沈黙（`Verdict::Undetermined`）規律の統合実行
 
 mod artin;
 mod artin_z;
@@ -29,7 +29,6 @@ mod diagnostics_change;
 mod diagnostics_collision;
 mod diagnostics_strat;
 mod diagram;
-mod domain_solve;
 mod family_direct;
 mod family_eval;
 mod family_eval_scheme;
@@ -41,7 +40,6 @@ mod hankel_z;
 mod int_obs;
 mod int_obs_invariants;
 mod int_obs_math;
-mod interaction_query;
 mod lift;
 mod lift_affine;
 mod lift_backend;
@@ -92,7 +90,6 @@ mod safe_scheme_control_eval;
 mod safe_scheme_eval;
 mod safe_scheme_field;
 mod safe_scheme_z;
-pub(crate) mod solve;
 mod transfer;
 mod transfer_compose;
 mod transfer_lift;
@@ -103,8 +100,6 @@ mod visibility_affine_field;
 mod visibility_affine_z;
 mod visibility_table;
 
-#[cfg(test)]
-mod tests;
 #[cfg(test)]
 mod tests_artin;
 #[cfg(test)]
@@ -120,8 +115,6 @@ mod tests_diagram;
 #[cfg(test)]
 mod tests_diagram_extra;
 #[cfg(test)]
-mod tests_extra;
-#[cfg(test)]
 mod tests_family_audit_regressions;
 #[cfg(test)]
 mod tests_family_chevalley_regressions;
@@ -132,11 +125,11 @@ mod tests_family_observation_regressions;
 #[cfg(test)]
 mod tests_hankel;
 #[cfg(test)]
+mod tests_int_obs;
+#[cfg(test)]
 mod tests_issue7042_regressions;
 #[cfg(test)]
 mod tests_issue7043_regressions;
-#[cfg(test)]
-mod tests_int_obs;
 #[cfg(test)]
 mod tests_lift;
 #[cfg(test)]
@@ -165,8 +158,6 @@ mod tests_partial_open;
 mod tests_path;
 #[cfg(test)]
 mod tests_path_extra;
-#[cfg(test)]
-mod tests_regressions;
 #[cfg(test)]
 mod tests_repair_obs;
 #[cfg(test)]
@@ -210,37 +201,3 @@ pub use robustness::solve_robustness_task;
 pub use safe_scheme::solve_safe_scheme_task;
 pub use transfer::solve_transfer_task;
 pub use visibility::solve_visibility_task;
-
-use crate::ir::result::SolverOutcome;
-use crate::ir::validate::CheckedShigureTask;
-
-/// SHIGURE の問い種別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ShigureQueryKind {
-    /// 意味保存変更の検査（生成操作の保存・商環での状態 Law 閉性・全許可有限語の保存根拠）。
-    SemanticPreservation,
-    /// 条件付き解空間 F_{a,H,P} の計算と操作式・状態表示・h・τ への復元。
-    ConditionalSolutionSpace,
-    /// 座標面支持による相互作用参加変数数 r と極小不成立部分族の解析。
-    InteractionAnalysis,
-}
-
-/// solver 入口の共通トレイト境界。
-pub trait ShigureEngine {
-    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome;
-}
-
-/// 標準の SHIGURE 計算エンジン。
-#[derive(Clone, Copy, Debug, Default)]
-pub struct DefaultShigureEngine;
-
-impl ShigureEngine for DefaultShigureEngine {
-    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome {
-        solve::execute_task(task, query)
-    }
-}
-
-/// 検証済み SHIGURE タスクを実行する便利関数。
-pub fn execute_shigure_task(task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome {
-    DefaultShigureEngine.execute(task, query)
-}

@@ -260,12 +260,19 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                                         ir.object_model
                                             .entities
                                             .get(tq)
-                                            .and_then(|e| e.fields.iter().find(|fi| &fi.name == f).map(|fi| fi.ty.clone()))
+                                            .and_then(|e| {
+                                                e.fields
+                                                    .iter()
+                                                    .find(|fi| &fi.name == f)
+                                                    .map(|fi| fi.ty.clone())
+                                            })
                                             .or_else(|| {
-                                                ir.object_model
-                                                    .arrows
-                                                    .get(tq)
-                                                    .and_then(|a| a.fields.iter().find(|fi| &fi.name == f).map(|fi| fi.ty.clone()))
+                                                ir.object_model.arrows.get(tq).and_then(|a| {
+                                                    a.fields
+                                                        .iter()
+                                                        .find(|fi| &fi.name == f)
+                                                        .map(|fi| fi.ty.clone())
+                                                })
                                             })
                                     });
                                     let lowered = try_lower_value_expr_with_type(
@@ -486,17 +493,17 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
             .traces
             .iter()
             .map(|(tid, tr)| {
-            let mut trace_schemas: Vec<String> = tr
-                .on_types
-                .iter()
-                .filter_map(|t| t.split('.').next().map(str::to_owned))
-                .collect();
-            for s in &ir.object_model.schema_topo {
-                if !trace_schemas.contains(s) {
-                    trace_schemas.push(s.clone());
+                let mut trace_schemas: Vec<String> = tr
+                    .on_types
+                    .iter()
+                    .filter_map(|t| t.split('.').next().map(str::to_owned))
+                    .collect();
+                for s in &ir.object_model.schema_topo {
+                    if !trace_schemas.contains(s) {
+                        trace_schemas.push(s.clone());
+                    }
                 }
-            }
-            let entries: Vec<WireJson> = tr
+                let entries: Vec<WireJson> = tr
                     .entries
                     .iter()
                     .map(|e| {

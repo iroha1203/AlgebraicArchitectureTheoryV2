@@ -13,6 +13,7 @@ use crate::ir::result::Verdict;
 use crate::ir::result::morphism_flow::PathOutcomeKind;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::solve_path_task;
+pub(super) use crate::test_support::clit;
 use std::collections::BTreeMap;
 
 pub(super) fn orig(id: &str) -> SourceRef {
@@ -21,16 +22,6 @@ pub(super) fn orig(id: &str) -> SourceRef {
         "path.law",
         Some((1, 20)),
     )
-}
-
-pub(super) fn clit(d: &CoeffDomain, n: i64) -> PolyExpr {
-    match d {
-        CoeffDomain::Z => PolyExpr::int(n),
-        CoeffDomain::Q => PolyExpr::rat(n, 1).expect("rat"),
-        CoeffDomain::Fp(m) => {
-            PolyExpr::Const(ScalarLit::fp(num_bigint::BigInt::from(n), m.clone()).expect("fp"))
-        }
-    }
 }
 
 pub(super) fn slit(d: &CoeffDomain, n: i64) -> ScalarLit {

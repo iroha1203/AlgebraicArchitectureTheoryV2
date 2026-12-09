@@ -1,6 +1,6 @@
 //! Issue #7045 回帰テスト: `tla ingest` ハンドル整合、`owned by`/短縮型還流、複数行折り返し TLC ログ解析、ロック衝突保護/`Finding.locations`、`tla export` `observed_facts` 保持。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{CompileCtx, VerifyRequest, compile_and_run_verify};

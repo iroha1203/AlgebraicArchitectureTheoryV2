@@ -14,7 +14,7 @@ use crate::ir::presentation::{ComparisonPair, CoordValue, OperationDecl, PhaseDe
 use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::ir::term::PolyExpr;
 use num_bigint::{BigInt, BigUint};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// 単一の保存義務 `target(state, arg, param) in (source_laws(state, param))`。
 #[derive(Clone, Debug)]
@@ -572,50 +572,6 @@ pub fn compute_preservation_locus_q(
     })
 }
 
-/// 全保存義務がスキーム論的（冪零元を含む全可換 Q-代数上）に
-/// `ob.target ∈ (ob.source_laws) + (closure_ideal)` を満たすことを `Q[y, u, c]` 上の
-/// Gröbner 基底所属判定で直接検算する（G-141 F11 健全性、F1 対策）。
-pub(crate) fn verify_scheme_membership_q(
-    obligations: &[PreservationObligation],
-    closure_ideal: &[Poly<Rat>],
-    param_vars: &VarOrder,
-) -> Result<bool, SilenceReason> {
-    let param_names = param_vars.vars();
-    for ob in obligations {
-        if ob.source_laws.is_empty() {
-            continue;
-        }
-        let (order, bindings) =
-            ExprBindings::from_slices(&ob.state_vars, &ob.arg_vars, param_names)
-                .map_err(map_algebra_silence)?;
-        let target_poly = Poly::from_expr_q(&ob.target, &bindings).map_err(map_algebra_silence)?;
-        if target_poly.is_zero() {
-            continue;
-        }
-        let state_arg_count = ob.state_vars.len() + ob.arg_vars.len();
-        let mut gens: Vec<Poly<Rat>> =
-            Vec::with_capacity(ob.source_laws.len() + closure_ideal.len());
-        for law in &ob.source_laws {
-            let p = Poly::from_expr_q(law, &bindings).map_err(map_algebra_silence)?;
-            if !p.is_zero() {
-                gens.push(p);
-            }
-        }
-        for c_poly in closure_ideal {
-            if !c_poly.is_zero() {
-                gens.push(c_poly.lift_vars(state_arg_count));
-            }
-        }
-        let gb = GroebnerBasis::compute(&gens, order, MonomialOrder::Grevlex)
-            .map_err(map_algebra_silence)?;
-        let mem = gb.membership(&target_poly).map_err(map_algebra_silence)?;
-        if !mem.is_member || !mem.verified {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
 /// 2 つの層族の直積交わりを計算し、空な層を Rabinowitsch で即時剪定する。
 pub fn intersect_strata_lists(
     lhs: &[QuotientStratum],
@@ -847,62 +803,4 @@ pub fn map_algebra_silence(err: AlgebraError) -> SilenceReason {
             detail: other.to_string(),
         },
     })
-}
-
-/// `ComparisonPair` の全観測・操作・比較射・語翻訳に含まれる非自明な `SourceRef` 群を収集する（重複除去・決定順）。
-pub fn collect_all_provenance_origins(
-    pair: &ComparisonPair,
-    change_origins: &[crate::ir::provenance::SourceRef],
-    eval_origins: &[crate::ir::provenance::SourceRef],
-) -> Vec<crate::ir::provenance::SourceRef> {
-    let mut set = BTreeSet::new();
-    for pres in [&pair.before, &pair.after] {
-        for o in &pres.provenance.origins {
-            set.insert(o.clone());
-        }
-        for s in &pres.sorts {
-            if let Some(o) = &s.provenance {
-                set.insert(o.clone());
-            }
-        }
-        for p in &pres.phases {
-            if let Some(o) = &p.provenance {
-                set.insert(o.clone());
-            }
-            for c in &p.coords {
-                if let Some(o) = &c.provenance {
-                    set.insert(o.clone());
-                }
-            }
-            for l in &p.state_laws {
-                if let Some(o) = &l.provenance {
-                    set.insert(o.clone());
-                }
-            }
-        }
-        for op in &pres.operations {
-            if let Some(o) = &op.provenance {
-                set.insert(o.clone());
-            }
-        }
-        for obs in &pres.observations {
-            if let Some(o) = &obs.provenance {
-                set.insert(o.clone());
-            }
-        }
-    }
-    for sc in &pair.state_comparisons {
-        if let Some(o) = &sc.provenance {
-            set.insert(o.clone());
-        }
-    }
-    for tw in &pair.word_translation.entries {
-        if let Some(o) = &tw.provenance {
-            set.insert(o.clone());
-        }
-    }
-    for o in change_origins.iter().chain(eval_origins) {
-        set.insert(o.clone());
-    }
-    set.into_iter().collect()
 }

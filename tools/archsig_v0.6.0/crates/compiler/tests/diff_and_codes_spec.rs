@@ -1,7 +1,7 @@
 //! Stage B-4 統合テスト: `diff`（`--impact` / スナップショット比較 / `--on <handle>` / SNF 再利用）
 //! ＋ N-10 `resource_limit_exceeded` ＋ 全 26 種 `UndeterminedCode` ＋ `Control` 協調中断 ＋ 決定性。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

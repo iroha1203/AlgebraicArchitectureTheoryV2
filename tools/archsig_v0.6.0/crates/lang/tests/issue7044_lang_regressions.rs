@@ -2,19 +2,21 @@
 
 use archsig_common::fs::WriteLockGuard as CommonWriteLockGuard;
 use archsig_common::test_support::TempDir;
-use archsig_lang::ast::archmap::{OriginKind, OriginMode, RemoveDecl, SubjectDecl, ValueExpr, ValueExprKind};
+use archsig_lang::ast::archmap::{
+    OriginKind, OriginMode, RemoveDecl, SubjectDecl, ValueExpr, ValueExprKind,
+};
 use archsig_lang::ast::types::TypeRef;
 use archsig_lang::error::LangExitKind;
+use archsig_lang::lexer::lex_source;
 use archsig_lang::lock::{
     parse_lock_path, rehash_lock_with_limits, relocate_lock_with_limits, update_lock_safe,
     update_lock_safe_with_limits,
 };
+use archsig_lang::parser::Parser;
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::types::parse_type_ref;
 use archsig_lang::record::{RecordAction, RecordBatchRequest, record_batch_opts};
 use archsig_lang::span::{SourceFile, Span};
-use archsig_lang::lexer::lex_source;
-use archsig_lang::parser::Parser;
 use std::fs;
 
 fn setup_basic_ws(dir: &TempDir) -> std::path::PathBuf {
@@ -127,7 +129,11 @@ fn lock_rehash_file_filter_write_lock_guard_and_partial_relocate_dedup() {
         .iter()
         .map(|a| a.range_label.as_str())
         .collect();
-    assert_eq!(labels, vec!["2-2"], "must not keep duplicate 2-2 entries: {labels:?}");
+    assert_eq!(
+        labels,
+        vec!["2-2"],
+        "must not keep duplicate 2-2 entries: {labels:?}"
+    );
 }
 
 #[test]
@@ -181,7 +187,12 @@ fn record_updates_bytes_digest_on_second_anchor_handles_remove_and_propagates_li
     // RemoveDecl::Subject 後の子スナップショットでの同一 subject 再登録が通る
     let ty_sf = SourceFile::new(0, "<t>".to_owned(), "Acct".to_owned());
     let ty_lex = lex_source(&ty_sf).unwrap();
-    let ty: TypeRef = parse_type_ref(&mut Parser::new(&ty_sf, &ty_lex.tokens, &ty_lex.doc_comments)).unwrap();
+    let ty: TypeRef = parse_type_ref(&mut Parser::new(
+        &ty_sf,
+        &ty_lex.tokens,
+        &ty_lex.doc_comments,
+    ))
+    .unwrap();
     record_batch_opts(
         &ws_path,
         "maps/m.archmap",

@@ -1,6 +1,6 @@
 //! Issue #6914 CLI 回帰テスト: `--no-fsync`・`--locked`・`--jobs 1` vs `--jobs 4` 決定性・`solve` / `triage`。
 
-mod common;
+use crate::common;
 
 use common::{TRes, TempWs, cli, parse_env};
 use std::fs;

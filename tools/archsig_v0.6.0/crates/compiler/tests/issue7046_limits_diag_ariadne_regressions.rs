@@ -1,6 +1,6 @@
 //! Issue #7046 コンパイラ回帰テスト: 50 種上限検出・クランプ撤廃・UnsupportedCoeffRing・`--merge`・location 付与・Ariadne 診断・Affine hint。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

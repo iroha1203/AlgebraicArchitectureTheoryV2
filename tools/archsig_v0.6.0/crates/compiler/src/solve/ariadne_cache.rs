@@ -544,7 +544,11 @@ mod tests {
             "archsig.workspace",
             "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned(),
         );
-        let sc = SourceFile::new(1, "a.atoms", "schema S version 1 { entity E \"e\" { x: Q \"x\"; } }".to_owned());
+        let sc = SourceFile::new(
+            1,
+            "a.atoms",
+            "schema S version 1 { entity E \"e\" { x: Q \"x\"; } }".to_owned(),
+        );
         let lw = SourceFile::new(2, "a.law", "law L using S {}".to_owned());
         let mp = SourceFile::new(3, "a.archmap", "archmap M using S { origin o specification via human_adopted note \"s\"; snapshot s by o { subject e: E { x = 0; } } }".to_owned());
         let bundle = check_bundle(
@@ -583,7 +587,17 @@ mod tests {
         };
         let limits = ShigureLimits::default();
         let mut s1 = SubgraphCacheStats::default();
-        let m1 = match synthesize_merge_cached(&ctx, "merge_A", std::slice::from_ref(&leaf_sum), &[], &[1], &var_names, &zero, &limits, &mut s1) {
+        let m1 = match synthesize_merge_cached(
+            &ctx,
+            "merge_A",
+            std::slice::from_ref(&leaf_sum),
+            &[],
+            &[1],
+            &var_names,
+            &zero,
+            &limits,
+            &mut s1,
+        ) {
             Ok(v) => v,
             Err(_) => panic!("merge_A must succeed"),
         };
@@ -591,7 +605,17 @@ mod tests {
         assert_eq!(s1.merge_misses, 1);
 
         let mut s2 = SubgraphCacheStats::default();
-        let m2 = match synthesize_merge_cached(&ctx, "merge_B", &[leaf_sum], &[], &[1], &var_names, &zero, &limits, &mut s2) {
+        let m2 = match synthesize_merge_cached(
+            &ctx,
+            "merge_B",
+            &[leaf_sum],
+            &[],
+            &[1],
+            &var_names,
+            &zero,
+            &limits,
+            &mut s2,
+        ) {
             Ok(v) => v,
             Err(_) => panic!("merge_B must hit cache"),
         };

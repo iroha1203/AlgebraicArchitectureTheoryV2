@@ -98,11 +98,9 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         match solve_named_bridges(nb, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
                 if !res.reeval_verified && reeval_failed.is_none() {
-                    reeval_failed = Some(
-                        ew_note
-                            .clone()
-                            .unwrap_or_else(|| "named bridges independent reevaluation failed".to_owned()),
-                    );
+                    reeval_failed = Some(ew_note.clone().unwrap_or_else(|| {
+                        "named bridges independent reevaluation failed".to_owned()
+                    }));
                 }
                 if block_refuted {
                     refuted = true;
@@ -133,11 +131,9 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         match solve_state_graph(sg, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
                 if !res.reeval_verified && reeval_failed.is_none() {
-                    reeval_failed = Some(
-                        ew_note
-                            .clone()
-                            .unwrap_or_else(|| "state graph independent reevaluation failed".to_owned()),
-                    );
+                    reeval_failed = Some(ew_note.clone().unwrap_or_else(|| {
+                        "state graph independent reevaluation failed".to_owned()
+                    }));
                 }
                 if block_refuted {
                     refuted = true;
@@ -168,11 +164,9 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         match solve_tree_groupoid(tg, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
                 if !res.reeval_verified && reeval_failed.is_none() {
-                    reeval_failed = Some(
-                        ew_note
-                            .clone()
-                            .unwrap_or_else(|| "tree groupoid independent reevaluation failed".to_owned()),
-                    );
+                    reeval_failed = Some(ew_note.clone().unwrap_or_else(|| {
+                        "tree groupoid independent reevaluation failed".to_owned()
+                    }));
                 }
                 if block_refuted {
                     refuted = true;

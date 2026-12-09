@@ -109,7 +109,11 @@ fn map_opt_poly_row_res(
             format!("{prefix}: {}", e.message()),
         )
             .into()),
-        Err(e) => Err((UndeterminedCode::ApplicabilityConditionNotMet, e.to_string()).into()),
+        Err(e) => Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            e.to_string(),
+        )
+            .into()),
     }
 }
 
