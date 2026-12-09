@@ -88,9 +88,9 @@ fail-closed、反証試行、証拠要件、統合出力を適用する。
      - `tool-review` / `website-review` / `docs-review`:
        合格 = `No major findings` のみ。`Needs changes` / `Blocked` は不合格。
      - findingがある場合の修正後確認は、共有review protocolの
-       「レビューバッチと修正後確認」に従う。非中心findingだけの修正では、
+       「レビューバッチと修正後確認」に従う。Minor findingだけの修正では、
        全findingの解消と条件を満たす直接対応の確認が監査記録に揃った状態を
-       合格と同等に扱う。中心findingの修正または直接対応の適用対象外時は、
+       合格と同等に扱う。Major findingの修正または直接対応の適用対象外時は、
        該当分野の正式レビュー再実行の結果で合格を判定する。
    - **Mergeable**: 委譲した全分野レビューが上記の意味で合格
      (Lean 系は math-lean-review の合格を含む)、Issue受け入れ要件を満たし、

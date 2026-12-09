@@ -103,7 +103,7 @@ selected object、cover、sheaf、coefficient、complex、realization、certific
 - 完了済みの追跡を再開する場合、査読者は具体的な宣言・箇所、statementの不一致、
   未解消仮定、受理記録との不整合、関係するsource変更等の根拠と、固定targetへの影響を
   示す。追加確認はその問題に必要な範囲に限定する。より深い依存が存在することや履歴の
-  詳細不足だけでは、中心finding、`unchecked`、`cannot-determine`を追加しない。
+  詳細不足だけでは、Major finding、`unchecked`、`cannot-determine`を追加しない。
 
 ## Regression gate
 
