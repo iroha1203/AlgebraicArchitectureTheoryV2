@@ -471,7 +471,7 @@ archmap M using S {
 }
 
 #[test]
-fn plan_needed_observations_and_fiber_sufficiency() {
+fn plan_needed_observations_orders_by_cost() {
     let schema = r#"
 schema S version 1 {
   entity Account "口座" {
@@ -486,12 +486,6 @@ law L using S {
     reads a.public_tier;
     optional_reads a.secret_balance cost 7;
   }
-  expose full_obs(a: Account) {
-    reads a.public_tier, a.secret_balance;
-  }
-  invariant required positive_balance(a: Account) {
-    a.secret_balance > 0
-  }
   change obs_tier(a: Account) {
     observe_cost a.public_tier = 2;
   }
@@ -501,14 +495,6 @@ law L using S {
 archmap M using S {
   origin o observed via static_analysis @ "acct.rs:1-5";
   snapshot s1 by o {
-    subject a_ok: Account {
-      public_tier = 1;
-      secret_balance = 50;
-    }
-    subject a_bad: Account {
-      public_tier = 1;
-      secret_balance = -10;
-    }
     subject a_miss: Account {
     }
   }

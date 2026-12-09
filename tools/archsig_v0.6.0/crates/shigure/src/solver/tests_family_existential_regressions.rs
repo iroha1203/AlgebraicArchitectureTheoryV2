@@ -18,7 +18,8 @@ use crate::ir::robustness::{
     RationalFiberProbe, RobustnessTaskSpec,
 };
 use crate::ir::term::{CoeffDomain, PolyExpr};
-use crate::test_support::{prov_clause as prov, q_expr, q_lit, src};
+use crate::test_support::{clit, lit_for, prov_clause as prov, q_expr, q_lit, src};
+use num_bigint::BigUint;
 use std::collections::BTreeMap;
 
 #[test]
@@ -801,4 +802,242 @@ fn rf7_raw_sequence_rejects_contradicting_observed_start_state() {
         provenance: prov("orig-fam", MathClause::G140P7),
     };
     assert!(CheckedFamilySpec::validate(fam).is_err());
+}
+
+#[test]
+fn z_invertible_fp_restoration_and_editable_before_fails_closed() {
+    let orig = src("orig-ext", OriginKind::HumanAdopted);
+    let mk_pres = |name: &str, dom: &CoeffDomain, obs: PolyExpr| Presentation {
+        name: name.into(),
+        coeff_domain: dom.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: dom.clone(),
+            provenance: Some(orig.clone()),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Idle".into(),
+            coords: vec![CoordDecl::symbolic("x", "D")],
+            state_laws: vec![],
+            provenance: None,
+        }],
+        operations: vec![OperationDecl {
+            name: "step".into(),
+            source_phase: "Idle".into(),
+            target_phase: "Idle".into(),
+            args: vec![],
+            domain_laws: vec![],
+            updates: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Idle".into(),
+            components: vec![obs],
+            provenance: None,
+        }],
+        provenance: prov("orig-pres", MathClause::G140P3P5),
+    };
+    let run_case = |dom: CoeffDomain,
+                    pt_dom: PointDomain,
+                    obs_after: PolyExpr,
+                    invertibles: Vec<NamedPoly>,
+                    editable_pres: &str| {
+        let before = mk_pres("ExtBefore", &dom, PolyExpr::state("x"));
+        let after = mk_pres("ExtAfter", &dom, obs_after);
+        let pair = ComparisonPair {
+            before,
+            after,
+            state_comparisons: vec![StateComparison {
+                after_phase: "Idle".into(),
+                before_phase: "Idle".into(),
+                map: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+                provenance: None,
+            }],
+            word_translation: WordTranslation {
+                entries: vec![TranslatedWord {
+                    after_operation: "step".into(),
+                    steps: vec![TranslatedStep {
+                        before_operation: "step".into(),
+                        arg_exprs: vec![],
+                    }],
+                    provenance: None,
+                }],
+            },
+        };
+        let change_spec = ChangeSpec {
+            name: "ExtChange".into(),
+            coeff_domain: dom.clone(),
+            parameters: vec![ParamDecl {
+                name: "w".into(),
+                coeff_domain: dom.clone(),
+                provenance: None,
+            }],
+            fixed: vec![FixedTarget::StateComparisonExpr {
+                after_phase: "Idle".into(),
+            }],
+            editable: vec![EditableTarget::OperationExpr {
+                presentation: editable_pres.into(),
+                operation: "step".into(),
+            }],
+            provenance: prov("orig-chg", MathClause::G140E1E2),
+        };
+        let fam = FamilySpec {
+            name: "ext_fam".into(),
+            coeff_domain: dom.clone(),
+            realizations: RealizationFamilySpec {
+                name: "u".into(),
+                u_vars: vec!["u".into()],
+                b_vars: vec![],
+                reading_q: vec![],
+                space: RealizationSpace::FiniteMembers(vec![RealizationMember {
+                    id: "u0".into(),
+                    assignments: BTreeMap::from([(
+                        "u".into(),
+                        CoordValue::Observed(lit_for(&dom, 0)),
+                    )]),
+                    is_raw_candidate: false,
+                    presentation: None,
+                    origin: src("orig-u0", OriginKind::StaticAnalysis),
+                }]),
+            },
+            candidates: CandidateFamilySpec {
+                name: "c".into(),
+                c_vars: vec!["c".into()],
+                pi: vec![],
+                space: CandidateSpace::FiniteMembers(vec![CandidateMember {
+                    id: "c0".into(),
+                    assignments: BTreeMap::from([(
+                        "c".into(),
+                        CoordValue::Observed(lit_for(&dom, 0)),
+                    )]),
+                    origin: src("orig-c0", OriginKind::HumanAdopted),
+                }]),
+            },
+            goodness: GoodnessSpec::Existential {
+                witness_vars: vec!["w".into()],
+                equations: vec![],
+                invertibles,
+                preservation: Some(PreservationGoodnessSource {
+                    pair,
+                    change_spec,
+                    param_bindings: BTreeMap::from([("w".into(), PolyExpr::param("w"))]),
+                }),
+            },
+            reading_comparison: None,
+            provenance: prov("orig-fam", MathClause::G141D4),
+        };
+        let task = CheckedRobustnessTask::validate(RobustnessTaskSpec {
+            name: "ext_task".into(),
+            family: fam,
+            point_domain: pt_dom,
+            base_value: vec![],
+            designated_candidate: Some(CandidateSelector::ById("c0".into())),
+            check_universal_ring: false,
+            fine_base_value: None,
+            provenance: prov("orig-task", MathClause::G141D4),
+        })
+        .expect("task validates");
+        solve_robustness_task(&task)
+    };
+
+    // 1. Z_points existential restoration (`restore_and_reeval_z`):
+    //    2*w - 2 = 0 & D(w) => w = 1 in Z^x => Established + reeval.matched;
+    //    2*w - 4 = 0 & D(w) => w = 2 not in Z^x => Refuted.
+    let z = CoeffDomain::Z;
+    let inv_w = vec![NamedPoly::new("inv_w", PolyExpr::param("w"))];
+    let out_z_ok = run_case(
+        z.clone(),
+        PointDomain::IntegerPoints,
+        PolyExpr::state("x")
+            + (clit(&z, 2) * PolyExpr::param("w") - clit(&z, 2)) * PolyExpr::state("x"),
+        inv_w.clone(),
+        "ExtAfter",
+    );
+    assert_eq!(
+        out_z_ok.verdict,
+        Verdict::Established,
+        "out_z_ok={out_z_ok:?}"
+    );
+    let rc_z = out_z_ok
+        .robustness()
+        .unwrap()
+        .valid_designated
+        .as_ref()
+        .unwrap()
+        .supporting_witnesses[0]
+        .restored_completion
+        .as_ref()
+        .unwrap();
+    assert!(rc_z.reeval.matched);
+    assert_eq!(
+        rc_z.restored_artifact
+            .as_ref()
+            .unwrap()
+            .parameter_assignments
+            .get("w")
+            .map(String::as_str),
+        Some("1")
+    );
+
+    let out_z_bad = run_case(
+        z.clone(),
+        PointDomain::IntegerPoints,
+        PolyExpr::state("x")
+            + (clit(&z, 2) * PolyExpr::param("w") - clit(&z, 4)) * PolyExpr::state("x"),
+        inv_w,
+        "ExtAfter",
+    );
+    assert_eq!(
+        out_z_bad.verdict,
+        Verdict::Refuted,
+        "out_z_bad={out_z_bad:?}"
+    );
+
+    // 2. Fp(5) existential restoration (`restore_and_reeval_fp`): k^2 + 1 = 0 => w in {2, 3}.
+    let p5 = BigUint::from(5u32);
+    let fp5 = CoeffDomain::Fp(p5.clone());
+    let out_fp = run_case(
+        fp5.clone(),
+        PointDomain::FiniteFieldPoints(p5),
+        PolyExpr::state("x")
+            + (PolyExpr::pow(PolyExpr::param("w"), 2) + clit(&fp5, 1)) * PolyExpr::state("x"),
+        vec![],
+        "ExtAfter",
+    );
+    assert_eq!(out_fp.verdict, Verdict::Established, "out_fp={out_fp:?}");
+    let rc_fp = out_fp
+        .robustness()
+        .unwrap()
+        .valid_designated
+        .as_ref()
+        .unwrap()
+        .supporting_witnesses[0]
+        .restored_completion
+        .as_ref()
+        .unwrap();
+    assert!(rc_fp.reeval.matched);
+    let w_fp = rc_fp
+        .restored_artifact
+        .as_ref()
+        .unwrap()
+        .parameter_assignments
+        .get("w")
+        .map(String::as_str);
+    assert!(matches!(w_fp, Some("2") | Some("3")), "w_fp={w_fp:?}");
+
+    // 3. EditableTarget referencing `before` presentation fails closed (`editable_target_must_be_after`).
+    let out_ed_before = run_case(
+        CoeffDomain::Q,
+        PointDomain::AlgebraicClosure,
+        PolyExpr::state("x"),
+        vec![],
+        "ExtBefore",
+    );
+    assert!(matches!(
+        &out_ed_before.verdict,
+        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { condition, .. })
+            if condition == "editable_target_must_be_after"
+    ));
 }
