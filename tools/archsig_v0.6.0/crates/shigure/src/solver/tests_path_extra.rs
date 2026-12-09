@@ -1256,6 +1256,7 @@ fn z_points_unit_invertible_universal_ring_open_silence_and_free_params() {
 #[test]
 fn nilpotent_quotient_reeval_and_geometric_cover() {
     let q = CoeffDomain::Q;
+    let k2p1 = PolyExpr::pow(PolyExpr::param("k"), 2) + clit(&q, 1);
     let before = Presentation {
         name: "NilpBefore".into(),
         coeff_domain: q.clone(),
@@ -1301,9 +1302,9 @@ fn nilpotent_quotient_reeval_and_geometric_cover() {
             name: "Active".into(),
             coords: vec![CoordDecl::symbolic("x", "D"), CoordDecl::symbolic("y", "D")],
             state_laws: vec![StateLaw {
-                name: "c_y_zero".into(),
+                name: "k_y_zero".into(),
                 kind: LawKind::Representation,
-                polynomial: PolyExpr::param("c") * PolyExpr::state("y"),
+                polynomial: PolyExpr::param("k") * PolyExpr::state("y"),
                 provenance: None,
             }],
             provenance: Some(orig("p2")),
@@ -1317,9 +1318,7 @@ fn nilpotent_quotient_reeval_and_geometric_cover() {
             updates: BTreeMap::from([
                 (
                     "x".into(),
-                    PolyExpr::state("x")
-                        + PolyExpr::arg("u")
-                        + PolyExpr::pow(PolyExpr::param("a"), 2),
+                    PolyExpr::state("x") + PolyExpr::arg("u") + PolyExpr::pow(k2p1.clone(), 2),
                 ),
                 ("y".into(), PolyExpr::state("y")),
             ]),
@@ -1328,7 +1327,9 @@ fn nilpotent_quotient_reeval_and_geometric_cover() {
         observations: vec![ObservationDecl {
             name: "read".into(),
             phase: "Active".into(),
-            components: vec![PolyExpr::state("x") + PolyExpr::param("a") * PolyExpr::state("y")],
+            components: vec![
+                PolyExpr::state("x") + PolyExpr::state("y") + k2p1 * PolyExpr::state("x"),
+            ],
             provenance: None,
         }],
         provenance: Provenance::new(vec![orig("a")], vec![MathClause::G140F1]),
@@ -1376,30 +1377,19 @@ fn nilpotent_quotient_reeval_and_geometric_cover() {
         change_spec: ChangeSpec {
             name: "H_nilp".into(),
             coeff_domain: q,
-            parameters: vec![
-                ParamDecl {
-                    name: "a".into(),
-                    coeff_domain: CoeffDomain::Q,
-                    provenance: None,
-                },
-                ParamDecl {
-                    name: "c".into(),
-                    coeff_domain: CoeffDomain::Q,
-                    provenance: None,
-                },
-            ],
+            parameters: vec![ParamDecl {
+                name: "k".into(),
+                coeff_domain: CoeffDomain::Q,
+                provenance: None,
+            }],
             fixed: vec![],
             editable: vec![],
             provenance: Provenance::new(vec![orig("h")], vec![MathClause::G140G2]),
         },
         eval_condition: Some(EvalCondition {
-            name: "c_zero".into(),
+            name: "closure".into(),
             evaluations: vec![],
-            equations: vec![NamedPoly {
-                name: "eq_c".into(),
-                expr: PolyExpr::param("c"),
-                provenance: None,
-            }],
+            equations: vec![],
             invertibles: vec![],
             point_domain: PointDomain::AlgebraicClosure,
             provenance: Provenance::new(vec![orig("ev")], vec![MathClause::G140G2]),
@@ -1409,9 +1399,256 @@ fn nilpotent_quotient_reeval_and_geometric_cover() {
     let out = solve_path_task(&CheckedPathTask::validate(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established, "out={out:?}");
     let vp = &out.path().unwrap().valid_paths[0];
+    assert!(vp.parameter_assignments.is_empty());
+    assert!(vp.free_parameters.is_empty());
     assert!(
         vp.reeval.checked && vp.reeval.matched,
         "reeval={:?}",
         vp.reeval
     );
+}
+
+#[test]
+fn quotient_implicit_open_silence_and_rational_multistratum_fallback() {
+    let q = CoeffDomain::Q;
+    let mk_before = || Presentation {
+        name: "QBefore".into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: q.clone(),
+            provenance: Some(orig("d")),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Active".into(),
+            coords: vec![CoordDecl::symbolic("x", "D")],
+            state_laws: vec![],
+            provenance: Some(orig("p")),
+        }],
+        operations: vec![OperationDecl {
+            name: "apply".into(),
+            source_phase: "Active".into(),
+            target_phase: "Active".into(),
+            args: vec![("u".into(), "D".into())],
+            domain_laws: vec![],
+            updates: BTreeMap::from([("x".into(), PolyExpr::state("x") + PolyExpr::arg("u"))]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Active".into(),
+            components: vec![PolyExpr::state("x")],
+            provenance: None,
+        }],
+        provenance: Provenance::new(vec![orig("b")], vec![MathClause::G141D5]),
+    };
+    let mk_path =
+        |after: Presentation, params: Vec<&str>, eval_condition: Option<EvalCondition>| {
+            let before = mk_before();
+            let comparison = StateMorphism {
+                source: after.name.clone(),
+                target: before.name.clone(),
+                state_comparisons: vec![StateComparison {
+                    after_phase: "Active".into(),
+                    before_phase: "Active".into(),
+                    map: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+                    provenance: None,
+                }],
+                word_translation: WordTranslation {
+                    entries: vec![TranslatedWord {
+                        after_operation: "apply".into(),
+                        steps: vec![TranslatedStep {
+                            before_operation: "apply".into(),
+                            arg_exprs: vec![PolyExpr::arg("u")],
+                        }],
+                        provenance: None,
+                    }],
+                },
+                provenance: None,
+            }
+            .to_comparison_pair(&after, &before);
+            let spec = PathSpec {
+                name: "q_path".into(),
+                kind: PathKind::EnlargedProtocolExecutionPath,
+                direction: MorphismDirection::TimeOrder,
+                query_mode: PathQueryMode::Find,
+                length: Some(1),
+                vertices: BTreeMap::new(),
+                rules: vec![],
+                start: None,
+                end: None,
+                protocol: Some(ProtocolExecutionSpec {
+                    comparison,
+                    start_phase: "Active".into(),
+                    start_laws: vec![],
+                    end_phase: "Active".into(),
+                    end_laws: vec![],
+                    allowed_ops: vec!["apply".into()],
+                }),
+                change_spec: ChangeSpec {
+                    name: "H".into(),
+                    coeff_domain: q.clone(),
+                    parameters: params
+                        .into_iter()
+                        .map(|p| ParamDecl {
+                            name: p.into(),
+                            coeff_domain: CoeffDomain::Q,
+                            provenance: None,
+                        })
+                        .collect(),
+                    fixed: vec![],
+                    editable: vec![],
+                    provenance: Provenance::new(vec![orig("h")], vec![MathClause::G141D5]),
+                },
+                eval_condition,
+                provenance: Provenance::new(vec![orig("t")], vec![MathClause::G141D5]),
+            };
+            solve_path_task(&CheckedPathTask::validate(spec).unwrap())
+        };
+
+    // Case A: SingleOpenQuot (`a*y = 0, read = x + y` => implicit open D(a)).
+    let after_open = Presentation {
+        name: "SingleOpenQuot".into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: q.clone(),
+            provenance: Some(orig("d2")),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Active".into(),
+            coords: vec![CoordDecl::symbolic("x", "D"), CoordDecl::symbolic("y", "D")],
+            state_laws: vec![StateLaw {
+                name: "ay_zero".into(),
+                kind: LawKind::Representation,
+                polynomial: PolyExpr::param("a") * PolyExpr::state("y"),
+                provenance: None,
+            }],
+            provenance: Some(orig("p2")),
+        }],
+        operations: vec![OperationDecl {
+            name: "apply".into(),
+            source_phase: "Active".into(),
+            target_phase: "Active".into(),
+            args: vec![("u".into(), "D".into())],
+            domain_laws: vec![],
+            updates: BTreeMap::from([
+                ("x".into(), PolyExpr::state("x") + PolyExpr::arg("u")),
+                ("y".into(), PolyExpr::state("y")),
+            ]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Active".into(),
+            components: vec![PolyExpr::state("x") + PolyExpr::state("y")],
+            provenance: None,
+        }],
+        provenance: Provenance::new(vec![orig("ao")], vec![MathClause::G141D5]),
+    };
+    let out_no_eval = mk_path(after_open.clone(), vec!["a"], None);
+    assert!(matches!(
+        out_no_eval.verdict,
+        Verdict::Undetermined(SilenceReason::QuotientIdealOutOfScope { .. })
+    ));
+    assert!(
+        out_no_eval
+            .applicability
+            .iter()
+            .any(|c| c.condition == "no_unreported_open_condition" && !c.satisfied),
+        "checks={:?}",
+        out_no_eval.applicability
+    );
+
+    let out_with_da = mk_path(
+        after_open,
+        vec!["a"],
+        Some(EvalCondition {
+            name: "d_a".into(),
+            evaluations: vec![],
+            equations: vec![],
+            invertibles: vec![NamedPoly {
+                name: "inv_a".into(),
+                expr: PolyExpr::param("a"),
+                provenance: None,
+            }],
+            point_domain: PointDomain::AlgebraicClosure,
+            provenance: Provenance::new(vec![orig("ev_da")], vec![MathClause::G141D5]),
+        }),
+    );
+    assert_eq!(
+        out_with_da.verdict,
+        Verdict::Established,
+        "out={out_with_da:?}"
+    );
+    assert!(out_with_da.path().unwrap().valid_paths[0].reeval.matched);
+
+    // Case B: MultiStratumQ over `RationalPoints` skips nonlinear head stratum V(k^2+1, a)
+    // and succeeds on second stratum V(a-1) ∩ D(k^2+1).
+    let k2p1 = PolyExpr::pow(PolyExpr::param("k"), 2) + clit(&q, 1);
+    let after_multi = Presentation {
+        name: "MultiStratumQ".into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: q.clone(),
+            provenance: Some(orig("d3")),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Active".into(),
+            coords: vec![CoordDecl::symbolic("x", "D"), CoordDecl::symbolic("y", "D")],
+            state_laws: vec![StateLaw {
+                name: "k2p1_y".into(),
+                kind: LawKind::Representation,
+                polynomial: k2p1.clone() * PolyExpr::state("y"),
+                provenance: None,
+            }],
+            provenance: Some(orig("p3")),
+        }],
+        operations: vec![OperationDecl {
+            name: "apply".into(),
+            source_phase: "Active".into(),
+            target_phase: "Active".into(),
+            args: vec![("u".into(), "D".into())],
+            domain_laws: vec![],
+            updates: BTreeMap::from([
+                ("x".into(), PolyExpr::state("x") + PolyExpr::arg("u")),
+                ("y".into(), PolyExpr::state("y")),
+            ]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Active".into(),
+            components: vec![
+                PolyExpr::state("x")
+                    + PolyExpr::param("a") * PolyExpr::state("y")
+                    + k2p1 * (PolyExpr::param("a") - clit(&q, 1)),
+            ],
+            provenance: None,
+        }],
+        provenance: Provenance::new(vec![orig("am")], vec![MathClause::G141D5]),
+    };
+    let out_multi = mk_path(
+        after_multi,
+        vec!["a", "k"],
+        Some(EvalCondition {
+            name: "q_pts".into(),
+            evaluations: vec![],
+            equations: vec![],
+            invertibles: vec![],
+            point_domain: PointDomain::RationalPoints,
+            provenance: Provenance::new(vec![orig("ev_q")], vec![MathClause::G141D5]),
+        }),
+    );
+    assert_eq!(out_multi.verdict, Verdict::Established, "out={out_multi:?}");
+    let vp_m = &out_multi.path().unwrap().valid_paths[0];
+    assert_eq!(
+        vp_m.parameter_assignments.get("a").map(String::as_str),
+        Some("1")
+    );
+    assert!(vp_m.reeval.matched);
 }

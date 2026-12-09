@@ -8,8 +8,9 @@ use crate::ir::family::{
     RealizationFamilySpec, RealizationMember, RealizationSpace,
 };
 use crate::ir::presentation::{
-    ComparisonPair, CoordDecl, CoordValue, ObservationDecl, OperationDecl, PhaseDecl, Presentation,
-    SortDecl, StateComparison, TranslatedStep, TranslatedWord, WordTranslation,
+    ComparisonPair, CoordDecl, CoordValue, LawKind, ObservationDecl, OperationDecl, PhaseDecl,
+    Presentation, SortDecl, StateComparison, StateLaw, TranslatedStep, TranslatedWord,
+    WordTranslation,
 };
 use crate::ir::provenance::{MathClause, OriginKind};
 use crate::ir::result::{SilenceReason, Verdict};
@@ -1040,4 +1041,203 @@ fn z_invertible_fp_restoration_and_editable_before_fails_closed() {
         Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { condition, .. })
             if condition == "editable_target_must_be_after"
     ));
+}
+
+#[test]
+fn nonlinear_quotient_reeval_restored_pair_q_and_geometric_cover() {
+    let orig = src("orig-nqr", OriginKind::HumanAdopted);
+    let q = CoeffDomain::Q;
+    let w2p1 = PolyExpr::pow(PolyExpr::param("w"), 2) + q_expr(1);
+    let before = Presentation {
+        name: "NqrBefore".into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: q.clone(),
+            provenance: Some(orig.clone()),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Idle".into(),
+            coords: vec![CoordDecl::symbolic("x", "D")],
+            state_laws: vec![],
+            provenance: None,
+        }],
+        operations: vec![OperationDecl {
+            name: "step".into(),
+            source_phase: "Idle".into(),
+            target_phase: "Idle".into(),
+            args: vec![("u".into(), "D".into())],
+            domain_laws: vec![],
+            updates: BTreeMap::from([("x".into(), PolyExpr::state("x") + PolyExpr::arg("u"))]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Idle".into(),
+            components: vec![PolyExpr::state("x")],
+            provenance: None,
+        }],
+        provenance: prov("orig-b", MathClause::G140G2),
+    };
+    let after = Presentation {
+        name: "NqrAfter".into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 1,
+            coeff_domain: q.clone(),
+            provenance: Some(orig),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Idle".into(),
+            coords: vec![CoordDecl::symbolic("x", "D"), CoordDecl::symbolic("y", "D")],
+            state_laws: vec![StateLaw {
+                name: "w_y_zero".into(),
+                kind: LawKind::Representation,
+                polynomial: PolyExpr::param("w") * PolyExpr::state("y"),
+                provenance: None,
+            }],
+            provenance: None,
+        }],
+        operations: vec![OperationDecl {
+            name: "step".into(),
+            source_phase: "Idle".into(),
+            target_phase: "Idle".into(),
+            args: vec![("u".into(), "D".into())],
+            domain_laws: vec![],
+            updates: BTreeMap::from([
+                (
+                    "x".into(),
+                    PolyExpr::state("x") + PolyExpr::arg("u") + PolyExpr::pow(w2p1.clone(), 2),
+                ),
+                ("y".into(), PolyExpr::state("y")),
+            ]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "read".into(),
+            phase: "Idle".into(),
+            components: vec![
+                PolyExpr::state("x") + PolyExpr::state("y") + w2p1 * PolyExpr::state("x"),
+            ],
+            provenance: None,
+        }],
+        provenance: prov("orig-a", MathClause::G140G2),
+    };
+    let pair = ComparisonPair {
+        before,
+        after,
+        state_comparisons: vec![StateComparison {
+            after_phase: "Idle".into(),
+            before_phase: "Idle".into(),
+            map: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+            provenance: None,
+        }],
+        word_translation: WordTranslation {
+            entries: vec![TranslatedWord {
+                after_operation: "step".into(),
+                steps: vec![TranslatedStep {
+                    before_operation: "step".into(),
+                    arg_exprs: vec![PolyExpr::arg("u")],
+                }],
+                provenance: None,
+            }],
+        },
+    };
+    let change_spec = ChangeSpec {
+        name: "NqrChange".into(),
+        coeff_domain: q.clone(),
+        parameters: vec![ParamDecl {
+            name: "w".into(),
+            coeff_domain: CoeffDomain::Q,
+            provenance: None,
+        }],
+        fixed: vec![FixedTarget::StateComparisonExpr {
+            after_phase: "Idle".into(),
+        }],
+        editable: vec![EditableTarget::OperationExpr {
+            presentation: "NqrAfter".into(),
+            operation: "step".into(),
+        }],
+        provenance: prov("orig-chg", MathClause::G140G2),
+    };
+    let fam = FamilySpec {
+        name: "nqr_fam".into(),
+        coeff_domain: q,
+        realizations: RealizationFamilySpec {
+            name: "u".into(),
+            u_vars: vec!["u".into()],
+            b_vars: vec![],
+            reading_q: vec![],
+            space: RealizationSpace::FiniteMembers(vec![RealizationMember {
+                id: "u0".into(),
+                assignments: BTreeMap::from([("u".into(), CoordValue::Observed(q_lit(0)))]),
+                is_raw_candidate: false,
+                presentation: None,
+                origin: src("orig-u0", OriginKind::StaticAnalysis),
+            }]),
+        },
+        candidates: CandidateFamilySpec {
+            name: "c".into(),
+            c_vars: vec!["c".into()],
+            pi: vec![],
+            space: CandidateSpace::FiniteMembers(vec![CandidateMember {
+                id: "c0".into(),
+                assignments: BTreeMap::from([("c".into(), CoordValue::Observed(q_lit(0)))]),
+                origin: src("orig-c0", OriginKind::HumanAdopted),
+            }]),
+        },
+        goodness: GoodnessSpec::Existential {
+            witness_vars: vec!["w".into()],
+            equations: vec![],
+            invertibles: vec![],
+            preservation: Some(PreservationGoodnessSource {
+                pair,
+                change_spec,
+                param_bindings: BTreeMap::from([("w".into(), PolyExpr::param("w"))]),
+            }),
+        },
+        reading_comparison: None,
+        provenance: prov("orig-fam", MathClause::G140G2),
+    };
+    let task = CheckedRobustnessTask::validate(RobustnessTaskSpec {
+        name: "nqr_task".into(),
+        family: fam,
+        point_domain: PointDomain::AlgebraicClosure,
+        base_value: vec![],
+        designated_candidate: Some(CandidateSelector::ById("c0".into())),
+        check_universal_ring: false,
+        fine_base_value: None,
+        provenance: prov("orig-task", MathClause::G140G2),
+    })
+    .expect("task validates");
+    let out = solve_robustness_task(&task);
+    assert_eq!(out.verdict, Verdict::Established, "out={out:?}");
+    let rc = out
+        .robustness()
+        .unwrap()
+        .valid_designated
+        .as_ref()
+        .unwrap()
+        .supporting_witnesses[0]
+        .restored_completion
+        .as_ref()
+        .unwrap();
+    assert!(
+        rc.reeval.checked && rc.reeval.matched,
+        "reeval={:?}",
+        rc.reeval
+    );
+    let art = rc.restored_artifact.as_ref().unwrap();
+    assert!(
+        art.parameter_assignments.is_empty(),
+        "assignments={:?}",
+        art.parameter_assignments
+    );
+    assert!(
+        art.free_parameters.is_empty(),
+        "free_parameters={:?}",
+        art.free_parameters
+    );
 }
