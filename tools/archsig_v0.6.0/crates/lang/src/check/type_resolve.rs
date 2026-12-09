@@ -83,6 +83,7 @@ pub(crate) enum OwnerContext<'a> {
     SchemaData,
     ValueScope {
         bound_owners: &'a HashMap<String, String>,
+        self_owner: Option<(&'a str, &'a str)>,
     },
 }
 
@@ -286,7 +287,24 @@ fn resolve_type_expr_depth_inner(
                     }
                     id.clone()
                 }
-                (OwnerVar::Ident(id), OwnerContext::ValueScope { bound_owners }) => {
+                (
+                    OwnerVar::SelfOwner,
+                    OwnerContext::ValueScope {
+                        self_owner: Some((subj_id, root_entity)),
+                        ..
+                    },
+                ) => {
+                    if root_q != root_entity {
+                        return Err(span_err(
+                            files,
+                            te.span,
+                            "invalid_owner_binding",
+                            format!("`{q}` is owned by `{root_q}`, not `{root_entity}`"),
+                        ));
+                    }
+                    format!("#subj_self_{subj_id}")
+                }
+                (OwnerVar::Ident(id), OwnerContext::ValueScope { bound_owners, .. }) => {
                     let Some(bound_ty) = bound_owners.get(id) else {
                         return Err(span_err(
                             files,
@@ -670,6 +688,27 @@ pub fn resolve_type_in_schemas(
     allow_bare_entity: bool,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
+    resolve_type_in_value_scope(
+        te,
+        using_schemas,
+        catalog,
+        bound_owners,
+        None,
+        allow_bare_entity,
+        files,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_type_in_value_scope(
+    te: &TypeExpr,
+    using_schemas: &[String],
+    catalog: &CheckedSchemaCatalog,
+    bound_owners: &HashMap<String, String>,
+    self_owner: Option<(&str, &str)>,
+    allow_bare_entity: bool,
+    files: &[SourceFile],
+) -> LangResult<ResolvedType> {
     let mut visible = HashSet::new();
     for s in using_schemas {
         if !catalog.schemas.contains_key(s) {
@@ -694,7 +733,10 @@ pub fn resolve_type_in_schemas(
         decl_kinds: &catalog.decl_kinds,
         entity_owners: &catalog.entity_owners,
         arrow_owners: &catalog.arrow_owners,
-        owner_ctx: OwnerContext::ValueScope { bound_owners },
+        owner_ctx: OwnerContext::ValueScope {
+            bound_owners,
+            self_owner,
+        },
         allow_bare_entity,
         finite_data_set: Some(&finite_map),
     };

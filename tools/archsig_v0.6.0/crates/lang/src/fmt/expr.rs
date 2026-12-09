@@ -189,7 +189,7 @@ fn fmt_expr_prec_inner(expr: &Expr, min_prec: u8, out: &mut String, indent: usiz
             out.push(']');
         }
         ExprKind::Pow { base, exp } => {
-            fmt_expr_prec(base, 8, out, indent);
+            fmt_expr_prec(base, 9, out, indent);
             let _ = write!(out, "^{exp}");
         }
         ExprKind::Unary { op, expr: inner } => match op {

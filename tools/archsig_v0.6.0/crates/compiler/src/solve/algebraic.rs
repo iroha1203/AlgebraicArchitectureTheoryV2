@@ -97,7 +97,7 @@ pub fn run_solve_algebraic(
     let var_order = VarOrder::new(prob.search_vars.clone())
         .map_err(|e| IrError::invalid("var_order", e.to_string()))?;
     let bindings = ExprBindings::params_only(&var_order);
-    let max_cands = req.max_candidates.unwrap_or(8).max(1);
+    let max_cands = req.max_candidates.unwrap_or(8);
     let dctx = DomainDispatchCtx {
         ctx,
         prob: &prob,

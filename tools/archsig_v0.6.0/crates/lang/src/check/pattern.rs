@@ -2,13 +2,23 @@
 
 use crate::ast::expr::{MatchArm, Pattern, PatternKind};
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
+use crate::check::value_type::normalize_rat;
 use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedPattern, TypedPatternKind};
 use archsig_common::prime::is_prime;
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
 use std::collections::HashMap;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ConstLitKey {
+    String(String),
+    Int(BigInt),
+    Rat(BigInt, BigInt),
+    Fp(BigInt, BigUint),
+}
 
 #[derive(Clone, Debug)]
 enum Space {
@@ -20,7 +30,7 @@ enum Space {
     Ctor { name: String, args: Vec<Space> },
     Tuple(Vec<Space>),
     Union(Vec<Space>),
-    ConstLit,
+    ConstLit(ConstLitKey),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -419,10 +429,22 @@ fn pattern_to_space(pat: &Pattern, ty: &ResolvedType, catalog: &CheckedSchemaCat
             }
             Space::Empty
         }
-        PatternKind::String(_)
-        | PatternKind::Int(_)
-        | PatternKind::Rat { .. }
-        | PatternKind::Fp(_) => Space::ConstLit,
+        PatternKind::String(s) => Space::ConstLit(ConstLitKey::String(s.clone())),
+        PatternKind::Int(n) => {
+            if matches!(ty, ResolvedType::Q) {
+                Space::ConstLit(ConstLitKey::Rat(n.clone(), BigInt::from(1)))
+            } else {
+                Space::ConstLit(ConstLitKey::Int(n.clone()))
+            }
+        }
+        PatternKind::Rat { num, den } => {
+            let (n, d) = normalize_rat(num, den);
+            Space::ConstLit(ConstLitKey::Rat(n, d))
+        }
+        PatternKind::Fp(fp) => {
+            let m = BigInt::from(fp.modulus.clone());
+            Space::ConstLit(ConstLitKey::Fp(fp.value.mod_floor(&m), fp.modulus.clone()))
+        }
     }
 }
 
@@ -451,7 +473,13 @@ fn subtract_space(
 ) -> Space {
     match (a, b) {
         (Space::Empty, _) | (_, Space::Any) => Space::Empty,
-        (s, Space::Empty) | (s, Space::ConstLit) => s.clone(),
+        (s, Space::Empty) => s.clone(),
+        (Space::Union(parts), rhs) => Space::Union(
+            parts
+                .iter()
+                .map(|p| subtract_space(p, rhs, ty, catalog))
+                .collect(),
+        ),
         (s, Space::Union(parts)) => {
             let mut cur = s.clone();
             for p in parts {
@@ -462,12 +490,6 @@ fn subtract_space(
             }
             cur
         }
-        (Space::Union(parts), rhs) => Space::Union(
-            parts
-                .iter()
-                .map(|p| subtract_space(p, rhs, ty, catalog))
-                .collect(),
-        ),
         (Space::Any, rhs) => {
             let expanded = expand_any(ty, catalog);
             if expanded.len() == 1 && matches!(expanded[0], Space::Any) {
@@ -480,6 +502,14 @@ fn subtract_space(
                     .collect(),
             )
         }
+        (Space::ConstLit(x), Space::ConstLit(y)) => {
+            if x == y {
+                Space::Empty
+            } else {
+                Space::ConstLit(x.clone())
+            }
+        }
+        (s, Space::ConstLit(_)) => s.clone(),
         (Space::Bool(x), Space::Bool(y)) => {
             if x == y {
                 Space::Empty

@@ -130,9 +130,15 @@ impl<'a> Parser<'a> {
         Span::new(self.file.id, start, end)
     }
 
-    /// 現在のトークン直前に現れた未回収の `///` ドキュメントコメントを取得する。
+    /// 現在のトークン直前の空白隙間に現れた未回収の `///` ドキュメントコメントを取得する。
     pub fn take_doc_comments(&mut self) -> Vec<String> {
+        let prev_end = self.prev_end();
         let cur_start = self.peek().span.start;
+        while self.next_doc_idx < self.doc_comments.len()
+            && self.doc_comments[self.next_doc_idx].span.start < prev_end
+        {
+            self.next_doc_idx += 1;
+        }
         let mut docs = Vec::new();
         while self.next_doc_idx < self.doc_comments.len()
             && self.doc_comments[self.next_doc_idx].span.end <= cur_start

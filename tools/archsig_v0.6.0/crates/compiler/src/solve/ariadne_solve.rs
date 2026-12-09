@@ -138,7 +138,7 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
     let var_order = VarOrder::new(prob.search_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
     let bindings = archsig_shigure::algebra::ExprBindings::params_only(&var_order);
-    let max_cands = req.max_candidates.unwrap_or(8).max(1);
+    let max_cands = req.max_candidates.unwrap_or(8);
     let dctx = DomainDispatchCtx {
         ctx,
         prob,

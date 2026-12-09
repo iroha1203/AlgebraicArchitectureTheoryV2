@@ -17,7 +17,7 @@ pub(crate) fn split_flag_token(tok: &str) -> (&str, Option<&str>) {
     (tok, None)
 }
 
-fn reject_inline_val(flag: &str, inline: Option<&str>) -> IrResult<()> {
+pub(crate) fn reject_inline_val(flag: &str, inline: Option<&str>) -> IrResult<()> {
     if let Some(v) = inline {
         return Err(IrError::usage(
             "unexpected_flag_value",
@@ -142,17 +142,15 @@ pub(crate) fn parse_init_args(args: &[String]) -> IrResult<InitOpts> {
 
 pub(crate) fn parse_fmt_args(args: &[String]) -> IrResult<FmtOpts> {
     let mut out = FmtOpts::default();
-    let mut i = 0;
-    while i < args.len() {
-        let tok = &args[i];
-        if tok == "--check" {
+    for tok in args {
+        let (k, iv) = split_flag_token(tok);
+        if k == "--check" {
+            reject_inline_val(k, iv)?;
             out.check = true;
-            i += 1;
-        } else if tok.starts_with('-') {
-            return Err(unknown_flag_or_pos(tok, "fmt"));
+        } else if k.starts_with('-') {
+            return Err(unknown_flag_or_pos(k, "fmt"));
         } else {
             out.paths.push(PathBuf::from(tok));
-            i += 1;
         }
     }
     Ok(out)
@@ -204,14 +202,22 @@ pub(crate) fn parse_lock_args(args: &[String]) -> IrResult<LockOpts> {
     Ok(out)
 }
 
-pub(crate) fn parse_status_args(args: &[String]) -> IrResult<StatusOpts> {
+pub(crate) fn parse_status_args(args: &[String], global: &GlobalOpts) -> IrResult<StatusOpts> {
     let mut out = StatusOpts::default();
     for a in args {
-        if a == "--freshness" {
+        let (k, iv) = split_flag_token(a);
+        if k == "--freshness" {
+            reject_inline_val(k, iv)?;
             out.freshness = true;
         } else {
-            return Err(unknown_flag_or_pos(a, "status"));
+            return Err(unknown_flag_or_pos(k, "status"));
         }
+    }
+    if out.freshness && global.no_root {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig status --freshness` cannot be combined with `--no-root`",
+        ));
     }
     Ok(out)
 }
@@ -234,6 +240,8 @@ fn parse_handle_inspect_args(
     allow_evidence: bool,
 ) -> IrResult<ShowOpts> {
     let mut out = ShowOpts::default();
+    let mut hash_candidate: Option<usize> = None;
+    let mut flag_candidate: Option<usize> = None;
     let mut i = 0;
     while i < args.len() {
         let (k, iv) = split_flag_token(&args[i]);
@@ -244,21 +252,35 @@ fn parse_handle_inspect_args(
                 i += 1;
             }
             "--candidate" => {
+                if flag_candidate.is_some() || hash_candidate.is_some() {
+                    return Err(IrError::usage(
+                        "conflicting_flags",
+                        "`--candidate` cannot be repeated or combined with `<handle>#<idx>`",
+                    ));
+                }
                 let v = next_val(args, &mut i, iv, k)?;
+                if (v.len() > 1 && v.starts_with('0')) || v.starts_with('+') {
+                    return Err(IrError::usage(
+                        "invalid_candidate",
+                        format!("non-canonical candidate index `{v}`"),
+                    ));
+                }
                 let idx = v.parse::<usize>().map_err(|_| {
                     IrError::usage("invalid_candidate", format!("invalid index `{v}`"))
                 })?;
-                out.candidate = Some(idx);
+                flag_candidate = Some(idx);
             }
             tok if !tok.starts_with('-') && out.handle.is_empty() => {
-                if let Some((h, idx_s)) = tok.split_once('#') {
-                    out.handle = h.to_owned();
-                    let idx = idx_s.parse::<usize>().map_err(|_| {
-                        IrError::usage("invalid_candidate", format!("invalid index `{idx_s}`"))
-                    })?;
-                    out.candidate = Some(idx);
-                } else {
-                    out.handle = tok.to_owned();
+                let href = archsig_ir::store::HandleRef::parse(tok)?;
+                out.handle = href.handle;
+                if let Some(idx) = href.candidate_index {
+                    if flag_candidate.is_some() {
+                        return Err(IrError::usage(
+                            "conflicting_flags",
+                            "`<handle>#<idx>` cannot be combined with `--candidate`",
+                        ));
+                    }
+                    hash_candidate = Some(idx);
                 }
                 i += 1;
             }
@@ -271,6 +293,7 @@ fn parse_handle_inspect_args(
             format!("`archsig {cmd_name} <handle>` requires a handle id"),
         ));
     }
+    out.candidate = hash_candidate.or(flag_candidate);
     Ok(out)
 }
 
@@ -455,7 +478,16 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
                 out.diagnose = true;
                 i += 1;
             }
-            "--optimize" => push_csv(&mut out.optimize, &next_val(args, &mut i, iv, k)?),
+            "--optimize" => {
+                let raw = next_val(args, &mut i, iv, k)?;
+                if raw.trim().is_empty() || raw.split(',').any(|p| p.trim().is_empty()) {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--optimize` requires comma-separated axes (`scope`, `cost`)",
+                    ));
+                }
+                push_csv(&mut out.optimize, &raw);
+            }
             "--future-req" => out.future_req = Some(next_val(args, &mut i, iv, k)?),
             "--req-dir" => push_csv(&mut out.req_dirs, &next_val(args, &mut i, iv, k)?),
             "--compare-law" => push_csv(&mut out.compare_laws, &next_val(args, &mut i, iv, k)?),
@@ -469,6 +501,12 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
                 let n = v.parse::<usize>().map_err(|_| {
                     IrError::usage("invalid_flag_value", format!("invalid count `{v}`"))
                 })?;
+                if n == 0 {
+                    return Err(IrError::usage(
+                        "invalid_flag_value",
+                        "`--max-candidates` must be >= 1",
+                    ));
+                }
                 out.max_candidates = Some(n);
             }
             "--why-not" => push_csv_balanced(&mut out.why_not, &next_val(args, &mut i, iv, k)?),
@@ -493,10 +531,36 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
             "`archsig solve --why-not` cannot combine with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
         ));
     }
-    if out.future_req.is_some() && !out.optimize.is_empty() {
+    let mut seen_axes = std::collections::BTreeSet::new();
+    for axis in &out.optimize {
+        if axis != "scope" && axis != "cost" {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                format!("unsupported `--optimize` axis `{axis}`; expected `scope` or `cost`"),
+            ));
+        }
+        if !seen_axes.insert(axis.as_str()) {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                format!("duplicate `--optimize` axis `{axis}`"),
+            ));
+        }
+    }
+    if out.future_req.is_some()
+        && (out.diagnose
+            || !out.optimize.is_empty()
+            || out.rational_relax
+            || out.max_candidates.is_some())
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig solve` cannot combine `--future-req` with `--optimize`",
+            "`archsig solve --future-req` cannot combine with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+        ));
+    }
+    if !out.optimize.is_empty() && out.rational_relax {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig solve` cannot combine `--optimize` with `--rational-relax`",
         ));
     }
     if out.future_req.is_none() && (!out.req_dirs.is_empty() || !out.compare_laws.is_empty()) {
@@ -632,6 +696,20 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
             "`--correspondence` cannot be used with `--visibility`",
         ));
     }
+    if out.snapshots.len() > 1
+        && (out.merge || out.visibility || out.internal_replace || out.compare_reading)
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "single-snapshot `compose` mode accepts at most one `--snapshot`",
+        ));
+    }
+    if out.internal_replace && out.correspondences.len() > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig compose --internal-replace` accepts at most one `--correspondence`",
+        ));
+    }
     Ok(out)
 }
 
@@ -732,10 +810,11 @@ pub(crate) fn parse_plan_obs_args(args: &[String]) -> IrResult<PlanObsOpts> {
             "`--max-state-dim`, `--compare`, and `--check-minimality` require `--from-trace`",
         ));
     }
-    if !out.exposes.is_empty() && !out.check_fibers {
+    let allow_expose = out.check_fibers || (out.from_trace.is_some() && out.compare.is_some());
+    if !out.exposes.is_empty() && !allow_expose {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--expose` on `archsig plan-obs` requires `--check-fibers`",
+            "`--expose` on `archsig plan-obs` requires `--check-fibers` or `--from-trace ... --compare ...`",
         ));
     }
     Ok(out)

@@ -647,7 +647,12 @@ pub(crate) fn check_correspondence_decl(
                 });
             }
             CorrClause::Transition { name, span } => {
-                if !symmetries.contains(name) && !scope.op_params.contains_key(name) {
+                if !symmetries.contains(name)
+                    && let Err(e) = check_op_ref(name, scope, *span, files)
+                {
+                    if e.code == "ambiguous_operation" {
+                        return Err(e);
+                    }
                     return Err(span_err(
                         files,
                         *span,

@@ -71,7 +71,10 @@ impl SourceFile {
 
     /// バイトオフセットから 1-based 行・列を返す。
     pub fn line_col(&self, offset: usize) -> LineCol {
-        let clamped = offset.min(self.text.len());
+        let mut clamped = offset.min(self.text.len());
+        while clamped > 0 && !self.text.is_char_boundary(clamped) {
+            clamped -= 1;
+        }
         let line_idx = match self.line_starts.binary_search(&clamped) {
             Ok(i) => i,
             Err(i) => i.saturating_sub(1),

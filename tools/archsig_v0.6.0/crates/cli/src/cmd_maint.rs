@@ -594,6 +594,17 @@ pub(crate) fn run_status(
     let mut findings = Vec::new();
     let has_drift = if let Some(rep) = &ctx.lock_report {
         findings.extend(lock_report_findings(rep));
+        if opts.freshness && !rep.lock_present {
+            findings.push(Finding {
+                id: "lock.missing".to_owned(),
+                kind: FindingKind::Violation,
+                severity: Severity::Blocking,
+                code: "lock_missing".to_owned(),
+                title: "`archsig.lock` does not exist".to_owned(),
+                detail: WireJson::obj([("lock_present", WireJson::Bool(false))]),
+                locations: Vec::new(),
+            });
+        }
         rep.has_drift_on_locked() || (opts.freshness && !rep.is_all_fresh())
     } else {
         false
@@ -672,20 +683,59 @@ pub(crate) fn run_status(
     } else {
         Verdict::Established
     };
-    let next_actions = if has_drift {
-        vec![
-            NextAction::RunCommand {
+    let mut next_actions = Vec::new();
+    if has_drift && let Some(rep) = &ctx.lock_report {
+        let has_unlocked = rep
+            .anchors
+            .iter()
+            .any(|a| matches!(a.status, AnchorStatus::Unlocked));
+        let has_shifted = rep
+            .anchors
+            .iter()
+            .any(|a| matches!(a.status, AnchorStatus::LineShifted { .. }));
+        let has_stale = rep
+            .anchors
+            .iter()
+            .any(|a| matches!(a.status, AnchorStatus::StaleContent { .. }));
+        let has_missing_file = rep
+            .anchors
+            .iter()
+            .any(|a| matches!(a.status, AnchorStatus::MissingFile));
+
+        if !rep.lock_present || has_unlocked {
+            next_actions.push(NextAction::RunCommand {
+                command: "archsig lock".to_owned(),
+                reason: "create or update `archsig.lock`".to_owned(),
+            });
+        }
+        if has_shifted {
+            next_actions.push(NextAction::RunCommand {
                 command: "archsig lock --relocate".to_owned(),
-                reason: "relocate shifted anchors or run `archsig diff --impact`".to_owned(),
-            },
-            NextAction::RunCommand {
+                reason: "relocate line-shifted source anchors".to_owned(),
+            });
+        }
+        if has_stale || !rep.schema_mismatches.is_empty() || !rep.stale_lock_only_anchors.is_empty()
+        {
+            next_actions.push(NextAction::RunCommand {
+                command: "archsig lock --rehash".to_owned(),
+                reason: "rehash modified anchored slices or stale lock entries".to_owned(),
+            });
+        }
+        if has_missing_file {
+            next_actions.push(NextAction::RunCommand {
+                command: "archsig lock --check".to_owned(),
+                reason:
+                    "anchored source file is missing; restore the file or update archmap origins"
+                        .to_owned(),
+            });
+        }
+        if rep.has_drift_on_locked() {
+            next_actions.push(NextAction::RunCommand {
                 command: "archsig diff --impact".to_owned(),
                 reason: "compute exact affected law declarations".to_owned(),
-            },
-        ]
-    } else {
-        Vec::new()
-    };
+            });
+        }
+    }
 
     noncompute_envelope(
         "status",
