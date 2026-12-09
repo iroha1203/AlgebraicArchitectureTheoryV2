@@ -4,9 +4,9 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
+    SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
-use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use archsig_ir::{UndeterminedCode, UnifiedIr, Verdict};
 use common::{TempDir, compile_inline};
 use std::path::Path;
 
@@ -16,14 +16,8 @@ fn run_solve(
     change: &str,
     snap: &str,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: Some(dir),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, Some(dir), &_ctx_ctl);
     compile_and_run_solve(
         &ctx,
         &SolveRequest {
@@ -37,14 +31,8 @@ fn run_solve(
 }
 
 fn verify_cand(ir: &UnifiedIr, dir: &Path, snap: &str, handle: &str, idx: usize) -> Verdict {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: Some(dir),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, Some(dir), &_ctx_ctl);
     let (env, _) = compile_and_run_verify(
         &ctx,
         &VerifyRequest {

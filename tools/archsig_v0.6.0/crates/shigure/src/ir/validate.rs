@@ -12,7 +12,6 @@ use crate::ir::presentation::{
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_common::control::Signal;
-#[cfg(debug_assertions)]
 use archsig_common::prime::is_prime;
 use num_bigint::BigUint;
 use num_integer::Integer;

@@ -1,12 +1,36 @@
+use archsig_common::control::Control;
 #[allow(unused_imports)]
 pub use archsig_common::test_support::TempDir;
-use archsig_ir::{EvidenceDoc, UnifiedIr, WireJsonExt};
+use archsig_compiler::CompileCtx;
+use archsig_ir::{EvidenceDoc, SourceFreshness, UnifiedIr, WireJsonExt};
 use archsig_lang::check::check_bundle;
 use archsig_lang::parser::{
     archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
     workspace::parse_workspace_file,
 };
 use archsig_lang::span::SourceFile;
+use std::path::Path;
+
+#[allow(dead_code)]
+pub fn test_ctx<'a>(ir: &'a UnifiedIr, control: &'a Control) -> CompileCtx<'a> {
+    test_ctx_with_state(ir, None, control)
+}
+
+#[allow(dead_code)]
+pub fn test_ctx_with_state<'a>(
+    ir: &'a UnifiedIr,
+    state_dir: Option<&'a Path>,
+    control: &'a Control,
+) -> CompileCtx<'a> {
+    CompileCtx {
+        ir,
+        state_dir,
+        control,
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    }
+}
 
 #[allow(dead_code)]
 pub fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {

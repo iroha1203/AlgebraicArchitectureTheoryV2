@@ -68,14 +68,7 @@ archmap GMap using GSch {
 "#;
     let ir = compile_inline(schema, law, map);
     let ctrl = Control::unlimited();
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &ctrl,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx = common::test_ctx(&ir, &ctrl);
     let req = PlanObsRequest {
         mode: PlanObsMode::FromTrace,
         trace: Some("tr1".to_owned()),

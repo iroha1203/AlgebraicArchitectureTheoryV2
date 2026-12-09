@@ -5,25 +5,18 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_common::test_support::TempDir;
 use archsig_compiler::{
-    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
+    PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
     compile_and_run_solve, compile_and_run_verify,
 };
-use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
+use archsig_ir::{NextAction, UndeterminedCode, Verdict, WireJsonExt};
 use common::compile_inline;
-use std::path::Path;
 
 fn run_ver(
     ir: &archsig_ir::UnifiedIr,
     req: &VerifyRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(ir, &_ctx_ctl);
     compile_and_run_verify(&ctx, req).expect("verify")
 }
 
@@ -470,14 +463,8 @@ archmap M using S {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&dir.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(&ir, Some(&dir.path), &_ctx_ctl);
 
     // 1. 分岐するケース (`ok_rule` + 未観測 `flag, aux`): E=true, U=true, G=false, Q=false, required_slot_sets 抽出
     let (env_cont, ev_cont) = compile_and_run_solve(

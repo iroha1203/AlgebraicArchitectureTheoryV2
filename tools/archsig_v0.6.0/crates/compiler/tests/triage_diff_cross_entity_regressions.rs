@@ -8,18 +8,11 @@ use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{Severity, SourceFreshness, UnifiedIr, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{Severity, UnifiedIr, Verdict, WireJson, WireJsonExt};
 use common::compile_inline;
 
 fn mk_ctx<'a>(ir: &'a UnifiedIr, control: &'a Control) -> CompileCtx<'a> {
-    CompileCtx {
-        ir,
-        state_dir: None,
-        control,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    }
+    common::test_ctx(ir, control)
 }
 
 #[test]

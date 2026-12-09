@@ -43,7 +43,7 @@ pub(crate) fn parse_bind_pairs(raws: &[String]) -> IrResult<BTreeMap<String, (St
     Ok(map)
 }
 
-fn run_ir_compute<F>(
+pub(crate) fn run_ir_compute<F>(
     cmd_name: &str,
     global: &GlobalOpts,
     cwd: &Path,

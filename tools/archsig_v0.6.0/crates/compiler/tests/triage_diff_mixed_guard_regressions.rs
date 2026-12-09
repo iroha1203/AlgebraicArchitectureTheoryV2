@@ -7,7 +7,7 @@ use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, TriageRequest, compile_and_run_diff, compile_and_run_triage,
 };
-use archsig_ir::{SourceFreshness, Verdict};
+use archsig_ir::Verdict;
 use common::{compile_inline, cone_strs, mus_sets};
 
 fn assert_triage_joint_mus_excluding(
@@ -133,14 +133,8 @@ archmap R6TriMap using R6TriSch {
 }
 "#;
     let ir_t = compile_inline(schema, law, map_tri);
-    let ctx_t = CompileCtx {
-        ir: &ir_t,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_t_ctl = Control::unlimited();
+    let ctx_t = common::test_ctx(&ir_t, &_ctx_t_ctl);
     for target in [
         "R6TriLaw.let_mixed_match",
         "R6TriLaw.view_arg_mixed_match",
@@ -175,14 +169,8 @@ archmap R6TriMap using R6TriSch {
     );
     let mut ir_d = compile_inline(schema, law, &map_diff);
     ir_d.limits.max_enum_points = 64;
-    let ctx_d = CompileCtx {
-        ir: &ir_d,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_d, &_ctx_d_ctl);
     let (e_u, ev_u) = compile_and_run_diff(
         &ctx_d,
         &DiffRequest {
@@ -291,14 +279,8 @@ archmap R7TriMap using R7MixedSch {
 }
 "#;
     let ir_t = compile_inline(schema, law, map_tri);
-    let ctx_t = CompileCtx {
-        ir: &ir_t,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_t_ctl = Control::unlimited();
+    let ctx_t = common::test_ctx(&ir_t, &_ctx_t_ctl);
     assert_triage_joint_mus_excluding(
         &ctx_t,
         "s_eq",
@@ -363,14 +345,8 @@ archmap R7TriMap using R7MixedSch {
     );
     let mut ir_d = compile_inline(schema, law, &map_diff);
     ir_d.limits.max_enum_points = 64;
-    let ctx_d = CompileCtx {
-        ir: &ir_d,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_d, &_ctx_d_ctl);
     for target in [
         "R7MixedLaw.list_lit_leading_none",
         "R7MixedLaw.int_eq_isolation",
@@ -519,14 +495,8 @@ archmap R8Map using R8Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     for (snap, target) in [
         ("s_view", "R8Law.top_view_imp"),
@@ -617,14 +587,8 @@ archmap R9Map using R9Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     assert_triage_joint_mus_excluding(
         &ctx,
         "s_reuse",

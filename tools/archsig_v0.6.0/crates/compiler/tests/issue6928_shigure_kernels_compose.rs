@@ -4,25 +4,17 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, VerifyRequest, compile_and_run_compose,
-    compile_and_run_verify,
+    ComposeMode, ComposeRequest, VerifyRequest, compile_and_run_compose, compile_and_run_verify,
 };
-use archsig_ir::{SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
+use archsig_ir::{UndeterminedCode, Verdict, WireJsonExt};
 use common::compile_inline;
-use std::path::Path;
 
 fn run_ver(
     ir: &archsig_ir::UnifiedIr,
     req: &VerifyRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(ir, &_ctx_ctl);
     compile_and_run_verify(&ctx, req).expect("verify")
 }
 
@@ -86,14 +78,8 @@ archmap M using Svc {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 等費用代替最適経路 (`multi_opt`: path_a1->path_end と path_a2->path_end) + groupoid_verified
     let (env_opt, ev_opt) = compile_and_run_compose(
@@ -200,14 +186,8 @@ law MixedMig using Svc {
 }
 "#;
     let ir_mm = compile_inline(schema, law_mixed_mig, map);
-    let ctx_mm = CompileCtx {
-        ir: &ir_mm,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_mm_ctl = Control::unlimited();
+    let ctx_mm = common::test_ctx(&ir_mm, &_ctx_mm_ctl);
 
     let (env_mixed, _) = compile_and_run_compose(
         &ctx_mm,
@@ -473,14 +453,7 @@ archmap FinM using FinS {
         UndeterminedCode::ApplicabilityConditionNotMet.as_str()
     );
     let err_unk = compile_and_run_verify(
-        &CompileCtx {
-            ir: &ir_fin,
-            state_dir: None::<&Path>,
-            control: &Control::unlimited(),
-            no_cache: true,
-            no_fsync: false,
-            source_freshness: SourceFreshness::Fresh,
-        },
+        &common::test_ctx(&ir_fin, &Control::unlimited()),
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["FinL.q_ok".to_owned(), "FinL.does_not_exist".to_owned()],

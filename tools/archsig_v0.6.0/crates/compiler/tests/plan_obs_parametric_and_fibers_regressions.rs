@@ -3,9 +3,8 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
-use archsig_ir::{SourceFreshness, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{Verdict, WireJson, WireJsonExt};
 use common::compile_inline;
 
 fn chevalley_region_is_empty(chev: &WireJson, field: &str) -> bool {
@@ -68,14 +67,8 @@ archmap R6F1Map using R6F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1a. invertible b.y' - b.y -> k - 1 != 0 なので k = 0 が残り Established
     let (e_diff, ev_diff) = compile_and_run_plan_obs(
@@ -171,14 +164,8 @@ archmap R6F2Map using R6F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 2a. 有限解釈 + スカラー Bool 変更パラメータ ch_flag -> flag in {0, 1} のみで Refuted
     let (e_ch, ev_ch) = compile_and_run_plan_obs(
@@ -258,14 +245,8 @@ archmap R6F3Map using R6F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_tm, _) = compile_and_run_plan_obs(
         &ctx,

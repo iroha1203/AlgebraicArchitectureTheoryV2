@@ -3,13 +3,11 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     ComposeMode, ComposeRequest, SolveRequest, compile_and_run_compose, compile_and_run_solve,
 };
 use archsig_ir::{
-    NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt,
-    resolve_exit_code,
+    NextAction, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt, resolve_exit_code,
 };
 use common::{TempDir, compile_inline};
 use std::path::Path;
@@ -19,26 +17,14 @@ fn run_compose(
     state_dir: Option<&Path>,
     req: &ComposeRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, state_dir, &_ctx_ctl);
     compile_and_run_compose(&ctx, req).unwrap()
 }
 
 fn run_solve_handle(ir: &UnifiedIr, state_dir: &Path, change: &str, snapshot: &str) -> String {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: Some(state_dir),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, Some(state_dir), &_ctx_ctl);
     let (env, _) = compile_and_run_solve(
         &ctx,
         &SolveRequest {

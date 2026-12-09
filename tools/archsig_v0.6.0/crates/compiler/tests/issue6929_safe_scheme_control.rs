@@ -3,10 +3,9 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{CompileCtx, VerifyRequest, compile_and_run_verify};
-use archsig_ir::{BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use archsig_compiler::{VerifyRequest, compile_and_run_verify};
+use archsig_ir::{BackendKind, NextAction, UndeterminedCode, UnifiedIr, Verdict};
 use common::compile_inline;
-use std::path::Path;
 
 fn run_all_words(
     ir: &UnifiedIr,
@@ -15,14 +14,8 @@ fn run_all_words(
     targets: Vec<String>,
     dual_probe: bool,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(ir, &_ctx_ctl);
     compile_and_run_verify(
         &ctx,
         &VerifyRequest {

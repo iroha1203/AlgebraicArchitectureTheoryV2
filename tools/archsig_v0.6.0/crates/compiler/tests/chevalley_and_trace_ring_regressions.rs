@@ -3,11 +3,10 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{BackendKind, NextAction, SourceFreshness, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{BackendKind, NextAction, Verdict, WireJson, WireJsonExt};
 use common::compile_inline;
 use std::collections::BTreeMap;
 
@@ -56,14 +55,8 @@ archmap F1aMap using F1aSch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, ev) = compile_and_run_plan_obs(
         &ctx,
@@ -133,14 +126,8 @@ archmap F1bMap using F1bSch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_mix, ev_mix) = compile_and_run_plan_obs(
         &ctx,
@@ -250,14 +237,8 @@ archmap F2Map using F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, _) = compile_and_run_plan_obs(
         &ctx,
@@ -328,14 +309,8 @@ archmap F3Map using F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, _) = compile_and_run_plan_obs(
         &ctx,
@@ -410,14 +385,8 @@ archmap F4Map using F4Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_q, _) = compile_and_run_plan_obs(
         &ctx,
@@ -480,14 +449,8 @@ archmap F5Map using F5Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, _ev) = compile_and_run_triage(
         &ctx,

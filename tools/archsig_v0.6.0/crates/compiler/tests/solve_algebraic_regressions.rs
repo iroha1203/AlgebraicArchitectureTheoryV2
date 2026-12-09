@@ -3,11 +3,9 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{SolveRequest, compile_and_run_solve};
 use archsig_ir::{
-    BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    resolve_exit_code,
+    BackendKind, NextAction, UndeterminedCode, UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
 use common::{TempDir, compile_multi};
 use std::collections::BTreeMap;
@@ -18,14 +16,8 @@ fn run_solve(
     state_dir: Option<&Path>,
     req: &SolveRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, state_dir, &_ctx_ctl);
     compile_and_run_solve(&ctx, req).unwrap()
 }
 

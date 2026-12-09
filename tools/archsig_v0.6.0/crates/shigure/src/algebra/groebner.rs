@@ -91,13 +91,13 @@ struct ActivePair {
     active: bool,
 }
 
-struct PairQueue {
+pub(crate) struct CriticalPairQueue {
     all: Vec<ActivePair>,
     heap: BinaryHeap<PairEntry>,
 }
 
-impl PairQueue {
-    fn new() -> Self {
+impl CriticalPairQueue {
+    pub(crate) fn new() -> Self {
         Self {
             all: Vec::new(),
             heap: BinaryHeap::new(),
@@ -105,7 +105,7 @@ impl PairQueue {
     }
 
     /// Gebauer-Möller 更新則（基準 B・M・F + 互いに素判定）で新基底元 `t` の臨界対を追加する。
-    fn update_gm(&mut self, basis_lms: &[Monomial], t: usize) {
+    pub(crate) fn update_gm(&mut self, basis_lms: &[Monomial], t: usize) {
         let lm_t = &basis_lms[t];
         let mut cands: Vec<(usize, Monomial)> = Vec::with_capacity(t);
         for (i, lm_i) in basis_lms.iter().enumerate().take(t) {
@@ -162,7 +162,7 @@ impl PairQueue {
         }
     }
 
-    fn pop_next(&mut self) -> Option<(usize, usize)> {
+    pub(crate) fn pop_next(&mut self) -> Option<(usize, usize)> {
         while let Some(entry) = self.heap.pop() {
             if self.all[entry.pair_idx].active {
                 self.all[entry.pair_idx].active = false;
@@ -215,7 +215,7 @@ impl GroebnerBasis {
 
         let mut basis_polys: Vec<Poly<Rat>> = Vec::new();
         let mut basis_lms: Vec<Monomial> = Vec::new();
-        let mut pairs = PairQueue::new();
+        let mut pairs = CriticalPairQueue::new();
         for g in generators {
             if g.is_zero() {
                 continue;
@@ -466,7 +466,7 @@ fn compute_tracked_basis(
 
     let mut basis: Vec<TrackedPoly> = Vec::new();
     let mut basis_lms: Vec<Monomial> = Vec::new();
-    let mut pairs = PairQueue::new();
+    let mut pairs = CriticalPairQueue::new();
     for (i, g) in generators.iter().enumerate() {
         if g.is_zero() {
             continue;
@@ -618,4 +618,91 @@ fn fresh_aux_name(vars: &VarOrder, idx: usize) -> String {
         candidate.push('_');
     }
     candidate
+}
+
+#[cfg(test)]
+mod critical_pair_queue_tests {
+    use super::*;
+    use crate::algebra::groebner_field::GroebnerBasisField;
+
+    #[test]
+    fn critical_pair_queue_applies_gm_criteria_and_tie_breaks_deterministically() {
+        // Monomials over (x, y, z):
+        // m0: x^2 y^2 (deg 4)
+        // m1: x^2 y z (deg 4) -> lcm(0,1) = x^2 y^2 z (deg 5)
+        // m2: z^2 (deg 2)     -> coprime with m0 (dropped), lcm(1,2) = x^2 y z^2 (deg 5)
+        // m3: x^2 y (deg 3)   -> divides lcm(0,1) with lcm(0,3)=x^2 y^2, lcm(1,3)=x^2 y z -> Criterion B removes (0,1);
+        //                        lcm(1,3) divides lcm(2,3)=x^2 y z^2 -> Criterion M drops (2,3).
+        let m0 = Monomial::from_exps(vec![2, 2, 0]);
+        let m1 = Monomial::from_exps(vec![2, 1, 1]);
+        let m2 = Monomial::from_exps(vec![0, 0, 2]);
+        let mut lms = vec![m0];
+        let mut queue = CriticalPairQueue::new();
+        queue.update_gm(&lms, 0);
+        lms.push(m1);
+        queue.update_gm(&lms, 1);
+        lms.push(m2);
+        queue.update_gm(&lms, 2);
+
+        let m3 = Monomial::from_exps(vec![2, 1, 0]);
+        lms.push(m3);
+        queue.update_gm(&lms, 3);
+
+        let mut popped = Vec::new();
+        while let Some(pair) = queue.pop_next() {
+            popped.push(pair);
+        }
+        assert_eq!(popped, vec![(0, 3), (1, 3), (1, 2)]);
+    }
+
+    #[test]
+    fn groebner_and_groebner_field_share_pair_limit_behavior() {
+        let vars = VarOrder::new(vec!["x".into(), "y".into(), "z".into()]).unwrap();
+        let x = Poly::var(3, 0, Rat::zero());
+        let y = Poly::var(3, 1, Rat::zero());
+        let z = Poly::var(3, 2, Rat::zero());
+        let f0 = x.mul(&x).sub(&y);
+        let f1 = x.mul(&y).sub(&z);
+        let f2 = y.mul(&y).sub(&x);
+
+        let limits = ShigureLimits {
+            max_buchberger_pairs: 1,
+            ..Default::default()
+        };
+
+        let err_q = GroebnerBasis::compute_with_limits(
+            &[f0.clone(), f1.clone(), f2.clone()],
+            vars.clone(),
+            MonomialOrder::Grevlex,
+            &limits,
+        )
+        .unwrap_err();
+        let err_field = GroebnerBasisField::compute_with_limits(
+            &[f0, f1, f2],
+            vars,
+            MonomialOrder::Grevlex,
+            Rat::zero(),
+            &limits,
+        )
+        .unwrap_err();
+
+        assert!(matches!(
+            err_q,
+            AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                limit: 1,
+                observed: 2,
+                ..
+            } if limit_name == "max_buchberger_pairs"
+        ));
+        assert!(matches!(
+            err_field,
+            AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                limit: 1,
+                observed: 2,
+                ..
+            } if limit_name == "max_buchberger_pairs"
+        ));
+    }
 }

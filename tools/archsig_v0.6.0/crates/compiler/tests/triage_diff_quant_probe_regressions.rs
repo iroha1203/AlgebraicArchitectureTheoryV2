@@ -3,11 +3,10 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, TriageRequest, compile_and_run_diff, compile_and_run_triage,
 };
-use archsig_ir::{SourceFreshness, Verdict, WireJsonExt};
+use archsig_ir::{Verdict, WireJsonExt};
 use common::{compile_inline, cone_strs, mus_sets};
 
 fn assert_has_3_source_mus(ev: &archsig_ir::EvidenceDoc, label: &str) {
@@ -88,14 +87,8 @@ archmap R13R2F1DiffMap using R13R2F1Sch {
 }
 "#;
     let ir_d = compile_inline(schema, law, map_diff);
-    let ctx_d = CompileCtx {
-        ir: &ir_d,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_d, &_ctx_d_ctl);
     for (target, base, tgt) in [
         ("R13R2F1Law.guarded_quant", "v1", "v2"),
         ("R13R2F1Law.outer_if", "v1", "v2"),
@@ -150,14 +143,8 @@ archmap R13R2F1TriMap using R13R2F1Sch {
 }
 "#;
     let ir_t = compile_inline(schema, law, map_triage);
-    let ctx_t = CompileCtx {
-        ir: &ir_t,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_t_ctl = Control::unlimited();
+    let ctx_t = common::test_ctx(&ir_t, &_ctx_t_ctl);
     let (e_and, ev_and) = compile_and_run_triage(
         &ctx_t,
         &TriageRequest {
@@ -277,14 +264,8 @@ archmap R13R2F2Map using R13R2F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (d_eq, ev_eq) = compile_and_run_diff(
         &ctx,
@@ -403,14 +384,8 @@ archmap R13R2F3Map using R13R2F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_tri, _) = compile_and_run_triage(
         &ctx,
@@ -489,14 +464,8 @@ archmap R13R2F4Map using R13R2F4Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (d_env, ev_d) = compile_and_run_diff(
         &ctx,
@@ -573,14 +542,8 @@ archmap R4F1TriMap using R4F1Sch {
 }
 "#;
     let ir_t = compile_inline(schema, law, map_triage);
-    let ctx_t = CompileCtx {
-        ir: &ir_t,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_t_ctl = Control::unlimited();
+    let ctx_t = common::test_ctx(&ir_t, &_ctx_t_ctl);
     let (env_t, ev_t) = compile_and_run_triage(
         &ctx_t,
         &TriageRequest {
@@ -622,14 +585,8 @@ archmap R4F1DiffMap using R4F1Sch {
 }
 "#;
     let ir_d = compile_inline(schema, law, map_diff);
-    let ctx_d = CompileCtx {
-        ir: &ir_d,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_d, &_ctx_d_ctl);
     for (target, expected_child_coord) in [
         ("R4F1Law.ok_match", "ch2.k"),
         ("R4F1Law.ok_col", "ch2.k"),
@@ -747,14 +704,8 @@ archmap R5CompModeMap using R5CompSch {
 }
 "#;
     let ir_cm = compile_inline(schema_comp, law_comp, map_cm);
-    let ctx_cm = CompileCtx {
-        ir: &ir_cm,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_cm_ctl = Control::unlimited();
+    let ctx_cm = common::test_ctx(&ir_cm, &_ctx_cm_ctl);
     let (e_cm, ev_cm) = compile_and_run_diff(
         &ctx_cm,
         &DiffRequest {
@@ -775,14 +726,8 @@ archmap R5CompModeMap using R5CompSch {
 
     let mut ir = compile_inline(schema_comp, law_comp, &map);
     ir.limits.max_enum_points = 64;
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // comp_tag / view_if_isol / nested_col: all must finish under max_enum_points=64, include positive subtree witnesses, and isolate unrelated subtrees
     for (target, expected, unexpected) in [

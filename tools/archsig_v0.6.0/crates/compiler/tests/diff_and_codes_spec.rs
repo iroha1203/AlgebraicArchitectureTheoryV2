@@ -27,14 +27,8 @@ fn run_diff(
     state_dir: Option<&Path>,
     req: &DiffRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, state_dir, &_ctx_ctl);
     compile_and_run_diff(&ctx, req).unwrap()
 }
 
@@ -231,14 +225,8 @@ archmap DiffMap using DiffSch {
     assert!(!env_rej.next_actions.is_empty());
 
     // 5. diff v1_bad --on <solve_handle>#0 -> 修復適用により Established ＋ invariant_fixed
-    let sctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _sctx_ctl = Control::unlimited();
+    let sctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &_sctx_ctl);
     let (senv, _) = compile_and_run_solve(
         &sctx,
         &SolveRequest {
@@ -300,14 +288,8 @@ archmap LimMap using LimSch {
 "#;
     let mut ir_tight = compile_inline(schema, law, map);
     ir_tight.limits.max_enum_points = 1;
-    let tctx = CompileCtx {
-        ir: &ir_tight,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _tctx_ctl = Control::unlimited();
+    let tctx = common::test_ctx_with_state(&ir_tight, Some(&tmp.path), &_tctx_ctl);
     let (n10_env, _) = compile_and_run_triage(
         &tctx,
         &TriageRequest {
@@ -332,14 +314,8 @@ archmap LimMap using LimSch {
 
     // 協調中断（Timeout=124, Sigint=130, Sigterm=143）および非キャッシュ検証
     let base_ir = compile_inline(schema, law, map);
-    let base_ctx = CompileCtx {
-        ir: &base_ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _base_ctx_ctl = Control::unlimited();
+    let base_ctx = common::test_ctx_with_state(&base_ir, Some(&tmp.path), &_base_ctx_ctl);
     let timeout_ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
     std::thread::sleep(Duration::from_millis(2));
     let timeout_ctx = CompileCtx {
@@ -394,14 +370,8 @@ archmap LimMap using LimSch {
         let ir_c = Arc::clone(&ir_arc);
         let req_c = req_det.clone();
         handles.push(std::thread::spawn(move || {
-            let ctx = CompileCtx {
-                ir: &ir_c,
-                state_dir: None,
-                control: &Control::unlimited(),
-                no_cache: true,
-                no_fsync: false,
-                source_freshness: SourceFreshness::Fresh,
-            };
+            let _ctx_ctl = Control::unlimited();
+            let ctx = common::test_ctx(&ir_c, &_ctx_ctl);
             compile_and_run_triage(&ctx, &req_c)
                 .unwrap()
                 .0
@@ -449,14 +419,8 @@ archmap R11M1Map using R11M1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     let (env, ev) = compile_and_run_diff(
         &ctx,
         &DiffRequest {
@@ -525,14 +489,8 @@ law R11M2Law using R11M2Sch {
         v2_lines.join("\n")
     );
     let ir = compile_inline(schema, law, &map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     let (env, ev) = compile_and_run_diff(
         &ctx,
         &DiffRequest {
@@ -613,14 +571,8 @@ law R12HopLaw using R12HopSch {
         v2_lines.join("\n")
     );
     let ir_2hop = compile_inline(schema_2hop, law_2hop, &map_2hop);
-    let ctx_2hop = CompileCtx {
-        ir: &ir_2hop,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_2hop_ctl = Control::unlimited();
+    let ctx_2hop = common::test_ctx(&ir_2hop, &_ctx_2hop_ctl);
     let (e_2hop, ev_2hop) = compile_and_run_diff(
         &ctx_2hop,
         &DiffRequest {
@@ -722,14 +674,8 @@ archmap R12LeafMap using R12LeafSch {
 }
 "#;
     let ir_leaf = compile_inline(schema_leaf, law_leaf, map_leaf);
-    let ctx_leaf = CompileCtx {
-        ir: &ir_leaf,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_leaf_ctl = Control::unlimited();
+    let ctx_leaf = common::test_ctx(&ir_leaf, &_ctx_leaf_ctl);
     let (e_iso, ev_iso) = compile_and_run_diff(
         &ctx_leaf,
         &DiffRequest {

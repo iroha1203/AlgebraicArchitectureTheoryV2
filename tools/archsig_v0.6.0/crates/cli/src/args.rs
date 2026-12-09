@@ -244,14 +244,9 @@ pub struct SolveOpts {
     pub why_not: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ComposeOpts {
-    pub assemble: bool,
-    pub merge: bool,
-    pub visibility: bool,
-    pub internal_replace: bool,
-    pub migrate: Option<String>,
-    pub compare_reading: bool,
+    pub mode: archsig_compiler::ComposeMode,
     pub correspondences: Vec<String>,
     pub snapshots: Vec<String>,
     pub joins: Vec<String>,
@@ -260,6 +255,7 @@ pub struct ComposeOpts {
     pub change: Option<String>,
     pub before_law: Option<String>,
     pub after_law: Option<String>,
+    pub migrate: Option<String>,
     pub max_steps: Option<u64>,
     pub from_phase: Option<String>,
     pub to_phase: Option<String>,

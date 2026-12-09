@@ -4,12 +4,10 @@ use crate::common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
-    CompileCtx, PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs,
-    compile_and_run_verify,
+    PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs, compile_and_run_verify,
 };
-use archsig_ir::{BackendKind, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use archsig_ir::{BackendKind, UndeterminedCode, UnifiedIr, Verdict};
 use common::compile_inline;
-use std::path::Path;
 
 fn run_closed(
     ir: &UnifiedIr,
@@ -18,14 +16,8 @@ fn run_closed(
     expose: &str,
     change: &str,
 ) -> archsig_ir::ResponseEnvelope {
-    let ctx = CompileCtx {
-        ir,
-        state_dir: None::<&Path>,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(ir, &_ctx_ctl);
     compile_and_run_verify(
         &ctx,
         &VerifyRequest {
@@ -279,14 +271,7 @@ archmap M using S {
     };
 
     let ctrl_po = make_fin_ctrl(1);
-    let ctx_po = CompileCtx {
-        ir: &ir,
-        state_dir: None::<&Path>,
-        control: &ctrl_po,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx_po = common::test_ctx(&ir, &ctrl_po);
     let (env_po, _) = compile_and_run_plan_obs(
         &ctx_po,
         &PlanObsRequest {
@@ -309,14 +294,7 @@ archmap M using S {
     );
 
     let ctrl_v = make_fin_ctrl(4);
-    let ctx_v = CompileCtx {
-        ir: &ir,
-        state_dir: None::<&Path>,
-        control: &ctrl_v,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx_v = common::test_ctx(&ir, &ctrl_v);
     let (env_v, _) = compile_and_run_verify(
         &ctx_v,
         &VerifyRequest {

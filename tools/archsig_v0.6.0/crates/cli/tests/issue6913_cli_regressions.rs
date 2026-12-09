@@ -804,3 +804,177 @@ fn upsert_subject_cross_origin_uses_new_origin_anchor_instead_of_first_container
     );
     Ok(())
 }
+
+#[test]
+fn record_single_and_batch_share_equivalent_archmap_output_and_item_errors() -> TRes {
+    let setup = |name: &str| -> Result<TempWs, Box<dyn std::error::Error>> {
+        let ws = TempWs::new(name)?;
+        ws.setup_ws(
+            SCHEMA_BILLING,
+            LAW_BILLING,
+            "archmap M using Billing {\n}\n",
+        )?;
+        ws.write(
+            "src/main.rs",
+            "fn f1() {}\nfn f2() {}\nfn f3() {}\nfn f4() {}\n",
+        )?;
+        Ok(ws)
+    };
+
+    let ws_single = setup("record_equiv_single")?;
+    let ws_batch = setup("record_equiv_batch")?;
+
+    let single_cmds: [&[&str]; 6] = [
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_field",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:2-2",
+            "--subject",
+            "inv0:Invoice",
+            "--set",
+            "amount=50",
+        ],
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_main",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:1-1",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "amount=100",
+        ],
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_field",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:2-2",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=10",
+        ],
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_cand",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:3-3",
+            "--candidate",
+            "--set",
+            "inv1.discount=25",
+        ],
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_comp",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:4-4",
+            "--complete",
+            "Invoice",
+        ],
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_cand",
+            "--remove",
+            "candidate",
+            "inv1.discount",
+        ],
+    ];
+    for args in single_cmds {
+        let out = cli(&ws_single, args);
+        assert_eq!(out.exit_code, 0, "single record failed: {}", out.stdout);
+    }
+
+    let batch_json = r#"[
+      {"snapshot":"s1","origin":"sa_field","via":"static_analysis","mode":"observed","at":"src/main.rs:2-2","subject":"inv0:Invoice","set":{"amount":"50"}},
+      {"snapshot":"s1","origin":"sa_main","via":"static_analysis","mode":"observed","at":"src/main.rs:1-1","subject":"inv1:Invoice","set":{"amount":"100","discount":{"value":"10","origin":"sa_field","at":"src/main.rs:2-2"}}},
+      {"snapshot":"s1","origin":"sa_cand","via":"static_analysis","mode":"observed","at":"src/main.rs:3-3","candidate":true,"set":{"inv1.discount":"25"}},
+      {"snapshot":"s1","origin":"sa_comp","via":"static_analysis","mode":"observed","at":"src/main.rs:4-4","complete":"Invoice"},
+      {"snapshot":"s1","origin":"sa_cand","remove":"candidate inv1.discount","set":null}
+    ]"#;
+    let batch_path = ws_batch.write("equiv.json", batch_json)?;
+    let batch_out = cli(
+        &ws_batch,
+        &["record", "--batch", batch_path.to_str().unwrap()],
+    );
+    assert_eq!(
+        batch_out.exit_code, 0,
+        "batch record failed: {}",
+        batch_out.stdout
+    );
+
+    assert_eq!(
+        fs::read_to_string(ws_single.root.join("maps/m.archmap"))?,
+        fs::read_to_string(ws_batch.root.join("maps/m.archmap"))?,
+        "equivalent single and batch record calls must produce byte-identical ArchMap"
+    );
+
+    // Mid-batch item #2 error: candidate set without subject must report `batch item #2:` and roll back item #1.
+    let before_map = fs::read_to_string(ws_batch.root.join("maps/m.archmap"))?;
+    let before_lock = fs::read_to_string(ws_batch.root.join("archsig.lock"))?;
+    let fail_batch = concat!(
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_main\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:1-1\",\"subject\":\"inv2:Invoice\",\"set\":{\"amount\":\"300\"}}\n",
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_cand\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:3-3\",\"candidate\":true,\"set\":[\"amount=42\"]}\n"
+    );
+    let fail_path = ws_batch.write("fail_item2.jsonl", fail_batch)?;
+    let fail_out = cli(
+        &ws_batch,
+        &["record", "--batch", fail_path.to_str().unwrap()],
+    );
+    assert_ne!(fail_out.exit_code, 0);
+    assert!(
+        fail_out.stdout.contains("batch item #2:") || fail_out.stderr.contains("batch item #2:"),
+        "expected item-numbered error in output: stdout={} stderr={}",
+        fail_out.stdout,
+        fail_out.stderr
+    );
+    assert_eq!(
+        fs::read_to_string(ws_batch.root.join("maps/m.archmap"))?,
+        before_map,
+        "failed item #2 must roll back ArchMap edits from item #1"
+    );
+    assert_eq!(
+        fs::read_to_string(ws_batch.root.join("archsig.lock"))?,
+        before_lock,
+        "failed item #2 must roll back archsig.lock edits from item #1"
+    );
+    Ok(())
+}

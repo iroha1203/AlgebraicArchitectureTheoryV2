@@ -3,12 +3,11 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{Severity, SourceFreshness, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{Severity, Verdict, WireJson, WireJsonExt};
 use common::compile_inline;
 
 #[test]
@@ -65,14 +64,8 @@ archmap R7F1Map using R7F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1a. 複数エンティティ混在スナップショットでも usage_error でクラッシュしない
     let (e_multi, _) = compile_and_run_plan_obs(
@@ -192,14 +185,8 @@ archmap R7F2Map using R7F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 2a. base の違反線形主体を after で削除 -> Established (exit 0)
     let (e_rem, _) = compile_and_run_diff(
@@ -303,14 +290,8 @@ archmap R7F3Map using R7F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_sv, _) = compile_and_run_triage(
         &ctx,
@@ -393,14 +374,8 @@ archmap R7M1Map using R7M1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, ev) = compile_and_run_plan_obs(
         &ctx,
