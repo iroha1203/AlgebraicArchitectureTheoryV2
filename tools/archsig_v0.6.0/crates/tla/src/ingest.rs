@@ -23,7 +23,7 @@ use archsig_lang::check::conclusion_injection::detect_conclusion_injection;
 use archsig_lang::check::resolve_ws_root;
 use archsig_lang::fmt::archmap::format_archmap_file;
 use archsig_lang::lock::{
-    digest_bytes, read_no_symlink, write_atomic_no_symlink_opts, write_lock_atomic_opts,
+    digest_bytes, read_bounded_opt_no_symlink, write_atomic_no_symlink_opts, write_lock_atomic_opts,
 };
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::workspace::parse_workspace_file;
@@ -150,7 +150,7 @@ pub fn run_tla_ingest(
         .unwrap_or_else(|| format!("tla_{}", sanitize_id(&mapping.module)));
     validate_ingest_ids(&snap_id, req, &mapping, &parsed_log)?;
 
-    let eff_root = resolve_effective_root(req)?;
+    let eff_root = resolve_effective_root(req, max_bytes)?;
     let ws_dir = req
         .workspace_path
         .as_deref()
@@ -279,6 +279,7 @@ pub fn run_tla_ingest(
         &req.map_path,
         reparsed,
         &new_anchors,
+        max_bytes,
     )?;
 
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
@@ -396,7 +397,7 @@ fn validate_ingest_ids(
     Ok(())
 }
 
-fn resolve_effective_root(req: &TlaIngestRequest) -> IrResult<Option<PathBuf>> {
+fn resolve_effective_root(req: &TlaIngestRequest, max_bytes: u64) -> IrResult<Option<PathBuf>> {
     if let Some(r) = &req.root_dir {
         return Ok(Some(r.clone()));
     }
@@ -405,7 +406,7 @@ fn resolve_effective_root(req: &TlaIngestRequest) -> IrResult<Option<PathBuf>> {
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let ws_text = read_no_symlink(ws_path)?;
+        let ws_text = read_bounded_opt_no_symlink(ws_path, Some(max_bytes))?;
         let ws_src = SourceFile::new(0, ws_path.display().to_string(), ws_text);
         let ws_ast = parse_workspace_file(&ws_src)?;
         let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;

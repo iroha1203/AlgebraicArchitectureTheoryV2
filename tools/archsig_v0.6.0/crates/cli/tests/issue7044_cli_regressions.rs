@@ -5,7 +5,7 @@ mod common;
 use archsig_cli::run_cli_with_control;
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_ir::{
-    EvidenceDoc, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict, WireJson,
+    EvidenceDoc, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict,
 };
 use common::{TRes, TempWs, cli, parse_env};
 use std::fs;
@@ -259,6 +259,80 @@ fn cli_locked_consistency_out_of_range_0_cand_and_rehash_file_filter() -> TRes {
     let rehash = cli(&ws, &["lock", "--rehash", "--anchor", "src/main.rs:file"]);
     assert_eq!(rehash.exit_code, 0, "rehash={}", rehash.stdout);
     assert_eq!(cli(&ws, &["lock", "--check"]).exit_code, 0);
-    let _ = WireJson::Null;
+    Ok(())
+}
+
+#[test]
+fn cli_tla_ingest_no_root_enforces_max_file_bytes_on_workspace_and_sibling_files() -> TRes {
+    let ws = TempWs::new("cli_7044_tla_limit")?;
+    ws.setup_ws(
+        SCHEMA,
+        LAW,
+        r#"archmap M using S {
+  origin o specification via human_adopted note "s";
+  snapshot s0 by o { subject e1: E { x = 1; y = 2; } }
+}"#,
+    )?;
+    let tla_out = ws.root.join("tla_exp");
+    let exp = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "L",
+            "--snapshot",
+            "s0",
+            "--bound",
+            "x=0..2",
+            "--bound",
+            "y=0..2",
+            "--out",
+            tla_out.to_str().unwrap(),
+            "--create-parents",
+        ],
+    );
+    assert_eq!(exp.exit_code, 0, "exp={}", exp.stdout);
+
+    let log_path = ws.write(
+        "tlc.log",
+        concat!(
+            "TLC2 Version 2.18 of Day Month 20?? (rev: abcdef0)\n",
+            "Parsing file L_s0.tla\n",
+            "Model checking completed. No error has been found.\n",
+            "10 states generated, 5 distinct states found, 0 states left on queue.\n",
+            "The depth of the complete state graph search is 1.\n",
+            "Finished in 00s at (2026-12-07 00:00:00)\n",
+        ),
+    )?;
+    let mapping_len = fs::metadata(tla_out.join("tla-mapping.json"))?.len();
+    let log_len = fs::metadata(&log_path)?.len();
+    let map_len = fs::metadata(ws.root.join("maps/m.archmap"))?.len();
+    let limit = mapping_len.max(log_len).max(map_len) + 64;
+
+    // ワークスペース内の schemas/s.atoms のみ limit 超過に肥大化させ、`--no-root --max-file-bytes` で拒否させる
+    let padded_schema = format!("{SCHEMA}\n// {}\n", "p".repeat(limit as usize + 200));
+    ws.write("schemas/s.atoms", &padded_schema)?;
+
+    let lim_s = limit.to_string();
+    let map_p = tla_out.join("tla-mapping.json");
+    let ingest = cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--no-root",
+            "--max-file-bytes",
+            &lim_s,
+            "--mapping",
+            map_p.to_str().unwrap(),
+            "--tlc-log",
+            log_path.to_str().unwrap(),
+            "--map",
+            "maps/m.archmap",
+        ],
+    );
+    assert_eq!(ingest.exit_code, 65, "ingest={}", ingest.stdout);
+    assert_eq!(parse_env(&ingest)?.issues[0].code, "input_too_large");
     Ok(())
 }

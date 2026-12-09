@@ -159,7 +159,8 @@ pub(crate) fn run_tla_export_cmd(
     let target_map_path = if let Some(m) = global.maps.first() {
         Some(m.display().to_string())
     } else if let Some(wp) = &ctx_loaded.ws_path
-        && let Ok(text) = archsig_lang::lock::read_no_symlink(wp)
+        && let Ok(text) =
+            archsig_lang::lock::read_bounded_opt_no_symlink(wp, Some(global.max_file_bytes))
         && let Ok(ws_ast) = archsig_lang::parser::workspace::parse_workspace_file(
             &archsig_lang::span::SourceFile::new(0, wp.display().to_string(), text),
         )
