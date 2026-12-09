@@ -145,6 +145,8 @@ pub fn base_ingest_req(
             overwrite: true,
             no_fsync: true,
         },
+        limits: BTreeMap::new(),
+        no_root: false,
         max_file_bytes: 0,
         source_freshness: SourceFreshness::Fresh,
     }

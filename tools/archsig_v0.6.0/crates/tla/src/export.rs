@@ -408,16 +408,14 @@ pub fn run_tla_export(
         ],
         certificates: certs,
         reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-        inputs_doc: archsig_ir::explain_facts::inject_observed_facts_into_inputs(
-            ctx.ir,
-            WireJson::obj([
-                ("law_module", WireJson::Str(req.law_module.clone())),
-                ("snapshot", WireJson::Str(snap.id.clone())),
-                ("subject", WireJson::Str(subject.id.clone())),
-                ("module", WireJson::Str(module_name)),
-                ("out_dir", WireJson::Str(req.out_dir.display().to_string())),
-            ]),
-        ),
+        ir: Some(ctx.ir),
+        inputs_doc: WireJson::obj([
+            ("law_module", WireJson::Str(req.law_module.clone())),
+            ("snapshot", WireJson::Str(snap.id.clone())),
+            ("subject", WireJson::Str(subject.id.clone())),
+            ("module", WireJson::Str(module_name)),
+            ("out_dir", WireJson::Str(req.out_dir.display().to_string())),
+        ]),
     })
 }
 

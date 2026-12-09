@@ -52,6 +52,7 @@ struct TraceAcc {
     cur_num: Option<u64>,
     cur_start: usize,
     cur_end: usize,
+    cur_var: Option<(String, String)>,
     cur_vars: BTreeMap<String, String>,
     last_num: u64,
     last_span: Option<(usize, usize)>,
@@ -64,6 +65,7 @@ impl TraceAcc {
             cur_num: None,
             cur_start: 0,
             cur_end: 0,
+            cur_var: None,
             cur_vars: BTreeMap::new(),
             last_num: 0,
             last_span: None,
@@ -71,7 +73,22 @@ impl TraceAcc {
         }
     }
 
+    fn flush_var(&mut self) -> Result<(), String> {
+        if let Some((var, val)) = self.cur_var.take() {
+            let trimmed = val.trim();
+            if trimmed.is_empty() {
+                return Err(format!(
+                    "incomplete TLC log: variable `{var}` in `State {}` has no value",
+                    self.cur_num.unwrap_or(0)
+                ));
+            }
+            self.cur_vars.insert(var, trimmed.to_owned());
+        }
+        Ok(())
+    }
+
     fn close(&mut self) -> Result<(), String> {
+        self.flush_var()?;
         if let Some(prev_num) = self.cur_num.take() {
             if self.cur_vars.is_empty() {
                 return Err(format!(
@@ -170,15 +187,29 @@ pub fn parse_tlc_log(
         }
 
         if let Some((generated, dist, left)) = parse_states_summary_line(trimmed) {
+            trace.close()?;
             states_generated = Some(generated);
             distinct_states = Some(dist);
             states_left_on_queue = left;
+            continue;
         }
         if let Some(d) = parse_depth_line(trimmed) {
+            trace.close()?;
             search_depth = Some(d);
+            continue;
         }
         if trimmed.starts_with("Finished in ") {
+            trace.close()?;
             saw_finished = true;
+            continue;
+        }
+        if trimmed.starts_with("Back to state ")
+            || trimmed.starts_with("Stuttering")
+            || trimmed.starts_with("Progress(")
+            || trimmed.starts_with("Warning:")
+        {
+            trace.close()?;
+            continue;
         }
         if let Some(num) = parse_state_header(trimmed) {
             trace.close()?;
@@ -190,8 +221,18 @@ pub fn parse_tlc_log(
         if trace.cur_num.is_some() {
             if trimmed.is_empty() {
                 trace.close()?;
-            } else if let Some((var, val)) = parse_state_assignment(trimmed) {
-                trace.cur_vars.insert(var, val);
+            } else if let Some((var, val)) = parse_state_assignment_start(
+                trimmed,
+                trace.cur_var.is_none() && trace.cur_vars.is_empty(),
+            ) {
+                trace.flush_var()?;
+                trace.cur_var = Some((var, val));
+                trace.cur_end = line_end;
+            } else if let Some((_, cur_val)) = &mut trace.cur_var {
+                if !cur_val.is_empty() {
+                    cur_val.push(' ');
+                }
+                cur_val.push_str(trimmed);
                 trace.cur_end = line_end;
             } else {
                 trace.close()?;
@@ -401,15 +442,18 @@ fn parse_state_header(trimmed: &str) -> Option<u64> {
     num_str.trim().parse::<u64>().ok()
 }
 
-fn parse_state_assignment(trimmed: &str) -> Option<(String, String)> {
-    let body = trimmed.strip_prefix("/\\").unwrap_or(trimmed).trim();
+fn parse_state_assignment_start(trimmed: &str, allow_bare: bool) -> Option<(String, String)> {
+    let body = if let Some(rest) = trimmed.strip_prefix("/\\") {
+        rest.trim()
+    } else if allow_bare {
+        trimmed
+    } else {
+        return None;
+    };
     let (lhs, rhs) = body.split_once('=')?;
     let var = lhs.trim();
     let val = rhs.trim();
-    if var.is_empty()
-        || val.is_empty()
-        || !var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-    {
+    if var.is_empty() || !var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
         return None;
     }
     Some((var.to_owned(), val.to_owned()))

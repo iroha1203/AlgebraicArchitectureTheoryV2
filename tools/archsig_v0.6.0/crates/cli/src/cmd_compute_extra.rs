@@ -16,7 +16,7 @@ use archsig_tla::{
     run_tla_ingest,
 };
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub(crate) fn run_compose(
     opts: &ComposeOpts,
@@ -225,26 +225,6 @@ pub(crate) fn run_tla_ingest_cmd(
             "`archsig tla ingest` requires `--tlc-log <PATH>`",
         )
     })?;
-    let map_raw = opts.map_path.as_ref().or(match global.maps.as_slice() {
-        [] => None,
-        [single] => Some(single),
-        _ => {
-            return Err(IrError::usage(
-                "ambiguous_map",
-                "`archsig tla ingest` accepts exactly one `--map <PATH>`",
-            ));
-        }
-    });
-    let map_path = resolve_cli_path(
-        cwd,
-        map_raw.ok_or_else(|| {
-            IrError::usage(
-                "missing_map",
-                "`archsig tla ingest` requires `--map <PATH>`",
-            )
-        })?,
-    );
-
     let default_ws = cwd.join("archsig.workspace");
     let workspace_path = if let Some(wp) = &global.workspace {
         Some(resolve_cli_path(cwd, wp))
@@ -253,6 +233,27 @@ pub(crate) fn run_tla_ingest_cmd(
     } else {
         None
     };
+
+    let ws_parsed = if let Some(wp) = &workspace_path {
+        let ws_dir = wp
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let ws_text =
+            archsig_lang::lock::read_bounded_opt_no_symlink(wp, Some(global.max_file_bytes))?;
+        let ws_src = archsig_lang::span::SourceFile::new(0, wp.display().to_string(), ws_text);
+        let ws_ast = archsig_lang::parser::workspace::parse_workspace_file(&ws_src)?;
+        Some((ws_dir, ws_ast))
+    } else {
+        None
+    };
+    let map_path = resolve_ingest_map_path(
+        opts,
+        global,
+        cwd,
+        ws_parsed.as_ref().map(|(d, a)| (d.as_path(), a)),
+    )?;
 
     let root_dir = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
     let base_dir = workspace_path
@@ -266,7 +267,8 @@ pub(crate) fn run_tla_ingest_cmd(
     let freshness = if global.no_root {
         SourceFreshness::Unchecked
     } else if let Some(wp) = &workspace_path {
-        let bundle = archsig_lang::check::load_workspace_with_limit(wp, Some(global.max_file_bytes))?;
+        let bundle =
+            archsig_lang::check::load_workspace_with_limit(wp, Some(global.max_file_bytes))?;
         let ws_base = wp
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -314,9 +316,131 @@ pub(crate) fn run_tla_ingest_cmd(
             overwrite: global.overwrite,
             no_fsync: global.no_fsync,
         },
+        limits: global.limits.clone(),
+        no_root: global.no_root,
         max_file_bytes: global.max_file_bytes,
         source_freshness: freshness,
     };
     let (env, ev) = run_tla_ingest(&req, control)?;
     Ok((env, Some(ev), true))
+}
+
+fn resolve_ingest_map_path(
+    opts: &TlaIngestOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    ws_info: Option<(&Path, &archsig_lang::ast::workspace::WorkspaceFile)>,
+) -> Result<PathBuf, IrError> {
+    if opts.map_path.is_some() && !global.maps.is_empty() {
+        return Err(IrError::usage(
+            "ambiguous_map",
+            "`archsig tla ingest` accepts at most one `--map <PATH>`",
+        ));
+    }
+    let map_raw = opts.map_path.as_ref().or(match global.maps.as_slice() {
+        [] => None,
+        [single] => Some(single),
+        _ => {
+            return Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig tla ingest` accepts exactly one `--map <PATH>`",
+            ));
+        }
+    });
+    let Some(raw) = map_raw else {
+        let Some((ws_dir, ws_ast)) = ws_info else {
+            return Err(IrError::usage(
+                "missing_map",
+                "`archsig tla ingest` requires `--map <PATH>`",
+            ));
+        };
+        return match ws_ast.maps.as_slice() {
+            [single] => {
+                archsig_lang::lock::reject_symlink_rel(ws_dir, single)?;
+                Ok(archsig_lang::check::resolve_rel_path(ws_dir, single)?)
+            }
+            [] => Err(IrError::usage(
+                "missing_map",
+                "`archsig tla ingest` requires `--map <PATH>` (workspace declares no maps)",
+            )),
+            _ => Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig tla ingest` requires `--map <PATH>` when workspace declares multiple maps",
+            )),
+        };
+    };
+    if raw.is_absolute() {
+        return Ok(raw.clone());
+    }
+    let cwd_cand = resolve_cli_path(cwd, raw);
+    let cwd_exists = if let Ok(meta) = std::fs::symlink_metadata(&cwd_cand) {
+        if !meta.file_type().is_symlink() {
+            reject_symlink_rel_components(cwd, raw)?;
+        }
+        true
+    } else {
+        false
+    };
+    let Some((ws_dir, ws_ast)) = ws_info else {
+        return Ok(cwd_cand);
+    };
+    let mut ws_maps_canon = Vec::with_capacity(ws_ast.maps.len());
+    for rel in &ws_ast.maps {
+        if let Ok(resolved) = archsig_lang::check::resolve_rel_path(ws_dir, rel)
+            && let Ok(canon) = std::fs::canonicalize(&resolved)
+        {
+            ws_maps_canon.push(canon);
+        }
+    }
+    if cwd_exists {
+        if std::fs::symlink_metadata(&cwd_cand).is_ok_and(|m| m.file_type().is_symlink()) {
+            return Ok(cwd_cand);
+        }
+        if let Ok(canon_cwd) = std::fs::canonicalize(&cwd_cand)
+            && ws_maps_canon.contains(&canon_cwd)
+        {
+            return Ok(cwd_cand);
+        }
+        if let Some(raw_str) = raw.to_str()
+            && let Ok(ws_cand) = archsig_lang::check::resolve_rel_path(ws_dir, raw_str)
+            && std::fs::symlink_metadata(&ws_cand).is_ok()
+        {
+            archsig_lang::lock::reject_symlink_rel(ws_dir, raw_str)?;
+            return Ok(ws_cand);
+        }
+        return Ok(cwd_cand);
+    }
+    if let Some(raw_str) = raw.to_str()
+        && let Ok(ws_cand) = archsig_lang::check::resolve_rel_path(ws_dir, raw_str)
+    {
+        archsig_lang::lock::reject_symlink_rel(ws_dir, raw_str)?;
+        if std::fs::symlink_metadata(&ws_cand).is_ok() {
+            return Ok(ws_cand);
+        }
+    }
+    Ok(cwd_cand)
+}
+
+fn reject_symlink_rel_components(base: &Path, rel: &Path) -> Result<(), IrError> {
+    let mut cur = base.to_path_buf();
+    for comp in rel.components() {
+        match comp {
+            std::path::Component::CurDir => continue,
+            std::path::Component::Normal(seg) => {
+                cur.push(seg);
+                archsig_lang::lock::reject_symlink_if_exists(&cur)?;
+            }
+            std::path::Component::ParentDir => {
+                cur.push("..");
+                archsig_lang::lock::reject_symlink_if_exists(&cur)?;
+            }
+            std::path::Component::RootDir | std::path::Component::Prefix(_) => {
+                return Err(IrError::invalid(
+                    "invalid_path",
+                    format!("expected relative path, got `{}`", rel.display()),
+                ));
+            }
+        }
+    }
+    Ok(())
 }

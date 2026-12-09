@@ -104,6 +104,8 @@ fn tla_ingest_allows_workspace_dir_under_separate_root_and_rejects_external_or_s
             overwrite: true,
             no_fsync: true,
         },
+        limits: std::collections::BTreeMap::new(),
+        no_root: false,
         max_file_bytes: 0,
         source_freshness: archsig_ir::SourceFreshness::Fresh,
     };
