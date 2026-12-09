@@ -42,6 +42,7 @@ pub(crate) fn emit_result(
     }
 
     if publish_out_bundle
+        && env.verdict != archsig_ir::Verdict::Interrupted
         && let Some(out_dir) = &global.out_dir
         && let Err(err) = publish_response_bundle(cwd, out_dir, env, evidence, global)
     {

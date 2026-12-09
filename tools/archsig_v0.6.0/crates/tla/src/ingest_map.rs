@@ -11,9 +11,10 @@ use archsig_lang::ast::archmap::{
 use archsig_lang::ast::types::TypeRef;
 use archsig_lang::check::{check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
-    build_full_lock, compute_anchor_entry, read_no_symlink, reject_symlink_if_exists,
-    reject_symlink_rel,
+    build_full_lock_with_cache, compute_anchor_entry_cached, read_bounded_opt_no_symlink,
+    reject_symlink_if_exists, reject_symlink_rel,
 };
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
 use archsig_lang::parser::lock::parse_lock_file;
@@ -315,6 +316,7 @@ pub(crate) fn validate_and_prepare_lock(
     map_path: &Path,
     updated_map_ast: ArchMapFile,
     new_anchors: &[SourceAnchor],
+    max_file_bytes: u64,
 ) -> IrResult<Option<(PathBuf, archsig_lang::ast::lock::LockFile)>> {
     let Some(ws_path) = ws_path_opt else {
         return Ok(None);
@@ -323,7 +325,11 @@ pub(crate) fn validate_and_prepare_lock(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let ws_src = SourceFile::new(0, ws_path.display().to_string(), read_no_symlink(ws_path)?);
+    let ws_src = SourceFile::new(
+        0,
+        ws_path.display().to_string(),
+        read_bounded_opt_no_symlink(ws_path, Some(max_file_bytes))?,
+    );
     let ws_ast = parse_workspace_file(&ws_src)?;
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
@@ -335,7 +341,11 @@ pub(crate) fn validate_and_prepare_lock(
     for rel in &ws_ast.schemas {
         reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        let src = SourceFile::new(
+            files.len(),
+            p.display().to_string(),
+            read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
+        );
         schema_asts.push(parse_schema_file(&src)?);
         files.push(src);
     }
@@ -343,7 +353,11 @@ pub(crate) fn validate_and_prepare_lock(
     for rel in &ws_ast.laws {
         reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        let src = SourceFile::new(
+            files.len(),
+            p.display().to_string(),
+            read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
+        );
         law_asts.push(parse_law_file(&src)?);
         files.push(src);
     }
@@ -359,7 +373,11 @@ pub(crate) fn validate_and_prepare_lock(
             matched = true;
             map_asts.push(updated_map_ast.clone());
         } else {
-            let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+            let src = SourceFile::new(
+                files.len(),
+                p.display().to_string(),
+                read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
+            );
             map_asts.push(parse_archmap_file(&src)?);
             files.push(src);
         }
@@ -380,7 +398,7 @@ pub(crate) fn validate_and_prepare_lock(
         let src = SourceFile::new(
             files.len(),
             lock_path.display().to_string(),
-            read_no_symlink(&lock_path)?,
+            read_bounded_opt_no_symlink(&lock_path, Some(max_file_bytes))?,
         );
         let parsed = parse_lock_file(&src)?;
         files.push(src);
@@ -398,9 +416,11 @@ pub(crate) fn validate_and_prepare_lock(
         lock_ast.clone(),
     )?;
 
+    let mut source_cache = SourceFileCache::with_max_file_bytes(max_file_bytes);
     if let Some(mut existing) = lock_ast {
         for anc in new_anchors {
-            let (fdig, fbytes, lentry) = compute_anchor_entry(&root_dir, anc)?;
+            let (fdig, fbytes, lentry) =
+                compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
             if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == anc.path) {
                 if !src_entry.anchors.iter().any(|a| {
                     a.range_label == lentry.range_label && a.excerpt_digest == lentry.excerpt_digest
@@ -435,7 +455,7 @@ pub(crate) fn validate_and_prepare_lock(
         }
         Ok(Some((lock_path, existing)))
     } else {
-        let lock = build_full_lock(&root_dir, &bundle)?;
+        let lock = build_full_lock_with_cache(&root_dir, &bundle, &mut source_cache)?;
         Ok(Some((lock_path, lock)))
     }
 }

@@ -13,9 +13,21 @@ pub(super) struct ProcessSignals {
     term: Arc<AtomicBool>,
 }
 
+fn unblock_sigint_sigterm() -> Result<(), PlatformError> {
+    use nix::sys::signal::{SigSet, SigmaskHow, Signal as OsSignal, pthread_sigmask};
+    let mut mask = SigSet::empty();
+    mask.add(OsSignal::SIGINT);
+    mask.add(OsSignal::SIGTERM);
+    pthread_sigmask(SigmaskHow::SIG_UNBLOCK, Some(&mask), None).map_err(|err| PlatformError {
+        operation: "signal_unblock",
+        message: format!("cannot unblock SIGINT/SIGTERM: {err}"),
+    })
+}
+
 impl ProcessSignals {
     pub(super) fn install() -> Result<Self, PlatformError> {
         use signal_hook::consts::{SIGINT, SIGTERM};
+        DELIVERY.store(-1, Ordering::SeqCst);
         let int = Arc::new(AtomicBool::new(false));
         let term = Arc::new(AtomicBool::new(false));
         let first = Arc::new(AtomicI32::new(0));
@@ -39,6 +51,7 @@ impl ProcessSignals {
                 message: format!("cannot register signal handler ({signal}): {err}"),
             })?;
         }
+        unblock_sigint_sigterm()?;
         Ok(ProcessSignals { first, int, term })
     }
 
@@ -77,14 +90,7 @@ pub(super) fn begin_delivery(code: u8) -> Result<(), PlatformError> {
         },
         Ordering::SeqCst,
     );
-    use nix::sys::signal::{SigSet, SigmaskHow, Signal as OsSignal, pthread_sigmask};
-    let mut mask = SigSet::empty();
-    mask.add(OsSignal::SIGINT);
-    mask.add(OsSignal::SIGTERM);
-    pthread_sigmask(SigmaskHow::SIG_UNBLOCK, Some(&mask), None).map_err(|err| PlatformError {
-        operation: "signal_unblock",
-        message: format!("cannot unblock SIGINT/SIGTERM before delivery: {err}"),
-    })
+    unblock_sigint_sigterm()
 }
 
 pub(super) fn write_stdout_bytes(bytes: &[u8]) -> std::io::Result<()> {

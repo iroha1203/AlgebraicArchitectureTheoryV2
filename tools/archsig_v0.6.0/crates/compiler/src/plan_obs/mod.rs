@@ -18,7 +18,7 @@ use crate::shigure_bridge::{
 use crate::triage::resolve_named_decl;
 use archsig_eval::{SlotKey, plan_needed_observations, resolve_target_snapshot};
 use archsig_ir::model::FieldState;
-use archsig_ir::store::{HandleRef, load_handle_checked};
+use archsig_ir::store::{HandleRef, LoadedHandle, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, IrError, IrResult, MissingSlot, NextAction,
     ProofScopeKind, ResponseEnvelope, Verdict, WireJson, WireJsonExt,
@@ -160,6 +160,59 @@ pub fn compile_and_run_plan_obs(
         }
     };
 
+    let preloaded_handle = match req.mode {
+        PlanObsMode::FromHandle => {
+            let raw_handle = req.from_handle.as_deref().ok_or_else(|| {
+                IrError::usage("missing_handle", "`plan-obs --from` requires a handle ID")
+            })?;
+            let sd = ctx.state_dir.ok_or_else(|| {
+                IrError::usage(
+                    "missing_state_dir",
+                    "`plan-obs --from` requires a state directory containing handles",
+                )
+            })?;
+            let href = HandleRef::parse(raw_handle)?;
+            let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+            Some((href, loaded))
+        }
+        PlanObsMode::Interpretation => {
+            let interp_id = req.interpretation.as_deref().ok_or_else(|| {
+                IrError::usage(
+                    "missing_interpretation",
+                    "`plan-obs --interpretation` requires an interpretation ID",
+                )
+            })?;
+            if !ctx
+                .ir
+                .candidate_family
+                .interpretations
+                .contains_key(interp_id)
+            {
+                return Err(IrError::usage(
+                    "unknown_interpretation",
+                    format!("interpretation `{interp_id}` not found"),
+                ));
+            }
+            None
+        }
+        PlanObsMode::FromTrace => {
+            let trace_id = req.trace.as_deref().ok_or_else(|| {
+                IrError::usage(
+                    "missing_trace",
+                    "`plan-obs --from-trace` requires a trace ID",
+                )
+            })?;
+            if !ctx.ir.operation_system.traces.contains_key(trace_id) {
+                return Err(IrError::usage(
+                    "unknown_trace",
+                    format!("trace `{trace_id}` not found"),
+                ));
+            }
+            None
+        }
+        PlanObsMode::Needed | PlanObsMode::CheckFibers => None,
+    };
+
     let canonical_args = req.canonical_args(resolved_snap.as_deref());
     let cache_key = make_cache_key(ctx, "plan-obs", &canonical_args);
     if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
@@ -167,7 +220,12 @@ pub fn compile_and_run_plan_obs(
     }
 
     match req.mode {
-        PlanObsMode::FromHandle => run_plan_obs_from_handle(ctx, req, &cache_key, &canonical_args),
+        PlanObsMode::FromHandle => {
+            let (href, loaded) = preloaded_handle.ok_or_else(|| {
+                IrError::internal("missing_handle", "preloaded handle missing for plan-obs --from")
+            })?;
+            run_plan_obs_from_handle(ctx, req, &href, &loaded, &cache_key, &canonical_args)
+        }
         PlanObsMode::Needed => run_plan_obs_needed(
             ctx,
             resolved_snap.as_deref(),
@@ -192,20 +250,11 @@ pub fn compile_and_run_plan_obs(
 fn run_plan_obs_from_handle(
     ctx: &CompileCtx<'_>,
     req: &PlanObsRequest,
+    href: &HandleRef,
+    loaded: &LoadedHandle,
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let raw_handle = req.from_handle.as_deref().ok_or_else(|| {
-        IrError::usage("missing_handle", "`plan-obs --from` requires a handle ID")
-    })?;
-    let sd = ctx.state_dir.ok_or_else(|| {
-        IrError::usage(
-            "missing_state_dir",
-            "`plan-obs --from` requires a state directory containing handles",
-        )
-    })?;
-    let href = HandleRef::parse(raw_handle)?;
-    let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
 
     let mut slot_keys: BTreeSet<SlotKey> = loaded
         .stored
@@ -272,11 +321,11 @@ fn run_plan_obs_from_handle(
         ctx,
         cache_key,
         canonical_args,
-        Some(raw_handle),
+        req.from_handle.as_deref(),
         req,
         &outcome,
         WireJson::obj([
-            ("from", WireJson::Str(href.handle)),
+            ("from", WireJson::Str(href.handle.clone())),
             ("snapshot", WireJson::Str(outcome.snapshot_id.clone())),
         ]),
     )

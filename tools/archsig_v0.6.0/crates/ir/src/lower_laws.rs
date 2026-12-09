@@ -39,6 +39,8 @@ pub(crate) fn lower_views(
     for (mn, lm) in &laws.modules {
         for (vq, cv) in &lm.views {
             let refs = collect_typed_expr_refs(&cv.body);
+            let mut referenced_views = refs.view_qnames;
+            referenced_views.remove(vq);
             out.insert(
                 vq.clone(),
                 IrView {
@@ -49,6 +51,7 @@ pub(crate) fn lower_views(
                     ret_ty: cv.ret_ty.clone(),
                     observe_cost: cv.observe_cost.as_ref().map(lower_rat),
                     support_fields: refs.type_fields,
+                    referenced_views,
                     body: cv.body.clone(),
                 },
             );
@@ -110,13 +113,6 @@ fn expand_refs_with_views(
     (fields, view_qnames)
 }
 
-fn expand_refs(
-    exprs: &[&TypedExpr],
-    views: &BTreeMap<String, IrView>,
-) -> BTreeSet<(String, String)> {
-    expand_refs_with_views(exprs, views).0
-}
-
 fn resolve_op_qname(name: &str, module_name: &str, laws: &CheckedLawCatalog) -> Option<String> {
     let dref = DeclRef {
         module: None,
@@ -147,15 +143,19 @@ pub(crate) fn lower_exposes(
             let mut optional_reads = Vec::new();
             let mut observe_cost_count = 0usize;
             let mut clauses = Vec::with_capacity(ex.clauses.len());
+            let mut referenced_views = BTreeSet::new();
             for cl in &ex.clauses {
                 match cl {
                     CheckedExposeClause::Reads(exprs) => {
                         let refs: Vec<&TypedExpr> = exprs.iter().collect();
-                        reads_fields.extend(expand_refs(&refs, views));
+                        let (fs, vs) = expand_refs_with_views(&refs, views);
+                        reads_fields.extend(fs);
+                        referenced_views.extend(vs);
                         clauses.push(IrExposeClause::Reads(exprs.clone()));
                     }
                     CheckedExposeClause::OptionalReads { expr, cost } => {
-                        let fields = expand_refs(&[expr], views);
+                        let (fields, vs) = expand_refs_with_views(&[expr], views);
+                        referenced_views.extend(vs);
                         let ir_cost = cost.as_ref().map(lower_rat);
                         optional_reads.push(IrOptionalRead {
                             fields,
@@ -168,7 +168,9 @@ pub(crate) fn lower_exposes(
                     }
                     CheckedExposeClause::ObserveCost { expr, cost } => {
                         observe_cost_count += 1;
-                        cost_fields.extend(expand_refs(&[expr], views));
+                        let (fs, vs) = expand_refs_with_views(&[expr], views);
+                        cost_fields.extend(fs);
+                        referenced_views.extend(vs);
                         clauses.push(IrExposeClause::ObserveCost {
                             expr: expr.clone(),
                             cost: lower_rat(cost),
@@ -177,7 +179,9 @@ pub(crate) fn lower_exposes(
                 }
             }
             if let Some(w) = &ex.when_expr {
-                when_fields.extend(expand_refs(&[w], views));
+                let (fs, vs) = expand_refs_with_views(&[w], views);
+                when_fields.extend(fs);
+                referenced_views.extend(vs);
             }
             out.insert(
                 qname.clone(),
@@ -193,6 +197,7 @@ pub(crate) fn lower_exposes(
                     observe_cost_count,
                     when_expr: ex.when_expr.clone(),
                     clauses,
+                    referenced_views,
                 },
             );
         }
@@ -223,7 +228,7 @@ pub(crate) fn lower_invariants(
             if let Some(w) = &inv.when_expr {
                 exprs.push(w);
             }
-            let support_fields = expand_refs(&exprs, views);
+            let (support_fields, referenced_views) = expand_refs_with_views(&exprs, views);
             let expr_class = classify_typed_expr_class(&exprs, views);
             out.insert(
                 qname.clone(),
@@ -237,6 +242,7 @@ pub(crate) fn lower_invariants(
                     has_guard: inv.when_expr.is_some(),
                     expr_class,
                     support_fields,
+                    referenced_views,
                     when_expr: inv.when_expr.clone(),
                     body: inv.body.clone(),
                 },
@@ -273,7 +279,7 @@ pub(crate) fn lower_operation_system(
             if let Some(w) = &op.when_expr {
                 rhs_exprs.push(w);
             }
-            let read_fields = expand_refs(&rhs_exprs, views);
+            let (read_fields, referenced_views) = expand_refs_with_views(&rhs_exprs, views);
             let class = classify_typed_operation_class(op, views, &bundle.schemas);
             operations.insert(
                 qname.clone(),
@@ -288,6 +294,7 @@ pub(crate) fn lower_operation_system(
                     read_fields,
                     when_expr: op.when_expr.clone(),
                     post_assigns,
+                    referenced_views,
                 },
             );
         }
@@ -629,6 +636,7 @@ pub(crate) fn lower_correspondence_model(
             let params = lower_params(&mig.params);
             let mut via_decls = BTreeSet::new();
             let mut target_fields = BTreeSet::new();
+            let mut referenced_views = BTreeSet::new();
             let mut max_concurrent_changes = None;
             let mut max_temporary_bridges = None;
             let mut max_steps = None;
@@ -661,7 +669,9 @@ pub(crate) fn lower_correspondence_model(
                         when_expr,
                     } => {
                         if let Some(w) = when_expr {
-                            target_fields.extend(expand_refs(&[w], views));
+                            let (fs, vs) = expand_refs_with_views(&[w], views);
+                            target_fields.extend(fs);
+                            referenced_views.extend(vs);
                         }
                         ir_clauses.push(IrMigrationClause::Phase {
                             id: id.clone(),
@@ -707,6 +717,7 @@ pub(crate) fn lower_correspondence_model(
                     params,
                     via_decls,
                     target_fields,
+                    referenced_views,
                     max_concurrent_changes,
                     max_temporary_bridges,
                     max_steps,

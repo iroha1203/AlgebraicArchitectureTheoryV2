@@ -17,6 +17,7 @@ use crate::shigure_bridge::{
 use crate::solve::lower_expr::{
     MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
 };
+use archsig_eval::SnapshotOverlay;
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -33,11 +34,12 @@ use archsig_shigure::solve_multi_lift_task;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub fn run_merge_triple_lift(
+pub fn run_merge_triple_lift_with_preloaded(
     ctx: &CompileCtx<'_>,
     canon: &str,
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
+    preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let backends = vec![BackendKind::MultiLift];
     let inputs_doc = WireJson::obj([
@@ -47,7 +49,10 @@ pub fn run_merge_triple_lift(
             WireJson::Arr(req.handles.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
-    let (overlays, auto_snap) = load_overlays_from_handles(ctx, &req.handles)?;
+    let (overlays, auto_snap) = match preloaded {
+        Some(v) => v,
+        None => load_overlays_from_handles(ctx, &req.handles)?,
+    };
     let snap_id = if let Some(explicit) = req.snapshots.first() {
         resolve_target_snapshot(ctx.ir, Some(explicit)).map_err(eval_err_to_ir)?
     } else {

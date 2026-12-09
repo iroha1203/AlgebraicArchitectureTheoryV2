@@ -8,6 +8,7 @@ mod cmd_explain;
 mod cmd_maint;
 mod cmd_record;
 mod cmd_record_batch;
+mod cmd_record_batch_parse;
 mod help;
 mod human;
 mod loader;

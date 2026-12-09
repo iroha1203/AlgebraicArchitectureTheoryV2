@@ -11,8 +11,8 @@ use crate::shigure_bridge::{
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::{
-    InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
-    extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
+    InvariantEvalOutcome, InvariantStatus, SlotKey, SnapshotOverlay, VerifyEvalOptions,
+    evaluate_invariants, extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
 };
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
 use archsig_ir::store::{HandleRef, load_handle_checked};
@@ -65,6 +65,44 @@ impl Default for DiffRequest {
     }
 }
 
+fn normalize_changed_anchor(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let (path_raw, range_opt) = match trimmed.rsplit_once(':') {
+        Some((p, r))
+            if r == "file"
+                || (!r.is_empty() && r.bytes().all(|b| b.is_ascii_digit()))
+                || r.split_once('-').is_some_and(|(a, b)| {
+                    !a.is_empty()
+                        && !b.is_empty()
+                        && a.bytes().all(|x| x.is_ascii_digit())
+                        && b.bytes().all(|x| x.is_ascii_digit())
+                }) =>
+        {
+            (p, Some(r))
+        }
+        _ => (trimmed, None),
+    };
+    let unified = path_raw.replace('\\', "/");
+    let mut segs: Vec<&str> = Vec::new();
+    for seg in unified.split('/') {
+        match seg {
+            "" | "." => {}
+            other => segs.push(other),
+        }
+    }
+    let norm_path = if segs.is_empty() {
+        unified
+    } else {
+        segs.join("/")
+    };
+    match range_opt {
+        Some("file") => format!("{norm_path}:file"),
+        Some(r) if !r.contains('-') => format!("{norm_path}:{r}-{r}"),
+        Some(r) => format!("{norm_path}:{r}"),
+        None => norm_path,
+    }
+}
+
 impl DiffRequest {
     pub fn canonical_args(&self, resolved_base: Option<&str>) -> String {
         let opt_str = |v: &Option<String>| -> WireJson {
@@ -78,7 +116,7 @@ impl DiffRequest {
                 WireJson::Arr(
                     self.changed_anchors
                         .iter()
-                        .cloned()
+                        .map(|s| normalize_changed_anchor(s))
                         .map(WireJson::Str)
                         .collect(),
                 ),
@@ -191,20 +229,41 @@ pub fn compile_and_run_diff_with_dep_mode(
 
     let canonical_args = req.canonical_args(resolved_base.as_deref());
     let cache_key = make_cache_key(&eff_ctx, "diff", &canonical_args);
+    let preloaded_snapshots = match req.mode {
+        DiffMode::Impact => None,
+        DiffMode::Snapshots => {
+            let base_id = resolved_base.as_deref().unwrap_or_default();
+            match prepare_diff_snapshots_target(&eff_ctx, base_id, req, &cache_key, &canonical_args)?
+            {
+                Ok(v) => Some(v),
+                Err(early) => return Ok(early),
+            }
+        }
+    };
     if let Some(hit) = try_load_cached_compute(&eff_ctx, &cache_key)? {
         return Ok(hit);
     }
 
     match req.mode {
         DiffMode::Impact => run_diff_impact(&eff_ctx, req, &cache_key, &canonical_args),
-        DiffMode::Snapshots => run_diff_snapshots(
-            &eff_ctx,
-            resolved_base.as_deref().unwrap_or_default(),
-            req,
-            &cache_key,
-            &canonical_args,
-            dep_mode,
-        ),
+        DiffMode::Snapshots => {
+            let (base_id, base_snap, target_label, after_snap_opt, after_overlay_opt) =
+                preloaded_snapshots.ok_or_else(|| {
+                    IrError::internal("diff_state_error", "missing preloaded snapshot target")
+                })?;
+            run_diff_snapshots(
+                &eff_ctx,
+                base_id,
+                base_snap,
+                target_label,
+                after_snap_opt,
+                after_overlay_opt,
+                req,
+                &cache_key,
+                &canonical_args,
+                dep_mode,
+            )
+        }
     }
 }
 
@@ -214,8 +273,12 @@ fn run_diff_impact(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let seeds: Vec<IrNode> = req
+    let normalized_changed: Vec<String> = req
         .changed_anchors
+        .iter()
+        .map(|p| normalize_changed_anchor(p))
+        .collect();
+    let seeds: Vec<IrNode> = normalized_changed
         .iter()
         .map(|p| IrNode::Anchor(p.clone()))
         .collect();
@@ -240,6 +303,14 @@ fn run_diff_impact(
                 impacted_subjects.insert(format!("{type_qname}.{field}"));
             }
             IrNode::Derived(d) => {
+                if let Some(rest) = d
+                    .strip_prefix("subject:")
+                    .or_else(|| d.strip_prefix("complete:"))
+                    .or_else(|| d.strip_prefix("alias:"))
+                    && let Some((snap_id, _)) = rest.split_once(':')
+                {
+                    impacted_snapshots.insert(snap_id.to_owned());
+                }
                 impacted_derived.insert(d.clone());
             }
             IrNode::Anchor(_) | IrNode::LawDecl { .. } => {}
@@ -291,13 +362,7 @@ fn run_diff_impact(
         WireJson::obj([
             (
                 "changed_anchors",
-                WireJson::Arr(
-                    req.changed_anchors
-                        .iter()
-                        .cloned()
-                        .map(WireJson::Str)
-                        .collect(),
-                ),
+                WireJson::Arr(normalized_changed.into_iter().map(WireJson::Str).collect()),
             ),
             (
                 "affected_law_decls",
@@ -369,19 +434,26 @@ fn run_diff_impact(
     )
 }
 
-fn run_diff_snapshots(
-    ctx: &CompileCtx<'_>,
-    base_id: &str,
+type PreloadedDiffSnapshots<'a> = (
+    &'a str,
+    &'a IrSnapshot,
+    String,
+    Option<&'a IrSnapshot>,
+    Option<SnapshotOverlay>,
+);
+
+fn prepare_diff_snapshots_target<'a>(
+    ctx: &CompileCtx<'a>,
+    base_id: &'a str,
     req: &DiffRequest,
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
-    dep_mode: DepAnalysisMode,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+) -> IrResult<Result<PreloadedDiffSnapshots<'a>, (ResponseEnvelope, EvidenceDoc)>> {
     let base_snap = ctx.ir.object_model.snapshots.get(base_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{base_id}` missing"))
     })?;
 
-    let (target_label, after_snap_opt, after_overlay_opt) = if let Some(hraw) = &req.on_handle {
+    if let Some(hraw) = &req.on_handle {
         let sd = ctx.state_dir.ok_or_else(|| {
             IrError::usage(
                 "missing_state_dir",
@@ -404,7 +476,8 @@ fn run_diff_snapshots(
                         inputs_doc: WireJson::obj([("on", WireJson::Str(hraw.clone()))]),
                     },
                     e,
-                );
+                )
+                .map(Err);
             }
         };
         if ov.snapshot_id.as_deref().is_some_and(|sid| sid != base_id) {
@@ -421,7 +494,7 @@ fn run_diff_snapshots(
             }
         }
         ov.snapshot_id = Some(base_id.to_owned());
-        (hraw.clone(), None, Some(ov))
+        Ok(Ok((base_id, base_snap, hraw.clone(), None, Some(ov))))
     } else {
         let tid = req.target_snapshot.as_deref().ok_or_else(|| {
             IrError::usage(
@@ -432,8 +505,23 @@ fn run_diff_snapshots(
         let tsnap = ctx.ir.object_model.snapshots.get(tid).ok_or_else(|| {
             IrError::usage("unknown_snapshot", format!("snapshot `{tid}` missing"))
         })?;
-        (tid.to_owned(), Some(tsnap), None)
-    };
+        Ok(Ok((base_id, base_snap, tid.to_owned(), Some(tsnap), None)))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_diff_snapshots(
+    ctx: &CompileCtx<'_>,
+    base_id: &str,
+    base_snap: &IrSnapshot,
+    target_label: String,
+    after_snap_opt: Option<&IrSnapshot>,
+    after_overlay_opt: Option<SnapshotOverlay>,
+    req: &DiffRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+    dep_mode: DepAnalysisMode,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
 
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("snapshots".to_owned())),

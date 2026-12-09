@@ -867,11 +867,20 @@ pub(crate) fn format_ir_value(val: &IrValue) -> String {
 }
 
 fn provenance_digest_tag(p: &crate::provenance::ProvenanceRef) -> String {
-    match (&p.anchor_path, &p.range_label) {
+    let base = match (&p.anchor_path, &p.range_label) {
         (Some(ap), Some(rl)) => format!("{}@{ap}:{rl}", p.origin_id),
         (Some(ap), None) => format!("{}@{ap}", p.origin_id),
         _ => p.origin_id.clone(),
-    }
+    };
+    let span_s = match p.byte_span {
+        Some((s, e)) => format!("some({s}..{e})"),
+        None => "none".to_owned(),
+    };
+    format!(
+        "{base}[{span_s}|{}..{}]",
+        opt_usize_tag(p.line_start),
+        opt_usize_tag(p.line_end)
+    )
 }
 
 fn digest_origins(ir: &UnifiedIr) -> Vec<WireJson> {

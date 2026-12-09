@@ -8,7 +8,7 @@ use crate::solve::algebraic_finalize::{
     finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
     handle_alg_error,
 };
-use crate::solve::ariadne_cache::AriadneCoeff;
+use crate::solve::ariadne_cache::{AriadneCacheError, AriadneCoeff};
 use crate::solve::ariadne_solve::{EdgeVarShift, PreparedAriadne};
 use crate::solve::restore::restore_and_reeval_candidate;
 use archsig_eval::EvalError;
@@ -37,9 +37,20 @@ pub(super) fn run_ariadne_alg<T, F>(
 where
     F: FnOnce() -> Result<T, AlgebraError>,
 {
+    run_ariadne_cached(dctx, || f().map_err(AriadneCacheError::Alg))
+}
+
+pub(super) fn run_ariadne_cached<T, F>(
+    dctx: &DomainDispatchCtx<'_>,
+    f: F,
+) -> IrResult<Result<T, (ResponseEnvelope, EvidenceDoc)>>
+where
+    F: FnOnce() -> Result<T, AriadneCacheError>,
+{
     match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, f) {
         Ok(Ok(val)) => Ok(Ok(val)),
-        Ok(Err(AlgebraError::Cancelled { signal, detail }))
+        Ok(Err(AriadneCacheError::Ir(ir_err))) => Err(ir_err),
+        Ok(Err(AriadneCacheError::Alg(AlgebraError::Cancelled { signal, detail })))
         | Err(EvalError::Interrupted { signal, detail }) => finalize_interrupted(
             dctx.ctx,
             "solve",
@@ -50,8 +61,12 @@ where
             dctx.inputs_doc.clone(),
         )
         .map(Err),
-        Ok(Err(err)) => handle_alg_error(dctx, BackendKind::ShigureSolve, err).map(Err),
-        Err(eval_err) => handle_diag_eval_error(dctx, vec![BackendKind::ShigureSolve], eval_err).map(Err),
+        Ok(Err(AriadneCacheError::Alg(err))) => {
+            handle_alg_error(dctx, BackendKind::ShigureSolve, err).map(Err)
+        }
+        Err(eval_err) => {
+            handle_diag_eval_error(dctx, vec![BackendKind::ShigureSolve], eval_err).map(Err)
+        }
     }
 }
 

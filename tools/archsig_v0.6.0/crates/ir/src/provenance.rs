@@ -179,7 +179,9 @@ pub fn resolve_provenance_with_anchor_cached(
         let cached_sf = if let Some(cache) = source_cache {
             match cache.get_or_load_opt(root, &anc.path) {
                 Ok(opt) => opt.map(|c| c.source),
-                Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
+                Err(err) if err.code == "symlink_forbidden" || err.code == "input_too_large" => {
+                    return Err(err.into());
+                }
                 Err(_) => None,
             }
         } else {
@@ -189,7 +191,9 @@ pub fn resolve_provenance_with_anchor_cached(
                     anc.path.clone(),
                     text,
                 ))),
-                Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
+                Err(err) if err.code == "symlink_forbidden" || err.code == "input_too_large" => {
+                    return Err(err.into());
+                }
                 Err(_) => None,
             }
         };

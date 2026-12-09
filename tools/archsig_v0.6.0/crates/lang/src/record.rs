@@ -10,10 +10,12 @@ use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
 use crate::error::{LangError, LangResult};
 use crate::fmt::archmap::format_archmap_file;
 use crate::lock::{
-    AnchorStatus, build_full_lock, check_lock_with_root, compute_anchor_entry,
-    compute_schema_lock_entries, read_no_symlink, reject_symlink_if_exists, reject_symlink_rel,
-    write_atomic_no_symlink_opts, write_lock_atomic_opts,
+    AnchorStatus, build_full_lock_with_cache, check_lock_with_root_opts,
+    compute_anchor_entry_cached, compute_schema_lock_entries, read_bounded_opt_no_symlink,
+    reject_symlink_if_exists, reject_symlink_rel, write_atomic_no_symlink_opts,
+    write_lock_atomic_opts,
 };
+use crate::source_cache::SourceFileCache;
 use crate::parser::archmap::parse_archmap_file;
 use crate::parser::law::parse_law_file;
 use crate::parser::lock::parse_lock_file;
@@ -81,6 +83,7 @@ pub struct RecordBatchRequest {
     pub new_origin: Option<OriginDecl>,
     pub reuse_origin_if_identical: bool,
     pub actions: Vec<RecordAction>,
+    pub max_file_bytes: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,6 +128,7 @@ pub fn record_fact(
             new_origin: req.new_origin,
             reuse_origin_if_identical: false,
             actions: req.action.into_iter().collect(),
+            max_file_bytes: None,
         },
         None,
         false,
@@ -139,16 +143,19 @@ pub fn record_batch_opts(
     root_override: Option<&Path>,
     no_fsync: bool,
 ) -> LangResult<RecordOutcome> {
-    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
-    let ws_text = read_no_symlink(workspace_path)?;
+    let max_bytes = req.max_file_bytes;
+    let ws_dir = workspace_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let _guard = WriteLockGuard::acquire(ws_dir)?;
+    let ws_text = read_bounded_opt_no_symlink(workspace_path, max_bytes)?;
     let ws_src = SourceFile::new(0, workspace_path.display().to_string(), ws_text);
     let ws_ast = parse_workspace_file(&ws_src)?;
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &ws_ast.root)?,
     };
-
-    let _guard = WriteLockGuard::acquire(ws_dir)?;
 
     let target_map_rel = normalize_rel_match(map_rel_path);
     if !ws_ast
@@ -167,7 +174,11 @@ pub fn record_batch_opts(
     for rel in &ws_ast.schemas {
         let p = resolve_rel_path(ws_dir, rel)?;
         reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        let src = SourceFile::new(
+            files.len(),
+            p.display().to_string(),
+            read_bounded_opt_no_symlink(&p, max_bytes)?,
+        );
         schema_asts.push(parse_schema_file(&src)?);
         files.push(src);
     }
@@ -175,7 +186,11 @@ pub fn record_batch_opts(
     for rel in &ws_ast.laws {
         let p = resolve_rel_path(ws_dir, rel)?;
         reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        let src = SourceFile::new(
+            files.len(),
+            p.display().to_string(),
+            read_bounded_opt_no_symlink(&p, max_bytes)?,
+        );
         law_asts.push(parse_law_file(&src)?);
         files.push(src);
     }
@@ -185,7 +200,11 @@ pub fn record_batch_opts(
     for (idx, rel) in ws_ast.maps.iter().enumerate() {
         let p = resolve_rel_path(ws_dir, rel)?;
         reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        let src = SourceFile::new(
+            files.len(),
+            p.display().to_string(),
+            read_bounded_opt_no_symlink(&p, max_bytes)?,
+        );
         map_asts.push(parse_archmap_file(&src)?);
         files.push(src);
         if normalize_rel_match(rel) == target_map_rel {
@@ -201,7 +220,7 @@ pub fn record_batch_opts(
 
     let lock_path = ws_dir.join("archsig.lock");
     let lock_ast = if lock_path.exists() {
-        let text = read_no_symlink(&lock_path)?;
+        let text = read_bounded_opt_no_symlink(&lock_path, max_bytes)?;
         let src = SourceFile::new(files.len(), lock_path.display().to_string(), text);
         let parsed = parse_lock_file(&src)?;
         files.push(src);
@@ -209,6 +228,8 @@ pub fn record_batch_opts(
     } else {
         None
     };
+
+    let mut source_cache = SourceFileCache::for_limit(max_bytes);
 
     // 新規アンカーの実ファイル・行範囲を先行検証。
     // 再利用される既存 origin および既に別内容でロック済みのアンカーは新規追記対象から外して保護する。
@@ -230,7 +251,7 @@ pub fn record_batch_opts(
         let reused = req.reuse_origin_if_identical
             && target_has_identical_origin(&map_asts[target_idx], req.module_name.as_deref(), orig);
         if let Some(anc) = &orig.anchor {
-            let _ = compute_anchor_entry(&root_dir, anc)?;
+            let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
             if !reused {
                 push_new_anchor(anc);
             }
@@ -245,7 +266,7 @@ pub fn record_batch_opts(
                 orig,
             );
             if let Some(anc) = &orig.anchor {
-                let _ = compute_anchor_entry(&root_dir, anc)?;
+                let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
                 if !reused {
                     push_new_anchor(anc);
                 }
@@ -253,12 +274,13 @@ pub fn record_batch_opts(
         }
     }
     for anc in &action_anchors {
-        let _ = compute_anchor_entry(&root_dir, anc)?;
+        let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
         push_new_anchor(anc);
     }
     let mut new_lock_entries = Vec::new();
     for anc in &new_anchors {
-        let (fdig, fbytes, lentry) = compute_anchor_entry(&root_dir, anc)?;
+        let (fdig, fbytes, lentry) =
+            compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
         let conflicts_locked = lock_ast.as_ref().is_some_and(|lf| {
             lf.sources.iter().any(|s| {
                 s.path == anc.path
@@ -298,7 +320,12 @@ pub fn record_batch_opts(
     // 既存ロック済みアンカーのドリフト警告を収集（値は決して上書きしない）
     let mut warnings = Vec::new();
     if lock_ast.is_some() {
-        let rep = check_lock_with_root(&root_dir, &updated_bundle)?;
+        let rep = check_lock_with_root_opts(
+            &root_dir,
+            &updated_bundle,
+            crate::lock::LockCheckMode::Full,
+            &mut source_cache,
+        )?;
         for entry in rep.anchors {
             let is_newly_added = new_lock_entries
                 .iter()
@@ -357,8 +384,6 @@ pub fn record_batch_opts(
                         src_entry
                             .anchors
                             .sort_by(|a, b| a.range_label.cmp(&b.range_label));
-                    }
-                    if src_entry.anchors.len() <= 1 && !already_exists {
                         src_entry.digest = fdig;
                         src_entry.bytes = fbytes;
                     }
@@ -375,7 +400,7 @@ pub fn record_batch_opts(
             }
             existing
         } else {
-            build_full_lock(&root_dir, &updated_bundle)?
+            build_full_lock_with_cache(&root_dir, &updated_bundle, &mut source_cache)?
         };
         if next_lock.version == 0 {
             next_lock.version = 1;
@@ -455,11 +480,13 @@ fn collect_action_anchors(act: &RecordAction, out: &mut Vec<SourceAnchor>) {
     }
 }
 
+type SnapshotSubjectEntry = Option<(crate::ast::types::TypeRef, Option<String>)>;
+
 type SnapshotSubjectIndex = std::collections::BTreeMap<
     String,
     (
         Option<String>,
-        std::collections::BTreeMap<String, (crate::ast::types::TypeRef, Option<String>)>,
+        std::collections::BTreeMap<String, SnapshotSubjectEntry>,
     ),
 >;
 
@@ -471,8 +498,17 @@ fn collect_existing_snap_subjects(map_asts: &[ArchMapFile]) -> SnapshotSubjectIn
                 if let ArchMapItem::Snapshot(s) = it {
                     let mut subjs = std::collections::BTreeMap::new();
                     for si in &s.items {
-                        if let SnapshotItem::Subject(sub) = si {
-                            subjs.insert(sub.id.clone(), (sub.ty.clone(), sub.owned_by.clone()));
+                        match si {
+                            SnapshotItem::Subject(sub) => {
+                                subjs.insert(
+                                    sub.id.clone(),
+                                    Some((sub.ty.clone(), sub.owned_by.clone())),
+                                );
+                            }
+                            SnapshotItem::Remove(RemoveDecl::Subject { subject, .. }) => {
+                                subjs.insert(subject.clone(), None);
+                            }
+                            _ => {}
                         }
                     }
                     raw.insert(s.id.clone(), (s.extends.clone(), subjs));
@@ -488,6 +524,11 @@ fn find_inherited_subject(
     subj_id: &str,
     existing_snaps: &SnapshotSubjectIndex,
 ) -> Option<(crate::ast::types::TypeRef, Option<String>)> {
+    if let Some((_, own_subjs)) = existing_snaps.get(&snap.id)
+        && matches!(own_subjs.get(subj_id), Some(None))
+    {
+        return None;
+    }
     let mut cur_ext = snap.extends.as_deref();
     let mut depth = 0usize;
     while let Some(pid) = cur_ext {
@@ -499,7 +540,7 @@ fn find_inherited_subject(
             break;
         };
         if let Some(found) = subjs.get(subj_id) {
-            return Some(found.clone());
+            return found.clone();
         }
         cur_ext = next_ext.as_deref();
     }
@@ -596,10 +637,18 @@ fn apply_single_action(
             mut subject,
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
-            let existing_idx = snap
-                .items
-                .iter()
-                .position(|it| matches!(it, SnapshotItem::Subject(s) if s.id == subject.id));
+            let last_subj_pos = snap.items.iter().rposition(|it| {
+                matches!(it, SnapshotItem::Subject(s) if s.id == subject.id)
+                    || matches!(
+                        it,
+                        SnapshotItem::Remove(RemoveDecl::Subject { subject: rem_id, .. })
+                            if rem_id == &subject.id
+                    )
+            });
+            let existing_idx = match last_subj_pos {
+                Some(idx) if matches!(snap.items[idx], SnapshotItem::Subject(_)) => Some(idx),
+                _ => None,
+            };
             if let Some(idx) = existing_idx {
                 if let SnapshotItem::Subject(existing) = &mut snap.items[idx] {
                     if !type_refs_compatible(&existing.ty, &subject.ty) {
@@ -698,7 +747,7 @@ fn apply_single_action(
                     .1
                     .insert(
                         subject.id.clone(),
-                        (subject.ty.clone(), subject.owned_by.clone()),
+                        Some((subject.ty.clone(), subject.owned_by.clone())),
                     );
                 snap.items.push(SnapshotItem::Subject(subject));
             }
@@ -714,13 +763,18 @@ fn apply_single_action(
             snapshot_id,
             remove,
         } => {
-            if let RemoveDecl::Subject { ref subject, .. } = remove
-                && let Some((_, subjs)) = existing_snaps.get_mut(&snapshot_id)
-            {
-                subjs.remove(subject);
-            }
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
-            snap.items.push(SnapshotItem::Remove(remove));
+            let extends = snap.extends.clone();
+            if let RemoveDecl::Subject { ref subject, .. } = remove {
+                snap.items.push(SnapshotItem::Remove(remove.clone()));
+                existing_snaps
+                    .entry(snapshot_id)
+                    .or_insert_with(|| (extends, std::collections::BTreeMap::new()))
+                    .1
+                    .insert(subject.clone(), None);
+            } else {
+                snap.items.push(SnapshotItem::Remove(remove));
+            }
         }
         RecordAction::AddCandidate {
             snapshot_id,

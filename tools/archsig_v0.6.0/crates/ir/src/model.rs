@@ -277,6 +277,7 @@ pub struct IrOperation {
     pub read_fields: BTreeSet<(String, String)>,
     pub when_expr: Option<TypedExpr>,
     pub post_assigns: Vec<IrPostAssign>,
+    pub referenced_views: BTreeSet<String>,
 }
 
 /// 2. `OperationSystem` 内の観測入出力トレース。
@@ -307,6 +308,7 @@ pub struct IrView {
     pub ret_ty: ResolvedType,
     pub observe_cost: Option<IrRat>,
     pub support_fields: BTreeSet<(String, String)>,
+    pub referenced_views: BTreeSet<String>,
     pub body: TypedExpr,
 }
 
@@ -331,6 +333,7 @@ pub struct IrExpose {
     pub observe_cost_count: usize,
     pub when_expr: Option<TypedExpr>,
     pub clauses: Vec<IrExposeClause>,
+    pub referenced_views: BTreeSet<String>,
 }
 
 /// Čech 被覆上の重なり辺または三重重なり面。
@@ -369,6 +372,7 @@ pub struct IrInvariant {
     pub has_guard: bool,
     pub expr_class: ExprClass,
     pub support_fields: BTreeSet<(String, String)>,
+    pub referenced_views: BTreeSet<String>,
     pub when_expr: Option<TypedExpr>,
     pub body: TypedExpr,
 }
@@ -441,6 +445,7 @@ pub struct IrMigration {
     pub params: Vec<(String, ResolvedType)>,
     pub via_decls: BTreeSet<String>,
     pub target_fields: BTreeSet<(String, String)>,
+    pub referenced_views: BTreeSet<String>,
     pub max_concurrent_changes: Option<u64>,
     pub max_temporary_bridges: Option<u64>,
     pub max_steps: Option<u64>,

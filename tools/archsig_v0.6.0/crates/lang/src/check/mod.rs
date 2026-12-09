@@ -73,9 +73,17 @@ pub fn check_bundle(
 
 /// `archsig.workspace` パスから全ファイル（schema / law / archmap / 任意の `archsig.lock`）を読み込み検査する。
 pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
+    load_workspace_with_limit(workspace_path, None)
+}
+
+/// 読込ファイルサイズ上限を指定して `archsig.workspace` 全体を読み込み検査する。
+pub fn load_workspace_with_limit(
+    workspace_path: &Path,
+    max_file_bytes: Option<u64>,
+) -> LangResult<CheckedBundle> {
     let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
     let mut files = Vec::new();
-    let ws_src = read_source(workspace_path, 0)?;
+    let ws_src = read_source(workspace_path, 0, max_file_bytes)?;
     let ws_ast = parse_workspace_file(&ws_src)?;
     files.push(ws_src);
 
@@ -84,7 +92,7 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
     for rel in &ws_ast.schemas {
         let p = resolve_rel_path(ws_dir, rel)?;
         crate::lock::reject_symlink_rel(ws_dir, rel)?;
-        let src = read_source(&p, files.len())?;
+        let src = read_source(&p, files.len(), max_file_bytes)?;
         schema_asts.push(parse_schema_file(&src)?);
         files.push(src);
     }
@@ -92,7 +100,7 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
     for rel in &ws_ast.laws {
         let p = resolve_rel_path(ws_dir, rel)?;
         crate::lock::reject_symlink_rel(ws_dir, rel)?;
-        let src = read_source(&p, files.len())?;
+        let src = read_source(&p, files.len(), max_file_bytes)?;
         law_asts.push(parse_law_file(&src)?);
         files.push(src);
     }
@@ -100,14 +108,14 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
     for rel in &ws_ast.maps {
         let p = resolve_rel_path(ws_dir, rel)?;
         crate::lock::reject_symlink_rel(ws_dir, rel)?;
-        let src = read_source(&p, files.len())?;
+        let src = read_source(&p, files.len(), max_file_bytes)?;
         map_asts.push(parse_archmap_file(&src)?);
         files.push(src);
     }
 
     let lock_path = ws_dir.join("archsig.lock");
     let lock_ast = if lock_path.exists() {
-        let src = read_source(&lock_path, files.len())?;
+        let src = read_source(&lock_path, files.len(), max_file_bytes)?;
         let parsed = parse_lock_file(&src)?;
         files.push(src);
         Some(parsed)
@@ -118,8 +126,8 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
     check_bundle(files, &ws_ast, &schema_asts, &law_asts, &map_asts, lock_ast)
 }
 
-fn read_source(path: &Path, id: usize) -> LangResult<SourceFile> {
-    let text = crate::lock::read_no_symlink(path)?;
+fn read_source(path: &Path, id: usize, max_file_bytes: Option<u64>) -> LangResult<SourceFile> {
+    let text = crate::lock::read_bounded_opt_no_symlink(path, max_file_bytes)?;
     Ok(SourceFile::new(id, path.display().to_string(), text))
 }
 

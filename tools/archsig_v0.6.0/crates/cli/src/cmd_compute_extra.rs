@@ -159,7 +159,8 @@ pub(crate) fn run_tla_export_cmd(
     let target_map_path = if let Some(m) = global.maps.first() {
         Some(m.display().to_string())
     } else if let Some(wp) = &ctx_loaded.ws_path
-        && let Ok(text) = archsig_lang::lock::read_no_symlink(wp)
+        && let Ok(text) =
+            archsig_lang::lock::read_bounded_opt_no_symlink(wp, Some(global.max_file_bytes))
         && let Ok(ws_ast) = archsig_lang::parser::workspace::parse_workspace_file(
             &archsig_lang::span::SourceFile::new(0, wp.display().to_string(), text),
         )
@@ -207,9 +208,9 @@ pub(crate) fn run_tla_ingest_cmd(
     stderr: &mut String,
 ) -> CmdResult {
     if global.locked {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "`archsig tla ingest` modifies `.archmap` and `archsig.lock`, so `--locked` cannot be used",
+        return Err(IrError::invalid(
+            "lock_stale",
+            "`--locked` forbids modifying `.archmap` and `archsig.lock` via `archsig tla ingest`",
         ));
     }
     let mapping_raw = opts.mapping.as_ref().ok_or_else(|| {
@@ -265,7 +266,7 @@ pub(crate) fn run_tla_ingest_cmd(
     let freshness = if global.no_root {
         SourceFreshness::Unchecked
     } else if let Some(wp) = &workspace_path {
-        let bundle = archsig_lang::check::load_workspace(wp)?;
+        let bundle = archsig_lang::check::load_workspace_with_limit(wp, Some(global.max_file_bytes))?;
         let ws_base = wp
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -274,7 +275,7 @@ pub(crate) fn run_tla_ingest_cmd(
             Some(r) => r.clone(),
             None => archsig_lang::check::resolve_ws_root(ws_base, &bundle.workspace.root)?,
         };
-        let mut source_cache = SourceFileCache::default();
+        let mut source_cache = SourceFileCache::with_max_file_bytes(global.max_file_bytes);
         let rep = check_lock_with_root_opts(
             &eff_root,
             &bundle,

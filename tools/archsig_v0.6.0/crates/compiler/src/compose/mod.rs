@@ -173,6 +173,14 @@ pub fn compile_and_run_compose(
 
     let canon = req.canonical_args();
     let cache_key = make_cache_key(ctx, "compose", &canon);
+    let preloaded_merge = if req.mode == ComposeMode::Merge && req.handles.len() >= 2 {
+        Some(crate::compose::merge::load_overlays_from_handles(
+            ctx,
+            &req.handles,
+        )?)
+    } else {
+        None
+    };
     if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
         return Ok(hit);
     }
@@ -181,7 +189,13 @@ pub fn compile_and_run_compose(
         ComposeMode::Assemble => {
             crate::compose::assemble::run_assemble(ctx, &canon, Some(&cache_key), req)
         }
-        ComposeMode::Merge => crate::compose::merge::run_merge(ctx, &canon, Some(&cache_key), req),
+        ComposeMode::Merge => crate::compose::merge::run_merge_with_preloaded(
+            ctx,
+            &canon,
+            Some(&cache_key),
+            req,
+            preloaded_merge,
+        ),
         ComposeMode::Visibility => {
             crate::compose::visibility::run_visibility(ctx, &canon, Some(&cache_key), req)
         }
