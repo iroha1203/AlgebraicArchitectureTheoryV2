@@ -9,7 +9,8 @@ use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::shigure_silence::finalize_guarded_undetermined_outcome;
 use archsig_ir::model::IrTrace;
@@ -169,9 +170,11 @@ pub(crate) fn run_plan_obs_hankel(
         );
     }
 
-    let checked = match validate_hankel_task(built.spec.clone(), prov.clone()) {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "hankel_validation", || {
+        validate_hankel_task(built.spec.clone(), prov.clone())
+    }) {
         Ok(c) => c,
-        Err(e) => {
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -179,7 +182,7 @@ pub(crate) fn run_plan_obs_hankel(
                     command: "plan-obs",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("hankel validation failed: {e:?}"),
+                    detail: format!("hankel validation failed: {detail}"),
                     backends_used: vec![BackendKind::HankelRealization],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
@@ -187,6 +190,16 @@ pub(crate) fn run_plan_obs_hankel(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+            );
+        }
+        Err(e) => {
+            return handle_eval_err_or_undet(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                vec![BackendKind::HankelRealization],
+                inputs_doc,
+                e,
             );
         }
     };
@@ -367,9 +380,14 @@ pub(crate) fn run_plan_obs_hankel(
                 minimality_check: req.check_minimality.then_some(left_body),
                 compare_realizations: compare_body,
             };
-            let checked_v = match validate_hankel_task(verify_spec, prov) {
+            let checked_v = match run_shigure_validated(
+                ctx.ir,
+                ctx.control,
+                "hankel_verify_validation",
+                || validate_hankel_task(verify_spec, prov),
+            ) {
                 Ok(c) => c,
-                Err(e) => {
+                Err(archsig_eval::EvalError::Invalid(detail)) => {
                     return finalize_undetermined_outcome(
                         ctx,
                         Some(cache_key),
@@ -377,7 +395,7 @@ pub(crate) fn run_plan_obs_hankel(
                             command: "plan-obs",
                             canonical_args,
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!("hankel compare/minimality validation failed: {e:?}"),
+                            detail: format!("hankel compare/minimality validation failed: {detail}"),
                             backends_used: vec![BackendKind::HankelRealization],
                             scope_kind: ProofScopeKind::ExactAlgebraicModel,
                             vacuously_true_empty_fiber: false,
@@ -385,6 +403,16 @@ pub(crate) fn run_plan_obs_hankel(
                             next_actions: Vec::new(),
                             inputs_doc,
                         },
+                    );
+                }
+                Err(e) => {
+                    return handle_eval_err_or_undet(
+                        ctx,
+                        "plan-obs",
+                        canonical_args,
+                        vec![BackendKind::HankelRealization],
+                        inputs_doc,
+                        e,
                     );
                 }
             };

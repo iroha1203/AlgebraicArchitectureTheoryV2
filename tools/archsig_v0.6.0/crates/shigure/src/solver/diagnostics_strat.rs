@@ -92,7 +92,13 @@ pub(crate) fn compute_polynomial_stratification(
     match base_domain {
         CoeffDomain::Q => stratify_over_field(&QStratBackend, &input),
         CoeffDomain::Fp(p) => {
-            if !archsig_common::prime::is_prime(p) {
+            let prime = crate::control::is_prime_checked(p, "diagnostics_stratify").map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
+                    domain: base_domain.clone(),
+                    detail: err.to_string(),
+                })
+            })?;
+            if !prime {
                 return Err(SilenceReason::UnsupportedCoeffRing {
                     domain: base_domain.clone(),
                     detail: format!("base_domain modulus {p} is not prime"),
@@ -603,12 +609,12 @@ pub(crate) fn compute_r_point_contrast(
     match base_domain {
         CoeffDomain::Q => r_point_contrast_field(&QFieldAdapter, &input),
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: base_domain.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             r_point_contrast_field(
                 &FpFieldAdapter {
                     p: p.clone(),

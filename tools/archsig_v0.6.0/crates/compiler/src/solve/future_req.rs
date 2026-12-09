@@ -3,12 +3,13 @@
 use crate::poly_lower::{PolyLowerError, detect_coeff_domain};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
-    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, map_silence_reason,
-    run_shigure_guarded, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
+    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::future_req_lower::{FreqErrKind, FutureReqSpecArgs, build_future_req_spec};
-use archsig_eval::{EvalError, SlotKey, resolve_invariant};
+use archsig_eval::{SlotKey, resolve_invariant};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, InvariantRole,
@@ -295,27 +296,22 @@ pub fn run_solve_future_req(
         }
     };
 
-    let checked = validate_multi_lift_task(spec).map_err(|e| {
-        IrError::invalid(
-            "multi_lift_validation",
-            format!("future_req spec validation failed: {e:?}"),
-        )
-    })?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
+        validate_multi_lift_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
     {
         Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
+        Err(e) => {
+            return handle_eval_err_or_undet(
                 ctx,
                 "solve",
                 canon,
-                signal,
-                detail,
                 vec![BackendKind::MultiLift],
                 inputs_doc,
+                e,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     let checks = shigure_checks_to_ir(&sh_out.applicability);

@@ -1,7 +1,8 @@
 //! 解の量化 4 階層 $E/U/G/Q$・$G \iff U \wedge Q$ 検証・必要スロット極小横断集合の計算接続。
 
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded, shigure_checks_to_ir,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use archsig_eval::{
     FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, InvariantStatus, SlotKey,
@@ -406,8 +407,14 @@ fn execute_quantifier_spec(
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let Ok(checked) = validate_partial_task(spec) else {
-        return QuantifierSpecExec::Unavailable;
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "partial_quantifier", || {
+        validate_partial_task(spec)
+    }) {
+        Ok(c) => c,
+        Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+            return QuantifierSpecExec::Interrupted(signal, detail);
+        }
+        Err(_) => return QuantifierSpecExec::Unavailable,
     };
     let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
         Ok(o) => o,

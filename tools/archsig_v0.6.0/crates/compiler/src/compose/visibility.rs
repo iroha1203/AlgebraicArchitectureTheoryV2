@@ -11,7 +11,8 @@ use crate::compose::{
 };
 use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted, run_shigure_guarded,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
+    handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::{Checkpoint, Signal};
 use archsig_eval::EvalError;
@@ -333,8 +334,14 @@ pub fn run_visibility(
         }
     };
 
-    let checked = validate_visibility_task(task_spec)
-        .map_err(|e| IrError::invalid("visibility_validation", e.to_string()))?;
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "visibility_validation", || {
+        validate_visibility_task(task_spec)
+    }) {
+        Ok(c) => c,
+        Err(e) => {
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+        }
+    };
     let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_visibility_task(&checked))
     {
         Ok(o) => o,

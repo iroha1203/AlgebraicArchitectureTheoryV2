@@ -54,11 +54,8 @@ impl OpenRepairField for FpElem {
     fn from_lit(lit: &ScalarLit) -> Result<Self, SilenceReason> {
         match lit {
             ScalarLit::Fp { value, modulus } => {
-                FpElem::new(BigInt::from(value.clone()), modulus.clone()).ok_or_else(|| {
-                    map_algebra_err(AlgebraError::InvalidPrimeModulus {
-                        modulus: modulus.clone(),
-                    })
-                })
+                FpElem::try_new(BigInt::from(value.clone()), modulus.clone())
+                    .map_err(map_algebra_err)
             }
             ScalarLit::Z(_) | ScalarLit::Q { .. } => {
                 Err(SilenceReason::FiniteEnumerationOutOfScope {
@@ -207,8 +204,8 @@ pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> SolverOutcome {
                 &limits,
             )
         }
-        CoeffDomain::Fp(p) => match FpElem::zero(p.clone()) {
-            Some(zero) => run_with_field::<FpElem>(
+        CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
+            Ok(zero) => run_with_field::<FpElem>(
                 spec,
                 &domain,
                 point_domain,
@@ -218,17 +215,14 @@ pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> SolverOutcome {
                 &zero,
                 &limits,
             ),
-            None => {
-                let err = map_algebra_err(AlgebraError::InvalidPrimeModulus { modulus: p.clone() });
-                build_outcome(
-                    Verdict::Undetermined(err),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
-                    None,
-                )
-            }
+            Err(err) => build_outcome(
+                Verdict::Undetermined(map_algebra_err(err)),
+                domain,
+                point_domain,
+                checks,
+                Provenance::new(origins, clauses),
+                None,
+            ),
         },
         CoeffDomain::Z => unreachable!(),
     }

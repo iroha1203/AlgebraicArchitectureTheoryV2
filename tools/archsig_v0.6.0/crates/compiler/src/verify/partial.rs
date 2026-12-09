@@ -3,7 +3,8 @@
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
     default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    finalize_interrupted, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::partial_lower::{
     PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
@@ -142,11 +143,24 @@ pub fn run_verify_partial_with_jobs(
             ..
         } = item
         {
-            let checked = validate_partial_task((**spec).clone()).map_err(|e| {
-                archsig_ir::IrError::invalid("partial_validation_error", format!("{e:?}"))
-            })?;
-            compiled_indices.push(idx);
-            checked_specs.push(checked);
+            match run_shigure_validated(ctx.ir, ctx.control, "partial_validation_error", || {
+                validate_partial_task((**spec).clone())
+            }) {
+                Ok(checked) => {
+                    compiled_indices.push(idx);
+                    checked_specs.push(checked);
+                }
+                Err(e) => {
+                    return handle_eval_err_or_undet(
+                        ctx,
+                        "verify",
+                        canonical_args,
+                        vec![BackendKind::Partial],
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                        e,
+                    );
+                }
+            }
         }
     }
 

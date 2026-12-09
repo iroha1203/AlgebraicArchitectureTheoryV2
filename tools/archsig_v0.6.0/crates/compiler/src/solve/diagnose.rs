@@ -1,6 +1,6 @@
 //! 経路 5: `solve` が `Refuted` 時の自動診断＋`--diagnose`（`interaction` / `integer_obstruction` / `lift` / `artin`）。
 
-use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded};
+use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded, run_shigure_validated};
 use crate::solve::algebraic_finalize::affine_row_from_poly_q;
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_common::control::Signal;
@@ -202,37 +202,46 @@ fn run_interaction_diagnosis(
         return Ok(());
     }
 
-    if !eqs_q.is_empty()
-        && !input.has_ineq
-        && let Ok(summary) = analyze_coordinate_interaction(eqs_q, var_order)
-    {
-        out.backends.push(BackendKind::Interaction);
-        let wire = summary.to_json();
-        out.certificates
-            .insert("interaction".to_owned(), wire.clone());
-        let min_sub = summary
-            .minimal_failing_subsets
-            .iter()
-            .map(|s| format!("[{}]", s.join(", ")))
-            .collect::<Vec<_>>()
-            .join("; ");
-        let title = if summary.minimal_failing_subsets.is_empty() {
-            format!(
-                "{}: 座標面相互作用解析（r={:?}）",
-                prob.change_qname, summary.max_vanishing_subset_size
-            )
-        } else {
-            format!("極小不成立変数部分族: {min_sub}")
-        };
-        out.findings.push(Finding {
-            id: "f_diag_interaction".to_owned(),
-            kind: FindingKind::Obstruction,
-            severity: Severity::Info,
-            code: "interaction_analysis".to_owned(),
-            title,
-            detail: wire,
-            locations: Vec::new(),
-        });
+    if !eqs_q.is_empty() && !input.has_ineq {
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            analyze_coordinate_interaction(eqs_q, var_order)
+        }) {
+            Ok(Ok(summary)) => {
+                out.backends.push(BackendKind::Interaction);
+                let wire = summary.to_json();
+                out.certificates
+                    .insert("interaction".to_owned(), wire.clone());
+                let min_sub = summary
+                    .minimal_failing_subsets
+                    .iter()
+                    .map(|s| format!("[{}]", s.join(", ")))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                let title = if summary.minimal_failing_subsets.is_empty() {
+                    format!(
+                        "{}: 座標面相互作用解析（r={:?}）",
+                        prob.change_qname, summary.max_vanishing_subset_size
+                    )
+                } else {
+                    format!("極小不成立変数部分族: {min_sub}")
+                };
+                out.findings.push(Finding {
+                    id: "f_diag_interaction".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Info,
+                    code: "interaction_analysis".to_owned(),
+                    title,
+                    detail: wire,
+                    locations: Vec::new(),
+                });
+            }
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Err(EvalError::interrupted(signal, detail));
+            }
+            Ok(Err(_)) => {}
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            Err(_) => {}
+        }
     }
 
     // 等式制約ラベル単位の極小不整合部分族（線形矛盾時）
@@ -348,8 +357,12 @@ fn run_integer_obstruction_diagnosis(
             cycle_basis: None,
         }),
     };
-    let Ok(checked) = validate_int_obs_task(spec, prov.clone()) else {
-        return Ok(());
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "diag_int_obs", || {
+        validate_int_obs_task(spec, prov.clone())
+    }) {
+        Ok(c) => c,
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        Err(_) => return Ok(()),
     };
     let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
         solve_integer_obstruction_task(&checked)
@@ -435,13 +448,20 @@ fn run_lift_and_artin_diagnosis(
         .map(|v| (v.clone(), zero_lit.clone()))
         .collect();
     let total_laws = laws.len();
-    let vanishing_laws: Vec<NamedPoly> = laws
-        .into_iter()
-        .filter(|np| {
-            crate::solve::restore::eval_poly_expr_at(&np.expr, &zero_params, &lift_dom)
-                .is_ok_and(|v| v == zero_lit)
-        })
-        .collect();
+    let mut vanishing_laws = Vec::new();
+    for np in laws {
+        match crate::solve::restore::eval_poly_expr_at_checked(
+            &np.expr,
+            &zero_params,
+            &lift_dom,
+            ctx.ir.limits.max_bigint_bits,
+            ctx.control,
+        ) {
+            Ok(v) if v == zero_lit => vanishing_laws.push(np),
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
+    }
     if vanishing_laws.is_empty() {
         return Ok(());
     }
@@ -479,32 +499,34 @@ fn run_lift_and_artin_diagnosis(
         max_syzygy_pairs: None,
         provenance: prov.clone(),
     };
-    if let Ok(checked) = validate_lift_task(lift_spec) {
-        match run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked)) {
-            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
-                if let Some(ld) = &sh_out.lift() {
-                    out.backends.push(BackendKind::Lift);
-                    let wire = ld.to_json();
-                    out.certificates.insert("lift".to_owned(), wire.clone());
-                    let detail = archsig_ir::finding_detail::subset_certificate_detail(
-                        vanishing_laws.len(),
-                        total_laws,
-                        wire,
-                    );
-                    out.findings.push(Finding {
-                        id: "f_diag_lift".to_owned(),
-                        kind: FindingKind::Obstruction,
-                        severity: Severity::Info,
-                        code: "syzygy_lift_diagnosis".to_owned(),
-                        title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
-                        detail,
-                        locations: Vec::new(),
-                    });
-                }
+    match run_shigure_validated(ctx.ir, ctx.control, "diag_lift", || {
+        validate_lift_task(lift_spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked)))
+    {
+        Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+            if let Some(ld) = &sh_out.lift() {
+                out.backends.push(BackendKind::Lift);
+                let wire = ld.to_json();
+                out.certificates.insert("lift".to_owned(), wire.clone());
+                let detail = archsig_ir::finding_detail::subset_certificate_detail(
+                    vanishing_laws.len(),
+                    total_laws,
+                    wire,
+                );
+                out.findings.push(Finding {
+                    id: "f_diag_lift".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Info,
+                    code: "syzygy_lift_diagnosis".to_owned(),
+                    title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
+                    detail,
+                    locations: Vec::new(),
+                });
             }
-            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
-            _ => {}
         }
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        _ => {}
     }
 
     let artin_spec = ArtinTaskSpec {
@@ -526,35 +548,37 @@ fn run_lift_and_artin_diagnosis(
         non_noetherian_infinite: false,
         provenance: prov.clone(),
     };
-    if let Ok(checked) = validate_artin_task(artin_spec) {
-        match run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked)) {
-            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
-                if let Some(ad) = &sh_out.artin() {
-                    out.backends.push(BackendKind::Artin);
-                    let wire = ad.to_json();
-                    out.certificates.insert("artin".to_owned(), wire.clone());
-                    let detail = archsig_ir::finding_detail::subset_certificate_detail(
-                        vanishing_laws.len(),
-                        total_laws,
-                        wire,
-                    );
-                    out.findings.push(Finding {
-                        id: "f_diag_artin".to_owned(),
-                        kind: FindingKind::Obstruction,
-                        severity: Severity::Info,
-                        code: "artin_detection_order".to_owned(),
-                        title: format!(
-                            "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
-                            ad.detection_order_nu
-                        ),
-                        detail,
-                        locations: Vec::new(),
-                    });
-                }
+    match run_shigure_validated(ctx.ir, ctx.control, "diag_artin", || {
+        validate_artin_task(artin_spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked)))
+    {
+        Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+            if let Some(ad) = &sh_out.artin() {
+                out.backends.push(BackendKind::Artin);
+                let wire = ad.to_json();
+                out.certificates.insert("artin".to_owned(), wire.clone());
+                let detail = archsig_ir::finding_detail::subset_certificate_detail(
+                    vanishing_laws.len(),
+                    total_laws,
+                    wire,
+                );
+                out.findings.push(Finding {
+                    id: "f_diag_artin".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Info,
+                    code: "artin_detection_order".to_owned(),
+                    title: format!(
+                        "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
+                        ad.detection_order_nu
+                    ),
+                    detail,
+                    locations: Vec::new(),
+                });
             }
-            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
-            _ => {}
         }
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        _ => {}
     }
     Ok(())
 }

@@ -84,12 +84,12 @@ pub(crate) fn compute_collision_mv(
             Rat::zero(),
         )?,
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: diag_coeff.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             eval_mv_field(
                 &coarse_cpx,
                 &fine_cpx,
@@ -763,7 +763,13 @@ pub(crate) fn compute_dimension_realization(
             &|e, b| Poly::from_expr_z(e, b),
         )?,
         CoeffDomain::Fp(p) => {
-            if !archsig_common::prime::is_prime(p) {
+            let prime = crate::control::is_prime_checked(p, "diagnostics_collision").map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
+                    domain: dr.base_domain.clone(),
+                    detail: err.to_string(),
+                })
+            })?;
+            if !prime {
                 return Err(SilenceReason::UnsupportedCoeffRing {
                     domain: dr.base_domain.clone(),
                     detail: format!("base_domain modulus {p} is not prime"),

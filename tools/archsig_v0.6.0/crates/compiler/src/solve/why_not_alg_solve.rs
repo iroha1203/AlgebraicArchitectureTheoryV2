@@ -9,7 +9,7 @@ use crate::solve::lower::{
 };
 use crate::solve::lower_expr::{
     FormulaLowerAcc, TupleEnvArgs, build_tuple_poly_env, collect_poly_missing,
-    entity_or_arrow_qname, lower_constraint_formula, map_poly_lower_code,
+    entity_or_arrow_qname, lower_constraint_formula, poly_err_to_solve_outcome,
 };
 use crate::solve::restore::{
     bigint_slice_to_param_map, fp_elems_to_param_map, rat_slice_to_param_map,
@@ -706,10 +706,29 @@ pub(super) fn build_overlay_goals_and_invertibles(
                     });
                 }
                 Err(e) => {
-                    return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
-                        code: map_poly_lower_code(&e),
-                        detail: format!("invertible clause on target overlay: {}", e.message()),
-                        missing_slots: Vec::new(),
+                    return OverlayGoalLowerOutcome::Early(match poly_err_to_solve_outcome(
+                        &e,
+                        Some(format!("invertible clause on target overlay: {}", e.message())),
+                        Vec::new(),
+                    ) {
+                        SolveLowerOutcome::Interrupted { signal, detail } => {
+                            AlgReachability::Interrupted { signal, detail }
+                        }
+                        SolveLowerOutcome::Undetermined {
+                            code,
+                            detail,
+                            missing_slots,
+                            ..
+                        } => AlgReachability::Undetermined {
+                            code,
+                            detail,
+                            missing_slots: missing_slots.into_iter().collect(),
+                        },
+                        _ => AlgReachability::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: e.message(),
+                            missing_slots: Vec::new(),
+                        },
                     });
                 }
             }

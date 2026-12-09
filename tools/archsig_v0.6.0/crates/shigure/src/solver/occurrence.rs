@@ -187,15 +187,39 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
 
     // Step (c): 設定 17.9 の最小補助属性値域サイズ・属性構成（例 17.12・例 17.13）
     let attribute_realization = if !task.initial_readouts().is_empty() {
-        checks.push(ApplicabilityCheck::passed(
-            "initial_readouts_attribute_realization_checked",
-            MathClause::AatCh17Thm17Dot11,
-        ));
-        Some(compute_attribute_realization(
+        match compute_attribute_realization(
             task,
             &sound.context_equivalence_classes,
             &sound.sound_partitions,
-        ))
+        ) {
+            Ok(attr) => {
+                checks.push(ApplicabilityCheck::passed(
+                    "initial_readouts_attribute_realization_checked",
+                    MathClause::AatCh17Thm17Dot11,
+                ));
+                Some(attr)
+            }
+            Err(silence) => {
+                let detail = OccurrenceOutcomeDetail {
+                    minimal_functional_classes: cong.classes,
+                    collisions: vec![],
+                    derivation_verified: cong.derivation_verified,
+                    context_closed_17_5: task.context_closed_17_5(),
+                    context_equivalence_classes: BTreeMap::new(),
+                    separating_contexts: vec![],
+                    sound_identifications_count: None,
+                    coarsest_sound_exists: false,
+                    coarsest_sound_classes: None,
+                    attribute_realization: None,
+                };
+                return build_outcome(
+                    Verdict::Undetermined(silence),
+                    checks,
+                    provenance,
+                    Some(detail),
+                );
+            }
+        }
     } else {
         None
     };
@@ -453,7 +477,7 @@ fn analyze_setting_17_5(
         .chain(task.explicit_contexts())
         .cloned()
         .collect();
-    if !extra_collisions.is_empty() || !is_partition_sound(task, &all_readings, &class_of) {
+    if !extra_collisions.is_empty() || !is_partition_sound(task, &all_readings, &class_of)? {
         return Ok(SoundAnalysisOutcome {
             context_equivalence_classes: ref_res.classes,
             separating_contexts,
@@ -489,7 +513,7 @@ fn analyze_setting_17_5(
         .map_err(map_refinement_err)?;
         let kerp_lookup = build_class_lookup(&kerp_res.classes);
         if kerp_res.classes != ref_res.classes
-            && is_partition_sound(task, &all_readings, &kerp_lookup)
+            && is_partition_sound(task, &all_readings, &kerp_lookup)?
         {
             sound_partitions.push(kerp_res.classes);
         }
@@ -690,7 +714,10 @@ fn analyze_general_finite(
     for (s_name, parts) in &per_sort_partitions {
         let mut next = Vec::new();
         for base in &combinations {
-            for p in parts {
+            for (pi, p) in parts.iter().enumerate() {
+                if pi & 63 == 0 {
+                    crate::control::check_cancelled_silence("occurrence_partition_product")?;
+                }
                 if next.len() >= max_part {
                     return Err(SilenceReason::ResourceLimitExceeded {
                         limit_name: "max_set_partitions".to_owned(),
@@ -719,7 +746,7 @@ fn analyze_general_finite(
     let mut sound_partitions = Vec::new();
     for cand in combinations {
         let lookup = build_class_lookup(&cand);
-        if is_partition_sound(task, &all_readings, &lookup) {
+        if is_partition_sound(task, &all_readings, &lookup)? {
             sound_partitions.push(cand);
         }
     }
@@ -757,10 +784,10 @@ pub(super) fn is_partition_sound(
     task: &CheckedOccurrenceTask,
     readings: &[OccurrenceReadingSpec],
     class_of: &BTreeMap<&str, BTreeMap<&str, usize>>,
-) -> bool {
+) -> Result<bool, SilenceReason> {
     for (s, lhs, rhs) in task.identity_requests() {
         if class_of[s.as_str()][lhs.as_str()] != class_of[s.as_str()][rhs.as_str()] {
-            return false;
+            return Ok(false);
         }
     }
 
@@ -771,7 +798,7 @@ pub(super) fn is_partition_sound(
             .map(|e| class_of[s.name.as_str()][e.as_str()])
             .collect();
         if seen.len() != s.elements.len() {
-            return false;
+            return Ok(false);
         }
     }
 
@@ -788,7 +815,7 @@ pub(super) fn is_partition_sound(
             let v = val_opt.as_deref();
             if let Some(prev) = class_val.get(&cid) {
                 if *prev != v {
-                    return false;
+                    return Ok(false);
                 }
             } else {
                 class_val.insert(cid, v);
@@ -817,7 +844,7 @@ pub(super) fn is_partition_sound(
                 && c1 == tuple_cids(&r2.arg_sorts, &r2.args)
                 && o1 != class_of[r2.out_sort.as_str()][r2.output.as_str()]
             {
-                return false;
+                return Ok(false);
             }
         }
         for neg in &neg_ops {
@@ -827,7 +854,7 @@ pub(super) fn is_partition_sound(
                 && c1 == tuple_cids(&neg.arg_sorts, &neg.args)
                 && o1 == class_of[neg.out_sort.as_str()][neg.output.as_str()]
             {
-                return false;
+                return Ok(false);
             }
         }
     }
@@ -862,7 +889,7 @@ pub(super) fn is_partition_sound(
                 && pas == neg.arg_sorts.as_slice()
                 && tuple_cids(pas, pa) == nc
             {
-                return false;
+                return Ok(false);
             }
         }
     }
@@ -871,6 +898,7 @@ pub(super) fn is_partition_sound(
         .iter()
         .map(|(pk, pn, pas, _)| (*pk, *pn, *pas))
         .collect();
+    let max_tuples = crate::limits::active_limits().max_subset_steps;
     for (pk, pn, pas) in unique_preds {
         let want_full = preserve_all || preserve_set.contains(pn);
         if !want_full {
@@ -886,6 +914,23 @@ pub(super) fn is_partition_sound(
             .filter(|(k, n, s, _)| *k == pk && *n == pn && *s == pas)
             .map(|(_, _, _, a)| a.iter().map(String::as_str).collect())
             .collect();
+        let mut total = 1usize;
+        for s_name in pas {
+            let n_elems = task
+                .sorts()
+                .iter()
+                .find(|s| s.name == *s_name)
+                .map_or(0, |s| s.elements.len());
+            total = total.saturating_mul(n_elems);
+            if total > max_tuples {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_subset_steps".to_owned(),
+                    limit: max_tuples as u64,
+                    observed: total as u64,
+                    detail: format!("sound partition full tuple enumeration {total} exceeds limit ({max_tuples})"),
+                });
+            }
+        }
         let mut all_tuples = vec![vec![]];
         for s_name in pas {
             let elems = &task
@@ -895,7 +940,10 @@ pub(super) fn is_partition_sound(
                 .expect("validated sort")
                 .elements;
             let mut next = Vec::new();
-            for prefix in &all_tuples {
+            for (pi, prefix) in all_tuples.iter().enumerate() {
+                if pi & 63 == 0 {
+                    crate::control::check_cancelled_silence("occurrence_is_partition_sound")?;
+                }
                 for e in elems {
                     let mut row = prefix.clone();
                     row.push(e.as_str());
@@ -912,11 +960,11 @@ pub(super) fn is_partition_sound(
                     .map(|(s, a)| class_of[s.as_str()][*a])
                     .collect();
                 if pos_cid_tuples.contains(&cids) {
-                    return false;
+                    return Ok(false);
                 }
             }
         }
     }
 
-    true
+    Ok(true)
 }

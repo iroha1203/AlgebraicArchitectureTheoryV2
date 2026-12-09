@@ -55,7 +55,7 @@ pub(crate) fn append_derived_tor1_diagnostics(
 
     match &prob.domain {
         CoeffDomain::Z | CoeffDomain::Q => {
-            let group_polys = lower_group_polys_q(&capped, &prob.domain, &bindings)?;
+            let group_polys = lower_group_polys_q(ctx, &capped, &prob.domain, &bindings)?;
             if group_polys.len() < 2 {
                 return Ok(());
             }
@@ -77,13 +77,18 @@ pub(crate) fn append_derived_tor1_diagnostics(
             }
         }
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::UnsupportedCoeffRing,
-                    format!("invalid prime modulus {p} for derived Tor1 diagnostic"),
-                ));
+            let zero_fp = match run_shigure_guarded(ctx.ir, ctx.control, || FpElem::try_zero(p.clone())) {
+                Ok(Ok(z)) => z,
+                Ok(Err(AlgebraError::InvalidPrimeModulus { .. })) => {
+                    return Err(EvalError::undetermined(
+                        UndeterminedCode::UnsupportedCoeffRing,
+                        format!("invalid prime modulus {p} for derived Tor1 diagnostic"),
+                    ));
+                }
+                Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
+                Err(e) => return Err(e),
             };
-            let group_polys = lower_group_polys_fp(&capped, p, &bindings)?;
+            let group_polys = lower_group_polys_fp(ctx, &capped, p, &bindings)?;
             if group_polys.len() < 2 {
                 return Ok(());
             }
@@ -142,58 +147,72 @@ fn partition_invariant_groups(
 }
 
 fn lower_group_polys_q<'a>(
+    ctx: &CompileCtx<'_>,
     groups: &[(&'a str, &Vec<&LoweredConstraint>)],
     domain: &CoeffDomain,
     bindings: &ExprBindings,
 ) -> Result<LoweredGroupPolys<'a, Rat>, EvalError> {
-    let mut out = Vec::with_capacity(groups.len());
-    for (name, cs) in groups {
-        let mut polys = Vec::with_capacity(cs.len());
-        let mut locs = Vec::new();
-        for c in *cs {
-            let pe = if matches!(domain, CoeffDomain::Z) {
-                lift_z_poly_to_q(&c.poly)
-            } else {
-                c.poly.clone()
-            };
-            let poly = Poly::from_expr_q(&pe, bindings).map_err(|e| match e {
-                AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
-                ),
-                other => algebra_err_to_eval_err(other),
-            })?;
-            polys.push(poly);
-            locs.extend(c.locations.iter().cloned());
+    let inner = run_shigure_guarded(ctx.ir, ctx.control, || {
+        let mut out = Vec::with_capacity(groups.len());
+        for (name, cs) in groups {
+            let mut polys = Vec::with_capacity(cs.len());
+            let mut locs = Vec::new();
+            for c in *cs {
+                let pe = if matches!(domain, CoeffDomain::Z) {
+                    lift_z_poly_to_q(&c.poly)
+                } else {
+                    c.poly.clone()
+                };
+                let poly = Poly::from_expr_q(&pe, bindings).map_err(|e| match e {
+                    AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
+                        UndeterminedCode::UnobservedDependency,
+                        format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
+                    ),
+                    other => algebra_err_to_eval_err(other),
+                })?;
+                polys.push(poly);
+                locs.extend(c.locations.iter().cloned());
+            }
+            out.push((*name, polys, locs));
         }
-        out.push((*name, polys, locs));
+        Ok(out)
+    });
+    match inner {
+        Ok(r) => r,
+        Err(e) => Err(e),
     }
-    Ok(out)
 }
 
 fn lower_group_polys_fp<'a>(
+    ctx: &CompileCtx<'_>,
     groups: &[(&'a str, &Vec<&LoweredConstraint>)],
     p: &num_bigint::BigUint,
     bindings: &ExprBindings,
 ) -> Result<LoweredGroupPolys<'a, FpElem>, EvalError> {
-    let mut out = Vec::with_capacity(groups.len());
-    for (name, cs) in groups {
-        let mut polys = Vec::with_capacity(cs.len());
-        let mut locs = Vec::new();
-        for c in *cs {
-            let poly = Poly::from_expr_fp(&c.poly, bindings, p).map_err(|e| match e {
-                AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
-                ),
-                other => algebra_err_to_eval_err(other),
-            })?;
-            polys.push(poly);
-            locs.extend(c.locations.iter().cloned());
+    let inner = run_shigure_guarded(ctx.ir, ctx.control, || {
+        let mut out = Vec::with_capacity(groups.len());
+        for (name, cs) in groups {
+            let mut polys = Vec::with_capacity(cs.len());
+            let mut locs = Vec::new();
+            for c in *cs {
+                let poly = Poly::from_expr_fp(&c.poly, bindings, p).map_err(|e| match e {
+                    AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
+                        UndeterminedCode::UnobservedDependency,
+                        format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
+                    ),
+                    other => algebra_err_to_eval_err(other),
+                })?;
+                polys.push(poly);
+                locs.extend(c.locations.iter().cloned());
+            }
+            out.push((*name, polys, locs));
         }
-        out.push((*name, polys, locs));
+        Ok(out)
+    });
+    match inner {
+        Ok(r) => r,
+        Err(e) => Err(e),
     }
-    Ok(out)
 }
 
 fn lift_z_poly_to_q(expr: &PolyExpr) -> PolyExpr {

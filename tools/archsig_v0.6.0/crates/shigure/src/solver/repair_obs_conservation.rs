@@ -46,11 +46,12 @@ pub(super) fn solve_conservation(
             checks,
         ),
         CoeffDomain::Fp(p) => {
-            let zero =
-                FpElem::zero(p.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+            let zero = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
                     detail: "invalid prime modulus".to_owned(),
-                })?;
+                })
+            })?;
             let m_int = BigInt::from(p.clone());
             let d0_z = lits_to_bigint_matrix(&spec.d0, domain)?;
             let d1_z = lits_to_bigint_matrix(&spec.d1, domain)?;
@@ -59,19 +60,9 @@ pub(super) fn solve_conservation(
                 spec,
                 &zero,
                 |lit| match lit {
-                    ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone()).ok_or_else(|| {
-                        SilenceReason::UnsupportedCoeffRing {
-                            domain: domain.clone(),
-                            detail: "invalid Fp entry".to_owned(),
-                        }
-                    }),
+                    ScalarLit::Z(n) => Ok(zero.with_same_modulus(n.clone())),
                     ScalarLit::Fp { value, modulus } if modulus == p => {
-                        FpElem::new(BigInt::from(value.clone()), p.clone()).ok_or_else(|| {
-                            SilenceReason::UnsupportedCoeffRing {
-                                domain: domain.clone(),
-                                detail: "invalid Fp entry".to_owned(),
-                            }
-                        })
+                        Ok(zero.with_same_modulus(BigInt::from(value.clone())))
                     }
                     _ => Err(SilenceReason::UnsupportedCoeffRing {
                         domain: domain.clone(),

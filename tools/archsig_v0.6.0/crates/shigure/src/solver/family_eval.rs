@@ -10,7 +10,6 @@ use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::family_eval_scheme::{SchemeEnumInput, enumerate_scheme_realizations};
 use crate::solver::preservation::map_algebra_silence;
-use archsig_common::prime::is_prime;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Signed, ToPrimitive, Zero};
@@ -36,7 +35,9 @@ impl ScalarVal {
             (ScalarLit::Z(z), CoeffDomain::Q) => Ok(ScalarVal::Q(Rat::from_int(z.clone()))),
             (ScalarLit::Z(z), CoeffDomain::Z) => Ok(ScalarVal::Z(z.clone())),
             (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) if modulus == p => {
-                if !is_prime(p) {
+                if !crate::control::is_prime_checked(p, "family_eval_scalar")
+                    .map_err(map_algebra_silence)?
+                {
                     return Err(SilenceReason::ApplicabilityConditionNotMet {
                         condition: "prime_modulus".to_owned(),
                         detail: format!("modulus `{p}` is not prime"),

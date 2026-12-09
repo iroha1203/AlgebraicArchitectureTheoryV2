@@ -305,7 +305,7 @@ pub(crate) fn solve_enlarged_protocol_path(
     let mut valid_paths = Vec::new();
     let mut rejected = Vec::new();
     for seq in &sequences {
-        if crate::control::is_cancelled().is_some() {
+        if let Some(sig) = crate::control::is_cancelled() {
             return undetermined_path(
                 coeff_domain,
                 point_domain,
@@ -319,9 +319,10 @@ pub(crate) fn solve_enlarged_protocol_path(
                 Some(true),
                 valid_paths,
                 rejected,
-                SilenceReason::UnboundedSearchOutOfScope {
-                    detail: "protocol path evaluation interrupted".to_owned(),
-                },
+                SilenceReason::cancelled(
+                    sig,
+                    format!("protocol path evaluation interrupted ({})", sig.wire()),
+                ),
             );
         }
         match evaluate_execution_sequence(

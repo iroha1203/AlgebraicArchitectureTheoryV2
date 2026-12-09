@@ -42,6 +42,11 @@ fn map_guarded_kernel_err<T>(
             missing_slots,
             limit_hint: None,
         }),
+        Ok(Err(AlgebraError::InvalidPrimeModulus { .. })) => Err((
+            UndeterminedCode::UnsupportedCoeffRing,
+            "invalid prime".to_owned(),
+        )
+            .into()),
         Ok(Err(e)) => Err((
             UndeterminedCode::ApplicabilityConditionNotMet,
             e.to_string(),
@@ -95,21 +100,17 @@ pub(crate) fn compute_kernel_d0(
             Ok((dim0, d0))
         }
         CoeffDomain::Fp(p) => {
-            let zero = FpElem::zero(p.clone()).ok_or_else(|| {
-                (
-                    UndeterminedCode::UnsupportedCoeffRing,
-                    "invalid prime".to_owned(),
-                )
-            })?;
+            let zero = map_guarded_kernel_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                FpElem::try_zero(p.clone())
+            }))?;
             let mat: Vec<Vec<FpElem>> = d1_lits
                 .iter()
                 .map(|r| {
                     r.iter()
-                        .map(|l| lit_to_fp_lossless(l, p))
-                        .collect::<Result<Vec<_>, _>>()
+                        .map(|l| lit_with_fp_ring(l, &zero))
+                        .collect::<Vec<_>>()
                 })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| (UndeterminedCode::UnsupportedCoeffRing, e))?;
+                .collect();
             let rhs = vec![zero.clone(); m];
             let sol = map_guarded_kernel_err(run_shigure_guarded(ctx.ir, ctx.control, || {
                 solve_affine_field(&mat, &rhs, k, &zero)
@@ -209,13 +210,13 @@ pub(crate) fn lit_to_rat_lossless(l: &ScalarLit) -> Rat {
     }
 }
 
-pub(crate) fn lit_to_fp_lossless(l: &ScalarLit, p: &num_bigint::BigUint) -> Result<FpElem, String> {
+pub(crate) fn lit_with_fp_ring(l: &ScalarLit, ring: &FpElem) -> FpElem {
     let v = match l {
         ScalarLit::Z(n) => n.clone(),
         ScalarLit::Fp { value, .. } => BigInt::from(value.clone()),
         ScalarLit::Q { num, .. } => num.clone(),
     };
-    FpElem::new(v, p.clone()).ok_or_else(|| format!("invalid prime modulus `{p}`"))
+    ring.with_same_modulus(v)
 }
 
 pub(crate) fn subst_map_lits(p: &PolyExpr, map: &BTreeMap<String, ScalarLit>) -> PolyExpr {
@@ -441,7 +442,16 @@ pub(crate) fn div_lit(
     a: &ScalarLit,
     b: &ScalarLit,
     dom: &CoeffDomain,
-) -> Result<ScalarLit, (UndeterminedCode, String)> {
+) -> Result<ScalarLit, EvalError> {
+    let app_err = |msg: &str| {
+        EvalError::undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            msg.to_owned(),
+        )
+    };
+    let ring_err = |msg: String| {
+        EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg)
+    };
     match (a, b, dom) {
         (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z)
             if *y == BigInt::from(1) || *y == BigInt::from(-1) =>
@@ -451,12 +461,7 @@ pub(crate) fn div_lit(
         (ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }, CoeffDomain::Q)
             if *bn != BigInt::from(0) =>
         {
-            ScalarLit::rat(an * bd, ad * bn).ok_or_else(|| {
-                (
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    "bad q div".into(),
-                )
-            })
+            ScalarLit::rat(an * bd, ad * bn).ok_or_else(|| app_err("bad q div"))
         }
         (
             ScalarLit::Fp {
@@ -469,28 +474,23 @@ pub(crate) fn div_lit(
             },
             CoeffDomain::Fp(p),
         ) if xm == p && ym == p => {
-            let bx = FpElem::new(BigInt::from(x.clone()), p.clone())
-                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp a".into()))?;
-            let by = FpElem::new(BigInt::from(y.clone()), p.clone())
-                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp b".into()))?;
-            let inv = by.inv().ok_or_else(|| {
-                (
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    "non-invertible Fp scale".into(),
-                )
+            let bx = FpElem::try_new(BigInt::from(x.clone()), p.clone()).map_err(|e| match e {
+                AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
+                AlgebraError::ResourceLimitExceeded { detail, .. } => {
+                    EvalError::undetermined(UndeterminedCode::ResourceLimitExceeded, detail)
+                }
+                _ => ring_err("bad fp a".to_owned()),
             })?;
-            let q = bx.mul_checked(&inv).ok_or_else(|| {
-                (
-                    UndeterminedCode::UnsupportedCoeffRing,
-                    "Fp modulus mismatch".into(),
-                )
-            })?;
+            let by = bx.with_same_modulus(BigInt::from(y.clone()));
+            let inv = by
+                .inv()
+                .ok_or_else(|| app_err("non-invertible Fp scale"))?;
+            let q = bx
+                .mul_checked(&inv)
+                .ok_or_else(|| ring_err("Fp modulus mismatch".to_owned()))?;
             ScalarLit::fp(BigInt::from(q.value().clone()), p.clone())
-                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp q".into()))
+                .ok_or_else(|| ring_err("bad fp q".to_owned()))
         }
-        _ => Err((
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            "division requires domain unit".into(),
-        )),
+        _ => Err(app_err("division requires domain unit")),
     }
 }

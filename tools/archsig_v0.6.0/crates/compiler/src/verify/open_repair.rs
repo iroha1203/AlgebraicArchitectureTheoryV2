@@ -2,13 +2,13 @@
 
 use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, finalize_compute_outcome,
+    finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::VerifyRequest;
 use crate::verify::open_repair_complex::{ComplexBuildOutcome, build_closed_complex};
-use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
+use archsig_eval::{SlotKey, slot_key_to_ir_type};
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -123,23 +123,23 @@ pub fn run_verify_open_repair(
         internal_replace: None,
         unobserved_slots: Vec::new(),
     };
-    let checked = validate_open_repair_task(spec)
-        .map_err(|e| IrError::invalid("open_repair_validation", format!("{e:?}")))?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked))
+    let inputs_doc = WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]);
+    let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "open_repair_validation", || {
+        validate_open_repair_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked)))
     {
         Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
+        Err(e) => {
+            return handle_eval_err_or_undet(
                 ctx,
                 "verify",
                 canonical_args,
-                signal,
-                detail,
                 vec![BackendKind::OpenRepair],
-                WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                inputs_doc,
+                e,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     let checks = shigure_checks_to_ir(&sh_out.applicability);

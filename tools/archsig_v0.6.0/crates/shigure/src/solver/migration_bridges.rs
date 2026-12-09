@@ -63,6 +63,9 @@ pub(super) fn solve_named_bridges(
     let total_masks = 1usize << n;
     let mut cut_size: Vec<usize> = vec![0; total_masks];
     for mask in 1..total_masks {
+        if mask & 4095 == 0 {
+            crate::control::check_cancelled_silence("named_bridges_cut")?;
+        }
         let lsb = mask.trailing_zeros() as usize;
         let prev = mask ^ (1usize << lsb);
         let deg_out = ((adj[lsb] as usize) & !mask).count_ones() as usize;
@@ -80,14 +83,9 @@ pub(super) fn solve_named_bridges(
         let mut hi = edge_count;
         let mut best_masks = Vec::new();
         while lo < hi {
-            if let Some(sig) = crate::control::is_cancelled() {
-                return Err(SilenceReason::ApplicabilityConditionNotMet {
-                    condition: format!("cancelled:{}", sig.wire()),
-                    detail: "named_bridges DP interrupted".to_owned(),
-                });
-            }
+            crate::control::check_cancelled_silence("named_bridges_dp")?;
             let mid = lo + (hi - lo) / 2;
-            if let Some(masks) = find_stage_masks(n, w, mid, &cut_size) {
+            if let Some(masks) = find_stage_masks(n, w, mid, &cut_size)? {
                 best_masks = masks;
                 hi = mid;
             } else {
@@ -96,7 +94,7 @@ pub(super) fn solve_named_bridges(
         }
         if best_masks.is_empty() {
             best_masks =
-                find_stage_masks(n, w, lo, &cut_size).unwrap_or_else(|| vec![total_masks - 1]);
+                find_stage_masks(n, w, lo, &cut_size)?.unwrap_or_else(|| vec![total_masks - 1]);
         }
         Ok((lo as u64, best_masks))
     };
@@ -231,7 +229,12 @@ pub(super) fn solve_named_bridges(
 }
 
 /// 固定幅 w・資源上限 tau の下で (∅ -> V) の分割が存在すれば段階累積マスク列を返す（O(n 2^n) DP）。
-fn find_stage_masks(n: usize, w: usize, tau: usize, cut_size: &[usize]) -> Option<Vec<usize>> {
+fn find_stage_masks(
+    n: usize,
+    w: usize,
+    tau: usize,
+    cut_size: &[usize],
+) -> Result<Option<Vec<usize>>, SilenceReason> {
     let total = 1usize << n;
     let target = total - 1;
     let inf = usize::MAX / 2;
@@ -243,6 +246,9 @@ fn find_stage_masks(n: usize, w: usize, tau: usize, cut_size: &[usize]) -> Optio
     origin_cp[0] = 0;
 
     for mask in 0..total {
+        if mask & 4095 == 0 {
+            crate::control::check_cancelled_silence("named_bridges_dp")?;
+        }
         let d = dist[mask];
         if d >= inf {
             continue;
@@ -282,7 +288,7 @@ fn find_stage_masks(n: usize, w: usize, tau: usize, cut_size: &[usize]) -> Optio
     }
 
     if dist[target] > w || cut_size[target] > tau {
-        return None;
+        return Ok(None);
     }
     let mut masks = Vec::new();
     let mut cur = target;
@@ -292,12 +298,12 @@ fn find_stage_masks(n: usize, w: usize, tau: usize, cut_size: &[usize]) -> Optio
         cur = prev;
         prev = cp_prev[cur];
         if prev == usize::MAX {
-            return None;
+            return Ok(None);
         }
         masks.push(cur);
     }
     masks.reverse();
-    Some(masks)
+    Ok(Some(masks))
 }
 
 fn build_stage_entries(

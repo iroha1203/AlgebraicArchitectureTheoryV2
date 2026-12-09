@@ -24,10 +24,36 @@ use archsig_shigure::algebra::ariadne_dual::{
     AriadneDualClassification, compute_dual_minimal_scopes,
 };
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
+use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::RingCoeff;
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::BTreeMap;
+
+pub(super) fn run_ariadne_alg<T, F>(
+    dctx: &DomainDispatchCtx<'_>,
+    f: F,
+) -> IrResult<Result<T, (ResponseEnvelope, EvidenceDoc)>>
+where
+    F: FnOnce() -> Result<T, AlgebraError>,
+{
+    match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, f) {
+        Ok(Ok(val)) => Ok(Ok(val)),
+        Ok(Err(AlgebraError::Cancelled { signal, detail }))
+        | Err(EvalError::Interrupted { signal, detail }) => finalize_interrupted(
+            dctx.ctx,
+            "solve",
+            dctx.canon,
+            signal,
+            detail,
+            vec![BackendKind::ShigureSolve],
+            dctx.inputs_doc.clone(),
+        )
+        .map(Err),
+        Ok(Err(err)) => handle_alg_error(dctx, BackendKind::ShigureSolve, err).map(Err),
+        Err(eval_err) => handle_diag_eval_error(dctx, vec![BackendKind::ShigureSolve], eval_err).map(Err),
+    }
+}
 
 pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     dctx: &DomainDispatchCtx<'_>,
@@ -38,32 +64,19 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     from_optimize_scope: bool,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let total_vars = prep.var_names.len();
-    let cls =
-        match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, || {
-            compute_dual_minimal_scopes(
-                &prep.patches,
-                tree_res,
-                &prep.candidate_vars,
-                total_vars,
-                zero,
-                limits,
-            )
-        }) {
-            Ok(Ok(c)) => c,
-            Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    dctx.ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
-                    vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
-                );
-            }
-            Err(e) => return Err(eval_err_to_ir(e)),
-        };
+    let cls = match run_ariadne_alg(dctx, || {
+        compute_dual_minimal_scopes(
+            &prep.patches,
+            tree_res,
+            &prep.candidate_vars,
+            total_vars,
+            zero,
+            limits,
+        )
+    })? {
+        Ok(c) => c,
+        Err(env_ev) => return Ok(env_ev),
+    };
 
     let cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
     let mut certs = BTreeMap::new();
@@ -107,18 +120,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
             .collect();
         let restored = match restore_and_reeval_candidate(dctx.ctx, dctx.prob, idx, &pmap) {
             Ok(c) => c,
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    dctx.ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
-                    backends,
-                    dctx.inputs_doc.clone(),
-                );
-            }
-            Err(e) => return Err(eval_err_to_ir(e)),
+            Err(e) => return handle_diag_eval_error(dctx, backends, e),
         };
         if !restored.reeval_ok {
             return finalize_silence(SilenceArgs {
@@ -280,9 +282,10 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
         .iter()
         .map(|(_, b)| b.clone())
         .collect();
-    let root_sol = solve_affine_field(&r_mat, &r_rhs, r_n, zero).map_err(|e| {
-        eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
-    })?;
+    let root_sol = match run_ariadne_alg(dctx, || solve_affine_field(&r_mat, &r_rhs, r_n, zero))? {
+        Ok(sol) => sol,
+        Err(early) => return Ok(early),
+    };
 
     match root_sol {
         AffineSolutionField::Inconsistent { .. } => finalize_refuted_with_diagnosis(
@@ -307,15 +310,16 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
             ..
         } => {
             let total = prep.var_names.len();
-            let g_part =
-                recover_global_solution(tree_res, total, &particular, zero).map_err(|e| {
-                    eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
-                })?;
-            let g_ker =
-                recover_global_kernel_basis(tree_res, total, &kernel_basis, zero).map_err(|e| {
-                    eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
-                })?;
-            if !verify_ariadne_global_solution(&prep.patches, &g_part, zero) {
+            let (g_part, g_ker, verified) = match run_ariadne_alg(dctx, || {
+                let g_part = recover_global_solution(tree_res, total, &particular, zero)?;
+                let g_ker = recover_global_kernel_basis(tree_res, total, &kernel_basis, zero)?;
+                let verified = verify_ariadne_global_solution(&prep.patches, &g_part, zero);
+                Ok((g_part, g_ker, verified))
+            })? {
+                Ok(res) => res,
+                Err(early) => return Ok(early),
+            };
+            if !verified {
                 return finalize_silence(SilenceArgs {
                     ctx: dctx.ctx,
                     change_qname: &dctx.prob.change_qname,

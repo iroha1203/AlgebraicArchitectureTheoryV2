@@ -151,7 +151,7 @@ pub fn analyze_interaction_on_face<C: RingCoeff>(
     let projected: Vec<Poly<C>> = residuals
         .iter()
         .map(|poly| {
-            let evaluated = poly.partial_eval(&fixed_by_idx);
+            let evaluated = poly.try_partial_eval(&fixed_by_idx)?;
             let mut proj = Poly::zero(remaining_order.len(), poly.zero_coeff().clone());
             for (mono, coeff) in evaluated.terms() {
                 let mut exps = Vec::with_capacity(remaining_order.len());
@@ -165,9 +165,9 @@ pub fn analyze_interaction_on_face<C: RingCoeff>(
                     coeff.clone(),
                 );
             }
-            proj
+            Ok(proj)
         })
-        .collect();
+        .collect::<Result<_, AlgebraError>>()?;
 
     analyze_coordinate_interaction(&projected, &remaining_order)
 }

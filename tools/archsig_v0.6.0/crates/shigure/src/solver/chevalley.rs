@@ -384,11 +384,7 @@ pub(crate) fn build_family_constructible_sets(
         RealizationSpace::FiniteMembers(members) => {
             let mut acc = ConstructibleSet::empty(u_vars.clone());
             for m in members {
-                if let Some(sig) = crate::control::is_cancelled() {
-                    return Err(SilenceReason::FiniteEnumerationOutOfScope {
-                        detail: format!("chevalley realization set interrupted ({})", sig.wire()),
-                    });
-                }
+                crate::control::check_cancelled_silence("chevalley realization set")?;
                 let (vals, _) = map_scalar_assignments(family.u_vars(), &m.assignments, domain)?;
                 let mut eqs: Vec<Poly<Rat>> = vals
                     .iter()
@@ -428,11 +424,7 @@ pub(crate) fn build_family_constructible_sets(
         CandidateSpace::FiniteMembers(members) => {
             let mut acc = ConstructibleSet::empty(c_vars.clone());
             for m in members {
-                if let Some(sig) = crate::control::is_cancelled() {
-                    return Err(SilenceReason::FiniteEnumerationOutOfScope {
-                        detail: format!("chevalley candidate set interrupted ({})", sig.wire()),
-                    });
-                }
+                crate::control::check_cancelled_silence("chevalley candidate set")?;
                 let (vals, _) = map_scalar_assignments(family.c_vars(), &m.assignments, domain)?;
                 let mut eqs: Vec<Poly<Rat>> = vals
                     .iter()
@@ -878,8 +870,8 @@ pub(crate) fn slice_set_at_c(
     for j in 0..c_vars.len() {
         fixed.insert(n_u + j, cand.values[j].as_rat()?);
     }
-    let drop_tail = |p: &Poly<Rat>| -> Poly<Rat> {
-        let sub = p.partial_eval(&fixed);
+    let drop_tail = |p: &Poly<Rat>| -> Result<Poly<Rat>, SilenceReason> {
+        let sub = p.try_partial_eval(&fixed).map_err(map_algebra_silence)?;
         let mut out = Poly::zero(n_u, Rat::zero());
         for (mono, coeff) in sub.terms() {
             out.add_term(
@@ -887,15 +879,17 @@ pub(crate) fn slice_set_at_c(
                 coeff.clone(),
             );
         }
-        out
+        Ok(out)
     };
     let strata = uc_set
         .strata()
         .iter()
-        .map(|s| LocallyClosedStratum {
-            equations: s.equations.iter().map(drop_tail).collect(),
-            invertibles: s.invertibles.iter().map(drop_tail).collect(),
+        .map(|s| {
+            Ok(LocallyClosedStratum {
+                equations: s.equations.iter().map(drop_tail).collect::<Result<_, _>>()?,
+                invertibles: s.invertibles.iter().map(drop_tail).collect::<Result<_, _>>()?,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, SilenceReason>>()?;
     ConstructibleSet::from_strata(u_vars.clone(), strata)
 }

@@ -66,6 +66,79 @@ where
     Ok(out)
 }
 
+/// SHIGURE タスク検証を `ShigureLimits` / `Control` 配下で実行し、中断・資源上限超過・検証失敗を `EvalError` へ写像する。
+pub fn run_shigure_validated<F, R>(
+    ir: &UnifiedIr,
+    control: &Control,
+    context: &str,
+    f: F,
+) -> Result<R, EvalError>
+where
+    F: FnOnce() -> Result<R, archsig_shigure::ir::validate::ValidationError>,
+{
+    match run_shigure_guarded(ir, control, f)? {
+        Ok(val) => Ok(val),
+        Err(archsig_shigure::ir::validate::ValidationError::Cancelled { signal, detail }) => {
+            Err(EvalError::interrupted(signal, detail))
+        }
+        Err(archsig_shigure::ir::validate::ValidationError::ResourceLimitExceeded {
+            detail,
+            ..
+        }) => Err(EvalError::undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            detail,
+        )),
+        Err(e) => Err(EvalError::invalid(format!("{context}: {e}"))),
+    }
+}
+
+/// `run_shigure_validated` / `run_shigure_guarded` が返した `EvalError` を統一封筒または `IrError` へ変換する。
+pub fn handle_eval_err_or_undet(
+    ctx: &CompileCtx<'_>,
+    command: &str,
+    canonical_args: &str,
+    backends_used: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    err: EvalError,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    match err {
+        EvalError::Interrupted { signal, detail } => finalize_interrupted(
+            ctx,
+            command,
+            canonical_args,
+            signal,
+            detail,
+            backends_used,
+            inputs_doc,
+        ),
+        EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            let slots = slot_keys_to_missing_slots(ctx.ir, "", &missing_slots);
+            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+            finalize_undetermined_outcome(
+                ctx,
+                None,
+                UndeterminedOutcomeArgs {
+                    command,
+                    canonical_args,
+                    code,
+                    detail,
+                    backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: slots,
+                    next_actions,
+                    inputs_doc,
+                },
+            )
+        }
+        other => Err(eval_err_to_ir(other)),
+    }
+}
+
 /// `UnifiedIr` 内の全由来を SHIGURE の `Provenance` として構成する。
 pub fn build_shigure_provenance(ir: &UnifiedIr, clauses: Vec<MathClause>) -> Provenance {
     let origins = ir

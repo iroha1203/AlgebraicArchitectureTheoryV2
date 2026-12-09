@@ -1,10 +1,10 @@
 //! 経路 6 (`solve --optimize`) 用の統一 IR 記号低下（`D/B/b0/v0`・上書き単体・保存則）。
 
 use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
+    PolyLowerEnv, PolyLowerError, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
     provenance_to_source_ref, scalar_from_typed_ir_value,
 };
-use crate::shigure_bridge::CompileCtx;
+use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use crate::solve::lower_expr::{
     MutableScanCtx, WhenEvalResult, collect_poly_missing, entity_or_arrow_qname, eval_fixed_when,
@@ -30,7 +30,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use crate::solve::optimize_math::{
-    add_lits, div_lit, is_zero_lit, lit_to_fp_lossless, lit_to_rat_lossless, lit_to_z_lossless,
+    add_lits, div_lit, is_zero_lit, lit_to_rat_lossless, lit_to_z_lossless, lit_with_fp_ring,
     mul_lits as mul_lits_pub, neg_lit, sanitize_ident, sub_lit, subst_map_lits, zero_lit,
 };
 use crate::solve::optimize_math::{
@@ -74,6 +74,43 @@ pub(crate) struct SymbolicOptimizeModel {
     pub(crate) w_vars: Vec<String>,
     pub(crate) input_slots: Vec<(String, String)>,
     pub(crate) v0_lits: Vec<ScalarLit>,
+}
+
+fn map_opt_poly_row_res(
+    res: Result<Result<(Vec<ScalarLit>, ScalarLit), PolyLowerError>, archsig_eval::EvalError>,
+    prefix: &str,
+) -> Result<(Vec<ScalarLit>, ScalarLit), OptimizeLowerErr> {
+    match res {
+        Ok(Ok(pair)) => Ok(pair),
+        Ok(Err(PolyLowerError::Cancelled { signal, detail }))
+        | Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+            Err(OptimizeLowerErr::Interrupted { signal, detail })
+        }
+        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => {
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail,
+                missing_slots: BTreeSet::new(),
+                limit_hint: None,
+            })
+        }
+        Err(archsig_eval::EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => Err(OptimizeLowerErr::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_hint: None,
+        }),
+        Ok(Err(e)) => Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{prefix}: {}", e.message()),
+        )
+            .into()),
+        Err(e) => Err((UndeterminedCode::ApplicabilityConditionNotMet, e.to_string()).into()),
+    }
 }
 
 pub(crate) fn build_symbolic_optimize_model<F>(
@@ -365,17 +402,13 @@ where
     for (j, slot) in prob.allow_slots.iter().enumerate() {
         let key = (slot.subject_id.clone(), slot.field_name.clone());
         let allow_p = sym_allow_posts.get(&key).unwrap_or(&slot.post_poly);
-        let (a_row, neg_u0) = poly_to_affine_row(allow_p, &zv_vars, domain).map_err(|e| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
-                    "allow `{}.{}`: {}",
-                    slot.subject_id,
-                    slot.field_name,
-                    e.message()
-                ),
-            )
-        })?;
+        let prefix = format!("allow `{}.{}`", slot.subject_id, slot.field_name);
+        let (a_row, neg_u0) = map_opt_poly_row_res(
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                poly_to_affine_row(allow_p, &zv_vars, domain)
+            }),
+            &prefix,
+        )?;
         let s_coeffs = &a_row[..p_vars];
         let nz: Vec<usize> = (0..p_vars)
             .filter(|&r| !is_zero_lit(&s_coeffs[r]))
@@ -421,15 +454,12 @@ where
     let mut b_search = Vec::with_capacity(zv_eqs.len());
     let mut b0_search = Vec::with_capacity(zv_eqs.len());
     for eq in &zv_eqs {
-        let (row, rhs) = poly_to_affine_row(eq, &zv_vars, domain).map_err(|e| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
-                    "`--optimize` requires affine equality constraints: {}",
-                    e.message()
-                ),
-            )
-        })?;
+        let (row, rhs) = map_opt_poly_row_res(
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                poly_to_affine_row(eq, &zv_vars, domain)
+            }),
+            "`--optimize` requires affine equality constraints",
+        )?;
         d_search.push(row[..p_vars].to_vec());
         let mut neg_m = Vec::with_capacity(n);
         for c_lit in &row[p_vars..] {
@@ -470,15 +500,12 @@ where
     let mut r_in_mat = Vec::with_capacity(m);
     let mut c_const_vec = Vec::with_capacity(m);
     for eq in &eqs_w {
-        let (row, neg_c) = poly_to_affine_row(eq, &wv_vars, domain).map_err(|e| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
-                    "`--optimize` requires affine equality constraints: {}",
-                    e.message()
-                ),
-            )
-        })?;
+        let (row, neg_c) = map_opt_poly_row_res(
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                poly_to_affine_row(eq, &wv_vars, domain)
+            }),
+            "`--optimize` requires affine equality constraints",
+        )?;
         c_slot_mat.push(row[..k].to_vec());
         r_in_mat.push(row[k..].to_vec());
         c_const_vec.push(neg_lit(&neg_c, domain)?);

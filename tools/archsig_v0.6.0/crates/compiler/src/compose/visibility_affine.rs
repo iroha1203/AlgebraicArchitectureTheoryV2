@@ -5,7 +5,7 @@ use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, formula_to_poly_equations,
     scalar_from_typed_ir_value,
 };
-use crate::shigure_bridge::eval_err_to_ir;
+use crate::shigure_bridge::{eval_err_to_ir, run_shigure_guarded};
 use crate::solve::lower_expr::{WhenEvalResult, eval_fixed_when};
 use crate::solve::lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
 use archsig_common::control::{Control, Signal};
@@ -113,7 +113,10 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
 
     // 許容変更方向行列 D (n × d): allow 右辺式から各パラメータに対する結合方向ベクトルを厳密抽出
     let (direction_matrix, dir_nl, dir_missing) =
-        build_coupled_direction_matrix(ir, snap, ch, &slot_idx_map, n, domain);
+        match build_coupled_direction_matrix(ir, snap, ch, &slot_idx_map, n, domain, control) {
+            Ok(v) => v,
+            Err(early) => return Ok(early),
+        };
     if !dir_missing.is_empty() {
         return Ok(AffineVisBuild::Unobserved(
             dir_missing,
@@ -249,10 +252,20 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                         ),
                     ));
                 }
-                let Some((row, c)) = polyexpr_to_affine_row(&pe, &bindings, &var_order, domain)
-                else {
-                    nonlinear = true;
-                    break;
+                let (row, c) = match try_affine_row_checked(
+                    ir,
+                    control,
+                    &pe,
+                    &bindings,
+                    &var_order,
+                    domain,
+                ) {
+                    Ok(Some(v)) => v,
+                    Ok(None) => {
+                        nonlinear = true;
+                        break;
+                    }
+                    Err(early) => return Ok(early),
                 };
                 eval_matrix.push(row);
                 eval_offset.push(c);
@@ -311,6 +324,9 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     msg,
                 ));
             }
+            ExposeMatOutcome::Undetermined(code, msg) => {
+                return Ok(AffineVisBuild::Undetermined(code, msg));
+            }
         };
         patch_rows.push(pub_mat.clone());
         patches.push(VisibilityAffinePatchSpec {
@@ -352,6 +368,9 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                         UndeterminedCode::ApplicabilityConditionNotMet,
                         msg,
                     ));
+                }
+                ExposeMatOutcome::Undetermined(code, msg) => {
+                    return Ok(AffineVisBuild::Undetermined(code, msg));
                 }
             };
             candidates.push(VisibilityAffineCandidateSpec {
@@ -409,7 +428,34 @@ enum ExposeMatOutcome {
     Nonlinear,
     Unobserved(BTreeSet<SlotKey>, String),
     Interrupted(Signal, String),
+    Undetermined(UndeterminedCode, String),
     Unsupported(String),
+}
+
+fn try_affine_row_checked(
+    ir: &UnifiedIr,
+    control: &Control,
+    pe: &PolyExpr,
+    bindings: &ExprBindings,
+    var_order: &VarOrder,
+    domain: &CoeffDomain,
+) -> Result<Option<(Vec<ScalarLit>, ScalarLit)>, AffineVisBuild> {
+    match run_shigure_guarded(ir, control, || {
+        polyexpr_to_affine_row(pe, bindings, var_order, domain)
+    }) {
+        Ok(Ok(opt)) => Ok(opt),
+        Ok(Err(PolyLowerError::Cancelled { signal, detail }))
+        | Err(EvalError::Interrupted { signal, detail }) => {
+            Err(AffineVisBuild::Interrupted(signal, detail))
+        }
+        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => Err(
+            AffineVisBuild::Undetermined(UndeterminedCode::ResourceLimitExceeded, detail),
+        ),
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            Err(AffineVisBuild::Undetermined(code, detail))
+        }
+        Ok(Err(_)) | Err(_) => Ok(None),
+    }
 }
 
 struct LowerExposeArgs<'a> {
@@ -526,8 +572,23 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
                     format!("expose `{}` expression depends on unobserved slot(s)", ex.qname),
                 );
             }
-            let Some((row, _)) = polyexpr_to_affine_row(&pe, bindings, var_order, domain) else {
-                return ExposeMatOutcome::Nonlinear;
+            let (row, _) = match try_affine_row_checked(
+                ir,
+                control,
+                &pe,
+                bindings,
+                var_order,
+                domain,
+            ) {
+                Ok(Some(v)) => v,
+                Ok(None) => return ExposeMatOutcome::Nonlinear,
+                Err(AffineVisBuild::Interrupted(sig, msg)) => {
+                    return ExposeMatOutcome::Interrupted(sig, msg);
+                }
+                Err(AffineVisBuild::Undetermined(code, msg)) => {
+                    return ExposeMatOutcome::Undetermined(code, msg);
+                }
+                Err(_) => return ExposeMatOutcome::Nonlinear,
             };
             rows.push(row);
         }
@@ -538,6 +599,8 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
     ExposeMatOutcome::Rows(rows)
 }
 
+type CoupledDirectionMatrix = (Vec<Vec<ScalarLit>>, bool, BTreeSet<SlotKey>);
+
 fn build_coupled_direction_matrix(
     ir: &UnifiedIr,
     snap: &IrSnapshot,
@@ -545,7 +608,8 @@ fn build_coupled_direction_matrix(
     slot_idx_map: &BTreeMap<(&str, &str), usize>,
     n: usize,
     domain: &CoeffDomain,
-) -> (Vec<Vec<ScalarLit>>, bool, BTreeSet<SlotKey>) {
+    control: &Control,
+) -> Result<CoupledDirectionMatrix, AffineVisBuild> {
     let scalar_params: Vec<String> = ch
         .params
         .iter()
@@ -566,7 +630,7 @@ fn build_coupled_direction_matrix(
         ext_coords.push(format!("__p_{sp}"));
     }
     let Ok((ext_order, ext_bindings)) = ExprBindings::from_slices(&ext_coords, &[], &[]) else {
-        return (vec![vec![zero_lit_domain(domain)]; n], false, BTreeSet::new());
+        return Ok((vec![vec![zero_lit_domain(domain)]; n], false, BTreeSet::new()));
     };
 
     let mut dir_cols: Vec<Vec<ScalarLit>> =
@@ -622,11 +686,20 @@ fn build_coupled_direction_matrix(
                     continue;
                 };
                 collect_poly_unobserved_slots(&pe, &snap.id, &mut dir_missing);
-                let Some((ext_row, _)) =
-                    polyexpr_to_affine_row(&pe, &ext_bindings, &ext_order, domain)
-                else {
-                    nonlinear = true;
-                    continue;
+                let (ext_row, _) = match try_affine_row_checked(
+                    ir,
+                    control,
+                    &pe,
+                    &ext_bindings,
+                    &ext_order,
+                    domain,
+                ) {
+                    Ok(Some(v)) => v,
+                    Ok(None) => {
+                        nonlinear = true;
+                        continue;
+                    }
+                    Err(early) => return Err(early),
                 };
                 for pi in 0..scalar_params.len() {
                     let c = ext_row[param_start + pi].clone();
@@ -663,7 +736,7 @@ fn build_coupled_direction_matrix(
             matrix[ri][ci] = col[ri].clone();
         }
     }
-    (matrix, nonlinear, dir_missing)
+    Ok((matrix, nonlinear, dir_missing))
 }
 
 pub(super) enum FiniteEvalErr {

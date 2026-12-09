@@ -103,11 +103,12 @@ pub fn solve_fp_algebraic(
     limits: &ShigureLimits,
 ) -> Result<FpAlgebraicOutcome, SilenceReason> {
     let n = vars.len();
-    let zero_fp =
-        FpElem::zero(modulus.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+    let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
+        SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
             detail: format!("modulus `{modulus}` is not prime"),
-        })?;
+        })
+    })?;
 
     if n == 0
         || (equations.is_empty()
@@ -495,7 +496,7 @@ fn solve_triangular_fp_rec(
         let mut next_basis = Vec::with_capacity(basis.len());
         let mut contradiction = false;
         for p in basis {
-            let sub = p.partial_eval(&bind);
+            let sub = p.try_partial_eval(&bind).map_err(map_fp_alg_err)?;
             if !sub.is_zero() {
                 if sub.is_constant() {
                     contradiction = true;
@@ -510,7 +511,7 @@ fn solve_triangular_fp_rec(
         let mut next_invs = Vec::with_capacity(active_invs.len());
         let mut inv_zeroed = false;
         for g in active_invs {
-            let sub_g = g.partial_eval(&bind);
+            let sub_g = g.try_partial_eval(&bind).map_err(map_fp_alg_err)?;
             if sub_g.is_zero() {
                 inv_zeroed = true;
                 break;
@@ -615,7 +616,12 @@ fn pseudo_reduce_state_poly_fp(
 ) -> Result<StatePolyFp, AlgebraError> {
     let mut cur = reduce_state_poly_fp(target, param_gb, limits)?;
     let mut rem = BTreeMap::new();
+    let mut red_steps = 0usize;
     while let Some((lm_ref, lc_ref)) = leading_state_term_fp(&cur) {
+        if red_steps & 31 == 0 {
+            crate::control::check_cancelled("fp_quotient_pseudo_reduce")?;
+        }
+        red_steps += 1;
         let lm_cur = lm_ref.clone();
         let lc_cur = lc_ref.clone();
         let mut divided = false;
@@ -692,6 +698,7 @@ fn stratify_fp_branch(
 
     let mut cur_gens: Vec<StatePolyFp> = Vec::with_capacity(gens.len());
     for g in gens {
+        crate::control::check_cancelled_silence("fp_quotient_stratify")?;
         let red = reduce_state_poly_fp(g, &param_gb, limits).map_err(map_fp_alg_err)?;
         if !red.is_empty() {
             cur_gens.push(red);
@@ -727,6 +734,7 @@ fn stratify_fp_branch(
     }
 
     for g in &cur_gens {
+        crate::control::check_cancelled_silence("fp_quotient_stratify")?;
         if let Some((_, lc)) = leading_state_term_fp(g)
             && can_vanish_on_branch_fp(lc, &clean_eqs, &invertibles, param_vars, zero_fp, limits)
                 .map_err(map_fp_alg_err)?
@@ -771,6 +779,7 @@ fn stratify_fp_branch(
     }
     let mut pair_steps = 0usize;
     while let Some((i, j)) = pairs.pop() {
+        crate::control::check_cancelled_silence("fp_quotient_stratify")?;
         pair_steps += 1;
         if pair_steps > limits.max_quotient_y_pairs {
             return Err(SilenceReason::ResourceLimitExceeded {

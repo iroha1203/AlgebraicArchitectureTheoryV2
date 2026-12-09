@@ -1,15 +1,16 @@
 //! `compose --merge`（モード 2 ディスパッチャ＋2 本 PR 合流: `diagram` + 再評価検算）。
 
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
-    extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome,
+    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, extend_inv_params,
+    finalize_compose_undet, handle_compose_shigure_outcome,
 };
 use crate::poly_lower::{
     detect_coeff_domain, provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, make_undetermined_finding, run_shigure_guarded,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
+    make_undetermined_finding, run_shigure_guarded, run_shigure_validated,
     slot_keys_to_missing_slots,
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
@@ -293,7 +294,9 @@ fn run_merge_two_diagram(
         &merged_overrides,
     ) {
         backends.push(BackendKind::Diagram);
-        match CheckedDiagramTask::validate(diag_spec) {
+        match run_shigure_validated(ctx.ir, ctx.control, "diagram_validation", || {
+            CheckedDiagramTask::validate(diag_spec)
+        }) {
             Ok(checked) => {
                 let sh_out =
                     run_shigure_guarded(ctx.ir, ctx.control, || solve_diagram_task(&checked));
@@ -364,13 +367,11 @@ fn run_merge_two_diagram(
                         diagram_cert = Some(out.to_json());
                     }
                     Err(e) => {
-                        return eval_err_to_compose_interrupted_or_ir(
-                            ctx, canon, backends, inputs_doc, e,
-                        );
+                        return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
                     }
                 }
             }
-            Err(ve) => {
+            Err(EvalError::Invalid(ve)) => {
                 return finalize_compose_undet(
                     ctx,
                     ComposeUndetArgs {
@@ -385,6 +386,9 @@ fn run_merge_two_diagram(
                         inputs_doc,
                     },
                 );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
             }
         }
     }

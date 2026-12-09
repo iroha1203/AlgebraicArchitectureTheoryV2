@@ -1,8 +1,10 @@
 //! 開領域の全称網羅検査・`.archmap` `complete` 宣言との照合・SHIGURE `OpenDomainSpec` 接続。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, run_shigure_guarded, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
+    build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome,
+    finalize_undetermined_outcome, run_shigure_guarded, run_shigure_validated,
+    shigure_checks_to_ir,
 };
 use crate::verify::open_domain_scan::{
     FiberFilterSpec, OpenQuantKind, collect_quantifiers_in_expr,
@@ -54,6 +56,7 @@ pub(crate) struct OpenDomainReport {
     pub(crate) open_domain_result: Option<OpenDomainResultDetail>,
     pub(crate) checks: Vec<ApplicabilityCheck>,
     pub(crate) interrupted: Option<(Signal, String)>,
+    pub(crate) undetermined: Option<(UndeterminedCode, String)>,
 }
 
 impl OpenDomainReport {
@@ -260,6 +263,7 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
             open_domain_result: None,
             checks: Vec::new(),
             interrupted: None,
+            undetermined: None,
         });
     }
 
@@ -273,8 +277,10 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
         detail: open_domain_result,
         checks,
         interrupted,
+        undetermined,
     } = exec;
     let shigure_covered = interrupted.is_none()
+        && undetermined.is_none()
         && open_domain_result.as_ref().is_some_and(|od| {
             od.is_full_substructure
                 && od.all_fibers_locally_exhaustive
@@ -295,6 +301,7 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
         open_domain_result,
         checks,
         interrupted,
+        undetermined,
     })
 }
 
@@ -473,17 +480,8 @@ pub(crate) fn finalize_open_domain_undetermined(
     missing_slots: Vec<MissingSlot>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_open_domain_undetermined_with_extra(
-        ctx,
-        snap_id,
-        canonical_args,
-        cache_key,
-        open_report,
-        certificates,
-        extra_checks,
-        backends_used,
-        missing_slots,
-        Vec::new(),
-        Vec::new(),
+        ctx, snap_id, canonical_args, cache_key, open_report, certificates,
+        extra_checks, backends_used, missing_slots, Vec::new(), Vec::new(),
     )
 }
 
@@ -502,6 +500,25 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     extra_findings: Vec<Finding>,
     extra_next_actions: Vec<NextAction>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    if let Some((code, detail)) = open_report.undetermined {
+        let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+        return finalize_undetermined_outcome(
+            ctx,
+            None,
+            UndeterminedOutcomeArgs {
+                command: "verify",
+                canonical_args,
+                code,
+                detail,
+                backends_used,
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions,
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            },
+        );
+    }
     certificates.insert(
         "open_domain".to_owned(),
         open_report.to_certificate_wire_json(false),
@@ -641,6 +658,7 @@ struct OpenDomainShigureExec {
     detail: Option<OpenDomainResultDetail>,
     checks: Vec<ApplicabilityCheck>,
     interrupted: Option<(Signal, String)>,
+    undetermined: Option<(UndeterminedCode, String)>,
 }
 
 fn execute_shigure_open_domain(
@@ -659,52 +677,35 @@ fn execute_shigure_open_domain(
         representation: PartialRepresentation::FiniteTable(
             archsig_shigure::ir::partial::FinitePartialPresentation {
                 sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
-                operations: Vec::new(),
-                relations: Vec::new(),
-                slots: Vec::new(),
-                background_constraints: Vec::new(),
-                records: Vec::new(),
+                operations: Vec::new(), relations: Vec::new(), slots: Vec::new(),
+                background_constraints: Vec::new(), records: Vec::new(),
                 max_completions: ctx.ir.limits.max_enum_points.max(1),
             },
         ),
-        eval_laws: Vec::new(),
-        quantifier_spec: None,
-        open_domain: Some(od),
-        provenance: prov,
-        undeclared_unobserved_slots: Vec::new(),
+        eval_laws: Vec::new(), quantifier_spec: None, open_domain: Some(od),
+        provenance: prov, undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = validate_partial_task(spec).map_err(|e| {
-        IrError::internal(
-            "open_domain_validation_failed",
-            format!("open-domain partial validation failed: {e}"),
-        )
-    })?;
-    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
+    let outcome = match run_shigure_validated(ctx.ir, ctx.control, "open_domain_validation_failed", || {
+        validate_partial_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)))
+    {
         Ok(o) => o,
         Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(OpenDomainShigureExec {
-                detail: None,
-                checks: Vec::new(),
-                interrupted: Some((signal, detail)),
-            });
+            return Ok(OpenDomainShigureExec { detail: None, checks: Vec::new(), interrupted: Some((signal, detail)), undetermined: None });
+        }
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            return Ok(OpenDomainShigureExec { detail: None, checks: Vec::new(), interrupted: None, undetermined: Some((code, detail)) });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec {
-            detail: None,
-            checks,
-            interrupted: None,
-        }),
+        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec { detail: None, checks, interrupted: None, undetermined: None }),
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
-            Some(detail) => Ok(OpenDomainShigureExec {
-                detail: detail.open_domain.clone(),
-                checks,
-                interrupted: None,
-            }),
+            Some(detail) => Ok(OpenDomainShigureExec { detail: detail.open_domain.clone(), checks, interrupted: None, undetermined: None }),
             None => Err(IrError::internal(
                 "open_domain_unexpected_detail",
                 format!(
@@ -981,20 +982,11 @@ pub(crate) fn build_affine_restriction_spec(
     if num_vars == 0 || eval_equations.is_empty() || record_rows.is_empty() {
         return None;
     }
-    let m_matrix: Vec<Vec<ScalarLit>> = eval_equations
-        .iter()
-        .map(|(_, row, _)| row.clone())
-        .collect();
-    let b_rhs: Vec<ScalarLit> = eval_equations
-        .iter()
-        .map(|(_, _, rhs)| rhs.clone())
-        .collect();
-    let r_matrix: Vec<Vec<ScalarLit>> = record_rows.iter().map(|(_, row, _)| row.clone()).collect();
     Some(AffineRestrictionSpec {
         coeff_domain: domain,
-        m_matrix,
-        b_rhs,
-        r_matrix,
+        m_matrix: eval_equations.iter().map(|(_, r, _)| r.clone()).collect(),
+        b_rhs: eval_equations.iter().map(|(_, _, b)| b.clone()).collect(),
+        r_matrix: record_rows.iter().map(|(_, r, _)| r.clone()).collect(),
         num_vars,
     })
 }

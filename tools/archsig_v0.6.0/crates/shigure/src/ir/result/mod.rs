@@ -141,6 +141,17 @@ pub enum SilenceReason {
 }
 
 impl SilenceReason {
+    /// 協調中断（SIGINT / SIGTERM / --timeout）時の統一理由を構築する。
+    pub fn cancelled(
+        signal: archsig_common::control::Signal,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self::ApplicabilityConditionNotMet {
+            condition: format!("cancelled:{}", signal.wire()),
+            detail: detail.into(),
+        }
+    }
+
     /// `AlgebraError` を `SilenceReason` へ変換し、`ResourceLimitExceeded` を常に保持する。
     pub fn from_algebra_with(
         err: crate::algebra::poly::AlgebraError,
@@ -148,10 +159,7 @@ impl SilenceReason {
     ) -> Self {
         match err {
             crate::algebra::poly::AlgebraError::Cancelled { signal, detail } => {
-                Self::ApplicabilityConditionNotMet {
-                    condition: format!("cancelled:{}", signal.wire()),
-                    detail,
-                }
+                Self::cancelled(signal, detail)
             }
             crate::algebra::poly::AlgebraError::ResourceLimitExceeded {
                 limit_name,

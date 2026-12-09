@@ -225,16 +225,21 @@ pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
 }
 
 pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
-    match lit {
-        ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone()),
-        ScalarLit::Fp { value, modulus } if modulus == p => {
-            FpElem::new(BigInt::from(value.clone()), p.clone())
+    let val = match lit {
+        ScalarLit::Z(n) => n.clone(),
+        ScalarLit::Fp { value, modulus } if modulus == p => BigInt::from(value.clone()),
+        _ => {
+            return Err(SilenceReason::UnsupportedCoeffRing {
+                domain: CoeffDomain::Fp(p.clone()),
+                detail: "scalar literal incompatible with Fp modulus".to_owned(),
+            });
         }
-        _ => None,
-    }
-    .ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
-        domain: CoeffDomain::Fp(p.clone()),
-        detail: "scalar literal incompatible with Fp modulus".to_owned(),
+    };
+    FpElem::try_new(val, p.clone()).map_err(|e| {
+        SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
+            domain: CoeffDomain::Fp(p.clone()),
+            detail: "scalar literal incompatible with Fp modulus".to_owned(),
+        })
     })
 }
 
@@ -298,11 +303,12 @@ pub(super) fn solve_safe_scheme_fp(
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
     let (vars, bindings) = build_vars_and_bindings(spec)?;
     let limits = crate::limits::active_limits();
-    let zero_fp =
-        FpElem::zero(modulus.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+    let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
+        SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Fp(modulus.clone()),
             detail: format!("modulus `{modulus}` is not prime"),
-        })?;
+        })
+    })?;
     let laws: Vec<Poly<FpElem>> = spec
         .laws
         .iter()

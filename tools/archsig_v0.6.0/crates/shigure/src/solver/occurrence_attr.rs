@@ -5,7 +5,7 @@ use crate::algebra::congruence::{
 };
 use crate::algebra::partition::SeparatingWitness;
 use crate::ir::occurrence::{CheckedOccurrenceTask, OccurrenceReadingSpec};
-use crate::ir::result::ReevalCheck;
+use crate::ir::result::{ReevalCheck, SilenceReason};
 use crate::ir::result::occurrence_partial::{
     AttributeRealizationDetail, OccurrenceCollisionDetail, SeparatingContextDetail,
 };
@@ -180,7 +180,7 @@ pub(super) fn compute_attribute_realization(
     task: &CheckedOccurrenceTask,
     context_classes: &ClassPartitionMap,
     sound_partitions: &[ClassPartitionMap],
-) -> AttributeRealizationDetail {
+) -> Result<AttributeRealizationDetail, SilenceReason> {
     let eval_separation_kappa = compute_eval_separation_kappa(task, context_classes);
     let mut kappa_with_part: KappaPartitionList<'_> = Vec::new();
     let mut rejected_ker_p_pairs = Vec::new();
@@ -263,7 +263,7 @@ pub(super) fn compute_attribute_realization(
                 rejected_ker_p_pairs.join("; ")
             )
         };
-        return compute_attribute_failure_with_eval_kappa(task, context_classes, &reason);
+        return Ok(compute_attribute_failure_with_eval_kappa(task, context_classes, &reason));
     };
 
     let best_lookup = build_class_lookup(best_part);
@@ -311,7 +311,7 @@ pub(super) fn compute_attribute_realization(
         .cloned()
         .collect();
     let matches_part = recovered_classes == expected_norm;
-    let sound_ok = is_partition_sound(task, &all_readings, &rec_lookup);
+    let sound_ok = is_partition_sound(task, &all_readings, &rec_lookup)?;
     let reeval = ReevalCheck {
         checked: true,
         matched: matches_part && sound_ok,
@@ -323,12 +323,12 @@ pub(super) fn compute_attribute_realization(
         },
     };
 
-    AttributeRealizationDetail {
+    Ok(AttributeRealizationDetail {
         eval_separation_kappa,
         sound_identification_exists: true,
         minimal_sound_kappa_tuples,
         selected_attribute_assignment,
         failure_reason: None,
         reevaluation: Some(reeval),
-    }
+    })
 }

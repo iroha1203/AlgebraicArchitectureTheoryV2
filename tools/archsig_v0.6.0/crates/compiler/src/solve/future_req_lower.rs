@@ -279,37 +279,32 @@ fn solve_base_point_candidates(
                 }
                 Ok(None)
             }))?,
-            CoeffDomain::Fp(p) => {
-                if let Some(z) = FpElem::zero(p.clone()) {
-                    map_base_point_err(run_shigure_guarded(ctx.ir, ctx.control, || {
-                        let mut polys = Vec::with_capacity(t_zero_laws.len());
-                        for pe in &t_zero_laws {
-                            polys.push(Poly::from_expr_fp(pe, &bind, p)?);
-                        }
-                        if polys.iter().all(Poly::is_affine) {
-                            let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &z);
-                            if let AffineSolutionField::Consistent { particular, .. } =
-                                solve_affine_field(&mat, &rhs, vord.len(), &z)?
-                            {
-                                return Ok(Some(
-                                    particular
-                                        .into_iter()
-                                        .map(|val| {
-                                            ScalarLit::fp(
-                                                BigInt::from(val.value().clone()),
-                                                val.modulus().clone(),
-                                            )
-                                        })
-                                        .collect(),
-                                ));
-                            }
-                        }
-                        Ok(None)
-                    }))?
-                } else {
-                    None
+            CoeffDomain::Fp(p) => map_base_point_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                let z = FpElem::try_zero(p.clone())?;
+                let mut polys = Vec::with_capacity(t_zero_laws.len());
+                for pe in &t_zero_laws {
+                    polys.push(Poly::from_expr_fp(pe, &bind, p)?);
                 }
-            }
+                if polys.iter().all(Poly::is_affine) {
+                    let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &z);
+                    if let AffineSolutionField::Consistent { particular, .. } =
+                        solve_affine_field(&mat, &rhs, vord.len(), &z)?
+                    {
+                        return Ok(Some(
+                            particular
+                                .into_iter()
+                                .map(|val| {
+                                    ScalarLit::fp(
+                                        BigInt::from(val.value().clone()),
+                                        val.modulus().clone(),
+                                    )
+                                })
+                                .collect(),
+                        ));
+                    }
+                }
+                Ok(None)
+            }))?,
             CoeffDomain::Z => None,
         };
         if let Some(lits) = solved {

@@ -8,14 +8,15 @@ use crate::compose::compare_reading_nerve::{
 };
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition,
-    collect_module_required_invs, eval_err_to_compose_interrupted_or_ir, extend_inv_params,
-    finalize_compose_undet, parse_coeff_target, resolve_correspondence_ir,
+    collect_module_required_invs, extend_inv_params, finalize_compose_undet, parse_coeff_target,
+    resolve_correspondence_ir,
 };
 use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, make_undetermined_finding, map_silence_reason,
-    run_shigure_guarded, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
+    make_undetermined_finding, map_silence_reason, run_shigure_guarded, run_shigure_validated,
+    shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
@@ -455,14 +456,17 @@ pub fn run_compare_reading(
         max_partitions: Some(ctx.ir.limits.max_enum_points),
         provenance: prov.clone(),
     };
-    let checked_diag = validate_diagnostics_task(diag_spec)
-        .map_err(|e| IrError::invalid("diagnostics_validation", e.to_string()))?;
-    let diag_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_diagnostics_task(&checked_diag)
-    }) {
+    let diag_out = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "diagnostics_validation",
+        || validate_diagnostics_task(diag_spec),
+    )
+    .and_then(|c| run_shigure_guarded(ctx.ir, ctx.control, || solve_diagnostics_task(&c)))
+    {
         Ok(o) => o,
         Err(e) => {
-            return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends_used, inputs_doc, e);
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
         }
     };
 
@@ -546,9 +550,25 @@ pub fn run_compare_reading(
             extended_language_check: None,
             provenance: prov.clone(),
         };
-        let checked_atlas = match validate_atlas_task(atlas_spec) {
-            Ok(c) => c,
-            Err(e) => {
+        let ao = match run_shigure_validated(ctx.ir, ctx.control, "atlas_validation", || {
+            validate_atlas_task(atlas_spec)
+        }) {
+            Ok(checked_atlas) => match run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_atlas_task(&checked_atlas)
+            }) {
+                Ok(o) => o,
+                Err(e) => {
+                    return handle_eval_err_or_undet(
+                        ctx,
+                        "compose",
+                        canon,
+                        backends_used,
+                        inputs_doc,
+                        e,
+                    );
+                }
+            },
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
                 return finalize_compose_undet(
                     ctx,
                     ComposeUndetArgs {
@@ -557,25 +577,15 @@ pub fn run_compare_reading(
                         backends: backends_used,
                         scope_kind: ProofScopeKind::ExactAlgebraicModel,
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("atlas validation failed: {e}"),
+                        detail: format!("atlas validation failed: {detail}"),
                         locations: Vec::new(),
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
                 );
             }
-        };
-        let ao = match run_shigure_guarded(ctx.ir, ctx.control, || solve_atlas_task(&checked_atlas))
-        {
-            Ok(o) => o,
             Err(e) => {
-                return eval_err_to_compose_interrupted_or_ir(
-                    ctx,
-                    canon,
-                    backends_used,
-                    inputs_doc,
-                    e,
-                );
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
             }
         };
         atlas_out = Some(ao);
@@ -691,9 +701,25 @@ pub fn run_compare_reading(
             cycle_basis: None,
         });
     }
-    let checked_io = match validate_int_obs_task(int_obs_spec, prov) {
-        Ok(c) => c,
-        Err(e) => {
+    let io_o = match run_shigure_validated(ctx.ir, ctx.control, "int_obs_validation", || {
+        validate_int_obs_task(int_obs_spec, prov)
+    }) {
+        Ok(checked_io) => match run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_integer_obstruction_task(&checked_io)
+        }) {
+            Ok(o) => o,
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "compose",
+                    canon,
+                    backends_used,
+                    inputs_doc,
+                    e,
+                );
+            }
+        },
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -702,20 +728,15 @@ pub fn run_compare_reading(
                     backends: backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("integer_obstruction validation failed: {e}"),
+                    detail: format!("integer_obstruction validation failed: {detail}"),
                     locations: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
             );
         }
-    };
-    let io_o = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_integer_obstruction_task(&checked_io)
-    }) {
-        Ok(o) => o,
         Err(e) => {
-            return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends_used, inputs_doc, e);
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
         }
     };
 

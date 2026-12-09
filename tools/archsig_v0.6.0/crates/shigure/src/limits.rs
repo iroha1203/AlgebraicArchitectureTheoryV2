@@ -26,7 +26,7 @@ pub use archsig_common::limits::{
     MAX_RATIONAL_ROOT_COEFF, MAX_RATIONAL_ROOT_DIVISORS, MAX_WORD_LIFT_SKELETONS,
     SHIGURE_LIMIT_KEYS, ShigureLimitConfig,
 };
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
 
 /// `crates/shigure/src/` 全体の計算資源上限設定（`archsig_common::limits::ShigureLimitConfig` と同一型）。
 pub type ShigureLimits = ShigureLimitConfig;
@@ -36,6 +36,7 @@ pub use crate::control::{active_limits, with_active_limits};
 /// `ShigureLimits` に SHIGURE 代数計算核向けの上限検査メソッドを提供する拡張トレイト。
 pub trait ShigureLimitsExt {
     fn check_bigint_bits(&self, value: &BigInt, context: &str) -> Result<(), AlgebraError>;
+    fn check_biguint_bits(&self, value: &BigUint, context: &str) -> Result<(), AlgebraError>;
     fn check_rat_bits(&self, value: &Rat, context: &str) -> Result<(), AlgebraError>;
     fn check_coeff<C: RingCoeff>(&self, coeff: &C, context: &str) -> Result<(), AlgebraError>;
     fn check_poly_terms(&self, terms: usize, context: &str) -> Result<(), AlgebraError>;
@@ -53,6 +54,23 @@ impl ShigureLimitsExt for ShigureLimits {
                 observed: bits,
                 detail: format!(
                     "{context}: BigInt bit length {bits} exceeds limit ({})",
+                    self.max_bigint_bits
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    /// `BigUint` のビット長上限を検査する。
+    fn check_biguint_bits(&self, value: &BigUint, context: &str) -> Result<(), AlgebraError> {
+        let bits = value.bits();
+        if bits > self.max_bigint_bits {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_bigint_bits".to_owned(),
+                limit: self.max_bigint_bits,
+                observed: bits,
+                detail: format!(
+                    "{context}: BigUint bit length {bits} exceeds limit ({})",
                     self.max_bigint_bits
                 ),
             });

@@ -107,12 +107,7 @@ pub(crate) fn lower_constraint_formula(
                 sub.var_polys.insert(name.clone(), vp);
                 lower_constraint_formula(body, &sub, acc, control, depth + 1)
             }
-            Err(e) => Some(SolveLowerOutcome::Undetermined {
-                code: map_poly_lower_code(&e),
-                detail: e.message(),
-                missing_slots: BTreeSet::new(),
-                locations: acc.locs.clone(),
-            }),
+            Err(e) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
         },
         TypedExprKind::ViewCall { view_qname, args } => {
             let Some(view) = env.ir.visibility_cover.views.get(view_qname) else {
@@ -125,12 +120,7 @@ pub(crate) fn lower_constraint_formula(
             };
             match build_view_sub_env(view, args, env, depth) {
                 Ok(sub) => lower_constraint_formula(&view.body, &sub, acc, control, depth + 1),
-                Err(e) => Some(SolveLowerOutcome::Undetermined {
-                    code: map_poly_lower_code(&e),
-                    detail: e.message(),
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                }),
+                Err(e) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
             }
         }
         _ => {
@@ -205,12 +195,7 @@ fn lower_binary_constraint(
                 });
                 None
             }
-            (Err(e), _) | (_, Err(e)) => Some(SolveLowerOutcome::Undetermined {
-                code: map_poly_lower_code(&e),
-                detail: e.message(),
-                missing_slots: BTreeSet::new(),
-                locations: acc.locs.clone(),
-            }),
+            (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
         },
         BinaryOp::LtEq | BinaryOp::GtEq => {
             if matches!(acc.domain, CoeffDomain::Z) {
@@ -250,12 +235,7 @@ fn lower_binary_constraint(
                     });
                     None
                 }
-                (Err(e), _) | (_, Err(e)) => Some(SolveLowerOutcome::Undetermined {
-                    code: map_poly_lower_code(&e),
-                    detail: e.message(),
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                }),
+                (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
             }
         }
         BinaryOp::Lt | BinaryOp::Gt => {
@@ -662,13 +642,34 @@ pub(crate) fn collect_poly_missing(snap_id: &str, poly: &PolyExpr, out: &mut BTr
     }
 }
 
+pub(crate) fn poly_err_to_solve_outcome(
+    e: &PolyLowerError,
+    detail: Option<String>,
+    locations: Vec<SourceLocation>,
+) -> SolveLowerOutcome {
+    if let PolyLowerError::Cancelled { signal, detail } = e {
+        return SolveLowerOutcome::Interrupted {
+            signal: *signal,
+            detail: detail.clone(),
+        };
+    }
+    SolveLowerOutcome::Undetermined {
+        code: map_poly_lower_code(e),
+        detail: detail.unwrap_or_else(|| e.message()),
+        missing_slots: BTreeSet::new(),
+        locations,
+    }
+}
+
 pub(crate) fn map_poly_lower_code(e: &PolyLowerError) -> UndeterminedCode {
     match e {
         PolyLowerError::UnsupportedCoeffDomain(_) => UndeterminedCode::UnsupportedCoeffRing,
         PolyLowerError::Unobserved(_) => UndeterminedCode::UnobservedDependency,
+        PolyLowerError::ResourceLimitExceeded(_) => UndeterminedCode::ResourceLimitExceeded,
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
-        | PolyLowerError::Nonlinear(_) => UndeterminedCode::ApplicabilityConditionNotMet,
+        | PolyLowerError::Nonlinear(_)
+        | PolyLowerError::Cancelled { .. } => UndeterminedCode::ApplicabilityConditionNotMet,
     }
 }
 

@@ -429,22 +429,33 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
         out
     }
 
-    pub fn pow(&self, base: &[C], mut exp: u32) -> Vec<C> {
+    pub fn pow(&self, base: &[C], mut exp: u32) -> Result<Vec<C>, AlgebraError> {
+        let limits = crate::limits::active_limits();
+        let check_vec = |v: &[C]| -> Result<(), AlgebraError> {
+            for c in v {
+                limits.check_coeff(c, "artin_pow")?;
+            }
+            Ok(())
+        };
+        check_vec(base)?;
         if exp == 0 {
-            return self.one_elem();
+            return Ok(self.one_elem());
         }
         let mut acc = self.one_elem();
         let mut b = base.to_vec();
         while exp > 0 {
+            crate::control::check_cancelled("artin_pow")?;
             if exp & 1 == 1 {
                 acc = self.mul(&acc, &b);
+                check_vec(&acc)?;
             }
             exp >>= 1;
             if exp > 0 {
                 b = self.mul(&b, &b);
+                check_vec(&b)?;
             }
         }
-        acc
+        Ok(acc)
     }
 
     /// 係数環の多項式 `poly` を本代数上の元タプル `values` で評価する。
@@ -460,6 +471,7 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
             });
         }
         check_same_ring(&self.zero_coeff, poly.zero_coeff())?;
+        let limits = crate::limits::active_limits();
         for v in values {
             if v.len() != self.dim() {
                 return Err(AlgebraError::ArityMismatch {
@@ -469,18 +481,30 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
             }
             for c in v {
                 check_same_ring(&self.zero_coeff, c)?;
+                limits.check_coeff(c, "artin_eval_poly")?;
             }
         }
         let mut acc = self.zero_elem();
         for (mono, coeff) in poly.terms() {
+            crate::control::check_cancelled("artin_eval_poly")?;
+            limits.check_coeff(coeff, "artin_eval_poly")?;
             let mut term = self.scale(&self.one, coeff);
+            for c in &term {
+                limits.check_coeff(c, "artin_eval_poly")?;
+            }
             for (idx, &e) in mono.exps().iter().enumerate() {
                 if e > 0 {
-                    let p = self.pow(&values[idx], e);
+                    let p = self.pow(&values[idx], e)?;
                     term = self.mul(&term, &p);
+                    for c in &term {
+                        limits.check_coeff(c, "artin_eval_poly")?;
+                    }
                 }
             }
             acc = self.add(&acc, &term);
+            for c in &acc {
+                limits.check_coeff(c, "artin_eval_poly")?;
+            }
         }
         Ok(acc)
     }

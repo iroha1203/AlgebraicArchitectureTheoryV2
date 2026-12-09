@@ -180,13 +180,15 @@ pub(super) fn analyze_finite_partial(
     })
 }
 
-fn enumerate_completions_for_records(
+pub(super) fn enumerate_completions_for_records(
     fin: &FinitePartialPresentation,
     records: &[PartialRecordSpec],
     enforce_limit: bool,
 ) -> Result<Vec<CompleteFiniteWorld>, SilenceReason> {
-    let vars = build_decision_vars(fin, records);
+    let vars = build_decision_vars(fin, records)?;
     let max_c = fin.max_completions;
+    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let mut steps = 0usize;
     let mut results = Vec::new();
     let mut cur = CompleteFiniteWorld {
         slots: BTreeMap::new(),
@@ -209,6 +211,8 @@ fn enumerate_completions_for_records(
         records,
         enforce_limit,
         max_c,
+        max_steps,
+        &mut steps,
         &mut cur,
         &mut results,
     )?;
@@ -218,7 +222,8 @@ fn enumerate_completions_for_records(
 fn build_decision_vars(
     fin: &FinitePartialPresentation,
     records: &[PartialRecordSpec],
-) -> Vec<DecisionVar> {
+) -> Result<Vec<DecisionVar>, SilenceReason> {
+    let max_tuples = crate::limits::active_limits().max_subset_steps;
     let mut pinned_slots: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for rec in records {
         if let PartialRecordKind::SlotAssignment { slot, value } = &rec.kind {
@@ -247,7 +252,7 @@ fn build_decision_vars(
     }
 
     for op in &fin.operations {
-        let tuples = cartesian_args(&op.arg_sorts, &fin.sorts);
+        let tuples = cartesian_args(&op.arg_sorts, &fin.sorts, max_tuples)?;
         let out_elems = &fin.sorts[&op.out_sort];
         for args in tuples {
             let mut options = Vec::new();
@@ -296,7 +301,7 @@ fn build_decision_vars(
     }
 
     for rel in &fin.relations {
-        for args in cartesian_args(&rel.arg_sorts, &fin.sorts) {
+        for args in cartesian_args(&rel.arg_sorts, &fin.sorts, max_tuples)? {
             let forced = records.iter().find_map(|r| match &r.kind {
                 PartialRecordKind::Relation {
                     rel_name,
@@ -321,7 +326,7 @@ fn build_decision_vars(
             });
         }
     }
-    vars
+    Ok(vars)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -332,12 +337,21 @@ fn backtrack_completions(
     records: &[PartialRecordSpec],
     enforce_limit: bool,
     max_c: usize,
+    max_steps: usize,
+    steps: &mut usize,
     cur: &mut CompleteFiniteWorld,
     out: &mut Vec<CompleteFiniteWorld>,
 ) -> Result<(), SilenceReason> {
-    if let Some(sig) = crate::control::is_cancelled() {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("finite completions interrupted ({})", sig.wire()),
+    *steps += 1;
+    if *steps & 63 == 1 {
+        crate::control::check_cancelled_silence("finite completions")?;
+    }
+    if *steps > max_steps {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_subset_steps".to_owned(),
+            limit: max_steps as u64,
+            observed: *steps as u64,
+            detail: format!("finite completions backtrack exceeded step limit ({max_steps})"),
         });
     }
     if !world_consistent_so_far(fin, records, cur) {
@@ -363,7 +377,7 @@ fn backtrack_completions(
         DecisionVar::Slot { name, domain } => {
             for v in domain {
                 cur.slots.insert(name.clone(), v.clone());
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, cur, out)?;
+                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
                 cur.slots.remove(name);
                 if !enforce_limit && !out.is_empty() {
                     return Ok(());
@@ -380,7 +394,7 @@ fn backtrack_completions(
                     .get_mut(op_name)
                     .expect("op table")
                     .insert(args.clone(), opt.clone());
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, cur, out)?;
+                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
                 cur.op_tables
                     .get_mut(op_name)
                     .expect("op table")
@@ -407,7 +421,7 @@ fn backtrack_completions(
                         .expect("rel table")
                         .remove(args);
                 }
-                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, cur, out)?;
+                backtrack_completions(idx + 1, vars, fin, records, enforce_limit, max_c, max_steps, steps, cur, out)?;
                 cur.rel_tables
                     .get_mut(rel_name)
                     .expect("rel table")
@@ -698,11 +712,37 @@ fn extract_and_verify_finite_mus(
     Ok((mus_ids, verified))
 }
 
-fn cartesian_args(arg_sorts: &[String], sorts: &BTreeMap<String, Vec<String>>) -> Vec<Vec<String>> {
+pub(super) fn cartesian_args(
+    arg_sorts: &[String],
+    sorts: &BTreeMap<String, Vec<String>>,
+    max_tuples: usize,
+) -> Result<Vec<Vec<String>>, SilenceReason> {
+    let mut est = 1usize;
+    for s in arg_sorts {
+        est = est.checked_mul(sorts[s].len()).ok_or_else(|| {
+            SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_subset_steps".to_owned(),
+                limit: max_tuples as u64,
+                observed: max_tuples.saturating_add(1) as u64,
+                detail: format!("cartesian_args size overflow exceeds limit ({max_tuples})"),
+            }
+        })?;
+        if est > max_tuples {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_subset_steps".to_owned(),
+                limit: max_tuples as u64,
+                observed: est as u64,
+                detail: format!("cartesian_args size {est} exceeds limit ({max_tuples})"),
+            });
+        }
+    }
     let mut out = vec![vec![]];
     for s in arg_sorts {
         let mut next = Vec::new();
-        for prefix in &out {
+        for (i, prefix) in out.iter().enumerate() {
+            if i & 63 == 0 {
+                crate::control::check_cancelled_silence("cartesian_args")?;
+            }
             for e in &sorts[s] {
                 let mut row = prefix.clone();
                 row.push(e.clone());
@@ -711,5 +751,5 @@ fn cartesian_args(arg_sorts: &[String], sorts: &BTreeMap<String, Vec<String>>) -
         }
         out = next;
     }
-    out
+    Ok(out)
 }

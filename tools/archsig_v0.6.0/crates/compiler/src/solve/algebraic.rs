@@ -238,14 +238,32 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 let param_map = bigint_slice_to_param_map(dctx.var_order.vars(), &particular);
                 let mut all_units = true;
                 for inv_c in &prob.invertibles {
-                    if let Ok(lit) = crate::solve::restore::eval_poly_expr_at(
+                    match crate::solve::restore::eval_poly_expr_at_checked(
                         &inv_c.poly,
                         &param_map,
                         &prob.domain,
-                    ) && !is_unit_scalar(&lit, &CoeffDomain::Z)
-                    {
-                        all_units = false;
-                        break;
+                        dctx.ctx.ir.limits.max_bigint_bits,
+                        dctx.ctx.control,
+                    ) {
+                        Ok(lit) if !is_unit_scalar(&lit, &CoeffDomain::Z) => {
+                            all_units = false;
+                            break;
+                        }
+                        Ok(_) => {}
+                        Err(
+                            e @ (EvalError::Interrupted { .. }
+                            | EvalError::Undetermined {
+                                code: UndeterminedCode::ResourceLimitExceeded,
+                                ..
+                            }),
+                        ) => {
+                            return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                                dctx,
+                                vec![BackendKind::Snf, BackendKind::ShigureSolve],
+                                e,
+                            );
+                        }
+                        Err(_) => {}
                     }
                 }
                 if all_units {

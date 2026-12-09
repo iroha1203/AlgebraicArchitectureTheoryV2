@@ -8,7 +8,7 @@ use crate::solve::coalgebra_lower::{
 use crate::solve::lower::{LoweredConstraint, SolveLowerOutcome};
 use crate::solve::lower_expr::{
     FormulaLowerAcc, MutableScanCtx, TupleEnvArgs, build_tuple_poly_env, collect_poly_missing,
-    expr_touches_mutable_or_search, lower_constraint_formula, map_poly_lower_code,
+    expr_touches_mutable_or_search, lower_constraint_formula, poly_err_to_solve_outcome,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr, format_ir_value};
@@ -220,12 +220,11 @@ pub(crate) fn lower_fixed_view_branches_tup(
     let p_pre = match expr_to_poly(&fv.body, pre_env, 0) {
         Ok(p) => p,
         Err(e) => {
-            return Some(SolveLowerOutcome::Undetermined {
-                code: map_poly_lower_code(&e),
-                detail: format!("fixed view `{}`: {}", fv.qname, e.message()),
-                missing_slots: BTreeSet::new(),
-                locations: Vec::new(),
-            });
+            return Some(poly_err_to_solve_outcome(
+                &e,
+                Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
+                Vec::new(),
+            ));
         }
     };
     let diff = PolyExpr::diff(p_post, p_pre);
@@ -265,12 +264,11 @@ pub(crate) fn lower_allow_value_across_branches(
                 bpolys.push(p);
             }
             Err(e) => {
-                return Err(SolveLowerOutcome::Undetermined {
-                    code: map_poly_lower_code(&e),
-                    detail: format!("allow `{allow_label}`: {}", e.message()),
-                    missing_slots: BTreeSet::new(),
-                    locations: slot_locs,
-                });
+                return Err(poly_err_to_solve_outcome(
+                    &e,
+                    Some(format!("allow `{allow_label}`: {}", e.message())),
+                    slot_locs,
+                ));
             }
         }
     }
@@ -384,13 +382,13 @@ pub(crate) fn lower_poly_expr_across_branches(
             post_overrides: ov,
             separate_pre_post: sctx.separate_pre_post,
         });
-        let poly =
-            expr_to_poly(&spec_expr, &env, 0).map_err(|e| SolveLowerOutcome::Undetermined {
-                code: map_poly_lower_code(&e),
-                detail: format!("{err_ctx}: {}", e.message()),
-                missing_slots: BTreeSet::new(),
-                locations: args.locs.to_vec(),
-            })?;
+        let poly = expr_to_poly(&spec_expr, &env, 0).map_err(|e| {
+            poly_err_to_solve_outcome(
+                &e,
+                Some(format!("{err_ctx}: {}", e.message())),
+                args.locs.to_vec(),
+            )
+        })?;
         collect_poly_missing(sctx.snap_id, &poly, missing_acc);
         bpolys.push(poly);
     }

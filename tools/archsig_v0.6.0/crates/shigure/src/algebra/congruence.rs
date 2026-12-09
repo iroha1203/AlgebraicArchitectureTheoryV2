@@ -403,6 +403,7 @@ pub fn compute_congruence_closure(
 
     // 1. 固定値 sort 衝突
     for (s_name, cls) in &classes {
+        crate::control::check_cancelled("congruence_collisions")?;
         let is_fixed = sorts_map[s_name].is_fixed_value;
         if is_fixed {
             for c in cls {
@@ -435,8 +436,13 @@ pub fn compute_congruence_closure(
         let Some(neg_list) = neg_ops.get(op_name) else {
             continue;
         };
+        let mut op_col_steps = 0usize;
         for p in pos_list {
             for n in neg_list {
+                if op_col_steps & 63 == 0 {
+                    crate::control::check_cancelled("congruence_collisions")?;
+                }
+                op_col_steps += 1;
                 if p.arg_sorts != n.arg_sorts || p.out_sort != n.out_sort {
                     continue;
                 }
@@ -493,8 +499,13 @@ pub fn compute_congruence_closure(
         let Some(neg_list) = neg_preds.get(&(*kind, pred_name.clone())) else {
             continue;
         };
+        let mut pred_col_steps = 0usize;
         for p in pos_list {
             for n in neg_list {
+                if pred_col_steps & 63 == 0 {
+                    crate::control::check_cancelled("congruence_collisions")?;
+                }
+                pred_col_steps += 1;
                 if p.arg_sorts != n.arg_sorts {
                     continue;
                 }

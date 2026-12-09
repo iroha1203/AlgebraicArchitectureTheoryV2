@@ -926,8 +926,10 @@ fn groebner_quotient_overflow_interaction_ring_and_poly_zero_coeff_regressions()
 }
 
 #[test]
-#[should_panic(expected = "out of bounds")]
-fn partial_eval_panics_on_out_of_bounds_variable_index() {
+fn partial_eval_rejects_out_of_bounds_variable_index() {
     let p = Poly::var(1, 0, Rat::zero());
-    let _ = p.partial_eval(&BTreeMap::from([(1usize, Rat::one())]));
+    let err = p
+        .try_partial_eval(&BTreeMap::from([(1usize, Rat::one())]))
+        .unwrap_err();
+    assert!(matches!(err, AlgebraError::OutOfScope { .. }));
 }

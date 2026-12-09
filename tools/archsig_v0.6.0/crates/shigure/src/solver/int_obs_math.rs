@@ -6,7 +6,6 @@ use crate::algebra::artin::rref_field;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::result::SilenceReason;
 use crate::limits::ShigureLimitsExt;
-use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
@@ -517,7 +516,9 @@ pub(crate) fn factor_prime_powers(
         work.push(rem);
     }
     while let Some(cur) = work.pop() {
-        if is_prime(&cur) {
+        if crate::control::is_prime_checked(&cur, "int_obs_factor_prime_powers")
+            .map_err(map_algebra_err)?
+        {
             factors.push(cur);
         } else {
             let sq = cur.sqrt();
@@ -546,7 +547,9 @@ pub(crate) fn factor_prime_powers(
     }
     let mut recon = BigUint::one();
     for (p, exp) in &grouped {
-        if !is_prime(p) {
+        if !crate::control::is_prime_checked(p, "int_obs_factor_verify")
+            .map_err(map_algebra_err)?
+        {
             return Err(SilenceReason::FiniteEnumerationOutOfScope {
                 detail: format!("non-prime factor `{p}` encountered"),
             });

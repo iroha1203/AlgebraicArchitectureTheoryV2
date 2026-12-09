@@ -5,11 +5,11 @@ use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, run_shigure_guarded};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use crate::solve::lower_expr::entity_or_arrow_qname;
 use crate::solve::optimize_lower::{
-    OptimizeLowerErr, SymbolicOptimizeModel, add_lits, div_lit, is_zero_lit, lit_to_fp_lossless,
-    lit_to_rat_lossless, lit_to_z_lossless, mul_lits_pub, sanitize_ident, sub_lit, subst_map_lits,
+    OptimizeLowerErr, SymbolicOptimizeModel, add_lits, div_lit, is_zero_lit, lit_to_rat_lossless,
+    lit_to_z_lossless, lit_with_fp_ring, mul_lits_pub, sanitize_ident, sub_lit, subst_map_lits,
     zero_lit,
 };
-use crate::solve::restore::restore_and_reeval_candidate;
+use crate::solve::restore::{eval_poly_expr_at_checked, restore_and_reeval_candidate};
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::{
@@ -316,20 +316,48 @@ pub(crate) fn verify_pareto_front_at_v0(
             &fixed_map,
         ) {
             SlotPointResult::Solved(full_w) => {
-                let Some(param_lits) = recover_search_params_from_w(prob, model, &full_w) else {
-                    all_ok = false;
-                    checked_scopes.push(WireJson::obj([
-                        ("scope_id", WireJson::Str(scope_id.clone())),
-                        ("v0_solvable", WireJson::Bool(true)),
-                        ("reevaluation_verified", WireJson::Bool(false)),
-                        (
-                            "detail",
-                            WireJson::Str(
-                                "failed to invert slot point back to search parameters".to_owned(),
+                let param_lits = match recover_search_params_from_w(ctx, prob, model, &full_w) {
+                    Ok(Some(p)) => p,
+                    Ok(None) => {
+                        all_ok = false;
+                        checked_scopes.push(WireJson::obj([
+                            ("scope_id", WireJson::Str(scope_id.clone())),
+                            ("v0_solvable", WireJson::Bool(true)),
+                            ("reevaluation_verified", WireJson::Bool(false)),
+                            (
+                                "detail",
+                                WireJson::Str(
+                                    "failed to invert slot point back to search parameters"
+                                        .to_owned(),
+                                ),
                             ),
-                        ),
-                    ]));
-                    continue;
+                        ]));
+                        continue;
+                    }
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return ParetoVerifyOutcome::Interrupted { signal, detail };
+                    }
+                    Err(EvalError::Undetermined {
+                        code,
+                        detail,
+                        missing_slots,
+                    }) => {
+                        return ParetoVerifyOutcome::Undetermined {
+                            code,
+                            detail,
+                            missing_slots,
+                        };
+                    }
+                    Err(e) => {
+                        all_ok = false;
+                        checked_scopes.push(WireJson::obj([
+                            ("scope_id", WireJson::Str(scope_id.clone())),
+                            ("v0_solvable", WireJson::Bool(true)),
+                            ("reevaluation_verified", WireJson::Bool(false)),
+                            ("detail", WireJson::Str(eval_err_to_ir(e).message)),
+                        ]));
+                        continue;
+                    }
                 };
                 match restore_and_reeval_candidate(ctx, prob, 0, &param_lits) {
                     Ok(cand) if cand.reeval_ok => {
@@ -410,10 +438,11 @@ pub(crate) fn verify_pareto_front_at_v0(
 }
 
 fn recover_search_params_from_w(
+    ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
     model: &SymbolicOptimizeModel,
     full_w: &[ScalarLit],
-) -> Option<BTreeMap<String, ScalarLit>> {
+) -> Result<Option<BTreeMap<String, ScalarLit>>, EvalError> {
     let domain = &prob.domain;
     let k = prob.allow_slots.len();
     let n = model.v0_lits.len();
@@ -421,15 +450,33 @@ fn recover_search_params_from_w(
     for (j, fw) in full_w.iter().enumerate().take(k) {
         let mut u_val = model.u0_vec[j].clone();
         for c in 0..n {
-            let prod = mul_lits_pub(&model.u_in_mat[j][c], &model.v0_lits[c], domain).ok()?;
-            u_val = add_lits(&u_val, &prod, domain).ok()?;
+            let Ok(prod) = mul_lits_pub(&model.u_in_mat[j][c], &model.v0_lits[c], domain) else {
+                return Ok(None);
+            };
+            let Ok(sum) = add_lits(&u_val, &prod, domain) else {
+                return Ok(None);
+            };
+            u_val = sum;
         }
-        let delta = sub_lit(fw, &u_val, domain).ok()?;
+        let Ok(delta) = sub_lit(fw, &u_val, domain) else {
+            return Ok(None);
+        };
         let (pname, coeff_c) = &model.slot_param_scales[j];
-        let z_val = div_lit(&delta, coeff_c, domain).ok()?;
+        let z_val = match run_shigure_guarded(ctx.ir, ctx.control, || div_lit(&delta, coeff_c, domain))?
+        {
+            Ok(v) => v,
+            Err(
+                e @ (EvalError::Interrupted { .. }
+                | EvalError::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    ..
+                }),
+            ) => return Err(e),
+            Err(_) => return Ok(None),
+        };
         param_lits.insert(pname.clone(), z_val);
     }
-    Some(param_lits)
+    Ok(Some(param_lits))
 }
 
 fn map_slot_solve_res<T, F>(
@@ -488,9 +535,21 @@ fn solve_concrete_slot_point(
 
     if active_indices.is_empty() {
         for eq in &subst_eqs {
-            let val = match crate::solve::restore::eval_poly_expr_at(eq, &BTreeMap::new(), domain) {
+            let val = match eval_poly_expr_at_checked(
+                eq,
+                &BTreeMap::new(),
+                domain,
+                ctx.ir.limits.max_bigint_bits,
+                ctx.control,
+            ) {
                 Ok(v) => v,
-                Err(e) => return SlotPointResult::Error(e),
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return SlotPointResult::Interrupted { signal, detail };
+                }
+                Err(EvalError::Undetermined { code, detail, .. }) => {
+                    return SlotPointResult::Undetermined { code, detail };
+                }
+                Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };
             if !is_zero_lit(&val) {
                 return SlotPointResult::Infeasible;
@@ -555,8 +614,23 @@ fn solve_concrete_slot_point(
             )
         }
         CoeffDomain::Fp(p) => {
-            let Some(z) = FpElem::zero(p.clone()) else {
-                return SlotPointResult::Error("invalid prime modulus".to_owned());
+            let z = match run_shigure_guarded(ctx.ir, ctx.control, || FpElem::try_zero(p.clone())) {
+                Ok(Ok(z)) => z,
+                Ok(Err(AlgebraError::Cancelled { signal, detail }))
+                | Err(EvalError::Interrupted { signal, detail }) => {
+                    return SlotPointResult::Interrupted { signal, detail };
+                }
+                Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+                    return SlotPointResult::Undetermined {
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        detail,
+                    };
+                }
+                Ok(Err(e)) => return SlotPointResult::Error(e.to_string()),
+                Err(EvalError::Undetermined { code, detail, .. }) => {
+                    return SlotPointResult::Undetermined { code, detail };
+                }
+                Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };
             let mut mat = Vec::with_capacity(m);
             let mut rhs = Vec::with_capacity(m);
@@ -565,18 +639,8 @@ fn solve_concrete_slot_point(
                     Ok(v) => v,
                     Err(e) => return SlotPointResult::Error(e.message()),
                 };
-                let Ok(row_fp) = r
-                    .iter()
-                    .map(|l| lit_to_fp_lossless(l, p))
-                    .collect::<Result<Vec<_>, _>>()
-                else {
-                    return SlotPointResult::Error("invalid Fp row entry".to_owned());
-                };
-                let Ok(b_fp) = lit_to_fp_lossless(&b, p) else {
-                    return SlotPointResult::Error("invalid Fp rhs".to_owned());
-                };
-                mat.push(row_fp);
-                rhs.push(b_fp);
+                mat.push(r.iter().map(|l| lit_with_fp_ring(l, &z)).collect());
+                rhs.push(lit_with_fp_ring(&b, &z));
             }
             map_slot_solve_res(
                 run_shigure_guarded(ctx.ir, ctx.control, || {

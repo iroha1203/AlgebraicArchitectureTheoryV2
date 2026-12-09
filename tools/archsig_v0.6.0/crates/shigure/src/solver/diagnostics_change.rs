@@ -21,13 +21,19 @@ fn classify_ring_hom(
     source: &CoeffDomain,
     target: &CoeffDomain,
 ) -> Result<(bool, bool), SilenceReason> {
-    if let CoeffDomain::Fp(p) = target
-        && !archsig_common::prime::is_prime(p)
-    {
-        return Err(SilenceReason::UnsupportedCoeffRing {
-            domain: target.clone(),
-            detail: format!("target modulus {p} is not prime"),
-        });
+    if let CoeffDomain::Fp(p) = target {
+        let prime = crate::control::is_prime_checked(p, "diagnostics_coeff_change").map_err(|e| {
+            SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
+                domain: target.clone(),
+                detail: err.to_string(),
+            })
+        })?;
+        if !prime {
+            return Err(SilenceReason::UnsupportedCoeffRing {
+                domain: target.clone(),
+                detail: format!("target modulus {p} is not prime"),
+            });
+        }
     }
     match (source, target) {
         (CoeffDomain::Z, CoeffDomain::Z) | (CoeffDomain::Q, CoeffDomain::Q) => Ok((true, true)),
@@ -317,12 +323,12 @@ fn check_explicit_z_complex(
             )
         }
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: target.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             let d0_fp = lift_mat_z_to_fp(&d0_z, p);
             let cpx_fp = CochainComplex::new(ex.dim0, ex.dim1, 0, d0_fp, Vec::new(), zero_fp)
                 .map_err(map_diag_alg_err)?;

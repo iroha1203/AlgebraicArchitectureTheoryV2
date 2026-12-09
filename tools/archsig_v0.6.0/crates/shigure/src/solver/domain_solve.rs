@@ -176,12 +176,17 @@ pub(crate) fn solve_over_fp(
         return ctx.undetermined(vec![], reason);
     }
     let limits = crate::limits::active_limits();
-    let Some(zero_fp) = crate::algebra::FpElem::zero(modulus.clone()) else {
-        let reason = SilenceReason::UnsupportedCoeffRing {
-            domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
-            detail: format!("modulus `{modulus}` is not prime"),
-        };
-        return ctx.undetermined(vec![], reason);
+    let zero_fp = match crate::algebra::FpElem::try_zero(modulus.clone()) {
+        Ok(z) => z,
+        Err(e) => {
+            let reason = SilenceReason::from_algebra_with(e, |_| {
+                SilenceReason::UnsupportedCoeffRing {
+                    domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
+                    detail: format!("modulus `{modulus}` is not prime"),
+                }
+            });
+            return ctx.undetermined(vec![], reason);
+        }
     };
     let eval_refs: Vec<&EvalCondition> = eval_cond.into_iter().collect();
     let (all_eqs, strata) = match collect_fp_strata(

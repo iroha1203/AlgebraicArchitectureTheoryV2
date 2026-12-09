@@ -3,10 +3,14 @@
 use crate::poly_lower::{
     PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
 };
-use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
+use crate::shigure_bridge::{
+    CompileCtx, build_shigure_provenance, run_shigure_guarded, run_shigure_validated,
+};
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::{IrMigration, IrMigrationClause, IrOperation, IrResult, UnifiedIr};
+use archsig_ir::{
+    IrMigration, IrMigrationClause, IrOperation, IrResult, UndeterminedCode, UnifiedIr,
+};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::typed::{TypedExpr, TypedExprKind};
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -43,6 +47,7 @@ pub(crate) enum MigrateProtoExec {
     None,
     Ready(Box<MigrateProtocolOutcome>),
     Inapplicable(String),
+    Undetermined(UndeterminedCode, String),
     Interrupted(Signal, String),
 }
 
@@ -557,7 +562,7 @@ pub(crate) fn run_migrate_protocol(
         let spec = build_direct_spec(vec![probe_op], "direct_switch");
         match eval_path_spec(ctx, spec)? {
             Ok(o) => o,
-            Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
+            Err(early) => return Ok(early),
         }
     } else {
         let mut first_rejected = None;
@@ -566,7 +571,7 @@ pub(crate) fn run_migrate_protocol(
             let spec = build_direct_spec(vec![dop.clone()], &format!("direct_switch_{di}"));
             let out = match eval_path_spec(ctx, spec)? {
                 Ok(o) => o,
-                Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
+                Err(early) => return Ok(early),
             };
             if matches!(out.verdict, ShVerdict::Refuted) {
                 rejected_direct_step_ids.insert(dop.name.clone());
@@ -641,7 +646,7 @@ pub(crate) fn run_migrate_protocol(
         };
         let out = match eval_path_spec(ctx, path_spec)? {
             Ok(o) => o,
-            Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
+            Err(early) => return Ok(early),
         };
         if matches!(out.verdict, ShVerdict::Undetermined(_)) {
             return Ok(MigrateProtoExec::Ready(Box::new(MigrateProtocolOutcome {
@@ -724,12 +729,19 @@ pub(crate) fn run_migrate_protocol(
 fn eval_path_spec(
     ctx: &CompileCtx<'_>,
     spec: PathSpec,
-) -> IrResult<Result<SolverOutcome, (Signal, String)>> {
-    let checked = CheckedPathTask::validate(spec)
-        .map_err(|e| archsig_ir::IrError::invalid("protocol_path_validation", e.to_string()))?;
-    match run_shigure_guarded(ctx.ir, ctx.control, || solve_path_task(&checked)) {
+) -> IrResult<Result<SolverOutcome, MigrateProtoExec>> {
+    match run_shigure_validated(ctx.ir, ctx.control, "protocol_path_validation", || {
+        CheckedPathTask::validate(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_path_task(&checked)))
+    {
         Ok(o) => Ok(Ok(o)),
-        Err(EvalError::Interrupted { signal, detail }) => Ok(Err((signal, detail))),
+        Err(EvalError::Interrupted { signal, detail }) => {
+            Ok(Err(MigrateProtoExec::Interrupted(signal, detail)))
+        }
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            Ok(Err(MigrateProtoExec::Undetermined(code, detail)))
+        }
         Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
     }
 }

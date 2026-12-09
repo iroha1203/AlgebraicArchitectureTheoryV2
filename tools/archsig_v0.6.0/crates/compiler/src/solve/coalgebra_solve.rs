@@ -7,7 +7,7 @@ use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs, affine_row_from_poly_q,
     algebra_err_to_eval_err, expand_fp_polys, expand_q_polys, expand_z_polys, extract_affine_z,
     finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
-    lift_poly_z_to_q,
+    handle_alg_error, lift_poly_z_to_q,
 };
 use crate::solve::coalgebra_lower::{DiscreteParamMeta, zero_lit_for};
 use crate::solve::halfspace::{HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace};
@@ -28,7 +28,7 @@ use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
     solve_polynomial_system_q,
 };
-use archsig_shigure::algebra::poly::{Poly, VarOrder};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
 use archsig_shigure::algebra::{
     ExprBindings, check_coalgebra_global_emptiness_fp, check_coalgebra_global_emptiness_q,
@@ -223,6 +223,39 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     )
 }
 
+fn handle_expand_eval_err(
+    dctx: &DomainDispatchCtx<'_>,
+    err: EvalError,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let ctx = dctx.ctx;
+    match err {
+        EvalError::Interrupted { signal, detail } => Ok(Some(finalize_interrupted(
+            ctx,
+            "solve",
+            dctx.canon,
+            signal,
+            detail,
+            vec![BackendKind::ShigureSolve],
+            dctx.inputs_doc.clone(),
+        )?)),
+        EvalError::Undetermined { code, detail, .. } => {
+            let acts = crate::shigure_bridge::build_limit_actions_from_code(ctx.ir, code, &detail);
+            Ok(Some(finalize_silence(SilenceArgs {
+                ctx,
+                change_qname: &dctx.prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::ShigureSolve],
+                code,
+                detail,
+                acts,
+                inputs_doc: dctx.inputs_doc.clone(),
+            })?))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn try_coalgebra_global_empty(
     dctx: &DomainDispatchCtx<'_>,
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
@@ -248,34 +281,12 @@ fn try_coalgebra_global_empty(
                         ez.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                         iz.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                     ),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(Some(finalize_interrupted(
-                            ctx,
-                            "solve",
-                            dctx.canon,
-                            signal,
-                            detail,
-                            vec![BackendKind::ShigureSolve],
-                            dctx.inputs_doc.clone(),
-                        )?));
-                    }
-                    Err(_) => return Ok(None),
+                    Err(e) => return handle_expand_eval_err(dctx, e),
                 }
             } else {
                 match expand_q_polys(ctx, prob, dctx.bindings) {
                     Ok((eq, _, iq)) => (eq, iq),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(Some(finalize_interrupted(
-                            ctx,
-                            "solve",
-                            dctx.canon,
-                            signal,
-                            detail,
-                            vec![BackendKind::ShigureSolve],
-                            dctx.inputs_doc.clone(),
-                        )?));
-                    }
-                    Err(_) => return Ok(None),
+                    Err(e) => return handle_expand_eval_err(dctx, e),
                 }
             };
             match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -339,7 +350,57 @@ fn try_coalgebra_global_empty(
         CoeffDomain::Fp(m) => {
             let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, prob, dctx.bindings, m) {
                 Ok(p) => p,
-                Err(EvalError::Interrupted { signal, detail }) => {
+                Err(e) => return handle_expand_eval_err(dctx, e),
+            };
+            match run_shigure_guarded(ctx.ir, ctx.control, || {
+                let zero_fp = FpElem::try_zero(m.clone())?;
+                check_coalgebra_global_emptiness_fp(
+                    &eqs_fp,
+                    &invs_fp,
+                    &indicator_groups,
+                    dctx.var_order,
+                    &zero_fp,
+                    &limits,
+                )
+            }) {
+                Ok(Ok(res)) if res.is_empty => {
+                    let wit = WireJson::obj([
+                        (
+                            "kind",
+                            WireJson::Str("coalgebra_global_emptiness".to_owned()),
+                        ),
+                        ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
+                        ("modulus", WireJson::Str(m.to_string())),
+                        (
+                            "witness",
+                            res.empty_witness
+                                .as_ref()
+                                .map_or(WireJson::Null, |w| w.to_json()),
+                        ),
+                        ("verified", WireJson::Bool(true)),
+                    ]);
+                    let mut certs = BTreeMap::new();
+                    certs.insert("empty_witness".to_owned(), wit.clone());
+                    certs.insert("coalgebra_empty_witness".to_owned(), wit);
+                    return Ok(Some(finalize_refuted_with_diagnosis(
+                        dctx,
+                        RefutedDiagArgs {
+                            backends: vec![BackendKind::ShigureSolve],
+                            eqs_q: &[],
+                            z_affine: None,
+                            has_open_conditions: !invs_fp.is_empty(),
+                            has_ineq: false,
+                            certs,
+                            findings: Vec::new(),
+                            summary: format!(
+                                "{}: Fp({m}) copying coalgebra ideal contains 1 across all branches",
+                                prob.change_qname
+                            ),
+                        },
+                    )?));
+                }
+                Ok(Err(AlgebraError::Cancelled { signal, detail }))
+                | Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(Some(finalize_interrupted(
                         ctx,
                         "solve",
@@ -350,68 +411,10 @@ fn try_coalgebra_global_empty(
                         dctx.inputs_doc.clone(),
                     )?));
                 }
-                Err(_) => return Ok(None),
-            };
-            if let Some(zero_fp) = FpElem::zero(m.clone()) {
-                match run_shigure_guarded(ctx.ir, ctx.control, || {
-                    check_coalgebra_global_emptiness_fp(
-                        &eqs_fp,
-                        &invs_fp,
-                        &indicator_groups,
-                        dctx.var_order,
-                        &zero_fp,
-                        &limits,
-                    )
-                }) {
-                    Ok(Ok(res)) if res.is_empty => {
-                        let wit = WireJson::obj([
-                            (
-                                "kind",
-                                WireJson::Str("coalgebra_global_emptiness".to_owned()),
-                            ),
-                            ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
-                            ("modulus", WireJson::Str(m.to_string())),
-                            (
-                                "witness",
-                                res.empty_witness
-                                    .as_ref()
-                                    .map_or(WireJson::Null, |w| w.to_json()),
-                            ),
-                            ("verified", WireJson::Bool(true)),
-                        ]);
-                        let mut certs = BTreeMap::new();
-                        certs.insert("empty_witness".to_owned(), wit.clone());
-                        certs.insert("coalgebra_empty_witness".to_owned(), wit);
-                        return Ok(Some(finalize_refuted_with_diagnosis(
-                            dctx,
-                            RefutedDiagArgs {
-                                backends: vec![BackendKind::ShigureSolve],
-                                eqs_q: &[],
-                                z_affine: None,
-                                has_open_conditions: !invs_fp.is_empty(),
-                                has_ineq: false,
-                                certs,
-                                findings: Vec::new(),
-                                summary: format!(
-                                    "{}: Fp({m}) copying coalgebra ideal contains 1 across all branches",
-                                    prob.change_qname
-                                ),
-                            },
-                        )?));
-                    }
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(Some(finalize_interrupted(
-                            ctx,
-                            "solve",
-                            dctx.canon,
-                            signal,
-                            detail,
-                            vec![BackendKind::ShigureSolve],
-                            dctx.inputs_doc.clone(),
-                        )?));
-                    }
-                    _ => {}
+                Ok(Err(err @ AlgebraError::ResourceLimitExceeded { .. })) => {
+                    return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, err)?));
                 }
+                _ => {}
             }
         }
     }

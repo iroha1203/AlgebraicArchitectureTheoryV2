@@ -89,25 +89,42 @@ pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
     }
     let mut checks = Vec::new();
 
-    if let CoeffDomain::Fp(p) = &coeff_domain
-        && !archsig_common::prime::is_prime(p)
-    {
-        let detail = format!("modulus {p} is not prime");
-        checks.push(ApplicabilityCheck::failed(
-            "diagnostic_coeff_valid",
-            MathClause::G142A1,
-            detail.clone(),
-        ));
-        return diag_undetermined(
-            coeff_domain.clone(),
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnsupportedCoeffRing {
-                domain: coeff_domain,
-                detail,
-            },
-        );
+    if let CoeffDomain::Fp(p) = &coeff_domain {
+        match crate::control::is_prime_checked(p, "diagnostics_coeff_domain") {
+            Ok(true) => {}
+            Ok(false) => {
+                let detail = format!("modulus {p} is not prime");
+                checks.push(ApplicabilityCheck::failed(
+                    "diagnostic_coeff_valid",
+                    MathClause::G142A1,
+                    detail.clone(),
+                ));
+                return diag_undetermined(
+                    coeff_domain.clone(),
+                    point_domain,
+                    checks,
+                    provenance,
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain,
+                        detail,
+                    },
+                );
+            }
+            Err(e) => {
+                let reason = SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain.clone(),
+                        detail: err.to_string(),
+                    }
+                });
+                checks.push(ApplicabilityCheck::failed(
+                    "diagnostic_coeff_valid",
+                    MathClause::G142A1,
+                    reason.code(),
+                ));
+                return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+            }
+        }
     }
     checks.push(ApplicabilityCheck::passed(
         "diagnostic_coeff_valid",
@@ -766,12 +783,12 @@ pub(crate) fn evaluate_complex_over_domain(
             evaluate_field_complex(dim0, dim1, dim2, d0, d1, Rat::zero(), "Q")
         }
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             let d0 = lift_mat_z_to_fp(&data.d0_z, p);
             let d1 = lift_mat_z_to_fp(&data.d1_z, p);
             let label = format!("F_{p}");

@@ -152,10 +152,10 @@ pub fn analyze_modular_domain_transport(
             })
         }
         CoeffDomain::Fp(p) => {
-            if FpElem::new(BigInt::zero(), p.clone()).is_none() {
-                return Err(AlgebraError::InvalidPrimeModulus { modulus: p.clone() });
-            }
-            with_active_limits(limits, || analyze_fp_transport(spec, p, limits))
+            with_active_limits(limits, || {
+                let _ = FpElem::try_zero(p.clone())?;
+                analyze_fp_transport(spec, p, limits)
+            })
         }
     }
 }
@@ -166,8 +166,7 @@ fn analyze_fp_transport(
     limits: &ShigureLimits,
 ) -> Result<ModularDomainReport, AlgebraError> {
     let d = spec.ambient_dim;
-    let zero_fp =
-        FpElem::zero(p.clone()).ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
+    let zero_fp = FpElem::try_zero(p.clone())?;
 
     // 1. Z 上の交差 U \cap V \subseteq M = Z^d / im(R_M)
     let uv_int_gens = compute_z_intersection(
@@ -398,9 +397,7 @@ fn compute_tor1_coker_dim_fp(
         let num_cols = cols.len();
         let mat = cols_to_dense_z(d, &cols);
         let with_inv = smith_normal_form_z_with_inverses_and_limits(&mat, num_cols, limits)?;
-        let u_inv = with_inv.u_inv.ok_or_else(|| AlgebraError::OutOfScope {
-            detail: "SNF inverse missing for Tor1 calculation".to_owned(),
-        })?;
+        let u_inv = with_inv.u_inv?;
         let mut p_rows = Vec::new();
         let mut lifts = Vec::new();
         for (i, d_val) in with_inv.snf.diagonals.iter().enumerate() {

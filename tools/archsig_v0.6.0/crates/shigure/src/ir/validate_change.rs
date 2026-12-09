@@ -9,9 +9,9 @@ use crate::ir::term::CoeffDomain;
 use crate::ir::validate::{
     CheckedChangeSpec, CheckedComparisonPair, CheckedEvalCondition, ValidationError,
     require_non_empty, validate_allowed_params, validate_coeff_domain, validate_opt_source_ref,
-    validate_poly_expr, validate_presentation_checked_params, validate_provenance,
+    validate_poly_expr, validate_presentation_checked_params, validate_prime_modulus,
+    validate_provenance,
 };
-use archsig_common::prime::is_prime;
 use std::collections::BTreeSet;
 
 /// 変更前後の `ComparisonPair`（`before`, `after`, `h`, `tau`）を検証する。
@@ -500,13 +500,8 @@ pub(crate) fn validate_point_domain_compatibility(
     coeff_domain: &CoeffDomain,
     point_domain: &PointDomain,
 ) -> Result<(), ValidationError> {
-    if let PointDomain::FiniteFieldPoints(p) = point_domain
-        && !is_prime(p)
-    {
-        return Err(ValidationError::InvalidPrimeModulus {
-            modulus: p.clone(),
-            context: "eval_condition.point_domain".to_owned(),
-        });
+    if let PointDomain::FiniteFieldPoints(p) = point_domain {
+        validate_prime_modulus(p, "eval_condition.point_domain")?;
     }
     let compatible = match (coeff_domain, point_domain) {
         (_, PointDomain::UniversalRing) => true,
