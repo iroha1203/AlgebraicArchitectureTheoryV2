@@ -612,6 +612,12 @@ fn build_strict_iso_from_corrs(
     if req.correspondences.is_empty() {
         return Ok(Ok(None));
     }
+    if req.correspondences.len() > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`compose --internal-replace` accepts at most one `--correspondence`",
+        ));
+    }
     let corr = resolve_correspondence_ir(ir, &req.correspondences[0])?;
     let Some((lp_name, _)) = corr.left_params.first() else {
         return Ok(Ok(None));

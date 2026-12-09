@@ -465,7 +465,7 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
         "init" => Command::Init(parse_init_args(rest)?),
         "fmt" => Command::Fmt(parse_fmt_args(rest)?),
         "lock" => Command::Lock(parse_lock_args(rest)?),
-        "status" => Command::Status(parse_status_args(rest)?),
+        "status" => Command::Status(parse_status_args(rest, &global)?),
         "show" => Command::Show(parse_show_args(rest)?),
         "explain" => Command::Explain(parse_explain_args(rest)?),
         "record" => Command::Record(parse_record_args(rest)?),
@@ -518,12 +518,15 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
 
 fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> IrResult<bool> {
     let tok = args[*idx].as_str();
-    if tok == "-H" || tok == "--human" {
+    let (name, inline_val) = split_flag_token(tok);
+    if name == "-H" || name == "--human" {
+        crate::args_sub::reject_inline_val(name, inline_val)?;
         g.format = OutputFormat::Human;
         *idx += 1;
         return Ok(true);
     }
-    if tok == "--verbose" || tok == "--progress" {
+    if name == "--verbose" || name == "--progress" {
+        crate::args_sub::reject_inline_val(name, inline_val)?;
         g.verbose = true;
         *idx += 1;
         return Ok(true);
@@ -537,14 +540,14 @@ fn consume_global_flag(g: &mut GlobalOpts, args: &[String], idx: &mut usize) -> 
         ("--create-parents", &mut g.create_parents),
         ("--no-fsync", &mut g.no_fsync),
     ] {
-        if tok == flag {
+        if name == flag {
+            crate::args_sub::reject_inline_val(name, inline_val)?;
             *dst = true;
             *idx += 1;
             return Ok(true);
         }
     }
 
-    let (name, inline_val) = split_flag_token(tok);
     match name {
         "--workspace" => {
             g.workspace = Some(PathBuf::from(next_val(args, idx, inline_val, name)?));
@@ -675,6 +678,6 @@ fn parse_duration(raw: &str) -> IrResult<Duration> {
     }
     Err(IrError::usage(
         "invalid_timeout",
-        format!("invalid --timeout `{raw}` (expected e.g. 500ms, 30s, 5m)"),
+        format!("invalid --timeout `{raw}` (expected e.g. 500ms, 30s, 5m, 1h)"),
     ))
 }

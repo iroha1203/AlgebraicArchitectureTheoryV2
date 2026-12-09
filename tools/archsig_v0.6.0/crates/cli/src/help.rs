@@ -41,11 +41,11 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         },
         CmdHelp {
             name: "record",
-            usage: "archsig record --map PATH (--batch <FILE|-> | --snapshot ID ...)",
+            usage: "archsig record [--map PATH] (--batch <FILE|-> | --snapshot ID ...)",
             modes: &[
                 (
                     "fact",
-                    "--snapshot ID [--extends ID] --origin ID [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL...",
+                    "--snapshot ID [--extends ID] --origin ID [--mode MODE] [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL...",
                 ),
                 (
                     "candidate",
@@ -53,7 +53,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 ),
                 (
                     "complete",
-                    "--snapshot ID --complete TypeRef [--where FIELD==SUBJ] --origin ID [--via KIND] [--at PATH:L1-L2]",
+                    "--snapshot ID --complete TypeRef [--where FIELD==SUBJ] --origin ID [--mode MODE] [--via KIND] [--at PATH:L1-L2]",
                 ),
                 (
                     "remove",
@@ -135,7 +135,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 ),
                 (
                     "internal-replace",
-                    "--internal-replace --expose DECL... --before-law MOD --after-law MOD [--correspondence DECL]... [--change DECL] [--snapshot ID]",
+                    "--internal-replace --expose DECL... --before-law MOD --after-law MOD [--correspondence DECL] [--change DECL] [--snapshot ID]",
                 ),
                 (
                     "migrate",
@@ -160,12 +160,15 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         },
         CmdHelp {
             name: "plan-obs",
-            usage: "archsig plan-obs (--from H | --interpretation ID | --from-trace ID | --check-fibers) ...",
+            usage: "archsig plan-obs [--from H | --interpretation ID | --from-trace ID | --check-fibers] ...",
             modes: &[
-                ("needed", "[--snapshot ID] [--target DECL]..."),
+                (
+                    "needed",
+                    "[--snapshot ID] [--target DECL]... [--change DECL]",
+                ),
                 (
                     "from-handle",
-                    "--from HANDLE [--snapshot ID] [--target DECL]...",
+                    "--from HANDLE [--snapshot ID] [--target DECL]... [--change DECL]",
                 ),
                 (
                     "interpretation",
@@ -173,7 +176,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 ),
                 (
                     "from-trace",
-                    "--from-trace ID [--max-state-dim N|E=N]... [--compare ID] [--check-minimality]",
+                    "--from-trace ID [--max-state-dim N|E=N]... [--compare ID [--expose DECL]...] [--check-minimality]",
                 ),
                 (
                     "check-fibers",
@@ -300,7 +303,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         (
             "global_flags",
             WireJson::Str(
-                "--workspace --root --schema --law --map --locked --no-root --no-cache -H/--human --format --full-evidence --limit --timeout --jobs --max-file-bytes --out --overwrite --create-parents --no-fsync --verbose"
+                "--workspace --root --schema --law --map --locked --no-root --no-cache -H/--human --format --full-evidence --limit --timeout --jobs --max-file-bytes --out --overwrite --create-parents --no-fsync --verbose/--progress"
                     .to_owned(),
             ),
         ),

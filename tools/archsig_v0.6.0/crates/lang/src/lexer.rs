@@ -310,7 +310,9 @@ pub fn lex_source(file: &SourceFile) -> LangResult<LexOutput> {
         if b == b'/' {
             if pos + 1 < len && bytes[pos + 1] == b'/' {
                 let start = pos;
-                let is_doc = pos + 2 < len && bytes[pos + 2] == b'/';
+                let is_doc = pos + 2 < len
+                    && bytes[pos + 2] == b'/'
+                    && !(pos + 3 < len && bytes[pos + 3] == b'/');
                 pos += if is_doc { 3 } else { 2 };
                 let content_start = pos;
                 while pos < len && bytes[pos] != b'\n' {
@@ -538,14 +540,14 @@ fn scan_string(file: &SourceFile, start: usize) -> LangResult<(String, usize)> {
                 b'n' => out.push('\n'),
                 b't' => out.push('\t'),
                 _ => {
+                    let ch = file.text[pos + 1..].chars().next().unwrap_or('\u{FFFD}');
                     return Err(lex_err(
                         file,
                         pos,
-                        pos + 2,
+                        pos + 1 + ch.len_utf8(),
                         "invalid_escape",
                         format!(
-                            "unsupported escape `\\{}` in string literal (allowed: \\\", \\\\, \\n, \\t)",
-                            esc as char
+                            "unsupported escape `\\{ch}` in string literal (allowed: \\\", \\\\, \\n, \\t)"
                         ),
                     ));
                 }
@@ -759,13 +761,14 @@ fn scan_punct(file: &SourceFile, pos: usize) -> LangResult<(TokenKind, usize)> {
         b'*' => TokenKind::Star,
         b'^' => TokenKind::Caret,
         b'|' => TokenKind::Pipe,
-        other => {
+        _ => {
+            let ch = file.text[pos..].chars().next().unwrap_or('\u{FFFD}');
             return Err(lex_err(
                 file,
                 pos,
-                pos + 1,
+                pos + ch.len_utf8(),
                 "unexpected_char",
-                format!("unexpected character `{}`", other as char),
+                format!("unexpected character `{ch}`"),
             ));
         }
     };

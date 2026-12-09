@@ -192,6 +192,7 @@ pub(crate) struct ModuleScope {
     pub(crate) decl_targets: HashMap<String, (String, LawDeclKind)>,
     pub(crate) op_params: HashMap<String, Vec<ResolvedType>>,
     pub(crate) local_op_params: HashMap<String, Vec<ResolvedType>>,
+    pub(crate) imported_op_params: HashMap<String, Vec<(String, Vec<ResolvedType>)>>,
 }
 
 fn check_single_law_module(
@@ -363,6 +364,7 @@ fn build_initial_scope(m: &LawModule, prior: &BTreeMap<String, CheckedLawModule>
         decl_targets: HashMap::new(),
         op_params: HashMap::new(),
         local_op_params: HashMap::new(),
+        imported_op_params: HashMap::new(),
     };
     for u in &m.uses {
         if let Some(alias) = &u.alias {
@@ -386,7 +388,14 @@ fn build_initial_scope(m: &LawModule, prior: &BTreeMap<String, CheckedLawModule>
             }
             for (op_name, ptys) in &target_mod.op_params {
                 let fq = format!("{}.{op_name}", u.target);
-                scope.op_params.insert(fq, ptys.clone());
+                scope.op_params.insert(fq.clone(), ptys.clone());
+                if u.alias.is_none() {
+                    scope
+                        .imported_op_params
+                        .entry(op_name.clone())
+                        .or_default()
+                        .push((fq, ptys.clone()));
+                }
             }
         }
     }
@@ -749,14 +758,30 @@ pub(crate) fn check_op_ref(
     span: Span,
     files: &[SourceFile],
 ) -> LangResult<Vec<ResolvedType>> {
-    scope.op_params.get(name).cloned().ok_or_else(|| {
-        span_err(
+    if let Some(ptys) = scope.op_params.get(name) {
+        return Ok(ptys.clone());
+    }
+    if let Some(cands) = scope.imported_op_params.get(name) {
+        if cands.len() == 1 {
+            return Ok(cands[0].1.clone());
+        }
+        let choices: Vec<&str> = cands.iter().map(|(q, _)| q.as_str()).collect();
+        return Err(span_err(
             files,
             span,
-            "unknown_operation",
-            format!("unknown operation `{name}`"),
-        )
-    })
+            "ambiguous_operation",
+            format!(
+                "ambiguous operation `{name}` (candidates: {})",
+                choices.join(", ")
+            ),
+        ));
+    }
+    Err(span_err(
+        files,
+        span,
+        "unknown_operation",
+        format!("unknown operation `{name}`"),
+    ))
 }
 
 pub(crate) fn check_param_field(

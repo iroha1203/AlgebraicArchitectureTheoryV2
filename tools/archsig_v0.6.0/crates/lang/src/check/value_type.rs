@@ -9,7 +9,7 @@ use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use archsig_common::prime::is_prime;
 use num_bigint::BigInt;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub struct ValueTypeCtx<'a> {
     pub using_schemas: &'a [String],
@@ -98,16 +98,59 @@ fn check_value_expr_depth_inner(
             check_value_expr_depth(inner, t, ctx, files, depth + 1)
         }
         (ValueExprKind::Annotated { expr, ty }, exp) => {
-            let empty_owners = HashMap::new();
-            let resolved = crate::check::schema::resolve_type_in_schemas(
+            let mut bound_owners = HashMap::new();
+            let mut concrete_subjects = HashSet::new();
+            for (sid, ty_q) in ctx.snapshot_subjects {
+                if !ctx.branch_params.contains_key(sid)
+                    && ctx.subject_owners.get(sid).is_some_and(Option::is_none)
+                    && ctx
+                        .catalog
+                        .entities
+                        .get(ty_q)
+                        .is_some_and(|e| e.owned_by.is_none())
+                {
+                    bound_owners.insert(sid.clone(), ty_q.clone());
+                    concrete_subjects.insert(sid.as_str());
+                }
+            }
+            for (pname, pty) in ctx.branch_params {
+                if let ResolvedType::Entity(q) | ResolvedType::Ref(q) = pty
+                    && ctx
+                        .catalog
+                        .entities
+                        .get(q)
+                        .is_some_and(|e| e.owned_by.is_none())
+                {
+                    bound_owners.insert(pname.clone(), q.clone());
+                }
+            }
+            let self_owner = ctx.expected_owner_subject.and_then(|sid| {
+                if !ctx.branch_params.contains_key(sid)
+                    && ctx.subject_owners.get(sid).is_some_and(Option::is_none)
+                {
+                    ctx.snapshot_subjects
+                        .get(sid)
+                        .filter(|q| {
+                            ctx.catalog
+                                .entities
+                                .get(*q)
+                                .is_some_and(|e| e.owned_by.is_none())
+                        })
+                        .map(|q| (sid, q.as_str()))
+                } else {
+                    None
+                }
+            });
+            let resolved = crate::check::type_resolve::resolve_type_in_value_scope(
                 ty,
                 ctx.using_schemas,
                 ctx.catalog,
-                &empty_owners,
+                &bound_owners,
+                self_owner,
                 true,
                 files,
             )?;
-            if &resolved != exp {
+            if !value_annotation_matches(&resolved, exp, &concrete_subjects) {
                 return Err(span_err(
                     files,
                     val.span,
@@ -119,7 +162,7 @@ fn check_value_expr_depth_inner(
                     ),
                 ));
             }
-            check_value_expr_depth(expr, &resolved, ctx, files, depth + 1)
+            check_value_expr_depth(expr, exp, ctx, files, depth + 1)
         }
         (ValueExprKind::Tuple(items), ResolvedType::Tuple(ts)) if items.len() == ts.len() => {
             for (v, t) in items.iter().zip(ts.iter()) {
@@ -380,6 +423,64 @@ fn check_subject_ref_compat(
                 fmt_ty(expected)
             ),
         )),
+    }
+}
+
+fn value_annotation_matches(
+    resolved: &ResolvedType,
+    exp: &ResolvedType,
+    concrete_subjects: &HashSet<&str>,
+) -> bool {
+    match (resolved, exp) {
+        (
+            ResolvedType::Owned {
+                target: t1,
+                owner: o1,
+            },
+            ResolvedType::Owned {
+                target: t2,
+                owner: o2,
+            },
+        ) => {
+            t1 == t2
+                && (o1 == o2
+                    || (concrete_subjects.contains(o1.as_str())
+                        && (o2 == &format!("#subj_self_{o1}")
+                            || o2 == &format!("#subj_owner_{o1}"))))
+        }
+        (ResolvedType::Tuple(a), ResolvedType::Tuple(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|(x, y)| value_annotation_matches(x, y, concrete_subjects))
+        }
+        (ResolvedType::List(a), ResolvedType::List(b))
+        | (ResolvedType::Set(a), ResolvedType::Set(b))
+        | (ResolvedType::Option(a), ResolvedType::Option(b)) => {
+            value_annotation_matches(a, b, concrete_subjects)
+        }
+        (ResolvedType::Map(k1, v1), ResolvedType::Map(k2, v2)) => {
+            value_annotation_matches(k1, k2, concrete_subjects)
+                && value_annotation_matches(v1, v2, concrete_subjects)
+        }
+        (
+            ResolvedType::Fn {
+                params: p1,
+                ret: r1,
+            },
+            ResolvedType::Fn {
+                params: p2,
+                ret: r2,
+            },
+        ) => {
+            p1.len() == p2.len()
+                && p1
+                    .iter()
+                    .zip(p2)
+                    .all(|(x, y)| value_annotation_matches(x, y, concrete_subjects))
+                && value_annotation_matches(r1, r2, concrete_subjects)
+        }
+        _ => resolved == exp,
     }
 }
 

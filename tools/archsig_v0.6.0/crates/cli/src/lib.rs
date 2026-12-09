@@ -137,6 +137,23 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
         }
     };
 
+    if is_compute && global.verbose {
+        let backends = envelope
+            .proof_scope
+            .as_ref()
+            .map_or_else(String::new, |ps| {
+                ps.backends_used
+                    .iter()
+                    .map(|b| b.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            });
+        stderr_buf.push_str(&format!(
+            "[archsig] {cmd_name} verdict={} backends=[{backends}]\n",
+            envelope.verdict.as_str()
+        ));
+    }
+
     output::emit_result(
         &envelope,
         evidence.as_ref(),

@@ -247,6 +247,49 @@ pub fn compile_and_run_plan_obs(
     }
 }
 
+fn load_solve_handle_change(
+    ctx: &CompileCtx<'_>,
+    loaded: &LoadedHandle,
+    href: &HandleRef,
+) -> Option<String> {
+    if loaded.stored.command != "solve" {
+        return None;
+    }
+    let sd = ctx.state_dir?;
+    let ev = archsig_ir::store::load_evidence(sd, &href.handle).ok()?;
+    let ch = ev
+        .inputs
+        .as_obj("evidence.inputs")
+        .ok()?
+        .get("change")?
+        .as_str("evidence.inputs.change")
+        .ok()?;
+    ctx.ir
+        .change_model
+        .changes
+        .contains_key(ch)
+        .then(|| ch.to_owned())
+}
+
+fn collect_needed_target_fields(
+    ctx: &CompileCtx<'_>,
+    targets: &[String],
+    effective_change: Option<&str>,
+) -> IrResult<BTreeSet<(String, String)>> {
+    let mut fields = BTreeSet::new();
+    for t in targets {
+        let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+        fields.extend(inv.support_fields.iter().cloned());
+    }
+    if !fields.is_empty()
+        && let Some(ch_name) = effective_change
+        && let Ok((_, ch)) = resolve_named_decl(&ctx.ir.change_model.changes, ch_name, "change")
+    {
+        fields.extend(ch.target_fields.iter().cloned());
+    }
+    Ok(fields)
+}
+
 fn run_plan_obs_from_handle(
     ctx: &CompileCtx<'_>,
     req: &PlanObsRequest,
@@ -255,6 +298,12 @@ fn run_plan_obs_from_handle(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let effective_change = req
+        .change
+        .clone()
+        .or_else(|| load_solve_handle_change(ctx, loaded, href));
+    let target_fields =
+        collect_needed_target_fields(ctx, &req.targets, effective_change.as_deref())?;
 
     let mut slot_keys: BTreeSet<SlotKey> = loaded
         .stored
@@ -284,7 +333,24 @@ fn run_plan_obs_from_handle(
         }
     }
 
-    let inputs_doc = WireJson::obj([
+    if !target_fields.is_empty() {
+        slot_keys.retain(|(snap_id, subj_id, fname)| {
+            ctx.ir
+                .object_model
+                .snapshots
+                .get(snap_id)
+                .and_then(|s| s.subjects.get(subj_id))
+                .is_some_and(|subj| {
+                    target_fields.iter().any(|(ent, fld)| {
+                        fld == fname
+                            && (ent == &subj.type_qname
+                                || subj.type_qname.ends_with(&format!(".{ent}")))
+                    })
+                })
+        });
+    }
+
+    let mut input_pairs = vec![
         ("from", WireJson::Str(href.handle.clone())),
         (
             "snapshot",
@@ -292,12 +358,16 @@ fn run_plan_obs_from_handle(
                 .as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
-    ]);
+    ];
+    if let Some(ch) = &effective_change {
+        input_pairs.push(("change", WireJson::Str(ch.clone())));
+    }
+    let inputs_doc = WireJson::obj(input_pairs);
     let outcome = match plan_needed_observations(
         ctx.ir,
         snap_from_handle.as_deref(),
         &slot_keys,
-        &req.targets,
+        &[],
         Some(ctx.control),
     ) {
         Ok(o) => o,
@@ -317,17 +387,22 @@ fn run_plan_obs_from_handle(
         }
     };
 
+    let mut final_inputs = vec![
+        ("from", WireJson::Str(href.handle.clone())),
+        ("snapshot", WireJson::Str(outcome.snapshot_id.clone())),
+    ];
+    if let Some(ch) = &effective_change {
+        final_inputs.push(("change", WireJson::Str(ch.clone())));
+    }
     finalize_needed_outcome(
         ctx,
         cache_key,
         canonical_args,
         req.from_handle.as_deref(),
         req,
+        effective_change.as_deref(),
         &outcome,
-        WireJson::obj([
-            ("from", WireJson::Str(href.handle.clone())),
-            ("snapshot", WireJson::Str(outcome.snapshot_id.clone())),
-        ]),
+        WireJson::obj(final_inputs),
     )
 }
 
@@ -343,12 +418,7 @@ fn run_plan_obs_needed(
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
 
-    let target_fields: BTreeSet<(String, String)> = req
-        .targets
-        .iter()
-        .filter_map(|t| resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target").ok())
-        .flat_map(|(_, inv)| inv.support_fields.iter().cloned())
-        .collect();
+    let target_fields = collect_needed_target_fields(ctx, &req.targets, req.change.as_deref())?;
 
     let mut slot_keys = BTreeSet::new();
     for (subj_id, subj) in &snap.subjects {
@@ -368,12 +438,16 @@ fn run_plan_obs_needed(
         }
     }
 
-    let inputs_doc = WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]);
+    let mut input_pairs = vec![("snapshot", WireJson::Str(snap_id.clone()))];
+    if let Some(ch) = &req.change {
+        input_pairs.push(("change", WireJson::Str(ch.clone())));
+    }
+    let inputs_doc = WireJson::obj(input_pairs.clone());
     let outcome = match plan_needed_observations(
         ctx.ir,
         Some(&snap_id),
         &slot_keys,
-        &req.targets,
+        &[],
         Some(ctx.control),
     ) {
         Ok(o) => o,
@@ -399,17 +473,20 @@ fn run_plan_obs_needed(
         canonical_args,
         None,
         req,
+        req.change.as_deref(),
         &outcome,
-        WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+        WireJson::obj(input_pairs),
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_needed_outcome(
     ctx: &CompileCtx<'_>,
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
     from_handle: Option<&str>,
     req: &PlanObsRequest,
+    effective_change: Option<&str>,
     outcome: &archsig_eval::observe::NeededObsOutcome,
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
@@ -499,7 +576,7 @@ fn finalize_needed_outcome(
         .iter()
         .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
         .collect();
-    let qh_exec = if let Some(ch) = &req.change {
+    let qh_exec = if let Some(ch) = effective_change {
         let ch_qname = resolve_named_decl(&ctx.ir.change_model.changes, ch, "change")?.0;
         crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
             ctx,

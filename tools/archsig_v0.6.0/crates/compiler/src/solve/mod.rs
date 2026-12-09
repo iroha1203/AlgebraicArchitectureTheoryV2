@@ -199,10 +199,24 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
             "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
         ));
     }
-    if req.future_req.is_some() && !req.optimize.is_empty() {
+    if req.future_req.is_some()
+        && (req.diagnose || !req.optimize.is_empty() || req.rational_relax || req.max_candidates.is_some())
+    {
         return Err(IrError::usage(
             "conflicting_flags",
-            "cannot combine `--future-req` and `--optimize`",
+            "cannot combine `--future-req` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+        ));
+    }
+    if !req.optimize.is_empty() && req.rational_relax {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--optimize` and `--rational-relax`",
+        ));
+    }
+    if req.max_candidates == Some(0) {
+        return Err(IrError::usage(
+            "invalid_flag_value",
+            "`--max-candidates` must be >= 1",
         ));
     }
     if req.future_req.is_none() && (!req.req_dirs.is_empty() || !req.compare_laws.is_empty()) {
@@ -211,11 +225,18 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
             "`--req-dir` and `--compare-law` require `--future-req`",
         ));
     }
+    let mut seen_opt = std::collections::BTreeSet::new();
     for kw in &req.optimize {
         if kw != "scope" && kw != "cost" {
             return Err(IrError::usage(
                 "invalid_flag_value",
                 format!("unsupported `--optimize` axis `{kw}`; expected `scope` or `cost`"),
+            ));
+        }
+        if !seen_opt.insert(kw.as_str()) {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                format!("duplicate `--optimize` axis `{kw}`"),
             ));
         }
     }
@@ -344,7 +365,7 @@ fn run_finite_repair_path(
             minimal_scopes,
             unique,
         } => {
-            let cap = req.max_candidates.unwrap_or(solutions.len()).max(1);
+            let cap = req.max_candidates.unwrap_or(solutions.len());
             let candidates: Vec<CandidateEntry> = solutions
                 .iter()
                 .take(cap)

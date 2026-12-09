@@ -90,8 +90,21 @@ pub(crate) fn check_migration_decl(
                 checked_clauses.push(CheckedMigrationClause::MaxSteps(*value));
             }
             MigrationClause::Bridge {
-                id, left, right, ..
+                id,
+                left,
+                right,
+                span,
             } => {
+                for ep in [left, right] {
+                    if !phases.contains(ep) && !step_ids.contains(ep) {
+                        return Err(span_err(
+                            files,
+                            *span,
+                            "unknown_bridge_endpoint",
+                            format!("unknown phase or step `{ep}` referenced by bridge `{id}`"),
+                        ));
+                    }
+                }
                 checked_clauses.push(CheckedMigrationClause::Bridge {
                     id: id.clone(),
                     left: left.clone(),

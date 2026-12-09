@@ -7,10 +7,7 @@ use std::fmt::Write;
 pub fn format_lock_file(lock: &LockFile) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "lock version {} {{", lock.version);
-    for (idx, s) in lock.schemas.iter().enumerate() {
-        if idx == 0 && (!lock.sources.is_empty() || lock.schemas.len() > 1) {
-            // 連続配置
-        }
+    for s in &lock.schemas {
         let _ = writeln!(
             out,
             "  schema {} version {} digest {};",
@@ -19,8 +16,8 @@ pub fn format_lock_file(lock: &LockFile) -> String {
             format_quoted(&s.digest)
         );
     }
-    for src in &lock.sources {
-        if !lock.schemas.is_empty() || lock.sources.len() > 1 {
+    for (idx, src) in lock.sources.iter().enumerate() {
+        if idx > 0 || !lock.schemas.is_empty() {
             out.push('\n');
         }
         let _ = writeln!(out, "  source {} {{", format_quoted(&src.path));
