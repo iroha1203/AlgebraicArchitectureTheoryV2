@@ -2,7 +2,7 @@
 
 use crate::check::resolve_rel_path;
 use crate::error::LangResult;
-use crate::lock::{digest_bytes, read_rel_no_symlink};
+use crate::lock::{digest_bytes, read_rel_bounded_opt_no_symlink};
 use crate::span::SourceFile;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -30,11 +30,26 @@ enum CachedEntry {
 #[derive(Clone, Debug, Default)]
 pub struct SourceFileCache {
     root_dir: Option<PathBuf>,
+    max_file_bytes: Option<u64>,
     entries: HashMap<String, CachedEntry>,
     window_index: HashMap<(String, usize), WindowDigestIndex>,
 }
 
 impl SourceFileCache {
+    pub fn with_max_file_bytes(max_bytes: u64) -> Self {
+        Self {
+            max_file_bytes: Some(max_bytes),
+            ..Self::default()
+        }
+    }
+
+    pub fn for_limit(max_file_bytes: Option<u64>) -> Self {
+        Self {
+            max_file_bytes,
+            ..Self::default()
+        }
+    }
+
     fn sync_root(&mut self, root_dir: &Path) {
         if self.root_dir.as_deref() != Some(root_dir) {
             self.root_dir = Some(root_dir.to_path_buf());
@@ -57,7 +72,7 @@ impl SourceFileCache {
                 CachedEntry::MissingFile => Ok(None),
             };
         }
-        match read_rel_no_symlink(root_dir, rel_path) {
+        match read_rel_bounded_opt_no_symlink(root_dir, rel_path, self.max_file_bytes) {
             Ok(text) => {
                 let bytes = text.as_bytes();
                 let file_digest = digest_bytes(bytes);
@@ -72,7 +87,7 @@ impl SourceFileCache {
                     .insert(rel_path.to_owned(), CachedEntry::Loaded(loaded.clone()));
                 Ok(Some(loaded))
             }
-            Err(e) if e.code == "symlink_forbidden" => Err(e),
+            Err(e) if e.code == "symlink_forbidden" || e.code == "input_too_large" => Err(e),
             Err(_) => {
                 self.entries
                     .insert(rel_path.to_owned(), CachedEntry::MissingFile);
@@ -88,7 +103,7 @@ impl SourceFileCache {
         if let Some(CachedEntry::Loaded(loaded)) = self.entries.get(rel_path) {
             return Ok(loaded.clone());
         }
-        let text = read_rel_no_symlink(root_dir, rel_path)?;
+        let text = read_rel_bounded_opt_no_symlink(root_dir, rel_path, self.max_file_bytes)?;
         let bytes = text.as_bytes();
         let file_digest = digest_bytes(bytes);
         let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);

@@ -267,6 +267,9 @@ pub fn try_load_cached_compute(
         Err(e) if e.code == "symlink_rejected" => return Err(e),
         Err(_) => return Ok(None),
     };
+    if cached_env.verdict == Verdict::Interrupted {
+        return Ok(None);
+    }
     let Some(handle) = cached_env.handle.clone() else {
         return Ok(None);
     };
@@ -280,7 +283,12 @@ pub fn try_load_cached_compute(
         Err(e) if e.code == "symlink_rejected" => return Err(e),
         Err(_) => return Ok(None),
     };
-    if stored.ir_digest != ctx.ir.ir_digest || ev.ir_digest != ctx.ir.ir_digest {
+    if stored.ir_digest != ctx.ir.ir_digest
+        || ev.ir_digest != ctx.ir.ir_digest
+        || stored.envelope.verdict == Verdict::Interrupted
+        || stored.envelope.verdict != cached_env.verdict
+        || stored.envelope.exit_code != cached_env.exit_code
+    {
         return Ok(None);
     }
     if let Some(ps) = cached_env.proof_scope.as_mut() {
@@ -412,7 +420,9 @@ pub fn finalize_compute_outcome(
         reevaluation: args.reevaluation_doc,
     };
 
-    if let Some(sd) = ctx.state_dir {
+    if let Some(sd) = ctx.state_dir
+        && args.verdict != Verdict::Interrupted
+    {
         save_evidence_opts(sd, &handle, &evidence, ctx.no_fsync)?;
         save_handle_opts(
             sd,
@@ -426,7 +436,6 @@ pub fn finalize_compute_outcome(
         )?;
         if let Some(ck) = cache_key
             && !ctx.no_cache
-            && args.verdict != Verdict::Interrupted
         {
             save_cached_response(sd, ck, &envelope)?;
         }

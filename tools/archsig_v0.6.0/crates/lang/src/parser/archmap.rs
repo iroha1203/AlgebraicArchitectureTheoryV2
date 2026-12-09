@@ -106,7 +106,7 @@ pub fn parse_source_anchor_str(p: &Parser<'_>, raw: &str, span: Span) -> LangRes
             && path_part.as_bytes().get(1) == Some(&b':'))
         || path_part
             .split('/')
-            .any(|seg| seg.is_empty() || seg == "..")
+            .any(|seg| seg.is_empty() || seg == "." || seg == "..")
     {
         return Err(p.err_at(
             span,

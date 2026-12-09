@@ -195,7 +195,7 @@ pub(crate) fn load_workspace_context_with_mode(
 
     let bundle = check_bundle(files, &ws_ast, &schema_asts, &law_asts, &map_asts, lock_ast)?;
 
-    let mut source_cache = SourceFileCache::default();
+    let mut source_cache = SourceFileCache::with_max_file_bytes(global.max_file_bytes);
     let (lock_report, source_freshness) = if global.no_root {
         (None, SourceFreshness::Unchecked)
     } else {

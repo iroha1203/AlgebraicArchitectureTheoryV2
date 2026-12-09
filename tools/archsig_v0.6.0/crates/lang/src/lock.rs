@@ -239,13 +239,27 @@ pub fn update_lock_safe_opts(
     root_override: Option<&Path>,
     no_fsync: bool,
 ) -> LangResult<LockFile> {
-    let bundle = crate::check::load_workspace(workspace_path)?;
-    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    update_lock_safe_with_limits(workspace_path, root_override, no_fsync, None)
+}
+
+/// `--max-file-bytes` 対応の安全ロック更新。
+pub fn update_lock_safe_with_limits(
+    workspace_path: &Path,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+    max_file_bytes: Option<u64>,
+) -> LangResult<LockFile> {
+    let ws_dir = workspace_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let _guard = crate::record::WriteLockGuard::acquire(ws_dir)?;
+    let bundle = crate::check::load_workspace_with_limit(workspace_path, max_file_bytes)?;
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
-    let mut cache = SourceFileCache::default();
+    let mut cache = SourceFileCache::for_limit(max_file_bytes);
     let report = check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if report.has_drift_on_locked() {
@@ -277,13 +291,27 @@ pub fn relocate_lock_opts(
     root_override: Option<&Path>,
     no_fsync: bool,
 ) -> LangResult<RelocateReport> {
-    let bundle = crate::check::load_workspace(workspace_path)?;
-    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    relocate_lock_with_limits(workspace_path, root_override, no_fsync, None)
+}
+
+/// `--max-file-bytes` 対応の `relocate_lock`。
+pub fn relocate_lock_with_limits(
+    workspace_path: &Path,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+    max_file_bytes: Option<u64>,
+) -> LangResult<RelocateReport> {
+    let ws_dir = workspace_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let _guard = crate::record::WriteLockGuard::acquire(ws_dir)?;
+    let bundle = crate::check::load_workspace_with_limit(workspace_path, max_file_bytes)?;
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
-    let mut cache = SourceFileCache::default();
+    let mut cache = SourceFileCache::for_limit(max_file_bytes);
     let report = check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if !report.lock_present || !report.schema_mismatches.is_empty() {
@@ -358,7 +386,7 @@ pub fn relocate_lock_opts(
         for map_rel in &bundle.workspace.maps {
             let map_path = resolve_rel_path(ws_dir, map_rel)?;
             reject_symlink_rel(ws_dir, map_rel)?;
-            let src_text = read_no_symlink(&map_path)?;
+            let src_text = read_bounded_opt_no_symlink(&map_path, max_file_bytes)?;
             let src = SourceFile::new(0, map_path.display().to_string(), src_text);
             let mut ast = parse_archmap_file(&src)?;
             if rewrite_archmap_anchors(&mut ast, &relocations) {
@@ -384,16 +412,22 @@ pub fn relocate_lock_opts(
         if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| s.path == path) {
             src_entry.digest = cached.file_digest;
             src_entry.bytes = cached.file_bytes;
-            for anc in &mut src_entry.anchors {
+            let mut merged: BTreeMap<String, LockAnchorEntry> = BTreeMap::new();
+            let mut relocated = Vec::new();
+            for mut anc in std::mem::take(&mut src_entry.anchors) {
                 if let Some(detail) = reloc_details.get(&(path.clone(), anc.range_label.clone())) {
                     anc.range_label = format!("{}-{}", detail.new_l1, detail.new_l2);
                     anc.start = detail.new_byte_start;
                     anc.end = detail.new_byte_end;
+                    relocated.push(anc);
+                } else {
+                    merged.insert(anc.range_label.clone(), anc);
                 }
             }
-            src_entry
-                .anchors
-                .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+            for anc in relocated {
+                merged.insert(anc.range_label.clone(), anc);
+            }
+            src_entry.anchors = merged.into_values().collect();
         }
     }
     let lock_path = ws_dir.join("archsig.lock");
@@ -420,12 +454,28 @@ pub fn rehash_lock_opts(
     root_override: Option<&Path>,
     no_fsync: bool,
 ) -> LangResult<LockFile> {
-    let bundle = crate::check::load_workspace(workspace_path)?;
-    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    rehash_lock_with_limits(workspace_path, anchor_filter, root_override, no_fsync, None)
+}
+
+/// `--max-file-bytes` 対応の `rehash_lock`。
+pub fn rehash_lock_with_limits(
+    workspace_path: &Path,
+    anchor_filter: Option<&str>,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+    max_file_bytes: Option<u64>,
+) -> LangResult<LockFile> {
+    let ws_dir = workspace_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let _guard = crate::record::WriteLockGuard::acquire(ws_dir)?;
+    let bundle = crate::check::load_workspace_with_limit(workspace_path, max_file_bytes)?;
     let root_dir = match root_override {
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
+    let mut cache = SourceFileCache::for_limit(max_file_bytes);
 
     let next_lock = if let Some(filter) = anchor_filter {
         let Some(mut cur) = bundle.lock.clone() else {
@@ -456,7 +506,6 @@ pub fn rehash_lock_opts(
         let mut fdig = String::new();
         let mut fbytes = 0u64;
         let mut updated_entries = Vec::new();
-        let mut cache = SourceFileCache::default();
         for anc in matching_anchors {
             let (d, b, e) = compute_anchor_entry_cached(&root_dir, anc, &mut cache)?;
             fdig = d;
@@ -493,7 +542,7 @@ pub fn rehash_lock_opts(
         cur.schemas = compute_schema_lock_entries(&bundle.schemas);
         cur
     } else {
-        build_full_lock(&root_dir, &bundle)?
+        build_full_lock_with_cache(&root_dir, &bundle, &mut cache)?
     };
 
     write_lock_atomic_opts(&ws_dir.join("archsig.lock"), &next_lock, no_fsync)?;
@@ -502,7 +551,7 @@ pub fn rehash_lock_opts(
 
 fn parse_anchor_filter(raw: &str) -> LangResult<(String, Option<String>)> {
     if let Some((path, range)) = raw.rsplit_once(':') {
-        let lbl = if range.contains('-') {
+        let lbl = if range == "file" || range.contains('-') {
             range.to_owned()
         } else {
             format!("{range}-{range}")
@@ -850,10 +899,33 @@ pub fn read_no_symlink(path: &Path) -> LangResult<String> {
     cfs::read_no_symlink(path).map_err(fs_err_to_lang)
 }
 
+pub fn read_bounded_opt_no_symlink(path: &Path, max_bytes: Option<u64>) -> LangResult<String> {
+    match max_bytes {
+        Some(limit) => {
+            let bytes = cfs::read_bounded_no_symlink(path, limit).map_err(fs_err_to_lang)?;
+            String::from_utf8(bytes).map_err(|e| {
+                LangError::invalid(
+                    "invalid_source_file",
+                    format!("file `{}` is not valid UTF-8: {e}", path.display()),
+                )
+            })
+        }
+        None => read_no_symlink(path),
+    }
+}
+
 pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
+    read_rel_bounded_opt_no_symlink(base, rel, None)
+}
+
+pub fn read_rel_bounded_opt_no_symlink(
+    base: &Path,
+    rel: &str,
+    max_bytes: Option<u64>,
+) -> LangResult<String> {
     let full = resolve_rel_path(base, rel)?;
     reject_symlink_rel(base, rel)?;
-    read_no_symlink(&full)
+    read_bounded_opt_no_symlink(&full, max_bytes)
 }
 
 pub fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {

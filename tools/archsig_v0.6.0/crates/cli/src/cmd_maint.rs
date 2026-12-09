@@ -17,8 +17,8 @@ use archsig_lang::fmt::{
     schema::format_schema_file, workspace::format_workspace_file,
 };
 use archsig_lang::lock::{
-    AnchorStatus, compute_schema_lock_entries, rehash_lock_opts, reject_symlink_if_exists,
-    relocate_lock_opts, update_lock_safe_opts, write_atomic_no_symlink_opts,
+    AnchorStatus, compute_schema_lock_entries, rehash_lock_with_limits, reject_symlink_if_exists,
+    relocate_lock_with_limits, update_lock_safe_with_limits, write_atomic_no_symlink_opts,
 };
 use archsig_lang::parser::{
     archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
@@ -191,6 +191,12 @@ pub(crate) fn run_fmt(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
+    if global.locked && !opts.check {
+        return Err(IrError::invalid(
+            "lock_stale",
+            "`--locked` forbids modifying files via `archsig fmt`",
+        ));
+    }
     let mut targets: Vec<PathBuf> = if !opts.paths.is_empty() {
         opts.paths
             .iter()
@@ -438,7 +444,12 @@ pub(crate) fn run_lock(
             )
         }
         LockMode::Update => {
-            match update_lock_safe_opts(ws_path, root_ov.as_deref(), global.no_fsync) {
+            match update_lock_safe_with_limits(
+                ws_path,
+                root_ov.as_deref(),
+                global.no_fsync,
+                Some(global.max_file_bytes),
+            ) {
                 Ok(lock) => noncompute_envelope(
                     "lock",
                     Verdict::Established,
@@ -474,7 +485,12 @@ pub(crate) fn run_lock(
             }
         }
         LockMode::Relocate => {
-            match relocate_lock_opts(ws_path, root_ov.as_deref(), global.no_fsync) {
+            match relocate_lock_with_limits(
+                ws_path,
+                root_ov.as_deref(),
+                global.no_fsync,
+                Some(global.max_file_bytes),
+            ) {
                 Ok(rep) => {
                     let skipped_findings: Vec<Finding> = rep
                         .skipped
@@ -522,11 +538,12 @@ pub(crate) fn run_lock(
             }
         }
         LockMode::Rehash => {
-            let lock = rehash_lock_opts(
+            let lock = rehash_lock_with_limits(
                 ws_path,
                 opts.anchor.as_deref(),
                 root_ov.as_deref(),
                 global.no_fsync,
+                Some(global.max_file_bytes),
             )?;
             noncompute_envelope(
                 "lock",

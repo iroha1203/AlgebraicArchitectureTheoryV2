@@ -1,5 +1,6 @@
 //! 型付きハンドルストア（`.archsig/store/`）・監査証跡保存・第 1 段コマンドキャッシュ（`results.md §2.2, §3` / `computations.md §4.3`）。
 
+use crate::codes::Verdict;
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
 use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
@@ -360,6 +361,9 @@ pub fn load_cached_response(
         return Ok(None);
     }
     let env = ResponseEnvelope::from_wire_json(req_field(obj, "envelope", "CommandCacheEntry")?)?;
+    if env.verdict == Verdict::Interrupted {
+        return Ok(None);
+    }
     env.validate(true)?;
     Ok(Some(env))
 }

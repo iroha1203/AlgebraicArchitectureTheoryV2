@@ -2,7 +2,7 @@
 
 use crate::args::{GlobalOpts, RecordOpts};
 use crate::cmd_maint::CmdResult;
-use crate::loader::resolve_cli_path;
+use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
     Finding, FindingKind, IrError, IrResult, NextAction, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
@@ -69,7 +69,7 @@ pub(crate) fn run_record(
     let ws_src = SourceFile::new(
         0,
         ws_path.display().to_string(),
-        archsig_lang::lock::read_no_symlink(&ws_path)?,
+        read_bounded_utf8(&ws_path, global.max_file_bytes)?,
     );
     let ws_ast = parse_workspace_file(&ws_src)?;
 
@@ -142,6 +142,7 @@ pub(crate) fn run_record(
                 new_origin: None,
                 reuse_origin_if_identical: true,
                 actions,
+                max_file_bytes: Some(global.max_file_bytes),
             },
             root_ov.as_deref(),
             global.no_fsync,
@@ -169,7 +170,7 @@ pub(crate) fn run_record(
         || !opts.completes.is_empty();
     let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none()
     {
-        origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id)?
+        origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id, global.max_file_bytes)?
     } else {
         false
     };
@@ -491,6 +492,7 @@ pub(crate) fn run_record(
             new_origin,
             reuse_origin_if_identical: true,
             actions,
+            max_file_bytes: Some(global.max_file_bytes),
         },
         root_ov.as_deref(),
         global.no_fsync,
@@ -608,9 +610,10 @@ pub(crate) fn origin_exists_in_target_map(
     ws_dir: &Path,
     map_rel_path: &str,
     origin_id: &str,
+    max_file_bytes: u64,
 ) -> IrResult<bool> {
     let p = resolve_rel_path(ws_dir, map_rel_path)?;
-    let text = archsig_lang::lock::read_no_symlink(&p)?;
+    let text = read_bounded_utf8(&p, max_file_bytes)?;
     let src = SourceFile::new(0, p.display().to_string(), text);
     let af = parse_archmap_file(&src)?;
     Ok(af.modules.iter().any(|m| {
@@ -697,7 +700,14 @@ pub(crate) fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
             format!("`--subject` expects ID:TypeRef, got `{raw}`"),
         )
     })?;
-    Ok((id.trim().to_owned(), parse_type_ref_str(ty_raw.trim())?))
+    let id = id.trim();
+    if id.is_empty() {
+        return Err(IrError::usage(
+            "invalid_subject_arg",
+            format!("`--subject` requires a non-empty subject ID before `:`, got `{raw}`"),
+        ));
+    }
+    Ok((id.to_owned(), parse_type_ref_str(ty_raw.trim())?))
 }
 
 pub(crate) fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {

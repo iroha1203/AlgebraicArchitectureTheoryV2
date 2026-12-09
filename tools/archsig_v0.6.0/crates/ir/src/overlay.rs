@@ -197,16 +197,22 @@ pub fn extract_handle_assignments(
     href: &HandleRef,
 ) -> IrResult<HandleAssignments> {
     let idx = href.candidate_index.unwrap_or(0);
-    let cand = loaded.stored.envelope.candidates.get(idx).ok_or_else(|| {
-        IrError::usage(
-            "out_of_range_candidate",
-            format!(
-                "candidate index #{idx} out of range for handle `{}` (count {})",
-                href.handle,
-                loaded.stored.envelope.candidates.len()
-            ),
-        )
-    })?;
+    let cand = loaded
+        .stored
+        .envelope
+        .candidates
+        .iter()
+        .find(|c| c.index == idx)
+        .ok_or_else(|| {
+            IrError::invalid(
+                "out_of_range_candidate",
+                format!(
+                    "candidate index #{idx} out of range for handle `{}` (count {})",
+                    href.handle,
+                    loaded.stored.envelope.candidates.len()
+                ),
+            )
+        })?;
     let mut out = HandleAssignments {
         snapshot_id: None,
         candidate_index: idx,
@@ -511,6 +517,26 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
                 args.push(decode_wire_ir_value(a)?);
             }
             Ok(IrValue::Ctor { path, args })
+        }
+        "fn" => {
+            let params_arr = obj
+                .get("params")
+                .and_then(|x| x.as_arr("params").ok())
+                .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Fn params"))?;
+            let mut params = Vec::with_capacity(params_arr.len());
+            for p in params_arr {
+                params.push(
+                    p.as_str("param")
+                        .map_err(|_| IrError::invalid("invalid_handle", "invalid Fn param"))?
+                        .to_owned(),
+                );
+            }
+            let body_repr = obj
+                .get("body")
+                .and_then(|x| x.as_str("body").ok())
+                .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Fn body"))?
+                .to_owned();
+            Ok(IrValue::Fn { params, body_repr })
         }
         other => Err(IrError::invalid(
             "invalid_handle",

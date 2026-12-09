@@ -10,11 +10,12 @@ use crate::shigure_bridge::CompileCtx;
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_finalize::DomainDispatchCtx;
 use crate::solve::ariadne_cache::{
-    AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached, synthesize_merge_cached,
+    AriadneCacheError, AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached,
+    synthesize_merge_cached,
 };
 use crate::solve::ariadne_finalize::{
     finish_dual_scope_classification, finish_plain_ariadne_solve, handle_diag_eval_error,
-    run_ariadne_alg,
+    run_ariadne_alg, run_ariadne_cached,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_ir::store::CommandCacheKey;
@@ -83,7 +84,7 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     }
 
     let mut stats = SubgraphCacheStats::default();
-    let tree_res = match run_ariadne_alg(dctx, || {
+    let tree_res = match run_ariadne_cached(dctx, || {
         run_cached_tree(ctx, &prep, &parts, &cand_set, zero, &limits, &mut stats)
     })? {
         Ok(tr) => tr,
@@ -526,7 +527,7 @@ fn run_cached_tree<C: AriadneCoeff>(
     zero: &C,
     limits: &archsig_shigure::limits::ShigureLimits,
     stats: &mut SubgraphCacheStats,
-) -> Result<AriadneTreeResult<C>, AlgebraError> {
+) -> Result<AriadneTreeResult<C>, AriadneCacheError> {
     let mut leaf_summaries = Vec::with_capacity(prep.patches.len());
     for (patch, (x_vars, z_vars)) in prep.patches.iter().zip(parts) {
         leaf_summaries.push(eliminate_leaf_cached(
@@ -578,7 +579,7 @@ fn eval_merge_cached<C: AriadneCoeff>(
     zero: &C,
     limits: &archsig_shigure::limits::ShigureLimits,
     stats: &mut SubgraphCacheStats,
-) -> Result<(AriadneLocalSummary<C>, usize), AlgebraError> {
+) -> Result<(AriadneLocalSummary<C>, usize), AriadneCacheError> {
     match node {
         AriadneMergeNode::Leaf(idx) => Ok((leaves[*idx].clone(), 1)),
         AriadneMergeNode::Merge {

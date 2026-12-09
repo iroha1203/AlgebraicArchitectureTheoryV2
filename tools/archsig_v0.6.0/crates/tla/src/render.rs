@@ -397,7 +397,9 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
         reevaluation: args.reevaluation_doc,
     };
 
-    if let Some(sd) = args.state_dir {
+    if let Some(sd) = args.state_dir
+        && args.verdict != Verdict::Interrupted
+    {
         save_evidence_opts(sd, &handle, &evidence, args.no_fsync)?;
         save_handle_opts(
             sd,

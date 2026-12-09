@@ -5,7 +5,7 @@
 
 use crate::shigure_bridge::{COMPILER_BACKEND_VERSION, CompileCtx};
 use archsig_ir::{
-    SubgraphCacheKey, WireJson, WireJsonExt, load_subgraph_cache, save_subgraph_cache,
+    IrError, SubgraphCacheKey, WireJson, WireJsonExt, load_subgraph_cache, save_subgraph_cache,
 };
 use archsig_lang::lock::digest_bytes;
 use archsig_shigure::algebra::ariadne::{
@@ -372,6 +372,17 @@ fn decode_summary<C: AriadneCoeff>(
     })
 }
 
+pub(crate) enum AriadneCacheError {
+    Alg(AlgebraError),
+    Ir(IrError),
+}
+
+impl From<AlgebraError> for AriadneCacheError {
+    fn from(err: AlgebraError) -> Self {
+        Self::Alg(err)
+    }
+}
+
 /// 第 2 段キャッシュ付き葉パッチ局所消去（`no_cache` 時は一切 I/O せず計算結果と同一）。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
@@ -383,12 +394,12 @@ pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
     zero: &C,
     limits: &ShigureLimits,
     stats: &mut SubgraphCacheStats,
-) -> Result<AriadneLocalSummary<C>, AlgebraError> {
-    if ctx.no_cache || ctx.state_dir.is_none() {
+) -> Result<AriadneLocalSummary<C>, AriadneCacheError> {
+    let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
         stats.leaf_misses += 1;
-        return eliminate_local_patch(patch, internal_vars, public_vars, zero, limits);
-    }
-    let state_dir = ctx.state_dir.expect("checked Some");
+        return eliminate_local_patch(patch, internal_vars, public_vars, zero, limits)
+            .map_err(AriadneCacheError::Alg);
+    };
     let sub_digest =
         compute_leaf_subgraph_digest(patch, internal_vars, public_vars, var_names, zero);
     let key = SubgraphCacheKey {
@@ -397,15 +408,28 @@ pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
         limits_digest: limits_digest(limits),
         solver_version: COMPILER_BACKEND_VERSION.to_owned(),
     };
-    if let Ok(Some(payload)) = load_subgraph_cache(state_dir, &key)
-        && let Some(decoded) = decode_summary(&payload, internal_vars, public_vars, var_names, zero)
-    {
-        stats.leaf_hits += 1;
-        return Ok(decoded);
+    match load_subgraph_cache(state_dir, &key) {
+        Ok(Some(payload)) => {
+            if let Some(decoded) =
+                decode_summary(&payload, internal_vars, public_vars, var_names, zero)
+                && decoded.patch_id == patch.patch_id
+            {
+                stats.leaf_hits += 1;
+                return Ok(decoded);
+            }
+        }
+        Ok(None) => {}
+        Err(e) if e.code == "symlink_rejected" => return Err(AriadneCacheError::Ir(e)),
+        Err(_) => {}
     }
     stats.leaf_misses += 1;
-    let computed = eliminate_local_patch(patch, internal_vars, public_vars, zero, limits)?;
-    let _ = save_subgraph_cache(state_dir, &key, &encode_summary(&computed, var_names));
+    let computed = eliminate_local_patch(patch, internal_vars, public_vars, zero, limits)
+        .map_err(AriadneCacheError::Alg)?;
+    if let Err(e) = save_subgraph_cache(state_dir, &key, &encode_summary(&computed, var_names))
+        && e.code == "symlink_rejected"
+    {
+        return Err(AriadneCacheError::Ir(e));
+    }
     Ok(computed)
 }
 
@@ -421,8 +445,8 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
     zero: &C,
     limits: &ShigureLimits,
     stats: &mut SubgraphCacheStats,
-) -> Result<AriadneLocalSummary<C>, AlgebraError> {
-    if ctx.no_cache || ctx.state_dir.is_none() {
+) -> Result<AriadneLocalSummary<C>, AriadneCacheError> {
+    let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
         stats.merge_misses += 1;
         return synthesize_merge_children(
             merge_id,
@@ -431,9 +455,9 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
             public_vars,
             zero,
             limits,
-        );
-    }
-    let state_dir = ctx.state_dir.expect("checked Some");
+        )
+        .map_err(AriadneCacheError::Alg);
+    };
     let child_digests: Vec<WireJson> = children
         .iter()
         .map(|cs| WireJson::Str(summary_public_digest(cs, var_names, zero)))
@@ -463,12 +487,19 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
         limits_digest: limits_digest(limits),
         solver_version: COMPILER_BACKEND_VERSION.to_owned(),
     };
-    if let Ok(Some(payload)) = load_subgraph_cache(state_dir, &key)
-        && let Some(decoded) =
-            decode_summary(&payload, eliminated_vars, public_vars, var_names, zero)
-    {
-        stats.merge_hits += 1;
-        return Ok(decoded);
+    match load_subgraph_cache(state_dir, &key) {
+        Ok(Some(payload)) => {
+            if let Some(mut decoded) =
+                decode_summary(&payload, eliminated_vars, public_vars, var_names, zero)
+            {
+                decoded.patch_id = merge_id.to_owned();
+                stats.merge_hits += 1;
+                return Ok(decoded);
+            }
+        }
+        Ok(None) => {}
+        Err(e) if e.code == "symlink_rejected" => return Err(AriadneCacheError::Ir(e)),
+        Err(_) => {}
     }
     stats.merge_misses += 1;
     let computed = synthesize_merge_children(
@@ -478,10 +509,93 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
         public_vars,
         zero,
         limits,
-    )?;
-    let _ = save_subgraph_cache(state_dir, &key, &encode_summary(&computed, var_names));
+    )
+    .map_err(AriadneCacheError::Alg)?;
+    if let Err(e) = save_subgraph_cache(state_dir, &key, &encode_summary(&computed, var_names))
+        && e.code == "symlink_rejected"
+    {
+        return Err(AriadneCacheError::Ir(e));
+    }
     Ok(computed)
 }
 
 #[allow(dead_code)]
 pub(crate) fn _parse_modulus_unused(_p: &BigUint) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shigure_bridge::CompileCtx;
+    use archsig_common::control::Control;
+    use archsig_common::test_support::TempDir;
+    use archsig_ir::{SourceFreshness, lower_bundle};
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn synthesize_merge_cached_updates_patch_id_to_current_merge_id() {
+        let tmp = TempDir::new("ariadne_merge_id");
+        let ws = SourceFile::new(
+            0,
+            "archsig.workspace",
+            "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned(),
+        );
+        let sc = SourceFile::new(1, "a.atoms", "schema S version 1 { entity E \"e\" { x: Q \"x\"; } }".to_owned());
+        let lw = SourceFile::new(2, "a.law", "law L using S {}".to_owned());
+        let mp = SourceFile::new(3, "a.archmap", "archmap M using S { origin o specification via human_adopted note \"s\"; snapshot s by o { subject e: E { x = 0; } } }".to_owned());
+        let bundle = check_bundle(
+            vec![ws.clone(), sc.clone(), lw.clone(), mp.clone()],
+            &parse_workspace_file(&ws).unwrap(),
+            &[parse_schema_file(&sc).unwrap()],
+            &[parse_law_file(&lw).unwrap()],
+            &[parse_archmap_file(&mp).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = lower_bundle(&bundle, None).unwrap();
+        let ctrl = Control::unlimited();
+        let ctx = CompileCtx {
+            ir: &ir,
+            state_dir: Some(&tmp.path),
+            control: &ctrl,
+            no_cache: false,
+            no_fsync: true,
+            source_freshness: SourceFreshness::Fresh,
+        };
+        let zero = Rat::from_int(0);
+        let one = Rat::from_int(1);
+        let var_names = vec!["v_int".to_owned(), "v_pub".to_owned()];
+        let leaf_sum = AriadneLocalSummary {
+            patch_id: "leaf_0".to_owned(),
+            internal_vars: vec![0],
+            public_vars: vec![1],
+            public_equations: vec![(vec![one], zero.clone())],
+            public_inconsistent: false,
+            inconsistency_cert: None,
+            rec_const: vec![zero.clone()],
+            rec_from_z: vec![vec![zero.clone()]],
+            internal_kernel_basis: Vec::new(),
+            section_verified: true,
+        };
+        let limits = ShigureLimits::default();
+        let mut s1 = SubgraphCacheStats::default();
+        let m1 = match synthesize_merge_cached(&ctx, "merge_A", std::slice::from_ref(&leaf_sum), &[], &[1], &var_names, &zero, &limits, &mut s1) {
+            Ok(v) => v,
+            Err(_) => panic!("merge_A must succeed"),
+        };
+        assert_eq!(m1.patch_id, "merge_A");
+        assert_eq!(s1.merge_misses, 1);
+
+        let mut s2 = SubgraphCacheStats::default();
+        let m2 = match synthesize_merge_cached(&ctx, "merge_B", &[leaf_sum], &[], &[1], &var_names, &zero, &limits, &mut s2) {
+            Ok(v) => v,
+            Err(_) => panic!("merge_B must hit cache"),
+        };
+        assert_eq!(s2.merge_hits, 1);
+        assert_eq!(m2.patch_id, "merge_B");
+    }
+}

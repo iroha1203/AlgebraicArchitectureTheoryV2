@@ -38,14 +38,17 @@ use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_diagram_task;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub fn run_merge(
+pub(crate) fn run_merge_with_preloaded(
     ctx: &CompileCtx<'_>,
     canon: &str,
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
+    preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     if req.handles.len() >= 3 {
-        return crate::compose::merge_multi::run_merge_triple_lift(ctx, canon, cache_key, req);
+        return crate::compose::merge_multi::run_merge_triple_lift_with_preloaded(
+            ctx, canon, cache_key, req, preloaded,
+        );
     }
     if req.handles.is_empty() && req.exposes.len() >= 3 {
         return crate::compose::merge_multi::run_merge_nonabelian_overlap(
@@ -66,7 +69,7 @@ pub fn run_merge(
             "`compose --merge` requires 2 handles, 3+ handles, or 3+ `--expose` patches",
         ));
     }
-    run_merge_two_diagram(ctx, canon, cache_key, req)
+    run_merge_two_diagram(ctx, canon, cache_key, req, preloaded)
 }
 
 pub(crate) fn load_overlays_from_handles(
@@ -110,6 +113,7 @@ fn run_merge_two_diagram(
     canon: &str,
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
+    preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut backends = vec![BackendKind::Localize];
     let inputs_doc = WireJson::obj([
@@ -119,7 +123,10 @@ fn run_merge_two_diagram(
             WireJson::Arr(req.handles.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
-    let (mut overlays, auto_snap) = load_overlays_from_handles(ctx, &req.handles)?;
+    let (mut overlays, auto_snap) = match preloaded {
+        Some(v) => v,
+        None => load_overlays_from_handles(ctx, &req.handles)?,
+    };
     let snap_id = if let Some(explicit) = req.snapshots.first() {
         resolve_target_snapshot(ctx.ir, Some(explicit)).map_err(eval_err_to_ir)?
     } else {
