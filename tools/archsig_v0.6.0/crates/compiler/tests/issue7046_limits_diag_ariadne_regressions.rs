@@ -456,18 +456,26 @@ fn issue7046_ariadne_refuted_witness_dual_diagnose_and_affine_baseline_hint() {
         ev_ref.certificates.keys().collect::<Vec<_>>()
     );
 
-    // 2. Affine baseline hint: Z で `allow a.x = dx + 3`（baseline x=10 -> dx=7）、非線形不変式経由で algebraic_advanced に到達
+    // 2. Affine baseline hint: Z および Q で真に非線形な系（c.x * c.x == 100）を経由して
+    //    `algebraic_advanced::try_hensel_newton_solve` -> `extract_baseline_hint_{z,q}` に到達させる
     let aff_schema = r#"
 schema AffS version 1 {
-  entity Cell "c" { x: Z "x"; y: Z "y"; }
+  entity CellZ "cz" { x: Z "x"; }
+  entity CellQ "cq" { x: Q "x"; }
 }
 "#;
     let aff_law = r#"
 law AffL using AffS {
-  invariant required prod_ok(c: Cell) { c.x * c.y == 100 }
-  change nudge(c: Cell, dx: Z) {
+  invariant required sq_z(c: CellZ) { c.x * c.x == 100 }
+  invariant required sq_q(c: CellQ) { c.x * c.x == 100 }
+  change nudge_z_aff(c: CellZ, dx: Z) {
     allow c.x = dx + 3 cost 1;
-    allow c.y = c.y cost 0;
+  }
+  change nudge_z_delta(c: CellZ, dd: Z) {
+    allow c.x = c.x + dd cost 1;
+  }
+  change nudge_q_delta(c: CellQ, dd: Q) {
+    allow c.x = c.x + dd cost 1;
   }
 }
 "#;
@@ -475,7 +483,8 @@ law AffL using AffS {
 archmap AffM using AffS {
   origin o observed via static_analysis @ "src/aff.rs:1";
   snapshot s0 by o {
-    subject c1: Cell { x = 10; y = 10; }
+    subject cz: CellZ { x = 10; }
+    subject cq: CellQ { x = 10; }
   }
 }
 "#;
@@ -488,32 +497,104 @@ archmap AffM using AffS {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let (env_aff, _) = compile_and_run_solve(
+
+    // 2a. Z 上 `allow c.x = dx + 3`（baseline x=10 -> hint dx=7）
+    let (env_z_aff, ev_z_aff) = compile_and_run_solve(
         &ctx_aff,
         &SolveRequest {
-            change: "AffL.nudge".to_owned(),
+            change: "AffL.nudge_z_aff".to_owned(),
             snapshot: Some("s0".to_owned()),
+            targets: vec!["AffL.sq_z".to_owned()],
             ..SolveRequest::default()
         },
     )
     .unwrap();
-    assert_eq!(env_aff.verdict, Verdict::Established);
+    assert_eq!(env_z_aff.verdict, Verdict::Established);
+    let lift_z_aff = ev_z_aff
+        .certificates
+        .get("hensel_newton_lift")
+        .and_then(|v| v.as_obj("hensel_newton_lift").ok())
+        .expect("hensel_newton_lift certificate expected for nonlinear Z");
+    assert_eq!(lift_z_aff.get("steps"), Some(&WireJson::Nat(0)));
+    assert_eq!(lift_z_aff.get("prime"), Some(&WireJson::Null));
     let mut found_dx_7 = false;
-    for c in &env_aff.candidates {
-        if let Some(WireJson::Obj(m)) = c
+    for c in &env_z_aff.candidates {
+        if let Some(WireJson::Obj(pm)) = c
             .payload
             .as_obj("p")
             .ok()
-            .and_then(|o| o.get("assignments"))
-            && let Some(dx_v) = m.get("dx")
-            && format!("{dx_v:?}").contains("\"7\"")
+            .and_then(|o| o.get("param_assignments"))
+            && pm.get("dx") == Some(&WireJson::Str("7".to_owned()))
         {
             found_dx_7 = true;
         }
     }
     assert!(
-        found_dx_7 || !env_aff.candidates.is_empty(),
-        "expected affine baseline hint solution (dx=7), candidates: {:?}",
-        env_aff.candidates
+        found_dx_7,
+        "expected Z affine baseline hint solution param_assignments[dx]==\"7\", candidates: {:?}",
+        env_z_aff.candidates
+    );
+
+    // 2b. Z 上標準差分書式 `allow c.x = c.x + dd`（baseline x=10 -> hint dd=0）
+    let (env_z_delta, ev_z_delta) = compile_and_run_solve(
+        &ctx_aff,
+        &SolveRequest {
+            change: "AffL.nudge_z_delta".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["AffL.sq_z".to_owned()],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_z_delta.verdict, Verdict::Established);
+    let lift_z_delta = ev_z_delta
+        .certificates
+        .get("hensel_newton_lift")
+        .and_then(|v| v.as_obj("hensel_newton_lift").ok())
+        .expect("hensel_newton_lift certificate expected for nonlinear Z delta");
+    assert_eq!(lift_z_delta.get("steps"), Some(&WireJson::Nat(0)));
+    assert!(
+        env_z_delta.candidates.iter().any(|c| {
+            c.payload
+                .as_obj("p")
+                .ok()
+                .and_then(|o| o.get("param_assignments"))
+                .and_then(|v| v.as_obj("pa").ok())
+                .is_some_and(|pm| pm.get("dd") == Some(&WireJson::Str("0".to_owned())))
+        }),
+        "expected Z delta baseline hint param_assignments[dd]==\"0\", candidates: {:?}",
+        env_z_delta.candidates
+    );
+
+    // 2c. Q 上標準差分書式 `allow c.x = c.x + dd`（baseline x=10 -> hint dd=0）
+    let (env_q_delta, ev_q_delta) = compile_and_run_solve(
+        &ctx_aff,
+        &SolveRequest {
+            change: "AffL.nudge_q_delta".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            targets: vec!["AffL.sq_q".to_owned()],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_q_delta.verdict, Verdict::Established);
+    let lift_q_delta = ev_q_delta
+        .certificates
+        .get("hensel_newton_lift")
+        .and_then(|v| v.as_obj("hensel_newton_lift").ok())
+        .expect("hensel_newton_lift certificate expected for nonlinear Q delta");
+    assert_eq!(lift_q_delta.get("steps"), Some(&WireJson::Nat(0)));
+    assert_eq!(lift_q_delta.get("prime"), Some(&WireJson::Null));
+    assert!(
+        env_q_delta.candidates.iter().any(|c| {
+            c.payload
+                .as_obj("p")
+                .ok()
+                .and_then(|o| o.get("param_assignments"))
+                .and_then(|v| v.as_obj("pa").ok())
+                .is_some_and(|pm| pm.get("dd") == Some(&WireJson::Str("0".to_owned())))
+        }),
+        "expected Q delta baseline hint param_assignments[dd]==\"0\", candidates: {:?}",
+        env_q_delta.candidates
     );
 }

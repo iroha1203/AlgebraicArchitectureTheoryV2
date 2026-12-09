@@ -400,13 +400,41 @@ pub fn finalize_compute_outcome(
             .iter()
             .find_map(|f| UndeterminedCode::parse(&f.code))
             .map_or(UndeterminedCode::ApplicabilityConditionNotMet, |c| c);
-        let detail_text = match args.findings.first() {
-            Some(f) if !f.title.is_empty() => f.title.as_str(),
-            _ => args.summary.as_str(),
-        };
         if inferred_code == UndeterminedCode::ResourceLimitExceeded {
-            build_limit_actions_from_code(ctx.ir, inferred_code, detail_text)
+            let lim_finding = args
+                .findings
+                .iter()
+                .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+                .or_else(|| args.findings.first());
+            if let Some(f) = lim_finding
+                && let WireJson::Obj(m) = &f.detail
+                && let (
+                    Some(WireJson::Str(lname)),
+                    Some(WireJson::Nat(cur)),
+                    Some(WireJson::Nat(obs)),
+                ) = (m.get("limit_name"), m.get("limit"), m.get("observed"))
+            {
+                vec![build_adjust_limit_action(lname, *cur, *obs)]
+            } else {
+                let detail_text = match lim_finding {
+                    Some(f) => match &f.detail {
+                        WireJson::Obj(m) => match m.get("detail") {
+                            Some(WireJson::Str(s)) if !s.is_empty() => s.as_str(),
+                            _ if !f.title.is_empty() => f.title.as_str(),
+                            _ => args.summary.as_str(),
+                        },
+                        _ if !f.title.is_empty() => f.title.as_str(),
+                        _ => args.summary.as_str(),
+                    },
+                    None => args.summary.as_str(),
+                };
+                build_limit_actions_from_code(ctx.ir, inferred_code, detail_text)
+            }
         } else {
+            let detail_text = match args.findings.first() {
+                Some(f) if !f.title.is_empty() => f.title.as_str(),
+                _ => args.summary.as_str(),
+            };
             default_next_actions_for_undetermined(inferred_code, detail_text)
         }
     } else {
@@ -751,5 +779,65 @@ mod tests {
             a,
             NextAction::RunCommand { command, .. } if command == "archsig diff <base> <current>"
         )));
+
+        // ResourceLimitExceeded かつ next_actions 空のとき、generic title でも f.detail["limit_name"] から AdjustLimit を復元する
+        let (lim_env, _) = finalize_compute_outcome(
+            &base_ctx,
+            None,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: "{\"test\":\"lim_fallback\"}",
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: "generic limit exceeded".to_owned(),
+                findings: vec![Finding {
+                    id: "f_lim_test".to_owned(),
+                    kind: archsig_ir::FindingKind::UndeterminedReason,
+                    severity: archsig_ir::Severity::Blocking,
+                    code: UndeterminedCode::ResourceLimitExceeded.as_str().to_owned(),
+                    title: "generic limit reached without key name".to_owned(),
+                    detail: WireJson::obj([
+                        (
+                            "code",
+                            WireJson::Str(
+                                UndeterminedCode::ResourceLimitExceeded.as_str().to_owned(),
+                            ),
+                        ),
+                        ("detail", WireJson::Str("generic limit reached".to_owned())),
+                        (
+                            "limit_name",
+                            WireJson::Str("max_buchberger_pairs".to_owned()),
+                        ),
+                        ("limit", WireJson::Nat(4096)),
+                        ("observed", WireJson::Nat(4097)),
+                    ]),
+                    locations: Vec::new(),
+                }],
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::ShigureSolve],
+                applicability_satisfied: false,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "test".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: WireJson::obj([("test", WireJson::Str("lim".to_owned()))]),
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            lim_env.next_actions.first(),
+            Some(NextAction::AdjustLimit {
+                limit_name,
+                current: 4096,
+                observed: 4097,
+                ..
+            }) if limit_name == "max_buchberger_pairs"
+        ));
     }
 }
