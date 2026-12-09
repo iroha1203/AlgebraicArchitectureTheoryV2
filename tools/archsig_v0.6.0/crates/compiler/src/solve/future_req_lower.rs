@@ -446,6 +446,18 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                 WhenEvalResult::Interrupted(sig, msg) => {
                     return Err(FreqErrKind::Interrupted(sig, msg));
                 }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(FreqErrKind::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        limit_info,
+                    });
+                }
                 WhenEvalResult::Invalid(msg) => {
                     return Err(freq_undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
@@ -765,6 +777,18 @@ fn lower_inv_into_laws(
                 }
                 WhenEvalResult::Interrupted(sig, msg) => {
                     return Err(FreqErrKind::Interrupted(sig, msg));
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(FreqErrKind::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        limit_info,
+                    });
                 }
                 WhenEvalResult::Invalid(msg) => {
                     return Err(freq_undet(

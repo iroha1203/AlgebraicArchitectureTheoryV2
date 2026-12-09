@@ -43,6 +43,65 @@ use std::collections::{BTreeMap, BTreeSet};
 
 type IrOut = IrResult<(ResponseEnvelope, EvidenceDoc)>;
 
+fn alg_err_to_branch_stop(err: AlgebraError) -> Option<BranchOutcome> {
+    match err {
+        AlgebraError::Cancelled { signal, detail } => Some(BranchOutcome::Interrupted(signal, detail)),
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
+        }),
+        AlgebraError::UnobservedDependency { slots } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
+            detail: format!("unobserved slots: {}", slots.join(", ")),
+        }),
+        AlgebraError::DomainMismatch { expected, actual } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
+            detail: format!("coefficient domain mismatch: expected {expected}, got {actual}"),
+        }),
+        AlgebraError::InvalidPrimeModulus { modulus } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
+            detail: format!("invalid prime modulus Fp({modulus})"),
+        }),
+        AlgebraError::UnknownVariable { name } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            detail: format!("unknown variable `{name}`"),
+        }),
+        AlgebraError::ArityMismatch { expected, actual } => Some(BranchOutcome::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            detail: format!("arity mismatch: expected {expected}, got {actual}"),
+        }),
+        AlgebraError::OutOfScope { .. } => None,
+    }
+}
+
+fn eval_err_to_branch_stop(err: EvalError) -> IrResult<BranchOutcome> {
+    match err {
+        EvalError::Interrupted { signal, detail } => Ok(BranchOutcome::Interrupted(signal, detail)),
+        EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        } => Ok(BranchOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+        }),
+        other => Err(crate::shigure_bridge::eval_err_to_ir(other)),
+    }
+}
+
 /// 第4章 定理 4.3：有限離散＋数値ハイブリッド問題を複製余代数で解く。
 pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     let ctx = dctx.ctx;
@@ -823,19 +882,25 @@ fn solve_numeric_branch_z(
         rabinowitsch_solve(&eqs_q, &invs_q, var_order)
     }) {
         Ok(Ok(rab)) if rab.is_empty_over_closure => return Ok(BranchOutcome::Refuted),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            if let Some(stop) = alg_err_to_branch_stop(e) {
+                return Ok(stop);
+            }
         }
-        _ => {}
+        Err(e) => return eval_err_to_branch_stop(e),
     }
     match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_prime_power_refutation_z(&eqs_z, &invs_z, num_vars, limits)
     }) {
         Ok(Ok(Some(obs))) if obs.verified => return Ok(BranchOutcome::Refuted),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            if let Some(stop) = alg_err_to_branch_stop(e) {
+                return Ok(stop);
+            }
         }
-        _ => {}
+        Err(e) => return eval_err_to_branch_stop(e),
     }
     match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_hensel_newton_root_z(&eqs_z, &invs_z, num_vars, None, limits)
@@ -846,10 +911,13 @@ fn solve_numeric_branch_z(
                 branch_freedom: false,
             });
         }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            if let Some(stop) = alg_err_to_branch_stop(e) {
+                return Ok(stop);
+            }
         }
-        _ => {}
+        Err(e) => return eval_err_to_branch_stop(e),
     }
     Ok(BranchOutcome::Undetermined {
         code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
@@ -986,10 +1054,16 @@ fn solve_numeric_branch_q(
             Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent { .. })) => {
                 return Ok(BranchOutcome::Refuted);
             }
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(BranchOutcome::Interrupted(signal, detail));
+            Ok(SystemPointOutcome::Undetermined(reason)) => {
+                let (code, detail, _) = map_silence_reason(&reason);
+                return Ok(BranchOutcome::Undetermined {
+                    code,
+                    limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
+                    detail,
+                });
             }
-            _ => {}
+            Ok(_) => {}
+            Err(e) => return eval_err_to_branch_stop(e),
         }
     }
     match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -1024,17 +1098,22 @@ fn solve_numeric_branch_q(
                             });
                         }
                     }
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(BranchOutcome::Interrupted(signal, detail));
+                    Ok(Ok(_)) => {}
+                    Ok(Err(e)) => {
+                        if let Some(stop) = alg_err_to_branch_stop(e) {
+                            return Ok(stop);
+                        }
                     }
-                    _ => {}
+                    Err(e) => return eval_err_to_branch_stop(e),
                 }
             }
         }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
+        Ok(Err(e)) => {
+            if let Some(stop) = alg_err_to_branch_stop(e) {
+                return Ok(stop);
+            }
         }
-        Ok(Err(_)) | Err(_) => {}
+        Err(e) => return eval_err_to_branch_stop(e),
     }
     match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_hensel_newton_root_q(&eqs_q, &invs_q, num_vars, None, limits)
@@ -1045,10 +1124,13 @@ fn solve_numeric_branch_q(
                 branch_freedom: false,
             });
         }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            if let Some(stop) = alg_err_to_branch_stop(e) {
+                return Ok(stop);
+            }
         }
-        _ => {}
+        Err(e) => return eval_err_to_branch_stop(e),
     }
     Ok(BranchOutcome::Undetermined {
         code: UndeterminedCode::NonlinearPointExistenceOutOfScope,

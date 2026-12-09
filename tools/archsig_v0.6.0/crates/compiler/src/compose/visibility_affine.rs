@@ -276,6 +276,19 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                             ),
                         ));
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Ok(if code == UndeterminedCode::ResourceLimitExceeded
+                            && let Some(info) = limit_info
+                        {
+                            AffineVisBuild::ResourceLimitExceeded(info, detail)
+                        } else {
+                            AffineVisBuild::Undetermined(code, detail)
+                        });
+                    }
                     WhenEvalResult::Invalid(msg) => {
                         return Ok(AffineVisBuild::Undetermined(
                             UndeterminedCode::ApplicabilityConditionNotMet,
@@ -651,6 +664,21 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
                             ex.qname
                         ),
                     );
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return if code == UndeterminedCode::ResourceLimitExceeded
+                        && let Some(info) = limit_info
+                    {
+                        ExposeMatOutcome::ResourceLimitExceeded(info, detail)
+                    } else if code == UndeterminedCode::ApplicabilityConditionNotMet {
+                        ExposeMatOutcome::Unsupported(detail)
+                    } else {
+                        ExposeMatOutcome::Undetermined(code, detail)
+                    };
                 }
                 WhenEvalResult::Invalid(msg) => {
                     return ExposeMatOutcome::Unsupported(msg);

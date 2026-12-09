@@ -6,8 +6,8 @@ use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, TypedExprKind,
-    UndeterminedCode, UnifiedIr,
+    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, ResourceLimitInfo,
+    TypedExprKind, UndeterminedCode, UnifiedIr,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{Poly, try_affine_rows};
@@ -45,6 +45,7 @@ pub(crate) enum LawComparisonOutcome {
     Interrupted(Signal, String),
     Undet {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         slots: BTreeSet<SlotKey>,
     },
@@ -628,9 +629,10 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 SnapViolation::Interrupted(sig, detail) => {
                     return LawComparisonOutcome::Interrupted(sig, detail);
                 }
-                SnapViolation::Undet(code, detail, slots) => {
+                SnapViolation::Undet(code, limit_info, detail, slots) => {
                     return LawComparisonOutcome::Undet {
                         code,
+                        limit_info,
                         detail,
                         slots,
                     };
@@ -662,7 +664,12 @@ pub(crate) fn check_law_compatibility_and_readouts(
 enum SnapViolation {
     Count(i64),
     Interrupted(Signal, String),
-    Undet(UndeterminedCode, String, BTreeSet<SlotKey>),
+    Undet(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        String,
+        BTreeSet<SlotKey>,
+    ),
     Err(String),
 }
 
@@ -704,6 +711,7 @@ fn eval_inv_violation_on_snap(
             Ok(EvalVal::Unknown { missing_slots }) => {
                 return SnapViolation::Undet(
                     UndeterminedCode::UnobservedDependency,
+                    None,
                     format!(
                         "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
                         inv.qname, snap.id
@@ -722,10 +730,11 @@ fn eval_inv_violation_on_snap(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 ..
-            }) => return SnapViolation::Undet(code, detail, missing_slots),
+            }) => return SnapViolation::Undet(code, limit_info, detail, missing_slots),
             Err(e) => return SnapViolation::Err(e.to_string()),
         }
     }

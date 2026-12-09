@@ -285,6 +285,7 @@ pub fn run_compare_reading(
         }
         LawComparisonOutcome::Undet {
             code,
+            limit_info,
             detail,
             slots,
         } => {
@@ -294,6 +295,29 @@ pub fn run_compare_reading(
             } else {
                 Vec::new()
             };
+            let finding = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = limit_info.as_ref()
+            {
+                crate::shigure_bridge::make_resource_limit_finding(
+                    "f_cmp_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    info,
+                )
+            } else {
+                make_undetermined_finding(
+                    "f_cmp_undet",
+                    code,
+                    detail.clone(),
+                    detail.clone(),
+                    &missing_slots,
+                )
+            };
+            let next_actions = crate::shigure_bridge::actions_for_undetermined(
+                code,
+                limit_info.as_ref(),
+                &detail,
+            );
             return finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -303,16 +327,10 @@ pub fn run_compare_reading(
                     verdict: Verdict::Undetermined,
                     interrupt_kind: None,
                     summary: detail.clone(),
-                    findings: vec![make_undetermined_finding(
-                        "f_cmp_undet",
-                        code,
-                        detail.clone(),
-                        detail.clone(),
-                        &missing_slots,
-                    )],
+                    findings: vec![finding],
                     candidates: Vec::new(),
                     missing_slots,
-                    next_actions: Vec::new(),
+                    next_actions,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: vec![BackendKind::Diagnostics],
                     applicability_satisfied: false,
@@ -1044,8 +1062,12 @@ fn aggregate_compare_reading_outcomes(
         crate::compose::modular_domain::CompareAuxStatus::Refuted => {
             verdict = Verdict::Refuted;
         }
-        crate::compose::modular_domain::CompareAuxStatus::Undetermined(code, detail) => {
-            return finalize_compose_undet(
+        crate::compose::modular_domain::CompareAuxStatus::Undetermined(
+            code,
+            limit_info,
+            detail,
+        ) => {
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -1058,6 +1080,7 @@ fn aggregate_compare_reading_outcomes(
                     next_actions: Vec::new(),
                     inputs_doc: args.inputs_doc,
                 },
+                limit_info,
             );
         }
         crate::compose::modular_domain::CompareAuxStatus::Interrupted(sig, detail) => {

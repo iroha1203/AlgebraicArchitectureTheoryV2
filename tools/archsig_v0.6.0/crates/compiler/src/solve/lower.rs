@@ -257,6 +257,19 @@ pub fn lower_solve_problem(
                     w_missing.extend(slots);
                     w_locs.extend(locs);
                 }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Ok(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: Vec::new(),
+                    });
+                }
                 WhenEvalResult::Invalid(msg) => {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -679,6 +692,19 @@ pub fn lower_solve_problem(
                     WhenEvalResult::Missing { slots, .. } => {
                         missing_acc.extend(slots);
                         continue;
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Ok(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: Vec::new(),
+                        });
                     }
                     WhenEvalResult::Invalid(msg) => {
                         return Ok(SolveLowerOutcome::Undetermined {

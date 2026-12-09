@@ -12,8 +12,8 @@ use crate::shigure_bridge::{
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrInvariant, IrOperation, IrResult, TypedExpr, TypedExprKind,
-    UndeterminedCode, UnifiedIr, visit_typed_expr,
+    IrCorrClause, IrCorrespondence, IrInvariant, IrOperation, IrResult, ResourceLimitInfo,
+    TypedExpr, TypedExprKind, UndeterminedCode, UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -36,6 +36,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum MigrateCorrOutcome {
     Executed(Box<SolverOutcome>, Box<Option<SolverOutcome>>),
     Unbounded(String),
+    ResourceLimitExceeded(Option<ResourceLimitInfo>, String),
     Undetermined(UndeterminedCode, String),
     Interrupted(Signal, String),
 }
@@ -497,6 +498,16 @@ pub(crate) fn run_transfer_and_path(
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
             }
+            Err(EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info,
+                detail,
+                ..
+            }) => {
+                return Ok(Some(MigrateCorrOutcome::ResourceLimitExceeded(
+                    limit_info, detail,
+                )));
+            }
             Err(EvalError::Undetermined { code, detail, .. }) => {
                 return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
             }
@@ -560,6 +571,16 @@ pub(crate) fn run_transfer_and_path(
             Ok(o) => o,
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
+            }
+            Err(EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info,
+                detail,
+                ..
+            }) => {
+                return Ok(Some(MigrateCorrOutcome::ResourceLimitExceeded(
+                    limit_info, detail,
+                )));
             }
             Err(EvalError::Undetermined { code, detail, .. }) => {
                 return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));

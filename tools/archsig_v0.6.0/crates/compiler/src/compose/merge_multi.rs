@@ -363,6 +363,27 @@ pub fn run_merge_triple_lift_with_preloaded(
                             ctx, "compose", canon, signal, detail, backends, inputs_doc,
                         );
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return crate::compose::finalize_compose_undet_with_limit(
+                            ctx,
+                            ComposeUndetArgs {
+                                canon,
+                                cache_key,
+                                backends,
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                code,
+                                detail,
+                                locations: Vec::new(),
+                                next_actions: Vec::new(),
+                                inputs_doc,
+                            },
+                            limit_info,
+                        );
+                    }
                     WhenEvalResult::Invalid(msg) => {
                         return finalize_compose_undet(
                             ctx,

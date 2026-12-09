@@ -192,6 +192,19 @@ pub(crate) fn lower_constraint_formula(
                     WhenEvalResult::Interrupted(signal, detail) => {
                         return Some(SolveLowerOutcome::Interrupted { signal, detail });
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Some(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
                     WhenEvalResult::Invalid(msg) => {
                         return Some(SolveLowerOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -652,6 +665,11 @@ pub(crate) enum WhenEvalResult {
         slots: BTreeSet<SlotKey>,
         locs: Vec<SourceLocation>,
     },
+    Undetermined {
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        detail: String,
+    },
     Invalid(String),
     Interrupted(Signal, String),
 }
@@ -696,6 +714,26 @@ pub(crate) fn eval_fixed_when(
         Ok(_) => WhenEvalResult::Invalid("`when` guard must evaluate to Bool".to_owned()),
         Err(EvalError::Interrupted { signal, detail }) => {
             WhenEvalResult::Interrupted(signal, detail)
+        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                WhenEvalResult::Missing {
+                    slots: missing_slots,
+                    locs: trace.to_locations(),
+                }
+            } else {
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                }
+            }
         }
         Err(e) => WhenEvalResult::Invalid(e.to_string()),
     }

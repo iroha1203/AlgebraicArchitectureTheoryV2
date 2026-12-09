@@ -31,7 +31,11 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum SpectralRunOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(
+        UndeterminedCode,
+        Option<archsig_ir::ResourceLimitInfo>,
+        String,
+    ),
     Done {
         report_wire: WireJson,
         mismatch_finding: Option<Finding>,
@@ -94,28 +98,41 @@ pub(crate) fn run_spectral_patch_checks(
             return Ok(SpectralRunOutcome::Interrupted(signal, detail));
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => {
             return Ok(SpectralRunOutcome::Undetermined(
                 UndeterminedCode::ResourceLimitExceeded,
-                format!("[{limit_name}] {detail}"),
+                Some(archsig_ir::ResourceLimitInfo::new(
+                    limit_name, limit, observed,
+                )),
+                detail,
             ));
         }
         Ok(Err(other)) => {
             return Ok(SpectralRunOutcome::Undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
+                None,
                 other.to_string(),
             ));
         }
         Err(EvalError::Interrupted { signal, detail }) => {
             return Ok(SpectralRunOutcome::Interrupted(signal, detail));
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            return Ok(SpectralRunOutcome::Undetermined(code, detail));
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => {
+            return Ok(SpectralRunOutcome::Undetermined(code, limit_info, detail));
         }
         Err(other) => {
             return Ok(SpectralRunOutcome::Undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
+                None,
                 other.to_string(),
             ));
         }
@@ -123,6 +140,7 @@ pub(crate) fn run_spectral_patch_checks(
     if !report.verified {
         return Ok(SpectralRunOutcome::Undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             "spectral comparison independent verification failed".to_owned(),
         ));
     }

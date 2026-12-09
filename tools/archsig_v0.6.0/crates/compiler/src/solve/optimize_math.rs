@@ -492,9 +492,15 @@ pub(crate) fn div_lit(
                 AlgebraError::Cancelled { signal, detail } => {
                     EvalError::interrupted(signal, detail)
                 }
-                AlgebraError::ResourceLimitExceeded { detail, .. } => {
-                    EvalError::undetermined(UndeterminedCode::ResourceLimitExceeded, detail)
-                }
+                AlgebraError::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    detail,
+                } => EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(limit_name, limit, observed),
+                    detail,
+                ),
                 _ => ring_err("bad fp a".to_owned()),
             })?;
             let by = bx.with_same_modulus(BigInt::from(y.clone()));

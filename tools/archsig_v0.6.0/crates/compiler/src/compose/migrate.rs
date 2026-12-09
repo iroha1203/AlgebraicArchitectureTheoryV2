@@ -244,9 +244,9 @@ pub fn run_migrate(
                 },
             );
         }
-        MigrateProtoExec::Undetermined(code, detail) => {
-            let next_actions = actions_for_undetermined(code, None, &detail);
-            return finalize_compose_undet(
+        MigrateProtoExec::Undetermined(code, limit_info, detail) => {
+            let next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -259,6 +259,7 @@ pub fn run_migrate(
                     next_actions,
                     inputs_doc,
                 },
+                limit_info,
             );
         }
         MigrateProtoExec::Interrupted(sig, detail) => {
@@ -350,8 +351,8 @@ pub fn run_migrate(
         &excluded_steps,
     )? {
         Ok(tg) => tg,
-        Err(detail) => {
-            return finalize_compose_undet(
+        Err((limit_info, detail)) => {
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -364,6 +365,7 @@ pub fn run_migrate(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+                limit_info,
             );
         }
     };
@@ -459,6 +461,23 @@ pub fn run_migrate(
                     }],
                     inputs_doc,
                 },
+            );
+        }
+        Some(MigrateCorrOutcome::ResourceLimitExceeded(limit_info, detail)) => {
+            return crate::compose::finalize_compose_undet_with_limit(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key: None,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+                limit_info,
             );
         }
         Some(MigrateCorrOutcome::Undetermined(code, detail)) => {

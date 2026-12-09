@@ -1,7 +1,7 @@
 //! `compose --compare-reading --coeff-target` 用：非平坦係数変更時の定義域交差増分・値写像降下検査
 //! （AAT 第14章 §14.6 定理14.13・例14.14・命題14.15・命題14.16・付録C §C.8 命題C.10）。
 
-use crate::compose::{ComposeUndetArgs, finalize_compose_undet, parse_coeff_target};
+use crate::compose::{ComposeUndetArgs, parse_coeff_target};
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row,
 };
@@ -14,8 +14,8 @@ use archsig_ir::model::{IrOperation, IrSnapshot};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult,
-    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind,
-    UndeterminedCode, Verdict, WireJson, provenance_to_location,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
+    TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::ast::expr::{BinaryOp, QuantKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum CompareAuxStatus {
     Clean,
     Refuted,
-    Undetermined(UndeterminedCode, String),
+    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Interrupted(archsig_common::control::Signal, String),
 }
 
@@ -62,8 +62,8 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
         ModularRunOutcome::Interrupted(sig, detail) => {
             return Ok(CompareAuxStatus::Interrupted(sig, detail));
         }
-        ModularRunOutcome::Undetermined(code, detail) => {
-            return Ok(CompareAuxStatus::Undetermined(code, detail));
+        ModularRunOutcome::Undetermined(code, limit_info, detail) => {
+            return Ok(CompareAuxStatus::Undetermined(code, limit_info, detail));
         }
         ModularRunOutcome::Done {
             reports_wire,
@@ -87,8 +87,12 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
         crate::compose::spectral_diag::SpectralRunOutcome::Interrupted(sig, detail) => {
             return Ok(CompareAuxStatus::Interrupted(sig, detail));
         }
-        crate::compose::spectral_diag::SpectralRunOutcome::Undetermined(code, detail) => {
-            return Ok(CompareAuxStatus::Undetermined(code, detail));
+        crate::compose::spectral_diag::SpectralRunOutcome::Undetermined(
+            code,
+            limit_info,
+            detail,
+        ) => {
+            return Ok(CompareAuxStatus::Undetermined(code, limit_info, detail));
         }
         crate::compose::spectral_diag::SpectralRunOutcome::Done {
             report_wire,
@@ -156,8 +160,8 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
             )
             .map(Some);
         }
-        CompareAuxStatus::Undetermined(code, detail) => {
-            return finalize_compose_undet(
+        CompareAuxStatus::Undetermined(code, limit_info, detail) => {
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -170,6 +174,7 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
                 },
+                limit_info,
             )
             .map(Some);
         }
@@ -231,7 +236,7 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
 enum ModularRunOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Done {
         reports_wire: WireJson,
         obstructed_findings: Vec<Finding>,
@@ -287,12 +292,18 @@ fn run_modular_domain_pair_checks(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(ModularRunOutcome::Interrupted(signal, detail));
                 }
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return Ok(ModularRunOutcome::Undetermined(code, detail));
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    ..
+                }) => {
+                    return Ok(ModularRunOutcome::Undetermined(code, limit_info, detail));
                 }
                 Err(other) => {
                     return Ok(ModularRunOutcome::Undetermined(
                         UndeterminedCode::ApplicabilityConditionNotMet,
+                        None,
                         other.to_string(),
                     ));
                 }
@@ -415,6 +426,7 @@ fn run_single_domain_spec(
             if !rep.verified {
                 return Err(ModularRunOutcome::Undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
+                    None,
                     "modular domain transport independent verification failed".to_owned(),
                 ));
             }
@@ -424,29 +436,39 @@ fn run_single_domain_spec(
             Err(ModularRunOutcome::Interrupted(signal, detail))
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => Err(ModularRunOutcome::Undetermined(
             UndeterminedCode::ResourceLimitExceeded,
-            format!("[{limit_name}] {detail}"),
+            Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
         )),
         Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
             Err(ModularRunOutcome::Undetermined(
                 UndeterminedCode::UnobservedDependency,
+                None,
                 format!("unobserved dependency: {}", slots.join(", ")),
             ))
         }
         Ok(Err(other)) => Err(ModularRunOutcome::Undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             other.to_string(),
         )),
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(ModularRunOutcome::Interrupted(signal, detail))
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            Err(ModularRunOutcome::Undetermined(code, detail))
-        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => Err(ModularRunOutcome::Undetermined(code, limit_info, detail)),
         Err(other) => Err(ModularRunOutcome::Undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             other.to_string(),
         )),
     }
@@ -695,11 +717,14 @@ fn extract_guarded_op(
             return Err(EvalError::interrupted(signal, detail));
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => {
-            return Err(EvalError::undetermined(
-                UndeterminedCode::ResourceLimitExceeded,
-                format!("[{limit_name}] {detail}"),
+            return Err(EvalError::resource_limit(
+                ResourceLimitInfo::new(limit_name, limit, observed),
+                detail,
             ));
         }
         Ok(Err(e)) => {

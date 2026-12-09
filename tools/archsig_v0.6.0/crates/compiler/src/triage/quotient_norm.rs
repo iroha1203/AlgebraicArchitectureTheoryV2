@@ -630,8 +630,12 @@ fn build_partial_op_system_for_sort(
                         Some(&existing) => existing,
                         None => {
                             if state_tuples.len() >= max_pts {
-                                return Err(EvalError::undetermined(
-                                    UndeterminedCode::ResourceLimitExceeded,
+                                return Err(EvalError::resource_limit(
+                                    ResourceLimitInfo::new(
+                                        "max_enum_points",
+                                        max_pts as u64,
+                                        (state_tuples.len() + 1) as u64,
+                                    ),
                                     format!(
                                         "reachable states on `{sort}` exceeded max_enum_points ({max_pts})"
                                     ),

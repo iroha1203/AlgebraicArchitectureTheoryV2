@@ -1120,3 +1120,75 @@ archmap MIR using SIR {
         env.summary
     );
 }
+
+#[test]
+fn issue7060_solve_when_guard_resource_limit_preserves_limit_info_and_adjust_limit() {
+    let schema = r#"
+schema SWLim version 1 {
+  entity E "e" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#;
+    let law = r#"
+law LWLim using SWLim {
+  invariant required ok(e: E) when (e.x ^ 100 == 0) {
+    e.y == 1
+  }
+  change chg(e: E, dy: Z) {
+    allow e.y = e.y + dy;
+  }
+}
+"#;
+    let map = r#"
+archmap MWLim using SWLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 2;
+      y = 0;
+    }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_bigint_bits = 16;
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            change: "LWLim.chg".to_owned(),
+            targets: vec!["LWLim.ok".to_owned()],
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    let finding = env
+        .findings
+        .iter()
+        .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+        .expect("expected ResourceLimitExceeded finding when `when` guard hits max_bigint_bits");
+    let detail_json = finding.detail.to_canonical_json_line();
+    assert!(
+        detail_json.contains("\"limit_name\":\"max_bigint_bits\"")
+            && detail_json.contains("\"limit\":16"),
+        "expected structured limit_name/limit in Finding.detail, got {detail_json}"
+    );
+    assert!(
+        env.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::AdjustLimit {
+                limit_name,
+                current: 16,
+                ..
+            } if limit_name == "max_bigint_bits"
+        )),
+        "expected NextAction::AdjustLimit from `when` limit, got {:?}",
+        env.next_actions
+    );
+}

@@ -103,6 +103,7 @@ fn eval_and_record_non_scalar_or_missing(
         }
         InvariantStatus::Undetermined {
             code,
+            limit_info,
             missing_slots: ms,
             detail,
             ..
@@ -113,7 +114,7 @@ fn eval_and_record_non_scalar_or_missing(
             } else {
                 return Ok(Err(TriageEvalUndetermined {
                     code: *code,
-                    limit_info: None,
+                    limit_info: limit_info.clone(),
                     missing_slots: ms.clone(),
                     detail: detail.clone(),
                 }));

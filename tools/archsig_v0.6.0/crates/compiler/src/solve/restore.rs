@@ -12,7 +12,7 @@ use archsig_eval::{
     encode_ir_value, evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
 };
 use archsig_ir::{
-    CandidateEntry, IrRat, IrValue, ResourceLimitInfo, UndeterminedCode, WireJson,
+    CandidateEntry, IrRat, IrValue, ResourceLimitInfo, WireJson,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::Poly;
@@ -32,8 +32,8 @@ pub(crate) struct RestoredCandidate {
 
 fn check_scalar_bits(s: &ScalarLit, max_bits: u64, context: &str) -> Result<(), EvalError> {
     let over = |bits: u64, what: &str| {
-        Err(EvalError::undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
+        Err(EvalError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
             format!("{context}: {what} bit length {bits} exceeds max_bigint_bits={max_bits}"),
         ))
     };
@@ -795,6 +795,7 @@ fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Result<Scal
 #[cfg(test)]
 mod tests {
     use super::*;
+    use archsig_ir::UndeterminedCode;
 
     fn dummy_cand(label: &str, cost: IrRat) -> RestoredCandidate {
         RestoredCandidate {
@@ -856,6 +857,31 @@ mod tests {
                 }
             ),
             "expected ResourceLimitExceeded for large exponent, got {err:?}"
+        );
+
+        let oversized_lit = PolyExpr::Const(ScalarLit::int(BigInt::from(1u8) << 128));
+        let bits_err = eval_poly_expr_at_checked(
+            &oversized_lit,
+            &BTreeMap::new(),
+            &CoeffDomain::Z,
+            64,
+            &Control::unlimited(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                bits_err,
+                EvalError::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo {
+                        ref limit_name,
+                        limit: 64,
+                        observed: 129,
+                    }),
+                    ..
+                } if limit_name == "max_bigint_bits"
+            ),
+            "expected structured max_bigint_bits ResourceLimitInfo from check_scalar_bits, got {bits_err:?}"
         );
 
         let cancel_ctl = Control::new(|pt| {

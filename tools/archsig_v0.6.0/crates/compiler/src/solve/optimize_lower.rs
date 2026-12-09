@@ -258,6 +258,18 @@ where
                     WhenEvalResult::Interrupted(signal, detail) => {
                         return Err(OptimizeLowerErr::Interrupted { signal, detail });
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Err(OptimizeLowerErr::Undetermined {
+                            code,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            limit_info,
+                        });
+                    }
                     WhenEvalResult::Invalid(m) => {
                         return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
                     }
@@ -357,6 +369,18 @@ where
                 }
                 WhenEvalResult::Interrupted(signal, detail) => {
                     return Err(OptimizeLowerErr::Interrupted { signal, detail });
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(OptimizeLowerErr::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        limit_info,
+                    });
                 }
                 WhenEvalResult::Invalid(m) => {
                     return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
