@@ -2,9 +2,9 @@
 
 use crate::algebra::poly::Poly;
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
+use crate::control::is_prime_checked;
 use crate::ir::term::{PolyExpr, ScalarLit};
 use crate::limits::ShigureLimitsExt;
-use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
@@ -264,6 +264,7 @@ where
     C: RingCoeff,
     F: Fn(&ScalarLit) -> Result<C, AlgebraError>,
 {
+    crate::control::check_cancelled("poly_expr_expand")?;
     let n = bindings.num_vars();
     match expr {
         PolyExpr::Const(lit) => {
@@ -321,6 +322,7 @@ where
             }
             let mut acc = expand_expr_with_limits(cur, bindings, zero, lit_to_coeff, limits)?;
             for (rhs_expr, is_sub) in rest.into_iter().rev() {
+                crate::control::check_cancelled("poly_expr_add_sub")?;
                 let rhs = expand_expr_with_limits(rhs_expr, bindings, zero, lit_to_coeff, limits)?;
                 acc = if is_sub {
                     acc.checked_sub_bounded(&rhs, limits, "poly_expr sub")?
@@ -394,7 +396,7 @@ impl Poly<FpElem> {
         bindings: &ExprBindings,
         modulus: &BigUint,
     ) -> Result<Self, AlgebraError> {
-        if !is_prime(modulus) {
+        if !is_prime_checked(modulus, "poly_from_expr_fp")? {
             return Err(AlgebraError::InvalidPrimeModulus {
                 modulus: modulus.clone(),
             });

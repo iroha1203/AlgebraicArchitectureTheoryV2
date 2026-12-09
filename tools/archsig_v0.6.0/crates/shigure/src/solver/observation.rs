@@ -195,6 +195,9 @@ pub fn solve_observation_task_with_pair_cap(
     let m_obs = obs_decls.len();
     let mut obs_matrix: Vec<Vec<Vec<ScalarVal>>> = Vec::with_capacity(u_list.len());
     for u in &u_list {
+        if let Err(reason) = crate::control::check_cancelled_silence("observation_matrix") {
+            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        }
         let mut row = Vec::with_capacity(m_obs);
         for decl in obs_decls {
             let vals = match decl
@@ -221,6 +224,9 @@ pub fn solve_observation_task_with_pair_cap(
 
     let mut chi_table: Vec<Vec<bool>> = vec![vec![false; c_list.len()]; u_list.len()];
     for (ui, u) in u_list.iter().enumerate() {
+        if let Err(reason) = crate::control::check_cancelled_silence("observation_chi_table") {
+            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        }
         for (ci, c) in c_list.iter().enumerate() {
             match evaluate_goodness_at_point(family, u, c, &point_domain) {
                 Ok(w) => chi_table[ui][ci] = w.passed,
@@ -247,7 +253,16 @@ pub fn solve_observation_task_with_pair_cap(
     let mut mask_to_rep: BTreeMap<u64, (usize, usize, usize)> = BTreeMap::new();
     let mut first_insuff: Option<(usize, usize, usize)> = None;
     for (ci, _) in c_list.iter().enumerate() {
+        if let Err(reason) = crate::control::check_cancelled_silence("observation_diff_pairs") {
+            return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        }
         for ua in 0..u_list.len() {
+            if ua & 31 == 0
+                && let Err(reason) =
+                    crate::control::check_cancelled_silence("observation_diff_pairs")
+            {
+                return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+            }
             for ub in (ua + 1)..u_list.len() {
                 if chi_table[ua][ci] == chi_table[ub][ci] {
                     continue;
@@ -500,15 +515,8 @@ fn enumerate_all_minimal_hitting_sets(
         let mut indices: Vec<usize> = (0..size).collect();
         loop {
             visited += 1;
-            if visited & 63 == 0
-                && let Some(sig) = crate::control::is_cancelled()
-            {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
-                    detail: format!(
-                        "minimal observation subset search interrupted ({})",
-                        sig.wire()
-                    ),
-                });
+            if visited & 63 == 0 {
+                crate::control::check_cancelled_silence("minimal observation subset search")?;
             }
             let max_subset_steps = crate::limits::active_limits().max_subset_steps;
             if visited > max_subset_steps {

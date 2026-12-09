@@ -301,11 +301,7 @@ fn backtrack_exists(
     steps: &mut usize,
     env: &mut [Option<NormScalar>],
 ) -> Result<bool, SilenceReason> {
-    if let Some(sig) = crate::control::is_cancelled() {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
-        });
-    }
+    crate::control::check_cancelled_silence("revision completion backtrack")?;
     for pred in &by_depth[idx] {
         if !pred.holds(env, domain) {
             *steps += 1;
@@ -373,6 +369,8 @@ pub(super) fn enumerate_coord_completions_with_limit(
     let by_depth = compile_constraints_by_depth(&space, constraints, domain)?;
     let mut env: Vec<Option<NormScalar>> = vec![None; space.names.len()];
     let mut out = Vec::new();
+    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let mut steps = 0usize;
     backtrack_all(
         0,
         &space.names,
@@ -380,6 +378,8 @@ pub(super) fn enumerate_coord_completions_with_limit(
         &by_depth,
         domain,
         max_completions,
+        max_steps,
+        &mut steps,
         limit_name,
         &mut env,
         &mut out,
@@ -395,13 +395,22 @@ fn backtrack_all(
     by_depth: &[Vec<CompiledPredicate>],
     domain: &CoeffDomain,
     max_completions: usize,
+    max_steps: usize,
+    steps: &mut usize,
     limit_name: &'static str,
     env: &mut [Option<NormScalar>],
     out: &mut Vec<BTreeMap<String, NormScalar>>,
 ) -> Result<(), SilenceReason> {
-    if let Some(sig) = crate::control::is_cancelled() {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
+    *steps += 1;
+    if *steps & 63 == 1 {
+        crate::control::check_cancelled_silence("revision completion backtrack")?;
+    }
+    if *steps > max_steps {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_subset_steps".to_owned(),
+            limit: max_steps as u64,
+            observed: *steps as u64,
+            detail: format!("completion backtrack exceeded step limit ({max_steps})"),
         });
     }
     for pred in &by_depth[idx] {
@@ -436,6 +445,8 @@ fn backtrack_all(
             by_depth,
             domain,
             max_completions,
+            max_steps,
+            steps,
             limit_name,
             env,
             out,

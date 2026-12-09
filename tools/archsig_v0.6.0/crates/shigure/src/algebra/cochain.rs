@@ -8,6 +8,7 @@ pub use crate::algebra::linear::{SmithFormZ, smith_normal_form_z};
 use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::RingCoeff;
 use crate::algebra::syzygy::FieldCoeff;
+use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Zero};
@@ -430,8 +431,15 @@ impl CochainComplex<BigInt> {
             });
         }
         // 単一の Smith 標準形 U * d^0 * V = D から Z 零性・Q 零性・最小 torsion 位数を一括判定する。
+        let limits = crate::limits::active_limits();
         let snf0 = smith_normal_form_z(&self.d0, self.dim0)?;
         let uz = mat_vec(&snf0.u, z_vec, &BigInt::zero());
+        for (i, v) in uz.iter().enumerate() {
+            if i & 15 == 0 {
+                crate::control::check_cancelled("cochain_h1_uz")?;
+            }
+            limits.check_bigint_bits(v, "cochain_h1_uz")?;
+        }
         if uz[snf0.rank..].iter().any(|v| !v.is_zero()) {
             return Ok(CocycleCheckZ {
                 is_cocycle: true,
@@ -452,6 +460,12 @@ impl CochainComplex<BigInt> {
         }
         if divisible_over_z {
             let witness = mat_vec(&snf0.v, &y, &BigInt::zero());
+            for (i, v) in witness.iter().enumerate() {
+                if i & 15 == 0 {
+                    crate::control::check_cancelled("cochain_h1_witness")?;
+                }
+                limits.check_bigint_bits(v, "cochain_h1_witness")?;
+            }
             return Ok(CocycleCheckZ {
                 is_cocycle: true,
                 is_zero_in_z: true,
@@ -463,9 +477,13 @@ impl CochainComplex<BigInt> {
         // Q 上では可解だが Z 上では非可解: 最小正整数位数 m = lcm_i (d_i / gcd(d_i, (Uz)_i)) > 1
         let mut order = BigInt::one();
         for (i, diag) in snf0.diagonals.iter().enumerate() {
+            if i & 15 == 0 {
+                crate::control::check_cancelled("cochain_h1_lcm")?;
+            }
             let g = diag.gcd(&uz[i]);
             let factor = diag / g;
             order = order.lcm(&factor);
+            limits.check_bigint_bits(&order, "cochain_h1_lcm")?;
         }
         Ok(CocycleCheckZ {
             is_cocycle: true,

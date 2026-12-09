@@ -27,18 +27,18 @@ pub(crate) fn swap_cols<T>(mat: &mut [Vec<T>], c1: usize, c2: usize) {
 }
 
 pub(crate) fn negate_col_opt(
-    mat_opt: &mut Option<Vec<Vec<BigInt>>>,
+    mat_res: &mut Result<Vec<Vec<BigInt>>, AlgebraError>,
     col: usize,
     limits: &ShigureLimits,
 ) {
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     for row in mat.iter_mut() {
         if !row[col].is_zero() {
             row[col] = -std::mem::take(&mut row[col]);
-            if row[col].bits() > limits.max_bigint_bits {
-                *mat_opt = None;
+            if let Err(err) = limits.check_bigint_bits(&row[col], "snf_z_u_inv_neg") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -46,7 +46,7 @@ pub(crate) fn negate_col_opt(
 }
 
 pub(crate) fn col_add_mul_opt(
-    mat_opt: &mut Option<Vec<Vec<BigInt>>>,
+    mat_res: &mut Result<Vec<Vec<BigInt>>, AlgebraError>,
     target: usize,
     src: usize,
     factor: &BigInt,
@@ -55,15 +55,15 @@ pub(crate) fn col_add_mul_opt(
     if factor.is_zero() {
         return;
     }
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     for row in mat.iter_mut() {
         if !row[src].is_zero() {
             let add = factor * &row[src];
             row[target] += add;
-            if row[target].bits() > limits.max_bigint_bits {
-                *mat_opt = None;
+            if let Err(err) = limits.check_bigint_bits(&row[target], "snf_z_u_inv_add_mul") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -71,20 +71,20 @@ pub(crate) fn col_add_mul_opt(
 }
 
 pub(crate) fn col_sub_opt(
-    mat_opt: &mut Option<Vec<Vec<BigInt>>>,
+    mat_res: &mut Result<Vec<Vec<BigInt>>, AlgebraError>,
     target: usize,
     src: usize,
     limits: &ShigureLimits,
 ) {
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     for row in mat.iter_mut() {
         if !row[src].is_zero() {
             let s = row[src].clone();
             row[target] -= s;
-            if row[target].bits() > limits.max_bigint_bits {
-                *mat_opt = None;
+            if let Err(err) = limits.check_bigint_bits(&row[target], "snf_z_u_inv_sub") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -92,7 +92,7 @@ pub(crate) fn col_sub_opt(
 }
 
 pub(crate) fn row_add_mul_opt(
-    mat_opt: &mut Option<Vec<Vec<BigInt>>>,
+    mat_res: &mut Result<Vec<Vec<BigInt>>, AlgebraError>,
     target: usize,
     src: usize,
     factor: &BigInt,
@@ -101,39 +101,35 @@ pub(crate) fn row_add_mul_opt(
     if factor.is_zero() {
         return;
     }
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     let (dst_row, src_row) = split_pair_mut(mat, target, src);
     for (dst, s) in dst_row.iter_mut().zip(src_row.iter()) {
         if !s.is_zero() {
             *dst += factor * s;
-            if dst.bits() > limits.max_bigint_bits {
-                *mat_opt = None;
+            if let Err(err) = limits.check_bigint_bits(dst, "snf_z_v_inv_add_mul") {
+                *mat_res = Err(err);
                 return;
             }
         }
     }
 }
 
-fn rat_exceeds_bits(val: &Rat, limits: &ShigureLimits) -> bool {
-    val.num().bits() > limits.max_bigint_bits || val.den().bits() > limits.max_bigint_bits
-}
-
 pub(crate) fn col_scale_q_opt(
-    mat_opt: &mut Option<Vec<Vec<Rat>>>,
+    mat_res: &mut Result<Vec<Vec<Rat>>, AlgebraError>,
     col: usize,
     factor: &Rat,
     limits: &ShigureLimits,
 ) {
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     for row in mat.iter_mut() {
         if !row[col].coeff_is_zero() {
             row[col] = row[col].mul_ref(factor);
-            if rat_exceeds_bits(&row[col], limits) {
-                *mat_opt = None;
+            if let Err(err) = limits.check_rat_bits(&row[col], "snf_q_u_inv_scale") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -141,7 +137,7 @@ pub(crate) fn col_scale_q_opt(
 }
 
 pub(crate) fn col_add_mul_q_opt(
-    mat_opt: &mut Option<Vec<Vec<Rat>>>,
+    mat_res: &mut Result<Vec<Vec<Rat>>, AlgebraError>,
     target: usize,
     src: usize,
     factor: &Rat,
@@ -150,15 +146,15 @@ pub(crate) fn col_add_mul_q_opt(
     if factor.coeff_is_zero() {
         return;
     }
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     for row in mat.iter_mut() {
         if !row[src].coeff_is_zero() {
             let add = factor.mul_ref(&row[src]);
             row[target] = row[target].add_ref(&add);
-            if rat_exceeds_bits(&row[target], limits) {
-                *mat_opt = None;
+            if let Err(err) = limits.check_rat_bits(&row[target], "snf_q_u_inv_add_mul") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -166,7 +162,7 @@ pub(crate) fn col_add_mul_q_opt(
 }
 
 pub(crate) fn row_add_mul_q_opt(
-    mat_opt: &mut Option<Vec<Vec<Rat>>>,
+    mat_res: &mut Result<Vec<Vec<Rat>>, AlgebraError>,
     target: usize,
     src: usize,
     factor: &Rat,
@@ -175,7 +171,7 @@ pub(crate) fn row_add_mul_q_opt(
     if factor.coeff_is_zero() {
         return;
     }
-    let Some(mat) = mat_opt.as_mut() else {
+    let Ok(mat) = mat_res.as_mut() else {
         return;
     };
     let (dst_row, src_row) = split_pair_mut(mat, target, src);
@@ -183,8 +179,8 @@ pub(crate) fn row_add_mul_q_opt(
         if !s.coeff_is_zero() {
             let add = factor.mul_ref(s);
             *dst = dst.add_ref(&add);
-            if rat_exceeds_bits(dst, limits) {
-                *mat_opt = None;
+            if let Err(err) = limits.check_rat_bits(dst, "snf_q_v_inv_add_mul") {
+                *mat_res = Err(err);
                 return;
             }
         }
@@ -274,6 +270,9 @@ pub(crate) fn verify_umv_z(
     let mut umv_row = vec![BigInt::zero(); num_cols];
     let mut ok = true;
     for (i, u_row) in u.iter().enumerate() {
+        if i & 15 == 0 {
+            crate::control::check_cancelled("snf_z_umv")?;
+        }
         for val in &mut um_row {
             val.set_zero();
         }
@@ -325,10 +324,15 @@ pub(crate) fn verify_umv_q(
     v: &[Vec<Rat>],
     rank: usize,
     num_cols: usize,
-) -> bool {
+    limits: &ShigureLimits,
+) -> Result<bool, AlgebraError> {
     let mut um_row = vec![Rat::zero(); num_cols];
     let mut umv_row = vec![Rat::zero(); num_cols];
+    let mut ok = true;
     for (i, u_row) in u.iter().enumerate() {
+        if i & 15 == 0 {
+            crate::control::check_cancelled("snf_q_umv")?;
+        }
         for val in &mut um_row {
             *val = Rat::zero();
         }
@@ -356,14 +360,15 @@ pub(crate) fn verify_umv_q(
             }
         }
         for (j, val) in umv_row.iter().enumerate() {
+            limits.check_rat_bits(val, "snf_q_umv")?;
             if i == j && i < rank {
                 if !val.coeff_is_one() {
-                    return false;
+                    ok = false;
                 }
             } else if !val.coeff_is_zero() {
-                return false;
+                ok = false;
             }
         }
     }
-    true
+    Ok(ok)
 }

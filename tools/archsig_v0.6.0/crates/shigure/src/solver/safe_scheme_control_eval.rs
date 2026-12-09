@@ -409,13 +409,13 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
         *eval_budget -= 1;
 
         let bind = BTreeMap::from([(v_idx, cand.clone())]);
-        let next_c = poly_c.partial_eval(&bind);
+        let next_c = poly_c.try_partial_eval(&bind).map_err(map_algebra_err)?;
         limits
             .check_poly(&next_c, "safe_scheme_control_peel")
             .map_err(map_algebra_err)?;
         let next_e = match poly_e {
             Some(pe) => {
-                let ne = pe.partial_eval(&bind);
+                let ne = pe.try_partial_eval(&bind).map_err(map_algebra_err)?;
                 limits
                     .check_poly(&ne, "safe_scheme_control_peel_eps")
                     .map_err(map_algebra_err)?;

@@ -150,22 +150,36 @@ pub(super) fn extract_affine_linear<C: OpenRepairField>(
             let a_is_const = a.coeffs.iter().all(|c| c.coeff_is_zero());
             let b_is_const = b.coeffs.iter().all(|c| c.coeff_is_zero());
             if a_is_const {
+                crate::control::check_cancelled_silence("open_repair affine mul")?;
                 let coeffs: Vec<C> = b
                     .coeffs
                     .into_iter()
-                    .map(|c| c.mul_ref(&a.constant))
-                    .collect();
+                    .map(|c| {
+                        let prod = c.mul_ref(&a.constant);
+                        limits
+                            .check_coeff(&prod, "open_repair affine mul")
+                            .map_err(map_algebra_err)?;
+                        Ok(prod)
+                    })
+                    .collect::<Result<_, SilenceReason>>()?;
                 let constant = a.constant.mul_ref(&b.constant);
                 limits
                     .check_coeff(&constant, "open_repair affine mul")
                     .map_err(map_algebra_err)?;
                 Ok(Some(AffineLinear { coeffs, constant }))
             } else if b_is_const {
+                crate::control::check_cancelled_silence("open_repair affine mul")?;
                 let coeffs: Vec<C> = a
                     .coeffs
                     .into_iter()
-                    .map(|c| c.mul_ref(&b.constant))
-                    .collect();
+                    .map(|c| {
+                        let prod = c.mul_ref(&b.constant);
+                        limits
+                            .check_coeff(&prod, "open_repair affine mul")
+                            .map_err(map_algebra_err)?;
+                        Ok(prod)
+                    })
+                    .collect::<Result<_, SilenceReason>>()?;
                 let constant = a.constant.mul_ref(&b.constant);
                 limits
                     .check_coeff(&constant, "open_repair affine mul")
@@ -189,16 +203,31 @@ pub(super) fn extract_affine_linear<C: OpenRepairField>(
                     return Ok(None);
                 };
                 if a.coeffs.iter().all(|c| c.coeff_is_zero()) {
-                    let mut cur = zero.one_like();
-                    for _ in 0..*exp {
-                        cur = cur.mul_ref(&a.constant);
-                        limits
-                            .check_coeff(&cur, "open_repair affine pow")
-                            .map_err(map_algebra_err)?;
+                    limits
+                        .check_coeff(&a.constant, "open_repair affine pow")
+                        .map_err(map_algebra_err)?;
+                    let mut acc = zero.one_like();
+                    let mut cur = a.constant;
+                    let mut rem = *exp;
+                    while rem > 0 {
+                        crate::control::check_cancelled_silence("open_repair affine pow")?;
+                        if rem & 1 == 1 {
+                            acc = acc.mul_ref(&cur);
+                            limits
+                                .check_coeff(&acc, "open_repair affine pow")
+                                .map_err(map_algebra_err)?;
+                        }
+                        rem >>= 1;
+                        if rem > 0 {
+                            cur = cur.mul_ref(&cur);
+                            limits
+                                .check_coeff(&cur, "open_repair affine pow")
+                                .map_err(map_algebra_err)?;
+                        }
                     }
                     Ok(Some(AffineLinear {
                         coeffs: vec![z; n_vars],
-                        constant: cur,
+                        constant: acc,
                     }))
                 } else {
                     Ok(None)

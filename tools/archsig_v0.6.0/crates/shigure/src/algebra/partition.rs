@@ -622,14 +622,30 @@ fn ordered_key(sort: &str, a: &str, b: &str) -> (String, String, String) {
 
 type FixedArgCombos = Vec<(Vec<String>, Vec<String>)>;
 
+fn check_combo_limit(next_len: usize, factor: usize, max_tuples: usize) -> Result<usize, AlgebraError> {
+    let prod = next_len.saturating_mul(factor);
+    if prod > max_tuples {
+        return Err(AlgebraError::ResourceLimitExceeded {
+            limit_name: "max_subset_steps".to_owned(),
+            limit: max_tuples as u64,
+            observed: prod as u64,
+            detail: format!("partition fixed arg combos {prod} exceed limit ({max_tuples})"),
+        });
+    }
+    Ok(prod)
+}
+
 fn enumerate_fixed_arg_combos(
     sorts: &BTreeMap<String, Vec<String>>,
     arg_sorts: &[String],
     hole_idx: usize,
 ) -> Result<FixedArgCombos, AlgebraError> {
+    let max_tuples = crate::limits::active_limits().max_subset_steps;
     let mut prefix_combos: Vec<Vec<String>> = vec![vec![]];
     for s in &arg_sorts[..hole_idx] {
+        crate::control::check_cancelled("partition_fixed_arg_combos")?;
         let elems = &sorts[s];
+        let _ = check_combo_limit(prefix_combos.len(), elems.len(), max_tuples)?;
         let mut next = Vec::new();
         for p in &prefix_combos {
             for e in elems {
@@ -642,7 +658,9 @@ fn enumerate_fixed_arg_combos(
     }
     let mut suffix_combos: Vec<Vec<String>> = vec![vec![]];
     for s in &arg_sorts[(hole_idx + 1)..] {
+        crate::control::check_cancelled("partition_fixed_arg_combos")?;
         let elems = &sorts[s];
+        let _ = check_combo_limit(suffix_combos.len(), elems.len(), max_tuples)?;
         let mut next = Vec::new();
         for p in &suffix_combos {
             for e in elems {
@@ -653,8 +671,12 @@ fn enumerate_fixed_arg_combos(
         }
         suffix_combos = next;
     }
-    let mut out = Vec::with_capacity(prefix_combos.len() * suffix_combos.len());
-    for p in &prefix_combos {
+    let total = check_combo_limit(prefix_combos.len(), suffix_combos.len(), max_tuples)?;
+    let mut out = Vec::with_capacity(total);
+    for (i, p) in prefix_combos.iter().enumerate() {
+        if i & 63 == 0 {
+            crate::control::check_cancelled("partition_fixed_arg_combos")?;
+        }
         for s in &suffix_combos {
             out.push((p.clone(), s.clone()));
         }
@@ -689,6 +711,8 @@ pub fn enumerate_set_partitions(
     }
 
     let n = sorted.len();
+    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let mut steps = 0usize;
     let mut result = Vec::new();
     let mut blocks: Vec<Vec<String>> = Vec::new();
 
@@ -698,11 +722,22 @@ pub fn enumerate_set_partitions(
         blocks: &mut Vec<Vec<String>>,
         result: &mut Vec<Vec<Vec<String>>>,
         max_partitions: usize,
+        max_steps: usize,
+        steps: &mut usize,
     ) -> Result<(), AlgebraError> {
+        *steps += 1;
+        if *steps & 63 == 1 {
+            crate::control::check_cancelled("partition_enumeration")?;
+        }
+        if *steps > max_steps {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_subset_steps".to_owned(),
+                limit: max_steps as u64,
+                observed: *steps as u64,
+                detail: format!("partition backtrack exceeded step limit ({max_steps})"),
+            });
+        }
         if idx == sorted.len() {
-            if result.len() & 31 == 0 {
-                crate::control::check_cancelled("partition_enumeration")?;
-            }
             if result.len() >= max_partitions {
                 return Err(AlgebraError::ResourceLimitExceeded {
                     limit_name: "max_set_partitions".to_owned(),
@@ -722,17 +757,17 @@ pub fn enumerate_set_partitions(
         let elem = &sorted[idx];
         for bi in 0..blocks.len() {
             blocks[bi].push(elem.clone());
-            backtrack(idx + 1, sorted, blocks, result, max_partitions)?;
+            backtrack(idx + 1, sorted, blocks, result, max_partitions, max_steps, steps)?;
             blocks[bi].pop();
         }
         blocks.push(vec![elem.clone()]);
-        backtrack(idx + 1, sorted, blocks, result, max_partitions)?;
+        backtrack(idx + 1, sorted, blocks, result, max_partitions, max_steps, steps)?;
         blocks.pop();
         Ok(())
     }
 
     let _ = n;
-    backtrack(0, &sorted, &mut blocks, &mut result, max_partitions)?;
+    backtrack(0, &sorted, &mut blocks, &mut result, max_partitions, max_steps, &mut steps)?;
     Ok(result)
 }
 

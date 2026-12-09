@@ -252,14 +252,7 @@ fn stratify_projection_branch(
     out: &mut Vec<LocallyClosedStratum>,
     visited: &mut usize,
 ) -> Result<(), SilenceReason> {
-    if let Some(sig) = crate::control::is_cancelled() {
-        return Err(SilenceReason::ConstructibleStratificationOutOfScope {
-            detail: format!(
-                "constructible projection stratification interrupted ({})",
-                sig.wire()
-            ),
-        });
-    }
+    crate::control::check_cancelled_silence("constructible projection stratification")?;
     *visited += 1;
     let max_branches = crate::limits::active_limits().max_image_branches;
     if *visited > max_branches {
@@ -352,14 +345,7 @@ fn stratify_projection_branch(
     }
     let mut pair_steps = 0usize;
     while let Some((i, j)) = pairs.pop() {
-        if let Some(sig) = crate::control::is_cancelled() {
-            return Err(SilenceReason::ConstructibleStratificationOutOfScope {
-                detail: format!(
-                    "constructible projection fiber interrupted ({})",
-                    sig.wire()
-                ),
-            });
-        }
+        crate::control::check_cancelled_silence("constructible projection fiber")?;
         pair_steps += 1;
         let max_y_pairs = crate::limits::active_limits().max_image_y_pairs;
         if pair_steps > max_y_pairs {

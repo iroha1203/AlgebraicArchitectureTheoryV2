@@ -169,6 +169,7 @@ fn stratify_quotient_branch(
     out: &mut Vec<QuotientStratum>,
     visited: &mut usize,
 ) -> Result<(), SilenceReason> {
+    crate::control::check_cancelled_silence("quotient_stratify")?;
     *visited += 1;
     let max_branches = crate::limits::active_limits().max_quotient_branches;
     if *visited > max_branches {
@@ -260,6 +261,7 @@ fn stratify_quotient_branch(
     }
     let mut pair_steps = 0usize;
     while let Some((i, j)) = pairs.pop() {
+        crate::control::check_cancelled_silence("quotient_stratify")?;
         pair_steps += 1;
         let max_y_pairs = crate::limits::active_limits().max_quotient_y_pairs;
         if pair_steps > max_y_pairs {

@@ -640,14 +640,7 @@ pub fn intersect_strata_lists(
                     invertibles: invs,
                 };
                 if !next.contains(&candidate) {
-                    if let Some(sig) = crate::control::is_cancelled() {
-                        return Err(SilenceReason::QuotientIdealOutOfScope {
-                            detail: format!(
-                                "combined quotient strata interrupted ({})",
-                                sig.wire()
-                            ),
-                        });
-                    }
+                    crate::control::check_cancelled_silence("combined quotient strata")?;
                     next.push(candidate);
                     let max_combined_strata = crate::limits::active_limits().max_combined_strata;
                     if next.len() > max_combined_strata {
@@ -781,14 +774,7 @@ pub fn is_stratum_covered_by_union(
     for stratum in strata {
         let mut next_rem = Vec::new();
         for piece in &remaining {
-            if let Some(sig) = crate::control::is_cancelled() {
-                return Err(SilenceReason::QuotientIdealOutOfScope {
-                    detail: format!(
-                        "Zariski containment verification interrupted ({})",
-                        sig.wire()
-                    ),
-                });
-            }
+            crate::control::check_cancelled_silence("Zariski containment verification")?;
             // piece \ (V(E) ∩ D(U)) = (⋃_{e in E} piece ∩ D(e)) ∪ (⋃_{u in U} piece ∩ V(u))
             for e in &stratum.equations {
                 let mut invs = piece.invertibles.clone();

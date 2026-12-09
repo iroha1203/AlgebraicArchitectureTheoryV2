@@ -1,8 +1,12 @@
 //! SHIGURE 計算核で共有する単一スレッドローカル実行コンテキスト（上限設定 + 協調中断制御）。
 
 use crate::algebra::poly_expr::AlgebraError;
-use crate::limits::ShigureLimits;
-use archsig_common::control::{Checkpoint, Control, Signal};
+use crate::ir::result::SilenceReason;
+use crate::limits::{ShigureLimits, ShigureLimitsExt};
+use archsig_common::control::{CheckFailure, Checkpoint, Control, Signal};
+use archsig_common::issue::Issue;
+use archsig_common::prime::is_prime_controlled;
+use num_bigint::BigUint;
 use std::cell::RefCell;
 
 #[derive(Clone, Default)]
@@ -74,6 +78,46 @@ pub fn active_limits() -> ShigureLimits {
             .map(|c| c.limits.clone())
             .unwrap_or_default()
     })
+}
+
+/// 現在のスレッド実行スコープで有効な `Control` を取得する（未設定時は `Control::unlimited()`）。
+pub fn active_control() -> Control {
+    RUN_CONTEXT.with(|stack| {
+        stack
+            .borrow()
+            .last()
+            .and_then(|c| c.control.clone())
+            .unwrap_or_else(Control::unlimited)
+    })
+}
+
+/// 協調中断が記録されていれば統一の `SilenceReason`（`"cancelled:<signal>"`）で即座に中断する。
+#[inline]
+pub fn check_cancelled_silence(context: &str) -> Result<(), SilenceReason> {
+    if let Some(signal) = is_cancelled() {
+        return Err(SilenceReason::cancelled(
+            signal,
+            format!("{context} interrupted ({})", signal.wire()),
+        ));
+    }
+    Ok(())
+}
+
+/// ビット長上限（`max_bigint_bits`）および協調中断制御を伴って素数性を判定する。
+pub fn is_prime_checked(n: &BigUint, context: &str) -> Result<bool, AlgebraError> {
+    check_cancelled(context)?;
+    active_limits().check_biguint_bits(n, context)?;
+    match is_prime_controlled::<CheckFailure<Box<Issue>>>(n, &active_control(), Checkpoint::PrimeCheck)
+    {
+        Ok(prime) => Ok(prime),
+        Err(CheckFailure::Stopped(signal)) => Err(AlgebraError::Cancelled {
+            signal,
+            detail: format!("{context} interrupted during prime check ({})", signal.wire()),
+        }),
+        Err(CheckFailure::Input(issue)) => Err(AlgebraError::OutOfScope {
+            detail: format!("{context}: prime check failed: {}", issue.message),
+        }),
+    }
 }
 
 /// 現在のスレッド実行スコープで協調中断（SIGINT / SIGTERM / --timeout）が発火していれば返す。

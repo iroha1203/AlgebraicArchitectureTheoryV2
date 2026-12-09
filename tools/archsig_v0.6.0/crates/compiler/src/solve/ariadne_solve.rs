@@ -6,14 +6,15 @@
 //!   キャッシュ命中統計は出力封筒・証跡 JSON へ一切含めない。
 
 use crate::poly_lower::{polys_to_affine_rows, scalar_from_typed_ir_value};
-use crate::shigure_bridge::{CompileCtx, finalize_interrupted};
+use crate::shigure_bridge::CompileCtx;
 use crate::solve::SolveRequest;
-use crate::solve::algebraic_finalize::{DomainDispatchCtx, handle_alg_error};
+use crate::solve::algebraic_finalize::DomainDispatchCtx;
 use crate::solve::ariadne_cache::{
     AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached, synthesize_merge_cached,
 };
 use crate::solve::ariadne_finalize::{
-    finish_dual_scope_classification, finish_plain_ariadne_solve,
+    finish_dual_scope_classification, finish_plain_ariadne_solve, handle_diag_eval_error,
+    run_ariadne_alg,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_ir::store::CommandCacheKey;
@@ -65,10 +66,12 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     }
 
     let require_candidates = from_optimize_scope || has_heterogeneous_allow_costs(prob);
-    let Some(prep) =
+    let prep = match run_ariadne_alg(dctx, || {
         prepare_ariadne_problem(ctx, prob, eqs, dctx.var_order, require_candidates, zero)
-    else {
-        return Ok(None);
+    })? {
+        Ok(Some(p)) => p,
+        Ok(None) => return Ok(None),
+        Err(early) => return Ok(Some((early.0, early.1, SubgraphCacheStats::default()))),
     };
 
     let limits = ctx.ir.limits.clone();
@@ -80,24 +83,11 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     }
 
     let mut stats = SubgraphCacheStats::default();
-    let tree_res = match run_cached_tree(ctx, &prep, &parts, &cand_set, zero, &limits, &mut stats) {
+    let tree_res = match run_ariadne_alg(dctx, || {
+        run_cached_tree(ctx, &prep, &parts, &cand_set, zero, &limits, &mut stats)
+    })? {
         Ok(tr) => tr,
-        Err(AlgebraError::Cancelled { signal, detail }) => {
-            let env = finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
-                vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
-            )?;
-            return Ok(Some((env.0, env.1, stats)));
-        }
-        Err(e) => {
-            let out = handle_alg_error(dctx, BackendKind::ShigureSolve, e)?;
-            return Ok(Some((out.0, out.1, stats)));
-        }
+        Err(early) => return Ok(Some((early.0, early.1, stats))),
     };
 
     if !prep.candidate_vars.is_empty() {
@@ -160,10 +150,26 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
 
     match &prob.domain {
         archsig_shigure::ir::term::CoeffDomain::Q => {
-            let Ok((eqs_q, ineqs_q, invs_q)) =
-                crate::solve::algebraic_finalize::expand_q_polys(ctx, prob, &bindings)
-            else {
-                return Ok(None);
+            let (eqs_q, ineqs_q, invs_q) = match crate::solve::algebraic_finalize::expand_q_polys(
+                ctx, prob, &bindings,
+            ) {
+                Ok(v) => v,
+                Err(
+                    err @ (archsig_eval::EvalError::Interrupted { .. }
+                    | archsig_eval::EvalError::Undetermined {
+                        code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                        ..
+                    }),
+                ) => {
+                    let (envelope, evidence) =
+                        handle_diag_eval_error(&dctx, vec![BackendKind::ShigureSolve], err)?;
+                    return Ok(Some(AriadneBenchRun {
+                        envelope,
+                        evidence,
+                        cache_stats: SubgraphCacheStats::default(),
+                    }));
+                }
+                Err(_) => return Ok(None),
             };
             if !ineqs_q.is_empty() || !invs_q.is_empty() {
                 return Ok(None);
@@ -180,16 +186,39 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
             Ok(None)
         }
         archsig_shigure::ir::term::CoeffDomain::Fp(modulus) => {
-            let Ok((eqs_fp, invs_fp)) =
-                crate::solve::algebraic_finalize::expand_fp_polys(ctx, prob, &bindings, modulus)
-            else {
-                return Ok(None);
+            let (eqs_fp, invs_fp) = match crate::solve::algebraic_finalize::expand_fp_polys(
+                ctx, prob, &bindings, modulus,
+            ) {
+                Ok(v) => v,
+                Err(
+                    err @ (archsig_eval::EvalError::Interrupted { .. }
+                    | archsig_eval::EvalError::Undetermined {
+                        code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                        ..
+                    }),
+                ) => {
+                    let (envelope, evidence) =
+                        handle_diag_eval_error(&dctx, vec![BackendKind::ShigureSolve], err)?;
+                    return Ok(Some(AriadneBenchRun {
+                        envelope,
+                        evidence,
+                        cache_stats: SubgraphCacheStats::default(),
+                    }));
+                }
+                Err(_) => return Ok(None),
             };
             if !invs_fp.is_empty() {
                 return Ok(None);
             }
-            let Some(zero_fp) = FpElem::zero(modulus.clone()) else {
-                return Ok(None);
+            let zero_fp = match run_ariadne_alg(&dctx, || FpElem::try_zero(modulus.clone()))? {
+                Ok(z) => z,
+                Err((envelope, evidence)) => {
+                    return Ok(Some(AriadneBenchRun {
+                        envelope,
+                        evidence,
+                        cache_stats: SubgraphCacheStats::default(),
+                    }));
+                }
             };
             if let Some((envelope, evidence, cache_stats)) =
                 try_ariadne_solve(&dctx, &eqs_fp, &zero_fp, true)?
@@ -248,7 +277,7 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
     var_order: &VarOrder,
     extract_candidates: bool,
     zero: &C,
-) -> Option<PreparedAriadne<C>> {
+) -> Result<Option<PreparedAriadne<C>>, AlgebraError> {
     let n = var_order.len();
     let var_names = var_order.vars().to_vec();
     let (mut mat, mut rhs) = polys_to_affine_rows(eqs, n, zero);
@@ -272,17 +301,23 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
             && let Some(vi) = var_names.iter().position(|x| x == vn)
         {
             var_slot_map.entry(vi).or_default().push(si);
-            if let Ok(poly) = zero.poly_from_expr(
+            match zero.poly_from_expr(
                 &slot.post_poly,
                 &archsig_shigure::algebra::ExprBindings::params_only(var_order),
-            ) && poly.is_affine()
-            {
-                let (row, neg_c) = crate::poly_lower::affine_row_from_poly(&poly, n, zero);
-                let c_r = row[vi].clone();
-                if let Some(alpha) = c_r.coeff_inv() {
-                    let b_r = neg_c.neg_ref();
-                    slot_expr_vars[si] = Some((vi, alpha, b_r));
+            ) {
+                Ok(poly) if poly.is_affine() => {
+                    let (row, neg_c) = crate::poly_lower::affine_row_from_poly(&poly, n, zero);
+                    let c_r = row[vi].clone();
+                    if let Some(alpha) = c_r.coeff_inv() {
+                        let b_r = neg_c.neg_ref();
+                        slot_expr_vars[si] = Some((vi, alpha, b_r));
+                    }
                 }
+                Ok(_) => {}
+                Err(e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. })) => {
+                    return Err(e);
+                }
+                Err(_) => {}
             }
         }
     }
@@ -292,13 +327,21 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
             if slot.cost.num.sign() != num_bigint::Sign::Plus {
                 continue;
             }
-            let &(vi, ref alpha, ref b_r) = slot_expr_vars[si].as_ref()?;
+            let Some(&(vi, ref alpha, ref b_r)) = slot_expr_vars[si].as_ref() else {
+                return Ok(None);
+            };
             if var_slot_map.get(&vi).is_some_and(|xs| xs.len() > 1) {
-                return None;
+                return Ok(None);
             }
-            let baseline = slot.baseline.as_ref()?;
-            let v0_lit = scalar_from_typed_ir_value(baseline, &slot.field_ty, &prob.domain)?;
-            let v0 = zero.lit_to_coeff(&v0_lit)?;
+            let Some(baseline) = slot.baseline.as_ref() else {
+                return Ok(None);
+            };
+            let Some(v0_lit) = scalar_from_typed_ir_value(baseline, &slot.field_ty, &prob.domain) else {
+                return Ok(None);
+            };
+            let Some(v0) = zero.lit_to_coeff(&v0_lit) else {
+                return Ok(None);
+            };
             // x_r = alpha * y_e + beta, beta = (v0 - b_r) * alpha
             let beta = v0.sub_ref(b_r).mul_ref(alpha);
             if candidate_set.insert(vi) {
@@ -325,15 +368,15 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
 
     let patches = build_closed_patch_cover(ctx, prob, &mat, &rhs, &candidate_set, &var_names, zero);
     if patches.len() < 2 {
-        return None;
+        return Ok(None);
     }
-    Some(PreparedAriadne {
+    Ok(Some(PreparedAriadne {
         patches,
         candidate_vars,
         candidate_labels,
         shifts,
         var_names,
-    })
+    }))
 }
 
 fn build_closed_patch_cover<C: AriadneCoeff>(

@@ -686,7 +686,9 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
         .collect();
 
     let mut steps = 0usize;
+    let mut hs_steps_used = 0usize;
     let (minimal_sets, min_cost_sets) = loop {
+        crate::control::check_cancelled_silence("visibility_affine_loop")?;
         steps += 1;
         if steps > limits.max_subset_steps {
             return Err(SilenceReason::ResourceLimitExceeded {
@@ -699,18 +701,44 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
                 ),
             });
         }
+        let remaining_hs = limits.max_hitting_set_steps.saturating_sub(hs_steps_used);
+        if remaining_hs == 0 {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_hitting_set_steps".to_owned(),
+                limit: limits.max_hitting_set_steps as u64,
+                observed: hs_steps_used.saturating_add(1) as u64,
+                detail: format!(
+                    "visibility completion cumulative hitting-set steps exhausted ({})",
+                    limits.max_hitting_set_steps
+                ),
+            });
+        }
         let hs = enumerate_minimal_hitting_sets(&HittingSetInput {
             universe: universe.clone(),
             hyperedges: hyperedges.clone(),
             weights: weights.clone(),
-            max_steps: limits.max_hitting_set_steps,
+            max_steps: remaining_hs,
             max_results: limits.max_hitting_set_results,
         })
-        .map_err(map_algebra_err)?;
+        .map_err(|e| match e {
+            crate::algebra::poly::AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                observed,
+                detail,
+                ..
+            } if limit_name == "max_hitting_set_steps" => SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.clone(),
+                limit: limits.max_hitting_set_steps as u64,
+                observed: hs_steps_used.saturating_add(observed as usize) as u64,
+                detail,
+            },
+            other => map_algebra_err(other),
+        })?;
 
         let HittingSetOutcome::Enumerated {
             minimal_sets,
             min_cost_sets,
+            steps_used,
             ..
         } = hs
         else {
@@ -718,9 +746,11 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
                 detail: "unexpected empty hyperedge after full-union check".to_owned(),
             });
         };
+        hs_steps_used = hs_steps_used.saturating_add(steps_used);
 
         let mut added_edge = false;
         for subset in &minimal_sets {
+            crate::control::check_cancelled_silence("visibility_affine_subset")?;
             let mut mask = vec![false; af.candidates.len()];
             for cid in subset {
                 mask[cand_pos[cid.as_str()]] = true;
@@ -758,6 +788,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
         minimal_sets.len()
     );
     'outer: for subset in &minimal_sets {
+        crate::control::check_cancelled_silence("visibility_affine_reeval")?;
         let mut mask = vec![false; af.candidates.len()];
         for cid in subset {
             mask[cand_pos[cid.as_str()]] = true;

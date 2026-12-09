@@ -642,6 +642,9 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     let num_k = 1usize << scope_edge_indices.len();
     let mut k_systems = Vec::with_capacity(num_k);
     for km in 0..num_k {
+        if km & 63 == 0 {
+            crate::control::check_cancelled_silence("repair_obs_pareto")?;
+        }
         let mut k_indices = Vec::new();
         for (bit, &ei) in scope_edge_indices.iter().enumerate() {
             if (km & (1usize << bit)) != 0 {
@@ -655,6 +658,9 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     let mut solv_mask = vec![false; input_pts.len()];
     let mut rhs_table: Vec<Vec<Vec<C>>> = vec![vec![]; num_k];
     for (km, sys) in k_systems.iter().enumerate() {
+        if km & 15 == 0 {
+            crate::control::check_cancelled_silence("repair_obs_pareto")?;
+        }
         for (ui, pt) in input_pts.iter().enumerate() {
             let bv = mat_vec(&sys.b_input, pt, zero);
             let rhs: Vec<C> = sys
@@ -716,6 +722,9 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
             }
             let mut common_found = false;
             for (km, sys) in k_systems.iter().enumerate() {
+        if km & 15 == 0 {
+            crate::control::check_cancelled_silence("repair_obs_pareto")?;
+        }
                 let first_rhs = &rhs_table[km][fiber[0]];
                 if !fiber.iter().all(|&u| &rhs_table[km][u] == first_rhs) {
                     continue;

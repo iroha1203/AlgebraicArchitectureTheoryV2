@@ -258,6 +258,7 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
     let mut seen_hyperedges: BTreeSet<Vec<usize>> = BTreeSet::new();
     let mut feasible_cache: BTreeMap<Vec<usize>, Vec<C>> = BTreeMap::new();
     let mut total_steps = 0usize;
+    let mut hs_steps_used = 0usize;
 
     loop {
         crate::control::check_cancelled("ariadne_dual_hitting_loop")?;
@@ -268,6 +269,15 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
                 limit: limits.max_hitting_set_steps as u64,
                 observed: total_steps as u64,
                 detail: "Ariadne dual hitting-set refinement exceeded step limit".to_owned(),
+            });
+        }
+        let remaining_hs = limits.max_hitting_set_steps.saturating_sub(hs_steps_used);
+        if remaining_hs == 0 {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_hitting_set_steps".to_owned(),
+                limit: limits.max_hitting_set_steps as u64,
+                observed: hs_steps_used.saturating_add(1) as u64,
+                detail: "Ariadne dual cumulative hitting-set budget exhausted".to_owned(),
             });
         }
 
@@ -284,8 +294,22 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
             universe: universe.clone(),
             hyperedges,
             weights: None,
-            max_steps: limits.max_hitting_set_steps,
+            max_steps: remaining_hs,
             max_results: limits.max_hitting_set_results,
+        })
+        .map_err(|e| match e {
+            AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                observed,
+                detail,
+                ..
+            } if limit_name == "max_hitting_set_steps" => AlgebraError::ResourceLimitExceeded {
+                limit_name: limit_name.clone(),
+                limit: limits.max_hitting_set_steps as u64,
+                observed: hs_steps_used.saturating_add(observed as usize) as u64,
+                detail,
+            },
+            other => other,
         })?;
 
         let candidate_sets = match hs_out {
@@ -298,7 +322,14 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
                     verified: true,
                 });
             }
-            HittingSetOutcome::Enumerated { minimal_sets, .. } => minimal_sets,
+            HittingSetOutcome::Enumerated {
+                minimal_sets,
+                steps_used,
+                ..
+            } => {
+                hs_steps_used = hs_steps_used.saturating_add(steps_used);
+                minimal_sets
+            }
         };
 
         let pre_existing_count = obs_list.len();
@@ -306,6 +337,7 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
         let mut resolved_scopes: Vec<(Vec<usize>, Vec<C>)> =
             Vec::with_capacity(candidate_sets.len());
         for set_names in candidate_sets {
+            crate::control::check_cancelled("ariadne_dual_eval_candidates")?;
             let mut scope_edges: Vec<usize> = set_names.iter().map(|s| name_to_idx[s]).collect();
             scope_edges.sort_unstable();
             if let Some(root_y) = feasible_cache.get(&scope_edges) {
@@ -347,6 +379,7 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
             let mut minimal_scopes = Vec::with_capacity(resolved_scopes.len());
             let mut all_ok = true;
             for (scope_edges, root_y) in resolved_scopes {
+                crate::control::check_cancelled("ariadne_dual_resolve_scopes")?;
                 let mut root_assignment = vec![zero.zero_like(); tree_res.root_vars.len()];
                 for (r_idx, &gv) in tree_res.root_vars.iter().enumerate() {
                     if let Some(e_pos) = candidate_edge_vars.iter().position(|&ev| ev == gv) {

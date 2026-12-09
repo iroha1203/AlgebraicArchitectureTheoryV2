@@ -304,25 +304,42 @@ pub fn solve_atlas_task(task: &CheckedAtlasTask) -> SolverOutcome {
     }
     let mut checks = Vec::new();
 
-    if let CoeffDomain::Fp(p) = &coeff_domain
-        && !archsig_common::prime::is_prime(p)
-    {
-        let detail = format!("modulus {p} is not prime");
-        checks.push(ApplicabilityCheck::failed(
-            "coeff_ring_valid",
-            MathClause::G141G1,
-            detail.clone(),
-        ));
-        return atlas_undetermined(
-            coeff_domain.clone(),
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnsupportedCoeffRing {
-                domain: coeff_domain,
-                detail,
-            },
-        );
+    if let CoeffDomain::Fp(p) = &coeff_domain {
+        match crate::control::is_prime_checked(p, "atlas_coeff_domain") {
+            Ok(true) => {}
+            Ok(false) => {
+                let detail = format!("modulus {p} is not prime");
+                checks.push(ApplicabilityCheck::failed(
+                    "coeff_ring_valid",
+                    MathClause::G141G1,
+                    detail.clone(),
+                ));
+                return atlas_undetermined(
+                    coeff_domain.clone(),
+                    point_domain,
+                    checks,
+                    provenance,
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain,
+                        detail,
+                    },
+                );
+            }
+            Err(e) => {
+                let reason = SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain.clone(),
+                        detail: err.to_string(),
+                    }
+                });
+                checks.push(ApplicabilityCheck::failed(
+                    "coeff_ring_valid",
+                    MathClause::G141G1,
+                    reason.code(),
+                ));
+                return atlas_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+            }
+        }
     }
     checks.push(ApplicabilityCheck::passed(
         "coeff_ring_valid",

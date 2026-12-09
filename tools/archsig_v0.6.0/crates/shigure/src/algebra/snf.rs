@@ -64,9 +64,13 @@ impl SnfFactorizationZ {
         let rank = snf.rank;
 
         let umv_verified = verify_umv_z(&snf.u, matrix, &snf.v, &snf.diagonals, num_cols, limits)?;
-        let unimodular_verified = match (with_inv.u_inv.as_ref(), with_inv.v_inv.as_ref()) {
-            (Some(ui), Some(vi)) => {
+        let unimodular_verified = match (&with_inv.u_inv, &with_inv.v_inv) {
+            (Ok(ui), Ok(vi)) => {
                 is_identity_product_z(&snf.u, ui) && is_identity_product_z(vi, &snf.v)
+            }
+            (Err(err @ AlgebraError::Cancelled { .. }), _)
+            | (_, Err(err @ AlgebraError::Cancelled { .. })) => {
+                return Err(err.clone());
             }
             _ => {
                 let det_u = determinant_z(&snf.u, limits)?;
@@ -253,9 +257,9 @@ impl SnfFactorizationQ {
         }
         let mut d = matrix.to_vec();
         let mut u = identity_q(rows);
-        let mut u_inv = Some(identity_q(rows));
+        let mut u_inv = Ok(identity_q(rows));
         let mut v = identity_q(num_cols);
-        let mut v_inv = Some(identity_q(num_cols));
+        let mut v_inv = Ok(identity_q(num_cols));
 
         let mut k = 0usize;
         while k < rows && k < num_cols {
@@ -277,14 +281,14 @@ impl SnfFactorizationQ {
             if pr != k {
                 d.swap(k, pr);
                 u.swap(k, pr);
-                if let Some(ui) = u_inv.as_mut() {
+                if let Ok(ui) = u_inv.as_mut() {
                     swap_cols(ui, k, pr);
                 }
             }
             if pc != k {
                 swap_cols(&mut d, k, pc);
                 swap_cols(&mut v, k, pc);
-                if let Some(vi) = v_inv.as_mut() {
+                if let Ok(vi) = v_inv.as_mut() {
                     vi.swap(k, pc);
                 }
             }
@@ -349,12 +353,16 @@ impl SnfFactorizationQ {
             k += 1;
         }
 
-        let umv_verified = verify_umv_q(&u, matrix, &v, k, num_cols);
+        let umv_verified = verify_umv_q(&u, matrix, &v, k, num_cols, limits)?;
         let invertible_verified = if umv_verified && k == rows && k == num_cols {
             true
         } else {
-            match (u_inv.as_ref(), v_inv.as_ref()) {
-                (Some(ui), Some(vi)) => is_identity_product(&u, ui) && is_identity_product(vi, &v),
+            match (&u_inv, &v_inv) {
+                (Ok(ui), Ok(vi)) => is_identity_product(&u, ui) && is_identity_product(vi, &v),
+                (Err(err @ AlgebraError::Cancelled { .. }), _)
+                | (_, Err(err @ AlgebraError::Cancelled { .. })) => {
+                    return Err(err.clone());
+                }
                 _ => is_invertible_q(&u)? && is_invertible_q(&v)?,
             }
         };
@@ -490,6 +498,7 @@ fn determinant_z(mat: &[Vec<BigInt>], limits: &ShigureLimits) -> Result<BigInt, 
     let mut sign = BigInt::one();
     let mut prev = BigInt::one();
     for k in 0..(n - 1) {
+        crate::control::check_cancelled("snf_z_determinant")?;
         if a[k][k].is_zero() {
             let Some(swap_row) = ((k + 1)..n).find(|&r| !a[r][k].is_zero()) else {
                 return Ok(BigInt::zero());
@@ -498,8 +507,12 @@ fn determinant_z(mat: &[Vec<BigInt>], limits: &ShigureLimits) -> Result<BigInt, 
             sign = -sign;
         }
         for i in (k + 1)..n {
+            if i & 31 == 0 {
+                crate::control::check_cancelled("snf_z_determinant")?;
+            }
             for j in (k + 1)..n {
                 let num = &a[i][j] * &a[k][k] - &a[i][k] * &a[k][j];
+                limits.check_bigint_bits(&num, "snf_z_determinant")?;
                 let entry = num / &prev;
                 limits.check_bigint_bits(&entry, "snf_z_determinant")?;
                 a[i][j] = entry;

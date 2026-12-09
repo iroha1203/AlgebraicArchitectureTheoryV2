@@ -277,7 +277,10 @@ pub(super) fn recover_and_verify_groupoid(
             };
             step_inv_map.insert(m.id.as_str(), inv.id.as_str());
         }
-        for a in &g.step_mors {
+        for (ai, a) in g.step_mors.iter().enumerate() {
+            if ai & 15 == 0 {
+                crate::control::check_cancelled_silence("groupoid_axioms")?;
+            }
             for b in &g.step_mors {
                 if b.to == a.from {
                     let Some(&ab) = step_comp_map.get(&(a.id.as_str(), b.id.as_str())) else {
@@ -311,7 +314,10 @@ pub(super) fn recover_and_verify_groupoid(
                 }
             }
         }
-        for a in &g.step_mors {
+        for (ai, a) in g.step_mors.iter().enumerate() {
+            if ai & 15 == 0 {
+                crate::control::check_cancelled_silence("groupoid_axioms")?;
+            }
             for b in &g.step_mors {
                 if a.to != b.from {
                     continue;
@@ -342,7 +348,11 @@ pub(super) fn recover_and_verify_groupoid(
     let mut morphisms: Vec<GroupoidMorphismEntry> = Vec::new();
 
     for (i, obj_i) in objects.iter().enumerate() {
+        crate::control::check_cancelled_silence("groupoid_morphisms")?;
         for (j, obj_j) in objects.iter().enumerate() {
+            if j & 31 == 0 {
+                crate::control::check_cancelled_silence("groupoid_morphisms")?;
+            }
             if !g.fixed_vars.iter().all(|fv| obj_i[fv] == obj_j[fv]) {
                 continue;
             }
@@ -384,7 +394,10 @@ pub(super) fn recover_and_verify_groupoid(
                     let sv = &g.step_vars[k];
                     let (e_from, e_to) = (obj_i[sv].as_str(), obj_j[sv].as_str());
                     let mut next_chains = Vec::new();
-                    for ch in &chains {
+                    for (ci, ch) in chains.iter().enumerate() {
+                        if ci & 63 == 0 {
+                            crate::control::check_cancelled_silence("groupoid_morphism_chains")?;
+                        }
                         for m in &g.step_mors {
                             if m.from != e_from || m.to != e_to {
                                 continue;

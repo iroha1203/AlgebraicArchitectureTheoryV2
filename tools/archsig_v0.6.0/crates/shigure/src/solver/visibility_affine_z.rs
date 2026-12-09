@@ -11,9 +11,57 @@ use crate::ir::result::visibility::{
     VisibilityCounterexample,
 };
 use crate::ir::visibility::{VisibilityAffinePatchSpec, VisibilityAffineSpec};
+use crate::limits::{ShigureLimits, ShigureLimitsExt};
 use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::BTreeMap;
+
+fn checked_mat_vec_z(
+    mat: &[Vec<BigInt>],
+    v: &[BigInt],
+    limits: &ShigureLimits,
+    ctx: &str,
+) -> Result<Vec<BigInt>, SilenceReason> {
+    let mut out = Vec::with_capacity(mat.len());
+    for (r, row) in mat.iter().enumerate() {
+        if r & 15 == 0 {
+            crate::control::check_cancelled_silence(ctx)?;
+        }
+        let mut acc = BigInt::zero();
+        for (a, b) in row.iter().zip(v.iter()) {
+            acc += a * b;
+            limits.check_bigint_bits(&acc, ctx).map_err(map_algebra_err)?;
+        }
+        out.push(acc);
+    }
+    Ok(out)
+}
+
+fn checked_mat_mul_z(
+    a: &[Vec<BigInt>],
+    b: &[Vec<BigInt>],
+    cols: usize,
+    limits: &ShigureLimits,
+    ctx: &str,
+) -> Result<Vec<Vec<BigInt>>, SilenceReason> {
+    let mut out = Vec::with_capacity(a.len());
+    for (r, a_row) in a.iter().enumerate() {
+        if r & 15 == 0 {
+            crate::control::check_cancelled_silence(ctx)?;
+        }
+        let mut row = Vec::with_capacity(cols);
+        for c in 0..cols {
+            let mut acc = BigInt::zero();
+            for (k, b_row) in b.iter().enumerate() {
+                acc += &a_row[k] * &b_row[c];
+                limits.check_bigint_bits(&acc, ctx).map_err(map_algebra_err)?;
+            }
+            row.push(acc);
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
 
 fn verified_snf_solve_z(
     mat: &[Vec<BigInt>],
@@ -273,11 +321,12 @@ pub(super) fn solve_patch_local_z(
     let n_i = x0.len();
     let m_i = a_mat.first().map_or(0, Vec::len);
 
+    let limits = crate::limits::active_limits();
     if l_mat.is_empty() {
         return Ok(Some((x0, a_mat)));
     }
     if m_i == 0 {
-        let lx0 = mat_vec(&l_mat, &x0, &zero);
+        let lx0 = checked_mat_vec_z(&l_mat, &x0, &limits, "visibility_z_local_m0")?;
         if lx0 == c_vec {
             return Ok(Some((x0, vec![Vec::new(); n_i])));
         } else {
@@ -285,12 +334,16 @@ pub(super) fn solve_patch_local_z(
         }
     }
 
-    let e_mat = mat_mul(&l_mat, &a_mat, m_i, &zero);
-    let rhs: Vec<BigInt> = c_vec
-        .iter()
-        .zip(mat_vec(&l_mat, &x0, &zero))
-        .map(|(c, lx)| c - lx)
-        .collect();
+    let e_mat = checked_mat_mul_z(&l_mat, &a_mat, m_i, &limits, "visibility_z_local_e")?;
+    let lx0 = checked_mat_vec_z(&l_mat, &x0, &limits, "visibility_z_local_rhs")?;
+    let mut rhs = Vec::with_capacity(c_vec.len());
+    for (c, lx) in c_vec.iter().zip(lx0) {
+        let val = c - lx;
+        limits
+            .check_bigint_bits(&val, "visibility_z_local_rhs")
+            .map_err(map_algebra_err)?;
+        rhs.push(val);
+    }
     let sol = verified_snf_solve_z(
         &e_mat,
         m_i,
@@ -301,8 +354,15 @@ pub(super) fn solve_patch_local_z(
         return Ok(None);
     }
     let s0 = sol.particular.expect("solvable particular");
-    let step = mat_vec(&a_mat, &s0, &zero);
-    let a_out: Vec<BigInt> = x0.iter().zip(step).map(|(a, b)| a + b).collect();
+    let step = checked_mat_vec_z(&a_mat, &s0, &limits, "visibility_z_local_step")?;
+    let mut a_out = Vec::with_capacity(x0.len());
+    for (a, b) in x0.iter().zip(step) {
+        let val = a + b;
+        limits
+            .check_bigint_bits(&val, "visibility_z_local_a")
+            .map_err(map_algebra_err)?;
+        a_out.push(val);
+    }
     let d_free = sol.kernel_basis.len();
     let mut k_mat = vec![vec![BigInt::zero(); d_free]; m_i];
     for (col_idx, kv) in sol.kernel_basis.iter().enumerate() {
@@ -310,7 +370,7 @@ pub(super) fn solve_patch_local_z(
             k_mat[row_idx][col_idx] = val.clone();
         }
     }
-    let t_out = mat_mul(&a_mat, &k_mat, d_free, &zero);
+    let t_out = checked_mat_mul_z(&a_mat, &k_mat, d_free, &limits, "visibility_z_local_t")?;
     Ok(Some((a_out, t_out)))
 }
 
@@ -347,59 +407,95 @@ pub(super) fn eval_shared_matching_z(
         col_off += cols_i;
     }
 
+    let limits = crate::limits::active_limits();
     let witness_x = if s_mat.is_empty() {
-        let h_a = mat_vec(h_mat, &a_stack, &zero);
+        let h_a = checked_mat_vec_z(h_mat, &a_stack, &limits, "visibility_z_match_ha")?;
         if h_a.iter().any(|v| !v.is_zero()) {
             Some(a_stack.clone())
         } else {
-            let h_t = mat_mul(h_mat, &t_block, total_free, &zero);
-            (0..total_free)
-                .find(|&c| h_t.iter().any(|row| !row[c].is_zero()))
-                .map(|bad_col| {
-                    (0..total_x)
-                        .map(|r| &a_stack[r] + &t_block[r][bad_col])
-                        .collect()
-                })
+            let h_t = checked_mat_mul_z(
+                h_mat,
+                &t_block,
+                total_free,
+                &limits,
+                "visibility_z_match_ht",
+            )?;
+            if let Some(bad_col) = (0..total_free).find(|&c| h_t.iter().any(|row| !row[c].is_zero()))
+            {
+                let mut cand = Vec::with_capacity(total_x);
+                for r in 0..total_x {
+                    let val = &a_stack[r] + &t_block[r][bad_col];
+                    limits
+                        .check_bigint_bits(&val, "visibility_z_match_cand")
+                        .map_err(map_algebra_err)?;
+                    cand.push(val);
+                }
+                Some(cand)
+            } else {
+                None
+            }
         }
     } else if total_free == 0 {
-        let s_a = mat_vec(s_mat, &a_stack, &zero);
+        let s_a = checked_mat_vec_z(s_mat, &a_stack, &limits, "visibility_z_match_sa")?;
         if s_a.iter().all(BigInt::is_zero)
-            && mat_vec(h_mat, &a_stack, &zero).iter().any(|v| !v.is_zero())
+            && checked_mat_vec_z(h_mat, &a_stack, &limits, "visibility_z_match_ha")?
+                .iter()
+                .any(|v| !v.is_zero())
         {
             Some(a_stack.clone())
         } else {
             None
         }
     } else {
-        let st = mat_mul(s_mat, &t_block, total_free, &zero);
-        let neg_sa: Vec<BigInt> = mat_vec(s_mat, &a_stack, &zero)
-            .into_iter()
-            .map(|v| -v)
-            .collect();
+        let st = checked_mat_mul_z(
+            s_mat,
+            &t_block,
+            total_free,
+            &limits,
+            "visibility_z_match_st",
+        )?;
+        let neg_sa: Vec<BigInt> =
+            checked_mat_vec_z(s_mat, &a_stack, &limits, "visibility_z_match_sa")?
+                .into_iter()
+                .map(|v| -v)
+                .collect();
         let sol = verified_snf_solve_z(&st, total_free, &neg_sa, "shared matching")?;
         if !sol.solvable {
             None
         } else {
             let t0 = sol.particular.expect("solvable particular");
-            let x_part: Vec<BigInt> = a_stack
+            let tt0 = checked_mat_vec_z(&t_block, &t0, &limits, "visibility_z_match_xpart")?;
+            let mut x_part = Vec::with_capacity(a_stack.len());
+            for (a, b) in a_stack.iter().zip(tt0) {
+                let val = a + b;
+                limits
+                    .check_bigint_bits(&val, "visibility_z_match_xpart")
+                    .map_err(map_algebra_err)?;
+                x_part.push(val);
+            }
+            if checked_mat_vec_z(h_mat, &x_part, &limits, "visibility_z_match_hx")?
                 .iter()
-                .zip(mat_vec(&t_block, &t0, &zero))
-                .map(|(a, b)| a + b)
-                .collect();
-            if mat_vec(h_mat, &x_part, &zero).iter().any(|v| !v.is_zero()) {
+                .any(|v| !v.is_zero())
+            {
                 Some(x_part)
             } else {
                 let mut bad_x = None;
                 for gv in &sol.kernel_basis {
-                    let tg = mat_vec(&t_block, gv, &zero);
-                    if mat_vec(h_mat, &tg, &zero).iter().any(|v| !v.is_zero()) {
-                        bad_x = Some(
-                            x_part
-                                .iter()
-                                .zip(tg)
-                                .map(|(a, b)| a + b)
-                                .collect::<Vec<_>>(),
-                        );
+                    crate::control::check_cancelled_silence("visibility_z_match_ker")?;
+                    let tg = checked_mat_vec_z(&t_block, gv, &limits, "visibility_z_match_tg")?;
+                    if checked_mat_vec_z(h_mat, &tg, &limits, "visibility_z_match_htg")?
+                        .iter()
+                        .any(|v| !v.is_zero())
+                    {
+                        let mut cand = Vec::with_capacity(x_part.len());
+                        for (a, b) in x_part.iter().zip(tg) {
+                            let val = a + b;
+                            limits
+                                .check_bigint_bits(&val, "visibility_z_match_badx")
+                                .map_err(map_algebra_err)?;
+                            cand.push(val);
+                        }
+                        bad_x = Some(cand);
                         break;
                     }
                 }
@@ -420,7 +516,9 @@ pub(super) fn eval_shared_matching_z(
         );
     }
     let verified = verify_local_laws_on_x(af, layout.offsets, &x_vec, &zero)
-        && mat_vec(s_mat, &x_vec, &zero).iter().all(BigInt::is_zero);
+        && checked_mat_vec_z(s_mat, &x_vec, &limits, "visibility_z_verify")?
+            .iter()
+            .all(BigInt::is_zero);
     for (i, ci, j, cj, coord) in layout.overlaps {
         let v1 = &x_vec[layout.offsets[*i] + *ci];
         let v2 = &x_vec[layout.offsets[*j] + *cj];

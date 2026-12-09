@@ -306,12 +306,8 @@ where
         return Ok(());
     }
     *steps += 1;
-    if *steps & 63 == 0
-        && let Some(sig) = crate::control::is_cancelled()
-    {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("source subset enumeration interrupted ({})", sig.wire()),
-        });
+    if *steps & 63 == 0 {
+        crate::control::check_cancelled_silence("source subset enumeration")?;
     }
     if *steps > max_steps {
         return Err(SilenceReason::ResourceLimitExceeded {

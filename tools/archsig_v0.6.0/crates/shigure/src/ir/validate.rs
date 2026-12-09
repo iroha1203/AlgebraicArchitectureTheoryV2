@@ -3,6 +3,8 @@
 //! 下流の計算核は `validate_*` を通過した `Checked*` 型のみを受け取ることで、
 //! 不正な参照・型不一致・意味 Law の編集許可・固定/編集衝突・未観測値の暗黙零補完を防ぐ。
 
+use crate::algebra::poly_expr::AlgebraError;
+use crate::control::is_prime_checked;
 use crate::ir::change::{ChangeSpec, EvalCondition, PointDomain};
 use crate::ir::presentation::{
     ComparisonPair, CoordValue, Presentation, StateComparison, WordTranslation,
@@ -13,7 +15,9 @@ use crate::ir::validate_change::{
     collect_and_check_param_names, validate_change_spec_checked_params,
     validate_comparison_pair_checked_params, validate_eval_condition_checked_params,
 };
+#[cfg(debug_assertions)]
 use archsig_common::prime::is_prime;
+use archsig_common::control::Signal;
 use num_bigint::BigUint;
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
@@ -110,6 +114,16 @@ pub enum ValidationError {
         field: String,
     },
     ConversionError {
+        detail: String,
+    },
+    ResourceLimitExceeded {
+        limit_name: String,
+        limit: u64,
+        observed: u64,
+        detail: String,
+    },
+    Cancelled {
+        signal: Signal,
         detail: String,
     },
 }
@@ -249,6 +263,20 @@ impl fmt::Display for ValidationError {
             }
             ValidationError::ConversionError { detail } => {
                 write!(f, "input conversion error: {detail}")
+            }
+            ValidationError::ResourceLimitExceeded {
+                limit_name,
+                limit,
+                observed,
+                detail,
+            } => {
+                write!(
+                    f,
+                    "resource limit exceeded (`{limit_name}`: observed {observed} > limit {limit}): {detail}"
+                )
+            }
+            ValidationError::Cancelled { signal, detail } => {
+                write!(f, "cancelled ({}): {detail}", signal.wire())
             }
         }
     }
@@ -512,14 +540,36 @@ pub(crate) fn validate_nonempty_provenance(
     validate_provenance(provenance, context)
 }
 
-pub fn validate_coeff_domain(domain: &CoeffDomain, context: &str) -> Result<(), ValidationError> {
-    if let CoeffDomain::Fp(p) = domain
-        && !is_prime(p)
-    {
+pub(crate) fn validate_prime_modulus(p: &BigUint, context: &str) -> Result<(), ValidationError> {
+    let prime = is_prime_checked(p, context).map_err(|err| match err {
+        AlgebraError::Cancelled { signal, detail } => ValidationError::Cancelled { signal, detail },
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => ValidationError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        },
+        other => ValidationError::ConversionError {
+            detail: other.to_string(),
+        },
+    })?;
+    if !prime {
         return Err(ValidationError::InvalidPrimeModulus {
             modulus: p.clone(),
             context: context.to_owned(),
         });
+    }
+    Ok(())
+}
+
+pub fn validate_coeff_domain(domain: &CoeffDomain, context: &str) -> Result<(), ValidationError> {
+    if let CoeffDomain::Fp(p) = domain {
+        validate_prime_modulus(p, context)?;
     }
     Ok(())
 }

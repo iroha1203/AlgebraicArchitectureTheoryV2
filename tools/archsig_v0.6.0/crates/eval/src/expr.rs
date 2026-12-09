@@ -335,7 +335,7 @@ fn eval_expr_mut_inner(
         TypedExprKind::Index { target, index } => eval_index(ctx, target, index, env, trace, depth),
         TypedExprKind::Pow { base, exp } => {
             let v = eval_expr_mut(ctx, base, env, trace, depth)?;
-            eval_pow(v, *exp)
+            eval_pow(v, *exp, ctx.ir.limits.max_bigint_bits, ctx.control)
         }
         TypedExprKind::Unary { op, expr: inner } => {
             let v = eval_expr_mut(ctx, inner, env, trace, depth)?;

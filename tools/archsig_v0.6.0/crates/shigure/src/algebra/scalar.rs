@@ -1,6 +1,9 @@
 //! 正確なスカラー演算（任意精度有理数 `Rat`、素数体 `FpElem`、共通環トレイト `RingCoeff`）。
 
+use crate::algebra::poly_expr::AlgebraError;
+use crate::control::is_prime_checked;
 use crate::ir::term::ScalarLit;
+#[cfg(debug_assertions)]
 use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -394,12 +397,25 @@ pub struct FpElem {
 }
 
 impl FpElem {
-    /// 素数 `modulus` を検証して `F_p` の元を作る。非素数なら `None`。
-    pub fn new(value: BigInt, modulus: BigUint) -> Option<Self> {
-        if !is_prime(&modulus) {
-            return None;
+    /// 素数 `modulus` を限界検査・中断検査付きで検証して `F_p` の元を作る。
+    pub fn try_new(value: BigInt, modulus: BigUint) -> Result<Self, AlgebraError> {
+        if !is_prime_checked(&modulus, "fp_elem")? {
+            return Err(AlgebraError::InvalidPrimeModulus { modulus });
         }
-        Some(Self::from_checked_prime(value, modulus))
+        Ok(Self::from_checked_prime(value, modulus))
+    }
+
+    pub fn try_zero(modulus: BigUint) -> Result<Self, AlgebraError> {
+        Self::try_new(BigInt::zero(), modulus)
+    }
+
+    pub fn try_one(modulus: BigUint) -> Result<Self, AlgebraError> {
+        Self::try_new(BigInt::one(), modulus)
+    }
+
+    /// 素数 `modulus` を検証して `F_p` の元を作る。非素数・上限超過・中断時は `None`。
+    pub fn new(value: BigInt, modulus: BigUint) -> Option<Self> {
+        Self::try_new(value, modulus).ok()
     }
 
     /// 素数性検証済みの法から元を作る（内部用）。

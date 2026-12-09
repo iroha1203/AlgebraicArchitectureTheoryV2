@@ -472,6 +472,9 @@ where
     let mut mus_masks: Vec<usize> = Vec::new();
     for size in 0..=n {
         for mask in 0usize..(1usize << n) {
+            if mask & 255 == 0 {
+                crate::control::check_cancelled_silence("affine_mus")?;
+            }
             if mask.count_ones() as usize != size {
                 continue;
             }
@@ -486,6 +489,7 @@ where
     let mut verified = !mus_masks.is_empty();
     let mut mus = Vec::with_capacity(mus_masks.len());
     for mask in mus_masks {
+        crate::control::check_cancelled_silence("affine_mus_verify")?;
         if check_subset(mask)?.is_some() {
             verified = false;
         }

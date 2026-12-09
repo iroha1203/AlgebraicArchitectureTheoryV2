@@ -558,8 +558,13 @@ impl<C: RingCoeff> Poly<C> {
             return Ok(Self::zero(self.num_vars, self.zero_coeff.clone()));
         }
         let mut out = Self::zero(self.num_vars, self.zero_coeff.clone());
+        let mut mul_steps = 0usize;
         for (m1, c1) in &self.terms {
             for (m2, c2) in &other.terms {
+                if mul_steps & 31 == 0 {
+                    crate::control::check_cancelled(context)?;
+                }
+                mul_steps += 1;
                 let mono = m1.checked_mul(m2).ok_or_else(|| AlgebraError::OutOfScope {
                     detail: "monomial exponent addition overflowed u32".to_owned(),
                 })?;
@@ -581,8 +586,13 @@ impl<C: RingCoeff> Poly<C> {
             return Ok(Self::zero(self.num_vars, self.zero_coeff.clone()));
         }
         let mut out = Self::zero(self.num_vars, self.zero_coeff.clone());
+        let mut mul_steps = 0usize;
         for (m1, c1) in &self.terms {
             for (m2, c2) in &other.terms {
+                if mul_steps & 31 == 0 {
+                    crate::control::check_cancelled("poly_checked_mul")?;
+                }
+                mul_steps += 1;
                 let mono = m1.checked_mul(m2).ok_or_else(|| AlgebraError::OutOfScope {
                     detail: "monomial exponent addition overflowed u32".to_owned(),
                 })?;
@@ -751,54 +761,78 @@ impl<C: RingCoeff> Poly<C> {
         }
     }
 
-    /// 変数へのスカラー代入による評価。
+    /// 変数へのスカラー代入による評価（上限・協調中断検査付き）。
     pub fn eval_at(&self, values: &[C]) -> Result<C, AlgebraError> {
         self.check_arity(values.len())?;
+        let limits = crate::limits::active_limits();
         for v in values {
             self.check_ring(v)?;
+            limits.check_coeff(v, "poly_eval_at")?;
         }
         let mut acc = self.zero_coeff.clone();
         for (mono, coeff) in &self.terms {
+            crate::control::check_cancelled("poly_eval_at")?;
             let mut term_val = coeff.clone();
+            limits.check_coeff(&term_val, "poly_eval_at")?;
             for (idx, &e) in mono.exps().iter().enumerate() {
                 if e > 0 {
-                    let p = pow_coeff(&values[idx], e, self.zero_coeff.one_like());
+                    let p = pow_coeff_checked(
+                        &values[idx],
+                        e,
+                        self.zero_coeff.one_like(),
+                        &limits,
+                        "poly_eval_at",
+                    )?;
                     term_val = term_val.mul_ref(&p);
+                    limits.check_coeff(&term_val, "poly_eval_at")?;
                 }
             }
             acc = acc.add_ref(&term_val);
+            limits.check_coeff(&acc, "poly_eval_at")?;
         }
         Ok(acc)
     }
 
-    /// 一部の変数へスカラー値を固定代入し、同じ環上の多項式として縮約する。
-    pub fn partial_eval(&self, fixed: &BTreeMap<usize, C>) -> Self {
+    /// 一部の変数へスカラー値を固定代入し、同じ環上の多項式として縮約する（上限・協調中断検査付き）。
+    pub fn try_partial_eval(&self, fixed: &BTreeMap<usize, C>) -> Result<Self, AlgebraError> {
+        let limits = crate::limits::active_limits();
         for (&idx, val) in fixed {
-            assert!(
-                idx < self.num_vars,
-                "partial_eval variable index {idx} out of bounds (num_vars = {})",
-                self.num_vars
-            );
-            assert!(
-                self.zero_coeff.same_ring(val),
-                "partial_eval coefficient ring mismatch"
-            );
+            if idx >= self.num_vars {
+                return Err(AlgebraError::OutOfScope {
+                    detail: format!(
+                        "partial_eval variable index {idx} out of bounds (num_vars = {})",
+                        self.num_vars
+                    ),
+                });
+            }
+            self.check_ring(val)?;
+            limits.check_coeff(val, "poly_partial_eval")?;
         }
         let mut out = Self::zero(self.num_vars, self.zero_coeff.clone());
         for (mono, coeff) in &self.terms {
+            crate::control::check_cancelled("poly_partial_eval")?;
             let mut new_exps = mono.exps().to_vec();
             let mut new_coeff = coeff.clone();
             for (&idx, val) in fixed {
                 if new_exps[idx] > 0 {
                     let e = new_exps[idx];
                     new_exps[idx] = 0;
-                    let p = pow_coeff(val, e, self.zero_coeff.one_like());
+                    let p = pow_coeff_checked(
+                        val,
+                        e,
+                        self.zero_coeff.one_like(),
+                        &limits,
+                        "poly_partial_eval",
+                    )?;
                     new_coeff = new_coeff.mul_ref(&p);
+                    limits.check_coeff(&new_coeff, "poly_partial_eval")?;
                 }
             }
             out.add_term(Monomial::from_exps(new_exps), new_coeff);
+            limits.check_poly_terms(out.terms.len(), "poly_partial_eval")?;
         }
-        out
+        limits.check_poly(&out, "poly_partial_eval")?;
+        Ok(out)
     }
 
     /// 変数空間の埋め込み（先頭に `prepend` 個の補助変数を追加する等）。
@@ -872,19 +906,29 @@ impl<C: RingCoeff> Poly<C> {
     }
 }
 
-fn pow_coeff<C: RingCoeff>(base: &C, mut exp: u32, one: C) -> C {
+fn pow_coeff_checked<C: RingCoeff>(
+    base: &C,
+    mut exp: u32,
+    one: C,
+    limits: &crate::limits::ShigureLimits,
+    context: &str,
+) -> Result<C, AlgebraError> {
+    limits.check_coeff(base, context)?;
     let mut acc = one;
     let mut b = base.clone();
     while exp > 0 {
+        crate::control::check_cancelled(context)?;
         if exp % 2 == 1 {
             acc = acc.mul_ref(&b);
+            limits.check_coeff(&acc, context)?;
         }
         exp /= 2;
         if exp > 0 {
             b = b.mul_ref(&b);
+            limits.check_coeff(&b, context)?;
         }
     }
-    acc
+    Ok(acc)
 }
 
 impl Poly<Rat> {

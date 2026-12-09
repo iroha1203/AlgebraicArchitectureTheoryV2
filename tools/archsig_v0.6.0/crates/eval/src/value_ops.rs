@@ -1,14 +1,15 @@
 //! 型厳格な値表現（`EvalVal`）・トレース・環演算・比較・パターン照合。
 
 use crate::error::{EvalError, EvalResult};
+use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
     BinaryOp, IrRat, IrValue, ProvenanceRef, SourceLocation, TypedPattern, TypedPatternKind,
-    UnaryOp, UnifiedIr, provenance_to_location,
+    UnaryOp, UndeterminedCode, UnifiedIr, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
-use num_traits::Zero;
+use num_traits::{One, Zero};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Missing スロットキー: `(snapshot_id, subject_id, field_name)`。
@@ -171,26 +172,127 @@ pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     }
 }
 
-pub fn eval_pow(val: EvalVal, exp: u32) -> EvalResult<EvalVal> {
+fn check_eval_control(control: Option<&Control>, detail: &str) -> EvalResult<()> {
+    if let Some(ctl) = control
+        && let Err(signal) = ctl.checkpoint(Checkpoint::Expression)
+    {
+        return Err(EvalError::interrupted(signal, detail.to_owned()));
+    }
+    Ok(())
+}
+
+fn pow_bigint_checked(
+    base: BigInt,
+    mut exp: u32,
+    max_bigint_bits: u64,
+    control: Option<&Control>,
+) -> EvalResult<BigInt> {
+    check_eval_control(control, "pow bigint interrupted")?;
+    if base.bits() > max_bigint_bits {
+        return Err(EvalError::undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            format!(
+                "pow base bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
+                base.bits()
+            ),
+        ));
+    }
+    if exp == 0 || base.is_one() {
+        return Ok(BigInt::one());
+    }
+    if base.is_zero() {
+        return Ok(BigInt::zero());
+    }
+    if base == BigInt::from(-1) {
+        return Ok(if exp & 1 == 1 { base } else { BigInt::one() });
+    }
+    if base.bits() >= 2 {
+        let lower_bits = (base.bits() - 1).saturating_mul(u64::from(exp));
+        if lower_bits > max_bigint_bits {
+            return Err(EvalError::undetermined(
+                UndeterminedCode::ResourceLimitExceeded,
+                format!(
+                    "pow result bit length >= {lower_bits} exceeds max_bigint_bits ({max_bigint_bits})"
+                ),
+            ));
+        }
+    }
+    let mut acc = BigInt::one();
+    let mut cur = base;
+    while exp > 0 {
+        check_eval_control(control, "pow bigint interrupted")?;
+        if exp & 1 == 1 {
+            acc *= &cur;
+            if acc.bits() > max_bigint_bits {
+                return Err(EvalError::undetermined(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    format!(
+                        "pow result bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
+                        acc.bits()
+                    ),
+                ));
+            }
+        }
+        exp >>= 1;
+        if exp > 0 {
+            cur = &cur * &cur;
+            if cur.bits() > max_bigint_bits {
+                return Err(EvalError::undetermined(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    format!(
+                        "pow intermediate bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
+                        cur.bits()
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(acc)
+}
+
+pub fn eval_pow(
+    val: EvalVal,
+    exp: u32,
+    max_bigint_bits: u64,
+    control: Option<&Control>,
+) -> EvalResult<EvalVal> {
+    check_eval_control(control, "eval_pow interrupted")?;
     match val {
         EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
-        EvalVal::LitInt(n) => Ok(EvalVal::LitInt(n.pow(exp))),
-        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(n.pow(exp)))),
-        EvalVal::Known(IrValue::Rat(r)) => Ok(EvalVal::Known(IrValue::Rat(IrRat::new(
-            r.num.pow(exp),
-            r.den.pow(exp),
-        )))),
+        EvalVal::LitInt(n) => {
+            Ok(EvalVal::LitInt(pow_bigint_checked(n, exp, max_bigint_bits, control)?))
+        }
+        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(
+            pow_bigint_checked(n, exp, max_bigint_bits, control)?,
+        ))),
+        EvalVal::Known(IrValue::Rat(r)) => {
+            let num = pow_bigint_checked(r.num, exp, max_bigint_bits, control)?;
+            let den = pow_bigint_checked(r.den, exp, max_bigint_bits, control)?;
+            Ok(EvalVal::Known(IrValue::Rat(IrRat::new(num, den))))
+        }
         EvalVal::Known(IrValue::Fp { value, modulus }) => {
+            if modulus.bits() > max_bigint_bits {
+                return Err(EvalError::undetermined(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    format!(
+                        "Fp modulus bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
+                        modulus.bits()
+                    ),
+                ));
+            }
             let m = BigInt::from(modulus.clone());
             let mut acc = BigInt::from(1);
             let mut base = value.mod_floor(&m);
             let mut e = exp;
             while e > 0 {
+                check_eval_control(control, "eval_pow Fp interrupted")?;
                 if e & 1 == 1 {
                     acc = (acc * &base).mod_floor(&m);
                 }
-                base = (&base * &base).mod_floor(&m);
                 e >>= 1;
+                if e > 0 {
+                    base = (&base * &base).mod_floor(&m);
+                }
             }
             Ok(EvalVal::Known(IrValue::Fp {
                 value: acc,

@@ -164,6 +164,7 @@ pub fn compute_syzygies_field_with_limits<C: FieldCoeff>(
     //    I_r - B * A の各行は Syz(F) に属する。
     let mut raw_syzs: Vec<Vec<Poly<C>>> = Vec::new();
     for (i, f_i) in originals.iter().enumerate() {
+        crate::control::check_cancelled("syzygy_lift_row")?;
         if f_i.is_zero() {
             let mut e_i = vec![zero_p.clone(); r];
             e_i[i] = one_p.clone();
@@ -181,6 +182,7 @@ pub fn compute_syzygies_field_with_limits<C: FieldCoeff>(
         let mut syz = vec![zero_p.clone(); r];
         syz[i] = one_p.clone();
         for (b_ia, g_a) in b_row.iter().zip(&basis) {
+            crate::control::check_cancelled("syzygy_lift_row")?;
             if b_ia.is_zero() {
                 continue;
             }
@@ -685,7 +687,10 @@ fn s_polynomial_field<C: FieldCoeff>(
         .sub(&b.poly.checked_mul_term(&m_b, &inv_b)?);
     limits.check_poly(&poly, "syzygy_s_poly")?;
     let mut cofactors = Vec::with_capacity(a.cofactors.len());
-    for (ca, cb) in a.cofactors.iter().zip(&b.cofactors) {
+    for (ci, (ca, cb)) in a.cofactors.iter().zip(&b.cofactors).enumerate() {
+        if ci & 15 == 0 {
+            crate::control::check_cancelled("syzygy_s_poly")?;
+        }
         let left = ca.checked_mul_term(&m_a, &inv_a)?;
         let right = cb.checked_mul_term(&m_b, &inv_b)?;
         let diff = left.sub(&right);
@@ -706,8 +711,12 @@ fn reduce_tracked_field<C: FieldCoeff>(
     let mut p = target.poly.clone();
     let mut cofactors = target.cofactors.clone();
     let mut rem = Poly::zero(n, zero_c.clone());
-
+    let mut steps = 0usize;
     while let Some((lm_p, lc_p)) = p.leading_term(order) {
+        if steps & 31 == 0 {
+            crate::control::check_cancelled("syzygy_reduce")?;
+        }
+        steps += 1;
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
@@ -764,8 +773,12 @@ pub(crate) fn divide_field<C: FieldCoeff>(
     let mut p = target.clone();
     let mut rem = Poly::zero(n, zero_c.clone());
     let mut quotients = vec![Poly::zero(n, zero_c.clone()); basis.len()];
-
+    let mut steps = 0usize;
     while let Some((lm_p, lc_p)) = p.leading_term(order) {
+        if steps & 31 == 0 {
+            crate::control::check_cancelled("syzygy_divide")?;
+        }
+        steps += 1;
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;

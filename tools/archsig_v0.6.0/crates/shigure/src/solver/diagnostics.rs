@@ -89,25 +89,42 @@ pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
     }
     let mut checks = Vec::new();
 
-    if let CoeffDomain::Fp(p) = &coeff_domain
-        && !archsig_common::prime::is_prime(p)
-    {
-        let detail = format!("modulus {p} is not prime");
-        checks.push(ApplicabilityCheck::failed(
-            "diagnostic_coeff_valid",
-            MathClause::G142A1,
-            detail.clone(),
-        ));
-        return diag_undetermined(
-            coeff_domain.clone(),
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnsupportedCoeffRing {
-                domain: coeff_domain,
-                detail,
-            },
-        );
+    if let CoeffDomain::Fp(p) = &coeff_domain {
+        match crate::control::is_prime_checked(p, "diagnostics_coeff_domain") {
+            Ok(true) => {}
+            Ok(false) => {
+                let detail = format!("modulus {p} is not prime");
+                checks.push(ApplicabilityCheck::failed(
+                    "diagnostic_coeff_valid",
+                    MathClause::G142A1,
+                    detail.clone(),
+                ));
+                return diag_undetermined(
+                    coeff_domain.clone(),
+                    point_domain,
+                    checks,
+                    provenance,
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain,
+                        detail,
+                    },
+                );
+            }
+            Err(e) => {
+                let reason = SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::UnsupportedCoeffRing {
+                        domain: coeff_domain.clone(),
+                        detail: err.to_string(),
+                    }
+                });
+                checks.push(ApplicabilityCheck::failed(
+                    "diagnostic_coeff_valid",
+                    MathClause::G142A1,
+                    reason.code(),
+                ));
+                return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+            }
+        }
     }
     checks.push(ApplicabilityCheck::passed(
         "diagnostic_coeff_valid",

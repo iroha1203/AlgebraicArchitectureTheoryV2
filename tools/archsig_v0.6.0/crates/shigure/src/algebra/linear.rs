@@ -12,7 +12,6 @@ use crate::ir::change::PointDomain;
 use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::limits::ShigureLimits;
 use crate::limits::ShigureLimitsExt;
-use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use num_traits::{One, Signed, ToPrimitive, Zero};
@@ -89,8 +88,8 @@ pub struct SmithFormZ {
 
 pub(crate) struct SmithFormZWithInverses {
     pub snf: SmithFormZ,
-    pub u_inv: Option<Vec<Vec<BigInt>>>,
-    pub v_inv: Option<Vec<Vec<BigInt>>>,
+    pub u_inv: Result<Vec<Vec<BigInt>>, AlgebraError>,
+    pub v_inv: Result<Vec<Vec<BigInt>>, AlgebraError>,
 }
 
 /// 整数行列 `matrix` (`m x num_cols`) の Smith 標準形を計算する。
@@ -131,8 +130,8 @@ pub(crate) fn smith_normal_form_z_with_inverses_and_limits(
     let mut d: Vec<Vec<BigInt>> = matrix.to_vec();
     let mut u = identity_z(m);
     let mut v = identity_z(num_cols);
-    let mut u_inv = Some(identity_z(m));
-    let mut v_inv = Some(identity_z(num_cols));
+    let mut u_inv = Ok(identity_z(m));
+    let mut v_inv = Ok(identity_z(num_cols));
 
     let mut k = 0usize;
     while k < m && k < num_cols {
@@ -145,18 +144,23 @@ pub(crate) fn smith_normal_form_z_with_inverses_and_limits(
         if pr != k {
             d.swap(k, pr);
             u.swap(k, pr);
-            if let Some(ui) = u_inv.as_mut() {
+            if let Ok(ui) = u_inv.as_mut() {
                 swap_cols(ui, k, pr);
             }
         }
         if pc != k {
             swap_cols(&mut d, k, pc);
             swap_cols(&mut v, k, pc);
-            if let Some(vi) = v_inv.as_mut() {
+            if let Ok(vi) = v_inv.as_mut() {
                 vi.swap(k, pc);
             }
         }
+        let mut euclid_iter = 0usize;
         loop {
+            if euclid_iter & 63 == 0 {
+                crate::control::check_cancelled("snf_z_euclid")?;
+            }
+            euclid_iter += 1;
             if d[k][k].is_negative() {
                 negate_row(&mut d, k, limits)?;
                 negate_row(&mut u, k, limits)?;
@@ -172,7 +176,7 @@ pub(crate) fn smith_normal_form_z_with_inverses_and_limits(
                     if !d[r][k].is_zero() {
                         d.swap(k, r);
                         u.swap(k, r);
-                        if let Some(ui) = u_inv.as_mut() {
+                        if let Ok(ui) = u_inv.as_mut() {
                             swap_cols(ui, k, r);
                         }
                         changed = true;
@@ -192,7 +196,7 @@ pub(crate) fn smith_normal_form_z_with_inverses_and_limits(
                     if !d[k][c].is_zero() {
                         swap_cols(&mut d, k, c);
                         swap_cols(&mut v, k, c);
-                        if let Some(vi) = v_inv.as_mut() {
+                        if let Ok(vi) = v_inv.as_mut() {
                             vi.swap(k, c);
                         }
                         changed = true;
@@ -342,13 +346,17 @@ pub fn solve_affine_z_with_limits(
 
     let particular: Vec<BigInt> = (0..num_vars)
         .map(|row| {
+            if row & 15 == 0 {
+                crate::control::check_cancelled("solve_affine_z_particular")?;
+            }
             let mut acc = BigInt::zero();
             for col in 0..num_vars {
                 acc += &v[row][col] * &y0[col];
+                limits.check_bigint_bits(&acc, "solve_affine_z_particular")?;
             }
-            acc
+            Ok(acc)
         })
-        .collect();
+        .collect::<Result<Vec<_>, AlgebraError>>()?;
 
     let mut kernel_basis = Vec::new();
     for free_col in rank..num_vars {
@@ -554,7 +562,13 @@ pub(crate) fn solve_fp_enumeration_with_limit_name(
     max_points: usize,
     limit_name: &'static str,
 ) -> Result<FpEnumerationResult, SilenceReason> {
-    if !is_prime(modulus) {
+    let prime = crate::control::is_prime_checked(modulus, "solve_fp_enumeration").map_err(|e| {
+        SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
+            domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
+            detail: err.to_string(),
+        })
+    })?;
+    if !prime {
         return Err(SilenceReason::UnsupportedCoeffRing {
             domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
             detail: format!("modulus `{modulus}` is not prime"),
@@ -676,12 +690,8 @@ pub(crate) fn solve_fp_enumeration_with_limit_name(
     let mut solutions = Vec::new();
     let mut current = vec![field_elems[0].clone(); num_vars];
     for mut idx in 0..total {
-        if idx & 63 == 0
-            && let Some(sig) = crate::control::is_cancelled()
-        {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
-                detail: format!("finite F_p point enumeration interrupted ({})", sig.wire()),
-            });
+        if idx & 63 == 0 {
+            crate::control::check_cancelled_silence("finite F_p point enumeration")?;
         }
         for slot in current.iter_mut().rev() {
             *slot = field_elems[idx % p_usize].clone();
