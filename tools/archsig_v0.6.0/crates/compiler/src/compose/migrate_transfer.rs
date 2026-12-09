@@ -229,7 +229,7 @@ pub(crate) fn run_transfer_and_path(
                         left_ops_seen.insert(t.clone());
                     }
                     translated_ops.push(TranslatedWord {
-                        after_operation: from_op.clone(),
+                        after_operation: op_short_name(from_op),
                         steps: to_ops
                             .iter()
                             .map(|op_name| {
@@ -255,7 +255,7 @@ pub(crate) fn run_transfer_and_path(
                                     })
                                     .unwrap_or_default();
                                 TranslatedStep {
-                                    before_operation: op_name.clone(),
+                                    before_operation: op_short_name(op_name),
                                     arg_exprs,
                                 }
                             })
@@ -296,7 +296,7 @@ pub(crate) fn run_transfer_and_path(
                             }
                         }
                         step_specs.push(WordStepExpr {
-                            operation: s.op.clone(),
+                            operation: op_short_name(&s.op),
                             arg_exprs,
                         });
                     }
@@ -341,7 +341,7 @@ pub(crate) fn run_transfer_and_path(
                             }
                         }
                         step_specs.push(WordStepExpr {
-                            operation: s.op.clone(),
+                            operation: op_short_name(&s.op),
                             arg_exprs,
                         });
                     }
@@ -484,26 +484,24 @@ pub(crate) fn run_transfer_and_path(
         require_full_domain: req.require_full_domain,
         provenance: prov.clone(),
     };
-    let transfer_out = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "transfer_validation",
-        || CheckedTransferTask::validate(transfer_spec),
-    )
-    .and_then(|checked_transfer| {
-        run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_transfer_task(&checked_transfer)
+    let transfer_out =
+        match run_shigure_validated(ctx.ir, ctx.control, "transfer_validation", || {
+            CheckedTransferTask::validate(transfer_spec)
         })
-    }) {
-        Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
-        }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
-        }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
+        .and_then(|checked_transfer| {
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_transfer_task(&checked_transfer)
+            })
+        }) {
+            Ok(o) => o,
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
+            }
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
 
     let mut path_out = None;
     if let (Some(n_steps), Some(first), Some(last)) = (max_steps_eff, steps.first(), steps.last()) {
@@ -779,6 +777,10 @@ fn lower_ir_operation(
         updates,
         provenance: sref,
     })
+}
+
+fn op_short_name(name: &str) -> String {
+    name.rsplit('.').next().unwrap_or(name).to_owned()
 }
 
 fn resolve_operation_ir<'a>(

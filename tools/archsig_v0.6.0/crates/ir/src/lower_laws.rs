@@ -2,7 +2,6 @@
 
 use crate::classify::{
     classify_typed_expr_class, classify_typed_operation_class, collect_typed_expr_refs,
-    resolve_law_decl_qname,
 };
 use crate::error::IrResult;
 use crate::model::{
@@ -14,7 +13,7 @@ use crate::typed::{
     IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, IrPostAssign, IrSymRule,
     IrWordStep, TypedExpr, TypedExprKind, visit_typed_expr,
 };
-use archsig_lang::ast::types::{DeclRef, RatOrIntLit};
+use archsig_lang::ast::types::RatOrIntLit;
 use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::law::{CheckedLawCatalog, LawDeclKind};
 use archsig_lang::check::schema::{CheckedSchemaCatalog, ResolvedType};
@@ -114,19 +113,20 @@ fn expand_refs_with_views(
 }
 
 fn resolve_op_qname(name: &str, module_name: &str, laws: &CheckedLawCatalog) -> Option<String> {
-    let dref = DeclRef {
-        module: None,
-        name: name.to_owned(),
-        span: archsig_lang::span::Span::default(),
-    };
-    let q = resolve_law_decl_qname(&dref, module_name, laws)?;
-    let (mn, short) = q.split_once('.')?;
-    let is_op = laws
-        .modules
-        .get(mn)
-        .and_then(|lm| lm.decl_kinds.get(short))
-        .is_some_and(|dk| *dk == LawDeclKind::Operation);
-    is_op.then_some(q)
+    let m = laws.modules.get(module_name)?;
+    if m.decl_kinds.get(name) == Some(&LawDeclKind::Operation) {
+        return Some(format!("{module_name}.{name}"));
+    }
+    let mut matches = m.uses.iter().filter_map(|u| {
+        if u.alias.is_some() {
+            return None;
+        }
+        let lm = laws.modules.get(&u.target)?;
+        (lm.decl_kinds.get(name) == Some(&LawDeclKind::Operation))
+            .then(|| format!("{}.{}", u.target, name))
+    });
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
 }
 
 pub(crate) fn lower_exposes(
@@ -524,14 +524,21 @@ pub(crate) fn lower_correspondence_model(
                         ir_clauses.push(IrCorrClause::Preserve(dq.clone()));
                     }
                     CheckedCorrClause::Translate { from_op, to_ops } => {
-                        for name in std::iter::once(from_op).chain(to_ops.iter()) {
-                            if let Some(oq) = resolve_op_qname(name, mn, laws) {
-                                referenced_ops.insert(oq);
+                        let resolved_from = resolve_op_qname(from_op, mn, laws);
+                        if let Some(oq) = &resolved_from {
+                            referenced_ops.insert(oq.clone());
+                        }
+                        let mut resolved_tos = Vec::with_capacity(to_ops.len());
+                        for name in to_ops {
+                            let r = resolve_op_qname(name, mn, laws);
+                            if let Some(oq) = &r {
+                                referenced_ops.insert(oq.clone());
                             }
+                            resolved_tos.push(r.unwrap_or_else(|| name.clone()));
                         }
                         ir_clauses.push(IrCorrClause::Translate {
-                            from_op: from_op.clone(),
-                            to_ops: to_ops.clone(),
+                            from_op: resolved_from.unwrap_or_else(|| from_op.clone()),
+                            to_ops: resolved_tos,
                         });
                     }
                     CheckedCorrClause::CheckWord {
@@ -541,15 +548,16 @@ pub(crate) fn lower_correspondence_model(
                     } => {
                         let mut ir_steps = Vec::with_capacity(steps.len());
                         for step in steps {
-                            if let Some(oq) = resolve_op_qname(&step.op, mn, laws) {
-                                referenced_ops.insert(oq);
+                            let resolved_op = resolve_op_qname(&step.op, mn, laws);
+                            if let Some(oq) = &resolved_op {
+                                referenced_ops.insert(oq.clone());
                             }
                             let arg_refs: Vec<&TypedExpr> = step.args.iter().collect();
                             let (fs, vs) = expand_refs_with_views(&arg_refs, views);
                             support_fields.extend(fs);
                             referenced_views.extend(vs);
                             ir_steps.push(IrWordStep {
-                                op: step.op.clone(),
+                                op: resolved_op.unwrap_or_else(|| step.op.clone()),
                                 args: step.args.clone(),
                             });
                         }
@@ -567,15 +575,16 @@ pub(crate) fn lower_correspondence_model(
                     } => {
                         let mut ir_steps = Vec::with_capacity(steps.len());
                         for step in steps {
-                            if let Some(oq) = resolve_op_qname(&step.op, mn, laws) {
-                                referenced_ops.insert(oq);
+                            let resolved_op = resolve_op_qname(&step.op, mn, laws);
+                            if let Some(oq) = &resolved_op {
+                                referenced_ops.insert(oq.clone());
                             }
                             let arg_refs: Vec<&TypedExpr> = step.args.iter().collect();
                             let (fs, vs) = expand_refs_with_views(&arg_refs, views);
                             support_fields.extend(fs);
                             referenced_views.extend(vs);
                             ir_steps.push(IrWordStep {
-                                op: step.op.clone(),
+                                op: resolved_op.unwrap_or_else(|| step.op.clone()),
                                 args: step.args.clone(),
                             });
                         }
@@ -587,10 +596,13 @@ pub(crate) fn lower_correspondence_model(
                         });
                     }
                     CheckedCorrClause::Transition { name } => {
-                        if let Some(oq) = resolve_op_qname(name, mn, laws) {
-                            referenced_ops.insert(oq);
+                        let resolved_tr = resolve_op_qname(name, mn, laws);
+                        if let Some(oq) = &resolved_tr {
+                            referenced_ops.insert(oq.clone());
                         }
-                        ir_clauses.push(IrCorrClause::Transition { name: name.clone() });
+                        ir_clauses.push(IrCorrClause::Transition {
+                            name: resolved_tr.unwrap_or_else(|| name.clone()),
+                        });
                     }
                     CheckedCorrClause::Symmetry { name, rules } => {
                         has_symmetry = true;

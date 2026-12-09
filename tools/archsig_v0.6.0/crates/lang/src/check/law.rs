@@ -389,11 +389,13 @@ fn build_initial_scope(m: &LawModule, prior: &BTreeMap<String, CheckedLawModule>
             for (op_name, ptys) in &target_mod.op_params {
                 let fq = format!("{}.{op_name}", u.target);
                 scope.op_params.insert(fq.clone(), ptys.clone());
-                scope
-                    .imported_op_params
-                    .entry(op_name.clone())
-                    .or_default()
-                    .push((fq, ptys.clone()));
+                if u.alias.is_none() {
+                    scope
+                        .imported_op_params
+                        .entry(op_name.clone())
+                        .or_default()
+                        .push((fq, ptys.clone()));
+                }
             }
         }
     }

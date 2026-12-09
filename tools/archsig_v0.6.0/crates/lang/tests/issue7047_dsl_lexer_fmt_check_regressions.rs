@@ -188,6 +188,7 @@ schema S47 version 1 {
 "#;
     let child_ok = r#"law ChildOk using S47 {
   use BaseA;
+  invariant required credit(e: Entry) { e.amount >= 0 }
   operation debit(e: Entry, d: Z) { e.amount' = e.amount - d; }
   correspondence corr_imp(l: Entry -> r: Entry) {
     map l.amount -> r.amount;
@@ -199,10 +200,34 @@ schema S47 version 1 {
 "#;
     check_inline_multi(
         schema,
-        &[("base_a.law", base_a), ("child_ok.law", child_ok)],
+        &[
+            ("base_a.law", base_a),
+            ("base_b.law", base_b),
+            ("child_ok.law", child_ok),
+        ],
         "archmap M using S47 {}",
     )
     .unwrap();
+
+    // 別名付き `use BaseA as A;` は非修飾 `credit` をインポートしないこと
+    let child_aliased = r#"law ChildAlias using S47 {
+  use BaseA as A;
+  correspondence corr_alias(l: Entry -> r: Entry) {
+    map l.amount -> r.amount;
+    translate credit -> [credit];
+  }
+}
+"#;
+    assert_eq!(
+        check_inline_multi(
+            schema,
+            &[("base_a.law", base_a), ("child_alias.law", child_aliased)],
+            "archmap M using S47 {}",
+        )
+        .unwrap_err()
+        .code,
+        "unknown_operation"
+    );
 
     let child_ambig = r#"law ChildAmb using S47 {
   use BaseA;

@@ -15,13 +15,23 @@ schema PoS version 1 {
     y: Z "y";
     aux: Z "aux";
   }
+  entity Pair "pr" {
+    x: Z "px";
+    y: Z "py";
+  }
 }
 "#;
     let law = r#"
 law PoL using PoS {
   expose ex_x(n: Node) { reads n.x; }
   expose ex_xy(n: Node) { reads n.x, n.y; }
+  expose ex_p_x(p: Pair) { reads p.x; }
+  expose ex_p_xy(p: Pair) { reads p.x, p.y; }
   invariant required ok_x(n: Node) { n.x >= 0 }
+  operation step_p(p: Pair) {
+    p.x' = p.x + p.y;
+    p.y' = p.x;
+  }
   operation step_x(n: Node, dx: Z) {
     n.x' = n.x + dx;
     n.y' = n.y;
@@ -47,10 +57,14 @@ archmap PoM using PoS {
   snapshot s_miss_x by o1 {
     subject n1: Node { y = 0; }
   }
-  trace t1 on Node observing Z by o1 {
+  snapshot s_p by o1 {
+    subject p1: Pair { x = 0; y = 1; }
+  }
+  trace t_p on Pair observing Z by o1 {
     [] => 0;
-    [step_x] => 1;
-    [step_x, step_x] => 2;
+    [step_p] => 1;
+    [step_p, step_p] => 1;
+    [step_p, step_p, step_p] => 2;
   }
 }
 "#;
@@ -228,23 +242,48 @@ fn cli_flag_validation_exit_64_matrix() -> TRes {
 fn plan_obs_trace_expose_change_inheritance_verbose_status_and_help() -> TRes {
     let ws = setup_plan_obs_ws("po_verb_status")?;
 
-    // 1. plan-obs --from-trace --compare --expose が CLI で拒否されず到達すること
+    // 1. plan-obs --from-trace --compare --expose が実際に --expose 射影を実行し、省略時は失敗すること
     let po_tr = cli(
         &ws,
         &[
             "plan-obs",
             "--from-trace",
-            "t1",
+            "t_p",
+            "--snapshot",
+            "s_p",
             "--compare",
             "PoL",
             "--expose",
-            "PoL.ex_x",
+            "PoL.ex_p_x",
+            "--max-state-dim",
+            "Pair=2",
         ],
     );
-    assert_ne!(
-        po_tr.exit_code, 64,
-        "--from-trace --compare --expose must not be rejected as CLI usage error: stderr={}, stdout={}",
+    assert_eq!(
+        po_tr.exit_code, 0,
+        "--from-trace --compare --expose must establish 2D trace: stderr={}, stdout={}",
         po_tr.stderr, po_tr.stdout
+    );
+    assert_eq!(parse_env(&po_tr)?.verdict, Verdict::Established);
+
+    let po_tr_no_exp = cli(
+        &ws,
+        &[
+            "plan-obs",
+            "--from-trace",
+            "t_p",
+            "--snapshot",
+            "s_p",
+            "--compare",
+            "PoL",
+            "--max-state-dim",
+            "Pair=2",
+        ],
+    );
+    assert_eq!(
+        po_tr_no_exp.exit_code, 2,
+        "without --expose output dimensions mismatch trace Z: stdout={}",
+        po_tr_no_exp.stdout
     );
 
     // 2. plan-obs needed + --target + --change: change 参照スロット n1.aux を落とさないこと
@@ -385,5 +424,89 @@ archmap PoM using PoS {
     let bad_to = cli(&ws, &["--timeout", "10x", "version"]);
     assert_eq!(bad_to.exit_code, 64);
     assert!(bad_to.stdout.contains("1h"), "{}", bad_to.stdout);
+    Ok(())
+}
+
+#[test]
+fn issue7047_imported_operation_compose_assemble_e2e() -> TRes {
+    let ws = TempWs::new("imp_op_compose")?;
+    ws.write(
+        "src/main.rs",
+        "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
+    )?;
+    ws.write(
+        "archsig.workspace",
+        "workspace T {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/base_a.law\", \"laws/base_b.law\", \"laws/child.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
+    )?;
+    ws.write(
+        "schemas/s.atoms",
+        r#"
+schema CS version 1 {
+  entity A "a" { x: Z "x"; }
+  entity B "b" { y: Z "y"; }
+}
+"#,
+    )?;
+    ws.write(
+        "laws/base_a.law",
+        r#"
+law BaseA using CS {
+  operation sync(a: A) { a.x' = a.x; }
+}
+"#,
+    )?;
+    ws.write(
+        "laws/base_b.law",
+        r#"
+law BaseB using CS {
+  operation sync(a: A) { a.x' = a.x + 99; }
+}
+"#,
+    )?;
+    ws.write(
+        "laws/child.law",
+        r#"
+law Child using CS {
+  use BaseA;
+  invariant required sync(a: A) { a.x >= 0 }
+  operation copy(b: B) { b.y' = b.y; }
+  correspondence link(a: A -> b: B) {
+    map a.x -> b.y;
+    translate sync -> [copy];
+  }
+}
+"#,
+    )?;
+    ws.write(
+        "maps/m.archmap",
+        r#"
+archmap CM using CS {
+  origin o0 observed via static_analysis @ "src/main.rs:1";
+  snapshot s_a by o0 { subject a1: A { x = 5; } }
+  snapshot s_b by o0 { subject b1: B { y = 5; } }
+}
+"#,
+    )?;
+    let asm = cli(
+        &ws,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "Child.link",
+            "--snapshots",
+            "s_a,s_b",
+            "--join",
+            "a1.x==b1.y",
+        ],
+    );
+    let env = parse_env(&asm)?;
+    assert_eq!(
+        env.verdict,
+        Verdict::Established,
+        "stdout={} stderr={}",
+        asm.stdout,
+        asm.stderr
+    );
     Ok(())
 }
