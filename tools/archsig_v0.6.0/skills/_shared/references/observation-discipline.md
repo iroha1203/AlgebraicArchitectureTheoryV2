@@ -1,6 +1,6 @@
 # Observation Discipline and Freshness Recovery
 
-Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conclusion-injection prohibitions are defined once in [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules).
+Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conclusion-injection prohibitions are defined once in [Core Rules](core-rules.md).
 
 ## 1. Reading Source Code in Usage Context
 

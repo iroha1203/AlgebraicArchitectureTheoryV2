@@ -21,7 +21,7 @@ cli="$bundle/bin/archsig"
 同梱サンプル（全 9 ユースケース＋負例）を隔離作業ディレクトリで一括検証するには次を実行します（Python 不要）。
 
 ```sh
-sh "$bundle/skills/archsig-observe/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
+sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
 `ALL CHECKS PASSED (25 cases)` が表示されれば準備完了です。

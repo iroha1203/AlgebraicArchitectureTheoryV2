@@ -1,6 +1,6 @@
 # Unified Inputs and DSL Reference
 
-Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conclusion-injection prohibitions are defined once in [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules). This reference documents Unified DSL grammar, strict types, contextual keywords, and formatting.
+Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conclusion-injection prohibitions are defined once in [Core Rules](core-rules.md). This reference documents Unified DSL grammar, strict types, contextual keywords, and formatting.
 
 ## 1. File Types and Anchoring
 

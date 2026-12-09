@@ -1,17 +1,25 @@
-# Chapter 3: Using the Bundled SKILL (`archsig-observe`)
+# Chapter 3: Using the Bundled SKILLs
 
 [<- Chapter 2: Quickstart](02-quickstart.md) | [Back to Contents](README.md) | [Next: Inputs & Outputs ->](04-inputs-and-outputs.md)
 
 ## 1. Why Use the Bundled SKILL and How to Install It
 
-Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. `skills/archsig-observe/SKILL.md` enforces these invariants systematically across all 16 CLI commands, prevents test files or guessed defaults from polluting observations, and guards anchor freshness with `archsig.lock`.
+Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. ArchSig v0.6.0 ships **5 bundled SKILLs** backed by a shared reference foundation (`skills/_shared/`) that enforce these invariants systematically across all 16 CLI commands, prevent test files or guessed defaults from polluting observations, and guard anchor freshness with `archsig.lock`.
+
+| Category | SKILL Name | Primary Use Case & Prerequisite |
+| --- | --- | --- |
+| **Specialized (daily dev)** | `archsig-spec-check` | Audit code against specs, PRDs, architecture conventions, or coding rules (`verify`, `plan-obs`, `triage`) |
+| **Specialized (daily dev)** | `archsig-diff-check` | Check PR / local diffs for freshness drift, impacted laws, and regressions (**requires an existing workspace**; stops and guides initial law setup if missing) |
+| **Specialized (daily dev)** | `archsig-design-explore` | Explore minimal repairs, Pareto scopes, future-requirement resilience, internal replacements, and staged migrations |
+| **Integrated (all-in-one)** | `archsig-observe` | Cross-cutting workflows, large initial modeling, TLA+ bridge (`tla export`/`ingest`), multi-service assembly, trace realization, and all 16 commands |
+| **Advisor (read-only)** | `archsig-help` | Non-mutating guide that reads shared references and manuals to recommend the right SKILL, DSL, command chain, or error recovery |
 
 ### Installing Into Major AI Coding Agents
 
-From an extracted release bundle `$bundle`, copy or link `skills/archsig-observe/` into your agent's skill directory:
+From an extracted release bundle `$bundle`, copy or link **`skills/_shared/` alongside the SKILL directories you want to use (or the entire `skills/` contents)** into the same parent skills directory:
 
-- **OpenAI Codex / Claude Code / generic workspaces**: place `skills/archsig-observe/` (including `agents/openai.yaml` for default prompt metadata) under `.codex/skills/archsig-observe` (or `$CODEX_HOME/skills/archsig-observe`), `.claude/skills/archsig-observe`, or your tool's equivalent skills root.
-- **3-step CLI resolution**: When invoked outside the extracted bundle, the SKILL resolves `cli` in order: (1) explicit path or `$ARCHSIG_BIN` -> (2) bundle-relative `"$skill/../../bin/archsig"` -> (3) `command -v archsig` on `$PATH`, and verifies `format: "archsig.response/1"` and `semantics: "archsig/0.6.0"` via `archsig version`. If missing or incompatible in all three locations, it reports unverified and stops without compiling from source.
+- **OpenAI Codex / Claude Code / generic workspaces**: place `skills/_shared/` and `skills/archsig-*/` (including `agents/openai.yaml` for default prompt metadata) under `.codex/skills/` (or `$CODEX_HOME/skills/`), `.claude/skills/`, or your tool's equivalent skills root.
+- **3-step CLI resolution**: When invoked outside the extracted bundle, each execution SKILL resolves `cli` in order: (1) explicit path or `$ARCHSIG_BIN` -> (2) bundle-relative `"$skill/../../bin/archsig"` -> (3) `command -v archsig` on `$PATH`, and verifies `format: "archsig.response/1"` and `semantics: "archsig/0.6.0"` via `archsig version`. If missing or incompatible in all three locations, it reports unverified and stops without compiling from source.
 
 ## 2. Four-Part Framing and Example Prompt
 
@@ -38,16 +46,16 @@ Allow: rerouting dependency edges (`from` stays `fix`ed). Record parser/linter o
 4. **4-stage freshness recovery & post-edit diffing**:
    - After code edits: (1) run `status --freshness` and `diff --impact`; (2) run `lock --relocate` for `line_shifted` anchors; (3) inspect every `stale_content` anchor individually—record `v2 extends v1` if behavior/values changed, or rehash only verified unchanged anchors via `archsig lock --rehash --anchor "rel/path:L1-L2"` (never run bare `--rehash` without `--anchor` silently); (4) review `proof_scope` (`exact_algebraic_model` vs `bounded_model_check`), edit real code after human approval, and verify with `archsig diff v1 v2` and tests.
 
-## 4. Bundled References and Smoke Verification
+## 4. Shared References (`skills/_shared/`) and Smoke Verification
 
-Load only the reference needed from `skills/archsig-observe/references/`:
+Load only the reference needed from `skills/_shared/references/`:
 
-- `cli-workflow.md` (all 16 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 4 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
+- `core-rules.md` (single source of truth for 3-step binary resolution, layer boundaries, 5 non-confusion rules, 4-stage freshness guardrail, 4 HumanGates) / `cli-workflow.md` (all 16 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 4 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
 
-Run `verify-assets.sh` in an isolated temp directory to verify every fixture and contract without Python or `jq`:
+Run `verify-assets.sh` in an isolated temp directory to verify every fixture, negative contract, and relative link across all 5 SKILLs without Python or `jq`:
 
 ```sh
-sh "$skill/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
+sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
 ## 5. Four Human Decision Gates (`HumanGate`)

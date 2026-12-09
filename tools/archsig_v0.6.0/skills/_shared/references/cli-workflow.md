@@ -1,6 +1,6 @@
 # ArchSig v0.6.0 CLI Workflow
 
-For layer separation, provenance discipline, and freshness recovery rules, see [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules).
+For layer separation, provenance discipline, and freshness recovery rules, see [Core Rules](core-rules.md).
 
 ## 1. All 16 CLI Commands
 

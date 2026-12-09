@@ -1,6 +1,6 @@
 # Goal Routing and SHIGURE Operation
 
-For the 5 non-confusion rules, layer separation, and conclusion-injection bans, see [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules). Never select internal solver backend identifiers manually—author Unified DSL inputs (`*.atoms`, `*.law`, `*.archmap`) and invoke one of the 6 compute commands (plus `tla export`/`ingest`); ArchSig automatically selects exact backends, proves or refutes hypotheses, or fails closed (`undetermined`, exit `2`).
+For the 5 non-confusion rules, layer separation, and conclusion-injection bans, see [Core Rules](core-rules.md). Never select internal solver backend identifiers manually—author Unified DSL inputs (`*.atoms`, `*.law`, `*.archmap`) and invoke one of the 6 compute commands (plus `tla export`/`ingest`); ArchSig automatically selects exact backends, proves or refutes hypotheses, or fails closed (`undetermined`, exit `2`).
 
 ## 1. Natural-Language Problem -> DSL + Command Chain Routing
 
