@@ -68,14 +68,13 @@ struct WhyNotState {
     joint_goal_decided: bool,
     lowered_prob: Option<LoweredSolveProblem>,
     effective_invertibles: Vec<LoweredConstraint>,
+    slot_info_opt: Option<Box<FiniteChangeSlotInfo>>,
+    fixed_slots_set: BTreeSet<(String, String)>,
+    eff_targets: Vec<String>,
 }
 
 type EarlyReturn = (ResponseEnvelope, EvidenceDoc);
 type BoxedEarlyReturn = Box<IrResult<EarlyReturn>>;
-type SlotFixAllow = (
-    Option<Box<FiniteChangeSlotInfo>>,
-    BTreeSet<(String, String)>,
-);
 
 enum StageStep {
     Continue,
@@ -174,39 +173,50 @@ pub(crate) fn run_solve_why_not(
         joint_goal_decided: false,
         lowered_prob: None,
         effective_invertibles: Vec::new(),
+        slot_info_opt: None,
+        fixed_slots_set: BTreeSet::new(),
+        eff_targets: Vec::new(),
     };
 
-    let (slot_info_opt, fixed_slots_set) =
-        match collect_slot_info_and_check_fix_allow(&wctx, &inputs, &mut state) {
-            Ok(pair) => pair,
-            Err(early) => return *early,
-        };
-    let when_tuples = match &slot_info_opt {
-        Some(info) => info.when_active_tuples.as_deref(),
+    if let StageStep::Done(early) =
+        collect_slot_info_and_check_fix_allow(&wctx, &inputs, &mut state)
+    {
+        return *early;
+    }
+    let when_tuples_vec: Option<Vec<BTreeMap<String, IrValue>>> = state
+        .slot_info_opt
+        .as_ref()
+        .and_then(|info| info.when_active_tuples.clone());
+    let when_tuples: Option<&[BTreeMap<String, IrValue>]> = match &state.slot_info_opt {
+        Some(_) => when_tuples_vec.as_deref(),
         None => Some(&[][..]),
     };
 
     if let StageStep::Done(early) = evaluate_algebraic_reachability(
         &mut wctx,
         &inputs,
-        &fixed_slots_set,
+        &state.fixed_slots_set.clone(),
         when_tuples,
         &mut state,
     ) {
         return *early;
     }
+    let slot_info_ref = state.slot_info_opt.clone();
     if let StageStep::Done(early) = evaluate_fixed_views_and_goals(
         &wctx,
         &inputs.overlay,
-        slot_info_opt.as_deref(),
+        slot_info_ref.as_deref(),
         when_tuples,
         &mut state,
     ) {
         return *early;
     }
 
-    let eff_targets = match (
-        slot_info_opt.as_ref().map(|i| i.effective_targets.clone()),
+    state.eff_targets = match (
+        state
+            .slot_info_opt
+            .as_ref()
+            .map(|i| i.effective_targets.clone()),
         state
             .lowered_prob
             .as_ref()
@@ -217,29 +227,21 @@ pub(crate) fn run_solve_why_not(
             collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?
         }
     };
+    let eff_targets_tmp = state.eff_targets.clone();
     if let StageStep::Done(early) =
-        evaluate_required_invariants(&wctx, inputs.overlay.clone(), &eff_targets, &mut state)
+        evaluate_required_invariants(&wctx, inputs.overlay.clone(), &eff_targets_tmp, &mut state)
     {
         return *early;
     }
 
-    resolve_verdict_and_independent_reeval(
-        &wctx,
-        cache_key,
-        &inputs,
-        slot_info_opt.as_deref(),
-        &fixed_slots_set,
-        when_tuples,
-        &eff_targets,
-        state,
-    )
+    resolve_verdict_and_independent_reeval(&wctx, cache_key, &inputs, state)
 }
 
 fn collect_slot_info_and_check_fix_allow(
     wctx: &WhyNotCtx<'_>,
     inputs: &NormalizedWhyNotInputs,
     state: &mut WhyNotState,
-) -> Result<SlotFixAllow, BoxedEarlyReturn> {
+) -> StageStep {
     let ctx = wctx.ctx;
     let slot_info_opt = match collect_change_slot_info(
         ctx.ir,
@@ -278,7 +280,7 @@ fn collect_slot_info_and_check_fix_allow(
             None
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return Err(Box::new(finalize_interrupted(
+            return StageStep::done(finalize_interrupted(
                 ctx,
                 "solve",
                 wctx.canon,
@@ -286,7 +288,7 @@ fn collect_slot_info_and_check_fix_allow(
                 detail,
                 state.backends.clone(),
                 wctx.inputs_doc.clone(),
-            )));
+            ));
         }
         Err(EvalError::Undetermined {
             code,
@@ -304,7 +306,7 @@ fn collect_slot_info_and_check_fix_allow(
             ));
             None
         }
-        Err(e) => return Err(Box::new(Err(eval_err_to_ir(e)))),
+        Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
     };
     state.app_checks.push(ApplicabilityCheck {
         name: "when_guard_applicable".to_owned(),
@@ -415,7 +417,9 @@ fn collect_slot_info_and_check_fix_allow(
         }
     }
 
-    Ok((slot_info_opt, fixed_slots_set))
+    state.slot_info_opt = slot_info_opt;
+    state.fixed_slots_set = fixed_slots_set;
+    StageStep::Continue
 }
 
 fn evaluate_algebraic_reachability(
@@ -1023,15 +1027,10 @@ fn evaluate_required_invariants(
     StageStep::Continue
 }
 
-#[allow(clippy::too_many_arguments)]
 fn resolve_verdict_and_independent_reeval(
     wctx: &WhyNotCtx<'_>,
     cache_key: Option<&CommandCacheKey>,
     inputs: &NormalizedWhyNotInputs,
-    slot_info_opt: Option<&FiniteChangeSlotInfo>,
-    fixed_slots_set: &BTreeSet<(String, String)>,
-    when_tuples: Option<&[BTreeMap<String, IrValue>]>,
-    eff_targets: &[String],
     mut state: WhyNotState,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let ctx = wctx.ctx;
@@ -1090,6 +1089,10 @@ fn resolve_verdict_and_independent_reeval(
 
     // S-4: `Established` 候補は独立オーバーレイ・多項式再評価で検算し、未検証の `Refuted`/`Undetermined` には
     // 偽の `reevaluation_verified=true` / `checked=true` を付与しない。
+    let when_tuples = match &state.slot_info_opt {
+        Some(info) => info.when_active_tuples.as_deref(),
+        None => Some(&[][..]),
+    };
     let (reevaluation_verified, reevaluation_doc) = if verdict == Verdict::Established {
         match reevaluate_established_candidate(
             ctx,
@@ -1099,10 +1102,10 @@ fn resolve_verdict_and_independent_reeval(
                 req: wctx.req,
                 is_alg: wctx.is_alg,
                 norm_assigns: &inputs.norm_assigns,
-                fixed_slots_set,
-                slot_info_opt,
+                fixed_slots_set: &state.fixed_slots_set,
+                slot_info_opt: state.slot_info_opt.as_deref(),
                 when_tuples,
-                eff_targets,
+                eff_targets: &state.eff_targets,
                 lowered_prob: state.lowered_prob.as_ref(),
                 effective_invertibles: &state.effective_invertibles,
                 witness_param_lits: state.witness_param_lits.as_ref(),
