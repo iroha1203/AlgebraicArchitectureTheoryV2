@@ -7,13 +7,14 @@ use crate::compose::{
     resolve_correspondence_ir, resolve_expose,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
+    PolyLowerEnv, PolyLowerError, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, handle_eval_err_or_undet,
     run_shigure_guarded, run_shigure_validated,
 };
+use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, IrCorrClause, IrError, IrInvariant, IrResult,
@@ -330,7 +331,7 @@ pub fn run_internal_replace(
     };
 
     let strict_iso = match build_strict_iso_from_corrs(
-        ctx.ir,
+        ctx,
         req,
         &domain,
         &shared_type_fields,
@@ -339,7 +340,7 @@ pub fn run_internal_replace(
         &after_internal,
     )? {
         Ok(s) => s,
-        Err(detail) => {
+        Err(EvalError::Invalid(detail)) => {
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -354,6 +355,9 @@ pub fn run_internal_replace(
                     inputs_doc,
                 },
             );
+        }
+        Err(e) => {
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }
     };
 
@@ -598,14 +602,15 @@ fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
 }
 
 fn build_strict_iso_from_corrs(
-    ir: &UnifiedIr,
+    ctx: &CompileCtx<'_>,
     req: &ComposeRequest,
     domain: &CoeffDomain,
     shared_type_fields: &BTreeSet<(String, String)>,
     leaked_type_fields: &BTreeSet<(String, String)>,
     before_internal: &[String],
     after_internal: &[String],
-) -> IrResult<Result<Option<StrictIsoWitnessSpec>, String>> {
+) -> IrResult<Result<Option<StrictIsoWitnessSpec>, EvalError>> {
+    let ir = ctx.ir;
     if req.correspondences.is_empty() {
         return Ok(Ok(None));
     }
@@ -665,11 +670,11 @@ fn build_strict_iso_from_corrs(
             let pe = match expr_to_poly(expr, &penv, 0) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(Err(format!(
+                    return Ok(Err(EvalError::invalid(format!(
                         "correspondence `{}` lift `{field}` lowering failed: {}",
                         corr.qname,
                         e.message()
-                    )));
+                    ))));
                 }
             };
             forward.insert(av.clone(), pe.clone());
@@ -690,18 +695,37 @@ fn build_strict_iso_from_corrs(
                     .collect();
                 let mut all_vars = vec![bv.clone()];
                 all_vars.extend(other_vars.iter().cloned());
-                if let Ok((vo, eb)) = ExprBindings::from_slices(&all_vars, &[], &[])
-                    && let Some((coeffs, neg_beta)) = polyexpr_to_affine_row(&pe, &eb, &vo, domain)
-                    && let Some(inv_pe) = invert_affine_with_shared(
-                        domain,
-                        &coeffs[0],
-                        &neg_beta,
-                        &av,
-                        &other_vars,
-                        &coeffs[1..],
-                    )
-                {
-                    backward.insert(bv.clone(), inv_pe);
+                if let Ok((vo, eb)) = ExprBindings::from_slices(&all_vars, &[], &[]) {
+                    let aff_opt = match run_shigure_guarded(ir, ctx.control, || {
+                        polyexpr_to_affine_row(&pe, &eb, &vo, domain)
+                    }) {
+                        Ok(Ok(opt)) => opt,
+                        Ok(Err(PolyLowerError::Cancelled { signal, detail })) => {
+                            return Ok(Err(EvalError::interrupted(signal, detail)));
+                        }
+                        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => {
+                            return Ok(Err(EvalError::undetermined(
+                                UndeterminedCode::ResourceLimitExceeded,
+                                detail,
+                            )));
+                        }
+                        Ok(Err(_)) => None,
+                        Err(e @ EvalError::Interrupted { .. })
+                        | Err(e @ EvalError::Undetermined { .. }) => return Ok(Err(e)),
+                        Err(_) => None,
+                    };
+                    if let Some((coeffs, neg_beta)) = aff_opt
+                        && let Some(inv_pe) = invert_affine_with_shared(
+                            domain,
+                            &coeffs[0],
+                            &neg_beta,
+                            &av,
+                            &other_vars,
+                            &coeffs[1..],
+                        )
+                    {
+                        backward.insert(bv.clone(), inv_pe);
+                    }
                 }
             }
         }
@@ -710,10 +734,10 @@ fn build_strict_iso_from_corrs(
         return Ok(Ok(None));
     }
     if forward.len() != after_internal.len() || backward.len() != before_internal.len() {
-        return Ok(Err(format!(
+        return Ok(Err(EvalError::invalid(format!(
             "correspondence `{}` lift mapping cannot be completely inverted onto before internal variables",
             corr.qname
-        )));
+        ))));
     }
     Ok(Ok(Some(StrictIsoWitnessSpec { forward, backward })))
 }

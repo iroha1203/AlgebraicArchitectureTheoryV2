@@ -4,8 +4,8 @@ mod common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
-    CompileCtx, SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
-    run_ariadne_optimize_scope_with_stats,
+    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
+    compile_and_run_solve, compile_and_run_verify, run_ariadne_optimize_scope_with_stats,
 };
 use archsig_ir::{InterruptKind, SourceFreshness, Verdict};
 use common::{TempDir, compile_inline};
@@ -419,6 +419,89 @@ archmap MValFp using ValFp {
     };
     let (env_cancel, _) = compile_and_run_verify(&ctx_cancel, &req)
         .expect("validate_safe_scheme_task cancel must map to Interrupted envelope, not IrError");
+    assert_eq!(env_cancel.verdict, Verdict::Interrupted);
+    assert_eq!(env_cancel.interrupt_kind, Some(InterruptKind::Timeout));
+    assert_eq!(env_cancel.exit_code, 124);
+}
+
+#[test]
+fn checked_task_validate_paths_honor_limits_and_cancel() {
+    let schema = r#"
+schema ChkFp version 1 {
+  entity Svc "s" {
+    x: Fp(5) "x";
+  }
+}
+"#;
+    let law = r#"
+law LChkFp using ChkFp {
+  invariant required x_ok(s: Svc) {
+    s.x == 1 mod 5
+  }
+}
+"#;
+    let map = r#"
+archmap MChkFp using ChkFp {
+  origin o observed via runtime_observation @ "chk.rs:1";
+  snapshot s1 by o {
+    subject sv: Svc { x = missing; }
+  }
+  interpretation i1 on s1 {
+    branch b1 where true by o {
+      sv.x = 1 mod 5;
+    }
+    branch b2 where true by o {
+      sv.x = 2 mod 5;
+    }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    let req = PlanObsRequest {
+        mode: PlanObsMode::Interpretation,
+        snapshot: Some("s1".to_owned()),
+        targets: vec!["LChkFp.x_ok".to_owned()],
+        interpretation: Some("i1".to_owned()),
+        ..PlanObsRequest::default()
+    };
+
+    // CheckedRobustnessTask::validate で max_bigint_bits = 1 が exit 2 (exit 65 ではない) になること
+    ir.limits.max_bigint_bits = 1;
+    let ok_ctl = Control::unlimited();
+    let ctx_lim = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &ok_ctl,
+        no_cache: true,
+        no_fsync: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_lim, _) = compile_and_run_plan_obs(&ctx_lim, &req)
+        .expect("CheckedRobustnessTask::validate limit must map to Undetermined, not IrError");
+    assert_eq!(env_lim.verdict, Verdict::Undetermined);
+    assert_eq!(env_lim.exit_code, 2);
+    assert!(
+        env_lim
+            .findings
+            .iter()
+            .any(|f| f.code == "resource_limit_exceeded"),
+        "expected resource_limit_exceeded finding, got {:?}",
+        env_lim.findings
+    );
+
+    // CheckedRobustnessTask::validate で協調中断が Interrupted (exit 124) になること
+    ir.limits.max_bigint_bits = 4096;
+    let (cancel_ctl, _) = cancel_at_work_hit(0);
+    let ctx_cancel = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &cancel_ctl,
+        no_cache: true,
+        no_fsync: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_cancel, _) = compile_and_run_plan_obs(&ctx_cancel, &req)
+        .expect("CheckedRobustnessTask::validate cancel must map to Interrupted, not IrError");
     assert_eq!(env_cancel.verdict, Verdict::Interrupted);
     assert_eq!(env_cancel.interrupt_kind, Some(InterruptKind::Timeout));
     assert_eq!(env_cancel.exit_code, 124);

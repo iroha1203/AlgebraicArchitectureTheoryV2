@@ -13,8 +13,9 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, slot_keys_to_missing_slots, try_load_cached_compute,
+    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    try_load_cached_compute,
 };
 use crate::triage::aliases::run_triage_aliases;
 use crate::triage::lower::{
@@ -596,9 +597,14 @@ fn run_triage_multisource(
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = match CheckedMultisourceTask::validate(spec) {
+    let checked = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "multisource_validation",
+        || CheckedMultisourceTask::validate(spec),
+    ) {
         Ok(c) => c,
-        Err(e) => {
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -606,7 +612,7 @@ fn run_triage_multisource(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("multisource task validation failed: {e:?}"),
+                    detail: format!("multisource task validation failed: {detail}"),
                     backends_used: vec![BackendKind::Multisource],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
@@ -614,6 +620,16 @@ fn run_triage_multisource(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+            );
+        }
+        Err(e) => {
+            return handle_eval_err_or_undet(
+                ctx,
+                "triage",
+                canonical_args,
+                vec![BackendKind::Multisource],
+                inputs_doc,
+                e,
             );
         }
     };

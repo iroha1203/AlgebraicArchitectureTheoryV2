@@ -363,7 +363,8 @@ pub(crate) fn run_solve_why_not(
                         alg_fp_solutions = sol.fp_solutions;
                         effective_invertibles = sol.invertibles;
                         extra_scalar_env = build_scalar_env(ch, &sol.sample_params);
-                        if check_invertibles_on_sample(
+                        match check_invertibles_on_sample(
+                            ctx,
                             &effective_invertibles,
                             &sol.sample_params,
                             &prob.domain,
@@ -371,7 +372,13 @@ pub(crate) fn run_solve_why_not(
                             &mut violation_findings,
                             &mut undet_findings,
                         ) {
-                            alg_undetermined = true;
+                            Ok(true) => alg_undetermined = true,
+                            Ok(false) => {}
+                            Err((signal, detail)) => {
+                                return finalize_interrupted(
+                                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
+                                );
+                            }
                         }
                         witness_param_lits = Some(sol.sample_params);
                     }

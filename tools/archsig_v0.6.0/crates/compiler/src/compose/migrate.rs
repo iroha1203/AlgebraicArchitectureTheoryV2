@@ -9,10 +9,10 @@ use crate::compose::{
     resolve_migration,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_shigure_provenance,
-    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    run_shigure_validated, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
+    build_shigure_provenance, finalize_compute_outcome, finalize_interrupted,
+    finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
+    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -243,6 +243,23 @@ pub fn run_migrate(
                 },
             );
         }
+        MigrateProtoExec::Undetermined(code, detail) => {
+            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key: None,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions,
+                    inputs_doc,
+                },
+            );
+        }
         MigrateProtoExec::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
@@ -444,17 +461,18 @@ pub fn run_migrate(
             );
         }
         Some(MigrateCorrOutcome::Undetermined(code, detail)) => {
+            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
                     canon,
-                    cache_key,
+                    cache_key: None,
                     backends,
                     scope_kind: ProofScopeKind::BoundedModelCheck,
                     code,
                     detail,
                     locations: Vec::new(),
-                    next_actions: Vec::new(),
+                    next_actions,
                     inputs_doc,
                 },
             );

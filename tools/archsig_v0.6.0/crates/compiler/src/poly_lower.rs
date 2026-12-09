@@ -540,51 +540,55 @@ pub(crate) fn polys_to_affine_rows<C: RingCoeff>(
     (mat, rhs)
 }
 
+fn map_alg_to_poly_lower<T>(res: Result<T, AlgebraError>) -> Result<Option<T>, PolyLowerError> {
+    match res {
+        Ok(v) => Ok(Some(v)),
+        Err(AlgebraError::Cancelled { signal, detail }) => {
+            Err(PolyLowerError::Cancelled { signal, detail })
+        }
+        Err(AlgebraError::ResourceLimitExceeded { detail, .. }) => {
+            Err(PolyLowerError::ResourceLimitExceeded(detail))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+fn affine_poly_lits<C: RingCoeff>(
+    poly: Poly<C>,
+    n: usize,
+    zero: &C,
+    to_lit: impl Fn(C) -> Option<ScalarLit>,
+) -> Option<(Vec<ScalarLit>, ScalarLit)> {
+    if !poly.is_affine() {
+        return None;
+    }
+    let (row, c) = try_affine_row_from_poly(&poly, n, zero)?;
+    Some((row.into_iter().map(&to_lit).collect::<Option<Vec<_>>>()?, to_lit(c)?))
+}
+
 /// `ExprBindings` を用いて `PolyExpr` を `Poly` 経由でアフィン形式へ変換する。
 pub(crate) fn polyexpr_to_affine_row(
     pe: &PolyExpr,
     bindings: &ExprBindings,
     var_order: &VarOrder,
     domain: &CoeffDomain,
-) -> Option<(Vec<ScalarLit>, ScalarLit)> {
+) -> Result<Option<(Vec<ScalarLit>, ScalarLit)>, PolyLowerError> {
     let n = var_order.len();
-    match domain {
-        CoeffDomain::Q => {
-            let poly = Poly::from_expr_q(pe, bindings).ok()?;
-            if !poly.is_affine() {
-                return None;
+    Ok(match domain {
+        CoeffDomain::Q => map_alg_to_poly_lower(Poly::from_expr_q(pe, bindings))?
+            .and_then(|p| affine_poly_lits(p, n, &Rat::zero(), |r| ScalarLit::rat(r.num().clone(), r.den().clone()))),
+        CoeffDomain::Z => map_alg_to_poly_lower(Poly::from_expr_z(pe, bindings))?
+            .and_then(|p| affine_poly_lits(p, n, &BigInt::zero(), |z| Some(ScalarLit::Z(z)))),
+        CoeffDomain::Fp(m) => match map_alg_to_poly_lower(Poly::from_expr_fp(pe, bindings, m))? {
+            None => None,
+            Some(p) => {
+                let Some(zero_fp) = map_alg_to_poly_lower(FpElem::try_zero(m.clone()))? else {
+                    return Ok(None);
+                };
+                affine_poly_lits(p, n, &zero_fp, |fp| ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone()))
             }
-            let (row, c) = try_affine_row_from_poly(&poly, n, &Rat::zero())?;
-            let row_lits = row
-                .into_iter()
-                .map(|r| ScalarLit::rat(r.num().clone(), r.den().clone()))
-                .collect::<Option<Vec<_>>>()?;
-            let c_lit = ScalarLit::rat(c.num().clone(), c.den().clone())?;
-            Some((row_lits, c_lit))
-        }
-        CoeffDomain::Z => {
-            let poly = Poly::from_expr_z(pe, bindings).ok()?;
-            if !poly.is_affine() {
-                return None;
-            }
-            let (row, c) = try_affine_row_from_poly(&poly, n, &BigInt::zero())?;
-            Some((row.into_iter().map(ScalarLit::Z).collect(), ScalarLit::Z(c)))
-        }
-        CoeffDomain::Fp(m) => {
-            let poly = Poly::from_expr_fp(pe, bindings, m).ok()?;
-            if !poly.is_affine() {
-                return None;
-            }
-            let zero_fp = FpElem::try_zero(m.clone()).ok()?;
-            let (row, c) = try_affine_row_from_poly(&poly, n, &zero_fp)?;
-            let row_lits = row
-                .into_iter()
-                .map(|fp| ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone()))
-                .collect::<Option<Vec<_>>>()?;
-            let c_lit = ScalarLit::fp(BigInt::from(c.value().clone()), m.clone())?;
-            Some((row_lits, c_lit))
-        }
-    }
+        },
+    })
 }
 
 /// アフィン形式 `a_0*x_0 + ... + a_{n-1}*x_{n-1} = rhs`（`poly = 0`）を抽出する。

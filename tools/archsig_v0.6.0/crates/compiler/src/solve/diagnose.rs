@@ -448,13 +448,20 @@ fn run_lift_and_artin_diagnosis(
         .map(|v| (v.clone(), zero_lit.clone()))
         .collect();
     let total_laws = laws.len();
-    let vanishing_laws: Vec<NamedPoly> = laws
-        .into_iter()
-        .filter(|np| {
-            crate::solve::restore::eval_poly_expr_at(&np.expr, &zero_params, &lift_dom)
-                .is_ok_and(|v| v == zero_lit)
-        })
-        .collect();
+    let mut vanishing_laws = Vec::new();
+    for np in laws {
+        match crate::solve::restore::eval_poly_expr_at_checked(
+            &np.expr,
+            &zero_params,
+            &lift_dom,
+            ctx.ir.limits.max_bigint_bits,
+            ctx.control,
+        ) {
+            Ok(v) if v == zero_lit => vanishing_laws.push(np),
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
+    }
     if vanishing_laws.is_empty() {
         return Ok(());
     }

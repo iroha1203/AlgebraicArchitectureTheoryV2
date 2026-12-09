@@ -136,17 +136,6 @@ pub(crate) fn eval_poly_expr_at_checked(
     Ok(out)
 }
 
-pub(crate) fn eval_poly_expr_at(
-    poly: &PolyExpr,
-    params: &BTreeMap<String, ScalarLit>,
-    domain: &CoeffDomain,
-) -> Result<ScalarLit, String> {
-    let limits = archsig_shigure::control::active_limits();
-    let control = archsig_shigure::control::active_control();
-    eval_poly_expr_at_checked(poly, params, domain, limits.max_bigint_bits, &control)
-        .map_err(|e| e.to_string())
-}
-
 pub(crate) fn restore_and_reeval_candidate(
     ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,

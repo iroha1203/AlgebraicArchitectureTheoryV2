@@ -8,8 +8,8 @@ use crate::plan_obs::interp_lower::{
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, slot_keys_to_missing_slots,
+    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_ir::model::FieldState;
@@ -244,12 +244,24 @@ pub(crate) fn run_plan_obs_interpretation(
         fine_base_value: None,
         provenance: provenance.clone(),
     };
-    let checked_rob = CheckedRobustnessTask::validate(rob_spec).map_err(|e| {
-        IrError::invalid(
-            "robustness_validation",
-            format!("robustness task validation failed: {e:?}"),
-        )
-    })?;
+    let checked_rob = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "robustness_validation",
+        || CheckedRobustnessTask::validate(rob_spec),
+    ) {
+        Ok(c) => c,
+        Err(e) => {
+            return handle_eval_err_or_undet(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                vec![BackendKind::Robustness],
+                inputs_doc,
+                e,
+            );
+        }
+    };
 
     let rob_out =
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_robustness_task(&checked_rob)) {
@@ -332,9 +344,14 @@ pub(crate) fn run_plan_obs_interpretation(
             check_universal_ring: false,
             provenance: provenance.clone(),
         };
-        let checked_chev = match CheckedChevalleyTask::validate(chev_spec) {
+        let checked_chev = match run_shigure_validated(
+            ctx.ir,
+            ctx.control,
+            "chevalley_validation",
+            || CheckedChevalleyTask::validate(chev_spec),
+        ) {
             Ok(c) => c,
-            Err(e) => {
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
                 return finalize_undetermined_outcome(
                     ctx,
                     Some(cache_key),
@@ -342,7 +359,7 @@ pub(crate) fn run_plan_obs_interpretation(
                         command: "plan-obs",
                         canonical_args,
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("chevalley task validation failed: {e:?}"),
+                        detail: format!("chevalley task validation failed: {detail}"),
                         backends_used,
                         scope_kind: ProofScopeKind::ExactAlgebraicModel,
                         vacuously_true_empty_fiber: false,
@@ -350,6 +367,16 @@ pub(crate) fn run_plan_obs_interpretation(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "plan-obs",
+                    canonical_args,
+                    backends_used,
+                    inputs_doc,
+                    e,
                 );
             }
         };
@@ -405,12 +432,24 @@ pub(crate) fn run_plan_obs_interpretation(
         law_readout: None,
         provenance: provenance.clone(),
     };
-    let checked_obs = CheckedObservationTask::validate(obs_spec).map_err(|e| {
-        IrError::invalid(
-            "observation_validation",
-            format!("observation task validation failed: {e:?}"),
-        )
-    })?;
+    let checked_obs = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "observation_validation",
+        || CheckedObservationTask::validate(obs_spec),
+    ) {
+        Ok(c) => c,
+        Err(e) => {
+            return handle_eval_err_or_undet(
+                ctx,
+                "plan-obs",
+                canonical_args,
+                backends_used,
+                inputs_doc,
+                e,
+            );
+        }
+    };
 
     let obs_out =
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_observation_task(&checked_obs)) {
@@ -583,9 +622,14 @@ pub(crate) fn run_plan_obs_interpretation(
             provenance,
             undeclared_unobserved_slots: Vec::new(),
         };
-        let checked_rep = match CheckedRepairObsTask::validate(rep_spec) {
+        let checked_rep = match run_shigure_validated(
+            ctx.ir,
+            ctx.control,
+            "adaptive_repair_obs_validation",
+            || CheckedRepairObsTask::validate(rep_spec),
+        ) {
             Ok(c) => c,
-            Err(e) => {
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
                 return finalize_undetermined_outcome(
                     ctx,
                     Some(cache_key),
@@ -593,7 +637,7 @@ pub(crate) fn run_plan_obs_interpretation(
                         command: "plan-obs",
                         canonical_args,
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("adaptive repair_obs validation failed: {e:?}"),
+                        detail: format!("adaptive repair_obs validation failed: {detail}"),
                         backends_used,
                         scope_kind: ProofScopeKind::ExactAlgebraicModel,
                         vacuously_true_empty_fiber: false,
@@ -601,6 +645,16 @@ pub(crate) fn run_plan_obs_interpretation(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "plan-obs",
+                    canonical_args,
+                    backends_used,
+                    inputs_doc,
+                    e,
                 );
             }
         };

@@ -3,7 +3,8 @@
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
     build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::lower::lower_solve_problem;
@@ -197,8 +198,36 @@ pub fn run_solve_optimize(
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = match CheckedRepairObsTask::validate(task) {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "repair_obs_validation", || {
+        CheckedRepairObsTask::validate(task)
+    }) {
         Ok(c) => c,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::RepairObs],
+                inputs_doc,
+            );
+        }
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key: None,
+                ch,
+                code,
+                detail,
+                missing_slots: BTreeSet::new(),
+                acts,
+                inputs_doc,
+            });
+        }
         Err(e) => {
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
@@ -207,7 +236,7 @@ pub fn run_solve_optimize(
                 cache_key,
                 ch,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!("repair_obs spec validation failed: {e:?}"),
+                detail: format!("repair_obs spec validation failed: {e}"),
                 missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
                 inputs_doc,

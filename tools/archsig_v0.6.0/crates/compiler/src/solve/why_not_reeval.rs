@@ -4,7 +4,9 @@ use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, make_undetermined_finding};
 use crate::solve::coalgebra_lower::reconstruct_discrete_assignments;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
-use crate::solve::restore::{eval_poly_expr_at, is_unit_scalar, scalar_to_typed_ir_value};
+use crate::solve::restore::{
+    eval_poly_expr_at_checked, is_unit_scalar, scalar_to_typed_ir_value,
+};
 use crate::solve::{SolveRequest, WhyNotAssignment};
 use archsig_eval::repair::{format_repair_assignments, format_repair_scope};
 use archsig_eval::{
@@ -286,9 +288,18 @@ pub(super) fn reevaluate_established_candidate(
                     slot.subject_id, slot.field_name
                 )));
             };
-            let actual_lit = match eval_poly_expr_at(&slot.post_poly, param_lits, &prob.domain) {
+            let actual_lit = match eval_poly_expr_at_checked(
+                &slot.post_poly,
+                param_lits,
+                &prob.domain,
+                ctx.ir.limits.max_bigint_bits,
+                ctx.control,
+            ) {
                 Ok(v) => v,
-                Err(e) => return Ok(ReevalOutcome::Failed(e)),
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Ok(ReevalOutcome::Interrupted { signal, detail });
+                }
+                Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
             };
             if actual_lit != expected_lit {
                 return Ok(ReevalOutcome::Failed(format!(
@@ -298,7 +309,13 @@ pub(super) fn reevaluate_established_candidate(
             }
         }
         for inv_c in args.effective_invertibles {
-            match eval_poly_expr_at(&inv_c.poly, param_lits, &prob.domain) {
+            match eval_poly_expr_at_checked(
+                &inv_c.poly,
+                param_lits,
+                &prob.domain,
+                ctx.ir.limits.max_bigint_bits,
+                ctx.control,
+            ) {
                 Ok(v) if is_unit_scalar(&v, &prob.domain) => {}
                 Ok(_) => {
                     return Ok(ReevalOutcome::Failed(format!(
@@ -306,7 +323,10 @@ pub(super) fn reevaluate_established_candidate(
                         inv_c.label
                     )));
                 }
-                Err(e) => return Ok(ReevalOutcome::Failed(e)),
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Ok(ReevalOutcome::Interrupted { signal, detail });
+                }
+                Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
             }
         }
     }
@@ -527,16 +547,23 @@ pub(super) fn display_opt_val(val: Option<&IrValue>) -> String {
 }
 
 pub(super) fn check_invertibles_on_sample(
+    ctx: &CompileCtx<'_>,
     invertibles: &[LoweredConstraint],
     sample_params: &BTreeMap<String, ScalarLit>,
     domain: &CoeffDomain,
     alg_params_unique: bool,
     violation_findings: &mut Vec<Finding>,
     undet_findings: &mut Vec<Finding>,
-) -> bool {
+) -> Result<bool, (archsig_common::control::Signal, String)> {
     let mut any_undet = false;
     for (idx, inv_c) in invertibles.iter().enumerate() {
-        match eval_poly_expr_at(&inv_c.poly, sample_params, domain) {
+        match eval_poly_expr_at_checked(
+            &inv_c.poly,
+            sample_params,
+            domain,
+            ctx.ir.limits.max_bigint_bits,
+            ctx.control,
+        ) {
             Ok(val) if !is_unit_scalar(&val, domain) => {
                 if alg_params_unique {
                     let msg = format!(
@@ -572,7 +599,19 @@ pub(super) fn check_invertibles_on_sample(
                 }
             }
             Ok(_) => {}
-            Err(err_msg) => {
+            Err(EvalError::Interrupted { signal, detail }) => return Err((signal, detail)),
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                any_undet = true;
+                undet_findings.push(make_undetermined_finding(
+                    format!("f_whynot_invertible_undet_{idx}"),
+                    code,
+                    detail.clone(),
+                    detail,
+                    &[],
+                ));
+            }
+            Err(err) => {
+                let err_msg = err.to_string();
                 any_undet = true;
                 undet_findings.push(make_undetermined_finding(
                     format!("f_whynot_invertible_undet_{idx}"),
@@ -584,5 +623,5 @@ pub(super) fn check_invertibles_on_sample(
             }
         }
     }
-    any_undet
+    Ok(any_undet)
 }

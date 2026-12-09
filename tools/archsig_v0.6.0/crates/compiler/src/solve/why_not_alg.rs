@@ -3,12 +3,12 @@
 use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::CompileCtx;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
-use crate::solve::restore::{eval_poly_expr_at, is_unit_scalar};
+use crate::solve::restore::{eval_poly_expr_at_checked, is_unit_scalar};
 use crate::solve::why_not_alg_solve::{
     OverlayGoalLowerOutcome, RawSystemResult, build_overlay_goals_and_invertibles,
     map_algebra_err_raw, solve_eq_system,
 };
-use archsig_eval::{SlotKey, format_ir_value};
+use archsig_eval::{EvalError, SlotKey, format_ir_value};
 use archsig_ir::{IrChange, IrValue, UndeterminedCode};
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
@@ -242,7 +242,7 @@ pub(super) fn check_algebraic_allow_reachability(
             OverlayGoalLowerOutcome::Ready { invertibles, .. } => invertibles,
             OverlayGoalLowerOutcome::Early(early) => return early,
         };
-        return filter_fp_invertibles(prob, fp_sols, effective_invertibles);
+        return filter_fp_invertibles(ctx, prob, fp_sols, effective_invertibles);
     }
 
     // 5. Z/Q で自由パラメータが残る場合: `goal` や `invertible` がパラメータを参照しないなら特殊解 1 点で十分。
@@ -345,6 +345,7 @@ pub(super) fn check_algebraic_allow_reachability(
 }
 
 fn filter_fp_invertibles(
+    ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
     fp_sols: Vec<BTreeMap<String, ScalarLit>>,
     invertibles: Vec<LoweredConstraint>,
@@ -362,16 +363,36 @@ fn filter_fp_invertibles(
     for sol in fp_sols {
         let mut all_ok = true;
         for inv_c in &invertibles {
-            match eval_poly_expr_at(&inv_c.poly, &sol, &prob.domain) {
+            match eval_poly_expr_at_checked(
+                &inv_c.poly,
+                &sol,
+                &prob.domain,
+                ctx.ir.limits.max_bigint_bits,
+                ctx.control,
+            ) {
                 Ok(v) if is_unit_scalar(&v, &prob.domain) => {}
                 Ok(_) => {
                     all_ok = false;
                     break;
                 }
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return AlgReachability::Interrupted { signal, detail };
+                }
+                Err(EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                }) => {
+                    return AlgReachability::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: missing_slots.into_iter().collect(),
+                    };
+                }
                 Err(e) => {
                     return AlgReachability::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: e,
+                        detail: e.to_string(),
                         missing_slots: Vec::new(),
                     };
                 }
@@ -411,7 +432,13 @@ fn check_zero_param_allow(
     let prob = args.prob;
     let empty = BTreeMap::new();
     for eq in assigned_eqs.iter().chain(pinned_eqs.iter()) {
-        match eval_poly_expr_at(&eq.poly, &empty, &prob.domain) {
+        match eval_poly_expr_at_checked(
+            &eq.poly,
+            &empty,
+            &prob.domain,
+            ctx.ir.limits.max_bigint_bits,
+            ctx.control,
+        ) {
             Ok(val) if !is_zero_scalar(&val) => {
                 let is_pinned = pinned_eqs
                     .iter()
@@ -439,10 +466,24 @@ fn check_zero_param_allow(
                 });
             }
             Ok(_) => {}
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return AlgReachability::Interrupted { signal, detail };
+            }
+            Err(EvalError::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            }) => {
+                return AlgReachability::Undetermined {
+                    code,
+                    detail,
+                    missing_slots: missing_slots.into_iter().collect(),
+                };
+            }
             Err(e) => {
                 return AlgReachability::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: e,
+                    detail: e.to_string(),
                     missing_slots: Vec::new(),
                 };
             }

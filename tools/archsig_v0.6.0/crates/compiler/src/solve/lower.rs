@@ -16,7 +16,7 @@ use crate::solve::coalgebra_specialize::{
 use crate::solve::lower_expr::{
     FormulaLowerAcc, MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env,
     collect_poly_missing, entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
-    lower_constraint_formula, map_poly_lower_code,
+    lower_constraint_formula, poly_err_to_solve_outcome,
 };
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{SlotKey, resolve_invariant, resolve_view_decl};
@@ -156,14 +156,7 @@ pub fn lower_solve_problem(
     }
     let domain = match detect_coeff_domain(&domain_exprs, &all_params, ir, &ch.module) {
         Ok(d) => d,
-        Err(e) => {
-            return Ok(SolveLowerOutcome::Undetermined {
-                code: map_poly_lower_code(&e),
-                detail: e.message(),
-                missing_slots: BTreeSet::new(),
-                locations: Vec::new(),
-            });
-        }
+        Err(e) => return Ok(poly_err_to_solve_outcome(&e, None, Vec::new())),
     };
 
     let discrete_collect = match collect_discrete_params(
@@ -465,12 +458,11 @@ pub fn lower_solve_problem(
                 let p = match expr_to_poly(value, &pre_env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(SolveLowerOutcome::Undetermined {
-                            code: map_poly_lower_code(&e),
-                            detail: format!("allow `{target}.{field}`: {}", e.message()),
-                            missing_slots: BTreeSet::new(),
-                            locations: provenance_to_location(slot_prov).into_iter().collect(),
-                        });
+                        return Ok(poly_err_to_solve_outcome(
+                            &e,
+                            Some(format!("allow `{target}.{field}`: {}", e.message())),
+                            provenance_to_location(slot_prov).into_iter().collect(),
+                        ));
                     }
                 };
                 collect_poly_missing(snap_id, &p, &mut missing_acc);
@@ -592,12 +584,11 @@ pub fn lower_solve_problem(
                     });
                 }
                 Err(e) => {
-                    return Ok(SolveLowerOutcome::Undetermined {
-                        code: map_poly_lower_code(&e),
-                        detail: format!("invertible clause: {}", e.message()),
-                        missing_slots: BTreeSet::new(),
-                        locations: Vec::new(),
-                    });
+                    return Ok(poly_err_to_solve_outcome(
+                        &e,
+                        Some(format!("invertible clause: {}", e.message())),
+                        Vec::new(),
+                    ));
                 }
             }
         }
@@ -829,12 +820,11 @@ pub fn lower_solve_problem(
                     });
                 }
                 (Err(e), _) | (_, Err(e)) => {
-                    return Ok(SolveLowerOutcome::Undetermined {
-                        code: map_poly_lower_code(&e),
-                        detail: format!("fixed view `{}`: {}", fv.qname, e.message()),
-                        missing_slots: BTreeSet::new(),
-                        locations: Vec::new(),
-                    });
+                    return Ok(poly_err_to_solve_outcome(
+                        &e,
+                        Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
+                        Vec::new(),
+                    ));
                 }
             }
         }

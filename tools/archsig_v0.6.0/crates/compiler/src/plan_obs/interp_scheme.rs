@@ -9,7 +9,7 @@ use crate::plan_obs::interp_lower::{
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, expr_to_poly, int_to_scalar, provenance_to_source_ref,
 };
-use archsig_eval::SlotKey;
+use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::model::FieldState;
 use archsig_ir::{
     BinaryOp, CheckedBranchVal, IrChangeClause, TypedExpr, TypedExprKind, UnaryOp, UndeterminedCode,
@@ -972,6 +972,9 @@ fn verify_polys_use_only(
 
 fn poly_err_to_interp_stop(err: PolyLowerError, snap_id: &str) -> InterpLowerStop {
     match err {
+        PolyLowerError::Cancelled { signal, detail } => {
+            InterpLowerStop::Interrupted(EvalError::interrupted(signal, detail))
+        }
         PolyLowerError::UnsupportedCoeffDomain(detail) => InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnsupportedCoeffRing,
             missing_slots: BTreeSet::new(),

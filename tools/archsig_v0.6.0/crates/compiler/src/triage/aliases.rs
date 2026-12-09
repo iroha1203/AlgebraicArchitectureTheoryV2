@@ -6,8 +6,8 @@ use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, slot_keys_to_missing_slots,
+    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
 use archsig_eval::expr::{EvalCtx, eval_expr};
@@ -407,9 +407,14 @@ pub(crate) fn run_triage_aliases(
         undeclared_unobserved_slots: undeclared_slots,
     };
 
-    let checked = match CheckedOccurrenceTask::validate(spec) {
+    let checked = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "occurrence_validation",
+        || CheckedOccurrenceTask::validate(spec),
+    ) {
         Ok(c) => c,
-        Err(e) => {
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -417,7 +422,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("occurrence task validation failed: {e:?}"),
+                    detail: format!("occurrence task validation failed: {detail}"),
                     backends_used: vec![BackendKind::Occurrence],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
@@ -425,6 +430,16 @@ pub(crate) fn run_triage_aliases(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+            );
+        }
+        Err(e) => {
+            return handle_eval_err_or_undet(
+                ctx,
+                "triage",
+                canonical_args,
+                vec![BackendKind::Occurrence],
+                inputs_doc,
+                e,
             );
         }
     };

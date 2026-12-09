@@ -223,6 +223,39 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     )
 }
 
+fn handle_expand_eval_err(
+    dctx: &DomainDispatchCtx<'_>,
+    err: EvalError,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let ctx = dctx.ctx;
+    match err {
+        EvalError::Interrupted { signal, detail } => Ok(Some(finalize_interrupted(
+            ctx,
+            "solve",
+            dctx.canon,
+            signal,
+            detail,
+            vec![BackendKind::ShigureSolve],
+            dctx.inputs_doc.clone(),
+        )?)),
+        EvalError::Undetermined { code, detail, .. } => {
+            let acts = crate::shigure_bridge::build_limit_actions_from_code(ctx.ir, code, &detail);
+            Ok(Some(finalize_silence(SilenceArgs {
+                ctx,
+                change_qname: &dctx.prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::ShigureSolve],
+                code,
+                detail,
+                acts,
+                inputs_doc: dctx.inputs_doc.clone(),
+            })?))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn try_coalgebra_global_empty(
     dctx: &DomainDispatchCtx<'_>,
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
@@ -248,34 +281,12 @@ fn try_coalgebra_global_empty(
                         ez.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                         iz.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                     ),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(Some(finalize_interrupted(
-                            ctx,
-                            "solve",
-                            dctx.canon,
-                            signal,
-                            detail,
-                            vec![BackendKind::ShigureSolve],
-                            dctx.inputs_doc.clone(),
-                        )?));
-                    }
-                    Err(_) => return Ok(None),
+                    Err(e) => return handle_expand_eval_err(dctx, e),
                 }
             } else {
                 match expand_q_polys(ctx, prob, dctx.bindings) {
                     Ok((eq, _, iq)) => (eq, iq),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        return Ok(Some(finalize_interrupted(
-                            ctx,
-                            "solve",
-                            dctx.canon,
-                            signal,
-                            detail,
-                            vec![BackendKind::ShigureSolve],
-                            dctx.inputs_doc.clone(),
-                        )?));
-                    }
-                    Err(_) => return Ok(None),
+                    Err(e) => return handle_expand_eval_err(dctx, e),
                 }
             };
             match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -339,18 +350,7 @@ fn try_coalgebra_global_empty(
         CoeffDomain::Fp(m) => {
             let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, prob, dctx.bindings, m) {
                 Ok(p) => p,
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return Ok(Some(finalize_interrupted(
-                        ctx,
-                        "solve",
-                        dctx.canon,
-                        signal,
-                        detail,
-                        vec![BackendKind::ShigureSolve],
-                        dctx.inputs_doc.clone(),
-                    )?));
-                }
-                Err(_) => return Ok(None),
+                Err(e) => return handle_expand_eval_err(dctx, e),
             };
             match run_shigure_guarded(ctx.ir, ctx.control, || {
                 let zero_fp = FpElem::try_zero(m.clone())?;

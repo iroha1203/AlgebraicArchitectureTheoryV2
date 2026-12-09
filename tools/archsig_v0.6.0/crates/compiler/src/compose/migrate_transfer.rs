@@ -7,12 +7,13 @@ use crate::poly_lower::{
 };
 use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
+    run_shigure_validated,
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrError, IrInvariant, IrOperation, IrResult, TypedExpr,
-    TypedExprKind, UndeterminedCode, UnifiedIr, visit_typed_expr,
+    IrCorrClause, IrCorrespondence, IrInvariant, IrOperation, IrResult, TypedExpr, TypedExprKind,
+    UndeterminedCode, UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -483,14 +484,23 @@ pub(crate) fn run_transfer_and_path(
         require_full_domain: req.require_full_domain,
         provenance: prov.clone(),
     };
-    let checked_transfer = CheckedTransferTask::validate(transfer_spec)
-        .map_err(|e| IrError::invalid("transfer_validation", e.to_string()))?;
-    let transfer_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_transfer_task(&checked_transfer)
+    let transfer_out = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "transfer_validation",
+        || CheckedTransferTask::validate(transfer_spec),
+    )
+    .and_then(|checked_transfer| {
+        run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_transfer_task(&checked_transfer)
+        })
     }) {
         Ok(o) => o,
         Err(EvalError::Interrupted { signal, detail }) => {
             return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
+        }
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
@@ -543,12 +553,18 @@ pub(crate) fn run_transfer_and_path(
             eval_condition: None,
             provenance: prov,
         };
-        let checked_path = archsig_shigure::ir::path::CheckedPathTask::validate(path_spec)
-            .map_err(|e| IrError::invalid("path_validation", e.to_string()))?;
-        let po = match run_shigure_guarded(ctx.ir, ctx.control, || solve_path_task(&checked_path)) {
+        let po = match run_shigure_validated(ctx.ir, ctx.control, "path_validation", || {
+            archsig_shigure::ir::path::CheckedPathTask::validate(path_spec)
+        })
+        .and_then(|checked_path| {
+            run_shigure_guarded(ctx.ir, ctx.control, || solve_path_task(&checked_path))
+        }) {
             Ok(o) => o,
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
+            }
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
