@@ -1,6 +1,9 @@
 //! 全コマンド共通 `-H` / `--human` 単一レンダラ（`results.md §4`）。
 
-use archsig_ir::{EvidenceDoc, NextAction, ResponseEnvelope, WireJson, WireJsonExt};
+use archsig_ir::{
+    CandidateEntry, EvidenceDoc, IrValue, MissingSlot, NextAction, ResponseEnvelope, WireJson,
+    WireJsonExt,
+};
 use std::fmt::Write;
 
 pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&EvidenceDoc>) -> String {
@@ -21,7 +24,7 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
     }
     let _ = writeln!(out, "Summary: {}", env.summary);
     if env.command == "explain" && env.verdict == archsig_ir::Verdict::Established {
-        return render_explain_human(&mut out, env);
+        return render_explain_human(&mut out, env, full_evidence);
     }
     if let Some(ik) = env.interrupt_kind {
         let _ = writeln!(out, "Interrupt: {}", ik.as_str());
@@ -53,24 +56,14 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
             if let WireJson::Obj(dmap) = &f.detail
                 && !dmap.is_empty()
             {
-                if let Some(WireJson::Arr(modes)) = dmap.get("modes") {
-                    for m in modes {
-                        if let WireJson::Obj(mo) = m {
-                            let mname = mo.get("mode").map_or("", |v| match v {
-                                WireJson::Str(s) => s.as_str(),
-                                _ => "",
-                            });
-                            let mopts = mo.get("options").map_or("", |v| match v {
-                                WireJson::Str(s) => s.as_str(),
-                                _ => "",
-                            });
-                            let _ = writeln!(out, "     mode [{mname}]: {mopts}");
-                        }
-                    }
+                if f.code == "cli_help" {
+                    render_cli_help_detail(&mut out, dmap);
+                } else if f.code == "workspace_status" {
+                    render_workspace_status_detail(&mut out, dmap);
                 } else {
                     let pairs: Vec<String> = dmap
                         .iter()
-                        .map(|(k, v)| format!("{k}={}", compact_wire(v)))
+                        .map(|(k, v)| format!("{k}={}", format_wire_summary(v)))
                         .collect();
                     let _ = writeln!(out, "     detail: {}", pairs.join(", "));
                 }
@@ -78,96 +71,9 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
         }
     }
 
-    if !env.candidates.is_empty() {
-        let _ = writeln!(out, "\nCandidates ({}):", env.candidates.len());
-        for c in &env.candidates {
-            let cost_str = c
-                .cost
-                .as_deref()
-                .map(|x| format!(" (cost={x})"))
-                .unwrap_or_default();
-            let _ = writeln!(out, "  #{}: [{}] {}{}", c.index, c.kind, c.label, cost_str);
-            if let WireJson::Obj(pmap) = &c.payload
-                && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
-                && !assigns.is_empty()
-            {
-                let mut diffs = Vec::with_capacity(assigns.len());
-                for a in assigns {
-                    if let WireJson::Obj(ao) = a {
-                        let s = ao.get("subject").map(compact_wire).unwrap_or_default();
-                        let f = ao.get("field").map(compact_wire).unwrap_or_default();
-                        let v = ao.get("value").map(compact_wire).unwrap_or_default();
-                        if !s.is_empty() && !f.is_empty() {
-                            diffs.push(format!("{s}.{f}={v}"));
-                        }
-                    }
-                }
-                if !diffs.is_empty() {
-                    let _ = writeln!(out, "     changes: {}", diffs.join(", "));
-                }
-            }
-        }
-    }
-
-    if !env.missing_slots.is_empty() {
-        let _ = writeln!(out, "\nMissing Slots ({}):", env.missing_slots.len());
-        for ms in &env.missing_slots {
-            let _ = writeln!(
-                out,
-                "  - @{}/{} . {} ({})",
-                ms.snapshot, ms.subject, ms.field, ms.field_type
-            );
-        }
-    }
-
-    if !env.next_actions.is_empty() {
-        let _ = writeln!(out, "\nNext Actions ({}):", env.next_actions.len());
-        for act in &env.next_actions {
-            match act {
-                NextAction::RunCommand { command, reason } => {
-                    let _ = writeln!(out, "  - [run_command] {command}\n    {reason}");
-                }
-                NextAction::RecordObservation {
-                    snapshot,
-                    subject,
-                    field,
-                    reason,
-                    ..
-                } => {
-                    let _ = writeln!(
-                        out,
-                        "  - [record_observation] @{snapshot}/{subject}.{field}\n    {reason}"
-                    );
-                }
-                NextAction::RunTla { command, reason } => {
-                    let _ = writeln!(out, "  - [run_tla] {command}\n    {reason}");
-                }
-                NextAction::AdjustLimit {
-                    limit_name,
-                    current,
-                    observed,
-                    command,
-                } => {
-                    let _ = writeln!(
-                        out,
-                        "  - [adjust_limit] {limit_name} (current={current}, observed={observed}): {command}"
-                    );
-                }
-                NextAction::AskHuman {
-                    gate,
-                    options,
-                    reason,
-                } => {
-                    let _ = writeln!(
-                        out,
-                        "  - [ask_human: {}] options=[{}]\n    {reason}",
-                        gate.as_str(),
-                        options.join(", ")
-                    );
-                }
-            }
-        }
-    }
+    render_candidates_section(&mut out, &env.candidates);
+    render_missing_slots_section(&mut out, &env.missing_slots);
+    render_next_actions_section(&mut out, &env.next_actions);
 
     if !env.issues.is_empty() {
         let _ = writeln!(out, "\nIssues ({}):", env.issues.len());
@@ -201,17 +107,316 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
             "Evidence: {er} (inspect via `archsig show {h} --evidence`)"
         );
     }
-    if let Some(ev) = full_evidence {
-        let _ = writeln!(
-            out,
-            "Full Evidence: ir_digest={} | checks={} | certs={}",
-            ev.ir_digest,
-            ev.applicability_checks.len(),
-            ev.certificates.len()
-        );
-    }
+    render_full_evidence_section(&mut out, full_evidence);
 
     out.trim_end().to_owned()
+}
+
+fn render_cli_help_detail(out: &mut String, dmap: &archsig_ir::WireJsonObject) {
+    if let Some(WireJson::Str(gf)) = dmap.get("global_flags") {
+        let _ = writeln!(out, "     global_flags: {gf}");
+    }
+    if let Some(WireJson::Arr(cmds)) = dmap.get("commands") {
+        for c in cmds {
+            if let WireJson::Obj(co) = c {
+                let name = co.get("command").map_or_else(String::new, compact_wire);
+                let usage = co.get("usage").map_or_else(String::new, compact_wire);
+                if let Some(WireJson::Str(sum)) = co.get("summary")
+                    && !sum.is_empty()
+                {
+                    let _ = writeln!(out, "     - {name}: {usage} — {sum}");
+                } else {
+                    let _ = writeln!(out, "     - {name}: {usage}");
+                }
+            }
+        }
+    }
+    if let Some(WireJson::Arr(modes)) = dmap.get("modes") {
+        for m in modes {
+            if let WireJson::Obj(mo) = m {
+                let mname = mo.get("mode").map_or("", |v| match v {
+                    WireJson::Str(s) => s.as_str(),
+                    _ => "",
+                });
+                let mopts = mo.get("options").map_or("", |v| match v {
+                    WireJson::Str(s) => s.as_str(),
+                    _ => "",
+                });
+                let _ = writeln!(out, "     mode [{mname}]: {mopts}");
+            }
+        }
+    }
+}
+
+fn render_workspace_status_detail(out: &mut String, dmap: &archsig_ir::WireJsonObject) {
+    if let (Some(WireJson::Str(fresh)), Some(WireJson::Str(dig))) =
+        (dmap.get("freshness"), dmap.get("ir_digest"))
+    {
+        let _ = writeln!(out, "     freshness={fresh}, ir_digest={dig}");
+    }
+    if let Some(WireJson::Arr(schemas)) = dmap.get("schemas") {
+        let names: Vec<String> = schemas
+            .iter()
+            .filter_map(|s| match s {
+                WireJson::Obj(so) => {
+                    let n = so.get("name").map_or_else(String::new, compact_wire);
+                    let v = so.get("version").map_or_else(String::new, compact_wire);
+                    Some(format!("{n}(v{v})"))
+                }
+                _ => None,
+            })
+            .collect();
+        let _ = writeln!(out, "     schemas: [{}]", names.join(", "));
+    }
+    if let Some(WireJson::Arr(snaps)) = dmap.get("snapshots") {
+        let names: Vec<String> = snaps.iter().map(compact_wire).collect();
+        let _ = writeln!(out, "     snapshots: [{}]", names.join(", "));
+    }
+    if let Some(WireJson::Arr(decls)) = dmap.get("declarations") {
+        let items: Vec<String> = decls
+            .iter()
+            .take(12)
+            .filter_map(|d| match d {
+                WireJson::Obj(do_) => {
+                    let k = do_.get("kind").map_or_else(String::new, compact_wire);
+                    let q = do_.get("qname").map_or_else(String::new, compact_wire);
+                    Some(format!("{k} {q}"))
+                }
+                _ => None,
+            })
+            .collect();
+        let suffix = if decls.len() > 12 {
+            format!(", ... (+{} more)", decls.len() - 12)
+        } else {
+            String::new()
+        };
+        let _ = writeln!(
+            out,
+            "     declarations ({}): [{}{}]",
+            decls.len(),
+            items.join(", "),
+            suffix
+        );
+    }
+}
+
+fn render_candidates_section(out: &mut String, candidates: &[CandidateEntry]) {
+    if candidates.is_empty() {
+        return;
+    }
+    let _ = writeln!(out, "\nCandidates ({}):", candidates.len());
+    for c in candidates {
+        let cost_str = c
+            .cost
+            .as_deref()
+            .filter(|x| !c.label.contains(&format!("(cost={x})")))
+            .map_or_else(String::new, |x| format!(" (cost={x})"));
+        let _ = writeln!(out, "  #{}: [{}] {}{}", c.index, c.kind, c.label, cost_str);
+        if let WireJson::Obj(pmap) = &c.payload
+            && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
+            && !assigns.is_empty()
+        {
+            let mut diffs = Vec::with_capacity(assigns.len());
+            for a in assigns {
+                if let WireJson::Obj(ao) = a {
+                    let s = ao.get("subject").map_or_else(String::new, compact_wire);
+                    let f = ao.get("field").map_or_else(String::new, compact_wire);
+                    let v = ao
+                        .get("value")
+                        .map_or_else(String::new, format_assignment_value_human);
+                    if !s.is_empty() && !f.is_empty() {
+                        diffs.push(format!("{s}.{f}={v}"));
+                    }
+                }
+            }
+            if !diffs.is_empty() {
+                let _ = writeln!(out, "     changes: {}", diffs.join(", "));
+            }
+        }
+    }
+}
+
+fn render_missing_slots_section(out: &mut String, missing_slots: &[MissingSlot]) {
+    if missing_slots.is_empty() {
+        return;
+    }
+    let _ = writeln!(out, "\nMissing Slots ({}):", missing_slots.len());
+    for ms in missing_slots {
+        let _ = writeln!(
+            out,
+            "  - @{}/{} . {} ({})",
+            ms.snapshot, ms.subject, ms.field, ms.field_type
+        );
+    }
+}
+
+fn render_next_actions_section(out: &mut String, next_actions: &[NextAction]) {
+    if next_actions.is_empty() {
+        return;
+    }
+    let _ = writeln!(out, "\nNext Actions ({}):", next_actions.len());
+    for act in next_actions {
+        match act {
+            NextAction::RunCommand { command, reason } => {
+                let _ = writeln!(out, "  - [run_command] {command}\n    {reason}");
+            }
+            NextAction::RecordObservation {
+                snapshot,
+                subject,
+                field,
+                reason,
+                ..
+            } => {
+                let _ = writeln!(
+                    out,
+                    "  - [record_observation] @{snapshot}/{subject}.{field}\n    {reason}"
+                );
+            }
+            NextAction::RunTla { command, reason } => {
+                let _ = writeln!(out, "  - [run_tla] {command}\n    {reason}");
+            }
+            NextAction::AdjustLimit {
+                limit_name,
+                current,
+                observed,
+                command,
+            } => {
+                let _ = writeln!(
+                    out,
+                    "  - [adjust_limit] {limit_name} (current={current}, observed={observed}): {command}"
+                );
+            }
+            NextAction::AskHuman {
+                gate,
+                options,
+                reason,
+            } => {
+                let _ = writeln!(
+                    out,
+                    "  - [ask_human: {}] options=[{}]\n    {reason}",
+                    gate.as_str(),
+                    options.join(", ")
+                );
+            }
+        }
+    }
+}
+
+fn render_full_evidence_section(out: &mut String, full_evidence: Option<&EvidenceDoc>) {
+    let Some(ev) = full_evidence else {
+        return;
+    };
+    let _ = writeln!(
+        out,
+        "\nFull Evidence: ir_digest={} | checks={} | certs={}",
+        ev.ir_digest,
+        ev.applicability_checks.len(),
+        ev.certificates.len()
+    );
+    for ch in &ev.applicability_checks {
+        let tag = if ch.passed { "PASS" } else { "FAIL" };
+        let _ = writeln!(out, "  - check [{tag}] {}: {}", ch.name, ch.detail);
+    }
+    for (k, v) in &ev.certificates {
+        let _ = writeln!(out, "  - cert `{k}`: {}", format_wire_summary(v));
+    }
+}
+
+fn format_assignment_value_human(v: &WireJson) -> String {
+    match archsig_ir::overlay::decode_wire_opt_ir_value(v) {
+        Ok(Some(ir_val)) => format_ir_value_human(&ir_val),
+        Ok(None) => "missing".to_owned(),
+        Err(_) => format_wire_summary(v),
+    }
+}
+
+fn format_ir_value_human(val: &IrValue) -> String {
+    match val {
+        IrValue::Unit => "()".to_owned(),
+        IrValue::Bool(b) => b.to_string(),
+        IrValue::Str(s) => format!("{s:?}"),
+        IrValue::Int(n) => n.to_string(),
+        IrValue::Rat(r) => {
+            let den = r.den.to_string();
+            if den == "1" {
+                r.num.to_string()
+            } else {
+                format!("{}/{}", r.num, den)
+            }
+        }
+        IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),
+        IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
+        IrValue::Ident(id) => id.clone(),
+        IrValue::None => "none".to_owned(),
+        IrValue::Some(inner) => format!("some({})", format_ir_value_human(inner)),
+        IrValue::Tuple(items) => {
+            let parts: Vec<String> = items.iter().map(format_ir_value_human).collect();
+            format!("({})", parts.join(", "))
+        }
+        IrValue::List(items) => {
+            let parts: Vec<String> = items.iter().map(format_ir_value_human).collect();
+            format!("[{}]", parts.join(", "))
+        }
+        IrValue::Set(items) => {
+            let parts: Vec<String> = items.iter().map(format_ir_value_human).collect();
+            format!("#{{{}}}", parts.join(", "))
+        }
+        IrValue::Map(entries) => {
+            let parts: Vec<String> = entries
+                .iter()
+                .map(|(k, v)| format!("{}: {}", format_ir_value_human(k), format_ir_value_human(v)))
+                .collect();
+            format!("{{{}}}", parts.join(", "))
+        }
+        IrValue::Ctor { path, args } => {
+            if args.is_empty() {
+                path.clone()
+            } else {
+                let parts: Vec<String> = args.iter().map(format_ir_value_human).collect();
+                format!("{path}({})", parts.join(", "))
+            }
+        }
+        IrValue::Fn { params, body_repr } => format!("fn({}) => {body_repr}", params.join(", ")),
+    }
+}
+
+fn is_scalar_wire(v: &WireJson) -> bool {
+    matches!(
+        v,
+        WireJson::Null | WireJson::Bool(_) | WireJson::Int(_) | WireJson::Nat(_) | WireJson::Str(_)
+    )
+}
+
+fn format_wire_summary(v: &WireJson) -> String {
+    match v {
+        WireJson::Null => "null".to_owned(),
+        WireJson::Bool(b) => b.to_string(),
+        WireJson::Int(i) => i.to_string(),
+        WireJson::Nat(n) => n.to_string(),
+        WireJson::Str(s) => s.clone(),
+        WireJson::Arr(items) => {
+            if items.len() <= 6 && items.iter().all(is_scalar_wire) {
+                let parts: Vec<String> = items.iter().map(compact_wire).collect();
+                format!("[{}]", parts.join(", "))
+            } else {
+                format!("array({} item(s))", items.len())
+            }
+        }
+        WireJson::Obj(map) => {
+            if map.len() <= 6 && map.values().all(is_scalar_wire) {
+                let parts: Vec<String> = map
+                    .iter()
+                    .map(|(k, val)| format!("{k}={}", compact_wire(val)))
+                    .collect();
+                format!("{{{}}}", parts.join(", "))
+            } else {
+                let preview: Vec<&str> = map.keys().take(4).map(String::as_str).collect();
+                let suffix = if map.len() > 4 { ", ..." } else { "" };
+                format!("object({} keys: {}{suffix})", map.len(), preview.join(", "))
+            }
+        }
+        WireJson::NodeReferences(refs) => format!("node_refs({} ref(s))", refs.len()),
+    }
 }
 
 fn compact_wire(v: &WireJson) -> String {
@@ -221,13 +426,15 @@ fn compact_wire(v: &WireJson) -> String {
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
         WireJson::Str(s) => s.clone(),
-        WireJson::Arr(_) | WireJson::NodeReferences(_) | WireJson::Obj(_) => {
-            v.to_canonical_json_line()
-        }
+        WireJson::Arr(_) | WireJson::NodeReferences(_) | WireJson::Obj(_) => format_wire_summary(v),
     }
 }
 
-fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
+fn render_explain_human(
+    out: &mut String,
+    env: &ResponseEnvelope,
+    full_evidence: Option<&EvidenceDoc>,
+) -> String {
     for f in &env.findings {
         let Ok(dmap) = f.detail.as_obj("explain.detail") else {
             continue;
@@ -289,11 +496,19 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                                     (Some(WireJson::Str(p)), _, _) => format!(" at {p}"),
                                     _ => String::new(),
                                 };
+                            let ftype = fo.get("field_type").map_or_else(String::new, compact_wire);
                             if state == "missing" {
-                                let _ = writeln!(
-                                    out,
-                                    "   - @{snap}/{subj}.{fld} = missing [unobserved]{loc}"
-                                );
+                                if ftype.is_empty() {
+                                    let _ = writeln!(
+                                        out,
+                                        "   - @{snap}/{subj}.{fld} = missing [unobserved]{loc}"
+                                    );
+                                } else {
+                                    let _ = writeln!(
+                                        out,
+                                        "   - @{snap}/{subj}.{fld} = missing ({ftype}) [unobserved]{loc}"
+                                    );
+                                }
                             } else {
                                 let _ = writeln!(
                                     out,
@@ -365,12 +580,15 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                     "\n4. Re-evaluation & Verification (verified={rv}, stored_verdict={sv}, candidates={cc}):"
                 );
                 if let Some(re) = dmap.get("reevaluation") {
-                    let _ = writeln!(out, "   - reevaluation: {}", compact_wire(re));
+                    let _ = writeln!(out, "   - reevaluation: {}", format_wire_summary(re));
                 }
             }
             _ => {}
         }
     }
+    render_candidates_section(out, &env.candidates);
+    render_missing_slots_section(out, &env.missing_slots);
+    render_next_actions_section(out, &env.next_actions);
     if let Some(ps) = &env.proof_scope {
         let backends: Vec<&str> = ps.backends_used.iter().map(|b| b.as_str()).collect();
         let _ = writeln!(
@@ -386,5 +604,6 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
     if let (Some(er), Some(h)) = (&env.evidence_ref, &env.handle) {
         let _ = writeln!(out, "Evidence: {er} (handle={h})");
     }
+    render_full_evidence_section(out, full_evidence);
     out.trim_end().to_owned()
 }

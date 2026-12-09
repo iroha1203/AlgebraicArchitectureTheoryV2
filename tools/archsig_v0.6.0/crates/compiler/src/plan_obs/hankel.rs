@@ -14,6 +14,7 @@ use crate::shigure_bridge::{
 };
 use crate::shigure_silence::finalize_guarded_undetermined_outcome;
 use archsig_ir::model::IrTrace;
+use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
@@ -63,6 +64,9 @@ pub(crate) fn run_plan_obs_hankel(
         ),
     ]);
 
+    let trace_locs: Vec<_> = provenance_to_location(&trace.provenance)
+        .into_iter()
+        .collect();
     let coeff_domain = match infer_trace_coeff_domain(&trace.observing, trace) {
         Ok(d) => d,
         Err(detail) => {
@@ -132,7 +136,7 @@ pub(crate) fn run_plan_obs_hankel(
                 code: "inconsistent_trace_entries".to_owned(),
                 title: msg.clone(),
                 detail: WireJson::obj([("detail", WireJson::Str(msg.clone()))]),
-                locations: Vec::new(),
+                locations: trace_locs.clone(),
             })
             .collect();
         return finalize_compute_outcome(
@@ -380,42 +384,42 @@ pub(crate) fn run_plan_obs_hankel(
                 minimality_check: req.check_minimality.then_some(left_body),
                 compare_realizations: compare_body,
             };
-            let checked_v = match run_shigure_validated(
-                ctx.ir,
-                ctx.control,
-                "hankel_verify_validation",
-                || validate_hankel_task(verify_spec, prov),
-            ) {
-                Ok(c) => c,
-                Err(archsig_eval::EvalError::Invalid(detail)) => {
-                    return finalize_undetermined_outcome(
-                        ctx,
-                        Some(cache_key),
-                        UndeterminedOutcomeArgs {
-                            command: "plan-obs",
+            let checked_v =
+                match run_shigure_validated(ctx.ir, ctx.control, "hankel_verify_validation", || {
+                    validate_hankel_task(verify_spec, prov)
+                }) {
+                    Ok(c) => c,
+                    Err(archsig_eval::EvalError::Invalid(detail)) => {
+                        return finalize_undetermined_outcome(
+                            ctx,
+                            Some(cache_key),
+                            UndeterminedOutcomeArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                                detail: format!(
+                                    "hankel compare/minimality validation failed: {detail}"
+                                ),
+                                backends_used: vec![BackendKind::HankelRealization],
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                vacuously_true_empty_fiber: false,
+                                missing_slots: Vec::new(),
+                                next_actions: Vec::new(),
+                                inputs_doc,
+                            },
+                        );
+                    }
+                    Err(e) => {
+                        return handle_eval_err_or_undet(
+                            ctx,
+                            "plan-obs",
                             canonical_args,
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!("hankel compare/minimality validation failed: {detail}"),
-                            backends_used: vec![BackendKind::HankelRealization],
-                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                            vacuously_true_empty_fiber: false,
-                            missing_slots: Vec::new(),
-                            next_actions: Vec::new(),
+                            vec![BackendKind::HankelRealization],
                             inputs_doc,
-                        },
-                    );
-                }
-                Err(e) => {
-                    return handle_eval_err_or_undet(
-                        ctx,
-                        "plan-obs",
-                        canonical_args,
-                        vec![BackendKind::HankelRealization],
-                        inputs_doc,
-                        e,
-                    );
-                }
-            };
+                            e,
+                        );
+                    }
+                };
             let vo = match run_shigure_guarded(ctx.ir, ctx.control, || {
                 solve_hankel_realization_task(&checked_v)
             }) {
@@ -502,22 +506,14 @@ pub(crate) fn run_plan_obs_hankel(
                 ),
                 (
                     "expected",
-                    WireJson::Arr(
-                        exp.iter()
-                            .map(|s| WireJson::Str(format!("{s:?}")))
-                            .collect(),
-                    ),
+                    WireJson::Arr(exp.iter().map(|s| WireJson::Str(s.to_string())).collect()),
                 ),
                 (
                     "predicted",
-                    WireJson::Arr(
-                        pred.iter()
-                            .map(|s| WireJson::Str(format!("{s:?}")))
-                            .collect(),
-                    ),
+                    WireJson::Arr(pred.iter().map(|s| WireJson::Str(s.to_string())).collect()),
                 ),
             ]),
-            locations: Vec::new(),
+            locations: trace_locs.clone(),
         });
     }
 
@@ -545,7 +541,7 @@ pub(crate) fn run_plan_obs_hankel(
                         op_r.op, op_r.src, op_r.dst
                     ),
                     detail: op_r.to_json(),
-                    locations: Vec::new(),
+                    locations: trace_locs.clone(),
                 });
             }
         }
@@ -564,7 +560,7 @@ pub(crate) fn run_plan_obs_hankel(
                     code: "non_isomorphic_realizations".to_owned(),
                     title: format!("shortest separating word: [{}]", sep.path.join(", ")),
                     detail: sep.to_json(),
-                    locations: Vec::new(),
+                    locations: trace_locs.clone(),
                 });
             }
         }
@@ -578,7 +574,7 @@ pub(crate) fn run_plan_obs_hankel(
             code: "hankel_realization_refuted".to_owned(),
             title: "trace Hankel synthesis or reevaluation refuted".to_owned(),
             detail: WireJson::obj([("trace", WireJson::Str(trace_id.to_owned()))]),
-            locations: Vec::new(),
+            locations: trace_locs,
         });
     }
 

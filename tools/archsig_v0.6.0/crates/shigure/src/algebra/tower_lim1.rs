@@ -82,7 +82,7 @@ impl TowerLim1Report {
 
     pub fn to_json(&self) -> Json {
         let mut obj = JsonObject::from([
-            ("domain".into(), Json::str(format!("{:?}", self.domain))),
+            ("domain".into(), self.domain.wire()),
             ("stage_dim".into(), Json::Nat(self.stage_dim as u64)),
             ("period".into(), Json::Nat(self.period as u64)),
             (
@@ -394,7 +394,7 @@ pub(super) fn convert_step_z(
             ScalarLit::Z(n) => Ok(n.clone()),
             _ => Err(AlgebraError::DomainMismatch {
                 expected: "Z".to_owned(),
-                actual: format!("{lit:?}"),
+                actual: lit.to_string(),
             }),
         }
     };
@@ -452,7 +452,7 @@ fn convert_step_fp(
             )),
             _ => Err(AlgebraError::DomainMismatch {
                 expected: format!("Fp({p})"),
-                actual: format!("{lit:?}"),
+                actual: lit.to_string(),
             }),
         }
     };

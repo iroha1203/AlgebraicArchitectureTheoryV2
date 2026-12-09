@@ -576,7 +576,7 @@ pub fn run_assemble(
                         verdict = Verdict::Refuted;
                         findings.push(f);
                         next_actions.push(NextAction::RunCommand {
-                            command: "archsig compose --mode merge".to_owned(),
+                            command: "archsig compose --merge".to_owned(),
                             reason: "resolve holonomy or H^2 symmetry obstruction".to_owned(),
                         });
                     }

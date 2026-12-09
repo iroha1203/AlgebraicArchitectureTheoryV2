@@ -7,6 +7,7 @@ use crate::check::pattern::resolve_ctor_short_name;
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_ref_in_schemas, span_err,
 };
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedExpr, TypedExprKind};
@@ -126,8 +127,9 @@ pub(crate) fn check_ctor_value(
                 arg_expr.span,
                 "type_mismatch",
                 format!(
-                    "constructor argument expects `{exp_ty:?}`, got `{:?}`",
-                    act.ty
+                    "constructor argument expects `{}`, got `{}`",
+                    fmt_ty(exp_ty),
+                    fmt_ty(&act.ty)
                 ),
             ));
         }
@@ -188,7 +190,10 @@ pub(crate) fn check_call(
                         files,
                         span,
                         "not_callable",
-                        format!("variable `{name}` has type `{ty:?}`, which is not callable"),
+                        format!(
+                            "variable `{name}` has type `{}`, which is not callable",
+                            fmt_ty(&ty)
+                        ),
                     ));
                 };
                 let (typed_args, _) = check_call_args(name, None, &params, args, span, env, files)?;
@@ -236,7 +241,10 @@ pub(crate) fn check_call(
                     files,
                     span,
                     "not_callable",
-                    format!("expression of type `{:?}` is not callable", typed_callee.ty),
+                    format!(
+                        "expression of type `{}` is not callable",
+                        fmt_ty(&typed_callee.ty)
+                    ),
                 ));
             };
             let (typed_args, _) = check_call_args("fn", None, &params, args, span, env, files)?;
@@ -283,8 +291,9 @@ fn check_call_args(
                 arg_e.span,
                 "type_mismatch",
                 format!(
-                    "argument to `{fn_name}` expects `{eff_p_ty:?}`, got `{:?}`",
-                    typed_a.ty
+                    "argument to `{fn_name}` expects `{}`, got `{}`",
+                    fmt_ty(&eff_p_ty),
+                    fmt_ty(&typed_a.ty)
                 ),
             ));
         }
@@ -382,8 +391,8 @@ pub(crate) fn check_index(
                     index.span,
                     "type_mismatch",
                     format!(
-                        "`List` index must have type `Z`, found `{:?}`",
-                        typed_index.ty
+                        "`List` index must have type `Z`, found `{}`",
+                        fmt_ty(&typed_index.ty)
                     ),
                 ));
             }
@@ -402,7 +411,11 @@ pub(crate) fn check_index(
                     files,
                     index.span,
                     "type_mismatch",
-                    format!("`Map` index expects `{k:?}`, found `{:?}`", typed_index.ty),
+                    format!(
+                        "`Map` index expects `{}`, found `{}`",
+                        fmt_ty(&k),
+                        fmt_ty(&typed_index.ty)
+                    ),
                 ));
             }
             Ok(TypedExpr {
@@ -417,7 +430,7 @@ pub(crate) fn check_index(
             files,
             span,
             "type_mismatch",
-            format!("cannot index value of type `{other:?}`"),
+            format!("cannot index value of type `{}`", fmt_ty(&other)),
         )),
     }
 }
@@ -441,8 +454,9 @@ pub(crate) fn check_binary(
                     span,
                     "type_mismatch",
                     format!(
-                        "logical operator expects `Bool`, found `{:?}` and `{:?}`",
-                        typed_lhs.ty, typed_rhs.ty
+                        "logical operator expects `Bool`, found `{}` and `{}`",
+                        fmt_ty(&typed_lhs.ty),
+                        fmt_ty(&typed_rhs.ty)
                     ),
                 ));
             }
@@ -466,7 +480,8 @@ pub(crate) fn check_binary(
                         rhs.span,
                         "type_mismatch",
                         format!(
-                            "`in` right-hand side must be `Set`, `List`, or `Map`, found `{other:?}`"
+                            "`in` right-hand side must be `Set`, `List`, or `Map`, found `{}`",
+                            fmt_ty(other)
                         ),
                     ));
                 }
@@ -478,8 +493,9 @@ pub(crate) fn check_binary(
                     lhs.span,
                     "type_mismatch",
                     format!(
-                        "`in` left-hand side `{:?}` does not match `{expected_elem:?}`",
-                        typed_lhs.ty
+                        "`in` left-hand side `{}` does not match `{}`",
+                        fmt_ty(&typed_lhs.ty),
+                        fmt_ty(&expected_elem)
                     ),
                 ));
             }
@@ -506,8 +522,9 @@ pub(crate) fn check_binary(
                     span,
                     "coeff_domain_mismatch",
                     format!(
-                        "cannot compare `{:?}` and `{:?}` without matching types",
-                        typed_lhs.ty, typed_rhs.ty
+                        "cannot compare `{}` and `{}` without matching types",
+                        fmt_ty(&typed_lhs.ty),
+                        fmt_ty(&typed_rhs.ty)
                     ),
                 ));
             }
@@ -530,7 +547,8 @@ pub(crate) fn check_binary(
                         span,
                         "type_mismatch",
                         format!(
-                            "ordering comparison is only valid for `Z` or `Q`, found `{other:?}`"
+                            "ordering comparison is only valid for `Z` or `Q`, found `{}`",
+                            fmt_ty(other)
                         ),
                     )),
                 }
@@ -566,8 +584,9 @@ pub(crate) fn check_binary(
                     span,
                     "coeff_domain_mismatch",
                     format!(
-                        "arithmetic cannot mix `{:?}` and `{:?}`",
-                        typed_lhs.ty, typed_rhs.ty
+                        "arithmetic cannot mix `{}` and `{}`",
+                        fmt_ty(&typed_lhs.ty),
+                        fmt_ty(&typed_rhs.ty)
                     ),
                 ));
             }
@@ -587,7 +606,10 @@ pub(crate) fn check_binary(
                     files,
                     span,
                     "type_mismatch",
-                    format!("arithmetic requires `Z`, `Q`, or `Fp(p)`, found `{other:?}`"),
+                    format!(
+                        "arithmetic requires `Z`, `Q`, or `Fp(p)`, found `{}`",
+                        fmt_ty(other)
+                    ),
                 )),
             }
         }
@@ -646,7 +668,10 @@ pub fn resolve_field_access_with_owner(
                 files,
                 span,
                 "invalid_field_access",
-                format!("cannot access field `.{field}` on type `{target_ty:?}`"),
+                format!(
+                    "cannot access field `.{field}` on type `{}`",
+                    fmt_ty(target_ty)
+                ),
             ));
         }
     };

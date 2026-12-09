@@ -4,8 +4,8 @@ pub use crate::compose::merge_overlap::run_merge_nonabelian_overlap;
 
 use crate::compose::merge::load_overlays_from_handles;
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, extend_inv_params, finalize_compose_undet,
-    handle_compose_shigure_outcome, resolve_change_ir, zero_lit_domain,
+    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, extend_inv_params,
+    finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir, zero_lit_domain,
 };
 use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
@@ -198,7 +198,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                             backends,
                             scope_kind: ProofScopeKind::ExactAlgebraicModel,
                             code: UndeterminedCode::UnsupportedCoeffRing,
-                            detail: format!("slot `{sid}.{fld}` is not scalar in `{domain:?}`"),
+                            detail: format!("slot `{sid}.{fld}` is not scalar in `{domain}`"),
                             locations: Vec::new(),
                             next_actions: Vec::new(),
                             inputs_doc,
@@ -481,7 +481,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                                 code: UndeterminedCode::UnsupportedCoeffRing,
                                 detail: format!(
-                                    "overlay override `{}.{}` is not scalar in `{domain:?}`",
+                                    "overlay override `{}.{}` is not scalar in `{domain}`",
                                     slot_key.0, slot_key.1
                                 ),
                                 locations: Vec::new(),
@@ -545,8 +545,9 @@ pub fn run_merge_triple_lift_with_preloaded(
     let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
         validate_multi_lift_task(spec)
     })
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
-    {
+    .and_then(|checked| {
+        run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    }) {
         Ok(o) => o,
         Err(e) => {
             return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
@@ -554,9 +555,9 @@ pub fn run_merge_triple_lift_with_preloaded(
     };
     let cand_payload = sh_out.to_json();
     let summary = format!(
-        "triple_lift merge across {} PR handle(s): {:?}",
+        "triple_lift merge across {} PR handle(s): {}",
         req.handles.len(),
-        sh_out.verdict
+        sh_out.verdict.wire()
     );
     let cands = if matches!(
         sh_out.verdict,

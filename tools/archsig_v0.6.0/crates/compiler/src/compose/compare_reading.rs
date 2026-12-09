@@ -453,22 +453,27 @@ pub fn run_compare_reading(
         collisions,
         r_point_probe: None,
         dimension_realization: None,
-        max_partitions: Some(ctx.ir.limits.max_enum_points),
+        max_partitions: Some(ctx.ir.limits.max_diagnostic_partitions),
         provenance: prov.clone(),
     };
-    let diag_out = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "diagnostics_validation",
-        || validate_diagnostics_task(diag_spec),
-    )
-    .and_then(|c| run_shigure_guarded(ctx.ir, ctx.control, || solve_diagnostics_task(&c)))
-    {
-        Ok(o) => o,
-        Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
-        }
-    };
+    let diag_out =
+        match run_shigure_validated(ctx.ir, ctx.control, "diagnostics_validation", || {
+            validate_diagnostics_task(diag_spec)
+        })
+        .and_then(|c| run_shigure_guarded(ctx.ir, ctx.control, || solve_diagnostics_task(&c)))
+        {
+            Ok(o) => o,
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "compose",
+                    canon,
+                    backends_used,
+                    inputs_doc,
+                    e,
+                );
+            }
+        };
 
     // 2. AtlasTaskSpec（細かい読みグラフ・連結性・細分化射; 辺があるときのみ実行）
     let mut atlas_out: Option<SolverOutcome> = None;
@@ -553,21 +558,22 @@ pub fn run_compare_reading(
         let ao = match run_shigure_validated(ctx.ir, ctx.control, "atlas_validation", || {
             validate_atlas_task(atlas_spec)
         }) {
-            Ok(checked_atlas) => match run_shigure_guarded(ctx.ir, ctx.control, || {
-                solve_atlas_task(&checked_atlas)
-            }) {
-                Ok(o) => o,
-                Err(e) => {
-                    return handle_eval_err_or_undet(
-                        ctx,
-                        "compose",
-                        canon,
-                        backends_used,
-                        inputs_doc,
-                        e,
-                    );
+            Ok(checked_atlas) => {
+                match run_shigure_guarded(ctx.ir, ctx.control, || solve_atlas_task(&checked_atlas))
+                {
+                    Ok(o) => o,
+                    Err(e) => {
+                        return handle_eval_err_or_undet(
+                            ctx,
+                            "compose",
+                            canon,
+                            backends_used,
+                            inputs_doc,
+                            e,
+                        );
+                    }
                 }
-            },
+            }
             Err(archsig_eval::EvalError::Invalid(detail)) => {
                 return finalize_compose_undet(
                     ctx,
@@ -585,7 +591,14 @@ pub fn run_compare_reading(
                 );
             }
             Err(e) => {
-                return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "compose",
+                    canon,
+                    backends_used,
+                    inputs_doc,
+                    e,
+                );
             }
         };
         atlas_out = Some(ao);
@@ -909,7 +922,10 @@ pub fn run_compare_reading(
             canonical_args: canon,
             verdict,
             interrupt_kind: None,
-            summary: format!("compare-reading `{coarse_mod}` vs `{fine_mod}`: {verdict:?}"),
+            summary: format!(
+                "compare-reading `{coarse_mod}` vs `{fine_mod}`: {}",
+                verdict.as_str()
+            ),
             findings,
             candidates: cands,
             missing_slots: Vec::new(),

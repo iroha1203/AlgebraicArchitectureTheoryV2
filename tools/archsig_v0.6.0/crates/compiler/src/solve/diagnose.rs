@@ -218,10 +218,10 @@ fn run_interaction_diagnosis(
                     .collect::<Vec<_>>()
                     .join("; ");
                 let title = if summary.minimal_failing_subsets.is_empty() {
-                    format!(
-                        "{}: 座標面相互作用解析（r={:?}）",
-                        prob.change_qname, summary.max_vanishing_subset_size
-                    )
+                    let r_str = summary
+                        .max_vanishing_subset_size
+                        .map_or_else(|| "none".to_owned(), |r| r.to_string());
+                    format!("{}: 座標面相互作用解析（r={r_str}）", prob.change_qname)
                 } else {
                     format!("極小不成立変数部分族: {min_sub}")
                 };
@@ -568,10 +568,12 @@ fn run_lift_and_artin_diagnosis(
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
                     code: "artin_detection_order".to_owned(),
-                    title: format!(
-                        "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
-                        ad.detection_order_nu
-                    ),
+                    title: {
+                        let nu_str = ad
+                            .detection_order_nu
+                            .map_or_else(|| "none".to_owned(), |n| n.to_string());
+                        format!("普遍 Artin 試験初回検出次数 ν={nu_str}{subset_note}")
+                    },
                     detail,
                     locations: Vec::new(),
                 });

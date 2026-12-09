@@ -156,7 +156,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
             let verdict = if let Some(f) = finding {
                 findings.push(f);
                 next_actions.push(NextAction::RunCommand {
-                    command: "archsig compose --mode merge".to_owned(),
+                    command: "archsig compose --merge".to_owned(),
                     reason: "resolve holonomy or H^2 cocycle obstruction across symmetry lifts"
                         .to_owned(),
                 });
@@ -521,8 +521,8 @@ fn extract_reversible_protocol_from_corrs(
         return Ok(Err(HolonomyCheckOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: format!(
-                "could not identify vertex field matching {:?} on `{param_tq}` subjects",
-                vertices
+                "could not identify vertex field matching [{}] on `{param_tq}` subjects",
+                vertices.join(", ")
             ),
             missing_slots: Vec::new(),
         }));

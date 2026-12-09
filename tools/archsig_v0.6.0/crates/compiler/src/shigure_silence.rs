@@ -51,6 +51,97 @@ fn extract_observed_count_from_detail(detail: &str, cur: u64) -> u64 {
     cur + 1
 }
 
+fn has_limit_key_token(detail: &str, key: &str) -> bool {
+    let bytes = detail.as_bytes();
+    for (idx, _) in detail.match_indices(key) {
+        let before_ok = idx == 0 || {
+            let b = bytes[idx - 1];
+            !(b.is_ascii_alphanumeric() || b == b'_')
+        };
+        let after = idx + key.len();
+        let after_ok = after >= bytes.len() || {
+            let b = bytes[after];
+            !(b.is_ascii_alphanumeric() || b == b'_')
+        };
+        if before_ok && after_ok {
+            return true;
+        }
+    }
+    false
+}
+
+/// `detail` 文字列から該当する `SHIGURE_LIMIT_KEYS` 50 項目のキー名と現在値・観測値を推定する。
+pub(crate) fn detect_limit_from_detail(
+    limits: &archsig_common::shigure_limits::ShigureLimitConfig,
+    detail: &str,
+) -> (&'static str, u64, u64) {
+    let mut best: Option<&'static str> = None;
+    for &key in archsig_common::shigure_limits::SHIGURE_LIMIT_KEYS {
+        if has_limit_key_token(detail, key) && best.is_none_or(|b| key.len() > b.len()) {
+            best = Some(key);
+        }
+    }
+    let lname = if let Some(k) = best {
+        k
+    } else if detail.contains("bit length") {
+        "max_bigint_bits"
+    } else if detail.contains("polynomial term count") {
+        "max_poly_terms"
+    } else {
+        "max_enum_points"
+    };
+    let cur = match limits.get(lname) {
+        Some(v) => v,
+        None => limits.max_enum_points as u64,
+    };
+    let obs = extract_observed_count_from_detail(detail, cur);
+    (lname, cur, obs)
+}
+
+/// `Finding` が `resource_limit_exceeded` かつ `ir.limits` に基づく `limit_name`/`limit`/`observed` 補完が未適用または既定値のままなら補完する。
+pub(crate) fn enrich_resource_limit_finding(ir: &UnifiedIr, finding: &mut Finding) {
+    if finding.code != UndeterminedCode::ResourceLimitExceeded.as_str() {
+        return;
+    }
+    let archsig_ir::json_wire::WireJson::Obj(ref mut map) = finding.detail else {
+        return;
+    };
+    let detail_str = match map.get("detail") {
+        Some(WireJson::Str(s)) => s.clone(),
+        _ => String::new(),
+    };
+    let has_limit_name = map.contains_key("limit_name");
+    let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
+    if !has_limit_name {
+        let (lname, cur, obs) = detect_limit_from_detail(&ir.limits, &detail_str);
+        map.insert("limit_name".to_owned(), WireJson::Str(lname.to_owned()));
+        map.insert("limit".to_owned(), WireJson::Nat(cur));
+        map.insert("observed".to_owned(), WireJson::Nat(obs));
+        return;
+    }
+    let existing_name = map.get("limit_name").and_then(|v| match v {
+        WireJson::Str(s) => Some(s.clone()),
+        _ => None,
+    });
+    if let Some(lname) = existing_name
+        && let Some(actual_cur) = ir.limits.get(&lname)
+        && let Some(default_cur) = defaults.get(&lname)
+        && actual_cur != default_cur
+        && let Some(WireJson::Nat(recorded_cur)) = map.get("limit").cloned()
+        && recorded_cur == default_cur
+    {
+        map.insert("limit".to_owned(), WireJson::Nat(actual_cur));
+        if let Some(WireJson::Nat(recorded_obs)) = map.get("observed").cloned()
+            && recorded_obs <= actual_cur
+        {
+            map.insert(
+                "observed".to_owned(),
+                WireJson::Nat(extract_observed_count_from_detail(&detail_str, actual_cur)),
+            );
+        }
+    }
+}
+
 pub(crate) fn build_limit_actions_from_code(
     ir: &UnifiedIr,
     code: UndeterminedCode,
@@ -59,18 +150,7 @@ pub(crate) fn build_limit_actions_from_code(
     if code != UndeterminedCode::ResourceLimitExceeded {
         return Vec::new();
     }
-    let (lname, cur) = if detail.contains("max_bigint_bits") || detail.contains("bit length") {
-        ("max_bigint_bits", ir.limits.max_bigint_bits)
-    } else if detail.contains("max_poly_terms") || detail.contains("polynomial term count") {
-        ("max_poly_terms", ir.limits.max_poly_terms as u64)
-    } else if detail.contains("max_pareto_scopes") {
-        ("max_pareto_scopes", ir.limits.max_pareto_scopes as u64)
-    } else if detail.contains("max_fp_points") {
-        ("max_fp_points", ir.limits.max_fp_points as u64)
-    } else {
-        ("max_enum_points", ir.limits.max_enum_points as u64)
-    };
-    let obs = extract_observed_count_from_detail(detail, cur);
+    let (lname, cur, obs) = detect_limit_from_detail(&ir.limits, detail);
     vec![build_adjust_limit_action(lname, cur, obs)]
 }
 
@@ -205,7 +285,9 @@ pub fn default_next_actions_for_undetermined(
             },
         ],
         UndeterminedCode::ResourceLimitExceeded => {
-            vec![build_adjust_limit_action("max_enum_points", 256, 257)]
+            let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
+            let (lname, cur, obs) = detect_limit_from_detail(&defaults, detail);
+            vec![build_adjust_limit_action(lname, cur, obs)]
         }
         UndeterminedCode::ApplicabilityConditionNotMet => vec![NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,
@@ -379,6 +461,19 @@ pub fn make_undetermined_finding(
         UndeterminedCode::GuardedOperationRequiresModelCheck => {
             let ops = extract_guarded_ops_from_detail(&d);
             archsig_ir::finding_detail::guarded_ops_detail(d, ops, None)
+        }
+        UndeterminedCode::ResourceLimitExceeded => {
+            let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
+            let (lname, cur, obs) = detect_limit_from_detail(&defaults, &d);
+            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                d,
+                &[
+                    ("limit_name", WireJson::Str(lname.to_owned())),
+                    ("limit", WireJson::Nat(cur)),
+                    ("observed", WireJson::Nat(obs)),
+                ],
+            )
         }
         _ => archsig_ir::finding_detail::undetermined_detail(code, d),
     };

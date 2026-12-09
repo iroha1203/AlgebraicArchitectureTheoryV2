@@ -13,6 +13,7 @@ use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
     span_err,
 };
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain};
@@ -259,8 +260,9 @@ fn check_expr_inner(
                     expr.span,
                     "type_mismatch",
                     format!(
-                        "type annotation expects `{resolved:?}`, got `{:?}`",
-                        typed_inner.ty
+                        "type annotation expects `{}`, got `{}`",
+                        fmt_ty(&resolved),
+                        fmt_ty(&typed_inner.ty)
                     ),
                 ));
             }
@@ -328,8 +330,8 @@ fn check_expr_inner(
                     owner.span,
                     "owner_type_mismatch",
                     format!(
-                        "`owned<{target_q}>(...)` expects owner `{root_q}`, got `{:?}`",
-                        typed_owner.ty
+                        "`owned<{target_q}>(...)` expects owner `{root_q}`, got `{}`",
+                        fmt_ty(&typed_owner.ty)
                     ),
                 ));
             }
@@ -359,7 +361,10 @@ fn check_expr_inner(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("`count(...)` expects `Set<T>` or `List<T>`, found `{other:?}`"),
+                    format!(
+                        "`count(...)` expects `Set<T>` or `List<T>`, found `{}`",
+                        fmt_ty(other)
+                    ),
                 )),
             }
         }
@@ -378,7 +383,10 @@ fn check_expr_inner(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("`sum(...)` expects `Set<T>` or `List<T>`, found `{other:?}`"),
+                        format!(
+                            "`sum(...)` expects `Set<T>` or `List<T>`, found `{}`",
+                            fmt_ty(other)
+                        ),
                     ));
                 }
             };
@@ -391,7 +399,11 @@ fn check_expr_inner(
                             files,
                             expr.span,
                             "type_mismatch",
-                            format!("`sum(...)` has type `{elem_ty:?}`, expected `{exp:?}`"),
+                            format!(
+                                "`sum(...)` has type `{}`, expected `{}`",
+                                fmt_ty(&elem_ty),
+                                fmt_ty(&exp)
+                            ),
                         ));
                     }
                     Ok(TypedExpr {
@@ -404,7 +416,8 @@ fn check_expr_inner(
                     expr.span,
                     "type_mismatch",
                     format!(
-                        "`sum(...)` element type must be `Z`, `Q`, or `Fp(p)`, found `{elem_ty:?}`"
+                        "`sum(...)` element type must be `Z`, `Q`, or `Fp(p)`, found `{}`",
+                        fmt_ty(&elem_ty)
                     ),
                 )),
             }
@@ -419,7 +432,10 @@ fn check_expr_inner(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("`rem(e, m)` requires `e : Z`, found `{:?}`", typed_inner.ty),
+                    format!(
+                        "`rem(e, m)` requires `e : Z`, found `{}`",
+                        fmt_ty(&typed_inner.ty)
+                    ),
                 ));
             }
             Ok(TypedExpr {
@@ -488,7 +504,10 @@ fn check_expr_inner(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("tuple projection `.{index}` requires tuple, found `{other:?}`"),
+                        format!(
+                            "tuple projection `.{index}` requires tuple, found `{}`",
+                            fmt_ty(other)
+                        ),
                     ));
                 }
             };
@@ -526,7 +545,8 @@ fn check_expr_inner(
                     expr.span,
                     "type_mismatch",
                     format!(
-                        "exponentiation `^` requires numeric type (`Z`/`Q`/`Fp`), found `{other:?}`"
+                        "exponentiation `^` requires numeric type (`Z`/`Q`/`Fp`), found `{}`",
+                        fmt_ty(other)
                     ),
                 )),
             }
@@ -539,7 +559,7 @@ fn check_expr_inner(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("`not` expects `Bool`, found `{:?}`", typed_inner.ty),
+                        format!("`not` expects `Bool`, found `{}`", fmt_ty(&typed_inner.ty)),
                     ));
                 }
                 Ok(TypedExpr {
@@ -571,7 +591,10 @@ fn check_expr_inner(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("unary `-` expects `Z`, `Q`, or `Fp(p)`, found `{other:?}`"),
+                        format!(
+                            "unary `-` expects `Z`, `Q`, or `Fp(p)`, found `{}`",
+                            fmt_ty(other)
+                        ),
                     )),
                 }
             }
@@ -606,7 +629,10 @@ fn check_expr_inner(
                     files,
                     cond.span,
                     "type_mismatch",
-                    format!("`if` condition must be `Bool`, found `{:?}`", typed_cond.ty),
+                    format!(
+                        "`if` condition must be `Bool`, found `{}`",
+                        fmt_ty(&typed_cond.ty)
+                    ),
                 ));
             }
             let typed_then = check_expr(then_branch, expected, env, files)?;
@@ -617,8 +643,9 @@ fn check_expr_inner(
                     expr.span,
                     "type_mismatch",
                     format!(
-                        "`if` branches have incompatible types `{:?}` vs `{:?}`",
-                        typed_then.ty, typed_else.ty
+                        "`if` branches have incompatible types `{}` vs `{}`",
+                        fmt_ty(&typed_then.ty),
+                        fmt_ty(&typed_else.ty)
                     ),
                 ));
             }
@@ -676,7 +703,11 @@ fn check_expr_inner(
                             files,
                             arm.span,
                             "type_mismatch",
-                            format!("`match` arm type `{bty:?}` differs from `{prev:?}`"),
+                            format!(
+                                "`match` arm type `{}` differs from `{}`",
+                                fmt_ty(&bty),
+                                fmt_ty(prev)
+                            ),
                         ));
                     }
                 } else {
@@ -712,7 +743,8 @@ fn check_expr_inner(
                                 col.span,
                                 "type_mismatch",
                                 format!(
-                                    "quantifier domain must be `Set<T>` or `List<T>`, found `{other:?}`"
+                                    "quantifier domain must be `Set<T>` or `List<T>`, found `{}`",
+                                    fmt_ty(other)
                                 ),
                             ));
                         }
@@ -741,8 +773,8 @@ fn check_expr_inner(
                     body.span,
                     "type_mismatch",
                     format!(
-                        "quantifier body must be `Bool`, found `{:?}`",
-                        typed_body.ty
+                        "quantifier body must be `Bool`, found `{}`",
+                        fmt_ty(&typed_body.ty)
                     ),
                 ));
             }
@@ -817,8 +849,9 @@ fn check_seq_lit(
                     it.span,
                     "type_mismatch",
                     format!(
-                        "collection element type `{:?}` differs from `{prev:?}`",
-                        actual.ty
+                        "collection element type `{}` differs from `{}`",
+                        fmt_ty(&actual.ty),
+                        fmt_ty(prev)
                     ),
                 ));
             }
@@ -867,7 +900,10 @@ fn check_comp(
                 files,
                 iter.span,
                 "type_mismatch",
-                format!("comprehension source must be `Set<T>` or `List<T>`, found `{other:?}`"),
+                format!(
+                    "comprehension source must be `Set<T>` or `List<T>`, found `{}`",
+                    fmt_ty(other)
+                ),
             ));
         }
     };
@@ -881,8 +917,8 @@ fn check_comp(
                 f.span,
                 "type_mismatch",
                 format!(
-                    "comprehension `where` filter must be `Bool`, found `{:?}`",
-                    other.ty
+                    "comprehension `where` filter must be `Bool`, found `{}`",
+                    fmt_ty(&other.ty)
                 ),
             )),
             Err(e) => Err(e),

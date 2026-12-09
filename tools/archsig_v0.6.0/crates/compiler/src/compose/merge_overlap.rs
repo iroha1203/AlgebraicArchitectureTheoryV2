@@ -200,7 +200,7 @@ pub fn run_merge_nonabelian_overlap(
     }
 
     let id_perm: Vec<usize> = (0..m).collect();
-    let max_group = ctx.ir.limits.max_enum_points.max(1);
+    let max_group = ctx.ir.limits.max_nonabelian_group_search.max(1);
     let mut perms: Vec<Vec<usize>> = vec![id_perm.clone()];
     let mut perm_names: Vec<String> = vec!["id".to_owned()];
     let mut perm_to_idx: BTreeMap<Vec<usize>, usize> = BTreeMap::from([(id_perm, 0usize)]);
@@ -241,7 +241,7 @@ pub fn run_merge_nonabelian_overlap(
                                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                                 code: UndeterminedCode::ResourceLimitExceeded,
                                 detail: format!(
-                                    "generated symmetry group exceeds max_enum_points={max_group}"
+                                    "generated symmetry group exceeds max_nonabelian_group_search={max_group}"
                                 ),
                                 locations: Vec::new(),
                                 next_actions: Vec::new(),
@@ -432,24 +432,23 @@ pub fn run_merge_nonabelian_overlap(
         future_req: None,
         unobserved_slots: Vec::new(),
     };
-    let sh_out = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "nonabelian_overlap_validation",
-        || validate_multi_lift_task(spec),
-    )
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
-    {
-        Ok(o) => o,
-        Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
-        }
-    };
+    let sh_out =
+        match run_shigure_validated(ctx.ir, ctx.control, "nonabelian_overlap_validation", || {
+            validate_multi_lift_task(spec)
+        })
+        .and_then(|checked| {
+            run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+        }) {
+            Ok(o) => o,
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            }
+        };
     let cand_payload = sh_out.to_json();
     let summary = format!(
-        "nonabelian overlap descent across {} patch(es) (|G|={g_size}): {:?}",
+        "nonabelian overlap descent across {} patch(es) (|G|={g_size}): {}",
         req.exposes.len(),
-        sh_out.verdict
+        sh_out.verdict.wire()
     );
     let cands = if matches!(
         sh_out.verdict,

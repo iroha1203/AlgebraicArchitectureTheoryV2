@@ -4,6 +4,7 @@ use crate::ast::archmap::{ValueExpr, ValueExprKind};
 use crate::check::expr_type::{ExprCheckEnv, check_expr};
 use crate::check::pattern::resolve_ctor_short_name;
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use archsig_common::prime::is_prime;
@@ -111,7 +112,11 @@ fn check_value_expr_depth_inner(
                     files,
                     val.span,
                     "type_mismatch",
-                    format!("annotation `{resolved:?}` does not match expected `{exp:?}`"),
+                    format!(
+                        "annotation `{}` does not match expected `{}`",
+                        fmt_ty(&resolved),
+                        fmt_ty(exp)
+                    ),
                 ));
             }
             check_value_expr_depth(expr, &resolved, ctx, files, depth + 1)
@@ -145,7 +150,11 @@ fn check_value_expr_depth_inner(
                     files,
                     val.span,
                     "type_mismatch",
-                    format!("branch parameter `{name}` has type `{pty:?}`, expected `{exp:?}`"),
+                    format!(
+                        "branch parameter `{name}` has type `{}`, expected `{}`",
+                        fmt_ty(pty),
+                        fmt_ty(exp)
+                    ),
                 ));
             }
             let Some(subj_type) = ctx.snapshot_subjects.get(name) else {
@@ -247,8 +256,10 @@ fn check_value_expr_depth_inner(
                         p.span,
                         "type_mismatch",
                         format!(
-                            "`fn` parameter `{}` has type `{resolved_p:?}`, expected `{exp_p:?}`",
-                            p.name
+                            "`fn` parameter `{}` has type `{}`, expected `{}`",
+                            p.name,
+                            fmt_ty(&resolved_p),
+                            fmt_ty(exp_p)
                         ),
                     ));
                 }
@@ -276,8 +287,9 @@ fn check_value_expr_depth_inner(
                     body.span,
                     "type_mismatch",
                     format!(
-                        "`fn` body has type `{:?}`, expected `{ret:?}`",
-                        body_typed.ty
+                        "`fn` body has type `{}`, expected `{}`",
+                        fmt_ty(&body_typed.ty),
+                        fmt_ty(ret)
                     ),
                 ));
             }
@@ -287,7 +299,10 @@ fn check_value_expr_depth_inner(
             files,
             val.span,
             "type_mismatch",
-            format!("value expression does not match expected type `{expected:?}`"),
+            format!(
+                "value expression does not match expected type `{}`",
+                fmt_ty(expected)
+            ),
         )),
     }
 }
@@ -360,7 +375,10 @@ fn check_subject_ref_compat(
             files,
             span,
             "type_mismatch",
-            format!("subject reference `{subj_name}` cannot satisfy `{expected:?}`"),
+            format!(
+                "subject reference `{subj_name}` cannot satisfy `{}`",
+                fmt_ty(expected)
+            ),
         )),
     }
 }

@@ -111,8 +111,10 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     let mut all_infeasible = true;
     let mut completed_ir = ctx.ir.clone();
     let prov = completion_snapshot_provenance(ctx.ir, snap_id)?;
-    let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> =
-        slots_with_domains.iter().map(|(k, ty, _)| (k, ty)).collect();
+    let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> = slots_with_domains
+        .iter()
+        .map(|(k, ty, _)| (k, ty))
+        .collect();
 
     for (idx, assign) in completions_list.iter().enumerate() {
         apply_completion_in_place(&mut completed_ir, snap_id, &prov, &ty_map, assign)?;
@@ -181,7 +183,7 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     let q_spec = QuantifierHierarchySpec {
         candidates: all_candidates.into_iter().collect(),
         completions: completion_specs,
-        max_steps: ctx.ir.limits.max_hitting_set_steps.max(1024),
+        max_steps: ctx.ir.limits.max_hitting_set_steps,
     };
     let (detail, checks) = match execute_quantifier_spec(
         ctx,
@@ -338,7 +340,7 @@ pub(crate) fn build_verify_quantifier_spec(
     Ok(QuantifierBuildOutcome::Ready(QuantifierHierarchySpec {
         candidates: vec!["holds".to_owned()],
         completions: completion_specs,
-        max_steps: ctx.ir.limits.max_hitting_set_steps.max(1024),
+        max_steps: ctx.ir.limits.max_hitting_set_steps,
     }))
 }
 
@@ -540,16 +542,12 @@ fn apply_completion_in_place(
     ty_map: &BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType>,
     assign: &BTreeMap<SlotKey, IrValue>,
 ) -> IrResult<()> {
-    let snap = ir
-        .object_model
-        .snapshots
-        .get_mut(snap_id)
-        .ok_or_else(|| {
-            IrError::usage(
-                "unknown_snapshot",
-                format!("unknown snapshot `{snap_id}` in quantifier completion"),
-            )
-        })?;
+    let snap = ir.object_model.snapshots.get_mut(snap_id).ok_or_else(|| {
+        IrError::usage(
+            "unknown_snapshot",
+            format!("unknown snapshot `{snap_id}` in quantifier completion"),
+        )
+    })?;
 
     for (sk, val) in assign {
         if let Some(subj) = snap.subjects.get_mut(&sk.1)

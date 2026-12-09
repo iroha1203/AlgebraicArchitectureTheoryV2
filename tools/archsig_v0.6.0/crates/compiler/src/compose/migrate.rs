@@ -884,7 +884,7 @@ pub fn run_migrate(
             canonical_args: canon,
             verdict,
             interrupt_kind: None,
-            summary: format!("migration plan `{}`: {verdict:?}", mig.qname),
+            summary: format!("migration plan `{}`: {}", mig.qname, verdict.as_str()),
             findings,
             candidates: cands,
             missing_slots: Vec::new(),

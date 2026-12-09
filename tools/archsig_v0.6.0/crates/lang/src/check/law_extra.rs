@@ -12,6 +12,7 @@ use crate::check::law::{
 };
 pub(crate) use crate::check::law_migration::check_migration_decl;
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::SourceFile;
 use crate::typed::{
@@ -417,8 +418,9 @@ pub(crate) fn check_change_decl(
                         value.span,
                         "type_mismatch",
                         format!(
-                            "`allow {target}.{field}` expects `{fty:?}`, got `{:?}`",
-                            typed_val.ty
+                            "`allow {target}.{field}` expects `{}`, got `{}`",
+                            fmt_ty(&fty),
+                            fmt_ty(&typed_val.ty)
                         ),
                     ));
                 }
@@ -455,8 +457,8 @@ pub(crate) fn check_change_decl(
                         *span,
                         "invertible_non_ring_type",
                         format!(
-                            "`invertible` expression must have ring type `Z`, `Q`, or `Fp(p)`, found `{:?}`",
-                            typed_inv.ty
+                            "`invertible` expression must have ring type `Z`, `Q`, or `Fp(p)`, found `{}`",
+                            fmt_ty(&typed_inv.ty)
                         ),
                     ));
                 }
@@ -515,8 +517,9 @@ pub(crate) fn check_correspondence_decl(
                         *span,
                         "type_mismatch",
                         format!(
-                            "`correspondence` `map` types differ: `{:?}` vs `{:?}`",
-                            typed_left.ty, typed_right.ty
+                            "`correspondence` `map` types differ: `{}` vs `{}`",
+                            fmt_ty(&typed_left.ty),
+                            fmt_ty(&typed_right.ty)
                         ),
                     ));
                 }
@@ -540,8 +543,9 @@ pub(crate) fn check_correspondence_decl(
                         expr.span,
                         "type_mismatch",
                         format!(
-                            "`lift {target}.{field}` expects `{fty:?}`, got `{:?}`",
-                            typed_expr.ty
+                            "`lift {target}.{field}` expects `{}`, got `{}`",
+                            fmt_ty(&fty),
+                            fmt_ty(&typed_expr.ty)
                         ),
                     ));
                 }
@@ -718,8 +722,10 @@ fn check_word_steps(
                     arg.span,
                     "type_mismatch",
                     format!(
-                        "word step `{}` arg expects `{exp:?}`, got `{:?}`",
-                        step.op, act.ty
+                        "word step `{}` arg expects `{}`, got `{}`",
+                        step.op,
+                        fmt_ty(exp),
+                        fmt_ty(&act.ty)
                     ),
                 ));
             }

@@ -674,20 +674,11 @@ pub(crate) fn solve_q_halfspace(
             dctx.inputs_doc.clone(),
         ),
         HalfspaceOutcome::Undetermined { code, detail } => {
-            let mut acts = Vec::new();
-            if code == UndeterminedCode::ResourceLimitExceeded {
-                let (lname, cur) = if detail.contains("max_bigint_bits") {
-                    ("max_bigint_bits", dctx.ctx.ir.limits.max_bigint_bits)
-                } else {
-                    ("max_enum_points", dctx.ctx.ir.limits.max_enum_points as u64)
-                };
-                acts.push(NextAction::AdjustLimit {
-                    limit_name: lname.to_owned(),
-                    current: cur,
-                    observed: cur + 1,
-                    command: format!("--limit {lname}={}", cur.saturating_mul(2).max(2)),
-                });
-            }
+            let acts = if code == UndeterminedCode::ResourceLimitExceeded {
+                crate::shigure_bridge::build_limit_actions_from_code(dctx.ctx.ir, code, &detail)
+            } else {
+                crate::shigure_bridge::default_next_actions_for_undetermined(code, &detail)
+            };
             finalize_silence(SilenceArgs {
                 ctx: dctx.ctx,
                 change_qname: &dctx.prob.change_qname,

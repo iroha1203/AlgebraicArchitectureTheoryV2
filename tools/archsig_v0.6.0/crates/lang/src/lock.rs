@@ -31,6 +31,27 @@ pub enum AnchorStatus {
     Unlocked,
 }
 
+impl AnchorStatus {
+    pub fn human_label(&self) -> String {
+        match self {
+            Self::Fresh => "fresh".to_owned(),
+            Self::LineShifted {
+                new_start_line,
+                new_end_line,
+                ..
+            } => format!("line shifted to {new_start_line}-{new_end_line}"),
+            Self::StaleContent {
+                ambiguous_matches: 0,
+            } => "stale content".to_owned(),
+            Self::StaleContent { ambiguous_matches } => {
+                format!("stale content (ambiguous_matches={ambiguous_matches})")
+            }
+            Self::MissingFile => "missing file".to_owned(),
+            Self::Unlocked => "unlocked".to_owned(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnchorCheckEntry {
     pub origin_id: String,

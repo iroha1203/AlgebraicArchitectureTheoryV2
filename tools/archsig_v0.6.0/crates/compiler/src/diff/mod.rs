@@ -15,10 +15,12 @@ use archsig_eval::{
     evaluate_invariants, extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
 };
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
+use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, NextAction,
-    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson, WireJsonExt,
+    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
+    WireJson, WireJsonExt,
 };
 use archsig_lang::lock::{AnchorStatus, LockCheckReport};
 use std::collections::{BTreeMap, BTreeSet};
@@ -233,8 +235,13 @@ pub fn compile_and_run_diff_with_dep_mode(
         DiffMode::Impact => None,
         DiffMode::Snapshots => {
             let base_id = resolved_base.as_deref().unwrap_or_default();
-            match prepare_diff_snapshots_target(&eff_ctx, base_id, req, &cache_key, &canonical_args)?
-            {
+            match prepare_diff_snapshots_target(
+                &eff_ctx,
+                base_id,
+                req,
+                &cache_key,
+                &canonical_args,
+            )? {
                 Ok(v) => Some(v),
                 Err(early) => return Ok(early),
             }
@@ -288,6 +295,18 @@ fn run_diff_impact(
     let mut impacted_snapshots = BTreeSet::new();
     let mut impacted_subjects = BTreeSet::new();
     let mut impacted_derived = BTreeSet::new();
+    let mut impact_locs: Vec<SourceLocation> = Vec::new();
+    for prov in ctx.ir.object_model.origins.values() {
+        if prov
+            .anchor_path
+            .as_ref()
+            .is_some_and(|p| normalized_changed.contains(p))
+            && let Some(loc) = provenance_to_location(prov)
+            && !impact_locs.contains(&loc)
+        {
+            impact_locs.push(loc);
+        }
+    }
 
     for node in &cone {
         match node {
@@ -298,6 +317,17 @@ fn run_diff_impact(
             } => {
                 impacted_snapshots.insert(snapshot.clone());
                 impacted_subjects.insert(format!("{snapshot}.{subject}.{field}"));
+                if let Some(sub) = ctx
+                    .ir
+                    .object_model
+                    .snapshots
+                    .get(snapshot)
+                    .and_then(|s| s.subjects.get(subject))
+                    && let Some(loc) = provenance_to_location(&sub.provenance)
+                    && !impact_locs.contains(&loc)
+                {
+                    impact_locs.push(loc);
+                }
             }
             IrNode::TypeField { type_qname, field } => {
                 impacted_subjects.insert(format!("{type_qname}.{field}"));
@@ -334,9 +364,9 @@ fn run_diff_impact(
             title: format!("impacted declaration: {qname}"),
             detail: WireJson::obj([
                 ("qname", WireJson::Str(qname.clone())),
-                ("decl_kind", WireJson::Str(format!("{kind:?}"))),
+                ("decl_kind", WireJson::Str(kind.as_str().to_owned())),
             ]),
-            locations: Vec::new(),
+            locations: impact_locs.clone(),
         });
         candidates.push(CandidateEntry {
             index: candidates.len(),
@@ -345,7 +375,7 @@ fn run_diff_impact(
             cost: None,
             payload: WireJson::obj([
                 ("qname", WireJson::Str(qname.clone())),
-                ("decl_kind", WireJson::Str(format!("{kind:?}"))),
+                ("decl_kind", WireJson::Str(kind.as_str().to_owned())),
             ]),
         });
         if *kind == IrDeclKind::Invariant {
@@ -522,7 +552,6 @@ fn run_diff_snapshots(
     canonical_args: &str,
     dep_mode: DepAnalysisMode,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("snapshots".to_owned())),
         ("base", WireJson::Str(base_id.to_owned())),
@@ -592,8 +621,13 @@ fn run_diff_snapshots(
         }
     };
 
-    let (pre_findings, pre_next_actions, after_status_info) =
-        collect_diff_findings(&changed_slots, &base_evals, &after_evals);
+    let (pre_findings, pre_next_actions, after_status_info) = collect_diff_findings(
+        base_snap,
+        after_snap_opt,
+        &changed_slots,
+        &base_evals,
+        &after_evals,
+    );
 
     run_diff_revision(
         ctx,
@@ -687,6 +721,8 @@ struct AfterStatusInfo {
 }
 
 fn collect_diff_findings(
+    base_snap: &IrSnapshot,
+    after_snap_opt: Option<&IrSnapshot>,
     changed_slots: &[(String, String, Option<String>, Option<String>)],
     base_evals: &[InvariantEvalOutcome],
     after_evals: &[InvariantEvalOutcome],
@@ -697,6 +733,12 @@ fn collect_diff_findings(
     let mut first_undetermined: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)> = None;
 
     for (i, (sid, fld, before_v, after_v)) in changed_slots.iter().enumerate() {
+        let slot_locs: Vec<SourceLocation> = after_snap_opt
+            .and_then(|s| s.subjects.get(sid))
+            .or_else(|| base_snap.subjects.get(sid))
+            .and_then(|sub| provenance_to_location(&sub.provenance))
+            .into_iter()
+            .collect();
         findings.push(Finding {
             id: format!("diff.slot.{i}"),
             kind: FindingKind::MigrationStep,
@@ -719,7 +761,7 @@ fn collect_diff_findings(
                         .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
                 ),
             ]),
-            locations: Vec::new(),
+            locations: slot_locs,
         });
     }
 
@@ -813,7 +855,14 @@ fn collect_diff_findings(
                 });
             }
             (
-                InvariantStatus::Refuted { .. } | InvariantStatus::Undetermined { .. },
+                InvariantStatus::Refuted {
+                    locations: prev_locs,
+                    ..
+                }
+                | InvariantStatus::Undetermined {
+                    locations: prev_locs,
+                    ..
+                },
                 InvariantStatus::Established { .. },
             ) => {
                 findings.push(Finding {
@@ -823,7 +872,7 @@ fn collect_diff_findings(
                     code: "invariant_fixed".to_owned(),
                     title: format!("invariant `{}` now established", after_e.qname),
                     detail: WireJson::obj([("invariant", WireJson::Str(after_e.qname.clone()))]),
-                    locations: Vec::new(),
+                    locations: prev_locs.clone(),
                 });
             }
             _ => {}

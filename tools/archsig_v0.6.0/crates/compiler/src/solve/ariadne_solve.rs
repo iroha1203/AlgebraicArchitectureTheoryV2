@@ -58,6 +58,7 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     eqs: &[Poly<C>],
     zero: &C,
     from_optimize_scope: bool,
+    eqs_q_diag: &[Poly<Rat>],
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc, SubgraphCacheStats)>> {
     let ctx = dctx.ctx;
     let prob = dctx.prob;
@@ -99,11 +100,12 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
             zero,
             &limits,
             from_optimize_scope,
+            eqs_q_diag,
         )?;
         return Ok(Some((out.0, out.1, stats)));
     }
 
-    let out = finish_plain_ariadne_solve(dctx, &prep, &tree_res, zero, &limits)?;
+    let out = finish_plain_ariadne_solve(dctx, &prep, &tree_res, zero, &limits, eqs_q_diag)?;
     Ok(Some((out.0, out.1, stats)))
 }
 
@@ -151,32 +153,31 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
 
     match &prob.domain {
         archsig_shigure::ir::term::CoeffDomain::Q => {
-            let (eqs_q, ineqs_q, invs_q) = match crate::solve::algebraic_finalize::expand_q_polys(
-                ctx, prob, &bindings,
-            ) {
-                Ok(v) => v,
-                Err(
-                    err @ (archsig_eval::EvalError::Interrupted { .. }
-                    | archsig_eval::EvalError::Undetermined {
-                        code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
-                        ..
-                    }),
-                ) => {
-                    let (envelope, evidence) =
-                        handle_diag_eval_error(&dctx, vec![BackendKind::ShigureSolve], err)?;
-                    return Ok(Some(AriadneBenchRun {
-                        envelope,
-                        evidence,
-                        cache_stats: SubgraphCacheStats::default(),
-                    }));
-                }
-                Err(_) => return Ok(None),
-            };
+            let (eqs_q, ineqs_q, invs_q) =
+                match crate::solve::algebraic_finalize::expand_q_polys(ctx, prob, &bindings) {
+                    Ok(v) => v,
+                    Err(
+                        err @ (archsig_eval::EvalError::Interrupted { .. }
+                        | archsig_eval::EvalError::Undetermined {
+                            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                            ..
+                        }),
+                    ) => {
+                        let (envelope, evidence) =
+                            handle_diag_eval_error(&dctx, vec![BackendKind::ShigureSolve], err)?;
+                        return Ok(Some(AriadneBenchRun {
+                            envelope,
+                            evidence,
+                            cache_stats: SubgraphCacheStats::default(),
+                        }));
+                    }
+                    Err(_) => return Ok(None),
+                };
             if !ineqs_q.is_empty() || !invs_q.is_empty() {
                 return Ok(None);
             }
             if let Some((envelope, evidence, cache_stats)) =
-                try_ariadne_solve(&dctx, &eqs_q, &Rat::zero(), true)?
+                try_ariadne_solve(&dctx, &eqs_q, &Rat::zero(), true, &eqs_q)?
             {
                 return Ok(Some(AriadneBenchRun {
                     envelope,
@@ -222,7 +223,7 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
                 }
             };
             if let Some((envelope, evidence, cache_stats)) =
-                try_ariadne_solve(&dctx, &eqs_fp, &zero_fp, true)?
+                try_ariadne_solve(&dctx, &eqs_fp, &zero_fp, true, &[])?
             {
                 return Ok(Some(AriadneBenchRun {
                     envelope,
@@ -315,7 +316,10 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
                     }
                 }
                 Ok(_) => {}
-                Err(e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. })) => {
+                Err(
+                    e @ (AlgebraError::Cancelled { .. }
+                    | AlgebraError::ResourceLimitExceeded { .. }),
+                ) => {
                     return Err(e);
                 }
                 Err(_) => {}
@@ -337,7 +341,8 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
             let Some(baseline) = slot.baseline.as_ref() else {
                 return Ok(None);
             };
-            let Some(v0_lit) = scalar_from_typed_ir_value(baseline, &slot.field_ty, &prob.domain) else {
+            let Some(v0_lit) = scalar_from_typed_ir_value(baseline, &slot.field_ty, &prob.domain)
+            else {
                 return Ok(None);
             };
             let Some(v0) = zero.lit_to_coeff(&v0_lit) else {

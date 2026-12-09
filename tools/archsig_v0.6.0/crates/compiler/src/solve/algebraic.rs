@@ -551,9 +551,13 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
     }
 
     if invs_q.is_empty() && eqs_q.iter().all(Poly::is_affine) {
-        if let Some((env, ev, _)) =
-            crate::solve::ariadne_solve::try_ariadne_solve(dctx, &eqs_q, &Rat::zero(), false)?
-        {
+        if let Some((env, ev, _)) = crate::solve::ariadne_solve::try_ariadne_solve(
+            dctx,
+            &eqs_q,
+            &Rat::zero(),
+            false,
+            &eqs_q,
+        )? {
             return Ok((env, ev));
         }
         let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -789,7 +793,7 @@ fn solve_nonlinear_q_or_z(
     };
     let reason = SilenceReason::NonLinearRationalOrIntegerExistence {
         point_domain: pd,
-        detail: "ideal is nonempty over algebraic closure, but Q/Z point existence for nonlinear system is out of scope (N-8)"
+        detail: "ideal is nonempty over algebraic closure, but Q/Z point existence for nonlinear system is out of scope"
             .to_owned(),
     };
     let (code, detail, acts) = map_silence_reason(&reason);

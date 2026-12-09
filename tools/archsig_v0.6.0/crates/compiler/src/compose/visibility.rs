@@ -403,8 +403,9 @@ pub fn run_visibility(
         }
     }
     let summary = format!(
-        "visibility analysis for `{}`: {:?}",
-        ch.qname, sh_out.verdict
+        "visibility analysis for `{}`: {}",
+        ch.qname,
+        sh_out.verdict.wire()
     );
     handle_compose_shigure_outcome(
         ctx,
@@ -441,11 +442,8 @@ fn finalize_vis_unobserved(
     detail: String,
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
-        ctx.ir,
-        snap_id,
-        missing_keys,
-    );
+    let missing_slots =
+        crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, missing_keys);
     crate::shigure_bridge::finalize_compute_outcome(
         ctx,
         cache_key,

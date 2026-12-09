@@ -24,8 +24,8 @@ use archsig_shigure::algebra::ariadne_dual::{
     AriadneDualClassification, compute_dual_minimal_scopes,
 };
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
-use archsig_shigure::algebra::poly::AlgebraError;
-use archsig_shigure::algebra::scalar::RingCoeff;
+use archsig_shigure::algebra::poly::{AlgebraError, Poly};
+use archsig_shigure::algebra::scalar::{Rat, RingCoeff};
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::BTreeMap;
@@ -77,6 +77,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     zero: &C,
     limits: &archsig_shigure::limits::ShigureLimits,
     from_optimize_scope: bool,
+    eqs_q_diag: &[Poly<Rat>],
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let total_vars = prep.var_names.len();
     let cls = match run_ariadne_alg(dctx, || {
@@ -103,11 +104,27 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     }
 
     if cls.globally_infeasible || cls.minimal_scopes.is_empty() {
+        let mut ew_fields = vec![
+            ("kind", WireJson::Str("ariadne_dual_infeasible".to_owned())),
+            ("cokernel_dim", WireJson::Nat(cls.cokernel_dim as u64)),
+            ("verified", WireJson::Bool(cls.verified)),
+        ];
+        if let Some(cert) = &tree_res.root_inconsistency_cert {
+            ew_fields.push((
+                "certificate",
+                WireJson::Arr(
+                    cert.iter()
+                        .map(|c| WireJson::Str(c.to_scalar_lit().to_string()))
+                        .collect(),
+                ),
+            ));
+        }
+        certs.insert("empty_witness".to_owned(), WireJson::obj(ew_fields));
         return finalize_refuted_with_diagnosis(
             dctx,
             RefutedDiagArgs {
                 backends,
-                eqs_q: &[],
+                eqs_q: eqs_q_diag,
                 z_affine: None,
                 has_open_conditions: false,
                 has_ineq: false,
@@ -200,17 +217,26 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     };
 
     let mut findings = Vec::new();
-    if dctx.req.diagnose
-        && let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
+    if dctx.req.diagnose {
+        if let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
             dctx.ctx,
             dctx.prob,
             false,
             &mut backends,
             &mut findings,
             &mut certs,
-        )
-    {
-        return handle_diag_eval_error(dctx, backends, eval_err);
+        ) {
+            return handle_diag_eval_error(dctx, backends, eval_err);
+        }
+        if let Err(eval_err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
+            dctx.ctx,
+            dctx.prob,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        ) {
+            return handle_diag_eval_error(dctx, backends, eval_err);
+        }
     }
 
     finalize_compute_outcome(
@@ -261,6 +287,7 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     tree_res: &AriadneTreeResult<C>,
     zero: &C,
     _limits: &archsig_shigure::limits::ShigureLimits,
+    eqs_q_diag: &[Poly<Rat>],
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut certs = BTreeMap::new();
     certs.insert(
@@ -268,11 +295,33 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
         ariadne_cert_json(prep, tree_res, None),
     );
     if tree_res.root_inconsistent {
+        certs.insert(
+            "empty_witness".to_owned(),
+            WireJson::obj([
+                (
+                    "kind",
+                    WireJson::Str("ariadne_root_inconsistent".to_owned()),
+                ),
+                (
+                    "certificate",
+                    WireJson::Arr(
+                        tree_res
+                            .root_inconsistency_cert
+                            .as_deref()
+                            .unwrap_or(&[])
+                            .iter()
+                            .map(|c| WireJson::Str(c.to_scalar_lit().to_string()))
+                            .collect(),
+                    ),
+                ),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        );
         return finalize_refuted_with_diagnosis(
             dctx,
             RefutedDiagArgs {
                 backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                eqs_q: &[],
+                eqs_q: eqs_q_diag,
                 z_affine: None,
                 has_open_conditions: false,
                 has_ineq: false,
@@ -303,22 +352,46 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     };
 
     match root_sol {
-        AffineSolutionField::Inconsistent { .. } => finalize_refuted_with_diagnosis(
-            dctx,
-            RefutedDiagArgs {
-                backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                eqs_q: &[],
-                z_affine: None,
-                has_open_conditions: false,
-                has_ineq: false,
-                certs,
-                findings: Vec::new(),
-                summary: format!(
-                    "{}: Ariadne root system has no solution",
-                    dctx.prob.change_qname
-                ),
-            },
-        ),
+        AffineSolutionField::Inconsistent {
+            certificate,
+            verified,
+        } => {
+            certs.insert(
+                "empty_witness".to_owned(),
+                WireJson::obj([
+                    (
+                        "kind",
+                        WireJson::Str("ariadne_affine_row_certificate".to_owned()),
+                    ),
+                    (
+                        "certificate",
+                        WireJson::Arr(
+                            certificate
+                                .iter()
+                                .map(|c| WireJson::Str(c.to_scalar_lit().to_string()))
+                                .collect(),
+                        ),
+                    ),
+                    ("verified", WireJson::Bool(verified)),
+                ]),
+            );
+            finalize_refuted_with_diagnosis(
+                dctx,
+                RefutedDiagArgs {
+                    backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
+                    eqs_q: eqs_q_diag,
+                    z_affine: None,
+                    has_open_conditions: false,
+                    has_ineq: false,
+                    certs,
+                    findings: Vec::new(),
+                    summary: format!(
+                        "{}: Ariadne root system has no solution",
+                        dctx.prob.change_qname
+                    ),
+                },
+            )
+        }
         AffineSolutionField::Consistent {
             particular,
             kernel_basis,

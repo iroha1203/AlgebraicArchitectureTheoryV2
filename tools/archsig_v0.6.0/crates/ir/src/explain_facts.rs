@@ -313,7 +313,10 @@ fn build_fact_wire(
         FieldState::Missing { ty } => {
             map.insert("state".to_owned(), WireJson::Str("missing".to_owned()));
             map.insert("value".to_owned(), WireJson::Str("missing".to_owned()));
-            map.insert("field_type".to_owned(), WireJson::Str(format!("{ty:?}")));
+            map.insert(
+                "field_type".to_owned(),
+                WireJson::Str(archsig_lang::digest::format_resolved_type(ty)),
+            );
             push_provenance_fields(&mut map, subj_prov);
             (WireJson::Obj(map), true)
         }
@@ -493,7 +496,7 @@ pub fn backend_reason(backend: BackendKind) -> &'static str {
             "入出力トレースの Hankel 行列から最小線形実現と分離語を導出"
         }
         BackendKind::CheckFibers => "公開境界から見た観測ファイバー分離・隠れた差異の有無を検査",
-        BackendKind::Revision => "前後スナップショット比較における無効化錐・SNF 再利用・退行を解析",
+        BackendKind::Revision => "前後スナップショット比較における影響範囲・SNF 再利用・退行を解析",
         BackendKind::TlaBridge => "有限範囲の TLA+ 仕様導出または TLC 実行ログの厳密還流を実行",
     }
 }

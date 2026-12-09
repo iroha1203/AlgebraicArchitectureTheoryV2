@@ -67,7 +67,17 @@ pub fn run_verify_open_repair(
     let domain = match infer_open_repair_domain(&exposes, ch, &invs, ctx.ir) {
         Ok(d) => d,
         Err(reason) => {
-            return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+            return finalize_closed_scope_undet(
+                ctx,
+                snap_id,
+                canonical_args,
+                cache_key,
+                ch,
+                UndeterminedCode::UnsupportedCoeffRing,
+                reason,
+                "unsupported_coeff_ring",
+                "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+            );
         }
     };
 
@@ -127,8 +137,9 @@ pub fn run_verify_open_repair(
     let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "open_repair_validation", || {
         validate_open_repair_task(spec)
     })
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked)))
-    {
+    .and_then(|checked| {
+        run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked))
+    }) {
         Ok(o) => o,
         Err(e) => {
             return handle_eval_err_or_undet(

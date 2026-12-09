@@ -202,7 +202,10 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
             canonical_args: canon,
             verdict,
             interrupt_kind: None,
-            summary: format!("compare-reading `{coarse_mod}` vs `{fine_mod}`: {verdict:?}"),
+            summary: format!(
+                "compare-reading `{coarse_mod}` vs `{fine_mod}`: {}",
+                verdict.as_str()
+            ),
             findings,
             candidates: cands,
             missing_slots: Vec::new(),

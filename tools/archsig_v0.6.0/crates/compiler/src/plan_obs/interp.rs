@@ -8,15 +8,17 @@ use crate::plan_obs::interp_lower::{
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
     run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_ir::model::FieldState;
+use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
+    Verdict, WireJson,
 };
 use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::observation::{CheckedObservationTask, ObservationTaskSpec};
@@ -92,6 +94,19 @@ pub(crate) fn run_plan_obs_interpretation(
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
+    let mut interp_locs: Vec<SourceLocation> = Vec::new();
+    for (_, p) in &interp.branch_origins {
+        if let Some(loc) = provenance_to_location(p)
+            && !interp_locs.contains(&loc)
+        {
+            interp_locs.push(loc);
+        }
+    }
+    if interp_locs.is_empty()
+        && let Some(loc) = provenance_to_location(&snap.provenance)
+    {
+        interp_locs.push(loc);
+    }
 
     let target_invs = resolve_interp_targets(ctx.ir, req)?;
     if target_invs.is_empty()
@@ -244,24 +259,22 @@ pub(crate) fn run_plan_obs_interpretation(
         fine_base_value: None,
         provenance: provenance.clone(),
     };
-    let checked_rob = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "robustness_validation",
-        || CheckedRobustnessTask::validate(rob_spec),
-    ) {
-        Ok(c) => c,
-        Err(e) => {
-            return handle_eval_err_or_undet(
-                ctx,
-                "plan-obs",
-                canonical_args,
-                vec![BackendKind::Robustness],
-                inputs_doc,
-                e,
-            );
-        }
-    };
+    let checked_rob =
+        match run_shigure_validated(ctx.ir, ctx.control, "robustness_validation", || {
+            CheckedRobustnessTask::validate(rob_spec)
+        }) {
+            Ok(c) => c,
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "plan-obs",
+                    canonical_args,
+                    vec![BackendKind::Robustness],
+                    inputs_doc,
+                    e,
+                );
+            }
+        };
 
     let rob_out =
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_robustness_task(&checked_rob)) {
@@ -344,42 +357,40 @@ pub(crate) fn run_plan_obs_interpretation(
             check_universal_ring: false,
             provenance: provenance.clone(),
         };
-        let checked_chev = match run_shigure_validated(
-            ctx.ir,
-            ctx.control,
-            "chevalley_validation",
-            || CheckedChevalleyTask::validate(chev_spec),
-        ) {
-            Ok(c) => c,
-            Err(archsig_eval::EvalError::Invalid(detail)) => {
-                return finalize_undetermined_outcome(
-                    ctx,
-                    Some(cache_key),
-                    UndeterminedOutcomeArgs {
-                        command: "plan-obs",
+        let checked_chev =
+            match run_shigure_validated(ctx.ir, ctx.control, "chevalley_validation", || {
+                CheckedChevalleyTask::validate(chev_spec)
+            }) {
+                Ok(c) => c,
+                Err(archsig_eval::EvalError::Invalid(detail)) => {
+                    return finalize_undetermined_outcome(
+                        ctx,
+                        Some(cache_key),
+                        UndeterminedOutcomeArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: format!("chevalley task validation failed: {detail}"),
+                            backends_used,
+                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                            vacuously_true_empty_fiber: false,
+                            missing_slots: Vec::new(),
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                    );
+                }
+                Err(e) => {
+                    return handle_eval_err_or_undet(
+                        ctx,
+                        "plan-obs",
                         canonical_args,
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("chevalley task validation failed: {detail}"),
                         backends_used,
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        vacuously_true_empty_fiber: false,
-                        missing_slots: Vec::new(),
-                        next_actions: Vec::new(),
                         inputs_doc,
-                    },
-                );
-            }
-            Err(e) => {
-                return handle_eval_err_or_undet(
-                    ctx,
-                    "plan-obs",
-                    canonical_args,
-                    backends_used,
-                    inputs_doc,
-                    e,
-                );
-            }
-        };
+                        e,
+                    );
+                }
+            };
         let co = match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_chevalley_task(&checked_chev)
         }) {
@@ -432,24 +443,22 @@ pub(crate) fn run_plan_obs_interpretation(
         law_readout: None,
         provenance: provenance.clone(),
     };
-    let checked_obs = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "observation_validation",
-        || CheckedObservationTask::validate(obs_spec),
-    ) {
-        Ok(c) => c,
-        Err(e) => {
-            return handle_eval_err_or_undet(
-                ctx,
-                "plan-obs",
-                canonical_args,
-                backends_used,
-                inputs_doc,
-                e,
-            );
-        }
-    };
+    let checked_obs =
+        match run_shigure_validated(ctx.ir, ctx.control, "observation_validation", || {
+            CheckedObservationTask::validate(obs_spec)
+        }) {
+            Ok(c) => c,
+            Err(e) => {
+                return handle_eval_err_or_undet(
+                    ctx,
+                    "plan-obs",
+                    canonical_args,
+                    backends_used,
+                    inputs_doc,
+                    e,
+                );
+            }
+        };
 
     let obs_out =
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_observation_task(&checked_obs)) {
@@ -494,7 +503,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 "point_domain",
                 WireJson::Str("algebraic_closure".to_owned()),
             )]),
-            locations: Vec::new(),
+            locations: interp_locs.clone(),
         });
     } else {
         obs_enumerated = true;
@@ -514,7 +523,7 @@ pub(crate) fn run_plan_obs_interpretation(
                         pair.separating_observations.join(", ")
                     ),
                     detail: pair.to_json(),
-                    locations: Vec::new(),
+                    locations: interp_locs.clone(),
                 });
             }
             let mut seen_rec_obs: BTreeSet<(String, String)> = BTreeSet::new();
@@ -540,11 +549,15 @@ pub(crate) fn run_plan_obs_interpretation(
                                         expanded = true;
                                         if seen_rec_obs.insert((subj_id.to_owned(), fname.clone()))
                                         {
+                                            let sugg_locs: Vec<SourceLocation> =
+                                                provenance_to_location(&subj.provenance)
+                                                    .into_iter()
+                                                    .collect();
                                             next_actions.push(NextAction::RecordObservation {
                                                 snapshot: snap_id.to_owned(),
                                                 subject: subj_id.to_owned(),
                                                 field: fname.clone(),
-                                                suggested_locations: Vec::new(),
+                                                suggested_locations: sugg_locs,
                                                 reason: format!(
                                                     "record `{subj_id}.{fname}` supporting view `{view_qname}` to distinguish interpretation `{interp_id}` branches"
                                                 ),
@@ -574,11 +587,17 @@ pub(crate) fn run_plan_obs_interpretation(
                     } else if let Some((subj, fld)) = slot.split_once('.')
                         && seen_rec_obs.insert((subj.to_owned(), fld.to_owned()))
                     {
+                        let sugg_locs: Vec<SourceLocation> = snap
+                            .subjects
+                            .get(subj)
+                            .and_then(|s| provenance_to_location(&s.provenance))
+                            .into_iter()
+                            .collect();
                         next_actions.push(NextAction::RecordObservation {
                             snapshot: snap_id.to_owned(),
                             subject: subj.to_owned(),
                             field: fld.to_owned(),
-                            suggested_locations: Vec::new(),
+                            suggested_locations: sugg_locs,
                             reason: format!(
                                 "distinguish interpretation `{interp_id}` branches via `{slot}`"
                             ),
@@ -716,7 +735,7 @@ pub(crate) fn run_plan_obs_interpretation(
                         ad.distinguishable, ad.tree_verified
                     ),
                     detail: ad.to_json(),
-                    locations: Vec::new(),
+                    locations: interp_locs.clone(),
                 });
             }
         }
@@ -754,7 +773,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     ),
                     certificates.get("robustness").cloned(),
                 ),
-                locations: Vec::new(),
+                locations: interp_locs,
             });
         }
         if next_actions.is_empty() {

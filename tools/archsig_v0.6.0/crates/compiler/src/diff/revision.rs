@@ -9,7 +9,7 @@ use crate::poly_lower::{
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     build_limit_actions_from_code, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    finalize_undetermined_outcome, handle_eval_error, handle_eval_err_or_undet,
+    finalize_undetermined_outcome, handle_eval_err_or_undet, handle_eval_error,
     map_shigure_verdict, map_silence_reason, run_shigure_guarded, run_shigure_validated,
     shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
@@ -378,17 +378,14 @@ pub(crate) fn run_diff_revision(
         explicit_delta_coords,
         probes: Vec::new(),
         snf_spec: built_snf.snf_spec,
-        max_completions: ctx.ir.limits.max_enum_points,
+        max_completions: ctx.ir.limits.max_revision_completions,
         provenance: prov,
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "revision_validation",
-        || CheckedRevisionTask::validate(task),
-    ) {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "revision_validation", || {
+        CheckedRevisionTask::validate(task)
+    }) {
         Ok(c) => c,
         Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(

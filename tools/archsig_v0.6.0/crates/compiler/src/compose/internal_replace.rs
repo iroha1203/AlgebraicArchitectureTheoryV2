@@ -392,17 +392,15 @@ pub fn run_internal_replace(
         unobserved_slots,
     };
 
-    let checked = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "internal_replace_validation",
-        || validate_open_repair_task(spec),
-    ) {
-        Ok(c) => c,
-        Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
-        }
-    };
+    let checked =
+        match run_shigure_validated(ctx.ir, ctx.control, "internal_replace_validation", || {
+            validate_open_repair_task(spec)
+        }) {
+            Ok(c) => c,
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            }
+        };
     let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked))
     {
         Ok(o) => o,
@@ -437,8 +435,8 @@ pub fn run_internal_replace(
             backends,
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             summary: format!(
-                "internal-replace `{before_mod}` -> `{after_mod}`: {:?}",
-                sh_out.verdict
+                "internal-replace `{before_mod}` -> `{after_mod}`: {}",
+                sh_out.verdict.wire()
             ),
             candidates: cands,
             findings: Vec::new(),
