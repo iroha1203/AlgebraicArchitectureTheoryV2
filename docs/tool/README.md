@@ -4,7 +4,7 @@
 
 ## ArchSig v0.6.0 の入口
 
-- [Tooling 編集ガイドライン](guideline.md): ツールの責務範囲、設計・Rust 品質・肥大化停止線、テストと代表規模ベンチマークの規律。
+- [Tooling 編集ガイドライン](guideline.md): ツールの責務範囲、設計・Rust 品質・ファイル規模とモジュール境界、テストと代表規模ベンチマークの規律。
 - [ArchSig 公開用語集](archsig_terminology.md): 外向け文書・同梱 SKILL・CLI のテキスト出力・QA やレビューの報告で使う標準語彙、最小核概念 6 語、独自造語・研究内部記号の言い換え・隔離ルール。
 - [ArchSig v0.6.0 製品コンセプト](archsig_v0_6_0_concept.md): 単体完結の検証・設計計算と、前段（言語非依存 SKILL による静的解析連携）・後段（TLA+ 連携）を結ぶハブ構想を含む製品像と設計原則。
 - [ArchSig ⇔ TLA+（TLC）双方向連携仕様](archsig_tla_bridge.md): 状態・操作・保存ルールの TLA+ 導出（`tla export`）と TLC 結果・反例トレースの ArchMap 還流（`tla ingest`）の言語非依存規約。
