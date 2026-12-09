@@ -11,9 +11,9 @@ use archsig_ir::{
     IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, TypedExprKind,
     UndeterminedCode, UnifiedIr,
 };
+use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::Poly;
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
-use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::ir::atlas::GraphEdgeSpec;
 use archsig_shigure::ir::diagnostics::{
     ChartSupportSpec, NerveEdgeSpec, NerveFaceSpec, SupportedNerveSpec,
@@ -305,8 +305,9 @@ pub(crate) fn build_reading_graphs_and_maps(
             .or_else(|| matching.iter().min_by_key(|cc| cc.support.len()))
             .ok_or_else(|| {
                 format!(
-                    "fine chart `{}` support {:?} has no covering coarse chart",
-                    fc.name, mapped_sup
+                    "fine chart `{}` support [{}] has no covering coarse chart",
+                    fc.name,
+                    mapped_sup.iter().copied().collect::<Vec<_>>().join(", ")
                 )
             })?;
         chart_map.insert(fc.name.clone(), chosen.name.clone());
@@ -532,12 +533,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 )
             } else {
                 crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
-                    ir,
-                    &cp,
-                    &fp,
-                    &var_order,
-                    &zero_fp,
-                    control,
+                    ir, &cp, &fp, &var_order, &zero_fp, control,
                 )
             }
         }
@@ -574,12 +570,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 )
             } else {
                 crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
-                    ir,
-                    &cp,
-                    &fp,
-                    &var_order,
-                    &zero_q,
-                    control,
+                    ir, &cp, &fp, &var_order, &zero_q, control,
                 )
             }
         }

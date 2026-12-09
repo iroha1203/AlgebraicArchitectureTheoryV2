@@ -12,6 +12,7 @@ use crate::check::law_extra::{
     check_structural_self_recursion, check_view_recursion_graph,
 };
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, span_err};
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 pub use crate::typed::{
@@ -517,7 +518,7 @@ pub(crate) fn check_bool_expr(
             files,
             expr.span,
             "type_mismatch",
-            format!("{context} expects `Bool`, found `{:?}`", typed.ty),
+            format!("{context} expects `Bool`, found `{}`", fmt_ty(&typed.ty)),
         ));
     }
     Ok(typed)
@@ -546,8 +547,10 @@ fn check_view_decl(
             v.body.span,
             "type_mismatch",
             format!(
-                "view `{}` body has type `{:?}`, expected `{ret_ty:?}`",
-                v.name, body.ty
+                "view `{}` body has type `{}`, expected `{}`",
+                v.name,
+                fmt_ty(&body.ty),
+                fmt_ty(&ret_ty)
             ),
         ));
     }
@@ -693,8 +696,11 @@ fn check_operation_decl(
                 pa.value.span,
                 "type_mismatch",
                 format!(
-                    "post-state `{}.{}'` expects `{field_ty:?}`, got `{:?}`",
-                    pa.target, pa.field, rhs.ty
+                    "post-state `{}.{}'` expects `{}`, got `{}`",
+                    pa.target,
+                    pa.field,
+                    fmt_ty(&field_ty),
+                    fmt_ty(&rhs.ty)
                 ),
             ));
         }

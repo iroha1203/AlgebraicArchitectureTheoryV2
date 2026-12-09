@@ -501,7 +501,7 @@ pub(crate) fn run_lock(
                             kind: FindingKind::Violation,
                             severity: Severity::Warning,
                             code: "relocate_skipped".to_owned(),
-                            title: format!("skipped `{p}:{rng}` ({st:?})"),
+                            title: format!("skipped `{p}:{rng}` ({})", st.human_label()),
                             detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
                             locations: Vec::new(),
                         })

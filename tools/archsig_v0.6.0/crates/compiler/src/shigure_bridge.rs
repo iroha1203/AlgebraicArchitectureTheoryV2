@@ -82,12 +82,21 @@ where
             Err(EvalError::interrupted(signal, detail))
         }
         Err(archsig_shigure::ir::validate::ValidationError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
             detail,
-            ..
-        }) => Err(EvalError::undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
-            detail,
-        )),
+        }) => {
+            let msg = if detail.contains(&limit_name) {
+                detail
+            } else {
+                format!("{limit_name} exceeded ({observed} > {limit}): {detail}")
+            };
+            Err(EvalError::undetermined(
+                UndeterminedCode::ResourceLimitExceeded,
+                msg,
+            ))
+        }
         Err(e) => Err(EvalError::invalid(format!("{context}: {e}"))),
     }
 }
@@ -210,6 +219,10 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
                 });
                 UndeterminedCode::GuardedOperationRequiresModelCheck
             } else {
+                acts = default_next_actions_for_undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail,
+                );
                 UndeterminedCode::ApplicabilityConditionNotMet
             };
             (eff_code, detail.clone(), acts)
@@ -373,10 +386,33 @@ pub fn finalize_compute_outcome(
     cache_key: Option<&CommandCacheKey>,
     args: ComputeOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut args = args;
+    for f in &mut args.findings {
+        crate::shigure_silence::enrich_resource_limit_finding(ctx.ir, f);
+    }
     let handle = compute_outcome_handle(ctx, args.command, args.canonical_args);
     let exit_code = resolve_exit_code(args.verdict, args.interrupt_kind)?;
     let evidence_ref = format!(".archsig/evidence/{handle}.json");
-    let next_actions = resolve_next_actions_handles(args.command, &handle, args.next_actions);
+    let raw_next_actions = if args.verdict == Verdict::Undetermined && args.next_actions.is_empty()
+    {
+        let inferred_code = args
+            .findings
+            .iter()
+            .find_map(|f| UndeterminedCode::parse(&f.code))
+            .map_or(UndeterminedCode::ApplicabilityConditionNotMet, |c| c);
+        let detail_text = match args.findings.first() {
+            Some(f) if !f.title.is_empty() => f.title.as_str(),
+            _ => args.summary.as_str(),
+        };
+        if inferred_code == UndeterminedCode::ResourceLimitExceeded {
+            build_limit_actions_from_code(ctx.ir, inferred_code, detail_text)
+        } else {
+            default_next_actions_for_undetermined(inferred_code, detail_text)
+        }
+    } else {
+        args.next_actions
+    };
+    let next_actions = resolve_next_actions_handles(args.command, &handle, raw_next_actions);
 
     let envelope = ResponseEnvelope {
         format: RESPONSE_FORMAT.to_owned(),

@@ -16,6 +16,7 @@ use crate::check::schema::{
     span_err,
 };
 use crate::check::value_type::{ValueTypeCtx, check_value_expr};
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::{LangError, LangResult};
 use crate::span::{SourceFile, Span};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -327,8 +328,8 @@ pub(crate) fn check_interpretation(
                     w.span,
                     "type_mismatch",
                     format!(
-                        "branch `where` condition must be `Bool`, found `{:?}`",
-                        w_typed.ty
+                        "branch `where` condition must be `Bool`, found `{}`",
+                        fmt_ty(&w_typed.ty)
                     ),
                 ));
             }
@@ -390,8 +391,9 @@ pub(crate) fn check_interpretation(
                             e.span,
                             "type_mismatch",
                             format!(
-                                "branch assignment expects `{fty:?}`, found `{:?}`",
-                                e_typed.ty
+                                "branch assignment expects `{}`, found `{}`",
+                                fmt_ty(&fty),
+                                fmt_ty(&e_typed.ty)
                             ),
                         ));
                     }

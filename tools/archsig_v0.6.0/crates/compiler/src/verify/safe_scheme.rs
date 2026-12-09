@@ -165,13 +165,14 @@ pub fn run_verify_safe_scheme(
     let domain = match infer_safe_scheme_domain(&ops, &target_invs, ctx.ir) {
         Ok(d) => d,
         Err(detail) => {
-            return finalize_applicability_undet(
+            return finalize_applicability_undet_with_code(
                 ctx,
                 snap_id,
                 canonical_args,
                 cache_key,
                 &entity_qname,
                 &ops[0].module,
+                UndeterminedCode::UnsupportedCoeffRing,
                 detail,
             );
         }
@@ -407,8 +408,9 @@ pub fn run_verify_safe_scheme(
     let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "safe_scheme_validation", || {
         validate_safe_scheme_task(spec)
     })
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked)))
-    {
+    .and_then(|checked| {
+        run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked))
+    }) {
         Ok(o) => o,
         Err(e) => {
             return handle_eval_err_or_undet(
@@ -639,6 +641,29 @@ pub(super) fn finalize_applicability_undet(
     law_module: &str,
     reason: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_applicability_undet_with_code(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        entity_qname,
+        law_module,
+        UndeterminedCode::ApplicabilityConditionNotMet,
+        reason,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn finalize_applicability_undet_with_code(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    entity_qname: &str,
+    law_module: &str,
+    code: UndeterminedCode,
+    reason: String,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -652,14 +677,9 @@ pub(super) fn finalize_applicability_undet(
                 id: "f_safe_app".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::ApplicabilityConditionNotMet
-                    .as_str()
-                    .to_owned(),
+                code: code.as_str().to_owned(),
                 title: reason.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    reason,
-                ),
+                detail: archsig_ir::finding_detail::undetermined_detail(code, reason),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),

@@ -256,7 +256,7 @@ fn solve_q_raw(
                         &particular,
                         &kernel_basis,
                         &invs_q,
-                        ctx.ir.limits.max_enum_points.max(16),
+                        ctx.ir.limits.max_enum_points,
                     );
                     if let Some(pt) = pts.first() {
                         RawSystemResult::Consistent {
@@ -323,7 +323,7 @@ fn solve_q_raw(
                             &particular,
                             &kernel_basis,
                             &invs_q,
-                            ctx.ir.limits.max_enum_points.max(16),
+                            ctx.ir.limits.max_enum_points,
                         );
                         if let Some(pt) = pts.first() {
                             RawSystemResult::Consistent {
@@ -706,30 +706,35 @@ pub(super) fn build_overlay_goals_and_invertibles(
                     });
                 }
                 Err(e) => {
-                    return OverlayGoalLowerOutcome::Early(match poly_err_to_solve_outcome(
-                        &e,
-                        Some(format!("invertible clause on target overlay: {}", e.message())),
-                        Vec::new(),
-                    ) {
-                        SolveLowerOutcome::Interrupted { signal, detail } => {
-                            AlgReachability::Interrupted { signal, detail }
-                        }
-                        SolveLowerOutcome::Undetermined {
-                            code,
-                            detail,
-                            missing_slots,
-                            ..
-                        } => AlgReachability::Undetermined {
-                            code,
-                            detail,
-                            missing_slots: missing_slots.into_iter().collect(),
+                    return OverlayGoalLowerOutcome::Early(
+                        match poly_err_to_solve_outcome(
+                            &e,
+                            Some(format!(
+                                "invertible clause on target overlay: {}",
+                                e.message()
+                            )),
+                            Vec::new(),
+                        ) {
+                            SolveLowerOutcome::Interrupted { signal, detail } => {
+                                AlgReachability::Interrupted { signal, detail }
+                            }
+                            SolveLowerOutcome::Undetermined {
+                                code,
+                                detail,
+                                missing_slots,
+                                ..
+                            } => AlgReachability::Undetermined {
+                                code,
+                                detail,
+                                missing_slots: missing_slots.into_iter().collect(),
+                            },
+                            _ => AlgReachability::Undetermined {
+                                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                                detail: e.message(),
+                                missing_slots: Vec::new(),
+                            },
                         },
-                        _ => AlgReachability::Undetermined {
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: e.message(),
-                            missing_slots: Vec::new(),
-                        },
-                    });
+                    );
                 }
             }
         }

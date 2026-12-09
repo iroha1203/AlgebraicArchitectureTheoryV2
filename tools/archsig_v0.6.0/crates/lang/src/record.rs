@@ -15,12 +15,12 @@ use crate::lock::{
     reject_symlink_if_exists, reject_symlink_rel, write_atomic_no_symlink_opts,
     write_lock_atomic_opts,
 };
-use crate::source_cache::SourceFileCache;
 use crate::parser::archmap::parse_archmap_file;
 use crate::parser::law::parse_law_file;
 use crate::parser::lock::parse_lock_file;
 use crate::parser::schema::parse_schema_file;
 use crate::parser::workspace::parse_workspace_file;
+use crate::source_cache::SourceFileCache;
 use crate::span::{SourceFile, Span};
 use archsig_common::fs::{self as cfs, FsErrorKind};
 use std::path::{Path, PathBuf};
@@ -347,14 +347,31 @@ pub fn record_batch_opts(
                         entry.path, entry.range_label
                     ),
                 }),
-                AnchorStatus::StaleContent { .. } | AnchorStatus::MissingFile => {
+                AnchorStatus::StaleContent { .. } => {
                     warnings.push(RecordWarning {
                         path: entry.path.clone(),
                         range_label: entry.range_label.clone(),
                         status: entry.status.clone(),
                         message: format!(
-                            "existing anchor `{}:{}` drifted ({:?}); locked digest preserved (run `archsig status` or `archsig lock --rehash`)",
-                            entry.path, entry.range_label, entry.status
+                            "existing anchor `{}:{}` drifted ({}); locked digest preserved (run `archsig status` or `archsig lock --rehash --anchor {}:{}`)",
+                            entry.path,
+                            entry.range_label,
+                            entry.status.human_label(),
+                            entry.path,
+                            entry.range_label
+                        ),
+                    });
+                }
+                AnchorStatus::MissingFile => {
+                    warnings.push(RecordWarning {
+                        path: entry.path.clone(),
+                        range_label: entry.range_label.clone(),
+                        status: entry.status.clone(),
+                        message: format!(
+                            "existing anchor `{}:{}` drifted ({}); locked digest preserved (restore missing file or run `archsig status`)",
+                            entry.path,
+                            entry.range_label,
+                            entry.status.human_label()
                         ),
                     });
                 }

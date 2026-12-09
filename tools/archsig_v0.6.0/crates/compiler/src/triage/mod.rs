@@ -13,7 +13,7 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
     run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
     try_load_cached_compute,
 };
@@ -592,17 +592,14 @@ fn run_triage_multisource(
         sources,
         support_goal,
         max_sources_subset_steps: ctx.ir.limits.max_subset_steps,
-        max_results: ctx.ir.limits.max_enum_points,
+        max_results: ctx.ir.limits.max_hitting_set_results,
         provenance: prov,
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "multisource_validation",
-        || CheckedMultisourceTask::validate(spec),
-    ) {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "multisource_validation", || {
+        CheckedMultisourceTask::validate(spec)
+    }) {
         Ok(c) => c,
         Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(

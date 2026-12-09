@@ -24,7 +24,7 @@ use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::{BigInt, BigUint};
-use num_traits::Zero;
+use num_traits::{One, Zero};
 use std::collections::BTreeMap;
 
 type IrOut = IrResult<(ResponseEnvelope, EvidenceDoc)>;
@@ -241,7 +241,7 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
             }
         };
         if let Some((env, ev, _)) =
-            crate::solve::ariadne_solve::try_ariadne_solve(dctx, &eqs_fp, &zero_fp, false)?
+            crate::solve::ariadne_solve::try_ariadne_solve(dctx, &eqs_fp, &zero_fp, false, &[])?
         {
             return Ok((env, ev));
         }
@@ -367,38 +367,131 @@ fn hensel_cert_wire(prime: Option<u64>, steps: usize) -> WireJson {
     ])
 }
 
+fn scalar_lit_to_rat(lit: &ScalarLit) -> Option<Rat> {
+    match lit {
+        ScalarLit::Z(n) => Some(Rat::from_int(n.clone())),
+        ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()),
+        ScalarLit::Fp { .. } => None,
+    }
+}
+
+/// 1 変数以下・1 次以下の `PolyExpr` を有理数係数 `(var, coeff, offset)`（`coeff * var + offset`）へ正規化する。
+fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
+    match expr {
+        PolyExpr::Const(lit) => Some((None, Rat::zero(), scalar_lit_to_rat(lit)?)),
+        PolyExpr::ParamVar(v) => Some((Some(v.clone()), Rat::one(), Rat::zero())),
+        PolyExpr::Neg(inner) => {
+            let (v, a, b) = eval_affine_q_form(inner)?;
+            Some((v, -a, -b))
+        }
+        PolyExpr::Add(lhs, rhs) | PolyExpr::Sub(lhs, rhs) => {
+            let is_sub = matches!(expr, PolyExpr::Sub(_, _));
+            let (v1, a1, b1) = eval_affine_q_form(lhs)?;
+            let (v2, a2_raw, b2_raw) = eval_affine_q_form(rhs)?;
+            let (a2, b2) = if is_sub {
+                (-a2_raw, -b2_raw)
+            } else {
+                (a2_raw, b2_raw)
+            };
+            let v = match (v1, v2) {
+                (None, None) => None,
+                (Some(v), None) | (None, Some(v)) => Some(v),
+                (Some(l), Some(r)) if l == r => Some(l),
+                (Some(_), Some(_)) => return None,
+            };
+            let a = a1 + a2;
+            let b = b1 + b2;
+            Some((if a.is_zero() { None } else { v }, a, b))
+        }
+        PolyExpr::Mul(lhs, rhs) => {
+            let (v1, a1, b1) = eval_affine_q_form(lhs)?;
+            let (v2, a2, b2) = eval_affine_q_form(rhs)?;
+            match (v1, v2) {
+                (None, v) => {
+                    let a = b1.clone() * a2;
+                    let b = b1 * b2;
+                    Some((if a.is_zero() { None } else { v }, a, b))
+                }
+                (v, None) => {
+                    let a = a1 * b2.clone();
+                    let b = b1 * b2;
+                    Some((if a.is_zero() { None } else { v }, a, b))
+                }
+                (Some(_), Some(_)) => None,
+            }
+        }
+        PolyExpr::Pow(base, exp) => {
+            if *exp == 0 {
+                return Some((None, Rat::zero(), Rat::one()));
+            }
+            if *exp == 1 {
+                return eval_affine_q_form(base);
+            }
+            let (v, _a, b) = eval_affine_q_form(base)?;
+            if v.is_some() || *exp > 64 {
+                return None;
+            }
+            let mut acc = Rat::one();
+            for _ in 0..*exp {
+                acc = acc * b.clone();
+            }
+            Some((None, Rat::zero(), acc))
+        }
+        PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::Unobserved { .. } => None,
+    }
+}
+
+fn extract_univariate_affine_q(expr: &PolyExpr) -> Option<(String, Rat, Rat)> {
+    let (v_opt, a, b) = eval_affine_q_form(expr)?;
+    let v = v_opt?;
+    (!a.is_zero()).then_some((v, a, b))
+}
+
 fn extract_baseline_hint_z(
     prob: &LoweredSolveProblem,
     var_order: &VarOrder,
 ) -> Option<Vec<BigInt>> {
     let mut hint = vec![BigInt::zero(); var_order.len()];
-    let mut matched = 0usize;
+    let mut matched = vec![false; var_order.len()];
     for slot in &prob.allow_slots {
-        if let PolyExpr::ParamVar(v) = &slot.post_poly
-            && let Some(pos) = var_order.vars().iter().position(|n| n == v)
+        if let Some((v, a, b)) = extract_univariate_affine_q(&slot.post_poly)
+            && let Some(pos) = var_order.vars().iter().position(|n| n == &v)
             && let Some(IrValue::Int(val)) = &slot.baseline
+            && let Some(a_inv) = a.inv()
         {
-            hint[pos] = val.clone();
-            matched += 1;
+            let x = (Rat::from_int(val.clone()) - b) * a_inv;
+            if x.den().is_one() {
+                let x_int = x.num().clone();
+                if matched[pos] && hint[pos] != x_int {
+                    return None;
+                }
+                hint[pos] = x_int;
+                matched[pos] = true;
+            }
         }
     }
-    (matched == var_order.len() && matched > 0).then_some(hint)
+    (!var_order.is_empty() && matched.into_iter().all(|m| m)).then_some(hint)
 }
 
 fn extract_baseline_hint_q(prob: &LoweredSolveProblem, var_order: &VarOrder) -> Option<Vec<Rat>> {
     let mut hint = vec![Rat::zero(); var_order.len()];
-    let mut matched = 0usize;
+    let mut matched = vec![false; var_order.len()];
     for slot in &prob.allow_slots {
-        if let PolyExpr::ParamVar(v) = &slot.post_poly
-            && let Some(pos) = var_order.vars().iter().position(|n| n == v)
+        if let Some((v, a, b)) = extract_univariate_affine_q(&slot.post_poly)
+            && let Some(pos) = var_order.vars().iter().position(|n| n == &v)
             && let Some(base) = &slot.baseline
             && let Some(ScalarLit::Q { num, den }) =
                 scalar_from_typed_ir_value(base, &slot.field_ty, &CoeffDomain::Q)
             && let Some(r) = Rat::new(num, den)
+            && let Some(a_inv) = a.inv()
         {
-            hint[pos] = r;
-            matched += 1;
+            let x = (r - b) * a_inv;
+            if matched[pos] && hint[pos] != x {
+                return None;
+            }
+            hint[pos] = x;
+            matched[pos] = true;
         }
     }
-    (matched == var_order.len() && matched > 0).then_some(hint)
+    (!var_order.is_empty() && matched.into_iter().all(|m| m)).then_some(hint)
 }

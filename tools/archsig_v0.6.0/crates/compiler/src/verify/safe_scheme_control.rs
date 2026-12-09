@@ -10,7 +10,8 @@ use crate::shigure_bridge::{
 };
 use crate::verify::VerifyRequest;
 use crate::verify::safe_scheme::{
-    collect_target_entity_invariants, finalize_applicability_undet, is_domain_scalar_ty,
+    collect_target_entity_invariants, finalize_applicability_undet,
+    finalize_applicability_undet_with_code, is_domain_scalar_ty,
 };
 use crate::verify::safe_scheme_control_replay::{
     TransitionMeta, build_control_outcome, finalize_limit_exceeded, finalize_prop24_7_guarded,
@@ -27,7 +28,7 @@ use crate::verify::safe_scheme_control_specialize::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, FieldState, IrError, IrInvariant, IrOperation, IrResult, IrValue,
-    MissingSlot, ResponseEnvelope, TypedExpr, TypedExprKind, UnifiedIr, WireJson,
+    MissingSlot, ResponseEnvelope, TypedExpr, TypedExprKind, UndeterminedCode, UnifiedIr, WireJson,
     provenance_to_location,
 };
 use archsig_shigure::ir::provenance::MathClause;
@@ -90,13 +91,14 @@ pub(super) fn try_run_finite_control_safe_scheme(
     let domain = match infer_control_safe_scheme_domain(ops, &target_invs, ctx.ir) {
         Ok(d) => d,
         Err(detail) => {
-            return finalize_applicability_undet(
+            return finalize_applicability_undet_with_code(
                 ctx,
                 snap_id,
                 canonical_args,
                 cache_key,
                 entity_qname,
                 ops[0].module.as_str(),
+                UndeterminedCode::UnsupportedCoeffRing,
                 detail,
             )
             .map(Some);
@@ -603,7 +605,7 @@ pub(super) fn try_run_finite_control_safe_scheme(
                         snapshot: snap_id.to_owned(),
                         subject: sid.clone(),
                         field: cname.clone(),
-                        field_type: format!("{cty:?}"),
+                        field_type: archsig_lang::digest::format_resolved_type(cty),
                         suggested_locations: provenance_to_location(&subj.provenance)
                             .into_iter()
                             .collect(),
@@ -698,8 +700,9 @@ pub(super) fn try_run_finite_control_safe_scheme(
         "safe_scheme_control_validation",
         || validate_safe_scheme_task(spec),
     )
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked)))
-    {
+    .and_then(|checked| {
+        run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked))
+    }) {
         Ok(o) => o,
         Err(e) => {
             return handle_eval_err_or_undet(

@@ -53,7 +53,7 @@ impl FieldScalar {
                     m: p.clone(),
                 })
             }
-            _ => Err(format!("scalar {lit:?} incompatible with {domain}")),
+            _ => Err(format!("scalar {lit} incompatible with {domain}")),
         }
     }
 

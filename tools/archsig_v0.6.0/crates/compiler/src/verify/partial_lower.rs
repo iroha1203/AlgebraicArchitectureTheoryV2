@@ -283,7 +283,7 @@ fn compile_subject_spec(
                     slots,
                     background_constraints: Vec::new(),
                     records: Vec::new(),
-                    max_completions: ctx.ir.limits.max_enum_points,
+                    max_completions: ctx.ir.limits.max_completions,
                 }),
                 eval_laws: vec![eval_law],
                 quantifier_spec,

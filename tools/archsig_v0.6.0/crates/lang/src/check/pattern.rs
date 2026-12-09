@@ -2,6 +2,7 @@
 
 use crate::ast::expr::{MatchArm, Pattern, PatternKind};
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
+use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedPattern, TypedPatternKind};
@@ -119,7 +120,7 @@ fn check_pattern_depth_inner(
                 files,
                 pat.span,
                 "pattern_type_mismatch",
-                format!("integer pattern cannot match `{expected:?}`"),
+                format!("integer pattern cannot match `{}`", fmt_ty(expected)),
             )),
         },
         PatternKind::Rat { num, den } => {
@@ -155,7 +156,10 @@ fn check_pattern_depth_inner(
                 files,
                 pat.span,
                 "pattern_type_mismatch",
-                format!("`none` pattern requires `Option<T>`, found `{expected:?}`"),
+                format!(
+                    "`none` pattern requires `Option<T>`, found `{}`",
+                    fmt_ty(expected)
+                ),
             )),
         },
         PatternKind::Some(inner) => match expected {
@@ -176,7 +180,10 @@ fn check_pattern_depth_inner(
                 files,
                 pat.span,
                 "pattern_type_mismatch",
-                format!("`some(...)` pattern requires `Option<T>`, found `{expected:?}`"),
+                format!(
+                    "`some(...)` pattern requires `Option<T>`, found `{}`",
+                    fmt_ty(expected)
+                ),
             )),
         },
         PatternKind::Tuple(items) => match expected {
@@ -200,7 +207,10 @@ fn check_pattern_depth_inner(
                 files,
                 pat.span,
                 "pattern_type_mismatch",
-                format!("tuple pattern arity/type mismatch for `{expected:?}`"),
+                format!(
+                    "tuple pattern arity/type mismatch for `{}`",
+                    fmt_ty(expected)
+                ),
             )),
         },
         PatternKind::Ctor { path, args } => {
@@ -210,8 +220,9 @@ fn check_pattern_depth_inner(
                     pat.span,
                     "pattern_type_mismatch",
                     format!(
-                        "constructor pattern `{}` requires `data` type, found `{expected:?}`",
-                        path.joined()
+                        "constructor pattern `{}` requires `data` type, found `{}`",
+                        path.joined(),
+                        fmt_ty(expected)
                     ),
                 ));
             };
@@ -308,7 +319,7 @@ pub fn check_match_exhaustiveness_and_reachability(
             files,
             match_span,
             "non_exhaustive_match",
-            format!("non-exhaustive `match` on type `{scrutinee_ty:?}`"),
+            format!("non-exhaustive `match` on type `{}`", fmt_ty(scrutinee_ty)),
         ));
     }
     Ok(())
@@ -327,7 +338,11 @@ fn expect_pat_type(
             files,
             span,
             "pattern_type_mismatch",
-            format!("pattern expects `{actual:?}`, scrutinee has `{expected:?}`"),
+            format!(
+                "pattern expects `{}`, scrutinee has `{}`",
+                fmt_ty(actual),
+                fmt_ty(expected)
+            ),
         ))
     }
 }

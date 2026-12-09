@@ -708,17 +708,11 @@ fn finalize_finite_undetermined(
             }
         }
         UndeterminedCode::ResourceLimitExceeded => {
-            let (lname, cur) = if detail.contains("max_fp_points") {
-                ("max_fp_points", ctx.ir.limits.max_fp_points as u64)
-            } else {
-                ("max_enum_points", ctx.ir.limits.max_enum_points as u64)
-            };
-            acts.push(NextAction::AdjustLimit {
-                limit_name: lname.to_owned(),
-                current: cur,
-                observed: cur + 1,
-                command: format!("--limit {lname}={}", cur.saturating_mul(2).max(2)),
-            });
+            acts.extend(crate::shigure_bridge::build_limit_actions_from_code(
+                ctx.ir,
+                UndeterminedCode::ResourceLimitExceeded,
+                &detail,
+            ));
         }
         _ => {}
     }

@@ -276,6 +276,10 @@ pub(crate) fn run_explain(
                 ),
                 (
                     "candidate_count",
+                    WireJson::Nat(selected_cands.len() as u64),
+                ),
+                (
+                    "total_candidate_count",
                     WireJson::Nat(stored.envelope.candidates.len() as u64),
                 ),
                 (

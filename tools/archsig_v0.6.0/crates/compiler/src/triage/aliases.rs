@@ -6,7 +6,7 @@ use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_error, handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
     run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
@@ -407,12 +407,9 @@ pub(crate) fn run_triage_aliases(
         undeclared_unobserved_slots: undeclared_slots,
     };
 
-    let checked = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "occurrence_validation",
-        || CheckedOccurrenceTask::validate(spec),
-    ) {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "occurrence_validation", || {
+        CheckedOccurrenceTask::validate(spec)
+    }) {
         Ok(c) => c,
         Err(archsig_eval::EvalError::Invalid(detail)) => {
             return finalize_undetermined_outcome(
@@ -522,6 +519,26 @@ pub(crate) fn run_triage_aliases(
             });
         }
         for (i, sep) in detail.separating_contexts.iter().enumerate() {
+            let mut sep_locs: Vec<SourceLocation> = Vec::new();
+            for s in [snap.subjects.get(&sep.lhs), snap.subjects.get(&sep.rhs)]
+                .into_iter()
+                .flatten()
+            {
+                if let Some(loc) = provenance_to_location(&s.provenance)
+                    && !sep_locs.contains(&loc)
+                {
+                    sep_locs.push(loc);
+                }
+            }
+            for a in aliases.iter().filter(|a| {
+                (a.lhs == sep.lhs && a.rhs == sep.rhs) || (a.lhs == sep.rhs && a.rhs == sep.lhs)
+            }) {
+                if let Some(loc) = provenance_to_location(&a.provenance)
+                    && !sep_locs.contains(&loc)
+                {
+                    sep_locs.push(loc);
+                }
+            }
             findings.push(Finding {
                 id: format!("triage.occurrence.sep.{i}"),
                 kind: FindingKind::Counterexample,
@@ -538,7 +555,7 @@ pub(crate) fn run_triage_aliases(
                     ("context_expr", WireJson::Str(sep.context_expr.clone())),
                     ("verified", WireJson::Bool(sep.verified)),
                 ]),
-                locations: Vec::new(),
+                locations: sep_locs,
             });
         }
         let classes_source = detail

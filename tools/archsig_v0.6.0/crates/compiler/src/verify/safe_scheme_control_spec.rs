@@ -183,7 +183,10 @@ pub(super) fn enumerate_finite_control_values(
             limit_name: "max_enum_points",
             limit: cap,
             observed: 0,
-            detail: format!("non-finite control type `{other:?}`"),
+            detail: format!(
+                "non-finite control type `{}`",
+                archsig_lang::digest::format_resolved_type(other)
+            ),
         }),
     }
 }
