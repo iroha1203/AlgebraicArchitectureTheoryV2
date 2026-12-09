@@ -6,8 +6,7 @@ use crate::loader::{
     classify_source_freshness, load_workspace_context_with_mode, resolve_cli_path,
 };
 use archsig_common::control::{Checkpoint, Control};
-use archsig_compiler::CompileCtx;
-use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
+use archsig_compiler::{ComposeRequest, compile_and_run_compose};
 use archsig_ir::{IrError, SourceFreshness};
 use archsig_lang::lock::{LockCheckMode, check_lock_with_root_opts};
 use archsig_lang::source_cache::SourceFileCache;
@@ -25,40 +24,8 @@ pub(crate) fn run_compose(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let mode_count = [
-        opts.assemble,
-        opts.merge,
-        opts.visibility,
-        opts.internal_replace,
-        opts.migrate.is_some(),
-        opts.compare_reading,
-    ]
-    .into_iter()
-    .filter(|b| *b)
-    .count();
-    if mode_count != 1 {
-        return Err(IrError::usage(
-            "invalid_compose_mode",
-            "`archsig compose` requires exactly one mode flag (--assemble|--merge|--visibility|--internal-replace|--migrate|--compare-reading)",
-        ));
-    }
-
-    let mode = if opts.assemble {
-        ComposeMode::Assemble
-    } else if opts.merge {
-        ComposeMode::Merge
-    } else if opts.visibility {
-        ComposeMode::Visibility
-    } else if opts.internal_replace {
-        ComposeMode::InternalReplace
-    } else if opts.migrate.is_some() {
-        ComposeMode::Migrate
-    } else {
-        ComposeMode::CompareReading
-    };
-
     let req = ComposeRequest {
-        mode,
+        mode: opts.mode,
         correspondences: opts.correspondences.clone(),
         snapshots: opts.snapshots.clone(),
         joins: opts.joins.clone(),
@@ -77,22 +44,9 @@ pub(crate) fn run_compose(
         coeff_target: opts.coeff_target.clone(),
     };
 
-    let mut ctx_loaded =
-        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
-    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
-        return Ok((crate::interrupted_envelope("compose", sig), None, true));
-    }
-    let ir = ctx_loaded.lower_ir()?;
-    let cctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&ctx_loaded.state_dir),
-        control,
-        no_cache: global.no_cache,
-        no_fsync: global.no_fsync,
-        source_freshness: ctx_loaded.source_freshness,
-    };
-    let (env, ev) = compile_and_run_compose(&cctx, &req)?;
-    Ok((env, Some(ev), true))
+    crate::cmd_compute::run_ir_compute("compose", global, cwd, control, stderr, |_ir, cctx| {
+        compile_and_run_compose(cctx, &req)
+    })
 }
 
 pub(crate) fn run_tla_export_cmd(

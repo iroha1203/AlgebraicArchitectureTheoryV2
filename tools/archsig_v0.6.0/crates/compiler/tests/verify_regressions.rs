@@ -3,13 +3,12 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{VerifyRequest, compile_and_run_verify};
 use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
 use archsig_ir::{
-    BackendKind, CandidateEntry, InterruptKind, IrValue, SourceFreshness, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson, resolve_exit_code,
+    BackendKind, CandidateEntry, InterruptKind, IrValue, UndeterminedCode, UnifiedIr, Verdict,
+    WireJson, resolve_exit_code,
 };
 use archsig_lang::error::LangExitKind;
 use common::{TempDir, compile_inline};
@@ -24,14 +23,7 @@ fn run_verify(
     req: &VerifyRequest,
     control: &Control,
 ) -> archsig_ir::IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)> {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx = common::test_ctx_with_state(ir, state_dir, control);
     compile_and_run_verify(&ctx, req)
 }
 

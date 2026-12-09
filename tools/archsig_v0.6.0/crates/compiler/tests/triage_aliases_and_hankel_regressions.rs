@@ -3,12 +3,11 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{InterruptKind, SourceFreshness, Verdict, WireJson};
+use archsig_ir::{InterruptKind, Verdict, WireJson};
 use common::compile_inline;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -64,14 +63,8 @@ archmap R1F1Map using R1F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // Ref<Leaf> が OccurrenceOpSpec として低下され、n1.next = a (tag=10) != n2.next = b (tag=20) で分離される
     let (sep_env, sep_ev) = compile_and_run_triage(
@@ -170,14 +163,8 @@ archmap R1F2Map using R1F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. Known フィールド c1.b を --change で書き換えても空ファイバー (Undetermined) へ潰れず、曖昧ペア＋最小観測 c1.a を抽出できる
     let (e_known, _) = compile_and_run_plan_obs(
@@ -298,14 +285,8 @@ archmap R1F34Map using R1F34Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 合成が Refuted のとき --check-minimality で Established に上書きされない
     let (e_ref, _) = compile_and_run_plan_obs(
@@ -325,14 +306,7 @@ archmap R1F34Map using R1F34Sch {
     // 2. --from-trace + --compare で Interrupt が起きた場合 exit 124 を保持する (exit 2 に握り潰さない)
     let cmp_int_ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
     std::thread::sleep(Duration::from_millis(2));
-    let cmp_int_ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &cmp_int_ctl,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let cmp_int_ctx = common::test_ctx(&ir, &cmp_int_ctl);
     let (e_cmp_int, _) = compile_and_run_plan_obs(
         &cmp_int_ctx,
         &PlanObsRequest {
@@ -434,14 +408,8 @@ archmap R1F5Map using R1F5Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 非スカラー Missing -> Valid 遷移で base 側評価による偽 Refuted を出さない
     let (d_miss_to_ok, _) = compile_and_run_diff(
@@ -551,14 +519,8 @@ archmap R1F67Map using R1F67Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. Finding 7: 非スカラー Known のみのスナップショットで不変条件違反を検出して Refuted
     let (tr_ns, _) = compile_and_run_triage(

@@ -27,6 +27,101 @@ use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_shigure::solve_safe_scheme_task;
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(super) struct GuardedTlaGuidance<'a> {
+    pub(super) snap_id: &'a str,
+    pub(super) canonical_args: &'a str,
+    pub(super) entity_qname: &'a str,
+    pub(super) law_module: &'a str,
+    pub(super) guarded: Vec<String>,
+    pub(super) msg: Option<String>,
+    pub(super) caveat: &'a str,
+    pub(super) applicability_detail: &'a str,
+}
+
+/// ガード付き操作により `--all-words` を判断不能とし、`tla export` を案内する共通出口。
+pub(super) fn finalize_guarded_tla_guidance(
+    ctx: &CompileCtx<'_>,
+    cache_key: Option<&CommandCacheKey>,
+    args: GuardedTlaGuidance<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut locs = Vec::new();
+    for g in &args.guarded {
+        for anc in ctx
+            .ir
+            .dependency_graph
+            .anchors_for_decl(archsig_ir::IrDeclKind::Operation, g)
+        {
+            locs.extend(
+                ctx.ir
+                    .object_model
+                    .origins
+                    .values()
+                    .filter(|o| o.anchor_path.as_deref() == Some(anc.as_str()))
+                    .filter_map(provenance_to_location),
+            );
+        }
+    }
+    let msg = args.msg.unwrap_or_else(|| {
+        format!(
+            "guarded operation(s) [{}] lack uniform algebraic word-length bounds; run bounded TLA+ model checking",
+            args.guarded.join(", ")
+        )
+    });
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "verify",
+            canonical_args: args.canonical_args,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: msg.clone(),
+            findings: vec![Finding {
+                id: "f_guarded_op".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: UndeterminedCode::GuardedOperationRequiresModelCheck
+                    .as_str()
+                    .to_owned(),
+                title: msg.clone(),
+                detail: archsig_ir::finding_detail::guarded_ops_detail(
+                    msg,
+                    args.guarded,
+                    Some(args.snap_id),
+                ),
+                locations: locs,
+            }],
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: vec![NextAction::RunTla {
+                command: format!(
+                    "archsig tla export --snapshot {} --law-module {} --out .archsig/tla/run1 --create-parents",
+                    args.snap_id, args.law_module
+                ),
+                reason: "guarded operation requires TLA+ bounded model checking".to_owned(),
+            }],
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::SafeScheme],
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: args.caveat.to_owned(),
+            applicability_checks: vec![archsig_ir::ApplicabilityCheck {
+                name: "unguarded_global_polynomial_operations".to_owned(),
+                passed: false,
+                detail: args.applicability_detail.to_owned(),
+            }],
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: WireJson::obj([
+                ("snapshot", WireJson::Str(args.snap_id.to_owned())),
+                ("entity", WireJson::Str(args.entity_qname.to_owned())),
+            ]),
+        },
+    )
+}
+
 pub fn run_verify_safe_scheme(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -61,87 +156,24 @@ pub fn run_verify_safe_scheme(
         return Ok(outcome);
     }
 
-    // ガード付き操作が含まれる場合は `guarded_operation_requires_model_check` + `tla export` を返す
     let guarded: Vec<String> = ops
         .iter()
         .filter(|op| op.is_guarded)
         .map(|op| op.qname.clone())
         .collect();
     if !guarded.is_empty() {
-        let mut locs = Vec::new();
-        for g in &guarded {
-            for anc in ctx
-                .ir
-                .dependency_graph
-                .anchors_for_decl(archsig_ir::IrDeclKind::Operation, g)
-            {
-                locs.extend(
-                    ctx.ir
-                        .object_model
-                        .origins
-                        .values()
-                        .filter(|o| o.anchor_path.as_deref() == Some(anc.as_str()))
-                        .filter_map(provenance_to_location),
-                );
-            }
-        }
-        let msg = format!(
-            "guarded operation(s) [{}] lack uniform algebraic word-length bounds; run bounded TLA+ model checking",
-            guarded.join(", ")
-        );
-        return finalize_compute_outcome(
+        return finalize_guarded_tla_guidance(
             ctx,
             cache_key,
-            ComputeOutcomeArgs {
-                command: "verify",
+            GuardedTlaGuidance {
+                snap_id,
                 canonical_args,
-                verdict: Verdict::Undetermined,
-                interrupt_kind: None,
-                summary: msg.clone(),
-                findings: vec![Finding {
-                    id: "f_guarded_op".to_owned(),
-                    kind: FindingKind::UndeterminedReason,
-                    severity: Severity::Blocking,
-                    code: UndeterminedCode::GuardedOperationRequiresModelCheck
-                        .as_str()
-                        .to_owned(),
-                    title: msg.clone(),
-                    detail: archsig_ir::finding_detail::guarded_ops_detail(
-                        msg,
-                        guarded,
-                        Some(snap_id),
-                    ),
-                    locations: locs,
-                }],
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: vec![NextAction::RunTla {
-                    command: format!(
-                        "archsig tla export --snapshot {snap_id} --law-module {} --out .archsig/tla/run1 --create-parents",
-                        ops[0].module
-                    ),
-                    reason: "guarded operation requires TLA+ bounded model checking".to_owned(),
-                }],
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::SafeScheme],
-                applicability_satisfied: false,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: false,
-                caveat:
-                    "conditional `when` guards preclude uniform algebraic word-length bound; bounded model checking required"
-                        .to_owned(),
-                applicability_checks: vec![archsig_ir::ApplicabilityCheck {
-                    name: "unguarded_global_polynomial_operations".to_owned(),
-                    passed: false,
-                    detail: "guarded operation detected".to_owned(),
-                }],
-                certificates: BTreeMap::new(),
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                inputs_doc: WireJson::obj([
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                    ("entity", WireJson::Str(entity_qname)),
-                ]),
+                entity_qname: &entity_qname,
+                law_module: &ops[0].module,
+                guarded,
+                msg: None,
+                caveat: "conditional `when` guards preclude uniform algebraic word-length bound; bounded model checking required",
+                applicability_detail: "guarded operation detected",
             },
         );
     }

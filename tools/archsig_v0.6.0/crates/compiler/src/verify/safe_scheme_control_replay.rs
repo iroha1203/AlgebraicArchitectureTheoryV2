@@ -11,9 +11,9 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrDeclKind, IrInvariant,
-    IrOperation, IrResult, IrSnapshot, IrValue, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, SnapshotOverlay, SourceLocation, UndeterminedCode, UnifiedIr,
-    Verdict, WireJson, provenance_to_location,
+    IrOperation, IrResult, IrSnapshot, IrValue, MissingSlot, ProofScopeKind, ResponseEnvelope,
+    Severity, SnapshotOverlay, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    provenance_to_location,
 };
 use archsig_shigure::ir::result::Verdict as ShVerdict;
 use archsig_shigure::ir::result::safe_scheme::SafeSchemeStateResult;
@@ -468,73 +468,18 @@ pub(super) fn finalize_prop24_7_guarded(
     guarded: Vec<String>,
     msg: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let mut locs = Vec::new();
-    for g in &guarded {
-        for anc in ctx
-            .ir
-            .dependency_graph
-            .anchors_for_decl(IrDeclKind::Operation, g)
-        {
-            locs.extend(
-                ctx.ir
-                    .object_model
-                    .origins
-                    .values()
-                    .filter(|o| o.anchor_path.as_deref() == Some(anc.as_str()))
-                    .filter_map(provenance_to_location),
-            );
-        }
-    }
-    finalize_compute_outcome(
+    crate::verify::safe_scheme::finalize_guarded_tla_guidance(
         ctx,
         cache_key,
-        ComputeOutcomeArgs {
-            command: "verify",
+        crate::verify::safe_scheme::GuardedTlaGuidance {
+            snap_id,
             canonical_args,
-            verdict: Verdict::Undetermined,
-            interrupt_kind: None,
-            summary: msg.clone(),
-            findings: vec![Finding {
-                id: "f_guarded_op".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: UndeterminedCode::GuardedOperationRequiresModelCheck
-                    .as_str()
-                    .to_owned(),
-                title: msg.clone(),
-                detail: archsig_ir::finding_detail::guarded_ops_detail(
-                    msg,
-                    guarded,
-                    Some(snap_id),
-                ),
-                locations: locs,
-            }],
-            candidates: Vec::new(),
-            missing_slots: Vec::new(),
-            next_actions: vec![NextAction::RunTla {
-                command: format!(
-                    "archsig tla export --snapshot {snap_id} --law-module {law_module} --out .archsig/tla/run1 --create-parents"
-                ),
-                reason: "guarded operation requires TLA+ bounded model checking".to_owned(),
-            }],
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used: vec![BackendKind::SafeScheme],
-            applicability_satisfied: false,
-            bounded: false,
-            vacuously_true_empty_fiber: false,
-            reevaluation_verified: false,
-            caveat: "conditional `when` guards depend on numeric/non-finite state; bounded model checking required".to_owned(),
-            applicability_checks: vec![ApplicabilityCheck {
-                name: "unguarded_global_polynomial_operations".to_owned(),
-                passed: false,
-                detail: "numeric or non-finite guarded operation detected (Prop 24.7)".to_owned(),
-            }],
-            certificates: BTreeMap::new(),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc: WireJson::obj([
-                ("snapshot", WireJson::Str(snap_id.to_owned())),
-                ("entity", WireJson::Str(entity_qname.to_owned())),
-            ]),
+            entity_qname,
+            law_module,
+            guarded,
+            msg: Some(msg),
+            caveat: "conditional `when` guards depend on numeric/non-finite state; bounded model checking required",
+            applicability_detail: "numeric or non-finite guarded operation detected (Prop 24.7)",
         },
     )
 }

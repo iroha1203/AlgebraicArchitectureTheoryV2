@@ -9,7 +9,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{CompileCtx, SolveRequest, WhyNotAssignment, compile_and_run_solve};
-use archsig_ir::{IrRat, IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail};
+use archsig_ir::{IrRat, IrValue, Verdict, WireJson, validate_finding_detail};
 use common::{TempDir, compile_inline};
 use std::path::Path;
 
@@ -18,14 +18,7 @@ fn make_ctx<'a>(
     state_dir: Option<&'a Path>,
     control: &'a Control,
 ) -> CompileCtx<'a> {
-    CompileCtx {
-        ir,
-        state_dir,
-        control,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    }
+    common::test_ctx_with_state(ir, state_dir, control)
 }
 
 fn wire_field<'a>(w: &'a WireJson, key: &str) -> Option<&'a WireJson> {

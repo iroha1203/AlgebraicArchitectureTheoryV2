@@ -3,13 +3,12 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, TriageRequest, compile_and_run_diff, compile_and_run_triage,
 };
 use archsig_eval::overlay::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
-use archsig_ir::{CandidateEntry, IrValue, SourceFreshness, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{CandidateEntry, IrValue, Verdict, WireJson, WireJsonExt};
 use common::TempDir;
 use common::{compile_inline, cone_strs, mus_sets};
 use num_bigint::BigInt;
@@ -44,14 +43,8 @@ archmap R3F1Map using R3F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     let (env, _ev) = compile_and_run_diff(
         &ctx,
         &DiffRequest {
@@ -111,14 +104,8 @@ archmap R3F2RefMap using R3F2RefSch {
 }
 "#;
     let ir_ref = compile_inline(schema_ref, law_ref, map_ref);
-    let ctx_ref = CompileCtx {
-        ir: &ir_ref,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ref_ctl = Control::unlimited();
+    let ctx_ref = common::test_ctx(&ir_ref, &_ctx_ref_ctl);
     let (env_ref, ev_ref) = compile_and_run_diff(
         &ctx_ref,
         &DiffRequest {
@@ -179,14 +166,8 @@ archmap R3F2OwnedMap using R3F2OwnedSch {
 }
 "#;
     let ir_owned = compile_inline(schema_owned, law_owned, map_owned);
-    let ctx_owned = CompileCtx {
-        ir: &ir_owned,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_owned_ctl = Control::unlimited();
+    let ctx_owned = common::test_ctx(&ir_owned, &_ctx_owned_ctl);
     let (env_owned, ev_owned) = compile_and_run_diff(
         &ctx_owned,
         &DiffRequest {
@@ -256,14 +237,8 @@ archmap R3F2TriMapA using R3F2TriSch {
 }
 "#;
     let ir_a = compile_inline(schema, law, map_a);
-    let ctx_a = CompileCtx {
-        ir: &ir_a,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_a_ctl = Control::unlimited();
+    let ctx_a = common::test_ctx(&ir_a, &_ctx_a_ctl);
     let (env_a, ev_a) = compile_and_run_triage(
         &ctx_a,
         &TriageRequest {
@@ -323,14 +298,8 @@ archmap R3F2TriMapB using R3F2TriSch {
 }
 "#;
     let ir_b = compile_inline(schema, law, map_b);
-    let ctx_b = CompileCtx {
-        ir: &ir_b,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_b_ctl = Control::unlimited();
+    let ctx_b = common::test_ctx(&ir_b, &_ctx_b_ctl);
     let (env_b, ev_b) = compile_and_run_triage(
         &ctx_b,
         &TriageRequest {
@@ -397,14 +366,8 @@ archmap R3F3Map using R3F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &_ctx_ctl);
 
     let (base_env, _) = compile_and_run_diff(
         &ctx,
@@ -551,14 +514,8 @@ archmap R3F4aMap using R3F4aSch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     let (env, ev) = compile_and_run_diff(
         &ctx,
         &DiffRequest {
@@ -625,14 +582,8 @@ law R3F4bLaw using R3F4bSch {
     );
     let mut ir = compile_inline(schema, law, &map);
     ir.limits.max_enum_points = 64;
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
     let (env, ev) = compile_and_run_diff(
         &ctx,
         &DiffRequest {
@@ -697,14 +648,8 @@ archmap R5F2DiffMap using R5F2Sch {
 }
 "#;
     let ir_d = compile_inline(schema, law, map_diff);
-    let ctx_d = CompileCtx {
-        ir: &ir_d,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_d, &_ctx_d_ctl);
     let (env_d, ev_d) = compile_and_run_diff(
         &ctx_d,
         &DiffRequest {
@@ -739,14 +684,8 @@ archmap R5F2TriMap using R5F2Sch {
 }
 "#;
     let ir_t = compile_inline(schema, law, map_tri);
-    let ctx_t = CompileCtx {
-        ir: &ir_t,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_t_ctl = Control::unlimited();
+    let ctx_t = common::test_ctx(&ir_t, &_ctx_t_ctl);
     let (env_t, ev_t) = compile_and_run_triage(
         &ctx_t,
         &TriageRequest {
@@ -815,14 +754,8 @@ law R5F3aLaw using R5F3aSch {
     );
     let mut ir_a = compile_inline(schema_a, law_a, &map_a);
     ir_a.limits.max_enum_points = 64;
-    let ctx_a = CompileCtx {
-        ir: &ir_a,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_a_ctl = Control::unlimited();
+    let ctx_a = common::test_ctx(&ir_a, &_ctx_a_ctl);
     let (env_a, ev_a) = compile_and_run_diff(
         &ctx_a,
         &DiffRequest {
@@ -876,14 +809,8 @@ archmap R5F3bMap using R5F3bcSch {
 }
 "#;
     let ir_b = compile_inline(schema_bc, law_bc, map_b);
-    let ctx_b = CompileCtx {
-        ir: &ir_b,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_b_ctl = Control::unlimited();
+    let ctx_b = common::test_ctx(&ir_b, &_ctx_b_ctl);
     let (env_b, ev_b) = compile_and_run_diff(
         &ctx_b,
         &DiffRequest {
@@ -914,14 +841,8 @@ archmap R5F3cMap using R5F3bcSch {
 }
 "#;
     let ir_c = compile_inline(schema_bc, law_bc, map_c);
-    let ctx_c = CompileCtx {
-        ir: &ir_c,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_c_ctl = Control::unlimited();
+    let ctx_c = common::test_ctx(&ir_c, &_ctx_c_ctl);
     let (env_c, ev_c) = compile_and_run_triage(
         &ctx_c,
         &TriageRequest {

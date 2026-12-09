@@ -3,7 +3,6 @@
 use crate::algebra::poly_expr::AlgebraError;
 use crate::control::is_prime_checked;
 use crate::ir::term::ScalarLit;
-#[cfg(debug_assertions)]
 use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;

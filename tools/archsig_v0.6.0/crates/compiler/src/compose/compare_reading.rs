@@ -390,18 +390,137 @@ pub fn run_compare_reading(
         }
     };
 
-    let all_sources: Vec<String> = reading_pairs.iter().map(|(s, _)| s.clone()).collect();
-    let target_buckets: Vec<String> = coarse_sources.clone();
     let fine_complex = build_complex_spec("C_fine", &fine_nerve);
     let coarse_complex = build_complex_spec("C_coarse", &coarse_nerve);
-
     let mut backends_used = vec![BackendKind::Diagnostics];
-    let explicit_z_complex = matches!(base_domain, CoeffDomain::Z).then(|| {
-        let dim1 = *fine_complex.dims.get(1).unwrap_or(&0);
+
+    let diag_out = match run_compare_diagnostics(
+        ctx,
+        canon,
+        cache_key,
+        &CompareDiagnosticsArgs {
+            coarse_mod,
+            fine_mod,
+            req,
+            base_domain: &base_domain,
+            target_domain: &target_domain,
+            fine_nerve: &fine_nerve,
+            coarse_sources: &coarse_sources,
+            reading_pairs: &reading_pairs,
+            law_names: &law_names,
+            static_laws,
+            fine_complex: &fine_complex,
+            prov: &prov,
+            backends_used: &backends_used,
+            inputs_doc: &inputs_doc,
+        },
+    ) {
+        Ok(o) => o,
+        Err(res) => return *res,
+    };
+
+    let atlas_out = match run_compare_atlas(
+        ctx,
+        canon,
+        cache_key,
+        &mut CompareAtlasArgs {
+            coarse_mod,
+            fine_mod,
+            base_domain: &base_domain,
+            target_domain: &target_domain,
+            coarse_nerve: &coarse_nerve,
+            fine_nerve: &fine_nerve,
+            fine_verts: &fine_verts,
+            fine_edges: &fine_edges,
+            coarse_verts: &coarse_verts,
+            reading_pairs: &reading_pairs,
+            chart_map: &chart_map,
+            nerve_edge_map: &nerve_edge_map,
+            nerve_face_map,
+            prov: &prov,
+            backends_used: &mut backends_used,
+            inputs_doc: &inputs_doc,
+        },
+    ) {
+        Ok(o) => o,
+        Err(res) => return *res,
+    };
+
+    backends_used.push(BackendKind::IntegerObstruction);
+    let io_o = match run_compare_int_obs(
+        ctx,
+        canon,
+        cache_key,
+        &CompareIntObsArgs {
+            coarse_mod,
+            fine_mod,
+            coarse_nerve: &coarse_nerve,
+            fine_nerve: &fine_nerve,
+            reading_pairs: &reading_pairs,
+            chart_map: &chart_map,
+            nerve_edge_map: &nerve_edge_map,
+            fine_complex: &fine_complex,
+            coarse_complex: &coarse_complex,
+            prov: &prov,
+            backends_used: &backends_used,
+            inputs_doc: &inputs_doc,
+        },
+    ) {
+        Ok(o) => o,
+        Err(res) => return *res,
+    };
+
+    aggregate_compare_reading_outcomes(
+        ctx,
+        canon,
+        cache_key,
+        CompareAggregateArgs {
+            coarse_mod,
+            fine_mod,
+            target_domain: &target_domain,
+            snap_opt,
+            diag_out: &diag_out,
+            atlas_out: atlas_out.as_ref(),
+            io_o: &io_o,
+            backends_used,
+            inputs_doc,
+        },
+    )
+}
+
+struct CompareDiagnosticsArgs<'a> {
+    coarse_mod: &'a str,
+    fine_mod: &'a str,
+    req: &'a ComposeRequest,
+    base_domain: &'a CoeffDomain,
+    target_domain: &'a CoeffDomain,
+    fine_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
+    coarse_sources: &'a [String],
+    reading_pairs: &'a [(String, String)],
+    law_names: &'a [String],
+    static_laws: Vec<StaticLawReadoutSpec>,
+    fine_complex: &'a IntObsComplexSpec,
+    prov: &'a archsig_shigure::ir::provenance::Provenance,
+    backends_used: &'a [BackendKind],
+    inputs_doc: &'a WireJson,
+}
+
+type CompareResult<T> = Result<T, Box<IrResult<(ResponseEnvelope, EvidenceDoc)>>>;
+
+fn run_compare_diagnostics(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    _cache_key: Option<&CommandCacheKey>,
+    args: &CompareDiagnosticsArgs<'_>,
+) -> CompareResult<SolverOutcome> {
+    let all_sources: Vec<String> = args.reading_pairs.iter().map(|(s, _)| s.clone()).collect();
+    let explicit_z_complex = matches!(args.base_domain, CoeffDomain::Z).then(|| {
+        let dim1 = *args.fine_complex.dims.get(1).unwrap_or(&0);
         ExplicitZComplexSpec {
-            dim0: fine_complex.dims[0],
+            dim0: args.fine_complex.dims[0],
             dim1,
-            d0: fine_complex
+            d0: args
+                .fine_complex
                 .diffs
                 .get(&0)
                 .map(|rows| {
@@ -414,10 +533,10 @@ pub fn run_compare_reading(
         }
     });
 
-    let collisions = if all_sources.len() >= 2 && target_buckets.len() < all_sources.len() {
+    let collisions = if all_sources.len() >= 2 && args.coarse_sources.len() < all_sources.len() {
         let fine_part: Vec<Vec<String>> = all_sources.iter().map(|s| vec![s.clone()]).collect();
         let mut bucket_map: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-        for (src, tgt) in &reading_pairs {
+        for (src, tgt) in args.reading_pairs {
             bucket_map
                 .entry(tgt.as_str())
                 .or_default()
@@ -426,7 +545,7 @@ pub fn run_compare_reading(
         let coarse_part: Vec<Vec<String>> = bucket_map.into_values().collect();
         vec![CollisionComparisonSpec {
             label: "coarse_vs_fine_collision".to_owned(),
-            law_name: law_names[0].clone(),
+            law_name: args.law_names[0].clone(),
             fine_partition: fine_part,
             coarse_partition: coarse_part,
             alternative_merge_paths: Vec::new(),
@@ -436,226 +555,268 @@ pub fn run_compare_reading(
     };
 
     let diag_spec = DiagnosticsTaskSpec {
-        name: format!("diag:{coarse_mod}_vs_{fine_mod}"),
-        diagnostic_coeff: base_domain.clone(),
-        nerve: fine_nerve.clone(),
+        name: format!("diag:{}_vs_{}", args.coarse_mod, args.fine_mod),
+        diagnostic_coeff: args.base_domain.clone(),
+        nerve: args.fine_nerve.clone(),
         readout: DiagnosticsReadoutSpec::Static {
-            sources: all_sources.clone(),
-            targets: target_buckets.clone(),
-            reading: reading_pairs.clone(),
-            laws: static_laws,
+            sources: all_sources,
+            targets: args.coarse_sources.to_vec(),
+            reading: args.reading_pairs.to_vec(),
+            laws: args.static_laws.clone(),
         },
         coeff_change: Some(CoeffChangeComparisonSpec {
-            target_domain: target_domain.clone(),
-            compare_codomain_regeneration: req.coeff_target.is_some(),
+            target_domain: args.target_domain.clone(),
+            compare_codomain_regeneration: args.req.coeff_target.is_some(),
             explicit_z_complex,
         }),
         collisions,
         r_point_probe: None,
         dimension_realization: None,
         max_partitions: Some(ctx.ir.limits.max_diagnostic_partitions),
-        provenance: prov.clone(),
+        provenance: args.prov.clone(),
     };
-    let diag_out =
-        match run_shigure_validated(ctx.ir, ctx.control, "diagnostics_validation", || {
-            validate_diagnostics_task(diag_spec)
-        })
-        .and_then(|c| run_shigure_guarded(ctx.ir, ctx.control, || solve_diagnostics_task(&c)))
-        {
-            Ok(o) => o,
-            Err(e) => {
-                return handle_eval_err_or_undet(
-                    ctx,
-                    "compose",
-                    canon,
-                    backends_used,
-                    inputs_doc,
-                    e,
-                );
-            }
-        };
+    run_shigure_validated(ctx.ir, ctx.control, "diagnostics_validation", || {
+        validate_diagnostics_task(diag_spec)
+    })
+    .and_then(|c| run_shigure_guarded(ctx.ir, ctx.control, || solve_diagnostics_task(&c)))
+    .map_err(|e| {
+        Box::new(handle_eval_err_or_undet(
+            ctx,
+            "compose",
+            canon,
+            args.backends_used.to_vec(),
+            args.inputs_doc.clone(),
+            e,
+        ))
+    })
+}
 
-    // 2. AtlasTaskSpec（細かい読みグラフ・連結性・細分化射; 辺があるときのみ実行）
-    let mut atlas_out: Option<SolverOutcome> = None;
-    let coarse_edges = build_nerve_graph_edges(&coarse_nerve);
-    if !fine_edges.is_empty() {
-        backends_used.push(BackendKind::Atlas);
-        let use_coarse_graph = !coarse_edges.is_empty();
-        let (base_verts, base_edges) = if use_coarse_graph {
-            (coarse_verts.clone(), coarse_edges)
-        } else {
-            (fine_verts.clone(), fine_edges.clone())
-        };
-        let vmap_vec: Vec<(String, String)> = fine_verts
-            .iter()
-            .map(|v| {
-                let tgt = if use_coarse_graph {
-                    chart_map[v].clone()
-                } else {
-                    v.clone()
-                };
-                (v.clone(), tgt)
-            })
-            .collect();
-        let nerve_edge_lookup: BTreeMap<&str, Option<&str>> = nerve_edge_map
-            .iter()
-            .map(|(k, v)| (k.as_str(), v.as_deref()))
-            .collect();
-        let edge_map_vec: Vec<(String, Option<String>)> = fine_edges
-            .iter()
-            .map(|e| {
-                let mapped = if use_coarse_graph {
-                    nerve_edge_lookup
-                        .get(e.name.as_str())
-                        .copied()
-                        .flatten()
-                        .map(ToOwned::to_owned)
-                } else {
-                    Some(e.name.clone())
-                };
-                (e.name.clone(), mapped)
-            })
-            .collect();
-        let nerve_chart_map: Vec<(String, String)> = chart_map
-            .iter()
-            .map(|(fc, cc)| (fc.clone(), cc.clone()))
-            .collect();
+struct CompareAtlasArgs<'a> {
+    coarse_mod: &'a str,
+    fine_mod: &'a str,
+    base_domain: &'a CoeffDomain,
+    target_domain: &'a CoeffDomain,
+    coarse_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
+    fine_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
+    fine_verts: &'a [String],
+    fine_edges: &'a [archsig_shigure::ir::atlas::GraphEdgeSpec],
+    coarse_verts: &'a [String],
+    reading_pairs: &'a [(String, String)],
+    chart_map: &'a BTreeMap<String, String>,
+    nerve_edge_map: &'a [(String, Option<String>)],
+    nerve_face_map: Vec<(String, Option<String>)>,
+    prov: &'a archsig_shigure::ir::provenance::Provenance,
+    backends_used: &'a mut Vec<BackendKind>,
+    inputs_doc: &'a WireJson,
+}
 
-        let can_build_refinement = use_coarse_graph && all_sources.len() == reading_pairs.len();
-        let atlas_spec = AtlasTaskSpec {
-            name: format!("atlas:{coarse_mod}_vs_{fine_mod}"),
-            coeff_domain: base_domain.clone(),
-            vertices: base_verts.clone(),
-            edges: base_edges.clone(),
-            mu: const_expr(&base_domain, 0),
-            base_lambdas: base_verts
-                .iter()
-                .map(|v| (v.clone(), const_expr(&base_domain, 0)))
-                .collect(),
-            allowed_vertices: base_verts,
-            allowed_edges: base_edges.iter().map(|e| e.name.clone()).collect(),
-            compare_to_q: matches!(target_domain, CoeffDomain::Q)
-                && matches!(base_domain, CoeffDomain::Z),
-            refinement: can_build_refinement.then(|| AtlasRefinementSpec {
-                fine_vertices: fine_verts.clone(),
-                fine_edges: fine_edges.clone(),
-                vertex_map: vmap_vec,
-                edge_map: edge_map_vec,
-                common_sources: all_sources.clone(),
-                coarse_reading: reading_pairs.clone(),
-                fine_reading: all_sources.iter().map(|s| (s.clone(), s.clone())).collect(),
-                coarse_nerve: coarse_nerve.clone(),
-                fine_nerve: fine_nerve.clone(),
-                nerve_chart_map,
-                nerve_edge_map: nerve_edge_map.clone(),
-                nerve_face_map,
-                eval_condition: None,
-                forgetful_reading: None,
-            }),
-            extended_language_check: None,
-            provenance: prov.clone(),
-        };
-        let ao = match run_shigure_validated(ctx.ir, ctx.control, "atlas_validation", || {
-            validate_atlas_task(atlas_spec)
-        }) {
-            Ok(checked_atlas) => {
-                match run_shigure_guarded(ctx.ir, ctx.control, || solve_atlas_task(&checked_atlas))
-                {
-                    Ok(o) => o,
-                    Err(e) => {
-                        return handle_eval_err_or_undet(
-                            ctx,
-                            "compose",
-                            canon,
-                            backends_used,
-                            inputs_doc,
-                            e,
-                        );
-                    }
-                }
-            }
-            Err(archsig_eval::EvalError::Invalid(detail)) => {
-                return finalize_compose_undet(
-                    ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends: backends_used,
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("atlas validation failed: {detail}"),
-                        locations: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
-                );
-            }
-            Err(e) => {
-                return handle_eval_err_or_undet(
-                    ctx,
-                    "compose",
-                    canon,
-                    backends_used,
-                    inputs_doc,
-                    e,
-                );
-            }
-        };
-        atlas_out = Some(ao);
+fn run_compare_atlas(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    args: &mut CompareAtlasArgs<'_>,
+) -> CompareResult<Option<SolverOutcome>> {
+    if args.fine_edges.is_empty() {
+        return Ok(None);
     }
+    args.backends_used.push(BackendKind::Atlas);
+    let coarse_edges = build_nerve_graph_edges(args.coarse_nerve);
+    let all_sources: Vec<String> = args.reading_pairs.iter().map(|(s, _)| s.clone()).collect();
+    let use_coarse_graph = !coarse_edges.is_empty();
+    let (base_verts, base_edges) = if use_coarse_graph {
+        (args.coarse_verts.to_vec(), coarse_edges)
+    } else {
+        (args.fine_verts.to_vec(), args.fine_edges.to_vec())
+    };
+    let vmap_vec: Vec<(String, String)> = args
+        .fine_verts
+        .iter()
+        .map(|v| {
+            let tgt = if use_coarse_graph {
+                args.chart_map[v].clone()
+            } else {
+                v.clone()
+            };
+            (v.clone(), tgt)
+        })
+        .collect();
+    let nerve_edge_lookup: BTreeMap<&str, Option<&str>> = args
+        .nerve_edge_map
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_deref()))
+        .collect();
+    let edge_map_vec: Vec<(String, Option<String>)> = args
+        .fine_edges
+        .iter()
+        .map(|e| {
+            let mapped = if use_coarse_graph {
+                nerve_edge_lookup
+                    .get(e.name.as_str())
+                    .copied()
+                    .flatten()
+                    .map(ToOwned::to_owned)
+            } else {
+                Some(e.name.clone())
+            };
+            (e.name.clone(), mapped)
+        })
+        .collect();
+    let nerve_chart_map: Vec<(String, String)> = args
+        .chart_map
+        .iter()
+        .map(|(fc, cc)| (fc.clone(), cc.clone()))
+        .collect();
 
-    // 3. IntObsTaskSpec（零性反映 + Hodge–Laplacian 調和下界）
-    backends_used.push(BackendKind::IntegerObstruction);
-    let dim0_f = fine_complex.dims[0];
-    let dim0_c = coarse_complex.dims[0];
-    let coarse_chart_idx: BTreeMap<&str, usize> = coarse_nerve
+    let can_build_refinement = use_coarse_graph && all_sources.len() == args.reading_pairs.len();
+    let atlas_spec = AtlasTaskSpec {
+        name: format!("atlas:{}_vs_{}", args.coarse_mod, args.fine_mod),
+        coeff_domain: args.base_domain.clone(),
+        vertices: base_verts.clone(),
+        edges: base_edges.clone(),
+        mu: const_expr(args.base_domain, 0),
+        base_lambdas: base_verts
+            .iter()
+            .map(|v| (v.clone(), const_expr(args.base_domain, 0)))
+            .collect(),
+        allowed_vertices: base_verts,
+        allowed_edges: base_edges.iter().map(|e| e.name.clone()).collect(),
+        compare_to_q: matches!(args.target_domain, CoeffDomain::Q)
+            && matches!(args.base_domain, CoeffDomain::Z),
+        refinement: can_build_refinement.then(|| AtlasRefinementSpec {
+            fine_vertices: args.fine_verts.to_vec(),
+            fine_edges: args.fine_edges.to_vec(),
+            vertex_map: vmap_vec,
+            edge_map: edge_map_vec,
+            common_sources: all_sources.clone(),
+            coarse_reading: args.reading_pairs.to_vec(),
+            fine_reading: all_sources.iter().map(|s| (s.clone(), s.clone())).collect(),
+            coarse_nerve: args.coarse_nerve.clone(),
+            fine_nerve: args.fine_nerve.clone(),
+            nerve_chart_map,
+            nerve_edge_map: args.nerve_edge_map.to_vec(),
+            nerve_face_map: std::mem::take(&mut args.nerve_face_map),
+            eval_condition: None,
+            forgetful_reading: None,
+        }),
+        extended_language_check: None,
+        provenance: args.prov.clone(),
+    };
+    match run_shigure_validated(ctx.ir, ctx.control, "atlas_validation", || {
+        validate_atlas_task(atlas_spec)
+    }) {
+        Ok(checked_atlas) => {
+            run_shigure_guarded(ctx.ir, ctx.control, || solve_atlas_task(&checked_atlas))
+                .map(Some)
+                .map_err(|e| {
+                    Box::new(handle_eval_err_or_undet(
+                        ctx,
+                        "compose",
+                        canon,
+                        args.backends_used.clone(),
+                        args.inputs_doc.clone(),
+                        e,
+                    ))
+                })
+        }
+        Err(archsig_eval::EvalError::Invalid(detail)) => Err(Box::new(finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends: args.backends_used.clone(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!("atlas validation failed: {detail}"),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: args.inputs_doc.clone(),
+            },
+        ))),
+        Err(e) => Err(Box::new(handle_eval_err_or_undet(
+            ctx,
+            "compose",
+            canon,
+            args.backends_used.clone(),
+            args.inputs_doc.clone(),
+            e,
+        ))),
+    }
+}
+
+struct CompareIntObsArgs<'a> {
+    coarse_mod: &'a str,
+    fine_mod: &'a str,
+    coarse_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
+    fine_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
+    reading_pairs: &'a [(String, String)],
+    chart_map: &'a BTreeMap<String, String>,
+    nerve_edge_map: &'a [(String, Option<String>)],
+    fine_complex: &'a IntObsComplexSpec,
+    coarse_complex: &'a IntObsComplexSpec,
+    prov: &'a archsig_shigure::ir::provenance::Provenance,
+    backends_used: &'a [BackendKind],
+    inputs_doc: &'a WireJson,
+}
+
+fn run_compare_int_obs(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    args: &CompareIntObsArgs<'_>,
+) -> CompareResult<SolverOutcome> {
+    let dim0_f = args.fine_complex.dims[0];
+    let dim0_c = args.coarse_complex.dims[0];
+    let coarse_chart_idx: BTreeMap<&str, usize> = args
+        .coarse_nerve
         .charts
         .iter()
         .enumerate()
         .map(|(i, c)| (c.name.as_str(), i))
         .collect();
     let mut refl_mat0 = vec![vec![ScalarLit::int(0); dim0_f]; dim0_c];
-    for (f_idx, fc) in fine_nerve.charts.iter().enumerate() {
-        if let Some(cc) = chart_map.get(&fc.name)
+    for (f_idx, fc) in args.fine_nerve.charts.iter().enumerate() {
+        if let Some(cc) = args.chart_map.get(&fc.name)
             && let Some(&c_idx) = coarse_chart_idx.get(cc.as_str())
         {
             refl_mat0[c_idx][f_idx] = ScalarLit::int(1);
         }
     }
-    let cocycle_deg = if fine_complex.diffs.contains_key(&0) {
-        vec![ScalarLit::int(0); *fine_complex.dims.get(1).unwrap_or(&dim0_f)]
+    let cocycle_deg = if args.fine_complex.diffs.contains_key(&0) {
+        vec![ScalarLit::int(0); *args.fine_complex.dims.get(1).unwrap_or(&dim0_f)]
     } else {
         vec![ScalarLit::int(0); dim0_f]
     };
     let (target_complex_zr, zero_reflection) =
-        if fine_complex.dims.len() == 1 && coarse_complex.dims.len() == 1 {
+        if args.fine_complex.dims.len() == 1 && args.coarse_complex.dims.len() == 1 {
             (
-                Some(coarse_complex.clone()),
+                Some(args.coarse_complex.clone()),
                 Some(IntObsZeroReflectionSpec {
                     degree: 0,
                     maps: BTreeMap::from([(0usize, refl_mat0)]),
                 }),
             )
-        } else if fine_complex.dims.len() == 2 && coarse_complex.dims.len() == 2 {
-            let dim1_f = fine_complex.dims[1];
-            let dim1_c = coarse_complex.dims[1];
-            let coarse_edge_idx: BTreeMap<&str, (usize, &str, &str)> = coarse_nerve
+        } else if args.fine_complex.dims.len() == 2 && args.coarse_complex.dims.len() == 2 {
+            let dim1_f = args.fine_complex.dims[1];
+            let dim1_c = args.coarse_complex.dims[1];
+            let coarse_edge_idx: BTreeMap<&str, (usize, &str, &str)> = args
+                .coarse_nerve
                 .edges
                 .iter()
                 .enumerate()
                 .map(|(i, ce)| (ce.name.as_str(), (i, ce.left.as_str(), ce.right.as_str())))
                 .collect();
-            let edge_map_lkp: BTreeMap<&str, Option<&str>> = nerve_edge_map
+            let edge_map_lkp: BTreeMap<&str, Option<&str>> = args
+                .nerve_edge_map
                 .iter()
                 .map(|(k, v)| (k.as_str(), v.as_deref()))
                 .collect();
             let mut refl_mat1 = vec![vec![ScalarLit::int(0); dim1_f]; dim1_c];
-            for (f_idx, fe) in fine_nerve.edges.iter().enumerate() {
+            for (f_idx, fe) in args.fine_nerve.edges.iter().enumerate() {
                 if let Some(Some(ce_name)) = edge_map_lkp.get(fe.name.as_str()).copied()
                     && let Some(&(c_idx, cl, cr)) = coarse_edge_idx.get(ce_name)
                 {
-                    let ml = chart_map.get(&fe.left).map(String::as_str);
-                    let mr = chart_map.get(&fe.right).map(String::as_str);
+                    let ml = args.chart_map.get(&fe.left).map(String::as_str);
+                    let mr = args.chart_map.get(&fe.right).map(String::as_str);
                     if ml == Some(cl) && mr == Some(cr) {
                         refl_mat1[c_idx][f_idx] = ScalarLit::int(1);
                     } else if ml == Some(cr) && mr == Some(cl) {
@@ -663,8 +824,8 @@ pub fn run_compare_reading(
                     }
                 }
             }
-            let d_fine = fine_complex.diffs.get(&0);
-            let d_coarse = coarse_complex.diffs.get(&0);
+            let d_fine = args.fine_complex.diffs.get(&0);
+            let d_coarse = args.coarse_complex.diffs.get(&0);
             let commutes = match (d_fine, d_coarse) {
                 (Some(df), Some(dc)) => chain_map_commutes_0(&refl_mat0, &refl_mat1, df, dc),
                 _ => false,
@@ -673,10 +834,10 @@ pub fn run_compare_reading(
                 degree: 1,
                 maps: BTreeMap::from([(0usize, refl_mat0), (1usize, refl_mat1)]),
             });
-            (zr.as_ref().map(|_| coarse_complex.clone()), zr)
-        } else if fine_complex.dims.len() == 2 && coarse_complex.dims.len() == 1 {
+            (zr.as_ref().map(|_| args.coarse_complex.clone()), zr)
+        } else if args.fine_complex.dims.len() == 2 && args.coarse_complex.dims.len() == 1 {
             let padded_coarse = IntObsComplexSpec {
-                name: coarse_complex.name.clone(),
+                name: args.coarse_complex.name.clone(),
                 dims: vec![dim0_c, 0],
                 diffs: BTreeMap::from([(0usize, Vec::new())]),
             };
@@ -686,13 +847,14 @@ pub fn run_compare_reading(
             });
             (Some(padded_coarse), zr)
         } else {
+            let _ = args.reading_pairs;
             (None, None)
         };
     let mut int_obs_spec = IntObsTaskSpec {
-        name: format!("int_obs:{coarse_mod}_vs_{fine_mod}"),
+        name: format!("int_obs:{}_vs_{}", args.coarse_mod, args.fine_mod),
         coeff_domain: CoeffDomain::Z,
         unobserved_slots: Vec::new(),
-        complex: fine_complex.clone(),
+        complex: args.fine_complex.clone(),
         target_complex: target_complex_zr,
         repair_check: Some(IntObsRepairCheckSpec {
             degree: 0,
@@ -701,7 +863,7 @@ pub fn run_compare_reading(
         zero_reflection,
         period_bound: None,
     };
-    if let Some(rows0) = fine_complex.diffs.get(&0)
+    if let Some(rows0) = args.fine_complex.diffs.get(&0)
         && !rows0.is_empty()
     {
         int_obs_spec.repair_check = Some(IntObsRepairCheckSpec {
@@ -714,52 +876,72 @@ pub fn run_compare_reading(
             cycle_basis: None,
         });
     }
-    let io_o = match run_shigure_validated(ctx.ir, ctx.control, "int_obs_validation", || {
-        validate_int_obs_task(int_obs_spec, prov)
+    match run_shigure_validated(ctx.ir, ctx.control, "int_obs_validation", || {
+        validate_int_obs_task(int_obs_spec, args.prov.clone())
     }) {
-        Ok(checked_io) => match run_shigure_guarded(ctx.ir, ctx.control, || {
+        Ok(checked_io) => run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_integer_obstruction_task(&checked_io)
-        }) {
-            Ok(o) => o,
-            Err(e) => {
-                return handle_eval_err_or_undet(
-                    ctx,
-                    "compose",
-                    canon,
-                    backends_used,
-                    inputs_doc,
-                    e,
-                );
-            }
-        },
-        Err(archsig_eval::EvalError::Invalid(detail)) => {
-            return finalize_compose_undet(
+        })
+        .map_err(|e| {
+            Box::new(handle_eval_err_or_undet(
                 ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends: backends_used,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("integer_obstruction validation failed: {detail}"),
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-            );
-        }
-        Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends_used, inputs_doc, e);
-        }
-    };
+                "compose",
+                canon,
+                args.backends_used.to_vec(),
+                args.inputs_doc.clone(),
+                e,
+            ))
+        }),
+        Err(archsig_eval::EvalError::Invalid(detail)) => Err(Box::new(finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends: args.backends_used.to_vec(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!("integer_obstruction validation failed: {detail}"),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: args.inputs_doc.clone(),
+            },
+        ))),
+        Err(e) => Err(Box::new(handle_eval_err_or_undet(
+            ctx,
+            "compose",
+            canon,
+            args.backends_used.to_vec(),
+            args.inputs_doc.clone(),
+            e,
+        ))),
+    }
+}
 
-    let mut all_outcomes = vec![("diagnostics", &diag_out)];
-    if let Some(ref ao) = atlas_out {
+struct CompareAggregateArgs<'a> {
+    coarse_mod: &'a str,
+    fine_mod: &'a str,
+    target_domain: &'a CoeffDomain,
+    snap_opt: Option<&'a IrSnapshot>,
+    diag_out: &'a SolverOutcome,
+    atlas_out: Option<&'a SolverOutcome>,
+    io_o: &'a SolverOutcome,
+    backends_used: Vec<BackendKind>,
+    inputs_doc: WireJson,
+}
+
+fn aggregate_compare_reading_outcomes(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    mut args: CompareAggregateArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut all_outcomes = vec![("diagnostics", args.diag_out)];
+    if let Some(ao) = args.atlas_out {
         all_outcomes.push(("atlas", ao));
     }
-    all_outcomes.push(("integer_obstruction", &io_o));
+    all_outcomes.push(("integer_obstruction", args.io_o));
 
-    for (tag, o) in &all_outcomes {
+    for (_tag, o) in &all_outcomes {
         if let ShVerdict::Undetermined(
             archsig_shigure::ir::result::SilenceReason::ApplicabilityConditionNotMet {
                 condition,
@@ -774,10 +956,12 @@ pub fn run_compare_reading(
                 canon,
                 sig,
                 detail.clone(),
-                backends_used,
-                inputs_doc,
+                args.backends_used,
+                args.inputs_doc,
             );
         }
+    }
+    for (tag, o) in &all_outcomes {
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, acts) = map_silence_reason(reason);
             return finalize_compose_undet(
@@ -785,13 +969,13 @@ pub fn run_compare_reading(
                 ComposeUndetArgs {
                     canon,
                     cache_key,
-                    backends: backends_used,
+                    backends: args.backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     code,
                     detail: format!("{tag}: {detail}"),
                     locations: Vec::new(),
                     next_actions: acts,
-                    inputs_doc,
+                    inputs_doc: args.inputs_doc,
                 },
             );
         }
@@ -845,11 +1029,11 @@ pub fn run_compare_reading(
 
     match crate::compose::modular_domain::append_compare_reading_domain_and_spectral(
         ctx,
-        coarse_mod,
-        fine_mod,
-        &target_domain,
-        snap_opt,
-        &mut backends_used,
+        args.coarse_mod,
+        args.fine_mod,
+        args.target_domain,
+        args.snap_opt,
+        &mut args.backends_used,
         &mut certs,
         &mut findings,
     )? {
@@ -863,13 +1047,13 @@ pub fn run_compare_reading(
                 ComposeUndetArgs {
                     canon,
                     cache_key,
-                    backends: backends_used,
+                    backends: args.backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     code,
                     detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
-                    inputs_doc,
+                    inputs_doc: args.inputs_doc,
                 },
             );
         }
@@ -880,8 +1064,8 @@ pub fn run_compare_reading(
                 canon,
                 sig,
                 detail,
-                backends_used,
-                inputs_doc,
+                args.backends_used,
+                args.inputs_doc,
             );
         }
     }
@@ -890,7 +1074,10 @@ pub fn run_compare_reading(
         vec![CandidateEntry {
             index: 0,
             kind: "compare_reading_summary".to_owned(),
-            label: format!("compare-reading `{coarse_mod}` vs `{fine_mod}` over {target_domain}"),
+            label: format!(
+                "compare-reading `{}` vs `{}` over {}",
+                args.coarse_mod, args.fine_mod, args.target_domain
+            ),
             cost: None,
             payload: WireJson::obj([
                 (
@@ -923,7 +1110,9 @@ pub fn run_compare_reading(
             verdict,
             interrupt_kind: None,
             summary: format!(
-                "compare-reading `{coarse_mod}` vs `{fine_mod}`: {}",
+                "compare-reading `{}` vs `{}`: {}",
+                args.coarse_mod,
+                args.fine_mod,
                 verdict.as_str()
             ),
             findings,
@@ -931,7 +1120,7 @@ pub fn run_compare_reading(
             missing_slots: Vec::new(),
             next_actions: Vec::new(),
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used,
+            backends_used: args.backends_used,
             applicability_satisfied: true,
             bounded: true,
             vacuously_true_empty_fiber: false,
@@ -944,7 +1133,7 @@ pub fn run_compare_reading(
                 "checked",
                 WireJson::Bool(verdict == Verdict::Established),
             )]),
-            inputs_doc,
+            inputs_doc: args.inputs_doc,
         },
     )
 }

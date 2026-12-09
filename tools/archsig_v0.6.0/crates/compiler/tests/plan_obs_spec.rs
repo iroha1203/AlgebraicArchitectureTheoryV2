@@ -3,11 +3,10 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs, compile_and_run_verify,
 };
-use archsig_ir::{BackendKind, FindingKind, SourceFreshness, UnifiedIr, Verdict};
+use archsig_ir::{BackendKind, FindingKind, UnifiedIr, Verdict};
 use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -17,14 +16,8 @@ fn run_plan_obs(
     state_dir: Option<&Path>,
     req: &PlanObsRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, state_dir, &_ctx_ctl);
     compile_and_run_plan_obs(&ctx, req).unwrap()
 }
 
@@ -70,14 +63,8 @@ archmap ObsMap using ObsSch {
     let ir = compile_inline(schema, law, map);
 
     // 1. verify -> Undetermined (missing_slots), そこから plan-obs --from <handle>
-    let vctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _vctx_ctl = Control::unlimited();
+    let vctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &_vctx_ctl);
     let (venv, _) = compile_and_run_verify(
         &vctx,
         &VerifyRequest {

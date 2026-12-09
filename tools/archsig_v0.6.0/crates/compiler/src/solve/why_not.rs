@@ -24,20 +24,69 @@ use crate::solve::why_not_reeval::{
     reevaluate_established_candidate,
 };
 use archsig_eval::{
-    ChangeSlotInfoOutcome, EvalError, FiniteOverlayCheckOutcome, InvariantStatus,
-    OverlayGoalCheckArgs, SlotKey, VerifyEvalOptions, check_fixed_views_and_goals_on_overlay,
-    collect_change_slot_info, collect_effective_targets, collect_fixed_slots, evaluate_invariants,
-    format_ir_value, values_equal,
+    ChangeSlotInfoOutcome, EvalError, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome,
+    InvariantStatus, OverlayGoalCheckArgs, SlotKey, VerifyEvalOptions,
+    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
+    collect_fixed_slots, evaluate_invariants, format_ir_value, values_equal,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::typed_walk::{PolarityMode, collect_free_var_polarities};
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrChange, IrError,
-    IrResult, IrValue, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson, format_typed_expr,
+    IrResult, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SnapshotOverlay,
+    UndeterminedCode, Verdict, WireJson, format_typed_expr,
 };
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet};
+
+struct WhyNotCtx<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    snap: &'a archsig_ir::IrSnapshot,
+    ch: &'a IrChange,
+    canon: &'a str,
+    req: &'a SolveRequest,
+    inputs_doc: WireJson,
+    is_alg: bool,
+    scalar_param_names: BTreeSet<&'a str>,
+    param_dependent_goals: BTreeSet<String>,
+    param_dependent_goal_indices: BTreeSet<usize>,
+}
+
+struct WhyNotState {
+    backends: Vec<BackendKind>,
+    violation_findings: Vec<Finding>,
+    undet_findings: Vec<Finding>,
+    missing_all: BTreeSet<SlotKey>,
+    next_actions: Vec<NextAction>,
+    app_checks: Vec<ApplicabilityCheck>,
+    extra_scalar_env: BTreeMap<String, IrValue>,
+    witness_param_lits: Option<BTreeMap<String, ScalarLit>>,
+    alg_params_unique: bool,
+    alg_fp_solutions: Option<Vec<BTreeMap<String, ScalarLit>>>,
+    alg_undetermined: bool,
+    joint_goal_decided: bool,
+    lowered_prob: Option<LoweredSolveProblem>,
+    effective_invertibles: Vec<LoweredConstraint>,
+}
+
+type EarlyReturn = (ResponseEnvelope, EvidenceDoc);
+type BoxedEarlyReturn = Box<IrResult<EarlyReturn>>;
+type SlotFixAllow = (
+    Option<Box<FiniteChangeSlotInfo>>,
+    BTreeSet<(String, String)>,
+);
+
+enum StageStep {
+    Continue,
+    Done(BoxedEarlyReturn),
+}
+
+impl StageStep {
+    fn done(res: IrResult<EarlyReturn>) -> Self {
+        Self::Done(Box::new(res))
+    }
+}
 
 pub(crate) fn run_solve_why_not(
     ctx: &CompileCtx<'_>,
@@ -65,31 +114,140 @@ pub(crate) fn run_solve_why_not(
         IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
     })?;
 
-    let NormalizedWhyNotInputs {
-        norm_assigns,
-        overlay: ov,
-        assign_map,
-        ov_json_items,
-    } = normalize_why_not_assignments(snap_id, snap, &req.why_not)?;
-
+    let inputs = normalize_why_not_assignments(snap_id, snap, &req.why_not)?;
     let is_alg = crate::solve::needs_algebraic_solver(ch);
     let mut backends = vec![BackendKind::BasicEval];
     if is_alg {
         backends.push(BackendKind::ShigureSolve);
     }
-    let mut violation_findings = Vec::new();
-    let mut undet_findings = Vec::new();
-    let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
-    let mut next_actions = Vec::new();
-    let mut app_checks: Vec<ApplicabilityCheck> = Vec::new();
 
+    let scalar_param_names: BTreeSet<&str> = ch
+        .params
+        .iter()
+        .filter(|(_, ty)| {
+            !matches!(
+                ty,
+                archsig_lang::check::schema::ResolvedType::Entity(_)
+                    | archsig_lang::check::schema::ResolvedType::Arrow(_)
+                    | archsig_lang::check::schema::ResolvedType::Ref(_)
+                    | archsig_lang::check::schema::ResolvedType::Owned { .. }
+            )
+        })
+        .map(|(n, _)| n.as_str())
+        .collect();
+    let mut param_dependent_goals: BTreeSet<String> = BTreeSet::new();
+    let mut param_dependent_goal_indices: BTreeSet<usize> = BTreeSet::new();
+    for (gi, g) in ch.goal_exprs.iter().enumerate() {
+        let fvs =
+            collect_free_var_polarities(g, &ctx.ir.visibility_cover.views, PolarityMode::Logical);
+        if fvs.keys().any(|v| scalar_param_names.contains(v.as_str())) {
+            param_dependent_goals.insert(format_typed_expr(g));
+            param_dependent_goal_indices.insert(gi);
+        }
+    }
+
+    let mut wctx = WhyNotCtx {
+        ctx,
+        snap_id,
+        snap,
+        ch,
+        canon,
+        req,
+        inputs_doc,
+        is_alg,
+        scalar_param_names,
+        param_dependent_goals,
+        param_dependent_goal_indices,
+    };
+    let mut state = WhyNotState {
+        backends,
+        violation_findings: Vec::new(),
+        undet_findings: Vec::new(),
+        missing_all: BTreeSet::new(),
+        next_actions: Vec::new(),
+        app_checks: Vec::new(),
+        extra_scalar_env: BTreeMap::new(),
+        witness_param_lits: None,
+        alg_params_unique: true,
+        alg_fp_solutions: None,
+        alg_undetermined: false,
+        joint_goal_decided: false,
+        lowered_prob: None,
+        effective_invertibles: Vec::new(),
+    };
+
+    let (slot_info_opt, fixed_slots_set) =
+        match collect_slot_info_and_check_fix_allow(&wctx, &inputs, &mut state) {
+            Ok(pair) => pair,
+            Err(early) => return *early,
+        };
+    let when_tuples = match &slot_info_opt {
+        Some(info) => info.when_active_tuples.as_deref(),
+        None => Some(&[][..]),
+    };
+
+    if let StageStep::Done(early) = evaluate_algebraic_reachability(
+        &mut wctx,
+        &inputs,
+        &fixed_slots_set,
+        when_tuples,
+        &mut state,
+    ) {
+        return *early;
+    }
+    if let StageStep::Done(early) = evaluate_fixed_views_and_goals(
+        &wctx,
+        &inputs.overlay,
+        slot_info_opt.as_deref(),
+        when_tuples,
+        &mut state,
+    ) {
+        return *early;
+    }
+
+    let eff_targets = match (
+        slot_info_opt.as_ref().map(|i| i.effective_targets.clone()),
+        state
+            .lowered_prob
+            .as_ref()
+            .map(|p| p.active_targets.clone()),
+    ) {
+        (Some(t), _) | (None, Some(t)) => t,
+        (None, None) => {
+            collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?
+        }
+    };
+    if let StageStep::Done(early) =
+        evaluate_required_invariants(&wctx, inputs.overlay.clone(), &eff_targets, &mut state)
+    {
+        return *early;
+    }
+
+    resolve_verdict_and_independent_reeval(
+        &wctx,
+        cache_key,
+        &inputs,
+        slot_info_opt.as_deref(),
+        &fixed_slots_set,
+        when_tuples,
+        &eff_targets,
+        state,
+    )
+}
+
+fn collect_slot_info_and_check_fix_allow(
+    wctx: &WhyNotCtx<'_>,
+    inputs: &NormalizedWhyNotInputs,
+    state: &mut WhyNotState,
+) -> Result<SlotFixAllow, BoxedEarlyReturn> {
+    let ctx = wctx.ctx;
     let slot_info_opt = match collect_change_slot_info(
         ctx.ir,
-        snap_id,
-        ch,
-        &req.targets,
-        &req.bindings,
-        !is_alg,
+        wctx.snap_id,
+        wctx.ch,
+        &wctx.req.targets,
+        &wctx.req.bindings,
+        !wctx.is_alg,
         Some(ctx.control),
     ) {
         Ok(ChangeSlotInfoOutcome::Ready(info)) => Some(info),
@@ -99,9 +257,9 @@ pub(crate) fn run_solve_why_not(
             missing_slots,
         }) => {
             if code == UndeterminedCode::UnobservedDependency {
-                missing_all.extend(missing_slots.iter().cloned());
-                let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-                undet_findings.push(make_undetermined_finding(
+                state.missing_all.extend(missing_slots.iter().cloned());
+                let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_when_undet",
                     code,
                     detail.clone(),
@@ -109,7 +267,7 @@ pub(crate) fn run_solve_why_not(
                     &ms,
                 ));
             } else {
-                undet_findings.push(make_undetermined_finding(
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_app",
                     code,
                     detail.clone(),
@@ -120,16 +278,24 @@ pub(crate) fn run_solve_why_not(
             None
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(ctx, "solve", canon, signal, detail, backends, inputs_doc);
+            return Err(Box::new(finalize_interrupted(
+                ctx,
+                "solve",
+                wctx.canon,
+                signal,
+                detail,
+                state.backends.clone(),
+                wctx.inputs_doc.clone(),
+            )));
         }
         Err(EvalError::Undetermined {
             code,
             detail,
             missing_slots,
         }) => {
-            missing_all.extend(missing_slots.iter().cloned());
-            let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-            undet_findings.push(make_undetermined_finding(
+            state.missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+            state.undet_findings.push(make_undetermined_finding(
                 "f_whynot_slot_undet",
                 code,
                 detail.clone(),
@@ -138,54 +304,41 @@ pub(crate) fn run_solve_why_not(
             ));
             None
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
+        Err(e) => return Err(Box::new(Err(eval_err_to_ir(e)))),
     };
-    app_checks.push(ApplicabilityCheck {
+    state.app_checks.push(ApplicabilityCheck {
         name: "when_guard_applicable".to_owned(),
         passed: slot_info_opt.is_some(),
         detail: if slot_info_opt.is_some() {
             format!(
                 "change `{}` when-guard and slot domain applicable",
-                ch.qname
+                wctx.ch.qname
             )
         } else {
             format!(
                 "change `{}` when-guard or slot domain not applicable",
-                ch.qname
+                wctx.ch.qname
             )
         },
     });
 
-    let mut extra_scalar_env: BTreeMap<String, IrValue> = BTreeMap::new();
-    let mut witness_param_lits: Option<BTreeMap<String, ScalarLit>> = None;
-    let mut alg_params_unique = true;
-    let mut alg_fp_solutions: Option<Vec<BTreeMap<String, ScalarLit>>> = None;
-    let mut alg_undetermined = false;
-    let mut joint_goal_decided = false;
-    let mut lowered_prob: Option<LoweredSolveProblem> = None;
-    let mut effective_invertibles: Vec<LoweredConstraint> = Vec::new();
-    let when_tuples = match &slot_info_opt {
-        Some(info) => info.when_active_tuples.as_deref(),
-        None => Some(&[][..]),
-    };
-
     let fixed_slots_set = slot_info_opt
         .as_ref()
         .map(|info| info.fixed_slots.clone())
-        .unwrap_or_else(|| collect_fixed_slots(snap, ch));
+        .unwrap_or_else(|| collect_fixed_slots(wctx.snap, wctx.ch));
 
-    for (i, a) in norm_assigns.iter().enumerate() {
+    for (i, a) in inputs.norm_assigns.iter().enumerate() {
         let key = (a.subject.clone(), a.field.clone());
         if fixed_slots_set.contains(&key) {
             if a.changed_from_baseline {
                 let msg = format!(
                     "`{}` modifies `fix` field `{}.{}` to {}",
-                    ch.qname,
+                    wctx.ch.qname,
                     a.subject,
                     a.field,
                     display_opt_val(a.value.as_ref())
                 );
-                violation_findings.push(Finding {
+                state.violation_findings.push(Finding {
                     id: format!("f_whynot_fix_fld_{i}"),
                     kind: FindingKind::Violation,
                     severity: Severity::Blocking,
@@ -201,7 +354,9 @@ pub(crate) fn run_solve_why_not(
             }
             continue;
         }
-        if !is_alg && let Some(info) = &slot_info_opt {
+        if !wctx.is_alg
+            && let Some(info) = &slot_info_opt
+        {
             if let Some(allowed) = info.allow_domains.get(&key) {
                 let in_range = a
                     .value
@@ -217,7 +372,7 @@ pub(crate) fn run_solve_why_not(
                         assigned_s,
                         allowed_strs.join(", ")
                     );
-                    violation_findings.push(Finding {
+                    state.violation_findings.push(Finding {
                         id: format!("f_whynot_allow_range_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
@@ -238,9 +393,9 @@ pub(crate) fn run_solve_why_not(
                 let assigned_s = display_opt_val(a.value.as_ref());
                 let msg = format!(
                     "slot `{}.{}` (={}) is not permitted by any active `allow` clause in `{}`",
-                    a.subject, a.field, assigned_s, ch.qname
+                    a.subject, a.field, assigned_s, wctx.ch.qname
                 );
-                violation_findings.push(Finding {
+                state.violation_findings.push(Finding {
                     id: format!("f_whynot_allow_slot_{i}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
@@ -260,274 +415,302 @@ pub(crate) fn run_solve_why_not(
         }
     }
 
-    let mut param_dependent_goals: BTreeSet<String> = BTreeSet::new();
-    let mut param_dependent_goal_indices: BTreeSet<usize> = BTreeSet::new();
-    let scalar_param_names: BTreeSet<&str> = ch
-        .params
-        .iter()
-        .filter(|(_, ty)| {
-            !matches!(
-                ty,
-                archsig_lang::check::schema::ResolvedType::Entity(_)
-                    | archsig_lang::check::schema::ResolvedType::Arrow(_)
-                    | archsig_lang::check::schema::ResolvedType::Ref(_)
-                    | archsig_lang::check::schema::ResolvedType::Owned { .. }
-            )
-        })
-        .map(|(n, _)| n.as_str())
-        .collect();
-    for (gi, g) in ch.goal_exprs.iter().enumerate() {
-        let fvs =
-            collect_free_var_polarities(g, &ctx.ir.visibility_cover.views, PolarityMode::Logical);
-        if fvs.keys().any(|v| scalar_param_names.contains(v.as_str())) {
-            param_dependent_goals.insert(format_typed_expr(g));
-            param_dependent_goal_indices.insert(gi);
-        }
+    Ok((slot_info_opt, fixed_slots_set))
+}
+
+fn evaluate_algebraic_reachability(
+    wctx: &mut WhyNotCtx<'_>,
+    inputs: &NormalizedWhyNotInputs,
+    fixed_slots_set: &BTreeSet<(String, String)>,
+    when_tuples: Option<&[BTreeMap<String, IrValue>]>,
+    state: &mut WhyNotState,
+) -> StageStep {
+    if !wctx.is_alg {
+        return StageStep::Continue;
     }
-
-    if is_alg {
-        match lower_solve_problem(
-            ctx.ir,
-            snap_id,
-            ch,
-            &req.targets,
-            &req.bindings,
-            ctx.control,
-        )? {
-            SolveLowerOutcome::Ready(prob) => {
-                let search_set: BTreeSet<&str> =
-                    prob.search_vars.iter().map(String::as_str).collect();
-                for (gi, g) in ch.goal_exprs.iter().enumerate() {
-                    let fvs = collect_free_var_polarities(
-                        g,
-                        &ctx.ir.visibility_cover.views,
-                        PolarityMode::Logical,
-                    );
-                    if fvs.keys().any(|v| search_set.contains(v.as_str())) {
-                        param_dependent_goals.insert(format_typed_expr(g));
-                        param_dependent_goal_indices.insert(gi);
-                    }
-                }
-                let param_goal_expr_summary: String = param_dependent_goal_indices
-                    .iter()
-                    .filter_map(|&gi| ch.goal_exprs.get(gi))
-                    .map(format_typed_expr)
-                    .collect::<Vec<_>>()
-                    .join(" && ");
-                for (i, a) in norm_assigns.iter().enumerate() {
-                    if fixed_slots_set.contains(&(a.subject.clone(), a.field.clone())) {
-                        continue;
-                    }
-                    let matching_slot = prob
-                        .allow_slots
-                        .iter()
-                        .find(|s| s.subject_id == a.subject && s.field_name == a.field);
-                    if matching_slot.is_none() && a.changed_from_baseline {
-                        let assigned_s = display_opt_val(a.value.as_ref());
-                        let msg = format!(
-                            "slot `{}.{}` (={}) is not permitted by any active `allow` clause in `{}`",
-                            a.subject, a.field, assigned_s, ch.qname
-                        );
-                        violation_findings.push(Finding {
-                            id: format!("f_whynot_alg_slot_{i}"),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: "why_not_allow_out_of_scope".to_owned(),
-                            title: msg.clone(),
-                            detail: archsig_ir::finding_detail::why_not_allow_detail(
-                                "slot_not_allowed",
-                                &a.subject,
-                                &a.field,
-                                assigned_s,
-                                None,
-                                msg,
-                            ),
-                            locations: Vec::new(),
-                        });
-                    }
-                }
-
-                match check_algebraic_allow_reachability(
-                    ctx,
-                    WhyNotAlgArgs {
-                        ch,
-                        prob: &prob,
-                        assign_map: &assign_map,
-                        param_dependent_goal_indices: &param_dependent_goal_indices,
-                        param_goal_expr_summary: &param_goal_expr_summary,
-                        when_tuples,
-                    },
-                ) {
-                    AlgReachability::Reachable(sol) => {
-                        alg_params_unique = sol.is_unique;
-                        alg_fp_solutions = sol.fp_solutions;
-                        effective_invertibles = sol.invertibles;
-                        extra_scalar_env = build_scalar_env(ch, &sol.sample_params);
-                        match check_invertibles_on_sample(
-                            ctx,
-                            &effective_invertibles,
-                            &sol.sample_params,
-                            &prob.domain,
-                            alg_params_unique,
-                            &mut violation_findings,
-                            &mut undet_findings,
-                        ) {
-                            Ok(true) => alg_undetermined = true,
-                            Ok(false) => {}
-                            Err((signal, detail)) => {
-                                return finalize_interrupted(
-                                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
-                                );
-                            }
-                        }
-                        witness_param_lits = Some(sol.sample_params);
-                    }
-                    AlgReachability::JointGoalUnsat {
-                        goal_kind,
-                        expression,
-                        detail,
-                    } => {
-                        joint_goal_decided = true;
-                        violation_findings.push(Finding {
-                            id: format!("f_whynot_joint_{goal_kind}"),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: "why_not_goal_violated".to_owned(),
-                            title: detail.clone(),
-                            detail: archsig_ir::finding_detail::why_not_goal_detail(
-                                goal_kind, expression, detail,
-                            ),
-                            locations: Vec::new(),
-                        });
-                    }
-                    AlgReachability::Unreachable(cause) => {
-                        let (subj, field, assigned) = cause.blamed_slot.unwrap_or_else(|| {
-                            let rep = norm_assigns
-                                .iter()
-                                .find(|a| {
-                                    prob.allow_slots.iter().any(|s| {
-                                        s.subject_id == a.subject && s.field_name == a.field
-                                    })
-                                })
-                                .unwrap_or(&norm_assigns[0]);
-                            (
-                                rep.subject.clone(),
-                                rep.field.clone(),
-                                display_opt_val(rep.value.as_ref()),
-                            )
-                        });
-                        violation_findings.push(Finding {
-                            id: "f_whynot_alg_unreach".to_owned(),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: "why_not_allow_out_of_scope".to_owned(),
-                            title: cause.detail.clone(),
-                            detail: archsig_ir::finding_detail::why_not_allow_detail_with_pinned(
-                                "algebraic_allow_unreachable",
-                                &subj,
-                                &field,
-                                assigned,
-                                None,
-                                &cause.pinned_unspecified_slots,
-                                cause.detail,
-                            ),
-                            locations: Vec::new(),
-                        });
-                    }
-                    AlgReachability::Undetermined {
-                        code,
-                        detail,
-                        missing_slots,
-                    } => {
-                        alg_undetermined = true;
-                        if code == UndeterminedCode::ResourceLimitExceeded {
-                            next_actions
-                                .extend(build_limit_actions_from_code(ctx.ir, code, &detail));
-                        }
-                        let missing_set: BTreeSet<SlotKey> =
-                            missing_slots.iter().cloned().collect();
-                        missing_all.extend(missing_set.iter().cloned());
-                        let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_set);
-                        undet_findings.push(make_undetermined_finding(
-                            "f_whynot_alg_undet",
-                            code,
-                            detail.clone(),
-                            detail,
-                            &ms,
-                        ));
-                    }
-                    AlgReachability::Interrupted { signal, detail } => {
-                        return finalize_interrupted(
-                            ctx, "solve", canon, signal, detail, backends, inputs_doc,
-                        );
-                    }
-                }
-                lowered_prob = Some(*prob);
-            }
-            SolveLowerOutcome::Interrupted { signal, detail } => {
-                return finalize_interrupted(
-                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
+    let ctx = wctx.ctx;
+    match lower_solve_problem(
+        ctx.ir,
+        wctx.snap_id,
+        wctx.ch,
+        &wctx.req.targets,
+        &wctx.req.bindings,
+        ctx.control,
+    ) {
+        Ok(SolveLowerOutcome::Ready(prob)) => {
+            let search_set: BTreeSet<&str> = prob.search_vars.iter().map(String::as_str).collect();
+            for (gi, g) in wctx.ch.goal_exprs.iter().enumerate() {
+                let fvs = collect_free_var_polarities(
+                    g,
+                    &ctx.ir.visibility_cover.views,
+                    PolarityMode::Logical,
                 );
+                if fvs.keys().any(|v| search_set.contains(v.as_str())) {
+                    wctx.param_dependent_goals.insert(format_typed_expr(g));
+                    wctx.param_dependent_goal_indices.insert(gi);
+                }
             }
-            SolveLowerOutcome::Undetermined {
-                code,
-                detail,
-                missing_slots,
-                ..
-            } => {
-                alg_undetermined = true;
-                missing_all.extend(missing_slots.iter().cloned());
-                let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-                undet_findings.push(make_undetermined_finding(
-                    "f_whynot_alg_lower_undet",
-                    code,
-                    detail.clone(),
-                    detail,
-                    &ms,
-                ));
+            let param_goal_expr_summary: String = wctx
+                .param_dependent_goal_indices
+                .iter()
+                .filter_map(|&gi| wctx.ch.goal_exprs.get(gi))
+                .map(format_typed_expr)
+                .collect::<Vec<_>>()
+                .join(" && ");
+            for (i, a) in inputs.norm_assigns.iter().enumerate() {
+                if fixed_slots_set.contains(&(a.subject.clone(), a.field.clone())) {
+                    continue;
+                }
+                let matching_slot = prob
+                    .allow_slots
+                    .iter()
+                    .find(|s| s.subject_id == a.subject && s.field_name == a.field);
+                if matching_slot.is_none() && a.changed_from_baseline {
+                    let assigned_s = display_opt_val(a.value.as_ref());
+                    let msg = format!(
+                        "slot `{}.{}` (={}) is not permitted by any active `allow` clause in `{}`",
+                        a.subject, a.field, assigned_s, wctx.ch.qname
+                    );
+                    state.violation_findings.push(Finding {
+                        id: format!("f_whynot_alg_slot_{i}"),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: "why_not_allow_out_of_scope".to_owned(),
+                        title: msg.clone(),
+                        detail: archsig_ir::finding_detail::why_not_allow_detail(
+                            "slot_not_allowed",
+                            &a.subject,
+                            &a.field,
+                            assigned_s,
+                            None,
+                            msg,
+                        ),
+                        locations: Vec::new(),
+                    });
+                }
             }
-        }
-        app_checks.push(ApplicabilityCheck {
-            name: "algebraic_allow_reachability".to_owned(),
-            passed: !alg_undetermined,
-            detail: if alg_undetermined {
-                format!(
-                    "algebraic allow reachability undetermined for `{}`",
-                    ch.qname
-                )
-            } else {
-                format!("algebraic allow reachability decided for `{}`", ch.qname)
-            },
-        });
-    }
 
+            match check_algebraic_allow_reachability(
+                ctx,
+                WhyNotAlgArgs {
+                    ch: wctx.ch,
+                    prob: &prob,
+                    assign_map: &inputs.assign_map,
+                    param_dependent_goal_indices: &wctx.param_dependent_goal_indices,
+                    param_goal_expr_summary: &param_goal_expr_summary,
+                    when_tuples,
+                },
+            ) {
+                AlgReachability::Reachable(sol) => {
+                    state.alg_params_unique = sol.is_unique;
+                    state.alg_fp_solutions = sol.fp_solutions;
+                    state.effective_invertibles = sol.invertibles;
+                    state.extra_scalar_env = build_scalar_env(wctx.ch, &sol.sample_params);
+                    match check_invertibles_on_sample(
+                        ctx,
+                        &state.effective_invertibles,
+                        &sol.sample_params,
+                        &prob.domain,
+                        state.alg_params_unique,
+                        &mut state.violation_findings,
+                        &mut state.undet_findings,
+                    ) {
+                        Ok(true) => state.alg_undetermined = true,
+                        Ok(false) => {}
+                        Err((signal, detail)) => {
+                            return StageStep::done(finalize_interrupted(
+                                ctx,
+                                "solve",
+                                wctx.canon,
+                                signal,
+                                detail,
+                                state.backends.clone(),
+                                wctx.inputs_doc.clone(),
+                            ));
+                        }
+                    }
+                    state.witness_param_lits = Some(sol.sample_params);
+                }
+                AlgReachability::JointGoalUnsat {
+                    goal_kind,
+                    expression,
+                    detail,
+                } => {
+                    state.joint_goal_decided = true;
+                    state.violation_findings.push(Finding {
+                        id: format!("f_whynot_joint_{goal_kind}"),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: "why_not_goal_violated".to_owned(),
+                        title: detail.clone(),
+                        detail: archsig_ir::finding_detail::why_not_goal_detail(
+                            goal_kind, expression, detail,
+                        ),
+                        locations: Vec::new(),
+                    });
+                }
+                AlgReachability::Unreachable(cause) => {
+                    let (subj, field, assigned) = cause.blamed_slot.unwrap_or_else(|| {
+                        let rep = inputs
+                            .norm_assigns
+                            .iter()
+                            .find(|a| {
+                                prob.allow_slots
+                                    .iter()
+                                    .any(|s| s.subject_id == a.subject && s.field_name == a.field)
+                            })
+                            .unwrap_or(&inputs.norm_assigns[0]);
+                        (
+                            rep.subject.clone(),
+                            rep.field.clone(),
+                            display_opt_val(rep.value.as_ref()),
+                        )
+                    });
+                    state.violation_findings.push(Finding {
+                        id: "f_whynot_alg_unreach".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: "why_not_allow_out_of_scope".to_owned(),
+                        title: cause.detail.clone(),
+                        detail: archsig_ir::finding_detail::why_not_allow_detail_with_pinned(
+                            "algebraic_allow_unreachable",
+                            &subj,
+                            &field,
+                            assigned,
+                            None,
+                            &cause.pinned_unspecified_slots,
+                            cause.detail,
+                        ),
+                        locations: Vec::new(),
+                    });
+                }
+                AlgReachability::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                } => {
+                    state.alg_undetermined = true;
+                    if code == UndeterminedCode::ResourceLimitExceeded {
+                        state
+                            .next_actions
+                            .extend(build_limit_actions_from_code(ctx.ir, code, &detail));
+                    }
+                    let missing_set: BTreeSet<SlotKey> = missing_slots.iter().cloned().collect();
+                    state.missing_all.extend(missing_set.iter().cloned());
+                    let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_set);
+                    state.undet_findings.push(make_undetermined_finding(
+                        "f_whynot_alg_undet",
+                        code,
+                        detail.clone(),
+                        detail,
+                        &ms,
+                    ));
+                }
+                AlgReachability::Interrupted { signal, detail } => {
+                    return StageStep::done(finalize_interrupted(
+                        ctx,
+                        "solve",
+                        wctx.canon,
+                        signal,
+                        detail,
+                        state.backends.clone(),
+                        wctx.inputs_doc.clone(),
+                    ));
+                }
+            }
+            state.lowered_prob = Some(*prob);
+        }
+        Ok(SolveLowerOutcome::Interrupted { signal, detail }) => {
+            return StageStep::done(finalize_interrupted(
+                ctx,
+                "solve",
+                wctx.canon,
+                signal,
+                detail,
+                state.backends.clone(),
+                wctx.inputs_doc.clone(),
+            ));
+        }
+        Ok(SolveLowerOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            state.alg_undetermined = true;
+            state.missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+            state.undet_findings.push(make_undetermined_finding(
+                "f_whynot_alg_lower_undet",
+                code,
+                detail.clone(),
+                detail,
+                &ms,
+            ));
+        }
+        Err(e) => return StageStep::done(Err(e)),
+    }
+    state.app_checks.push(ApplicabilityCheck {
+        name: "algebraic_allow_reachability".to_owned(),
+        passed: !state.alg_undetermined,
+        detail: if state.alg_undetermined {
+            format!(
+                "algebraic allow reachability undetermined for `{}`",
+                wctx.ch.qname
+            )
+        } else {
+            format!(
+                "algebraic allow reachability decided for `{}`",
+                wctx.ch.qname
+            )
+        },
+    });
+    StageStep::Continue
+}
+
+fn evaluate_fixed_views_and_goals(
+    wctx: &WhyNotCtx<'_>,
+    overlay: &SnapshotOverlay,
+    _slot_info_opt: Option<&FiniteChangeSlotInfo>,
+    when_tuples: Option<&[BTreeMap<String, IrValue>]>,
+    state: &mut WhyNotState,
+) -> StageStep {
+    let ctx = wctx.ctx;
     let mut goal_undetermined = false;
     let mut goals_skipped_missing_env = false;
 
     // Fp で複数解がある場合は、全解に対して `goal` を検査し 1 つでも全 goal を満たす witness があればそれを採用する。
-    let multi_fp_handled = if let Some(fp_sols) = &alg_fp_solutions
+    let multi_fp_handled = if let Some(fp_sols) = &state.alg_fp_solutions
         && fp_sols.len() > 1
-        && !param_dependent_goals.is_empty()
+        && !wctx.param_dependent_goals.is_empty()
     {
-        match eval_fp_multi_solution_goals(ctx, snap_id, ch, req, &ov, when_tuples, fp_sols)? {
-            FpMultiGoalOutcome::Matched {
+        match eval_fp_multi_solution_goals(
+            ctx,
+            wctx.snap_id,
+            wctx.ch,
+            wctx.req,
+            overlay,
+            when_tuples,
+            fp_sols,
+        ) {
+            Ok(FpMultiGoalOutcome::Matched {
                 witness_lits,
                 scalar_env,
                 failed_views,
-            } => {
-                witness_param_lits = Some(witness_lits);
-                extra_scalar_env = scalar_env;
-                push_failed_view_findings(&mut violation_findings, failed_views);
+            }) => {
+                state.witness_param_lits = Some(witness_lits);
+                state.extra_scalar_env = scalar_env;
+                push_failed_view_findings(&mut state.violation_findings, failed_views);
             }
-            FpMultiGoalOutcome::Undetermined {
+            Ok(FpMultiGoalOutcome::Undetermined {
                 code,
                 detail,
                 missing_slots,
-            } => {
+            }) => {
                 goal_undetermined = true;
-                missing_all.extend(missing_slots.iter().cloned());
-                let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-                undet_findings.push(make_undetermined_finding(
+                state.missing_all.extend(missing_slots.iter().cloned());
+                let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_goal_undet",
                     code,
                     detail.clone(),
@@ -535,21 +718,27 @@ pub(crate) fn run_solve_why_not(
                     &ms,
                 ));
             }
-            FpMultiGoalOutcome::Interrupted { signal, detail } => {
-                return finalize_interrupted(
-                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
-                );
+            Ok(FpMultiGoalOutcome::Interrupted { signal, detail }) => {
+                return StageStep::done(finalize_interrupted(
+                    ctx,
+                    "solve",
+                    wctx.canon,
+                    signal,
+                    detail,
+                    state.backends.clone(),
+                    wctx.inputs_doc.clone(),
+                ));
             }
-            FpMultiGoalOutcome::AllFailed {
+            Ok(FpMultiGoalOutcome::AllFailed {
                 failed_views,
                 failed_goals,
-            } => {
-                push_failed_view_findings(&mut violation_findings, failed_views);
+            }) => {
+                push_failed_view_findings(&mut state.violation_findings, failed_views);
                 for (i, gexpr) in failed_goals.into_iter().enumerate() {
                     let msg = format!(
                         "assignment violates `goal` condition `{gexpr}` across all Fp allow solutions"
                     );
-                    violation_findings.push(Finding {
+                    state.violation_findings.push(Finding {
                         id: format!("f_whynot_goal_{i}"),
                         kind: FindingKind::Violation,
                         severity: Severity::Blocking,
@@ -560,6 +749,7 @@ pub(crate) fn run_solve_why_not(
                     });
                 }
             }
+            Err(e) => return StageStep::done(Err(e)),
         }
         true
     } else {
@@ -569,27 +759,28 @@ pub(crate) fn run_solve_why_not(
     if !multi_fp_handled {
         // `allow` 未到達・未決等で探索パラメータ値が無い場合、パラメータ参照 goal で unbound variable エラーを
         // 起こさないよう、パラメータ非依存 goal と `fix` view のみを検査する。
-        let missing_search_env = scalar_param_names
+        let missing_search_env = wctx
+            .scalar_param_names
             .iter()
-            .any(|v| !extra_scalar_env.contains_key(*v))
-            || lowered_prob.as_ref().is_some_and(|p| {
+            .any(|v| !state.extra_scalar_env.contains_key(*v))
+            || state.lowered_prob.as_ref().is_some_and(|p| {
                 p.search_vars
                     .iter()
-                    .any(|v| !extra_scalar_env.contains_key(v))
+                    .any(|v| !state.extra_scalar_env.contains_key(v))
             });
         let filtered_ch_storage;
-        let eval_ch = if missing_search_env && !param_dependent_goals.is_empty() {
-            if !joint_goal_decided {
+        let eval_ch = if missing_search_env && !wctx.param_dependent_goals.is_empty() {
+            if !state.joint_goal_decided {
                 goals_skipped_missing_env = true;
             }
-            if !is_alg {
+            if !wctx.is_alg {
                 // F-4: 非代数 change の離散スカラー引数参照 goal は黙殺せず Undetermined を積む。
                 goal_undetermined = true;
                 let msg = format!(
                     "parameter-dependent `goal` in non-algebraic change `{}` cannot be evaluated without scalar parameter bindings",
-                    ch.qname
+                    wctx.ch.qname
                 );
-                undet_findings.push(make_undetermined_finding(
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_goal_unbound_param",
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     msg.clone(),
@@ -597,39 +788,42 @@ pub(crate) fn run_solve_why_not(
                     &[],
                 ));
             }
-            let mut cloned = ch.clone();
+            let mut cloned = wctx.ch.clone();
             cloned
                 .goal_exprs
-                .retain(|g| !param_dependent_goals.contains(&format_typed_expr(g)));
+                .retain(|g| !wctx.param_dependent_goals.contains(&format_typed_expr(g)));
             filtered_ch_storage = cloned;
             &filtered_ch_storage
         } else {
-            ch
+            wctx.ch
         };
         match check_fixed_views_and_goals_on_overlay(OverlayGoalCheckArgs {
             ir: ctx.ir,
-            snap_id,
+            snap_id: wctx.snap_id,
             ch: eval_ch,
-            bindings: &req.bindings,
-            overlay: &ov,
+            bindings: &wctx.req.bindings,
+            overlay,
             when_active_tuples: when_tuples,
-            extra_scalar_env: &extra_scalar_env,
+            extra_scalar_env: &state.extra_scalar_env,
             control: Some(ctx.control),
         }) {
             Ok(FiniteOverlayCheckOutcome::Ready {
                 failed_views,
                 failed_goals,
             }) => {
-                push_failed_view_findings(&mut violation_findings, failed_views);
+                push_failed_view_findings(&mut state.violation_findings, failed_views);
                 for (i, gexpr) in failed_goals.into_iter().enumerate() {
-                    if is_alg && !alg_params_unique && param_dependent_goals.contains(&gexpr) {
+                    if wctx.is_alg
+                        && !state.alg_params_unique
+                        && wctx.param_dependent_goals.contains(&gexpr)
+                    {
                         // S-1: 自由パラメータが残る場合は特殊解 1 点での goal 不成立から Refuted を結論しない。
                         goal_undetermined = true;
                         let msg = format!(
                             "cannot refute parameter-dependent `goal` `{gexpr}` while free parameters remain in `{}`",
-                            ch.qname
+                            wctx.ch.qname
                         );
-                        undet_findings.push(make_undetermined_finding(
+                        state.undet_findings.push(make_undetermined_finding(
                             format!("f_whynot_goal_free_{i}"),
                             UndeterminedCode::NonlinearPointExistenceOutOfScope,
                             msg.clone(),
@@ -638,7 +832,7 @@ pub(crate) fn run_solve_why_not(
                         ));
                     } else {
                         let msg = format!("assignment violates `goal` condition `{gexpr}`");
-                        violation_findings.push(Finding {
+                        state.violation_findings.push(Finding {
                             id: format!("f_whynot_goal_{i}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
@@ -658,9 +852,9 @@ pub(crate) fn run_solve_why_not(
                 missing_slots,
             }) => {
                 goal_undetermined = true;
-                missing_all.extend(missing_slots.iter().cloned());
-                let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-                undet_findings.push(make_undetermined_finding(
+                state.missing_all.extend(missing_slots.iter().cloned());
+                let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_goal_undet",
                     code,
                     detail.clone(),
@@ -669,9 +863,15 @@ pub(crate) fn run_solve_why_not(
                 ));
             }
             Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
-                );
+                return StageStep::done(finalize_interrupted(
+                    ctx,
+                    "solve",
+                    wctx.canon,
+                    signal,
+                    detail,
+                    state.backends.clone(),
+                    wctx.inputs_doc.clone(),
+                ));
             }
             Err(EvalError::Undetermined {
                 code,
@@ -679,9 +879,9 @@ pub(crate) fn run_solve_why_not(
                 missing_slots,
             }) => {
                 goal_undetermined = true;
-                missing_all.extend(missing_slots.iter().cloned());
-                let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-                undet_findings.push(make_undetermined_finding(
+                state.missing_all.extend(missing_slots.iter().cloned());
+                let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+                state.undet_findings.push(make_undetermined_finding(
                     "f_whynot_goal_eval_undet",
                     code,
                     detail.clone(),
@@ -689,10 +889,10 @@ pub(crate) fn run_solve_why_not(
                     &ms,
                 ));
             }
-            Err(e) => return Err(eval_err_to_ir(e)),
+            Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
         }
     }
-    app_checks.push(ApplicabilityCheck {
+    state.app_checks.push(ApplicabilityCheck {
         name: "fixed_views_and_goals".to_owned(),
         passed: !goal_undetermined && !goals_skipped_missing_env,
         detail: if goals_skipped_missing_env {
@@ -700,32 +900,31 @@ pub(crate) fn run_solve_why_not(
                 .to_owned()
         } else if goal_undetermined {
             "fixed views or goals had undetermined dependencies/free parameters".to_owned()
-        } else if joint_goal_decided {
+        } else if state.joint_goal_decided {
             "fixed views evaluated on overlay and parameter-dependent goals decided algebraically"
                 .to_owned()
         } else {
             "fixed views and goals evaluated on target overlay".to_owned()
         },
     });
+    StageStep::Continue
+}
 
-    let eff_targets = match (
-        slot_info_opt.as_ref().map(|i| i.effective_targets.clone()),
-        lowered_prob.as_ref().map(|p| p.active_targets.clone()),
-    ) {
-        (Some(t), _) | (None, Some(t)) => t,
-        (None, None) => {
-            collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?
-        }
-    };
-
+fn evaluate_required_invariants(
+    wctx: &WhyNotCtx<'_>,
+    overlay: SnapshotOverlay,
+    eff_targets: &[String],
+    state: &mut WhyNotState,
+) -> StageStep {
+    let ctx = wctx.ctx;
     let mut inv_undetermined = false;
     let eval_res = evaluate_invariants(
         ctx.ir,
         &VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: eff_targets.clone(),
-            bindings: req.bindings.clone(),
-            overlay: Some(ov),
+            snapshot: Some(wctx.snap_id.to_owned()),
+            targets: eff_targets.to_vec(),
+            bindings: wctx.req.bindings.clone(),
+            overlay: Some(overlay),
             excluded_subjects: None,
         },
         Some(ctx.control),
@@ -745,7 +944,7 @@ pub(crate) fn run_solve_why_not(
                             .iter()
                             .map(|(k, v)| (k.clone(), format_ir_value(v)))
                             .collect();
-                        violation_findings.push(Finding {
+                        state.violation_findings.push(Finding {
                             id: format!("f_whynot_inv_{idx}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
@@ -766,8 +965,8 @@ pub(crate) fn run_solve_why_not(
                         locations,
                     } => {
                         inv_undetermined = true;
-                        missing_all.extend(missing_slots.iter().cloned());
-                        let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, missing_slots);
+                        state.missing_all.extend(missing_slots.iter().cloned());
+                        let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, missing_slots);
                         let mut f = make_undetermined_finding(
                             format!("f_whynot_inv_undet_{idx}"),
                             *code,
@@ -778,13 +977,21 @@ pub(crate) fn run_solve_why_not(
                         if f.locations.is_empty() {
                             f.locations = locations.clone();
                         }
-                        undet_findings.push(f);
+                        state.undet_findings.push(f);
                     }
                 }
             }
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(ctx, "solve", canon, signal, detail, backends, inputs_doc);
+            return StageStep::done(finalize_interrupted(
+                ctx,
+                "solve",
+                wctx.canon,
+                signal,
+                detail,
+                state.backends.clone(),
+                wctx.inputs_doc.clone(),
+            ));
         }
         Err(EvalError::Undetermined {
             code,
@@ -792,9 +999,9 @@ pub(crate) fn run_solve_why_not(
             missing_slots,
         }) => {
             inv_undetermined = true;
-            missing_all.extend(missing_slots.iter().cloned());
-            let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
-            undet_findings.push(make_undetermined_finding(
+            state.missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+            state.undet_findings.push(make_undetermined_finding(
                 "f_whynot_inv_eval_undet",
                 code,
                 detail.clone(),
@@ -802,9 +1009,9 @@ pub(crate) fn run_solve_why_not(
                 &ms,
             ));
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
+        Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
     }
-    app_checks.push(ApplicabilityCheck {
+    state.app_checks.push(ApplicabilityCheck {
         name: "required_invariants".to_owned(),
         passed: !inv_undetermined,
         detail: if inv_undetermined {
@@ -813,47 +1020,67 @@ pub(crate) fn run_solve_why_not(
             "all required invariants evaluated on overlay".to_owned()
         },
     });
+    StageStep::Continue
+}
 
-    let assigns_desc = norm_assigns
+#[allow(clippy::too_many_arguments)]
+fn resolve_verdict_and_independent_reeval(
+    wctx: &WhyNotCtx<'_>,
+    cache_key: Option<&CommandCacheKey>,
+    inputs: &NormalizedWhyNotInputs,
+    slot_info_opt: Option<&FiniteChangeSlotInfo>,
+    fixed_slots_set: &BTreeSet<(String, String)>,
+    when_tuples: Option<&[BTreeMap<String, IrValue>]>,
+    eff_targets: &[String],
+    mut state: WhyNotState,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ctx = wctx.ctx;
+    let assigns_desc = inputs
+        .norm_assigns
         .iter()
         .map(|a| a.raw_repr.clone())
         .collect::<Vec<_>>()
         .join(", ");
 
-    let (mut verdict, mut summary, mut findings, mut candidates, mslots) = if !violation_findings
+    let (mut verdict, mut summary, mut findings, mut candidates, mslots) = if !state
+        .violation_findings
         .is_empty()
     {
-        let cnt = violation_findings.len();
+        let cnt = state.violation_findings.len();
         (
             Verdict::Refuted,
             format!(
                 "`{}` rejected assignment ({assigns_desc}): {cnt} violated constraint(s)",
-                ch.qname
+                wctx.ch.qname
             ),
-            violation_findings,
+            state.violation_findings,
             Vec::new(),
             Vec::new(),
         )
-    } else if !missing_all.is_empty() || !undet_findings.is_empty() {
-        let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_all);
+    } else if !state.missing_all.is_empty() || !state.undet_findings.is_empty() {
+        let mslots = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &state.missing_all);
         (
             Verdict::Undetermined,
             format!(
                 "`{}` cannot determine admissibility of ({assigns_desc}) due to unobserved or inapplicable conditions",
-                ch.qname
+                wctx.ch.qname
             ),
-            undet_findings,
+            state.undet_findings,
             Vec::new(),
             mslots,
         )
     } else {
-        let cand =
-            build_established_candidate(snap_id, &norm_assigns, ov_json_items, &assigns_desc);
+        let cand = build_established_candidate(
+            wctx.snap_id,
+            &inputs.norm_assigns,
+            inputs.ov_json_items.clone(),
+            &assigns_desc,
+        );
         (
             Verdict::Established,
             format!(
                 "`{}` accepts assignment ({assigns_desc}): all fix/allow/goal/invariant checks satisfied",
-                ch.qname
+                wctx.ch.qname
             ),
             Vec::new(),
             vec![cand],
@@ -867,19 +1094,19 @@ pub(crate) fn run_solve_why_not(
         match reevaluate_established_candidate(
             ctx,
             ReevalCandidateArgs {
-                snap_id,
-                ch,
-                req,
-                is_alg,
-                norm_assigns: &norm_assigns,
-                fixed_slots_set: &fixed_slots_set,
-                slot_info_opt: slot_info_opt.as_deref(),
+                snap_id: wctx.snap_id,
+                ch: wctx.ch,
+                req: wctx.req,
+                is_alg: wctx.is_alg,
+                norm_assigns: &inputs.norm_assigns,
+                fixed_slots_set,
+                slot_info_opt,
                 when_tuples,
-                eff_targets: &eff_targets,
-                lowered_prob: lowered_prob.as_ref(),
-                effective_invertibles: &effective_invertibles,
-                witness_param_lits: witness_param_lits.as_ref(),
-                extra_scalar_env: &extra_scalar_env,
+                eff_targets,
+                lowered_prob: state.lowered_prob.as_ref(),
+                effective_invertibles: &state.effective_invertibles,
+                witness_param_lits: state.witness_param_lits.as_ref(),
+                extra_scalar_env: &state.extra_scalar_env,
             },
         )? {
             ReevalOutcome::Verified => (
@@ -892,14 +1119,20 @@ pub(crate) fn run_solve_why_not(
             ),
             ReevalOutcome::Interrupted { signal, detail } => {
                 return finalize_interrupted(
-                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
+                    ctx,
+                    "solve",
+                    wctx.canon,
+                    signal,
+                    detail,
+                    state.backends,
+                    wctx.inputs_doc.clone(),
                 );
             }
             ReevalOutcome::Failed(reason) => {
                 verdict = Verdict::Undetermined;
                 summary = format!(
                     "`{}` candidate ({assigns_desc}) failed independent reevaluation: {reason}",
-                    ch.qname
+                    wctx.ch.qname
                 );
                 candidates.clear();
                 findings = vec![make_undetermined_finding(
@@ -909,7 +1142,7 @@ pub(crate) fn run_solve_why_not(
                     reason.clone(),
                     &[],
                 )];
-                app_checks.push(ApplicabilityCheck {
+                state.app_checks.push(ApplicabilityCheck {
                     name: "candidate_independent_reevaluation".to_owned(),
                     passed: false,
                     detail: reason.clone(),
@@ -935,43 +1168,43 @@ pub(crate) fn run_solve_why_not(
         )
     };
 
-    let applicability_satisfied = app_checks.iter().all(|c| c.passed);
+    let applicability_satisfied = state.app_checks.iter().all(|c| c.passed);
 
     finalize_compute_outcome(
         ctx,
         cache_key,
         ComputeOutcomeArgs {
             command: "solve",
-            canonical_args: canon,
+            canonical_args: wctx.canon,
             verdict,
             interrupt_kind: None,
             summary,
             findings,
             candidates,
             missing_slots: mslots,
-            next_actions,
-            scope_kind: if is_alg {
+            next_actions: state.next_actions,
+            scope_kind: if wctx.is_alg {
                 ProofScopeKind::ExactAlgebraicModel
             } else {
                 ProofScopeKind::PartialEvaluation
             },
-            backends_used: backends,
+            backends_used: state.backends,
             applicability_satisfied,
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified,
             caveat: "why-not evaluates a complete-patch query (unspecified slots stay at baseline) against fix, allow, goal, invertible, and required invariants".to_owned(),
-            applicability_checks: app_checks,
+            applicability_checks: state.app_checks,
             certificates: BTreeMap::from([(
                 "why_not".to_owned(),
                 WireJson::obj([
-                    ("change", WireJson::Str(ch.qname.clone())),
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
+                    ("change", WireJson::Str(wctx.ch.qname.clone())),
+                    ("snapshot", WireJson::Str(wctx.snap_id.to_owned())),
                     ("verdict", WireJson::Str(verdict.as_str().to_owned())),
                 ]),
             )]),
             reevaluation_doc,
-            inputs_doc,
+            inputs_doc: wctx.inputs_doc.clone(),
         },
     )
 }

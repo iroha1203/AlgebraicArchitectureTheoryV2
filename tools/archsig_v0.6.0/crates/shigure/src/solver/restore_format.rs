@@ -2,11 +2,12 @@
 
 use crate::algebra::{ExprBindings, MonomialOrder, Poly, VarOrder};
 use crate::ir::presentation::{
-    ComparisonPair, CoordValue, ObservationDecl, OperationDecl, PhaseDecl, Presentation,
-    StateComparison, StateLaw, TranslatedStep, TranslatedWord, WordTranslation,
+    ComparisonPair, CoordValue, OperationDecl, PhaseDecl, StateComparison, TranslatedStep,
+    TranslatedWord, WordTranslation,
 };
 use crate::ir::result::SilenceReason;
 use crate::ir::term::PolyExpr;
+use crate::solver::common_format::substitute_presentation;
 use crate::solver::preservation::{map_algebra_silence, substitute_poly_expr};
 use num_bigint::BigUint;
 use std::collections::BTreeMap;
@@ -23,95 +24,9 @@ pub fn substitute_comparison_pair(
     param_subst: &BTreeMap<String, PolyExpr>,
 ) -> ComparisonPair {
     let empty = BTreeMap::new();
-    let sub_pres = |pres: &Presentation| -> Presentation {
-        let phases = pres
-            .phases
-            .iter()
-            .map(|ph| PhaseDecl {
-                name: ph.name.clone(),
-                coords: ph.coords.clone(),
-                state_laws: ph
-                    .state_laws
-                    .iter()
-                    .map(|l| StateLaw {
-                        name: l.name.clone(),
-                        kind: l.kind,
-                        polynomial: substitute_poly_expr(
-                            &l.polynomial,
-                            &empty,
-                            &empty,
-                            param_subst,
-                        ),
-                        provenance: l.provenance.clone(),
-                    })
-                    .collect(),
-                provenance: ph.provenance.clone(),
-            })
-            .collect();
-        let operations = pres
-            .operations
-            .iter()
-            .map(|op| OperationDecl {
-                name: op.name.clone(),
-                source_phase: op.source_phase.clone(),
-                target_phase: op.target_phase.clone(),
-                args: op.args.clone(),
-                domain_laws: op
-                    .domain_laws
-                    .iter()
-                    .map(|l| StateLaw {
-                        name: l.name.clone(),
-                        kind: l.kind,
-                        polynomial: substitute_poly_expr(
-                            &l.polynomial,
-                            &empty,
-                            &empty,
-                            param_subst,
-                        ),
-                        provenance: l.provenance.clone(),
-                    })
-                    .collect(),
-                updates: op
-                    .updates
-                    .iter()
-                    .map(|(k, v)| {
-                        (
-                            k.clone(),
-                            substitute_poly_expr(v, &empty, &empty, param_subst),
-                        )
-                    })
-                    .collect(),
-                provenance: op.provenance.clone(),
-            })
-            .collect();
-        let observations = pres
-            .observations
-            .iter()
-            .map(|obs| ObservationDecl {
-                name: obs.name.clone(),
-                phase: obs.phase.clone(),
-                components: obs
-                    .components
-                    .iter()
-                    .map(|e| substitute_poly_expr(e, &empty, &empty, param_subst))
-                    .collect(),
-                provenance: obs.provenance.clone(),
-            })
-            .collect();
-        Presentation {
-            name: pres.name.clone(),
-            coeff_domain: pres.coeff_domain.clone(),
-            sorts: pres.sorts.clone(),
-            phases,
-            operations,
-            observations,
-            provenance: pres.provenance.clone(),
-        }
-    };
-
     ComparisonPair {
-        before: sub_pres(&pair.before),
-        after: sub_pres(&pair.after),
+        before: substitute_presentation(&pair.before, param_subst),
+        after: substitute_presentation(&pair.after, param_subst),
         state_comparisons: pair
             .state_comparisons
             .iter()
@@ -313,4 +228,128 @@ fn symbolic_and_observed(phase: &PhaseDecl) -> (Vec<String>, BTreeMap<String, Po
         }
     }
     (symbolic, observed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::presentation::{
+        CoordDecl, LawKind, ObservationDecl, Presentation, SortDecl, StateLaw,
+    };
+    use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
+    use crate::ir::term::CoeffDomain;
+
+    fn sample_src(tag: &str) -> Option<SourceRef> {
+        Some(
+            SourceRef::new(tag, OriginKind::StaticAnalysis).with_location(
+                "src/test.rs",
+                format!("src/{tag}.rs"),
+                Some((10, 12)),
+            ),
+        )
+    }
+
+    fn sample_pres(name: &str, p_name: &str) -> Presentation {
+        Presentation {
+            name: name.to_owned(),
+            coeff_domain: CoeffDomain::Q,
+            sorts: vec![SortDecl {
+                name: "S".to_owned(),
+                rank: 1,
+                coeff_domain: CoeffDomain::Q,
+                provenance: sample_src("sort"),
+            }],
+            phases: vec![PhaseDecl {
+                name: "P".to_owned(),
+                coords: vec![CoordDecl::symbolic("x", "S")],
+                state_laws: vec![StateLaw {
+                    name: "sl".to_owned(),
+                    kind: LawKind::Semantic,
+                    polynomial: PolyExpr::state("x") - PolyExpr::param(p_name),
+                    provenance: sample_src("sl"),
+                }],
+                provenance: sample_src("phase"),
+            }],
+            operations: vec![OperationDecl {
+                name: "step".to_owned(),
+                source_phase: "P".to_owned(),
+                target_phase: "P".to_owned(),
+                args: vec![("a".to_owned(), "S".to_owned())],
+                domain_laws: vec![StateLaw {
+                    name: "dl".to_owned(),
+                    kind: LawKind::Representation,
+                    polynomial: PolyExpr::arg("a") - PolyExpr::param(p_name),
+                    provenance: sample_src("dl"),
+                }],
+                updates: BTreeMap::from([(
+                    "x".to_owned(),
+                    PolyExpr::state("x") + PolyExpr::param(p_name),
+                )]),
+                provenance: sample_src("op"),
+            }],
+            observations: vec![ObservationDecl {
+                name: "obs".to_owned(),
+                phase: "P".to_owned(),
+                components: vec![PolyExpr::state("x") * PolyExpr::param(p_name)],
+                provenance: sample_src("obs"),
+            }],
+            provenance: Provenance::new(
+                vec![SourceRef::new(name, OriginKind::StaticAnalysis)],
+                vec![MathClause::G139P0P1],
+            ),
+        }
+    }
+
+    #[test]
+    fn substitute_comparison_pair_matches_substitute_presentation() {
+        let pair = ComparisonPair {
+            before: sample_pres("before", "k"),
+            after: sample_pres("after", "k"),
+            state_comparisons: vec![StateComparison {
+                after_phase: "P".to_owned(),
+                before_phase: "P".to_owned(),
+                map: BTreeMap::from([(
+                    "x".to_owned(),
+                    PolyExpr::state("x") + PolyExpr::param("k"),
+                )]),
+                provenance: sample_src("sc"),
+            }],
+            word_translation: WordTranslation {
+                entries: vec![TranslatedWord {
+                    after_operation: "step".to_owned(),
+                    steps: vec![TranslatedStep {
+                        before_operation: "step".to_owned(),
+                        arg_exprs: vec![PolyExpr::arg("a") + PolyExpr::param("k")],
+                    }],
+                    provenance: sample_src("wt"),
+                }],
+            },
+        };
+        let subst = BTreeMap::from([("k".to_owned(), PolyExpr::int(7))]);
+
+        let actual = substitute_comparison_pair(&pair, &subst);
+        let expected_before = substitute_presentation(&pair.before, &subst);
+        let expected_after = substitute_presentation(&pair.after, &subst);
+
+        assert_eq!(actual.before, expected_before);
+        assert_eq!(actual.after, expected_after);
+        assert_eq!(actual.before.provenance, pair.before.provenance);
+        assert_eq!(actual.after.provenance, pair.after.provenance);
+        assert_eq!(
+            actual.before.phases[0].state_laws[0].provenance,
+            pair.before.phases[0].state_laws[0].provenance
+        );
+        assert_eq!(
+            actual.after.operations[0].domain_laws[0].provenance,
+            pair.after.operations[0].domain_laws[0].provenance
+        );
+        assert_eq!(
+            actual.state_comparisons[0].map["x"],
+            PolyExpr::state("x") + PolyExpr::int(7)
+        );
+        assert_eq!(
+            actual.word_translation.entries[0].steps[0].arg_exprs[0],
+            PolyExpr::arg("a") + PolyExpr::int(7)
+        );
+    }
 }

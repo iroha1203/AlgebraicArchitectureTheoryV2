@@ -3,12 +3,11 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{FindingKind, InterruptKind, SourceFreshness, Verdict};
+use archsig_ir::{FindingKind, InterruptKind, Verdict};
 use common::compile_inline;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -76,14 +75,8 @@ archmap F12Map using F12Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 全解釈枝が target 充足時に偽の Refuted に倒れず Established になる
     let (e_good, _) = compile_and_run_plan_obs(
@@ -220,14 +213,8 @@ archmap H3Map using H3Sch {
 }
 "#;
     let ir = compile_inline(schema, law_using, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. > 2N-1 長語の反例を捨てず Refuted (hankel_long_word_refutation) を返す
     let (e_long, _) = compile_and_run_plan_obs(
@@ -332,14 +319,8 @@ archmap T45Map using T45Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 非スカラー Missing (`name: Str`) が参照される場合は偽 Refuted でなく UnobservedDependency
     let (t_miss, _) = compile_and_run_triage(
@@ -440,14 +421,8 @@ archmap D67Map using D67Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. 第 2 subject のみ欠測 (Established -> Undetermined) を退行・Undetermined として報告
     let (d_deg, _) = compile_and_run_diff(
@@ -501,14 +476,7 @@ archmap D67Map using D67Sch {
     // 4. Control SIGINT が eval パスでも exit 130 (IrError 65 でない) を返す
     let sig_flag = Arc::new(AtomicI32::new(2));
     let sig_ctl = Control::from_signal_flag(sig_flag, 2, 15);
-    let sig_ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &sig_ctl,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let sig_ctx = common::test_ctx(&ir, &sig_ctl);
     let (int_env, _) = compile_and_run_diff(
         &sig_ctx,
         &DiffRequest {

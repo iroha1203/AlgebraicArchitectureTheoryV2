@@ -48,14 +48,8 @@ archmap Api using Web {
 "#;
     let ir1 = compile_inline(schema, law, map_unobs_guard);
     let tmp1 = TempDir::new("when_unobs");
-    let ctx1 = CompileCtx {
-        ir: &ir1,
-        state_dir: Some(&tmp1.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx1_ctl = Control::unlimited();
+    let ctx1 = common::test_ctx_with_state(&ir1, Some(&tmp1.path), &_ctx1_ctl);
     let (env1, _) = compile_and_run_verify(
         &ctx1,
         &VerifyRequest {
@@ -83,14 +77,8 @@ archmap Api using Web {
 }
 "#;
     let ir2 = compile_inline(schema, law, map_not_app);
-    let ctx2 = CompileCtx {
-        ir: &ir2,
-        state_dir: Some(&tmp1.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx2_ctl = Control::unlimited();
+    let ctx2 = common::test_ctx_with_state(&ir2, Some(&tmp1.path), &_ctx2_ctl);
     let (env2, ev2) = compile_and_run_verify(
         &ctx2,
         &VerifyRequest {
@@ -122,14 +110,8 @@ archmap Api using Web {
 }
 "#;
     let ir3 = compile_inline(schema, law, map_mixed);
-    let ctx3 = CompileCtx {
-        ir: &ir3,
-        state_dir: Some(&tmp1.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx3_ctl = Control::unlimited();
+    let ctx3 = common::test_ctx_with_state(&ir3, Some(&tmp1.path), &_ctx3_ctl);
     let (env3, ev3) = compile_and_run_verify(
         &ctx3,
         &VerifyRequest {
@@ -174,14 +156,8 @@ archmap M using S {
 "#;
     let ir = compile_inline(schema, law, map);
     let tmp = TempDir::new("partial_locs");
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &_ctx_ctl);
     let (env, _) = compile_and_run_verify(
         &ctx,
         &VerifyRequest {
@@ -375,14 +351,8 @@ archmap LimM using LimS {
 "#;
     let mut lim_ir = compile_inline(lim_schema, lim_law, lim_map);
     lim_ir.limits.max_enum_points = 4; // 3 * 3 = 9 > 4
-    let lim_ctx = CompileCtx {
-        ir: &lim_ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _lim_ctx_ctl = Control::unlimited();
+    let lim_ctx = common::test_ctx_with_state(&lim_ir, Some(&tmp.path), &_lim_ctx_ctl);
     let (lim_env, _) = compile_and_run_verify(
         &lim_ctx,
         &VerifyRequest {
@@ -419,14 +389,8 @@ law LimL using LimS {
 "#;
     let mut mixed_ir = compile_inline(lim_schema, mixed_law, lim_map);
     mixed_ir.limits.max_enum_points = 4;
-    let mixed_ctx = CompileCtx {
-        ir: &mixed_ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _mixed_ctx_ctl = Control::unlimited();
+    let mixed_ctx = common::test_ctx_with_state(&mixed_ir, Some(&tmp.path), &_mixed_ctx_ctl);
     let (mixed_env, _) = compile_and_run_verify(
         &mixed_ctx,
         &VerifyRequest {

@@ -3,9 +3,8 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{TriageRequest, compile_and_run_triage_with_jobs};
-use archsig_ir::{SourceFreshness, Verdict, WireJsonExt};
+use archsig_ir::{Verdict, WireJsonExt};
 use common::compile_inline;
 
 #[test]
@@ -47,14 +46,7 @@ archmap M1 using S {
 "#;
     let ir1 = compile_inline(schema, law, map_conflict);
     let ctrl = Control::unlimited();
-    let ctx1 = CompileCtx {
-        ir: &ir1,
-        control: &ctrl,
-        state_dir: None,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx1 = common::test_ctx(&ir1, &ctrl);
     let (env1, ev1) = compile_and_run_triage_with_jobs(
         &ctx1,
         &TriageRequest {
@@ -103,14 +95,7 @@ archmap M2 using S {
 }
 "#;
     let ir2 = compile_inline(schema, law, map_ok);
-    let ctx2 = CompileCtx {
-        ir: &ir2,
-        control: &ctrl,
-        state_dir: None,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx2 = common::test_ctx(&ir2, &ctrl);
     let (env2, ev2) = compile_and_run_triage_with_jobs(
         &ctx2,
         &TriageRequest {
@@ -141,14 +126,7 @@ archmap M3 using S {
 }
 "#;
     let ir3 = compile_inline(schema, law, map_violated);
-    let ctx3 = CompileCtx {
-        ir: &ir3,
-        control: &ctrl,
-        state_dir: None,
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let ctx3 = common::test_ctx(&ir3, &ctrl);
     let (env3, _) = compile_and_run_triage_with_jobs(
         &ctx3,
         &TriageRequest {

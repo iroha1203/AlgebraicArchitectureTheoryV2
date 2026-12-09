@@ -3,9 +3,8 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
-use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt};
+use archsig_ir::{UndeterminedCode, UnifiedIr, Verdict, WireJsonExt};
 use common::{TempDir, compile_multi};
 use std::path::Path;
 
@@ -14,14 +13,8 @@ fn run_compose(
     state_dir: Option<&Path>,
     req: &ComposeRequest,
 ) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
-    let ctx = CompileCtx {
-        ir,
-        state_dir,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(ir, state_dir, &_ctx_ctl);
     compile_and_run_compose(&ctx, req).unwrap()
 }
 
@@ -424,14 +417,8 @@ archmap F5MissMap using F5MissSch {
 "#;
     let ir5 = compile_multi(sch5, &[("f5.law", law5)], map5);
     let solve_ok = |tgt: &str| {
-        let ctx = CompileCtx {
-            ir: &ir5,
-            state_dir: Some(&tmp.path),
-            control: &Control::unlimited(),
-            no_cache: true,
-            no_fsync: false,
-            source_freshness: SourceFreshness::Fresh,
-        };
+        let _ctx_ctl = Control::unlimited();
+        let ctx = common::test_ctx_with_state(&ir5, Some(&tmp.path), &_ctx_ctl);
         let (env, _) = archsig_compiler::compile_and_run_solve(
             &ctx,
             &archsig_compiler::SolveRequest {
@@ -819,14 +806,8 @@ archmap CRZMap using CRZSch {
     );
 
     // F-R2-5: 未知 snapshot 指定 -> ExitCode::Usage (64)
-    let ctx_unk = CompileCtx {
-        ir: &ir_z,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_unk_ctl = Control::unlimited();
+    let ctx_unk = common::test_ctx_with_state(&ir_z, Some(&tmp.path), &_ctx_unk_ctl);
     let err_unk = compile_and_run_compose(
         &ctx_unk,
         &ComposeRequest {

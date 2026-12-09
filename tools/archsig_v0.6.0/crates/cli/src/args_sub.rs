@@ -573,19 +573,44 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
 }
 
 pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
-    let mut out = ComposeOpts::default();
+    use archsig_compiler::ComposeMode;
+
+    let mut assemble = false;
+    let mut merge = false;
+    let mut visibility = false;
+    let mut internal_replace = false;
+    let mut compare_reading = false;
+    let mut out = ComposeOpts {
+        mode: ComposeMode::Assemble,
+        correspondences: Vec::new(),
+        snapshots: Vec::new(),
+        joins: Vec::new(),
+        handles: Vec::new(),
+        exposes: Vec::new(),
+        change: None,
+        before_law: None,
+        after_law: None,
+        migrate: None,
+        max_steps: None,
+        from_phase: None,
+        to_phase: None,
+        require_full_domain: false,
+        coarse: None,
+        fine: None,
+        coeff_target: None,
+    };
     let mut i = 0;
     while i < args.len() {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
             "--assemble" => {
                 reject_inline_val(k, iv)?;
-                out.assemble = true;
+                assemble = true;
                 i += 1;
             }
             "--merge" => {
                 reject_inline_val(k, iv)?;
-                out.merge = true;
+                merge = true;
                 i += 1;
                 while i < args.len() && !args[i].starts_with('-') {
                     push_csv(&mut out.handles, &args[i]);
@@ -594,18 +619,18 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
             }
             "--visibility" => {
                 reject_inline_val(k, iv)?;
-                out.visibility = true;
+                visibility = true;
                 i += 1;
             }
             "--internal-replace" => {
                 reject_inline_val(k, iv)?;
-                out.internal_replace = true;
+                internal_replace = true;
                 i += 1;
             }
             "--migrate" => out.migrate = Some(next_val(args, &mut i, iv, k)?),
             "--compare-reading" => {
                 reject_inline_val(k, iv)?;
-                out.compare_reading = true;
+                compare_reading = true;
                 i += 1;
             }
             "--correspondence" => {
@@ -639,25 +664,38 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
             other => return Err(unknown_flag_or_pos(other, "compose")),
         }
     }
-    let mode_count = usize::from(out.assemble)
-        + usize::from(out.merge)
-        + usize::from(out.visibility)
-        + usize::from(out.internal_replace)
+    let mode_count = usize::from(assemble)
+        + usize::from(merge)
+        + usize::from(visibility)
+        + usize::from(internal_replace)
         + usize::from(out.migrate.is_some())
-        + usize::from(out.compare_reading);
+        + usize::from(compare_reading);
     if mode_count != 1 {
         return Err(IrError::usage(
             "invalid_compose_mode",
             "`archsig compose` requires exactly one mode flag (--assemble|--merge|--visibility|--internal-replace|--migrate|--compare-reading)",
         ));
     }
-    if !out.joins.is_empty() && !out.assemble {
+    out.mode = if assemble {
+        ComposeMode::Assemble
+    } else if merge {
+        ComposeMode::Merge
+    } else if visibility {
+        ComposeMode::Visibility
+    } else if internal_replace {
+        ComposeMode::InternalReplace
+    } else if out.migrate.is_some() {
+        ComposeMode::Migrate
+    } else {
+        ComposeMode::CompareReading
+    };
+    if !out.joins.is_empty() && !assemble {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--join` on `archsig compose` requires `--assemble`",
         ));
     }
-    if (out.before_law.is_some() || out.after_law.is_some()) && !out.internal_replace {
+    if (out.before_law.is_some() || out.after_law.is_some()) && !internal_replace {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--before-law` and `--after-law` on `archsig compose` require `--internal-replace`",
@@ -675,7 +713,7 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
         ));
     }
     if (out.coarse.is_some() || out.fine.is_some() || out.coeff_target.is_some())
-        && !out.compare_reading
+        && !compare_reading
     {
         return Err(IrError::usage(
             "conflicting_flags",
@@ -683,28 +721,26 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
         ));
     }
     if (!out.exposes.is_empty() || out.change.is_some())
-        && !(out.merge || out.visibility || out.internal_replace)
+        && !(merge || visibility || internal_replace)
     {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--expose` and `--change` on `archsig compose` require `--merge`, `--visibility`, or `--internal-replace`",
         ));
     }
-    if !out.correspondences.is_empty() && out.visibility {
+    if !out.correspondences.is_empty() && visibility {
         return Err(IrError::usage(
             "conflicting_flags",
             "`--correspondence` cannot be used with `--visibility`",
         ));
     }
-    if out.snapshots.len() > 1
-        && (out.merge || out.visibility || out.internal_replace || out.compare_reading)
-    {
+    if out.snapshots.len() > 1 && (merge || visibility || internal_replace || compare_reading) {
         return Err(IrError::usage(
             "conflicting_flags",
             "single-snapshot `compose` mode accepts at most one `--snapshot`",
         ));
     }
-    if out.internal_replace && out.correspondences.len() > 1 {
+    if internal_replace && out.correspondences.len() > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
             "`archsig compose --internal-replace` accepts at most one `--correspondence`",

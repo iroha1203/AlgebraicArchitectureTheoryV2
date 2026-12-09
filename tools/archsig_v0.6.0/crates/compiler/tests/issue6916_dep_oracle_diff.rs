@@ -3,7 +3,6 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DepAnalysisMode, DiffMode, DiffRequest, TriageRequest, compile_and_run_diff_with_dep_mode,
     compile_and_run_triage_with_dep_mode,
@@ -12,8 +11,7 @@ use archsig_eval::{
     InvariantStatus, SnapshotOverlay, VerifyEvalOptions, evaluate_invariants, values_equal,
 };
 use archsig_ir::{
-    EvidenceDoc, FieldState, IrValue, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict,
-    WireJsonExt,
+    EvidenceDoc, FieldState, IrValue, ResponseEnvelope, UnifiedIr, Verdict, WireJsonExt,
 };
 use common::compile_inline;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -612,14 +610,8 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
             );
             let mut ir = compile_inline(schema, law, &map);
             ir.limits.max_enum_points = 4096;
-            let ctx = CompileCtx {
-                ir: &ir,
-                state_dir: None,
-                control: &Control::unlimited(),
-                no_cache: true,
-                no_fsync: false,
-                source_freshness: SourceFreshness::Fresh,
-            };
+            let _ctx_ctl = Control::unlimited();
+            let ctx = common::test_ctx(&ir, &_ctx_ctl);
             let req = TriageRequest {
                 snapshot: Some("s1".to_owned()),
                 targets: vec![target.to_owned()],
@@ -679,14 +671,8 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
             );
             let mut ir = compile_inline(schema, law, &map);
             ir.limits.max_enum_points = 4096;
-            let ctx = CompileCtx {
-                ir: &ir,
-                state_dir: None,
-                control: &Control::unlimited(),
-                no_cache: true,
-                no_fsync: false,
-                source_freshness: SourceFreshness::Fresh,
-            };
+            let _ctx_ctl = Control::unlimited();
+            let ctx = common::test_ctx(&ir, &_ctx_ctl);
             let req = DiffRequest {
                 mode: DiffMode::Snapshots,
                 base_snapshot: Some("v1".to_owned()),
@@ -804,14 +790,8 @@ archmap M using IsoSch {
 }
 "#;
     let ir_single = compile_inline(schema, law, map_single);
-    let ctx_s = CompileCtx {
-        ir: &ir_single,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_s_ctl = Control::unlimited();
+    let ctx_s = common::test_ctx(&ir_single, &_ctx_s_ctl);
     let req = DiffRequest {
         mode: DiffMode::Snapshots,
         base_snapshot: Some("v1".to_owned()),
@@ -852,14 +832,8 @@ archmap M using IsoSch {
 }
 "#;
     let ir_disj = compile_inline(schema, law, map_disjoint);
-    let ctx_d = CompileCtx {
-        ir: &ir_disj,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_d_ctl = Control::unlimited();
+    let ctx_d = common::test_ctx(&ir_disj, &_ctx_d_ctl);
     let (env_dp, ev_dp) =
         compile_and_run_diff_with_dep_mode(&ctx_d, &req, DepAnalysisMode::Pruned).unwrap();
     let (env_do, _) =

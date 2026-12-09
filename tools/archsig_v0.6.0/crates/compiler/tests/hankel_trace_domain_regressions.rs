@@ -3,9 +3,8 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
-use archsig_ir::{SourceFreshness, Verdict};
+use archsig_ir::Verdict;
 use common::compile_inline;
 use std::collections::BTreeMap;
 
@@ -74,14 +73,8 @@ archmap R4F1Map using R4F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (e_qm, _) = compile_and_run_plan_obs(
         &ctx,
@@ -181,14 +174,8 @@ archmap R4F2Map using R4F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // --max-state-dim を一切渡さなくても Pair のスカラー場数 2 を自動採用して Established
     let (env, _) = compile_and_run_plan_obs(
@@ -240,14 +227,8 @@ archmap R4F3Map using R4F3Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, _) = compile_and_run_plan_obs(
         &ctx,

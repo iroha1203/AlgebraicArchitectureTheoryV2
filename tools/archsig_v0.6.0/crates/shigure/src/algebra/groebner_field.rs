@@ -1,12 +1,11 @@
 //! 体係数 `F: FieldCoeff`（`Rat`・`FpElem`）ジェネリック簡約 Gröbner 基底・witness 付き所属判定・Rabinowitsch 消去。
 
+use super::groebner::CriticalPairQueue;
 use crate::algebra::MonomialOrder;
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::result::EmptyWitness;
 use crate::limits::{ShigureLimits, ShigureLimitsExt};
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
 use std::sync::OnceLock;
 
 /// 元の生成元列 `F = [f_0, ..., f_{k-1}]` に対する表現 `poly = sum_i cofactors[i] * f_i` を保持する元。
@@ -46,117 +45,6 @@ pub struct RabinowitschResultField<F: FieldCoeff> {
     pub empty_witness: Option<EmptyWitness>,
     pub extended_vars: VarOrder,
     pub basis: GroebnerBasisField<F>,
-}
-
-#[derive(Clone, Copy, Eq, PartialEq)]
-struct PairEntry {
-    lcm_deg: u64,
-    i: usize,
-    j: usize,
-    pair_idx: usize,
-}
-
-impl Ord for PairEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .lcm_deg
-            .cmp(&self.lcm_deg)
-            .then_with(|| other.i.cmp(&self.i))
-            .then_with(|| other.j.cmp(&self.j))
-            .then_with(|| other.pair_idx.cmp(&self.pair_idx))
-    }
-}
-
-impl PartialOrd for PairEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-struct ActivePair {
-    i: usize,
-    j: usize,
-    lcm: Monomial,
-    active: bool,
-}
-
-struct PairQueue {
-    all: Vec<ActivePair>,
-    heap: BinaryHeap<PairEntry>,
-}
-
-impl PairQueue {
-    fn new() -> Self {
-        Self {
-            all: Vec::new(),
-            heap: BinaryHeap::new(),
-        }
-    }
-
-    fn update_gm(&mut self, basis_lms: &[Monomial], t: usize) {
-        let lm_t = &basis_lms[t];
-        let mut cands: Vec<(usize, Monomial)> = Vec::with_capacity(t);
-        for (i, lm_i) in basis_lms.iter().enumerate().take(t) {
-            cands.push((i, lm_i.lcm(lm_t)));
-        }
-        let mut keep_pair = vec![true; t];
-        for i in 0..t {
-            let lcm_it = &cands[i].1;
-            for (k, _) in cands.iter().enumerate().take(t) {
-                if k == i {
-                    continue;
-                }
-                let lcm_kt = &cands[k].1;
-                if lcm_kt.divides(lcm_it) && (lcm_kt != lcm_it || k < i) {
-                    keep_pair[i] = false;
-                    break;
-                }
-            }
-        }
-        for active_pair in &mut self.all {
-            if !active_pair.active {
-                continue;
-            }
-            let lcm_ij = &active_pair.lcm;
-            if lm_t.divides(lcm_ij)
-                && &cands[active_pair.i].1 != lcm_ij
-                && &cands[active_pair.j].1 != lcm_ij
-            {
-                active_pair.active = false;
-            }
-        }
-        for i in 0..t {
-            if !keep_pair[i] || basis_lms[i].gcd_is_one(lm_t) {
-                continue;
-            }
-            let lcm = cands[i].1.clone();
-            let lcm_deg = lcm.total_degree();
-            let pair_idx = self.all.len();
-            self.all.push(ActivePair {
-                i,
-                j: t,
-                lcm,
-                active: true,
-            });
-            self.heap.push(PairEntry {
-                lcm_deg,
-                i,
-                j: t,
-                pair_idx,
-            });
-        }
-    }
-
-    fn pop_next(&mut self) -> Option<(usize, usize)> {
-        while let Some(entry) = self.heap.pop() {
-            let pair = &mut self.all[entry.pair_idx];
-            if pair.active {
-                pair.active = false;
-                return Some((entry.i, entry.j));
-            }
-        }
-        None
-    }
 }
 
 impl<F: FieldCoeff> GroebnerBasisField<F> {
@@ -479,7 +367,7 @@ fn compute_untracked_basis_field<F: FieldCoeff>(
     let max_pairs = limits.max_buchberger_pairs;
     let mut basis: Vec<Poly<F>> = Vec::new();
     let mut basis_lms: Vec<Monomial> = Vec::new();
-    let mut pairs = PairQueue::new();
+    let mut pairs = CriticalPairQueue::new();
 
     for f in originals {
         if f.is_zero() {
@@ -596,7 +484,7 @@ fn compute_tracked_basis_field<F: FieldCoeff>(
 
     let mut basis: Vec<TrackedPolyField<F>> = Vec::new();
     let mut basis_lms: Vec<Monomial> = Vec::new();
-    let mut pairs = PairQueue::new();
+    let mut pairs = CriticalPairQueue::new();
 
     for (idx, f) in originals.iter().enumerate() {
         if f.is_zero() {

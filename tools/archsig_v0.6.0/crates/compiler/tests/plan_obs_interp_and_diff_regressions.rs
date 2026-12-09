@@ -3,12 +3,11 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest,
     compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
 };
-use archsig_ir::{BackendKind, SourceFreshness, Verdict};
+use archsig_ir::{BackendKind, Verdict};
 use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
 
@@ -56,14 +55,8 @@ archmap R2F1Map using R2F1Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. Finding 1: --change と併用しても Known 観測と矛盾する分岐を除外し EmptyInterpretationFiber (N-12)
     let (e_empty, _) = compile_and_run_plan_obs(
@@ -147,14 +140,8 @@ archmap R2F2Map using R2F2Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     let (env, _) = compile_and_run_plan_obs(
         &ctx,
@@ -219,14 +206,8 @@ archmap R2F3Map using R2F3Sch {
 }
 "#;
     let mut ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx(&ir, &_ctx_ctl);
 
     // 1. Q + Bool 混在スナップショットで scalar_to_ir_value が Bool を壊さず Established / Refuted 判定できる
     let (tr_ok, _) = compile_and_run_triage(
@@ -284,14 +265,8 @@ archmap AdLimMap using AdLimSch {
         built.limits.max_enum_points = 0;
         built
     };
-    let ad_ctx = CompileCtx {
-        ir: &ir_adaptive,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ad_ctx_ctl = Control::unlimited();
+    let ad_ctx = common::test_ctx(&ir_adaptive, &_ad_ctx_ctl);
     let (ad_lim, _) = compile_and_run_plan_obs(
         &ad_ctx,
         &PlanObsRequest {
@@ -316,14 +291,8 @@ archmap AdLimMap using AdLimSch {
 
     // 3. Fp なしの低上限設定で triage / diff 内の evaluate_invariants が Err(Undetermined) になっても exit 65 に化けない
     ir.limits.max_enum_points = 0;
-    let lim_ctx = CompileCtx {
-        ir: &ir,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _lim_ctx_ctl = Control::unlimited();
+    let lim_ctx = common::test_ctx(&ir, &_lim_ctx_ctl);
     let (tr_lim, _) = compile_and_run_triage(
         &lim_ctx,
         &TriageRequest {
@@ -413,14 +382,8 @@ archmap R2F456Map using R2F456Sch {
 }
 "#;
     let ir = compile_inline(schema, law, map);
-    let ctx = CompileCtx {
-        ir: &ir,
-        state_dir: Some(&tmp.path),
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_ctl = Control::unlimited();
+    let ctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &_ctx_ctl);
 
     // 1. solve on s_a_fix_src で handle 生成 (p1.b = 7)
     let (sol_env, _) = compile_and_run_solve(
@@ -586,14 +549,8 @@ archmap R3HMap using R3HSch {
 }
 "#;
     let ir_h = compile_inline(schema_h, law_h, map_h);
-    let ctx_h = CompileCtx {
-        ir: &ir_h,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_h_ctl = Control::unlimited();
+    let ctx_h = common::test_ctx(&ir_h, &_ctx_h_ctl);
 
     // (y, x) トレースは rev_xy と一致し Established
     let (e_rev_ok, _) = compile_and_run_plan_obs(
@@ -738,14 +695,8 @@ archmap R3IMap using R3ISch {
 }
 "#;
     let ir_i = compile_inline(schema_i, law_i, map_i);
-    let ctx_i = CompileCtx {
-        ir: &ir_i,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_i_ctl = Control::unlimited();
+    let ctx_i = common::test_ctx(&ir_i, &_ctx_i_ctl);
 
     // Finding 3: --target 省略時でも required + scalar_params を黙って捨てず Undetermined (exit 2)
     let (e_sc_po, _) = compile_and_run_plan_obs(
@@ -821,14 +772,8 @@ archmap R3TxtMap using R3TxtSch {
 }
 "#;
     let ir_txt = compile_inline(schema_txt, law_txt, map_txt);
-    let ctx_txt = CompileCtx {
-        ir: &ir_txt,
-        state_dir: None,
-        control: &Control::unlimited(),
-        no_cache: true,
-        no_fsync: false,
-        source_freshness: SourceFreshness::Fresh,
-    };
+    let _ctx_txt_ctl = Control::unlimited();
+    let ctx_txt = common::test_ctx(&ir_txt, &_ctx_txt_ctl);
     let (e_zero_sc, _) = compile_and_run_plan_obs(
         &ctx_txt,
         &PlanObsRequest {

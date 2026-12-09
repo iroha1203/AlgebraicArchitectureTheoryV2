@@ -3,9 +3,10 @@
 use crate::args::{GlobalOpts, RecordOpts};
 use crate::cmd_maint::CmdResult;
 use crate::cmd_record::{
-    build_origin_decl, finish_record_outcome, parse_expr_str, parse_param_str,
-    parse_source_anchor_cli, parse_trace_entry_cli, parse_type_expr_str, parse_type_ref_str,
-    parse_value_expr_str, resolve_target_map_rel, split_subject_type,
+    RecordActionSpec, append_record_actions, build_origin_decl, finish_record_outcome,
+    parse_expr_str, parse_param_str, parse_source_anchor_cli, parse_trace_entry_cli,
+    parse_type_expr_str, parse_type_ref_str, parse_value_expr_str, resolve_target_map_rel,
+    split_subject_type,
 };
 use crate::cmd_record_batch_parse::{
     has_non_null_field, opt_bool, opt_str, opt_str_list, parse_batch_completes, parse_batch_items,
@@ -14,14 +15,11 @@ use crate::cmd_record_batch_parse::{
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{IrError, IrResult, WireJsonObject};
-use archsig_lang::ast::archmap::{
-    BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, SubjectDecl, UpdateDecl,
-};
+use archsig_lang::ast::archmap::{BranchAssign, BranchDecl, BranchVal};
 use archsig_lang::ast::types::Param;
 use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::record::{RecordAction, RecordBatchRequest, record_batch_opts};
 use archsig_lang::span::{SourceFile, Span};
-use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 
@@ -352,18 +350,15 @@ fn lower_batch_item(
             )
         })?
         .to_owned();
-    actions.push(RecordAction::EnsureSnapshot {
-        snapshot_id: snap_id.clone(),
-        extends: extends_opt.map(str::to_owned),
-        by_origin: origin_id.to_owned(),
-    });
 
-    if is_cand {
+    let has_sets = has_non_null_field(item, "set");
+    let (subject, sets) = if is_cand {
         let sets = parse_batch_sets(item, item_no, subject_opt.is_some(), false)?;
-        if let Some(subj_arg) = subject_opt {
-            let sid = if subj_arg.contains(':') {
-                split_subject_type(subj_arg)?.0
-            } else {
+        let subj = match subject_opt {
+            Some(subj_arg) if subj_arg.contains(':') => {
+                Some((split_subject_type(subj_arg)?.0, None))
+            }
+            Some(subj_arg) => {
                 let trimmed = subj_arg.trim();
                 if trimmed.is_empty() {
                     return Err(IrError::usage(
@@ -371,136 +366,50 @@ fn lower_batch_item(
                         format!("batch item #{item_no}: `subject` cannot be empty"),
                     ));
                 }
-                trimmed.to_owned()
-            };
-            for s in sets {
-                let c_orig = s.by_origin.unwrap_or_else(|| origin_id.to_owned());
-                actions.push(RecordAction::AddCandidate {
-                    snapshot_id: snap_id.clone(),
-                    candidate: CandidateDecl::Field {
-                        subject: sid.clone(),
-                        field: s.field,
-                        value: Box::new(s.value),
-                        by_origin: c_orig,
-                        anchor: s.anchor.or_else(|| at_anchor.clone()),
-                        span: sp,
-                    },
-                });
+                Some((trimmed.to_owned(), None))
             }
-        } else {
-            for s in sets {
-                let (sid, field) = s.field.split_once('.').ok_or_else(|| {
-                    IrError::usage(
-                        "invalid_set",
-                        format!("batch item #{item_no}: candidate set requires `subject.field`"),
-                    )
-                })?;
-                let c_orig = s.by_origin.unwrap_or_else(|| origin_id.to_owned());
-                actions.push(RecordAction::AddCandidate {
-                    snapshot_id: snap_id.clone(),
-                    candidate: CandidateDecl::Field {
-                        subject: sid.to_owned(),
-                        field: field.to_owned(),
-                        value: Box::new(s.value),
-                        by_origin: c_orig,
-                        anchor: s.anchor.or_else(|| at_anchor.clone()),
-                        span: sp,
-                    },
-                });
-            }
-        }
-        for al in aliases {
+            None => None,
+        };
+        (subj, sets)
+    } else if let Some(subj_arg) = subject_opt {
+        let (sid, ty) = split_subject_type(subj_arg)?;
+        let sets = parse_batch_sets(item, item_no, true, false)?;
+        (Some((sid, Some(ty))), sets)
+    } else if has_sets {
+        (None, parse_batch_sets(item, item_no, false, false)?)
+    } else {
+        (None, Vec::new())
+    };
+    let parsed_aliases = aliases
+        .into_iter()
+        .map(|al| {
             let (lhs, rhs) = al.split_once("==").ok_or_else(|| {
                 IrError::usage(
                     "invalid_alias",
                     format!("batch item #{item_no}: `alias` expects S1==S2, got `{al}`"),
                 )
             })?;
-            actions.push(RecordAction::AddCandidate {
-                snapshot_id: snap_id.clone(),
-                candidate: CandidateDecl::Alias {
-                    lhs: lhs.trim().to_owned(),
-                    rhs: rhs.trim().to_owned(),
-                    by_origin: origin_id.to_owned(),
-                    anchor: at_anchor.clone(),
-                    span: sp,
-                },
-            });
-        }
-    } else if let Some(subj_arg) = subject_opt {
-        let (sid, ty) = split_subject_type(subj_arg)?;
-        let sets = parse_batch_sets(item, item_no, true, false)?;
-        let assigns = sets
-            .into_iter()
-            .map(|s| FieldAssign {
-                field: s.field,
-                value: s.value,
-                by_origin: s.by_origin,
-                anchor: s.anchor,
-                span: sp,
-            })
-            .collect();
-        actions.push(RecordAction::UpsertSubject {
-            snapshot_id: snap_id.clone(),
-            subject: SubjectDecl {
-                id: sid,
-                ty,
-                owned_by: owned_by_opt.map(str::to_owned),
-                by_origin: Some(origin_id.to_owned()),
-                anchor: at_anchor.clone(),
-                assigns,
-                span: sp,
-            },
-        });
-    } else if has_non_null_field(item, "set") {
-        let sets = parse_batch_sets(item, item_no, false, false)?;
-        let mut per_subj: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
-        for s in sets {
-            let (sid, field) = s.field.split_once('.').ok_or_else(|| {
-                IrError::usage(
-                    "invalid_set",
-                    format!(
-                        "batch item #{item_no}: update without `subject` requires `subject.field`"
-                    ),
-                )
-            })?;
-            per_subj
-                .entry(sid.to_owned())
-                .or_default()
-                .push(FieldAssign {
-                    field: field.to_owned(),
-                    value: s.value,
-                    by_origin: s.by_origin,
-                    anchor: s.anchor,
-                    span: sp,
-                });
-        }
-        for (sid, assigns) in per_subj {
-            actions.push(RecordAction::UpdateSubject {
-                snapshot_id: snap_id.clone(),
-                update: UpdateDecl {
-                    subject: sid,
-                    by_origin: Some(origin_id.to_owned()),
-                    anchor: at_anchor.clone(),
-                    assigns,
-                    span: sp,
-                },
-            });
-        }
-    }
-
-    for comp in parse_batch_completes(item, item_no, origin_id, &at_anchor, sp)? {
-        actions.push(RecordAction::AddComplete {
-            snapshot_id: snap_id.clone(),
-            complete: comp,
-        });
-    }
-
-    for rem in removes {
-        actions.push(RecordAction::RemoveItem {
-            snapshot_id: snap_id.clone(),
-            remove: rem,
-        });
-    }
-    Ok(())
+            Ok((lhs.trim().to_owned(), rhs.trim().to_owned()))
+        })
+        .collect::<IrResult<Vec<_>>>()?;
+    let completes = parse_batch_completes(item, item_no, origin_id, &at_anchor, sp)?;
+    append_record_actions(
+        RecordActionSpec {
+            snapshot_id: &snap_id,
+            extends: extends_opt.map(str::to_owned),
+            origin_id,
+            at_anchor: &at_anchor,
+            is_candidate: is_cand,
+            subject,
+            owned_by: owned_by_opt.map(str::to_owned),
+            sets,
+            has_sets,
+            aliases: parsed_aliases,
+            completes,
+            removes,
+            span: sp,
+            batch_item_no: Some(item_no),
+        },
+        actions,
+    )
 }
