@@ -4,10 +4,11 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
-    compile_and_run_solve, compile_and_run_verify,
+    CompileCtx, ComposeMode, ComposeRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    VerifyRequest, compile_and_run_compose, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_verify,
 };
-use archsig_eval::plan_needed_observations;
+use archsig_eval::{SlotKey, plan_needed_observations};
 use archsig_ir::{FieldState, IrRat, IrValue, SourceFreshness, UndeterminedCode, Verdict};
 use common::compile_inline;
 use num_bigint::BigInt;
@@ -26,8 +27,8 @@ fn mk_ctx<'a>(ir: &'a archsig_ir::UnifiedIr, ctrl: &'a Control) -> CompileCtx<'a
 
 #[test]
 fn issue7040_1_ir_rat_math_ordering_and_plan_obs_min_cost() {
-    let r_half = IrRat::new(BigInt::from(1), BigInt::from(2));
-    let r_two_fifths = IrRat::new(BigInt::from(2), BigInt::from(5));
+    let r_half = IrRat::try_new(BigInt::from(1), BigInt::from(2)).unwrap();
+    let r_two_fifths = IrRat::try_new(BigInt::from(2), BigInt::from(5)).unwrap();
     assert!(r_two_fifths < r_half, "2/5 must be mathematically < 1/2");
 
     let schema = r#"
@@ -73,22 +74,22 @@ archmap M using S {
     assert_eq!(
         set_vals,
         &vec![
-            IrValue::Rat(IrRat::new(1.into(), 3.into())),
-            IrValue::Rat(IrRat::new(2.into(), 5.into())),
-            IrValue::Rat(IrRat::new(1.into(), 2.into())),
+            IrValue::Rat(IrRat::try_new(1.into(), 3.into()).unwrap()),
+            IrValue::Rat(IrRat::try_new(2.into(), 5.into()).unwrap()),
+            IrValue::Rat(IrRat::try_new(1.into(), 2.into()).unwrap()),
         ]
     );
 
     let missing = BTreeSet::from([
-        ("v1".to_owned(), "e1".to_owned(), "a".to_owned()),
-        ("v1".to_owned(), "e1".to_owned(), "b".to_owned()),
+        SlotKey::new("v1", "e1", "a"),
+        SlotKey::new("v1", "e1", "b"),
     ]);
     let plan = plan_needed_observations(&ir, Some("v1"), &missing, &[], None).unwrap();
     assert_eq!(plan.missing_slots.len(), 2);
     assert_eq!(plan.missing_slots[0].field, "b");
     assert_eq!(
         plan.minimal_for_feasibility,
-        vec![("v1".to_owned(), "e1".to_owned(), "b".to_owned())]
+        vec![SlotKey::new("v1", "e1", "b")]
     );
 }
 
@@ -486,7 +487,7 @@ archmap M using S {
         } => {
             assert_eq!(*code, UndeterminedCode::UnobservedDependency);
             assert!(
-                missing_slots.iter().any(|s| s.2 == "flag"),
+                missing_slots.iter().any(|s| s.field == "flag"),
                 "expected missing flag slot, got {missing_slots:?}"
             );
         }
@@ -525,7 +526,7 @@ archmap M using S {
             assert_eq!(*code, UndeterminedCode::UnobservedDependency);
             let k = missing_slots
                 .iter()
-                .find(|s| s.2.starts_with("m["))
+                .find(|s| s.display_field().starts_with("m["))
                 .expect("expected missing m[...] key slot");
             assert_eq!(archsig_eval::slot_key_to_ir_type(&ir, k), "Z");
         }
@@ -763,4 +764,70 @@ archmap MD using SD {
         },
     )
     .unwrap();
+}
+
+#[test]
+fn issue7060_visibility_affine_unobserved_slot_fails_closed_not_zero() {
+    let schema = r#"
+schema SV version 1 {
+  entity E "e" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law = r#"
+law LV using SV {
+  expose ex(e: E) {
+    reads e.x;
+  }
+  invariant required sum_ok(e: E) {
+    e.x + e.y == 10/1
+  }
+  change adj(e: E, k: Q) {
+    allow e.x = k;
+    allow e.y = 10/1 - k;
+  }
+}
+"#;
+    let map = r#"
+archmap MV using SV {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 3/1;
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            snapshots: vec!["v1".to_owned()],
+            exposes: vec!["LV.ex".to_owned()],
+            change: Some("LV.adj".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str()),
+        "expected UnobservedDependency finding, got {:?}",
+        env.findings
+    );
+    assert!(
+        env.missing_slots
+            .iter()
+            .any(|m| m.subject == "e1" && m.field == "y"),
+        "expected missing_slots to include e1.y, got {:?}",
+        env.missing_slots
+    );
 }

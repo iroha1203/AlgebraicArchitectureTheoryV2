@@ -39,40 +39,14 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
         PathKind::EnlargedProtocolExecutionPath => PathOutcomeKind::EnlargedProtocolExecutionPath,
     };
     let mode_wire = path_query_mode_wire(&spec.query_mode).to_owned();
-
-    let point_domain = match resolve_consistent_point_domain(coeff_domain, &all_evals) {
-        Ok(pd) => pd,
-        Err(reason) => {
-            return undetermined_path(
-                coeff_domain,
-                &crate::ir::change::PointDomain::AlgebraicClosure,
-                vec![ApplicabilityCheck::failed(
-                    "consistent_point_domain",
-                    MathClause::G140F2,
-                    reason.code(),
-                )],
-                provenance,
-                vec![],
-                path_kind,
-                spec.direction,
-                mode_wire,
-                spec.length,
-                None,
-                vec![],
-                vec![],
-                reason,
-            );
-        }
-    };
-
-    let mut checks = Vec::new();
-    let missing = task.unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "path",
+        coeff_domain.clone(),
+        crate::ir::change::PointDomain::AlgebraicClosure,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        let (point_domain, _, checks, provenance) = runner.into_parts();
         return undetermined_path(
             coeff_domain,
             &point_domain,
@@ -86,13 +60,53 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
             None,
             vec![],
             vec![],
-            SilenceReason::UnobservedDependency { slots: missing },
+            reason,
         );
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+
+    match resolve_consistent_point_domain(coeff_domain, &all_evals) {
+        Ok(pd) => runner.set_point_domain(pd),
+        Err(reason) => {
+            runner.check_failed("consistent_point_domain", MathClause::G140F2, reason.code());
+            let (point_domain, _, checks, provenance) = runner.into_parts();
+            return undetermined_path(
+                coeff_domain,
+                &point_domain,
+                checks,
+                provenance,
+                vec![],
+                path_kind,
+                spec.direction,
+                mode_wire,
+                spec.length,
+                None,
+                vec![],
+                vec![],
+                reason,
+            );
+        }
+    }
+
+    let missing = task.unobserved_slots();
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        let (point_domain, _, checks, provenance) = runner.into_parts();
+        return undetermined_path(
+            coeff_domain,
+            &point_domain,
+            checks,
+            provenance,
+            vec![],
+            path_kind,
+            spec.direction,
+            mode_wire,
+            spec.length,
+            None,
+            vec![],
+            vec![],
+            reason,
+        );
+    }
+    let (point_domain, _, mut checks, provenance) = runner.into_parts();
 
     let sort_err = spec
         .vertices

@@ -48,31 +48,31 @@ pub fn plan_needed_observations(
 
     let costs = collect_field_observe_costs(ir);
     let mut suggestions = Vec::new();
-    for (s, subj_id, field) in missing_slots {
+    for key in missing_slots {
         let Some(subj) = ir
             .object_model
             .snapshots
-            .get(s)
-            .and_then(|sn| sn.subjects.get(subj_id))
+            .get(&key.snapshot)
+            .and_then(|sn| sn.subjects.get(&key.subject))
         else {
             continue;
         };
         if !target_fields.is_empty()
-            && !target_fields.contains(&(subj.type_qname.clone(), field.clone()))
+            && !target_fields.contains(&(subj.type_qname.clone(), key.field.clone()))
         {
             continue;
         }
         let cost = costs
-            .lookup(&subj.type_qname, field)
+            .lookup(&subj.type_qname, &key.field)
             .cloned()
-            .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+            .unwrap_or_else(|| IrRat::from_int(1.into()));
         let locs = provenance_to_location(&subj.provenance)
             .into_iter()
             .collect();
         suggestions.push(ObservationSuggestion {
-            snapshot: s.clone(),
-            subject: subj_id.clone(),
-            field: field.clone(),
+            snapshot: key.snapshot.clone(),
+            subject: key.subject.clone(),
+            field: key.display_field(),
             observe_cost: cost,
             suggested_locations: locs,
         });
@@ -84,15 +84,21 @@ pub fn plan_needed_observations(
             .then_with(|| a.field.cmp(&b.field))
     });
 
-    let minimal_for_feasibility: Vec<SlotKey> = suggestions
-        .iter()
-        .take(1)
-        .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
-        .collect();
-    let minimal_for_assignment: Vec<SlotKey> = suggestions
-        .iter()
-        .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
-        .collect();
+    let key_for_suggestion = |sug: &ObservationSuggestion| -> SlotKey {
+        missing_slots
+            .iter()
+            .find(|k| {
+                k.snapshot == sug.snapshot
+                    && k.subject == sug.subject
+                    && k.display_field() == sug.field
+            })
+            .cloned()
+            .unwrap_or_else(|| SlotKey::new(&sug.snapshot, &sug.subject, &sug.field))
+    };
+    let minimal_for_feasibility: Vec<SlotKey> =
+        suggestions.iter().take(1).map(key_for_suggestion).collect();
+    let minimal_for_assignment: Vec<SlotKey> =
+        suggestions.iter().map(key_for_suggestion).collect();
 
     Ok(NeededObsOutcome {
         snapshot_id: snap_id,

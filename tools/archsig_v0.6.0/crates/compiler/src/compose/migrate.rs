@@ -9,15 +9,16 @@ use crate::compose::{
     resolve_migration,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
     build_shigure_provenance, finalize_compute_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
     map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrMigrationClause, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrMigrationClause,
+    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
@@ -244,7 +245,7 @@ pub fn run_migrate(
             );
         }
         MigrateProtoExec::Undetermined(code, detail) => {
-            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+            let next_actions = actions_for_undetermined(code, None, &detail);
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -461,7 +462,7 @@ pub fn run_migrate(
             );
         }
         Some(MigrateCorrOutcome::Undetermined(code, detail)) => {
-            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+            let next_actions = actions_for_undetermined(code, None, &detail);
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -563,7 +564,7 @@ pub fn run_migrate(
             id: "f_mig_width_limit".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "migrate_migration_plan_refuted".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::MigrateMigrationPlanRefuted),
             title: format!(
                 "migration `{}` has inadmissible step(s) under max_concurrent_changes={mw}",
                 mig.qname
@@ -602,9 +603,7 @@ pub fn run_migrate(
                     id: "f_mig_protocol".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: archsig_ir::DomainFindingCode::MigrateProtocolRefuted
-                        .as_str()
-                        .to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::MigrateProtocolRefuted),
                     title: "migration protocol execution refuted within step bound".to_owned(),
                     detail: o.to_json(),
                     locations: Vec::new(),
@@ -625,7 +624,7 @@ pub fn run_migrate(
                     id: format!("f_mig_{tag}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: code.as_str().to_owned(),
+                    code: FindingCode::Domain(code),
                     title: format!("migration {tag} refuted (verified={})", ew.verified),
                     detail: ew.to_json(),
                     locations: Vec::new(),
@@ -671,9 +670,7 @@ pub fn run_migrate(
                 id: "f_mig_direct_switch".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity,
-                code: archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected),
                 title: "direct active-phase switch rejected by protocol execution check".to_owned(),
                 detail: archsig_ir::finding_detail::protocol_direct_switch_detail(
                     true,
@@ -809,6 +806,7 @@ pub fn run_migrate(
                     missing_slots,
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }

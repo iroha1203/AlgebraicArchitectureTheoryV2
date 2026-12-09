@@ -4,12 +4,11 @@ use super::safe_scheme_control::solve_safe_scheme_control;
 use super::safe_scheme_field::{solve_safe_scheme_fp, solve_safe_scheme_q};
 use super::safe_scheme_z::solve_safe_scheme_z;
 use crate::algebra::poly_expr::AlgebraError;
-use crate::ir::change::PointDomain;
-use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
+use crate::ir::provenance::MathClause;
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::safe_scheme::CheckedSafeSchemeTask;
 use crate::ir::term::CoeffDomain;
+use crate::solver::runner::TaskRunner;
 
 pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
     SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
@@ -20,52 +19,30 @@ pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
 /// 第24章 §24.1–24.6: 全域多項式操作の最大安全状態スキーム計算入口。
 pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
-    let point_domain = match &domain {
-        CoeffDomain::Z => PointDomain::IntegerPoints,
-        CoeffDomain::Q => PointDomain::RationalPoints,
-        CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-    };
     let spec = task.spec();
-    let mut clauses = vec![
+    let mut runner = TaskRunner::with_empty_clauses("safe_scheme", domain.clone(), task.provenance());
+    runner.add_clauses([
         MathClause::AatCh24Set24Dot1,
         MathClause::AatCh24Lem24Dot2,
         MathClause::AatCh24Thm24Dot3,
         MathClause::AatCh24Thm24Dot4,
-    ];
-    let mut checks = Vec::new();
-    let origins = task.provenance().origins.clone();
-
-    if !spec.unobserved_slots.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", spec.unobserved_slots.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: spec.unobserved_slots.clone(),
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            Vec::new(),
-            None,
-        );
+    ]);
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+
+    if let Err(reason) = runner.require_observed(&spec.unobserved_slots, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
+    }
 
     // 命題 24.7 / 問題 24.8: 有限制御位置付き区分多項式系か、あるいは無ガード全域多項式系かを分岐する。
     let res = if !spec.control_locations.is_empty() {
-        clauses.push(MathClause::AatCh24Prob24Dot8);
-        checks.push(ApplicabilityCheck::passed(
+        runner.pass(
             "finite_control_piecewise_polynomial_operations",
             MathClause::AatCh24Prob24Dot8,
-        ));
-        solve_safe_scheme_control(spec, &mut clauses, &mut checks)
+        );
+        let (checks, clauses) = runner.checks_clauses_mut();
+        solve_safe_scheme_control(spec, clauses, checks)
     } else {
         let guarded_ops: Vec<&str> = spec
             .operations
@@ -74,51 +51,43 @@ pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
             .map(|op| op.name.as_str())
             .collect();
         if !guarded_ops.is_empty() {
-            clauses.push(MathClause::AatCh24Prop24Dot7);
             let detail = format!(
                 "guarded operations [{}] preclude uniform algebraic word-length bound",
                 guarded_ops.join(", ")
             );
-            checks.push(ApplicabilityCheck::failed(
+            runner.fail(
                 "unguarded_global_polynomial_operations",
                 MathClause::AatCh24Prop24Dot7,
                 &detail,
-            ));
-            return build_outcome(
-                Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet {
-                    condition: "unguarded_global_polynomial_operations".to_owned(),
-                    detail,
-                }),
-                domain,
-                point_domain,
-                checks,
-                Provenance::new(origins, clauses),
-                Vec::new(),
-                None,
             );
+            return runner.undetermined(SilenceReason::GuardedOperationRequiresModelCheck {
+                guarded_operations: guarded_ops.iter().map(|s| (*s).to_owned()).collect(),
+                detail,
+            });
         }
-        checks.push(ApplicabilityCheck::passed(
+        runner.check_passed(
             "unguarded_global_polynomial_operations",
             MathClause::AatCh24Set24Dot1,
-        ));
+        );
 
+        let (checks, clauses) = runner.checks_clauses_mut();
         match &domain {
-            CoeffDomain::Q => solve_safe_scheme_q(spec, &mut clauses, &mut checks),
-            CoeffDomain::Fp(p) => solve_safe_scheme_fp(spec, p, &mut clauses, &mut checks),
-            CoeffDomain::Z => solve_safe_scheme_z(spec, &mut clauses, &mut checks),
+            CoeffDomain::Q => solve_safe_scheme_q(spec, clauses, checks),
+            CoeffDomain::Fp(p) => solve_safe_scheme_fp(spec, p, clauses, checks),
+            CoeffDomain::Z => solve_safe_scheme_z(spec, clauses, checks),
         }
     };
 
     match res {
         Ok(detail) => {
             if !detail.dual_state_results.is_empty() || detail.non_reduced_preserved {
-                clauses.push(MathClause::AatCh24Ex24Dot6);
+                runner.add_clause(MathClause::AatCh24Ex24Dot6);
             }
             if detail.stabilizing_word_length == 1
                 && spec.vars.len() == 1
                 && spec.operations.len() == 1
             {
-                clauses.push(MathClause::AatCh24Ex24Dot5);
+                runner.add_clause(MathClause::AatCh24Ex24Dot5);
             }
             let all_states_safe = detail
                 .initial_state_results
@@ -144,47 +113,10 @@ pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
                 Verdict::Refuted
             };
             let residual_ideal = detail.groebner_basis.clone();
-            build_outcome(
-                verdict,
-                domain,
-                point_domain,
-                checks,
-                Provenance::new(origins, clauses),
-                residual_ideal,
-                Some(detail),
-            )
+            runner.finish_with(verdict, SolverDetail::SafeScheme(Box::new(detail)), |out| {
+                out.residual_ideal = residual_ideal;
+            })
         }
-        Err(reason) => build_outcome(
-            Verdict::Undetermined(reason),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            Vec::new(),
-            None,
-        ),
+        Err(reason) => runner.undetermined(reason),
     }
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    residual_ideal: Vec<String>,
-    safe_scheme: Option<SafeSchemeOutcomeDetail>,
-) -> SolverOutcome {
-    let mut outcome = SolverOutcome::empty_fields(
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-    );
-    outcome.residual_ideal = residual_ideal;
-    outcome.detail = safe_scheme.map_or(SolverDetail::None, |d| {
-        SolverDetail::SafeScheme(Box::new(d))
-    });
-    outcome
 }

@@ -55,9 +55,22 @@ pub struct CheckedObservationTask {
 }
 
 impl CheckedObservationTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.family.coeff_domain().clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn validate(spec: ObservationTaskSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "observation_task.name")?;
-        validate_provenance(&spec.provenance, &format!("observations `{}`", spec.name))?;
+        let _vctx = crate::ir::validate::ValidationCtx::begin(
+            "observation_task",
+            &spec.name,
+            None,
+            &spec.provenance,
+            crate::ir::validate::ProvenancePolicy::AllowEmpty,
+        )?;
         let family = CheckedFamilySpec::validate(spec.family)?;
         let coeff_domain = family.coeff_domain();
         validate_point_domain_compatibility(coeff_domain, &spec.point_domain)?;

@@ -269,6 +269,26 @@ impl<C: RingCoeff> Poly<C> {
         self.total_degree() <= 1
     }
 
+    /// アフィン多項式を `(row, rhs)`（`row · x = rhs`）へ検証付きで変換する（次数 2 以上・変数範囲外は `None`）。
+    pub fn try_affine_row(&self, num_vars: usize) -> Option<(Vec<C>, C)> {
+        let mut row = vec![self.zero_coeff.clone(); num_vars];
+        let mut constant = self.zero_coeff.clone();
+        for (mono, coeff) in &self.terms {
+            if mono.is_one() {
+                constant = coeff.clone();
+            } else if mono.total_degree() == 1 {
+                let (idx, _) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1)?;
+                if idx >= num_vars {
+                    return None;
+                }
+                row[idx] = coeff.clone();
+            } else {
+                return None;
+            }
+        }
+        Some((row, constant.neg_ref()))
+    }
+
     fn check_arity(&self, actual: usize) -> Result<(), AlgebraError> {
         if actual != self.num_vars {
             return Err(AlgebraError::ArityMismatch {
@@ -940,5 +960,70 @@ impl Poly<Rat> {
             .inv()
             .expect("leading coefficient of nonzero polynomial is nonzero");
         self.scale(&inv)
+    }
+}
+
+/// 展開済み `Poly<C>` 列を一括でアフィン行列・RHS（`mat * x = rhs`）へ検証付き変換する。
+pub fn try_affine_rows<C: RingCoeff>(
+    polys: &[Poly<C>],
+    num_vars: usize,
+) -> Option<(Vec<Vec<C>>, Vec<C>)> {
+    let mut mat = Vec::with_capacity(polys.len());
+    let mut rhs = Vec::with_capacity(polys.len());
+    for poly in polys {
+        let (row, r) = poly.try_affine_row(num_vars)?;
+        mat.push(row);
+        rhs.push(r);
+    }
+    Some((mat, rhs))
+}
+
+#[cfg(test)]
+mod try_affine_row_tests {
+    use super::*;
+    use num_bigint::BigInt;
+
+    #[test]
+    fn try_affine_row_rejects_nonlinear_and_oob_and_extracts_exact_row_rhs() {
+        let aff = Poly {
+            num_vars: 2,
+            zero_coeff: BigInt::from(0),
+            terms: BTreeMap::from([
+                (Monomial::var(2, 0), BigInt::from(2)),
+                (Monomial::var(2, 1), BigInt::from(-3)),
+                (Monomial::one(2), BigInt::from(5)),
+            ]),
+        };
+        assert_eq!(
+            aff.try_affine_row(2),
+            Some((
+                vec![BigInt::from(2), BigInt::from(-3)],
+                BigInt::from(-5),
+            ))
+        );
+        // Out-of-bounds variable index -> None
+        assert_eq!(aff.try_affine_row(1), None);
+
+        // Degree >= 2 (x^2) -> None
+        let sq = Poly {
+            num_vars: 2,
+            zero_coeff: BigInt::from(0),
+            terms: BTreeMap::from([
+                (Monomial::from_exps(vec![2, 0]), BigInt::from(1)),
+                (Monomial::one(2), BigInt::from(-1)),
+            ]),
+        };
+        assert_eq!(sq.try_affine_row(2), None);
+
+        // Bilinear term (x_0 * x_1) -> None
+        let bil = Poly {
+            num_vars: 2,
+            zero_coeff: BigInt::from(0),
+            terms: BTreeMap::from([(Monomial::from_exps(vec![1, 1]), BigInt::from(1))]),
+        };
+        assert_eq!(bil.try_affine_row(2), None);
+
+        // try_affine_rows fails closed on mixed slice
+        assert!(try_affine_rows(&[aff, sq], 2).is_none());
     }
 }

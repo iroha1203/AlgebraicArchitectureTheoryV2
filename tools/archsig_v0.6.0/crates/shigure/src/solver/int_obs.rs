@@ -5,42 +5,25 @@ use super::int_obs_math::{
     check_z, crt_combine_vectors, eval_q_lift_vec, factor_prime_powers,
     lemma_c4_eliminate_and_project, mat_vec_z, solve_mod_prime_power, zero_mat_z,
 };
-use super::open_repair::{map_algebra_err, push_clause_unique};
+use super::open_repair::map_algebra_err;
 use crate::ShigureLimits;
 use crate::algebra::scalar::RingCoeff;
 use crate::algebra::snf::SnfFactorizationZ;
-use crate::ir::change::PointDomain;
 use crate::ir::int_obs::{CheckedIntObsTask, IntObsComplexSpec};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::int_obs::{
     IntObsOutcomeDetail, IntObsRepairCheckDetail, IntObsZeroReflectionDetail, NonReflectionWitness,
     PrimePowerCheckEntry,
 };
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
+use crate::solver::runner::TaskRunner;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::BTreeMap;
 
 fn silence_detail(r: &SilenceReason) -> String {
     r.code().to_owned()
-}
-
-fn undetermined(
-    task: &CheckedIntObsTask,
-    checks: Vec<ApplicabilityCheck>,
-    clauses: Vec<MathClause>,
-    reason: SilenceReason,
-) -> SolverOutcome {
-    let mut prov = task.provenance().clone();
-    prov.clauses.extend(clauses);
-    SolverOutcome::empty_fields(
-        Verdict::Undetermined(reason),
-        task.coeff_domain().clone(),
-        PointDomain::IntegerPoints,
-        checks,
-        prov,
-    )
 }
 
 fn convert_z_lit(lit: &ScalarLit, limits: &ShigureLimits) -> Result<BigInt, SilenceReason> {
@@ -394,235 +377,174 @@ fn run_zero_reflection(
 /// 第16章 §16.12・付録 C §C.5–C.7 の `integer_obstruction` タスクを実行する。
 pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> SolverOutcome {
     let spec = task.spec();
-    let limits = crate::limits::active_limits();
+    let runner = TaskRunner::with_default_point_domain(
+        "int_obs",
+        task.coeff_domain().clone(),
+        task.provenance(),
+    );
+    runner.run(|r| {
+        let limits = r.limits().clone();
 
-    if *task.coeff_domain() != CoeffDomain::Z {
-        let reason = SilenceReason::UnsupportedCoeffRing {
-            domain: task.coeff_domain().clone(),
-            detail: "integer_obstruction requires integer ring Z".to_owned(),
-        };
-        return undetermined(
-            task,
-            vec![ApplicabilityCheck::failed(
+        if *task.coeff_domain() != CoeffDomain::Z {
+            let reason = SilenceReason::UnsupportedCoeffRing {
+                domain: task.coeff_domain().clone(),
+                detail: "integer_obstruction requires integer ring Z".to_owned(),
+            };
+            r.fail(
                 "coeff_domain_Z",
                 MathClause::AatAppCThmCDot5,
                 "integer_obstruction requires integer ring Z",
-            )],
-            vec![MathClause::AatAppCThmCDot5],
-            reason,
-        );
-    }
-    if !spec.unobserved_slots.is_empty() {
-        let reason = SilenceReason::UnobservedDependency {
-            slots: spec.unobserved_slots.clone(),
-        };
-        return undetermined(
-            task,
-            vec![ApplicabilityCheck::failed(
+            );
+            return Err(reason);
+        }
+        if !spec.unobserved_slots.is_empty() {
+            let reason = SilenceReason::UnobservedDependency {
+                slots: spec.unobserved_slots.clone(),
+            };
+            r.fail(
                 "all_inputs_observed",
                 MathClause::AatCh16Ex16Dot30,
                 format!("unobserved slots: {}", spec.unobserved_slots.join(", ")),
-            )],
-            vec![MathClause::AatCh16Ex16Dot30],
-            reason,
-        );
-    }
+            );
+            return Err(reason);
+        }
 
-    let c_diffs = match check_complex_limits_and_cochain(&spec.complex, &limits, "complex") {
-        Ok(d) => d,
-        Err(reason) => {
-            let msg = silence_detail(&reason);
-            return undetermined(
-                task,
-                vec![ApplicabilityCheck::failed(
+        let c_diffs = match check_complex_limits_and_cochain(&spec.complex, &limits, "complex") {
+            Ok(d) => d,
+            Err(reason) => {
+                let msg = silence_detail(&reason);
+                r.fail(
                     "complex_cochain_and_limits",
                     MathClause::AatAppCLemCDot4,
                     msg,
-                )],
-                vec![MathClause::AatAppCLemCDot4],
-                reason,
+                );
+                return Err(reason);
+            }
+        };
+
+        r.check_passed("coeff_domain_Z", MathClause::AatAppCThmCDot5);
+        r.check_passed("all_inputs_observed", MathClause::AatCh16Ex16Dot30);
+        r.check_passed("complex_cochain", MathClause::AatAppCLemCDot4);
+
+        let repair_detail = if let Some(rc) = &spec.repair_check {
+            r.add_clauses([
+                MathClause::AatCh16Ex16Dot30,
+                MathClause::AatAppCLemCDot4,
+                MathClause::AatAppCThmCDot5,
+            ]);
+            let z = convert_z_vec(&rc.cocycle, &limits)?;
+            let det = run_repair_check(&spec.complex.dims, &c_diffs, rc.degree, &z, &limits)?;
+            r.check_passed(
+                "lemma_c4_and_thm_c5_repair_check",
+                MathClause::AatAppCThmCDot5,
             );
-        }
-    };
-
-    let mut clauses = Vec::new();
-    let mut checks = vec![
-        ApplicabilityCheck::passed("coeff_domain_Z", MathClause::AatAppCThmCDot5),
-        ApplicabilityCheck::passed("all_inputs_observed", MathClause::AatCh16Ex16Dot30),
-        ApplicabilityCheck::passed("complex_cochain", MathClause::AatAppCLemCDot4),
-    ];
-
-    let repair_detail = if let Some(rc) = &spec.repair_check {
-        for cl in [
-            MathClause::AatCh16Ex16Dot30,
-            MathClause::AatAppCLemCDot4,
-            MathClause::AatAppCThmCDot5,
-        ] {
-            push_clause_unique(&mut clauses, cl);
-        }
-        let z = match convert_z_vec(&rc.cocycle, &limits) {
-            Ok(v) => v,
-            Err(r) => return undetermined(task, checks, clauses, r),
+            Some(det)
+        } else {
+            None
         };
-        match run_repair_check(&spec.complex.dims, &c_diffs, rc.degree, &z, &limits) {
-            Ok(det) => {
-                checks.push(ApplicabilityCheck::passed(
-                    "lemma_c4_and_thm_c5_repair_check",
-                    MathClause::AatAppCThmCDot5,
-                ));
-                Some(det)
-            }
-            Err(r) => return undetermined(task, checks, clauses, r),
-        }
-    } else {
-        None
-    };
 
-    let zr_detail = if let (Some(zr), Some(d_spec)) = (&spec.zero_reflection, &spec.target_complex)
-    {
-        for cl in [
-            MathClause::AatCh16Const16Dot28,
-            MathClause::AatCh16Thm16Dot29,
-            MathClause::AatCh16Ex16Dot30,
-        ] {
-            push_clause_unique(&mut clauses, cl);
-        }
-        let d_diffs = match check_complex_limits_and_cochain(d_spec, &limits, "target_complex") {
-            Ok(d) => d,
-            Err(r) => return undetermined(task, checks, clauses, r),
+        let zr_detail = if let (Some(zr), Some(d_spec)) =
+            (&spec.zero_reflection, &spec.target_complex)
+        {
+            r.add_clauses([
+                MathClause::AatCh16Const16Dot28,
+                MathClause::AatCh16Thm16Dot29,
+                MathClause::AatCh16Ex16Dot30,
+            ]);
+            let d_diffs = check_complex_limits_and_cochain(d_spec, &limits, "target_complex")?;
+            let det = run_zero_reflection(
+                &spec.complex,
+                &c_diffs,
+                d_spec,
+                &d_diffs,
+                zr.degree,
+                &zr.maps,
+                &limits,
+            )?;
+            r.check_passed("thm_16_29_mapping_cone", MathClause::AatCh16Thm16Dot29);
+            Some(det)
+        } else {
+            None
         };
-        match run_zero_reflection(
-            &spec.complex,
-            &c_diffs,
-            d_spec,
-            &d_diffs,
-            zr.degree,
-            &zr.maps,
-            &limits,
-        ) {
-            Ok(det) => {
-                checks.push(ApplicabilityCheck::passed(
-                    "thm_16_29_mapping_cone",
-                    MathClause::AatCh16Thm16Dot29,
-                ));
-                Some(det)
-            }
-            Err(r) => return undetermined(task, checks, clauses, r),
-        }
-    } else {
-        None
-    };
 
-    let pb_detail = if let Some(pb) = &spec.period_bound {
-        for cl in [
-            MathClause::AatAppCLemCDot6,
-            MathClause::AatAppCThmCDot7,
-            MathClause::AatAppCPropCDot9,
-        ] {
-            push_clause_unique(&mut clauses, cl);
-        }
-        let z = match &pb.cocycle {
-            Some(v) => match convert_z_vec(v, &limits) {
-                Ok(vz) => {
+        let pb_detail = if let Some(pb) = &spec.period_bound {
+            r.add_clauses([
+                MathClause::AatAppCLemCDot6,
+                MathClause::AatAppCThmCDot7,
+                MathClause::AatAppCPropCDot9,
+            ]);
+            let z = match &pb.cocycle {
+                Some(v) => {
+                    let vz = convert_z_vec(v, &limits)?;
                     if let Some(dn) = c_diffs.get(&pb.degree) {
-                        match mat_vec_z(dn, &vz, &limits, "period_bound cocycle d^n z") {
-                            Ok(dz) if dz.iter().any(|x| !x.is_zero()) => {
-                                return undetermined(
-                                    task,
-                                    checks,
-                                    clauses,
-                                    SilenceReason::ApplicabilityConditionNotMet {
-                                        condition: "period_bound_cocycle".to_owned(),
-                                        detail: format!(
-                                            "period_bound cocycle fails d^{} z == 0",
-                                            pb.degree
-                                        ),
-                                    },
-                                );
-                            }
-                            Ok(_) => {}
-                            Err(r) => return undetermined(task, checks, clauses, r),
+                        let dz = mat_vec_z(dn, &vz, &limits, "period_bound cocycle d^n z")?;
+                        if dz.iter().any(|x| !x.is_zero()) {
+                            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                                condition: "period_bound_cocycle".to_owned(),
+                                detail: format!("period_bound cocycle fails d^{} z == 0", pb.degree),
+                            });
                         }
                     }
                     Some(vz)
                 }
-                Err(r) => return undetermined(task, checks, clauses, r),
-            },
-            None => None,
+                None => None,
+            };
+            let basis = pb
+                .cycle_basis
+                .as_ref()
+                .map(|mat| convert_z_mat(mat, &limits))
+                .transpose()?;
+            let det = compute_period_bound_and_invariants(
+                &spec.complex.dims,
+                &c_diffs,
+                pb.degree,
+                z.as_deref(),
+                basis.as_deref(),
+                &limits,
+            )?;
+            r.check_passed(
+                "thm_c7_laplacian_and_prop_c9_period",
+                MathClause::AatAppCThmCDot7,
+            );
+            Some(det)
+        } else {
+            None
         };
-        let basis = match &pb.cycle_basis {
-            Some(mat) => match convert_z_mat(mat, &limits) {
-                Ok(m) => Some(m),
-                Err(r) => return undetermined(task, checks, clauses, r),
-            },
-            None => None,
-        };
-        match compute_period_bound_and_invariants(
-            &spec.complex.dims,
-            &c_diffs,
-            pb.degree,
-            z.as_deref(),
-            basis.as_deref(),
-            &limits,
-        ) {
-            Ok(det) => {
-                checks.push(ApplicabilityCheck::passed(
-                    "thm_c7_laplacian_and_prop_c9_period",
-                    MathClause::AatAppCThmCDot7,
-                ));
-                Some(det)
-            }
-            Err(r) => return undetermined(task, checks, clauses, r),
-        }
-    } else {
-        None
-    };
 
-    let all_reeval_verified = repair_detail.as_ref().is_none_or(|d| d.reeval_verified)
-        && zr_detail.as_ref().is_none_or(|d| d.reeval_verified)
-        && pb_detail.as_ref().is_none_or(|d| d.reeval_verified);
+        let all_reeval_verified = repair_detail.as_ref().is_none_or(|d| d.reeval_verified)
+            && zr_detail.as_ref().is_none_or(|d| d.reeval_verified)
+            && pb_detail.as_ref().is_none_or(|d| d.reeval_verified);
 
-    if !all_reeval_verified {
-        return undetermined(
-            task,
-            checks,
-            clauses,
-            SilenceReason::FiniteEnumerationOutOfScope {
+        if !all_reeval_verified {
+            return Err(SilenceReason::FiniteEnumerationOutOfScope {
                 detail: "independent re-evaluation verification failed in integer_obstruction"
                     .to_owned(),
-            },
-        );
-    }
+            });
+        }
 
-    let refuted = repair_detail
-        .as_ref()
-        .is_some_and(|d| d.integer_repair.is_none())
-        || zr_detail.as_ref().is_some_and(|d| !d.zero_reflecting)
-        || pb_detail
+        let refuted = repair_detail
             .as_ref()
-            .is_some_and(|d| d.lower_bound_satisfied == Some(false));
+            .is_some_and(|d| d.integer_repair.is_none())
+            || zr_detail.as_ref().is_some_and(|d| !d.zero_reflecting)
+            || pb_detail
+                .as_ref()
+                .is_some_and(|d| d.lower_bound_satisfied == Some(false));
 
-    let verdict = if refuted {
-        Verdict::Refuted
-    } else {
-        Verdict::Established
-    };
+        let verdict = if refuted {
+            Verdict::Refuted
+        } else {
+            Verdict::Established
+        };
 
-    let mut prov = task.provenance().clone();
-    prov.clauses.extend(clauses);
-    let mut out = SolverOutcome::empty_fields(
-        verdict,
-        CoeffDomain::Z,
-        PointDomain::IntegerPoints,
-        checks,
-        prov,
-    );
-    out.detail = SolverDetail::IntegerObstruction(Box::new(IntObsOutcomeDetail {
-        task_name: spec.name.clone(),
-        repair_check: repair_detail,
-        zero_reflection: zr_detail,
-        period_bound: pb_detail,
-        all_reeval_verified,
-    }));
-    out
+        Ok((
+            verdict,
+            SolverDetail::IntegerObstruction(Box::new(IntObsOutcomeDetail {
+                task_name: spec.name.clone(),
+                repair_check: repair_detail,
+                zero_reflection: zr_detail,
+                period_bound: pb_detail,
+                all_reeval_verified,
+            })),
+        ))
+    })
 }

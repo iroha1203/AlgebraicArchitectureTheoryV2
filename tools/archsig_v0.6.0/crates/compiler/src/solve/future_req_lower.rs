@@ -1,8 +1,8 @@
 //! `solve --future-req` 用の IR 低下・比較理論・基点・方向解析ヘルパー。
 
 use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, polys_to_affine_rows,
-    provenance_to_source_ref, scalar_from_typed_ir_value,
+    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
+    scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
 use crate::solve::SolveRequest;
@@ -15,12 +15,12 @@ use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
 use archsig_ir::{
     FieldState, IrChange, IrChangeClause, IrError, IrInvariant, IrSnapshot, IrView,
-    UndeterminedCode, UnifiedIr,
+    ResourceLimitInfo, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
-use archsig_shigure::algebra::poly::{AlgebraError, Poly};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, try_affine_rows};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec,
@@ -36,18 +36,18 @@ pub(crate) enum FreqErrKind {
     Interrupted(Signal, String),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
-        limit_hint: Option<(&'static str, u64, u64)>,
     },
 }
 
 fn freq_undet(code: UndeterminedCode, detail: String) -> FreqErrKind {
     FreqErrKind::Undetermined {
         code,
+        limit_info: None,
         detail,
         missing_slots: BTreeSet::new(),
-        limit_hint: None,
     }
 }
 
@@ -61,11 +61,15 @@ fn map_freq_tuples(
         Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
             Err(FreqErrKind::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    actual as u64,
+                )),
                 detail: format!(
                     "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
                 ),
                 missing_slots: BTreeSet::new(),
-                limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
             })
         }
     }
@@ -221,11 +225,16 @@ fn map_base_point_err<T>(
             Err(FreqErrKind::Interrupted(signal, detail))
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
-        })) => Err(freq_undet(
-            UndeterminedCode::ResourceLimitExceeded,
-            format!("[{limit_name}] {detail}"),
-        )),
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Err(FreqErrKind::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
+            missing_slots: BTreeSet::new(),
+        }),
         Ok(Err(_)) | Err(_) => Ok(None),
     }
 }
@@ -238,10 +247,14 @@ fn solve_base_point_candidates(
     domain: &CoeffDomain,
 ) -> Result<Vec<MultiLiftNamedVecSpec>, FreqErrKind> {
     let zero_lit = match domain {
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())
-            .unwrap_or_else(|| ScalarLit::int(BigInt::from(0))),
-        _ => ScalarLit::rat(BigInt::from(0), BigInt::from(1))
-            .unwrap_or_else(|| ScalarLit::int(BigInt::from(0))),
+        CoeffDomain::Fp(p) => ScalarLit::Fp {
+            value: num_bigint::BigUint::from(0u32),
+            modulus: p.clone(),
+        },
+        _ => ScalarLit::Q {
+            num: BigInt::from(0),
+            den: BigInt::from(1),
+        },
     };
 
     let mut values = BTreeMap::new();
@@ -264,18 +277,16 @@ fn solve_base_point_candidates(
                 for p in &t_zero_laws {
                     polys.push(Poly::from_expr_q(p, &bind)?);
                 }
-                if polys.iter().all(Poly::is_affine) {
-                    let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &Rat::zero());
-                    if let AffineSolutionField::Consistent { particular, .. } =
+                if let Some((mat, rhs)) = try_affine_rows(&polys, vord.len())
+                    && let AffineSolutionField::Consistent { particular, .. } =
                         solve_affine_field(&mat, &rhs, vord.len(), &Rat::zero())?
-                    {
-                        return Ok(Some(
-                            particular
-                                .into_iter()
-                                .map(|val| ScalarLit::rat(val.num().clone(), val.den().clone()))
-                                .collect(),
-                        ));
-                    }
+                {
+                    return Ok(Some(
+                        particular
+                            .into_iter()
+                            .map(|val| ScalarLit::rat(val.num().clone(), val.den().clone()))
+                            .collect(),
+                    ));
                 }
                 Ok(None)
             }))?,
@@ -286,23 +297,21 @@ fn solve_base_point_candidates(
                     for pe in &t_zero_laws {
                         polys.push(Poly::from_expr_fp(pe, &bind, p)?);
                     }
-                    if polys.iter().all(Poly::is_affine) {
-                        let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &z);
-                        if let AffineSolutionField::Consistent { particular, .. } =
+                    if let Some((mat, rhs)) = try_affine_rows(&polys, vord.len())
+                        && let AffineSolutionField::Consistent { particular, .. } =
                             solve_affine_field(&mat, &rhs, vord.len(), &z)?
-                        {
-                            return Ok(Some(
-                                particular
-                                    .into_iter()
-                                    .map(|val| {
-                                        ScalarLit::fp(
-                                            BigInt::from(val.value().clone()),
-                                            val.modulus().clone(),
-                                        )
-                                    })
-                                    .collect(),
-                            ));
-                        }
+                    {
+                        return Ok(Some(
+                            particular
+                                .into_iter()
+                                .map(|val| {
+                                    ScalarLit::fp(
+                                        BigInt::from(val.value().clone()),
+                                        val.modulus().clone(),
+                                    )
+                                })
+                                .collect(),
+                        ));
                     }
                     Ok(None)
                 }))?
@@ -454,7 +463,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     w_missing.len()
                 ),
                 missing_slots: w_missing,
-                limit_hint: None,
+                limit_info: None,
             });
         }
         if active_tuples.is_empty() {
@@ -515,7 +524,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                             missing.len()
                         ),
                         missing_slots: missing,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 if let Some(prev) = slot_post_map.get(&(sid.clone(), field.clone())) {
@@ -571,7 +580,7 @@ fn lower_change_goals_into_laws(
                         code: UndeterminedCode::UnobservedDependency,
                         detail: format!("goal depends on {} unobserved slot(s)", missing.len()),
                         missing_slots: missing,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 let lname = format!("{}__goal_{gi}_t{ti}_e{ei}", ch.qname);
@@ -680,7 +689,7 @@ fn lower_one_fixed_view(
                     missing.len()
                 ),
                 missing_slots: missing,
-                limit_hint: None,
+                limit_info: None,
             });
         }
         let lname = format!("fix_view_{}_t{ti}", vw.qname);
@@ -751,7 +760,7 @@ fn lower_inv_into_laws(
                             slots.len()
                         ),
                         missing_slots: slots,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 WhenEvalResult::Interrupted(sig, msg) => {
@@ -798,7 +807,7 @@ fn lower_inv_into_laws(
                         missing.len()
                     ),
                     missing_slots: missing,
-                    limit_hint: None,
+                    limit_info: None,
                 });
             }
             let lname = format!("{}_t{ti}_e{ei}", inv.qname);

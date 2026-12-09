@@ -5,7 +5,6 @@ use crate::algebra::hitting_set::{
     HittingSetInput, HittingSetOutcome, enumerate_minimal_hitting_sets, verify_minimal_hitting_sets,
 };
 use crate::algebra::scalar::{Rat, RingCoeff};
-use crate::ir::change::PointDomain;
 use crate::ir::multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, SupportGoalFormula, SupportGoalSpec,
 };
@@ -38,49 +37,20 @@ pub fn solve_multisource_task(task: &CheckedMultisourceTask) -> SolverOutcome {
     let provenance = with_ch19_multi_clauses(task.provenance());
     let coeff_domain = task.coeff_domain().clone();
     let point_domain = point_domain_for(&coeff_domain);
-    let mut checks = Vec::new();
-
-    let missing = task.undeclared_unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
+    let runner = crate::solver::runner::TaskRunner::from_provenance(
+        "multisource",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    runner.run(|r| {
+        r.require_observed(
+            task.undeclared_unobserved_slots(),
             MathClause::AatCh19Thm19Dot9,
-            format!("undeclared unobserved slots: {}", missing.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: missing.to_vec(),
-            }),
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::AatCh19Thm19Dot9,
-    ));
-
-    match solve_multisource_inner(task, &coeff_domain, &mut checks) {
-        Ok((verdict, detail)) => build_outcome(
-            verdict,
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            Some(detail),
-        ),
-        Err(reason) => build_outcome(
-            Verdict::Undetermined(reason),
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            None,
-        ),
-    }
+        )?;
+        let (verdict, detail) = solve_multisource_inner(task, &coeff_domain, r.checks_mut())?;
+        Ok((verdict, SolverDetail::Multisource(Box::new(detail))))
+    })
 }
 
 struct NormalizedSource {
@@ -140,8 +110,15 @@ fn solve_multisource_inner(
 
     // 定理 19.9: サイズ昇順（k = 0..=m）で包含極小衝突集合を有限列挙する
     let m = norm_sources.len();
-    let max_steps = task.max_sources_subset_steps();
-    let max_results = task.max_results();
+    let limits = crate::limits::active_limits();
+    let max_steps = crate::solver::runner::resolve_limit(
+        task.max_sources_subset_steps(),
+        limits.max_hitting_set_steps,
+    );
+    let max_results = crate::solver::runner::resolve_limit(
+        task.max_results(),
+        limits.max_hitting_set_results,
+    );
     let mut steps = 0usize;
     let mut minimal_conflict_idx: Vec<Vec<usize>> = Vec::new();
     let all_indices: Vec<usize> = (0..m).collect();
@@ -365,6 +342,15 @@ fn analyze_support_goal(
     domain: &CoeffDomain,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SupportGoalDetail, SilenceReason> {
+    let limits = crate::limits::active_limits();
+    let max_steps = crate::solver::runner::resolve_limit(
+        task.max_sources_subset_steps(),
+        limits.max_hitting_set_steps,
+    );
+    let max_results = crate::solver::runner::resolve_limit(
+        task.max_results(),
+        limits.max_hitting_set_results,
+    );
     let trusted: Vec<(String, NormScalar)> = sg
         .trusted_assignments
         .iter()
@@ -401,8 +387,8 @@ fn analyze_support_goal(
         sg.expected_truth,
         sg.check_post_adoption_stability,
         domain,
-        task.max_sources_subset_steps(),
-        task.max_results(),
+        max_steps,
+        max_results,
     )?;
 
     checks.push(ApplicabilityCheck::passed(
@@ -443,8 +429,8 @@ fn analyze_support_goal(
             sg.expected_truth,
             sg.check_post_adoption_stability,
             domain,
-            task.max_sources_subset_steps(),
-            task.max_results(),
+            max_steps,
+            max_results,
         )?;
         Some(post_min)
     } else {
@@ -879,28 +865,4 @@ fn with_ch19_multi_clauses(base: &Provenance) -> Provenance {
         }
     }
     prov
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    multisource: Option<MultisourceOutcomeDetail>,
-) -> SolverOutcome {
-    SolverOutcome {
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: multisource.map_or(SolverDetail::None, |d| {
-            SolverDetail::Multisource(Box::new(d))
-        }),
-    }
 }

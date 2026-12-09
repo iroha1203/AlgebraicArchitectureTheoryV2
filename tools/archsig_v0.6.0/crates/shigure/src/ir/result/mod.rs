@@ -136,6 +136,11 @@ pub enum SilenceReason {
         observed: u64,
         detail: String,
     },
+    /// ガード付き操作が存在し、代数的一様語長境界を適用できない（モデル検査必須）。
+    GuardedOperationRequiresModelCheck {
+        guarded_operations: Vec<String>,
+        detail: String,
+    },
     /// その他の適用条件未充足。
     ApplicabilityConditionNotMet { condition: String, detail: String },
 }
@@ -209,6 +214,9 @@ impl SilenceReason {
                 "operator_revision_reuse_rejected"
             }
             SilenceReason::ResourceLimitExceeded { .. } => "resource_limit_exceeded",
+            SilenceReason::GuardedOperationRequiresModelCheck { .. } => {
+                "guarded_operation_requires_model_check"
+            }
             SilenceReason::ApplicabilityConditionNotMet { .. } => "applicability_condition_not_met",
         }
     }
@@ -260,6 +268,16 @@ impl SilenceReason {
             }
             SilenceReason::UnsupportedCoeffRing { domain, detail } => {
                 obj.insert("coeff_domain".into(), domain.wire());
+                obj.insert("detail".into(), Json::str(detail));
+            }
+            SilenceReason::GuardedOperationRequiresModelCheck {
+                guarded_operations,
+                detail,
+            } => {
+                obj.insert(
+                    "guarded_operations".into(),
+                    Json::Arr(guarded_operations.iter().map(Json::str).collect()),
+                );
                 obj.insert("detail".into(), Json::str(detail));
             }
             SilenceReason::ApplicabilityConditionNotMet { condition, detail } => {

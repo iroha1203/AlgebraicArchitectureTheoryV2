@@ -8,16 +8,16 @@ use crate::plan_obs::hankel_law::{
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    run_shigure_validated, shigure_checks_to_ir,
+    finalize_compute_outcome, finalize_guarded_undetermined_outcome, finalize_interrupted,
+    finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
+    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    silence_reason_limit_info,
 };
-use crate::shigure_silence::finalize_guarded_undetermined_outcome;
 use archsig_ir::model::IrTrace;
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate, IrError, IrResult,
     NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict,
     WireJson,
 };
@@ -84,6 +84,7 @@ pub(crate) fn run_plan_obs_hankel(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -119,6 +120,7 @@ pub(crate) fn run_plan_obs_hankel(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -133,7 +135,7 @@ pub(crate) fn run_plan_obs_hankel(
                 id: format!("plan-obs.hankel.conflict.{i}"),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "inconsistent_trace_entries".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::InconsistentTraceEntries),
                 title: msg.clone(),
                 detail: WireJson::obj([("detail", WireJson::Str(msg.clone()))]),
                 locations: trace_locs.clone(),
@@ -193,6 +195,7 @@ pub(crate) fn run_plan_obs_hankel(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -227,6 +230,7 @@ pub(crate) fn run_plan_obs_hankel(
     };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &synth_out.verdict {
+        let limit_info = silence_reason_limit_info(reason);
         let (code, detail, acts) = map_silence_reason(reason);
         return finalize_undetermined_outcome(
             ctx,
@@ -242,6 +246,7 @@ pub(crate) fn run_plan_obs_hankel(
                 missing_slots: Vec::new(),
                 next_actions: acts,
                 inputs_doc,
+                limit_info,
             },
         );
     }
@@ -338,6 +343,7 @@ pub(crate) fn run_plan_obs_hankel(
                                     reason,
                                 }],
                                 inputs_doc,
+                                limit_info: None,
                             },
                             guarded_operations,
                             req.snapshot.as_deref(),
@@ -363,6 +369,7 @@ pub(crate) fn run_plan_obs_hankel(
                                 missing_slots,
                                 next_actions,
                                 inputs_doc,
+                                limit_info: None,
                             },
                         );
                     }
@@ -406,6 +413,7 @@ pub(crate) fn run_plan_obs_hankel(
                                 missing_slots: Vec::new(),
                                 next_actions: Vec::new(),
                                 inputs_doc,
+                                limit_info: None,
                             },
                         );
                     }
@@ -460,6 +468,7 @@ pub(crate) fn run_plan_obs_hankel(
     }
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &final_outcome.verdict {
+        let limit_info = silence_reason_limit_info(reason);
         let (code, detail, acts) = map_silence_reason(reason);
         return finalize_undetermined_outcome(
             ctx,
@@ -475,6 +484,7 @@ pub(crate) fn run_plan_obs_hankel(
                 missing_slots: Vec::new(),
                 next_actions: acts,
                 inputs_doc,
+                limit_info,
             },
         );
     }
@@ -494,7 +504,7 @@ pub(crate) fn run_plan_obs_hankel(
             id: format!("plan-obs.hankel.long_word.{idx}"),
             kind: FindingKind::Counterexample,
             severity: Severity::Blocking,
-            code: "hankel_long_word_refutation".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::HankelLongWordRefutation),
             title: format!(
                 "trace word [{}] > 2N-1 refutes bounded realization",
                 fwd_ops.join(", ")
@@ -535,7 +545,9 @@ pub(crate) fn run_plan_obs_hankel(
                     id: format!("plan-obs.hankel.op.{}", op_r.op),
                     kind: FindingKind::Realization,
                     severity: Severity::Info,
-                    code: "reconstructed_linear_operator".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::ReconstructedLinearOperator,
+                    ),
                     title: format!(
                         "reconstructed operator `{}` ({} -> {})",
                         op_r.op, op_r.src, op_r.dst
@@ -557,7 +569,9 @@ pub(crate) fn run_plan_obs_hankel(
                     id: "plan-obs.hankel.separating_word".to_owned(),
                     kind: FindingKind::Counterexample,
                     severity: Severity::Blocking,
-                    code: "non_isomorphic_realizations".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::NonIsomorphicRealizations,
+                    ),
                     title: format!("shortest separating word: [{}]", sep.path.join(", ")),
                     detail: sep.to_json(),
                     locations: trace_locs.clone(),
@@ -571,7 +585,7 @@ pub(crate) fn run_plan_obs_hankel(
             id: "plan-obs.hankel.synthesis_refuted".to_owned(),
             kind: FindingKind::Counterexample,
             severity: Severity::Blocking,
-            code: "hankel_realization_refuted".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::HankelRealizationRefuted),
             title: "trace Hankel synthesis or reevaluation refuted".to_owned(),
             detail: WireJson::obj([("trace", WireJson::Str(trace_id.to_owned()))]),
             locations: trace_locs,

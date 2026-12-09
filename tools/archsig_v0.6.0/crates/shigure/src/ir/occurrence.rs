@@ -3,7 +3,7 @@
 
 use crate::algebra::congruence::{OpOutputRecord, PredicateRecord, PredicateRecordKind};
 use crate::ir::provenance::Provenance;
-use crate::ir::validate::{ValidationError, require_non_empty, validate_nonempty_provenance};
+use crate::ir::validate::{ValidationError, require_non_empty};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// sort 仕様（固定値 sort かどうかを区別する）。
@@ -162,19 +162,26 @@ impl CheckedOccurrenceTask {
     pub fn undeclared_unobserved_slots(&self) -> &[String] {
         &self.undeclared_unobserved_slots
     }
+
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: None,
+            provenance: self.provenance.clone(),
+        }
+    }
 }
 
 pub fn validate_occurrence_task(
-    mut spec: OccurrenceTaskSpec,
+    spec: OccurrenceTaskSpec,
 ) -> Result<CheckedOccurrenceTask, ValidationError> {
-    require_non_empty(&spec.name, "occurrence.name")?;
-    validate_nonempty_provenance(&spec.provenance, &format!("occurrence `{}`", spec.name))?;
-    if spec.max_congruence_steps == 0 {
-        spec.max_congruence_steps = crate::limits::active_limits().max_congruence_steps;
-    }
-    if spec.max_partitions == 0 {
-        spec.max_partitions = crate::limits::active_limits().max_set_partitions;
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "occurrence",
+        &spec.name,
+        None,
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
 
     let mut sort_elems: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for s in &spec.sorts {

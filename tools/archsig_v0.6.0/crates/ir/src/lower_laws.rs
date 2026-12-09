@@ -33,7 +33,7 @@ fn lower_params(params: &[CheckedParam]) -> Vec<(String, ResolvedType)> {
 pub(crate) fn lower_views(
     laws: &CheckedLawCatalog,
     _catalog: &CheckedSchemaCatalog,
-) -> BTreeMap<String, IrView> {
+) -> crate::error::IrResult<BTreeMap<String, IrView>> {
     let mut out = BTreeMap::new();
     for (mn, lm) in &laws.modules {
         for (vq, cv) in &lm.views {
@@ -48,7 +48,7 @@ pub(crate) fn lower_views(
                     name: cv.short_name.clone(),
                     params: lower_params(&cv.params),
                     ret_ty: cv.ret_ty.clone(),
-                    observe_cost: cv.observe_cost.as_ref().map(lower_rat),
+                    observe_cost: cv.observe_cost.as_ref().map(try_lower_rat).transpose()?,
                     support_fields: refs.type_fields,
                     referenced_views,
                     body: cv.body.clone(),
@@ -56,7 +56,7 @@ pub(crate) fn lower_views(
             );
         }
     }
-    out
+    Ok(out)
 }
 
 pub(crate) fn expand_view_supports(
@@ -133,7 +133,7 @@ pub(crate) fn lower_exposes(
     laws: &CheckedLawCatalog,
     _catalog: &CheckedSchemaCatalog,
     views: &BTreeMap<String, IrView>,
-) -> BTreeMap<String, IrExpose> {
+) -> crate::error::IrResult<BTreeMap<String, IrExpose>> {
     let mut out = BTreeMap::new();
     for (mn, lm) in &laws.modules {
         for (qname, ex) in &lm.exposes {
@@ -156,7 +156,7 @@ pub(crate) fn lower_exposes(
                     CheckedExposeClause::OptionalReads { expr, cost } => {
                         let (fields, vs) = expand_refs_with_views(&[expr], views);
                         referenced_views.extend(vs);
-                        let ir_cost = cost.as_ref().map(lower_rat);
+                        let ir_cost = cost.as_ref().map(try_lower_rat).transpose()?;
                         optional_reads.push(IrOptionalRead {
                             fields,
                             cost: ir_cost.clone(),
@@ -173,7 +173,7 @@ pub(crate) fn lower_exposes(
                         referenced_views.extend(vs);
                         clauses.push(IrExposeClause::ObserveCost {
                             expr: expr.clone(),
-                            cost: lower_rat(cost),
+                            cost: try_lower_rat(cost)?,
                         });
                     }
                 }
@@ -202,7 +202,7 @@ pub(crate) fn lower_exposes(
             );
         }
     }
-    out
+    Ok(out)
 }
 
 pub(crate) fn lower_invariants(
@@ -331,7 +331,7 @@ pub(crate) fn lower_change_model(
     laws: &CheckedLawCatalog,
     _catalog: &CheckedSchemaCatalog,
     views: &BTreeMap<String, IrView>,
-) -> ChangeModel {
+) -> crate::error::IrResult<ChangeModel> {
     let mut changes = BTreeMap::new();
     for (mn, lm) in &laws.modules {
         for (qname, ch) in &lm.changes {
@@ -372,7 +372,7 @@ pub(crate) fn lower_change_model(
                         value,
                         cost,
                     } => {
-                        let ir_cost = cost.as_ref().map(lower_rat);
+                        let ir_cost = cost.as_ref().map(try_lower_rat).transpose()?;
                         target_fields.insert((owner_type_qname.clone(), field.clone()));
                         allows.push(IrAllowRule {
                             target_param: target.clone(),
@@ -404,7 +404,7 @@ pub(crate) fn lower_change_model(
                         referenced_views.extend(vs);
                         ir_clauses.push(IrChangeClause::ObserveCost {
                             expr: expr.clone(),
-                            cost: lower_rat(cost),
+                            cost: try_lower_rat(cost)?,
                         });
                     }
                     CheckedChangeClause::Goal(expr) => {
@@ -443,7 +443,7 @@ pub(crate) fn lower_change_model(
                     module: mn.clone(),
                     name: ch.short_name.clone(),
                     params: lower_params(&ch.params),
-                    default_cost: ch.default_cost.as_ref().map(lower_rat),
+                    default_cost: ch.default_cost.as_ref().map(try_lower_rat).transpose()?,
                     fixed_decls,
                     fixed_fields,
                     allows,
@@ -461,14 +461,14 @@ pub(crate) fn lower_change_model(
             );
         }
     }
-    ChangeModel { changes }
+    Ok(ChangeModel { changes })
 }
 
 pub(crate) fn lower_correspondence_model(
     laws: &CheckedLawCatalog,
     _catalog: &CheckedSchemaCatalog,
     views: &BTreeMap<String, IrView>,
-) -> CorrespondenceModel {
+) -> crate::error::IrResult<CorrespondenceModel> {
     let mut correspondences = BTreeMap::new();
     let mut migrations = BTreeMap::new();
     for (mn, lm) in &laws.modules {
@@ -725,7 +725,7 @@ pub(crate) fn lower_correspondence_model(
                             to_phase: to_phase.clone(),
                             via: via.clone(),
                             changes: changes.clone(),
-                            cost: cost.as_ref().map(lower_rat),
+                            cost: cost.as_ref().map(try_lower_rat).transpose()?,
                             width: *width,
                             after: after.clone(),
                         });
@@ -750,10 +750,10 @@ pub(crate) fn lower_correspondence_model(
             );
         }
     }
-    CorrespondenceModel {
+    Ok(CorrespondenceModel {
         correspondences,
         migrations,
-    }
+    })
 }
 
 fn view_has_rem(vq: &str, views: &BTreeMap<String, IrView>, visited: &mut HashSet<String>) -> bool {
@@ -782,9 +782,14 @@ fn expr_has_rem(expr: &TypedExpr) -> bool {
     found
 }
 
-fn lower_rat(r: &RatOrIntLit) -> IrRat {
+fn try_lower_rat(r: &RatOrIntLit) -> crate::error::IrResult<IrRat> {
     match r {
-        RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
-        RatOrIntLit::Rat { num, den } => IrRat::new(num.clone(), den.clone()),
+        RatOrIntLit::Int(n) => Ok(IrRat::from_int(n.clone())),
+        RatOrIntLit::Rat { num, den } => IrRat::try_new(num.clone(), den.clone()).ok_or_else(|| {
+            crate::error::IrError::invalid(
+                "zero_denominator",
+                format!("rational literal `{num}/{den}` has zero denominator"),
+            )
+        }),
     }
 }

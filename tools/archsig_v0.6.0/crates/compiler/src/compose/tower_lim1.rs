@@ -5,8 +5,8 @@ use crate::poly_lower::{PolyLowerEnv, coeff_domain_from_stats, expr_to_poly, pol
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_eval::EvalError;
 use archsig_ir::{
-    CoeffDomainStats, Finding, FindingKind, IrCorrClause, IrCorrespondence, IrResult, Severity,
-    WireJson,
+    CoeffDomainStats, Finding, FindingCode, FindingKind, IrCorrClause, IrCorrespondence, IrResult,
+    Severity, WireJson,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
@@ -103,7 +103,7 @@ pub(crate) fn tower_report_to_finding(
         id: "f_tower_lim1_obstruction".to_owned(),
         kind: FindingKind::Obstruction,
         severity,
-        code: "tower_lim1_obstruction".to_owned(),
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::TowerLim1Obstruction),
         title: format!(
             "反復塔で全有限段可解ながら lim1 大域整合障害を検出 (p={prime}, Cech torsion={cech_torsion_order}, class={residue_class})"
         ),

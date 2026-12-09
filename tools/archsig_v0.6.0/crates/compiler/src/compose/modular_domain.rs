@@ -11,9 +11,9 @@ use archsig_eval::EvalError;
 use archsig_ir::model::{IrOperation, IrSnapshot};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrResult, ProofScopeKind,
-    ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult,
+    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind,
+    UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::ast::expr::{BinaryOp, QuantKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -524,7 +524,7 @@ fn push_report_and_findings(
         id: format!("f_mod_dom_{}", findings.len()),
         kind: FindingKind::Obstruction,
         severity: Severity::Blocking,
-        code: "modular_domain_expansion_leak".to_owned(),
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::ModularDomainExpansionLeak),
         title,
         detail,
         locations: locations.to_vec(),

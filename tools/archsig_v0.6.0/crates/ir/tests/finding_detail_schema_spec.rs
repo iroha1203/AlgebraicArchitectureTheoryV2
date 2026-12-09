@@ -19,7 +19,7 @@ fn mk_finding(kind: FindingKind, code: &str, detail: WireJson) -> Finding {
         id: "f_test".to_owned(),
         kind,
         severity: Severity::Blocking,
-        code: code.to_owned(),
+        code: FindingCode::parse(code).unwrap_or_else(|| panic!("unknown test code `{code}`")),
         title: "test finding".to_owned(),
         detail,
         locations: Vec::new(),
@@ -176,13 +176,21 @@ fn domain_finding_builders_and_negative_validations() {
         validate_finding_detail(f).unwrap_or_else(|e| panic!("failed for {}: {e}", f.code));
     }
 
-    // 未知コードは fail-closed で拒否される。
-    let unknown = mk_finding(
+    // 未知コードは Finding::from_wire_json / FindingCode::parse の段階で fail-closed に拒否される。
+    assert!(FindingCode::parse("totally_unknown_custom_code").is_none());
+    let mut unknown_json = mk_finding(
         FindingKind::Violation,
-        "totally_unknown_custom_code",
+        "why_not_fix_violated",
         detail_text("msg"),
-    );
-    assert!(validate_finding_detail(&unknown).is_err());
+    )
+    .to_wire_json();
+    if let WireJson::Obj(ref mut map) = unknown_json {
+        map.insert(
+            "code".to_owned(),
+            WireJson::Str("totally_unknown_custom_code".to_owned()),
+        );
+    }
+    assert!(Finding::from_wire_json(&unknown_json).is_err());
 
     // 空オブジェクト `{}` は非空規約により fail-closed で拒否される。
     let empty_obj = mk_finding(

@@ -1,7 +1,7 @@
 //! 経路 3: `Q` 上の厳密有理線形等式＋閉半空間（`<=`, `>=`）ソルバ（Fourier–Motzkin + Farkas + IIS）。
 
 use archsig_common::control::{Checkpoint, Control, Signal};
-use archsig_ir::UndeterminedCode;
+use archsig_ir::{ResourceLimitInfo, UndeterminedCode};
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::{ShigureLimits, ShigureLimitsExt};
@@ -53,6 +53,7 @@ pub enum HalfspaceOutcome {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
     },
     Interrupted {
@@ -92,6 +93,7 @@ pub fn solve_rational_halfspace(
         if c.coeffs.len() != num_vars {
             return HalfspaceOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "halfspace equality variable arity mismatch".to_owned(),
             };
         }
@@ -118,6 +120,7 @@ pub fn solve_rational_halfspace(
         if c.coeffs.len() != num_vars {
             return HalfspaceOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "halfspace inequality variable arity mismatch".to_owned(),
             };
         }
@@ -190,6 +193,11 @@ pub fn solve_rational_halfspace(
                     if next_rows.len() > max_fm_rows {
                         return HalfspaceOutcome::Undetermined {
                             code: UndeterminedCode::ResourceLimitExceeded,
+                            limit_info: Some(ResourceLimitInfo::new(
+                                "max_enum_points",
+                                max_fm_rows as u64,
+                                next_rows.len() as u64,
+                            )),
                             detail: format!(
                                 "Fourier-Motzkin intermediate row count {} exceeds max_enum_points={max_fm_rows}",
                                 next_rows.len()
@@ -213,6 +221,7 @@ pub fn solve_rational_halfspace(
         Err(detail) => {
             return HalfspaceOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail,
             };
         }
@@ -349,12 +358,19 @@ fn combine_rows(
 fn check_rat_limit(r: &Rat, limits: &ShigureLimits) -> Result<(), Box<HalfspaceOutcome>> {
     if let Err(err) = limits.check_coeff(r, "rational_halfspace") {
         return Err(Box::new(match err {
-            AlgebraError::ResourceLimitExceeded { detail, .. } => HalfspaceOutcome::Undetermined {
+            AlgebraError::ResourceLimitExceeded {
+                limit_name,
+                limit,
+                observed,
+                detail,
+            } => HalfspaceOutcome::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
                 detail,
             },
             other => HalfspaceOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: other.to_string(),
             },
         }));

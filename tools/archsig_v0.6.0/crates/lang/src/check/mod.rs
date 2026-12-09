@@ -154,14 +154,16 @@ pub fn resolve_rel_path(base: &Path, rel: &str) -> LangResult<PathBuf> {
         return Err(LangError::invalid(
             "unsafe_workspace_path",
             format!("absolute workspace path `{rel}` is forbidden"),
-        ));
+        )
+        .with_path(rel));
     }
     for comp in p.components() {
         if matches!(comp, Component::ParentDir) {
             return Err(LangError::invalid(
                 "unsafe_workspace_path",
                 format!("parent traversal `..` in workspace path `{rel}` is forbidden"),
-            ));
+            )
+            .with_path(rel));
         }
     }
     Ok(base.join(p))

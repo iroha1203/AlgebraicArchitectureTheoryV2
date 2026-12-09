@@ -41,29 +41,22 @@ pub fn solve_observation_task_with_pair_cap(
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
     let provenance = build_obs_provenance(task, family);
-    let mut checks = Vec::new();
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "observation",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     let missing = task.unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
-        return undetermined_obs(
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnobservedDependency { slots: missing },
-        );
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
 
-    let max_obs_indices = crate::limits::active_limits().max_obs_indices;
+    let max_obs_indices = runner.limits().max_obs_indices;
     if task.observations().len() > max_obs_indices {
         let reason = SilenceReason::ResourceLimitExceeded {
             limit_name: "max_obs_indices".to_owned(),
@@ -74,12 +67,12 @@ pub fn solve_observation_task_with_pair_cap(
                 task.observations().len()
             ),
         };
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "observation_indices_within_limit",
             MathClause::G142G6,
             reason.code(),
-        ));
-        return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        );
+        return runner.undetermined(reason);
     }
     if task.observations().len() > u64::BITS as usize {
         let reason = SilenceReason::FiniteEnumerationOutOfScope {
@@ -88,34 +81,31 @@ pub fn solve_observation_task_with_pair_cap(
                 task.observations().len()
             ),
         };
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "observation_indices_within_limit",
             MathClause::G142G6,
             reason.code(),
-        ));
-        return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        );
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "observation_indices_within_limit",
-        MathClause::G142G6,
-    ));
+    runner.check_passed("observation_indices_within_limit", MathClause::G142G6);
 
-    if let Err(reason) = check_family_presentations_applicability(family, &mut checks) {
-        return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+    if let Err(reason) = check_family_presentations_applicability(family, runner.checks_mut()) {
+        return runner.undetermined(reason);
     }
-    if point_domain == PointDomain::UniversalRing {
+    if *runner.point_domain() == PointDomain::UniversalRing {
         let reason = SilenceReason::UniversalRingOutOfScope {
             detail: "plan-obs requires a concrete point domain, not universal_ring".to_owned(),
         };
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "observation_point_domain_concrete",
             MathClause::G142G6,
             reason.code(),
-        ));
-        return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+        );
+        return runner.undetermined(reason);
     }
 
-    let limits = crate::limits::active_limits();
+    let (point_domain, limits, mut checks, provenance) = runner.into_parts();
     let u_list = match enumerate_realizations_for_base_with_limit(
         family,
         task.base_value(),

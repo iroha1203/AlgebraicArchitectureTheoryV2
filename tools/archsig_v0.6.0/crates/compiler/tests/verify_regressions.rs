@@ -386,10 +386,9 @@ archmap M using S {
                     ("field", WireJson::Str("y".to_owned())),
                     (
                         "value",
-                        encode_ir_value(&IrValue::Rat(archsig_ir::IrRat::new(
-                            BigInt::from(9),
-                            BigInt::from(1),
-                        ))),
+                        encode_ir_value(&IrValue::Rat(
+                            archsig_ir::IrRat::try_new(BigInt::from(9), BigInt::from(1)).unwrap(),
+                        )),
                     ),
                 ]),
                 WireJson::obj([
@@ -397,10 +396,9 @@ archmap M using S {
                     ("field", WireJson::Str("y".to_owned())),
                     (
                         "value",
-                        encode_ir_value(&IrValue::Rat(archsig_ir::IrRat::new(
-                            BigInt::from(9),
-                            BigInt::from(1),
-                        ))),
+                        encode_ir_value(&IrValue::Rat(
+                            archsig_ir::IrRat::try_new(BigInt::from(9), BigInt::from(1)).unwrap(),
+                        )),
                     ),
                 ]),
             ]),

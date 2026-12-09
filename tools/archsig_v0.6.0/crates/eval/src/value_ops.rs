@@ -3,8 +3,8 @@
 use crate::error::{EvalError, EvalResult};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    BinaryOp, IrRat, IrValue, ProvenanceRef, SourceLocation, TypedPattern, TypedPatternKind,
-    UnaryOp, UndeterminedCode, provenance_to_location,
+    BinaryOp, IrRat, IrValue, ProvenanceRef, ResourceLimitInfo, SourceLocation, TypedPattern,
+    TypedPatternKind, UnaryOp, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::{BigInt, BigUint};
@@ -12,8 +12,50 @@ use num_integer::Integer;
 use num_traits::{One, Zero};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Missing スロットキー: `(snapshot_id, subject_id, field_name)`。
-pub type SlotKey = (String, String, String);
+/// Missing スロットキー（map インデックスアクセス時は `map_key` で分離保持）。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SlotKey {
+    pub snapshot: String,
+    pub subject: String,
+    pub field: String,
+    pub map_key: Option<String>,
+}
+
+impl SlotKey {
+    pub fn new(
+        snapshot: impl Into<String>,
+        subject: impl Into<String>,
+        field: impl Into<String>,
+    ) -> Self {
+        Self {
+            snapshot: snapshot.into(),
+            subject: subject.into(),
+            field: field.into(),
+            map_key: None,
+        }
+    }
+
+    pub fn with_map_key(
+        snapshot: impl Into<String>,
+        subject: impl Into<String>,
+        field: impl Into<String>,
+        map_key: impl Into<String>,
+    ) -> Self {
+        Self {
+            snapshot: snapshot.into(),
+            subject: subject.into(),
+            field: field.into(),
+            map_key: Some(map_key.into()),
+        }
+    }
+
+    pub fn display_field(&self) -> String {
+        match &self.map_key {
+            Some(key) => format!("{}[{key}]", self.field),
+            None => self.field.clone(),
+        }
+    }
+}
 
 /// 三値・欠測分離評価値。`LitInt` は AST 上の型未確定整数リテラル（`Z` / `Q` 文脈型付け用）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,7 +111,7 @@ impl EvalTrace {
 /// スキーマ型に従って `ArchMap` 側の整数リテラルを `Q`（または構造内）へ正規化する。
 pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
     match (val, ty) {
-        (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::new(n.clone(), 1.into())),
+        (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::from_int(n.clone())),
         (IrValue::Int(n), ResolvedType::Fp(p)) => {
             let value = if p.is_zero() {
                 n.clone()
@@ -142,9 +184,10 @@ pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     match (op, v) {
         (UnaryOp::Not, IrValue::Bool(b)) => Ok(EvalVal::Known(IrValue::Bool(!b))),
         (UnaryOp::Neg, IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(-n))),
-        (UnaryOp::Neg, IrValue::Rat(r)) => {
-            Ok(EvalVal::Known(IrValue::Rat(IrRat::new(-r.num, r.den))))
-        }
+        (UnaryOp::Neg, IrValue::Rat(r)) => Ok(EvalVal::Known(IrValue::Rat(
+            IrRat::try_new(-r.num, r.den)
+                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+        ))),
         (UnaryOp::Neg, IrValue::Fp { value, modulus }) => {
             let neg = (-value).mod_floor(&BigInt::from(modulus.clone()));
             Ok(EvalVal::Known(IrValue::Fp {
@@ -173,8 +216,8 @@ fn pow_bigint_checked(
 ) -> EvalResult<BigInt> {
     check_eval_control(control, "pow bigint interrupted")?;
     if base.bits() > max_bigint_bits {
-        return Err(EvalError::undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
+        return Err(EvalError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bigint_bits, base.bits()),
             format!(
                 "pow base bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
                 base.bits()
@@ -193,8 +236,8 @@ fn pow_bigint_checked(
     if base.bits() >= 2 {
         let lower_bits = (base.bits() - 1).saturating_mul(u64::from(exp));
         if lower_bits > max_bigint_bits {
-            return Err(EvalError::undetermined(
-                UndeterminedCode::ResourceLimitExceeded,
+            return Err(EvalError::resource_limit(
+                ResourceLimitInfo::new("max_bigint_bits", max_bigint_bits, lower_bits),
                 format!(
                     "pow result bit length >= {lower_bits} exceeds max_bigint_bits ({max_bigint_bits})"
                 ),
@@ -208,8 +251,8 @@ fn pow_bigint_checked(
         if exp & 1 == 1 {
             acc *= &cur;
             if acc.bits() > max_bigint_bits {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::ResourceLimitExceeded,
+                return Err(EvalError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bigint_bits, acc.bits()),
                     format!(
                         "pow result bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
                         acc.bits()
@@ -221,8 +264,8 @@ fn pow_bigint_checked(
         if exp > 0 {
             cur = &cur * &cur;
             if cur.bits() > max_bigint_bits {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::ResourceLimitExceeded,
+                return Err(EvalError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bigint_bits, cur.bits()),
                     format!(
                         "pow intermediate bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
                         cur.bits()
@@ -258,12 +301,15 @@ pub fn eval_pow(
         EvalVal::Known(IrValue::Rat(r)) => {
             let num = pow_bigint_checked(r.num, exp, max_bigint_bits, control)?;
             let den = pow_bigint_checked(r.den, exp, max_bigint_bits, control)?;
-            Ok(EvalVal::Known(IrValue::Rat(IrRat::new(num, den))))
+            Ok(EvalVal::Known(IrValue::Rat(
+                IrRat::try_new(num, den)
+                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+            )))
         }
         EvalVal::Known(IrValue::Fp { value, modulus }) => {
             if modulus.bits() > max_bigint_bits {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::ResourceLimitExceeded,
+                return Err(EvalError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bigint_bits, modulus.bits()),
                     format!(
                         "Fp modulus bit length {} exceeds max_bigint_bits ({max_bigint_bits})",
                         modulus.bits()
@@ -317,7 +363,7 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
         return Ok(match expected_ty {
             Some(ResolvedType::Z) => EvalVal::Known(IrValue::Int(BigInt::zero())),
             Some(ResolvedType::Q) => {
-                EvalVal::Known(IrValue::Rat(IrRat::new(BigInt::zero(), 1.into())))
+                EvalVal::Known(IrValue::Rat(IrRat::from_int(BigInt::zero())))
             }
             Some(ResolvedType::Fp(p)) => EvalVal::Known(IrValue::Fp {
                 value: BigInt::zero(),
@@ -334,9 +380,10 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
     for item in iter {
         acc = match (acc, item) {
             (IrValue::Int(a), IrValue::Int(b)) => IrValue::Int(a + b),
-            (IrValue::Rat(a), IrValue::Rat(b)) => {
-                IrValue::Rat(IrRat::new(a.num * &b.den + b.num * &a.den, a.den * b.den))
-            }
+            (IrValue::Rat(a), IrValue::Rat(b)) => IrValue::Rat(
+                IrRat::try_new(a.num * &b.den + b.num * &a.den, a.den * b.den)
+                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+            ),
             (
                 IrValue::Fp {
                     value: a,
@@ -374,10 +421,10 @@ fn align_known_pair(lhs: EvalVal, rhs: EvalVal) -> Result<(IrValue, IrValue), BT
             Err(missing_slots)
         }
         (EvalVal::LitInt(n), EvalVal::Known(IrValue::Rat(r))) => {
-            Ok((IrValue::Rat(IrRat::new(n, 1.into())), IrValue::Rat(r)))
+            Ok((IrValue::Rat(IrRat::from_int(n)), IrValue::Rat(r)))
         }
         (EvalVal::Known(IrValue::Rat(r)), EvalVal::LitInt(n)) => {
-            Ok((IrValue::Rat(r), IrValue::Rat(IrRat::new(n, 1.into()))))
+            Ok((IrValue::Rat(r), IrValue::Rat(IrRat::from_int(n))))
         }
         (EvalVal::LitInt(n), EvalVal::Known(IrValue::Fp { value, modulus })) => {
             let v = n.mod_floor(&BigInt::from(modulus.clone()));
@@ -457,11 +504,12 @@ fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
         }
         (IrValue::Rat(a), IrValue::Rat(b)) => {
             let res = match op {
-                BinaryOp::Add => IrRat::new(a.num * &b.den + b.num * &a.den, a.den * b.den),
-                BinaryOp::Sub => IrRat::new(a.num * &b.den - b.num * &a.den, a.den * b.den),
-                BinaryOp::Mul => IrRat::new(a.num * b.num, a.den * b.den),
+                BinaryOp::Add => IrRat::try_new(a.num * &b.den + b.num * &a.den, a.den * b.den),
+                BinaryOp::Sub => IrRat::try_new(a.num * &b.den - b.num * &a.den, a.den * b.den),
+                BinaryOp::Mul => IrRat::try_new(a.num * b.num, a.den * b.den),
                 _ => return Err(EvalError::invalid("unexpected arith op")),
-            };
+            }
+            .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
             Ok(EvalVal::Known(IrValue::Rat(res)))
         }
         (
@@ -566,7 +614,9 @@ pub fn match_pattern(
             _ => false,
         },
         TypedPatternKind::Rat { num, den } => {
-            let target = IrRat::new(num.clone(), den.clone());
+            let Some(target) = IrRat::try_new(num.clone(), den.clone()) else {
+                return false;
+            };
             matches!(val, IrValue::Rat(r) if r == &target)
         }
         TypedPatternKind::Fp { value, modulus } => {

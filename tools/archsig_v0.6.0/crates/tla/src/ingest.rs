@@ -626,7 +626,9 @@ fn build_ingest_outcome(
                 id: "tla.invariant_violated".to_owned(),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "tla_invariant_violated".to_owned(),
+                code: archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::TlaInvariantViolated,
+                ),
                 title: format!("TLC counterexample violated `{law_label}` ({inv})"),
                 detail: detail_wire.clone(),
                 locations: ce_locations.clone(),
@@ -649,7 +651,9 @@ fn build_ingest_outcome(
                 id: "tla.deadlock".to_owned(),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "tla_deadlock_reached".to_owned(),
+                code: archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::TlaDeadlockReached,
+                ),
                 title: "TLC reached deadlock state with no enabled operation".to_owned(),
                 detail: detail_wire.clone(),
                 locations: ce_locations.clone(),
@@ -668,7 +672,9 @@ fn build_ingest_outcome(
                 id: "tla.bound_exceeded".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Warning,
-                code: "tla_bound_exceeded".to_owned(),
+                code: archsig_ir::FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::TlaBoundExceeded,
+                ),
                 title: "TLC violated TypeOK declared finite bound (not a Law refutation)"
                     .to_owned(),
                 detail: detail_wire.clone(),
@@ -698,7 +704,9 @@ fn build_ingest_outcome(
             id: format!("tla.lock_drift.{i}"),
             kind: FindingKind::Violation,
             severity: Severity::Warning,
-            code: "existing_anchor_drift_preserved".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExistingAnchorDriftPreserved,
+            ),
             title: w.message.clone(),
             detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
             locations: Vec::new(),

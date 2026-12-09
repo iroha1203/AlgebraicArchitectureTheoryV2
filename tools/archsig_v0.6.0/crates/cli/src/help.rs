@@ -332,7 +332,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             id: "help.commands".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "cli_help".to_owned(),
+            code: archsig_ir::FindingCode::Domain(archsig_ir::DomainFindingCode::CliHelp),
             title: summary,
             detail: WireJson::obj(detail_pairs),
             locations: Vec::new(),

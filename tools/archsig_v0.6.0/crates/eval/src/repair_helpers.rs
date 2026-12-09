@@ -29,7 +29,8 @@ pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Opti
 }
 
 pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+    IrRat::try_new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+        .expect("nonzero IrRat denominators")
 }
 
 pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;
@@ -74,14 +75,13 @@ pub(crate) fn collect_change_entity_domains(
         };
         total = total.saturating_mul(vals.len());
         if total > max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new("max_enum_points", max_pts as u64, total as u64),
+                format!(
                     "change `{}` {context_label} {total} exceeds max_enum_points={max_pts}",
                     ch.qname
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         domains.push((pname.clone(), vals));
     }
@@ -321,7 +321,7 @@ pub fn collect_change_slot_info(
         let default_cost = ch
             .default_cost
             .clone()
-            .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+            .unwrap_or_else(|| IrRat::from_int(1.into()));
         match collect_finite_allow_slots(AllowSlotsArgs {
             ir,
             snap_id,
@@ -554,14 +554,17 @@ pub(crate) fn collect_fixed_views<'a>(
             let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
             total = total.saturating_mul(vals.len());
             if total > max_pts {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!(
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        total as u64,
+                    ),
+                    format!(
                         "fixed view `{}` tuple enumeration {total} exceeds max_enum_points={max_pts}",
                         view.qname
                     ),
-                    missing_slots: BTreeSet::new(),
-                });
+                ));
             }
             param_domains.push(vals);
         }
@@ -693,14 +696,13 @@ pub(crate) fn collect_finite_scalar_envs(
         let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
         total = total.saturating_mul(vals.len());
         if total > max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new("max_enum_points", max_pts as u64, total as u64),
+                format!(
                     "change `{}` parameter enumeration {total} exceeds max_enum_points={max_pts}",
                     ch.qname
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         scalar_domains.push((pname.clone(), vals));
     }

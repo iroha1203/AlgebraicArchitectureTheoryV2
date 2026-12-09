@@ -308,18 +308,21 @@ fn enumerate_component(
     if pos == cctx.slot_indices.len() {
         cctx.visited += 1;
         if cctx.visited > args.max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    args.max_pts as u64,
+                    cctx.visited as u64,
+                ),
+                format!(
                     "finite repair component exceeded max_enum_points={}",
                     args.max_pts
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         let mut ov = SnapshotOverlay::for_snapshot(args.snap_id);
         let mut changed_count = 0usize;
-        let mut cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+        let mut cost = IrRat::from_int(BigInt::from(0));
         for (k, (val, c, chg)) in current.iter() {
             ov.insert_known(k.clone(), val.clone());
             if *chg {
@@ -349,7 +352,7 @@ fn enumerate_component(
         let eff_cost = if is_changed {
             cost.clone()
         } else {
-            IrRat::new(0.into(), 1.into())
+            IrRat::from_int(0.into())
         };
         current.insert(
             (slot.subject_id.clone(), slot.field_name.clone()),
@@ -381,14 +384,17 @@ pub(crate) fn solve_decomposed_finite_repair(
 
     let (mut dsu, subj_to_idx, components) = build_slot_components(&args, snap, &invs);
     if components.len() <= 1 {
-        return Err(EvalError::Undetermined {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_enum_points",
+                args.max_pts as u64,
+                (args.max_pts + 1) as u64,
+            ),
+            format!(
                 "finite repair space exceeds max_enum_points={} and could not decompose cleanly",
                 args.max_pts
             ),
-            missing_slots: BTreeSet::new(),
-        });
+        ));
     }
 
     let mut comp_subjects_map: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
@@ -619,7 +625,7 @@ pub(crate) fn solve_decomposed_finite_repair(
         let init_cost = init_idx
             .iter()
             .enumerate()
-            .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
+            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
             });
         let mut heap: BinaryHeap<Reverse<(IrRat, Vec<usize>)>> = BinaryHeap::new();
@@ -645,7 +651,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                         let nxt_cost = nxt
                             .iter()
                             .enumerate()
-                            .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
+                            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
                                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
                             });
                         heap.push(Reverse((nxt_cost, nxt)));
@@ -695,14 +701,17 @@ pub(crate) fn solve_decomposed_finite_repair(
                 },
             });
         }
-        return Err(EvalError::Undetermined {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_enum_points",
+                args.max_pts as u64,
+                args.max_pts as u64,
+            ),
+            format!(
                 "decomposed finite repair candidates failed global reevaluation within budget for `{}`",
                 args.ch.qname
             ),
-            missing_slots: BTreeSet::new(),
-        });
+        ));
     }
 
     verified_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
@@ -729,7 +738,7 @@ fn build_merged_candidate(
 ) -> EvalResult<FiniteRepairSolution> {
     let mut assignments = healthy_assignments.clone();
     let mut changed_scope = BTreeSet::new();
-    let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+    let mut total_cost = IrRat::from_int(BigInt::from(0));
     for sol in picked {
         for (k, (val, c, chg)) in &sol.assignments {
             assignments.insert(k.clone(), val.clone());

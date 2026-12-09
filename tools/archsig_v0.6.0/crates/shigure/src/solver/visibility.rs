@@ -3,107 +3,55 @@
 
 use super::visibility_affine::solve_affine;
 use super::visibility_table::solve_finite_table;
-use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::visibility::VisibilityOutcomeDetail;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::term::CoeffDomain;
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::visibility::CheckedVisibilityTask;
+use crate::solver::runner::TaskRunner;
 
 /// `shigure_visibility` の計算核入口（AAT 第20章 §20.9–20.11）。
 pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
-    let point_domain = match &domain {
-        CoeffDomain::Z => PointDomain::IntegerPoints,
-        CoeffDomain::Q => PointDomain::RationalPoints,
-        CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-    };
     let spec = task.spec();
-    let mut clauses = Vec::new();
-    let mut checks = Vec::new();
+    let runner = TaskRunner::with_empty_clauses("visibility", domain.clone(), task.provenance());
+    runner.run(|r| {
+        r.require_observed(&spec.unobserved_slots, MathClause::G140P0Dot1)?;
 
-    if !spec.unobserved_slots.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", spec.unobserved_slots.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: spec.unobserved_slots.clone(),
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(task.provenance().origins.clone(), clauses),
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
-
-    if spec.nonlinear_out_of_scope {
-        clauses.push(MathClause::AatCh20Set20Dot18);
-        checks.push(ApplicabilityCheck::failed(
-            "affine_or_finite_visibility_scope",
-            MathClause::AatCh20Set20Dot18,
-            "nonlinear_out_of_scope",
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
-                point_domain: point_domain.clone(),
+        if spec.nonlinear_out_of_scope {
+            r.fail(
+                "affine_or_finite_visibility_scope",
+                MathClause::AatCh20Set20Dot18,
+                "nonlinear_out_of_scope",
+            );
+            return Err(SilenceReason::NonLinearRationalOrIntegerExistence {
+                point_domain: r.point_domain().clone(),
                 detail: "visibility completion handles finite tables and affine families; nonlinear infinite domain is outside decidable scope"
                     .to_owned(),
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(task.provenance().origins.clone(), clauses),
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "affine_or_finite_visibility_scope",
-        MathClause::AatCh20Set20Dot18,
-    ));
-
-    let res = if let Some(ft) = &spec.finite_table {
-        solve_finite_table(ft, &mut clauses, &mut checks)
-    } else if let Some(af) = &spec.affine {
-        solve_affine(af, &domain, &mut clauses, &mut checks)
-    } else {
-        unreachable!("CheckedVisibilityTask guarantees exactly one of finite_table or affine")
-    };
-
-    match res {
-        Ok((detail, established)) => {
-            let origins = collect_visibility_origins(task, &detail);
-            let verdict = if established && detail.completion_exists && detail.reevaluation.matched
-            {
-                Verdict::Established
-            } else {
-                Verdict::Refuted
-            };
-            build_outcome(
-                verdict,
-                domain,
-                point_domain,
-                checks,
-                Provenance::new(origins, clauses),
-                Some(detail),
-            )
+            });
         }
-        Err(reason) => build_outcome(
-            Verdict::Undetermined(reason),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(task.provenance().origins.clone(), clauses),
-            None,
-        ),
-    }
+        r.check_passed(
+            "affine_or_finite_visibility_scope",
+            MathClause::AatCh20Set20Dot18,
+        );
+
+        let (checks, clauses) = r.checks_clauses_mut();
+        let (detail, established) = if let Some(ft) = &spec.finite_table {
+            solve_finite_table(ft, clauses, checks)?
+        } else if let Some(af) = &spec.affine {
+            solve_affine(af, &domain, clauses, checks)?
+        } else {
+            unreachable!("CheckedVisibilityTask guarantees exactly one of finite_table or affine")
+        };
+
+        let origins = collect_visibility_origins(task, &detail);
+        r.add_origins(origins);
+        let verdict = if established && detail.completion_exists && detail.reevaluation.matched {
+            Verdict::Established
+        } else {
+            Verdict::Refuted
+        };
+        Ok((verdict, SolverDetail::Visibility(Box::new(detail))))
+    })
 }
 
 fn collect_visibility_origins(
@@ -146,25 +94,4 @@ fn collect_visibility_origins(
         }
     }
     origins
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    visibility: Option<VisibilityOutcomeDetail>,
-) -> SolverOutcome {
-    let mut outcome = SolverOutcome::empty_fields(
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-    );
-    outcome.detail = visibility.map_or(SolverDetail::None, |d| {
-        SolverDetail::Visibility(Box::new(d))
-    });
-    outcome
 }

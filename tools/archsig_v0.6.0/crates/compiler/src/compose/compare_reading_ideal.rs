@@ -133,6 +133,7 @@ pub(crate) fn run_nerve_guarded<T>(
             code,
             detail,
             missing_slots,
+            ..
         }) => Err(LawComparisonOutcome::Undet {
             code,
             detail,

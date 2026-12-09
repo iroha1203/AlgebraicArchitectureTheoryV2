@@ -42,12 +42,16 @@ impl IrRat {
         }
     }
 
-    pub fn new(mut num: BigInt, mut den: BigInt) -> Self {
+    pub fn from_int(num: BigInt) -> Self {
+        Self {
+            num,
+            den: BigInt::from(1u8),
+        }
+    }
+
+    pub fn try_new(mut num: BigInt, mut den: BigInt) -> Option<Self> {
         if den.is_zero() {
-            return Self {
-                num: BigInt::zero(),
-                den: BigInt::from(1u8),
-            };
+            return None;
         }
         if den < BigInt::zero() {
             num = -num;
@@ -58,7 +62,7 @@ impl IrRat {
             num /= &g;
             den /= g;
         }
-        Self { num, den }
+        Some(Self { num, den })
     }
 
     pub fn to_display_string(&self) -> String {
@@ -685,4 +689,17 @@ impl UnifiedIr {
 /// `OriginMode` / `OriginKind` を IR 診断で扱う際のヘルパ表示。
 pub fn format_origin_tag(mode: OriginMode, kind: OriginKind) -> String {
     format!("{}/{}", mode.as_str(), kind.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ir_rat_try_new_rejects_zero_denominator() {
+        assert!(IrRat::try_new(BigInt::from(1), BigInt::from(0)).is_none());
+        let reduced = IrRat::try_new(BigInt::from(4), BigInt::from(-6)).unwrap();
+        assert_eq!(reduced.num, BigInt::from(-2));
+        assert_eq!(reduced.den, BigInt::from(3));
+    }
 }

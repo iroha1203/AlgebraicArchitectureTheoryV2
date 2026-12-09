@@ -12,9 +12,9 @@ use archsig_eval::EvalError;
 use archsig_ir::model::{FieldState, IrInterpretation, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrResult, ProofScopeKind,
-    ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult,
+    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind,
+    UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::ast::archmap::ValueExprKind;
 use archsig_lang::ast::expr::{BinaryOp, UnaryOp};
@@ -158,7 +158,7 @@ pub(crate) fn run_spectral_patch_checks(
             id: "f_spectral_mode_mismatch".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "spectral_mode_mismatch".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SpectralModeMismatch),
             title: format!(
                 "粗・細パッチ間で線形遷移の固有モード特性が一致しません（粗: {}, 細: {}）",
                 report.coarse_char_poly, report.fine_char_poly
@@ -221,8 +221,10 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => {
             let slots =
                 crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap.id, &missing_slots);
@@ -240,6 +242,7 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
                     missing_slots: slots,
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
+                    limit_info,
                 },
             )
             .map(Some);
@@ -259,6 +262,7 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
+                    limit_info: None,
                 },
             )
             .map(Some);
@@ -435,7 +439,9 @@ pub(crate) fn append_interpretation_spectral_monodromy(
                         id: format!("f_spectral_monodromy_{}", findings.len()),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Warning,
-                        code: "spectral_monodromy_obstruction".to_owned(),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::SpectralMonodromyObstruction,
+                        ),
                         title: format!(
                             "パラメータ `{param_name}` の変化に伴い操作 `{}` の線形遷移モードが入れ替わり、大域的に単一のモードを選べません（分岐 {}）",
                             op.name, br.id
@@ -623,15 +629,11 @@ fn extract_parametric_endomorphism(
         let aff = match lower_expr_aff_t(&pa.value, ent_param, param_name, &env, d) {
             Ok(a) => a,
             Err(LowerTError::Unobserved(field)) => {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::UnobservedDependency,
-                    detail: format!("unobserved slot `{subj_id}.{field}` in spectral operation"),
-                    missing_slots: BTreeSet::from([(
-                        snap_id.to_owned(),
-                        subj_id.to_owned(),
-                        field,
-                    )]),
-                });
+                return Err(EvalError::undetermined_with_missing(
+                    UndeterminedCode::UnobservedDependency,
+                    format!("unobserved slot `{subj_id}.{field}` in spectral operation"),
+                    BTreeSet::from([archsig_eval::SlotKey::new(snap_id, subj_id, field)]),
+                ));
             }
             Err(LowerTError::NonLinearOrOutOfScope) => return Ok(None),
         };

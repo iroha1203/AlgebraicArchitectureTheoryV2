@@ -411,6 +411,7 @@ pub(crate) fn specialize_expr_for_discrete(
     if depth > 64 {
         return Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: "discrete specialization depth exceeded".to_owned(),
             missing_slots: BTreeSet::new(),
             locations: Vec::new(),
@@ -462,6 +463,7 @@ pub(crate) fn specialize_expr_for_discrete(
             }
             Err(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "non-exhaustive match during discrete branch specialization".to_owned(),
                 missing_slots: BTreeSet::new(),
                 locations: Vec::new(),
@@ -629,6 +631,7 @@ fn try_fold_discrete_eval(
         Some(EvalVal::LitInt(n)) => Ok(ir_value_to_typed_expr(sctx.ir, &IrValue::Int(n), &expr.ty)),
         Some(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: "discrete expression depends on unobserved slot(s)".to_owned(),
             missing_slots,
             locations: Vec::new(),
@@ -664,6 +667,7 @@ fn eval_concrete_discrete(
         Ok(EvalVal::LitInt(n)) => Ok(IrValue::Int(n)),
         Ok(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: "branch condition depends on unobserved slot(s)".to_owned(),
             missing_slots,
             locations: Vec::new(),
@@ -673,6 +677,7 @@ fn eval_concrete_discrete(
         }
         Err(e) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!("branch condition evaluation failed: {e}"),
             missing_slots: BTreeSet::new(),
             locations: Vec::new(),
@@ -690,6 +695,7 @@ fn eval_bool_guard(
         IrValue::Bool(b) => Ok(b),
         other => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!("expected boolean guard, got `{}`", format_ir_value(&other)),
             missing_slots: BTreeSet::new(),
             locations: Vec::new(),
@@ -709,7 +715,7 @@ fn match_typed_pattern(
         (TypedPatternKind::String(a), IrValue::Str(b)) => a == b,
         (TypedPatternKind::Int(a), IrValue::Int(b)) => a == b,
         (TypedPatternKind::Rat { num, den }, IrValue::Rat(r)) => {
-            IrRat::new(num.clone(), den.clone()) == *r
+            IrRat::try_new(num.clone(), den.clone()).is_some_and(|lit| lit == *r)
         }
         (
             TypedPatternKind::Fp { value, modulus },

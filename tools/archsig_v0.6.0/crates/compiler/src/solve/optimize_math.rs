@@ -3,7 +3,7 @@
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use crate::solve::optimize_lower::OptimizeLowerErr;
 use archsig_eval::EvalError;
-use archsig_ir::UndeterminedCode;
+use archsig_ir::{ResourceLimitInfo, UndeterminedCode};
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
@@ -25,22 +25,27 @@ fn map_guarded_kernel_err<T>(
             Err(OptimizeLowerErr::Interrupted { signal, detail })
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => Err(OptimizeLowerErr::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!("[{limit_name}] {detail}"),
+            detail,
             missing_slots: BTreeSet::new(),
-            limit_hint: None,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
         }),
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => Err(OptimizeLowerErr::Undetermined {
             code,
             detail,
             missing_slots,
-            limit_hint: None,
+            limit_info,
         }),
         Ok(Err(AlgebraError::InvalidPrimeModulus { .. })) => Err((
             UndeterminedCode::UnsupportedCoeffRing,
@@ -93,9 +98,14 @@ pub(crate) fn compute_kernel_d0(
                             kernel_basis[col_idx][row_idx].num().clone(),
                             kernel_basis[col_idx][row_idx].den().clone(),
                         )
-                        .unwrap_or_else(|| ScalarLit::int(BigInt::from(0)))
+                        .ok_or_else(|| {
+                            OptimizeLowerErr::from((
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                "non-rational conservation kernel scalar".to_owned(),
+                            ))
+                        })
                     })
-                    .collect();
+                    .collect::<Result<Vec<_>, _>>()?;
             }
             Ok((dim0, d0))
         }
@@ -131,9 +141,14 @@ pub(crate) fn compute_kernel_d0(
                             BigInt::from(kernel_basis[col_idx][row_idx].value().clone()),
                             p.clone(),
                         )
-                        .unwrap_or_else(|| ScalarLit::int(BigInt::from(0)))
+                        .ok_or_else(|| {
+                            OptimizeLowerErr::from((
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                "non-finite-field conservation kernel scalar".to_owned(),
+                            ))
+                        })
                     })
-                    .collect();
+                    .collect::<Result<Vec<_>, _>>()?;
             }
             Ok((dim0, d0))
         }

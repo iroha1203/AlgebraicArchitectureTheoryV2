@@ -697,7 +697,11 @@ fn append_subject_equation_faces(
             match &meta.cur_val {
                 Some(x0) => lhs_eval = lhs_eval.add(&c.mul(x0)),
                 None => {
-                    missing.insert((b.snap_id.to_owned(), meta.sid.clone(), meta.fname.clone()));
+                    missing.insert(archsig_eval::SlotKey::new(
+                        b.snap_id,
+                        &meta.sid,
+                        &meta.fname,
+                    ));
                 }
             }
             let ename = b.cb.ensure_var_edge(&meta.sid, &meta.fname, meta.allowed);

@@ -34,7 +34,6 @@ pub(crate) struct AffineVisArgs<'a> {
     pub(crate) exposes: &'a [&'a IrExpose],
     pub(crate) req_invs: &'a [&'a IrInvariant],
     pub(crate) slot_coords: &'a [(String, String, String)],
-    pub(crate) global_coords: &'a [String],
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) prov: Provenance,
     pub(crate) control: &'a Control,
@@ -51,7 +50,7 @@ fn collect_poly_unobserved_slots(pe: &PolyExpr, snap_id: &str, out: &mut BTreeSe
     match pe {
         PolyExpr::Unobserved { slot, .. } => {
             if let Some((sid, fld)) = slot.split_once('.') {
-                out.insert((snap_id.to_owned(), sid.to_owned(), fld.to_owned()));
+                out.insert(SlotKey::new(snap_id, sid, fld));
             }
         }
         PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_unobserved_slots(a, snap_id, out),
@@ -74,39 +73,80 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         exposes,
         req_invs,
         slot_coords,
-        global_coords,
         domain,
         prov,
         control,
     } = args;
-    let n = global_coords.len();
-    let (var_order, bindings) = ExprBindings::from_slices(global_coords, &[], &[])
+    let in_scope_fields: BTreeSet<(&str, &str)> = exposes
+        .iter()
+        .flat_map(|e| {
+            e.reads_fields
+                .iter()
+                .chain(e.optional_reads.iter().flat_map(|o| o.fields.iter()))
+        })
+        .chain(ch.target_fields.iter())
+        .chain(req_invs.iter().flat_map(|inv| inv.support_fields.iter()))
+        .map(|(tq, f)| (tq.as_str(), f.as_str()))
+        .collect();
+
+    let mut active_coords: Vec<&(String, String, String)> = Vec::with_capacity(slot_coords.len());
+    let mut base_point: Vec<ScalarLit> = Vec::with_capacity(slot_coords.len());
+    let mut base_missing: BTreeSet<SlotKey> = BTreeSet::new();
+    for entry @ (sid, fld, _) in slot_coords {
+        let Some(subj) = snap.subjects.get(sid) else {
+            if sid == "_dummy" && fld == "_v" {
+                continue;
+            }
+            base_missing.insert(SlotKey::new(&snap.id, sid, fld));
+            continue;
+        };
+        match subj.fields.get(fld) {
+            Some(FieldState::Known { value, ty, .. }) => {
+                if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
+                    active_coords.push(entry);
+                    base_point.push(lit);
+                } else if in_scope_fields.contains(&(subj.type_qname.as_str(), fld.as_str())) {
+                    return Ok(AffineVisBuild::Undetermined(
+                        UndeterminedCode::UnsupportedCoeffRing,
+                        format!(
+                            "slot `{}.{}` has non-scalar value incompatible with visibility affine domain",
+                            sid, fld
+                        ),
+                    ));
+                }
+            }
+            Some(FieldState::Missing { .. }) | None => {
+                base_missing.insert(SlotKey::new(&snap.id, sid, fld));
+            }
+        }
+    }
+    if !base_missing.is_empty() {
+        return Ok(AffineVisBuild::Unobserved(
+            base_missing,
+            "visibility `base_point` depends on unobserved slot(s)".to_owned(),
+        ));
+    }
+    if active_coords.is_empty() {
+        return Ok(AffineVisBuild::Undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            "visibility affine analysis found no scalar coordinates compatible with coefficient domain"
+                .to_owned(),
+        ));
+    }
+
+    let active_global_coords: Vec<String> = active_coords.iter().map(|(_, _, c)| c.clone()).collect();
+    let n = active_global_coords.len();
+    let (var_order, bindings) = ExprBindings::from_slices(&active_global_coords, &[], &[])
         .map_err(|e| archsig_ir::IrError::invalid("visibility_bindings", e.to_string()))?;
 
-    let slot_map: BTreeMap<(String, String), PolyExpr> = slot_coords
+    let slot_map: BTreeMap<(String, String), PolyExpr> = active_coords
         .iter()
         .map(|(s, f, c)| ((s.clone(), f.clone()), PolyExpr::state(c)))
         .collect();
-    let slot_idx_map: BTreeMap<(&str, &str), usize> = slot_coords
+    let slot_idx_map: BTreeMap<(&str, &str), usize> = active_coords
         .iter()
         .enumerate()
         .map(|(i, (s, f, _))| ((s.as_str(), f.as_str()), i))
-        .collect();
-
-    let base_point: Vec<ScalarLit> = slot_coords
-        .iter()
-        .map(|(sid, fld, _)| {
-            snap.subjects
-                .get(sid)
-                .and_then(|s| s.fields.get(fld))
-                .and_then(|fs| match fs {
-                    FieldState::Known { value, ty, .. } => {
-                        scalar_from_typed_ir_value(value, ty, domain)
-                    }
-                    FieldState::Missing { .. } => None,
-                })
-                .unwrap_or_else(|| zero_lit_domain(domain))
-        })
         .collect();
 
     let mut nonlinear = false;
@@ -325,7 +365,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         patch_rows.push(pub_mat.clone());
         patches.push(VisibilityAffinePatchSpec {
             id: ex.qname.clone(),
-            coords: global_coords.to_vec(),
+            coords: active_global_coords.clone(),
             base_point: base_point.clone(),
             direction_matrix: direction_matrix.clone(),
             eval_matrix: eval_matrix.clone(),
@@ -393,7 +433,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     id: format!("shared_{i}_{j}"),
                     p1: exposes[i].qname.clone(),
                     p2: exposes[j].qname.clone(),
-                    on_coords: global_coords.to_vec(),
+                    on_coords: active_global_coords.clone(),
                     matrix: common_rows,
                 });
             }
@@ -408,7 +448,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         unobserved_slots: Vec::new(),
         finite_table: None,
         affine: Some(VisibilityAffineSpec {
-            coords: global_coords.to_vec(),
+            coords: active_global_coords,
             patches,
             supports: Vec::new(),
             shared_readouts,
@@ -442,7 +482,7 @@ fn try_affine_row_checked(
         | Err(EvalError::Interrupted { signal, detail }) => {
             Err(AffineVisBuild::Interrupted(signal, detail))
         }
-        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => Err(
+        Ok(Err(PolyLowerError::ResourceLimitExceeded { detail, .. })) => Err(
             AffineVisBuild::Undetermined(UndeterminedCode::ResourceLimitExceeded, detail),
         ),
         Err(EvalError::Undetermined { code, detail, .. }) => {
@@ -556,6 +596,24 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
         for expr in exprs {
             let pe = match expr_to_poly(expr, &penv, 0) {
                 Ok(p) => p,
+                Err(PolyLowerError::Cancelled { signal, detail }) => {
+                    return ExposeMatOutcome::Interrupted(signal, detail);
+                }
+                Err(PolyLowerError::ResourceLimitExceeded { detail, .. }) => {
+                    return ExposeMatOutcome::Undetermined(
+                        UndeterminedCode::ResourceLimitExceeded,
+                        detail,
+                    );
+                }
+                Err(PolyLowerError::Unobserved(slots)) => {
+                    return ExposeMatOutcome::Undetermined(
+                        UndeterminedCode::UnobservedDependency,
+                        format!(
+                            "unobserved slot(s): {}",
+                            slots.into_iter().collect::<Vec<_>>().join(", ")
+                        ),
+                    );
+                }
                 Err(_) => return ExposeMatOutcome::Nonlinear,
             };
             let mut miss = BTreeSet::new();
@@ -676,9 +734,30 @@ fn build_coupled_direction_matrix(
                     post_field_vars: BTreeMap::new(),
                     arg_vars: avars,
                 };
-                let Ok(pe) = expr_to_poly(value, &penv, 0) else {
-                    nonlinear = true;
-                    continue;
+                let pe = match expr_to_poly(value, &penv, 0) {
+                    Ok(p) => p,
+                    Err(PolyLowerError::Cancelled { signal, detail }) => {
+                        return Err(AffineVisBuild::Interrupted(signal, detail));
+                    }
+                    Err(PolyLowerError::ResourceLimitExceeded { detail, .. }) => {
+                        return Err(AffineVisBuild::Undetermined(
+                            UndeterminedCode::ResourceLimitExceeded,
+                            detail,
+                        ));
+                    }
+                    Err(PolyLowerError::Unobserved(slots)) => {
+                        return Err(AffineVisBuild::Undetermined(
+                            UndeterminedCode::UnobservedDependency,
+                            format!(
+                                "unobserved slot(s): {}",
+                                slots.into_iter().collect::<Vec<_>>().join(", ")
+                            ),
+                        ));
+                    }
+                    Err(_) => {
+                        nonlinear = true;
+                        continue;
+                    }
                 };
                 collect_poly_unobserved_slots(&pe, &snap.id, &mut dir_missing);
                 let (ext_row, _) = match try_affine_row_checked(

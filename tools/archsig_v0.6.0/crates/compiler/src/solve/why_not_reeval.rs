@@ -14,8 +14,8 @@ use archsig_eval::{
     format_ir_value, normalize_value_for_type, values_equal,
 };
 use archsig_ir::{
-    CandidateEntry, FieldState, Finding, FindingKind, IrChange, IrError, IrResult, IrSnapshot,
-    IrValue, Severity, UndeterminedCode, WireJson,
+    CandidateEntry, FieldState, Finding, FindingCode, FindingKind, IrChange, IrError, IrResult,
+    IrSnapshot, IrValue, Severity, UndeterminedCode, WireJson,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
@@ -66,7 +66,7 @@ pub(super) fn eval_fp_multi_solution_goals(
     let mut any_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
 
     for sol_lits in fp_sols {
-        let cand_env = build_scalar_env(ch, sol_lits);
+        let cand_env = build_scalar_env(ch, sol_lits).map_err(crate::shigure_bridge::eval_err_to_ir)?;
         match check_fixed_views_and_goals_on_overlay(OverlayGoalCheckArgs {
             ir: ctx.ir,
             snap_id,
@@ -105,6 +105,7 @@ pub(super) fn eval_fp_multi_solution_goals(
                 code,
                 detail,
                 missing_slots,
+                ..
             }) => {
                 any_undet = Some((code, detail, missing_slots));
             }
@@ -392,7 +393,7 @@ pub(super) fn reevaluate_established_candidate(
 pub(super) fn build_scalar_env(
     ch: &IrChange,
     param_lits: &BTreeMap<String, ScalarLit>,
-) -> BTreeMap<String, IrValue> {
+) -> Result<BTreeMap<String, IrValue>, EvalError> {
     let mut env = BTreeMap::new();
     for (pname, lit) in param_lits {
         let pty = ch
@@ -401,9 +402,9 @@ pub(super) fn build_scalar_env(
             .find(|(n, _)| n == pname)
             .map(|(_, t)| t.clone())
             .unwrap_or(ResolvedType::Q);
-        env.insert(pname.clone(), scalar_to_typed_ir_value(lit, &pty));
+        env.insert(pname.clone(), scalar_to_typed_ir_value(lit, &pty)?);
     }
-    env
+    Ok(env)
 }
 
 pub(super) fn push_failed_view_findings(
@@ -416,7 +417,7 @@ pub(super) fn push_failed_view_findings(
             id: format!("f_whynot_fix_view_{i}"),
             kind: FindingKind::Violation,
             severity: Severity::Blocking,
-            code: "why_not_fix_violated".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotFixViolated),
             title: msg.clone(),
             detail: archsig_ir::finding_detail::why_not_fix_detail("view", vq, msg),
             locations: Vec::new(),
@@ -572,7 +573,7 @@ pub(super) fn check_invertibles_on_sample(
                         id: format!("f_whynot_invertible_{idx}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "why_not_goal_violated".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail(
                             "invertible",

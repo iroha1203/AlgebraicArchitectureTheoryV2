@@ -258,96 +258,53 @@ pub(super) fn table_block<'a>(
 pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome {
     let spec = task.spec();
     let domain = task.coeff_domain().clone();
-    let point_domain = match &domain {
-        CoeffDomain::Z => PointDomain::IntegerPoints,
-        CoeffDomain::Q => PointDomain::RationalPoints,
-        CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-    };
-    let origins = task.provenance().origins.clone();
-    let mut clauses = Vec::new();
-    let mut checks = Vec::new();
-    push_clause_unique(&mut clauses, MathClause::AatCh23Setting23Dot7);
-
-    if !spec.unobserved_slots.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", spec.unobserved_slots.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: spec.unobserved_slots.clone(),
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            None,
-        );
+    let mut runner =
+        crate::solver::runner::TaskRunner::with_empty_clauses("hankel", domain.clone(), task.provenance());
+    runner.add_clause(MathClause::AatCh23Setting23Dot7);
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+
+    if let Err(reason) = runner.require_observed(&spec.unobserved_slots, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
+    }
 
     if spec.nonlinear_out_of_scope {
         let msg =
             "hankel_realization requires unary linear operations; nonlinear operations fall outside scope"
                 .to_owned();
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "unary_linear_operations",
             MathClause::AatCh23Setting23Dot7,
             &msg,
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet {
-                condition: "unary_linear_operations".to_owned(),
-                detail: msg,
-            }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            None,
         );
+        return runner.undetermined(SilenceReason::ApplicabilityConditionNotMet {
+            condition: "unary_linear_operations".to_owned(),
+            detail: msg,
+        });
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unary_linear_operations",
-        MathClause::AatCh23Setting23Dot7,
-    ));
+    runner.check_passed("unary_linear_operations", MathClause::AatCh23Setting23Dot7);
 
-    let limits = crate::limits::active_limits();
+    let limits = runner.limits().clone();
     let atlas = match build_word_atlas(spec, &limits) {
         Ok(a) => a,
-        Err(reason) => {
-            return build_outcome(
-                Verdict::Undetermined(reason),
-                domain,
-                point_domain,
-                checks,
-                Provenance::new(origins, clauses),
-                None,
-            );
-        }
+        Err(reason) => return runner.undetermined(reason),
     };
 
     if let Some(table) = &spec.hankel_table
         && let Err(missing) = check_table_completeness(table, &atlas)
     {
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "hankel_table_complete_up_to_2N_minus_1",
             MathClause::AatCh23Thm23Dot10,
             format!("missing hankel_table entries: {}", missing.join("; ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency { slots: missing }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(origins, clauses),
-            None,
         );
+        return runner.undetermined(SilenceReason::UnobservedDependency { slots: missing });
     }
+
+    let (point_domain, _, checks, provenance) = runner.into_parts();
+    let origins = provenance.origins;
+    let clauses = provenance.clauses;
 
     match &domain {
         CoeffDomain::Z => run_z(

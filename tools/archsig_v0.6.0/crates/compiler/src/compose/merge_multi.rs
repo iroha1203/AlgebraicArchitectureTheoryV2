@@ -223,7 +223,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                 let mut parts = raw.split('.');
                 if let (Some(s), Some(sub), Some(fld)) = (parts.next(), parts.next(), parts.next())
                 {
-                    key_set.insert((s.to_owned(), sub.to_owned(), fld.to_owned()));
+                    key_set.insert(archsig_eval::SlotKey::new(s, sub, fld));
                 }
             }
             let missing_slots =
@@ -353,8 +353,8 @@ pub fn run_merge_triple_lift_with_preloaded(
                     WhenEvalResult::True => {}
                     WhenEvalResult::False => continue,
                     WhenEvalResult::Missing { slots, .. } => {
-                        for (_, s, f) in slots {
-                            unobserved.push(format!("{snap_id}.{s}.{f}"));
+                        for k in slots {
+                            unobserved.push(format!("{snap_id}.{}.{}", k.subject, k.display_field()));
                         }
                         continue;
                     }
@@ -452,17 +452,17 @@ pub fn run_merge_triple_lift_with_preloaded(
     }
 
     let mut directions = Vec::with_capacity(overlays.len());
-    let mut missing_override_keys: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut missing_override_keys: BTreeSet<archsig_eval::SlotKey> = BTreeSet::new();
     for (hi, ov) in overlays.iter().enumerate() {
         let mut values = BTreeMap::new();
         for (slot_key, vname) in &slot_to_var {
             let b = base_point[vname].clone();
             let diff = match ov.get_override_key(slot_key) {
                 Some(archsig_ir::OverlayEntry::Missing) => {
-                    missing_override_keys.insert((
-                        snap_id.clone(),
-                        slot_key.0.clone(),
-                        slot_key.1.clone(),
+                    missing_override_keys.insert(archsig_eval::SlotKey::new(
+                        &snap_id,
+                        &slot_key.0,
+                        &slot_key.1,
                     ));
                     zero_lit_domain(&domain)
                 }
@@ -520,6 +520,7 @@ pub fn run_merge_triple_lift_with_preloaded(
                 missing_slots,
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         );
     }

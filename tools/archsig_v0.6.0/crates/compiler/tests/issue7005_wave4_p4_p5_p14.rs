@@ -109,11 +109,13 @@ fn p5_all_workspace_finding_code_emissions_are_registered_and_non_dynamic() {
                 );
                 checked_literals += 1;
             } else {
-                // 非リテラル経路は型付き enum `.as_str()` または `SilenceReason::code()` のみ許可（fail-closed）
+                // 非リテラル経路は型付き enum（`FindingCode` / `.as_str()` / `SilenceReason::code()`）のみ許可（fail-closed）
                 let is_typed = expr_clean.contains(".as_str()")
                     || expr_clean.contains("reason.code()")
                     || expr_clean.contains("DomainFindingCode::")
-                    || expr_clean.contains("UndeterminedCode::");
+                    || expr_clean.contains("UndeterminedCode::")
+                    || expr_clean.contains("FindingCode::Domain(")
+                    || expr_clean.contains("FindingCode::Undetermined(");
                 assert!(
                     is_typed,
                     "untyped non-literal Finding.code `{expr_clean}` at {}:{}",

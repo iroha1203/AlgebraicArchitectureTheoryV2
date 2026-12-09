@@ -552,7 +552,7 @@ fn ex1222_and_prop1223_future_req_and_limits() {
                 name: "redundant_double".into(),
                 extra_laws: vec![MultiLiftLawSpec {
                     name: "nodal2".into(),
-                    poly: mul(PolyExpr::int(2), sub(mul(v("x"), v("y")), v("t"))),
+                    poly: mul(PolyExpr::Const(rat(2)), sub(mul(v("x"), v("y")), v("t"))),
                 }],
             }],
         }),

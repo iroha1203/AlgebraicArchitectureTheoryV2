@@ -8,7 +8,7 @@ use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::scalar_to_ir_value;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
-use archsig_eval::{InvariantStatus, VerifyEvalOptions, evaluate_invariants};
+use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
 use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
@@ -386,8 +386,8 @@ fn certify_pruned_deferred_sound(
         _ => return Ok(false),
     };
     let mut unique_coords = BTreeSet::new();
-    for (_, sid, fname) in ms2 {
-        unique_coords.insert((sid.clone(), fname.clone()));
+    for k in ms2 {
+        unique_coords.insert((k.subject.clone(), k.field.clone()));
     }
     let mut coord_axes: Vec<(String, String, Vec<IrValue>)> = Vec::new();
     let mut total: usize = 1;
@@ -406,7 +406,10 @@ fn certify_pruned_deferred_sound(
         if total > 16 {
             return Ok(false);
         }
-        let vals: Vec<IrValue> = dom.iter().map(|lit| scalar_to_ir_value(lit, ty)).collect();
+        let vals: Vec<IrValue> = dom
+            .iter()
+            .map(|lit| scalar_to_ir_value(lit, ty))
+            .collect::<Result<Vec<_>, _>>()?;
         coord_axes.push((sid, fname, vals));
     }
     for combo_idx in 0..total {
@@ -437,7 +440,7 @@ fn handle_probe_undetermined(
     sctx: &SubjectCollectCtx<'_>,
     deferred: &[String],
     penv: &ProbeEnv<'_>,
-    missing_slots: &BTreeSet<(String, String, String)>,
+    missing_slots: &BTreeSet<SlotKey>,
     probe_ov: &SnapshotOverlay,
     opts: &VerifyEvalOptions,
 ) -> archsig_eval::EvalResult<Vec<String>> {
@@ -450,7 +453,7 @@ fn handle_probe_undetermined(
         .collect();
     let has_visited_missing = missing_slots
         .iter()
-        .any(|(_, sid, _)| penv.visited.contains(sid));
+        .any(|k| penv.visited.contains(&k.subject));
     if !pruned.is_empty()
         && has_visited_missing
         && !certify_pruned_deferred_sound(sctx, &pruned, penv, probe_ov, opts)?
@@ -464,9 +467,9 @@ fn filter_deferred_reaching_missing(
     sctx: &SubjectCollectCtx<'_>,
     deferred: &[String],
     penv: &ProbeEnv<'_>,
-    missing_slots: &BTreeSet<(String, String, String)>,
+    missing_slots: &BTreeSet<SlotKey>,
 ) -> Vec<String> {
-    let touched_subjs: BTreeSet<&str> = missing_slots.iter().map(|(_, s, _)| s.as_str()).collect();
+    let touched_subjs: BTreeSet<&str> = missing_slots.iter().map(|k| k.subject.as_str()).collect();
     let mut needed = Vec::new();
     for sid in deferred {
         if reaches_any_touched(sctx.snap, sid, penv, &touched_subjs) {

@@ -29,48 +29,33 @@ pub fn solve_artin_task(task: &CheckedArtinTask) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
     let provenance = build_artin_provenance(spec);
-    let mut checks = Vec::new();
+    let mut runner =
+        crate::solver::runner::TaskRunner::from_provenance("artin", coeff_domain.clone(), point_domain, provenance);
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     // H7: 非 Noetherian 無限表示は全 Artin 試験一致から局所同型を主張できず即座に沈黙する（G-141 F3・H7）。
     if spec.non_noetherian_infinite {
         let reason = SilenceReason::NonNoetherianInfinitePresentation {
             detail: "presentation is marked non-Noetherian / infinite; Krull intersection theorem does not apply, so agreement on all local Artin tests does not imply local isomorphism".to_owned(),
         };
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "noetherian_finite_presentation",
             MathClause::G141F3,
             "non_noetherian_infinite flag is true",
-        ));
-        return artin_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+        );
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "noetherian_finite_presentation",
-        MathClause::G141F3,
-    ));
+    runner.check_passed("noetherian_finite_presentation", MathClause::G141F3);
 
     let missing = collect_artin_unobserved(spec);
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
-        return artin_undetermined(
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnobservedDependency { slots: missing },
-        );
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
 
-    let max_dim = spec
-        .max_artin_dim
-        .unwrap_or_else(|| crate::limits::active_limits().max_artin_dim);
+    let max_dim = runner.resolve_limit(spec.max_artin_dim.unwrap_or(0), |l| l.max_artin_dim);
+    let (_, _, checks, provenance) = runner.into_parts();
     match &spec.coeff_domain {
         CoeffDomain::Q => solve_artin_with_backend(
             spec,
@@ -85,7 +70,7 @@ pub fn solve_artin_task(task: &CheckedArtinTask) -> SolverOutcome {
                 Err(e) => {
                     return artin_undetermined(
                         coeff_domain.clone(),
-                        point_domain,
+                        PointDomain::UniversalRing,
                         checks,
                         provenance,
                         SilenceReason::from_algebra_with(e, |_| {

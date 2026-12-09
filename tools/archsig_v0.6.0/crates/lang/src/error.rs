@@ -87,6 +87,11 @@ impl LangError {
         self
     }
 
+    pub fn with_path(mut self, path: impl Into<String>) -> Self {
+        self.0.path = Some(path.into());
+        self
+    }
+
     pub fn with_location(mut self, path: impl Into<String>, line: usize, col: usize) -> Self {
         self.0.path = Some(path.into());
         self.0.line = Some(line);

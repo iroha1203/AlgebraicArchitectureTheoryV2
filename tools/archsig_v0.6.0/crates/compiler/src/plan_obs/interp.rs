@@ -9,16 +9,17 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, silence_reason_limit_info,
+    slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_ir::model::FieldState;
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
-    Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation,
+    UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::observation::{CheckedObservationTask, ObservationTaskSpec};
@@ -87,6 +88,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         );
     }
@@ -141,6 +143,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -176,11 +179,13 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
         Err(InterpLowerStop::Undetermined {
             code,
+            limit_info,
             missing_slots,
             detail,
         }) => {
@@ -199,6 +204,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: slots,
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info,
                 },
             );
         }
@@ -233,6 +239,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         );
     }
@@ -294,6 +301,7 @@ pub(crate) fn run_plan_obs_interpretation(
         };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &rob_out.verdict {
+        let limit_info = silence_reason_limit_info(reason);
         let (code, detail, acts) = map_silence_reason(reason);
         return finalize_undetermined_outcome(
             ctx,
@@ -309,6 +317,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 missing_slots: Vec::new(),
                 next_actions: acts,
                 inputs_doc,
+                limit_info,
             },
         );
     }
@@ -334,6 +343,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 missing_slots: Vec::new(),
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         );
     }
@@ -377,6 +387,7 @@ pub(crate) fn run_plan_obs_interpretation(
                             missing_slots: Vec::new(),
                             next_actions: Vec::new(),
                             inputs_doc,
+                            limit_info: None,
                         },
                     );
                 }
@@ -411,6 +422,7 @@ pub(crate) fn run_plan_obs_interpretation(
         backends_used.push(BackendKind::Chevalley);
         app_checks.extend(shigure_checks_to_ir(&co.applicability));
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &co.verdict {
+            let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
             return finalize_undetermined_outcome(
                 ctx,
@@ -426,6 +438,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: Vec::new(),
                     next_actions: acts,
                     inputs_doc,
+                    limit_info,
                 },
             );
         }
@@ -497,7 +510,7 @@ pub(crate) fn run_plan_obs_interpretation(
             id: "plan-obs.interp.observations_non_finite".to_owned(),
             kind: FindingKind::VisibilityGap,
             severity: Severity::Info,
-            code: "observations_non_finite_scheme".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::ObservationsNonFiniteScheme),
             title: "finite observation enumeration skipped for positive-dimensional parametric scheme; exact symbolic robustness and Chevalley 4-region classification computed over algebraic closure".to_owned(),
             detail: WireJson::obj([(
                 "point_domain",
@@ -517,7 +530,9 @@ pub(crate) fn run_plan_obs_interpretation(
                     id: format!("plan-obs.interp.pair.{i}"),
                     kind: FindingKind::VisibilityGap,
                     severity: Severity::Warning,
-                    code: "interpretation_branch_ambiguity".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::InterpretationBranchAmbiguity,
+                    ),
                     title: format!(
                         "interpretation ambiguity pair #{i} (separating: {})",
                         pair.separating_observations.join(", ")
@@ -608,6 +623,7 @@ pub(crate) fn run_plan_obs_interpretation(
         }
 
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
+            let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
             return finalize_undetermined_outcome(
                 ctx,
@@ -623,6 +639,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: Vec::new(),
                     next_actions: if acts.is_empty() { next_actions } else { acts },
                     inputs_doc,
+                    limit_info,
                 },
             );
         }
@@ -663,6 +680,7 @@ pub(crate) fn run_plan_obs_interpretation(
                         missing_slots: Vec::new(),
                         next_actions: Vec::new(),
                         inputs_doc,
+                        limit_info: None,
                     },
                 );
             }
@@ -697,6 +715,7 @@ pub(crate) fn run_plan_obs_interpretation(
         backends_used.push(BackendKind::RepairObs);
         app_checks.extend(shigure_checks_to_ir(&ro.applicability));
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &ro.verdict {
+            let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
             return finalize_undetermined_outcome(
                 ctx,
@@ -712,6 +731,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     missing_slots: Vec::new(),
                     next_actions: if acts.is_empty() { next_actions } else { acts },
                     inputs_doc,
+                    limit_info,
                 },
             );
         }
@@ -729,7 +749,7 @@ pub(crate) fn run_plan_obs_interpretation(
                     id: "plan-obs.adaptive.unverified".to_owned(),
                     kind: FindingKind::Counterexample,
                     severity: Severity::Blocking,
-                    code: "adaptive_tree_refuted".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::AdaptiveTreeRefuted),
                     title: format!(
                         "adaptive observation tree invalid (distinguishable={}, tree_verified={})",
                         ad.distinguishable, ad.tree_verified
@@ -761,9 +781,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 id: format!("plan_obs.interp.refuted.{interp_id}"),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted),
                 title: format!(
                     "interpretation `{interp_id}` failed robustness or observation sufficiency"
                 ),

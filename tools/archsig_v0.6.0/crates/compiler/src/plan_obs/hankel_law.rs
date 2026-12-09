@@ -608,7 +608,7 @@ fn read_snapshot_initial_state(
                 out.push(lit);
             }
             Some(FieldState::Missing { .. }) | None => {
-                missing_keys.insert((snap.id.clone(), subj.id.clone(), f.clone()));
+                missing_keys.insert(archsig_eval::SlotKey::new(&snap.id, &subj.id, f));
             }
         }
     }
@@ -619,7 +619,7 @@ fn read_snapshot_initial_state(
                 "initial state slot(s) missing on `{}.{}` for `--compare` Law module",
                 snap.id, subj.id
             ),
-            missing_slots: slot_keys_to_missing_slots(ir, &snap.id, &missing_keys),
+            missing_slots: slot_keys_to_missing_slots(ir, &snap.id, &missing_keys.into_iter().collect()),
             next_actions: Vec::new(),
         });
     }

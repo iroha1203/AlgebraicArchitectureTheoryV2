@@ -162,6 +162,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
                 cache_key: dctx.cache_key,
                 backends,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "Ariadne recovered solution failed reevaluation: {}",
                     restored.detail_msg
@@ -415,6 +416,7 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
                     cache_key: dctx.cache_key,
                     backends: vec![BackendKind::ShigureSolve],
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: "Ariadne global recovery failed equation recheck".to_owned(),
                     acts: Vec::new(),
                     inputs_doc: dctx.inputs_doc.clone(),
@@ -456,13 +458,19 @@ pub(crate) fn handle_diag_eval_error(
             backends,
             dctx.inputs_doc.clone(),
         ),
-        EvalError::Undetermined { code, detail, .. } => finalize_silence(SilenceArgs {
+        EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        } => finalize_silence(SilenceArgs {
             ctx: dctx.ctx,
             change_qname: &dctx.prob.change_qname,
             canon: dctx.canon,
             cache_key: dctx.cache_key,
             backends,
             code,
+            limit_info,
             detail,
             acts: Vec::new(),
             inputs_doc: dctx.inputs_doc.clone(),

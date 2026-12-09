@@ -36,27 +36,21 @@ pub fn solve_lift_task(task: &CheckedLiftTask) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
     let provenance = build_lift_provenance(spec);
-    let mut checks = Vec::new();
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "lift",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     let missing = collect_lift_unobserved(spec);
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
-        return lift_undetermined(
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnobservedDependency { slots: missing },
-        );
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+    let (point_domain, _, checks, provenance) = runner.into_parts();
 
     match &spec.coeff_domain {
         CoeffDomain::Q => {

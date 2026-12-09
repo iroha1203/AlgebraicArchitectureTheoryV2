@@ -314,6 +314,18 @@ impl CheckedPartialTask {
         validate_partial_task(spec)
     }
 
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        let coeff_domain = match &self.representation {
+            PartialRepresentation::Affine(aff) => Some(aff.coeff_domain.clone()),
+            _ => None,
+        };
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain,
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }

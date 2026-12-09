@@ -36,7 +36,7 @@ use archsig_shigure::ir::safe_scheme::{
     SafeSchemeControlLocationSpec, SafeSchemeControlTransitionSpec, SafeSchemeDualStateSpec,
     SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_safe_scheme_task;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -388,7 +388,11 @@ pub(super) fn try_run_finite_control_safe_scheme(
                             ),
                         )
                     })?;
-                    fixed_scalar_ir.insert(pn.clone(), scalar_lit_to_ir_value(&lit));
+                    fixed_scalar_ir.insert(
+                        pn.clone(),
+                        scalar_lit_to_ir_value(&lit)
+                            .map_err(|e| IrError::invalid("invalid_rat", e.to_string()))?,
+                    );
                     arg_vars_map.insert(pn.clone(), PolyExpr::constant(lit));
                 } else {
                     if !is_domain_scalar_ty(ty, &domain) {
@@ -649,8 +653,10 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 .clone();
             subject_locs.insert(sid.clone(), cf_vals);
             if req.dual_probe {
-                let one = int_to_scalar(&1.into(), &domain).unwrap_or_else(|_| ScalarLit::int(1));
-                let zero = int_to_scalar(&0.into(), &domain).unwrap_or_else(|_| ScalarLit::int(0));
+                let one = int_to_scalar(&1.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
+                let zero = int_to_scalar(&0.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
                 for dir_var in &vars {
                     let mut dvals = BTreeMap::new();
                     for (k, base_v) in &values {

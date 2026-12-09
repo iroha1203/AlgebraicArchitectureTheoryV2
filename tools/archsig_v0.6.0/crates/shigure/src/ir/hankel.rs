@@ -2,7 +2,9 @@
 
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::ValidationError;
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, require_non_empty,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -87,6 +89,14 @@ pub struct CheckedHankelTask {
 }
 
 impl CheckedHankelTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &HankelTaskSpec {
         &self.spec
     }
@@ -147,6 +157,7 @@ fn validate_path(
 }
 
 fn validate_matrix_shape(
+    vctx: &ValidationCtx<'_>,
     mat: &[Vec<ScalarLit>],
     rows: usize,
     cols: usize,
@@ -165,21 +176,47 @@ fn validate_matrix_shape(
                 r.len()
             )));
         }
+        for (cidx, cell) in r.iter().enumerate() {
+            vctx.check_scalar(cell, &format!("{label}[{idx}][{cidx}]"))?;
+        }
     }
     Ok(())
 }
 
 fn validate_body(
+    vctx: &ValidationCtx<'_>,
     body: &HankelRealizationBodySpec,
     sort_map: &BTreeMap<&str, &HankelSortSpec>,
     op_map: &BTreeMap<&str, (&str, &str)>,
     label: &str,
 ) -> Result<(), ValidationError> {
+    if body.inputs.len() != sort_map.len() {
+        return Err(err(format!(
+            "{label}: inputs count {} != declared sorts {}",
+            body.inputs.len(),
+            sort_map.len()
+        )));
+    }
+    if body.outputs.len() != sort_map.len() {
+        return Err(err(format!(
+            "{label}: outputs count {} != declared sorts {}",
+            body.outputs.len(),
+            sort_map.len()
+        )));
+    }
+    if body.op_matrices.len() != op_map.len() {
+        return Err(err(format!(
+            "{label}: op_matrices count {} != declared ops {}",
+            body.op_matrices.len(),
+            op_map.len()
+        )));
+    }
     for (s_name, s) in sort_map {
         let Some(inp) = body.inputs.get(*s_name) else {
             return Err(err(format!("{label}: missing input for sort `{s_name}`")));
         };
         validate_matrix_shape(
+            vctx,
             inp,
             s.state_dim,
             s.input_dim,
@@ -189,6 +226,7 @@ fn validate_body(
             return Err(err(format!("{label}: missing output for sort `{s_name}`")));
         };
         validate_matrix_shape(
+            vctx,
             out,
             s.output_dim,
             s.state_dim,
@@ -200,6 +238,7 @@ fn validate_body(
             return Err(err(format!("{label}: missing op_matrix `{op_name}`")));
         };
         validate_matrix_shape(
+            vctx,
             mat,
             sort_map[od].state_dim,
             sort_map[os].state_dim,
@@ -213,8 +252,15 @@ pub fn validate_hankel_task(
     spec: HankelTaskSpec,
     provenance: Provenance,
 ) -> Result<CheckedHankelTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(err("hankel_realization task name cannot be empty"));
+    let vctx = ValidationCtx::begin(
+        "hankel_realization",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &provenance,
+        ProvenancePolicy::AllowEmpty,
+    )?;
+    for (idx, slot) in spec.unobserved_slots.iter().enumerate() {
+        require_non_empty(slot, &vctx.label(&format!("unobserved_slots[{idx}]")))?;
     }
     if spec.sorts.is_empty() {
         return Err(err(format!(
@@ -226,6 +272,7 @@ pub fn validate_hankel_task(
     let mut sort_map = BTreeMap::new();
     let mut total_n: usize = 0;
     for s in &spec.sorts {
+        require_non_empty(&s.name, "hankel_realization sort.name")?;
         if !sort_names.insert(s.name.as_str()) {
             return Err(err(format!("duplicate sort `{}`", s.name)));
         }
@@ -244,6 +291,7 @@ pub fn validate_hankel_task(
 
     let mut op_map = BTreeMap::new();
     for op in &spec.ops {
+        require_non_empty(&op.name, "hankel_realization op.name")?;
         if !sort_names.contains(op.src.as_str()) || !sort_names.contains(op.dst.as_str()) {
             return Err(err(format!("op `{}` references unknown sort", op.name)));
         }
@@ -254,11 +302,17 @@ pub fn validate_hankel_task(
             return Err(err(format!("duplicate op `{}`", op.name)));
         }
     }
+    let mut law_names = BTreeSet::new();
     for law in &spec.laws {
+        require_non_empty(&law.name, "hankel_realization law.name")?;
+        if !law_names.insert(law.name.as_str()) {
+            return Err(err(format!("duplicate law `{}`", law.name)));
+        }
         if !sort_names.contains(law.src.as_str()) || !sort_names.contains(law.dst.as_str()) {
             return Err(err(format!("law `{}` references unknown sort", law.name)));
         }
-        for term in &law.terms {
+        for (tidx, term) in law.terms.iter().enumerate() {
+            vctx.check_scalar(&term.coeff, &format!("law `{}`.terms[{tidx}].coeff", law.name))?;
             validate_path(
                 &term.path,
                 &law.src,
@@ -292,6 +346,7 @@ pub fn validate_hankel_task(
             let src_s = sort_map[entry.src.as_str()];
             let dst_s = sort_map[entry.dst.as_str()];
             validate_matrix_shape(
+                &vctx,
                 &entry.matrix,
                 dst_s.output_dim,
                 src_s.input_dim,
@@ -300,11 +355,11 @@ pub fn validate_hankel_task(
         }
     }
     if let Some(body) = &spec.minimality_check {
-        validate_body(body, &sort_map, &op_map, "minimality_check")?;
+        validate_body(&vctx, body, &sort_map, &op_map, "minimality_check")?;
     }
     if let Some(cmp) = &spec.compare_realizations {
-        validate_body(&cmp.left, &sort_map, &op_map, "compare_realizations.left")?;
-        validate_body(&cmp.right, &sort_map, &op_map, "compare_realizations.right")?;
+        validate_body(&vctx, &cmp.left, &sort_map, &op_map, "compare_realizations.left")?;
+        validate_body(&vctx, &cmp.right, &sort_map, &op_map, "compare_realizations.right")?;
     }
     if spec.hankel_table.is_none()
         && spec.minimality_check.is_none()

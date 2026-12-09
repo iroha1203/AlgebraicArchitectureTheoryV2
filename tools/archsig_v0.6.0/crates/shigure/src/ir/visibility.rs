@@ -3,7 +3,9 @@
 use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_nonempty_provenance};
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, validate_nonempty_provenance,
+};
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -152,6 +154,14 @@ pub struct CheckedVisibilityTask {
 }
 
 impl CheckedVisibilityTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &VisibilityTaskSpec {
         &self.spec
     }
@@ -764,10 +774,14 @@ fn validate_affine(
 pub fn validate_visibility_task(
     spec: VisibilityTaskSpec,
 ) -> Result<CheckedVisibilityTask, ValidationError> {
-    require_non_empty(&spec.name, "visibility.name")?;
+    let _vctx = ValidationCtx::begin(
+        "visibility",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("visibility `{}`", spec.name);
-    validate_nonempty_provenance(&spec.provenance, &ctx)?;
-    validate_coeff_domain(&spec.coeff_domain, &ctx)?;
     match (&spec.finite_table, &spec.affine) {
         (Some(ft), None) => validate_finite_table(ft, &format!("{ctx}.finite_table"))?,
         (None, Some(af)) => validate_affine(af, &spec.coeff_domain, &format!("{ctx}.affine"))?,

@@ -5,7 +5,7 @@ use crate::ir::artin::{check_expr_refs, check_named_poly, validate_lit_for_domai
 use crate::ir::change::NamedPoly;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_provenance};
+use crate::ir::validate::ValidationError;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 平方零拡大 `R' ↠ R` の入力仕様。
@@ -153,6 +153,14 @@ pub struct CheckedLiftTask {
 }
 
 impl CheckedLiftTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &LiftTaskSpec {
         &self.spec
     }
@@ -160,19 +168,14 @@ impl CheckedLiftTask {
 
 /// `LiftTaskSpec` を検証して `CheckedLiftTask` を構築する。
 pub fn validate_lift_task(spec: LiftTaskSpec) -> Result<CheckedLiftTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(ValidationError::EmptyName {
-            context: "lift_task".to_owned(),
-        });
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "lift_task",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("lift_task `{}`", spec.name);
-    validate_coeff_domain(&spec.coeff_domain, &ctx)?;
-    if spec.provenance.origins.is_empty() {
-        return Err(ValidationError::ConversionError {
-            detail: format!("missing provenance in {ctx}"),
-        });
-    }
-    validate_provenance(&spec.provenance, &ctx)?;
 
     let mut var_set = BTreeSet::new();
     for v in &spec.variables {

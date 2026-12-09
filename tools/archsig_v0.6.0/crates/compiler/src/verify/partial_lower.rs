@@ -11,7 +11,8 @@ use archsig_eval::{
 };
 use archsig_ir::{
     BinaryOp, ExprClass, FieldState, InvariantRole, IrInvariant, IrSnapshot, IrSubject, IrValue,
-    MissingSlot, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, provenance_to_location,
+    MissingSlot, ResourceLimitInfo, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr,
+    provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::partial::{
@@ -76,13 +77,15 @@ pub(crate) fn effective_field_state<'a>(
     }
 }
 
+pub(crate) type SubjectBindingList = Vec<Option<(String, String)>>;
+
 /// 対象不変条件が参照し得る個体割り当てリスト（全対象個体を走査、複数パラメータ等は `None`）を返す。
 pub(crate) fn resolve_subject_bindings(
     snap: &IrSnapshot,
     inv: &IrInvariant,
     opts: &VerifyEvalOptions,
     max_pts: usize,
-) -> Result<Vec<Option<(String, String)>>, String> {
+) -> Result<SubjectBindingList, (ResourceLimitInfo, String)> {
     if inv.entity_params.is_empty() {
         return Ok(vec![None]);
     }
@@ -110,9 +113,12 @@ pub(crate) fn resolve_subject_bindings(
         return Ok(vec![]);
     }
     if matching.len() > max_pts {
-        return Err(format!(
-            "subject count {} exceeds max_enum_points={max_pts} in partial solver",
-            matching.len()
+        return Err((
+            ResourceLimitInfo::new("max_enum_points", max_pts as u64, matching.len() as u64),
+            format!(
+                "subject count {} exceeds max_enum_points={max_pts} in partial solver",
+                matching.len()
+            ),
         ));
     }
     Ok(matching)
@@ -718,15 +724,15 @@ pub(crate) fn build_missing_slot_entries(
             let locs = ir
                 .object_model
                 .snapshots
-                .get(&key.0)
-                .and_then(|s| s.subjects.get(&key.1))
+                .get(&key.snapshot)
+                .and_then(|s| s.subjects.get(&key.subject))
                 .and_then(|subj| provenance_to_location(&subj.provenance))
                 .into_iter()
                 .collect();
             MissingSlot {
-                snapshot: key.0.clone(),
-                subject: key.1.clone(),
-                field: key.2.clone(),
+                snapshot: key.snapshot.clone(),
+                subject: key.subject.clone(),
+                field: key.field.clone(),
                 field_type: slot_key_to_ir_type(ir, key),
                 suggested_locations: locs,
             }
@@ -740,7 +746,13 @@ pub(crate) fn collect_snapshot_locations(
 ) -> Vec<archsig_ir::SourceLocation> {
     missing
         .iter()
-        .filter_map(|k| ir.object_model.snapshots.get(&k.0)?.subjects.get(&k.1))
+        .filter_map(|k| {
+            ir.object_model
+                .snapshots
+                .get(&k.snapshot)?
+                .subjects
+                .get(&k.subject)
+        })
         .filter_map(|subj| provenance_to_location(&subj.provenance))
         .collect()
 }

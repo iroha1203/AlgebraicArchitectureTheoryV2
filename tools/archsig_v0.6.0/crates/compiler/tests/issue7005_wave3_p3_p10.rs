@@ -18,7 +18,7 @@ use archsig_ir::{
     CandidateEntry, IrValue, OverlayEntry, OverlayFieldState, ProofScope, ProofScopeKind,
     ProvenanceRef, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SnapshotOverlay,
     SourceFreshness, StoredHandle, TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson,
-    lower_value_expr, save_handle, try_lower_value_expr, validate_finding_detail,
+    save_handle, try_lower_value_expr, validate_finding_detail,
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::ast::expr::UnaryOp;
@@ -284,7 +284,6 @@ archmap M using E {
         err.to_string().contains("nesting_depth_exceeded"),
         "unexpected ir error: {err}"
     );
-    assert!(lower_value_expr(&ve).is_none());
 }
 
 #[test]

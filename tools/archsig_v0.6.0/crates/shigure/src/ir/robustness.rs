@@ -5,9 +5,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec, FamilySpec};
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{
-    ValidationError, require_non_empty, validate_provenance, validate_scalar_lit,
-};
+use crate::ir::validate::{ValidationError, require_non_empty, validate_scalar_lit};
 use crate::ir::validate_change::validate_point_domain_compatibility;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,9 +43,22 @@ pub struct CheckedRobustnessTask {
 }
 
 impl CheckedRobustnessTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.family.coeff_domain().clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn validate(spec: RobustnessTaskSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "robustness_task.name")?;
-        validate_provenance(&spec.provenance, &format!("robustness `{}`", spec.name))?;
+        let _vctx = crate::ir::validate::ValidationCtx::begin(
+            "robustness",
+            &spec.name,
+            None,
+            &spec.provenance,
+            crate::ir::validate::ProvenancePolicy::AllowEmpty,
+        )?;
         let family = CheckedFamilySpec::validate(spec.family)?;
         let coeff_domain = family.coeff_domain();
         validate_point_domain_compatibility(coeff_domain, &spec.point_domain)?;
@@ -166,9 +177,22 @@ pub struct CheckedChevalleyTask {
 }
 
 impl CheckedChevalleyTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.family.coeff_domain().clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn validate(spec: ChevalleyTaskSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "chevalley_task.name")?;
-        validate_provenance(&spec.provenance, &format!("chevalley `{}`", spec.name))?;
+        let _vctx = crate::ir::validate::ValidationCtx::begin(
+            "chevalley",
+            &spec.name,
+            None,
+            &spec.provenance,
+            crate::ir::validate::ProvenancePolicy::AllowEmpty,
+        )?;
         let family = CheckedFamilySpec::validate(spec.family)?;
         let coeff_domain = family.coeff_domain();
 

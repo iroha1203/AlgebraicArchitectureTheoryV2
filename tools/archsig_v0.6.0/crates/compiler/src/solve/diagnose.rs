@@ -1,16 +1,17 @@
 //! 経路 5: `solve` が `Refuted` 時の自動診断＋`--diagnose`（`interaction` / `integer_obstruction` / `lift` / `artin`）。
 
 use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded, run_shigure_validated};
-use crate::solve::algebraic_finalize::affine_row_from_poly_q;
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::{BackendKind, Finding, FindingKind, IrResult, Severity, WireJson};
+use archsig_ir::{
+    BackendKind, Finding, FindingCode, FindingKind, IrResult, Severity, UndeterminedCode, WireJson,
+};
 use archsig_shigure::algebra::interaction::{
     analyze_coordinate_interaction, require_closed_for_interaction,
 };
 use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
-use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::snf::SnfFactorizationZ;
 use archsig_shigure::ir::artin::{ArtinTaskSpec, validate_artin_task};
@@ -116,7 +117,7 @@ pub(crate) fn diagnose_refuted(
                         id: "f_diag_tower_lim1_undet".to_owned(),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Info,
-                        code: code.as_str().to_owned(),
+                        code: FindingCode::Undetermined(code),
                         title: format!("tower lim1 diagnostic undetermined: {detail}"),
                         detail: WireJson::obj([("detail", WireJson::Str(detail))]),
                         locations: Vec::new(),
@@ -140,6 +141,7 @@ pub(crate) fn diagnose_refuted(
                     code,
                     detail,
                     missing_slots,
+                    ..
                 } => {
                     if !out.backends.contains(&BackendKind::Diagnostics) {
                         out.backends.push(BackendKind::Diagnostics);
@@ -191,7 +193,10 @@ fn run_interaction_diagnosis(
                     id: "f_diag_open_inter".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: reason.code().to_owned(),
+                    code: FindingCode::Undetermined(
+                        UndeterminedCode::parse(reason.code())
+                            .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet),
+                    ),
                     title: "開条件（invertible）を含むため閉条件相互作用解析へ丸めません"
                         .to_owned(),
                     detail: crate::shigure_bridge::silence_reason_to_finding_detail(&reason, &[]),
@@ -229,7 +234,7 @@ fn run_interaction_diagnosis(
                     id: "f_diag_interaction".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "interaction_analysis".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::InteractionAnalysis),
                     title,
                     detail: wire,
                     locations: Vec::new(),
@@ -397,7 +402,7 @@ fn run_integer_obstruction_diagnosis(
             id: "f_diag_int_obs".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "integer_prime_power_unsolvable".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::IntegerPrimePowerUnsolvable),
             title,
             detail: wire,
             locations: Vec::new(),
@@ -518,7 +523,7 @@ fn run_lift_and_artin_diagnosis(
                     id: "f_diag_lift".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "syzygy_lift_diagnosis".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::SyzygyLiftDiagnosis),
                     title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
                     detail,
                     locations: Vec::new(),
@@ -567,7 +572,7 @@ fn run_lift_and_artin_diagnosis(
                     id: "f_diag_artin".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "artin_detection_order".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::ArtinDetectionOrder),
                     title: {
                         let nu_str = ad
                             .detection_order_nu
@@ -587,9 +592,12 @@ fn run_lift_and_artin_diagnosis(
 
 fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
     match p {
-        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => PolyExpr::Const(
-            ScalarLit::rat(n.clone(), BigInt::from(1)).unwrap_or_else(|| ScalarLit::Z(n.clone())),
-        ),
+        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => {
+            PolyExpr::Const(ScalarLit::Q {
+                num: n.clone(),
+                den: BigInt::from(1),
+            })
+        }
         PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
             PolyExpr::StateVar(v.clone())
         }
@@ -617,25 +625,24 @@ fn compute_affine_mus_labels(
     eqs_q: &[Poly<Rat>],
     num_vars: usize,
 ) -> Result<Vec<String>, EvalError> {
-    let rows: Vec<(Vec<Rat>, Rat)> = eqs_q
-        .iter()
-        .map(|poly| affine_row_from_poly_q(poly, num_vars))
-        .collect();
+    let Some((mat, rhs)) = try_affine_rows(eqs_q, num_vars) else {
+        return Ok(Vec::new());
+    };
 
-    let mut keep = vec![true; rows.len()];
-    for i in 0..rows.len() {
+    let mut keep = vec![true; mat.len()];
+    for i in 0..mat.len() {
         keep[i] = false;
-        let sub_m: Vec<Vec<Rat>> = rows
+        let sub_m: Vec<Vec<Rat>> = mat
             .iter()
             .enumerate()
             .filter(|(j, _)| keep[*j])
-            .map(|(_, (r, _))| r.clone())
+            .map(|(_, r)| r.clone())
             .collect();
-        let sub_b: Vec<Rat> = rows
+        let sub_b: Vec<Rat> = rhs
             .iter()
             .enumerate()
             .filter(|(j, _)| keep[*j])
-            .map(|(_, (_, b))| b.clone())
+            .map(|(_, b)| b.clone())
             .collect();
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_q(&sub_m, &sub_b, num_vars)

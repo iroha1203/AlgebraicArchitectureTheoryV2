@@ -106,10 +106,17 @@ impl WriteLockGuard {
     pub fn acquire(root_dir: &Path) -> LangResult<Self> {
         cfs::WriteLockGuard::acquire(root_dir)
             .map(Self)
-            .map_err(|e| match e.kind {
-                FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", e.message),
-                FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", e.message),
-                _ => LangError::error("io_write_failed", e.message),
+            .map_err(|e| {
+                let err = match e.kind {
+                    FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", e.message),
+                    FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", e.message),
+                    _ => LangError::error("io_write_failed", e.message),
+                };
+                if let Some(path) = e.path {
+                    err.with_path(path)
+                } else {
+                    err
+                }
             })
     }
 }

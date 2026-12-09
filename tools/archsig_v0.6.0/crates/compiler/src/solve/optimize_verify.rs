@@ -13,8 +13,8 @@ use crate::solve::restore::{eval_poly_expr_at_checked, restore_and_reeval_candid
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::{
-    IrChange, IrChangeClause, IrExposeClause, IrRat, TypedExpr, TypedExprKind, UndeterminedCode,
-    WireJson,
+    IrChange, IrChangeClause, IrExposeClause, IrRat, ResourceLimitInfo, TypedExpr, TypedExprKind,
+    UndeterminedCode, WireJson,
 };
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::linear::{
@@ -116,7 +116,11 @@ pub(crate) fn collect_optimize_queries(
                         "observation query entity tuple count {actual} exceeds max_enum_points={max_pts}"
                     ),
                     missing_slots: BTreeSet::new(),
-                    limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+                    limit_info: Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                 });
             }
             Err(EntityTupleError::Usage(_)) => continue,
@@ -238,6 +242,7 @@ pub(crate) enum ParetoVerifyOutcome {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
     },
@@ -252,6 +257,7 @@ enum SlotPointResult {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
     },
     Error(String),
@@ -339,11 +345,14 @@ pub(crate) fn verify_pareto_front_at_v0(
                     }
                     Err(EvalError::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
+                        ..
                     }) => {
                         return ParetoVerifyOutcome::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                         };
@@ -381,11 +390,14 @@ pub(crate) fn verify_pareto_front_at_v0(
                     }
                     Err(EvalError::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
+                        ..
                     }) => {
                         return ParetoVerifyOutcome::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                         };
@@ -410,9 +422,14 @@ pub(crate) fn verify_pareto_front_at_v0(
             SlotPointResult::Interrupted { signal, detail } => {
                 return ParetoVerifyOutcome::Interrupted { signal, detail };
             }
-            SlotPointResult::Undetermined { code, detail } => {
+            SlotPointResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            } => {
                 return ParetoVerifyOutcome::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots: BTreeSet::new(),
                 };
@@ -492,18 +509,29 @@ where
             SlotPointResult::Interrupted { signal, detail }
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => SlotPointResult::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!("[{limit_name}] {detail}"),
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
         },
         Ok(Err(e)) => SlotPointResult::Error(e.to_string()),
         Err(EvalError::Interrupted { signal, detail }) => {
             SlotPointResult::Interrupted { signal, detail }
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            SlotPointResult::Undetermined { code, detail }
-        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => SlotPointResult::Undetermined {
+            code,
+            limit_info,
+            detail,
+        },
         Err(e) => SlotPointResult::Error(eval_err_to_ir(e).message),
     }
 }
@@ -546,8 +574,17 @@ fn solve_concrete_slot_point(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return SlotPointResult::Interrupted { signal, detail };
                 }
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return SlotPointResult::Undetermined { code, detail };
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    ..
+                }) => {
+                    return SlotPointResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    };
                 }
                 Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };
@@ -620,15 +657,30 @@ fn solve_concrete_slot_point(
                 | Err(EvalError::Interrupted { signal, detail }) => {
                     return SlotPointResult::Interrupted { signal, detail };
                 }
-                Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+                Ok(Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    detail,
+                })) => {
                     return SlotPointResult::Undetermined {
                         code: UndeterminedCode::ResourceLimitExceeded,
+                        limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
                         detail,
                     };
                 }
                 Ok(Err(e)) => return SlotPointResult::Error(e.to_string()),
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return SlotPointResult::Undetermined { code, detail };
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    ..
+                }) => {
+                    return SlotPointResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    };
                 }
                 Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };

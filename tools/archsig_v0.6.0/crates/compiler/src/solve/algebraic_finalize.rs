@@ -1,8 +1,8 @@
 //! `solve_algebraic` の確定結果・診断反証・判定不能理由・多項式補助変換。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, finalize_compute_outcome,
-    finalize_interrupted, map_silence_reason, run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, finalize_compute_outcome,
+    finalize_interrupted, make_resource_limit_finding, map_silence_reason, run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
 use crate::solve::diagnose::{DiagnoseInput, DiagnoseOutcome, diagnose_refuted};
@@ -14,9 +14,9 @@ use crate::solve::restore::{
 use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, HumanGate, MissingSlot,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity,
+    SourceLocation, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
@@ -24,7 +24,6 @@ use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::term::ScalarLit;
 use num_bigint::BigInt;
-use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct DomainDispatchCtx<'a> {
@@ -66,6 +65,7 @@ pub(crate) struct LowerUndetArgs<'a> {
     pub(crate) cache_key: Option<&'a CommandCacheKey>,
     pub(crate) change_qname: &'a str,
     pub(crate) code: UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
     pub(crate) detail: String,
     pub(crate) missing_slots: &'a BTreeSet<SlotKey>,
     pub(crate) locations: Vec<SourceLocation>,
@@ -79,6 +79,7 @@ pub(crate) struct SilenceArgs<'a> {
     pub(crate) cache_key: Option<&'a CommandCacheKey>,
     pub(crate) backends: Vec<BackendKind>,
     pub(crate) code: UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
     pub(crate) detail: String,
     pub(crate) acts: Vec<NextAction>,
     pub(crate) inputs_doc: WireJson,
@@ -113,8 +114,10 @@ pub(crate) fn finalize_candidates_established(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                ..
             }) => {
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return finalize_lower_undetermined(LowerUndetArgs {
@@ -124,13 +127,14 @@ pub(crate) fn finalize_candidates_established(
                         cache_key: dctx.cache_key,
                         change_qname: &dctx.prob.change_qname,
                         code,
+                        limit_info: limit_info.clone(),
                         detail,
                         missing_slots: &missing_slots,
                         locations: Vec::new(),
                         inputs_doc: dctx.inputs_doc.clone(),
                     });
                 }
-                let acts = build_limit_actions_from_code(dctx.ctx.ir, code, &detail);
+                let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
                 return finalize_silence(SilenceArgs {
                     ctx: dctx.ctx,
                     change_qname: &dctx.prob.change_qname,
@@ -138,6 +142,7 @@ pub(crate) fn finalize_candidates_established(
                     cache_key: dctx.cache_key,
                     backends,
                     code,
+                    limit_info,
                     detail,
                     acts,
                     inputs_doc: dctx.inputs_doc.clone(),
@@ -162,6 +167,7 @@ pub(crate) fn finalize_candidates_established(
             cache_key: dctx.cache_key,
             backends,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "restored candidate failed model reevaluation: {}",
                 reasons.join("; ")
@@ -342,6 +348,15 @@ pub(crate) fn handle_alg_error(
                     detail: e.to_string(),
                 }
             });
+            let limit_info = match &reason {
+                SilenceReason::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    ..
+                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
+                _ => None,
+            };
             let (code, detail, acts) = map_silence_reason(&reason);
             finalize_silence(SilenceArgs {
                 ctx: dctx.ctx,
@@ -350,6 +365,7 @@ pub(crate) fn handle_alg_error(
                 cache_key: dctx.cache_key,
                 backends: vec![backend],
                 code,
+                limit_info,
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -366,6 +382,7 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
         cache_key,
         change_qname,
         code,
+        limit_info,
         detail,
         missing_slots,
         locations,
@@ -377,14 +394,14 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
         .map(|k| {
             let locs = snap
                 .subjects
-                .get(&k.1)
+                .get(&k.subject)
                 .and_then(|s| provenance_to_location(&s.provenance))
                 .into_iter()
                 .collect();
             MissingSlot {
-                snapshot: k.0.clone(),
-                subject: k.1.clone(),
-                field: k.2.clone(),
+                snapshot: k.snapshot.clone(),
+                subject: k.subject.clone(),
+                field: k.display_field(),
                 field_type: slot_key_to_ir_type(ctx.ir, k),
                 suggested_locations: locs,
             }
@@ -396,8 +413,25 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             reason: "missing slots must be observed before algebraic solving".to_owned(),
         }]
     } else {
-        build_limit_actions_from_code(ctx.ir, code, &detail)
+        actions_for_undetermined(code, limit_info.as_ref(), &detail)
     };
+    let mut extras = vec![("change", WireJson::Str(change_qname.to_owned()))];
+    if !mslots.is_empty() {
+        extras.push((
+            "missing_slots",
+            WireJson::Arr(
+                crate::shigure_bridge::missing_slot_labels(&mslots)
+                    .into_iter()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ));
+    }
+    if let Some(info) = &limit_info {
+        extras.push(("limit_name", WireJson::Str(info.limit_name.clone())));
+        extras.push(("limit", WireJson::Nat(info.limit)));
+        extras.push(("observed", WireJson::Nat(info.observed)));
+    }
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -411,23 +445,10 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
                 id: "f_sol_lower_undet".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Undetermined(code),
                 title: detail.clone(),
                 detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[
-                        ("change", WireJson::Str(change_qname.to_owned())),
-                        (
-                            "missing_slots",
-                            WireJson::Arr(
-                                crate::shigure_bridge::missing_slot_labels(&mslots)
-                                    .into_iter()
-                                    .map(WireJson::Str)
-                                    .collect(),
-                            ),
-                        ),
-                    ],
+                    code, detail, &extras,
                 ),
                 locations,
             }],
@@ -457,10 +478,35 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
         cache_key,
         backends,
         code,
+        limit_info,
         detail,
         acts,
         inputs_doc,
     } = args;
+    let acts = if acts.is_empty() {
+        actions_for_undetermined(code, limit_info.as_ref(), &detail)
+    } else {
+        acts
+    };
+    let finding = if code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &limit_info
+    {
+        make_resource_limit_finding("f_sol_undet", detail.clone(), detail.clone(), info)
+    } else {
+        Finding {
+            id: "f_sol_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail.clone(),
+                &[("change", WireJson::Str(change_qname.to_owned()))],
+            ),
+            locations: Vec::new(),
+        }
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -469,20 +515,8 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
             canonical_args: canon,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_sol_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[("change", WireJson::Str(change_qname.to_owned()))],
-                ),
-                locations: Vec::new(),
-            }],
+            summary: detail,
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: Vec::new(),
             next_actions: acts,
@@ -505,27 +539,19 @@ pub(crate) fn algebra_err_to_eval_err(err: AlgebraError) -> EvalError {
     match err {
         AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
         AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
-        } => EvalError::undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
-            format!("[{limit_name}] {detail}"),
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => EvalError::resource_limit(
+            ResourceLimitInfo::new(limit_name, limit, observed),
+            detail,
         ),
         other => EvalError::undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
             other.to_string(),
         ),
     }
-}
-
-pub(crate) fn extract_affine_z(
-    eqs: &[Poly<BigInt>],
-    num_vars: usize,
-) -> (Vec<Vec<BigInt>>, Vec<BigInt>) {
-    crate::poly_lower::polys_to_affine_rows(eqs, num_vars, &BigInt::zero())
-}
-
-pub(crate) fn affine_row_from_poly_q(poly: &Poly<Rat>, num_vars: usize) -> (Vec<Rat>, Rat) {
-    crate::poly_lower::affine_row_from_poly(poly, num_vars, &Rat::zero())
 }
 
 pub(crate) fn lift_poly_z_to_q(poly: &Poly<BigInt>) -> Poly<Rat> {
@@ -637,7 +663,20 @@ pub(crate) fn solve_q_halfspace(
     let n = dctx.var_order.len();
     let mut eq_rows = Vec::with_capacity(eqs_q.len());
     for (idx, p) in eqs_q.iter().enumerate() {
-        let (coeffs, rhs) = affine_row_from_poly_q(p, n);
+        let Some((coeffs, rhs)) = p.try_affine_row(n) else {
+            return finalize_silence(SilenceArgs {
+                ctx: dctx.ctx,
+                change_qname: &dctx.prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::RationalHalfspace],
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "non-affine polynomial rejected by rational halfspace solver".to_owned(),
+                acts: Vec::new(),
+                inputs_doc: dctx.inputs_doc.clone(),
+            });
+        };
         let label = dctx
             .prob
             .equalities
@@ -647,7 +686,21 @@ pub(crate) fn solve_q_halfspace(
     }
     let mut ineq_rows = Vec::with_capacity(ineqs_q.len());
     for (idx, p) in ineqs_q.iter().enumerate() {
-        let (coeffs, rhs) = affine_row_from_poly_q(p, n);
+        let Some((coeffs, rhs)) = p.try_affine_row(n) else {
+            return finalize_silence(SilenceArgs {
+                ctx: dctx.ctx,
+                change_qname: &dctx.prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::RationalHalfspace],
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "non-affine inequality polynomial rejected by rational halfspace solver"
+                    .to_owned(),
+                acts: Vec::new(),
+                inputs_doc: dctx.inputs_doc.clone(),
+            });
+        };
         let label = dctx
             .prob
             .inequalities_le_zero
@@ -673,12 +726,12 @@ pub(crate) fn solve_q_halfspace(
             vec![BackendKind::RationalHalfspace],
             dctx.inputs_doc.clone(),
         ),
-        HalfspaceOutcome::Undetermined { code, detail } => {
-            let acts = if code == UndeterminedCode::ResourceLimitExceeded {
-                crate::shigure_bridge::build_limit_actions_from_code(dctx.ctx.ir, code, &detail)
-            } else {
-                crate::shigure_bridge::default_next_actions_for_undetermined(code, &detail)
-            };
+        HalfspaceOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+        } => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
             finalize_silence(SilenceArgs {
                 ctx: dctx.ctx,
                 change_qname: &dctx.prob.change_qname,
@@ -686,6 +739,7 @@ pub(crate) fn solve_q_halfspace(
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::RationalHalfspace],
                 code,
+                limit_info,
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -778,7 +832,9 @@ pub(crate) fn solve_q_halfspace(
                 id: "f_farkas".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: "farkas_halfspace_infeasible".to_owned(),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::FarkasHalfspaceInfeasible,
+                ),
                 title: format!(
                     "有理半空間制約は矛盾しています（IIS: {}）",
                     certificate.iis_labels.join(", ")

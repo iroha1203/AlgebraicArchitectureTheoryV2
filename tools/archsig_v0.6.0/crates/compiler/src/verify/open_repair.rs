@@ -12,7 +12,8 @@ use archsig_eval::{SlotKey, slot_key_to_ir_type};
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingKind, InvariantRole,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingCode, FindingKind,
+    InvariantRole,
     IrChange, IrChangeClause, IrError, IrInvariant, IrResult, MissingSlot, NextAction,
     ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
     provenance_to_location,
@@ -225,9 +226,9 @@ pub fn run_verify_open_repair(
                         id: "f_open_imposs".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: archsig_ir::DomainFindingCode::ClosedScopeRepairImpossible
-                            .as_str()
-                            .to_owned(),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::ClosedScopeRepairImpossible,
+                        ),
                         title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
                         detail: archsig_ir::finding_detail::composite_certificate_detail(
                             "closed-scope repair proved impossible",
@@ -305,7 +306,7 @@ pub fn run_verify_open_repair(
                         id: "f_open_undet".to_owned(),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Blocking,
-                        code: code.as_str().to_owned(),
+                        code: FindingCode::Undetermined(code),
                         title: detail,
                         detail: crate::shigure_bridge::silence_reason_to_finding_detail(
                             reason,
@@ -393,9 +394,7 @@ fn finalize_empty_fiber(
                 id: "f_open_empty".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::EmptyInterpretationFiber
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::EmptyInterpretationFiber),
                 title: msg.clone(),
                 detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                     UndeterminedCode::EmptyInterpretationFiber,
@@ -471,7 +470,7 @@ fn finalize_closed_scope_undet(
                 id: "f_open_app".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Undetermined(code),
                 title: reason.clone(),
                 detail: archsig_ir::finding_detail::undetermined_detail(code, reason),
                 locations: Vec::new(),
@@ -513,16 +512,16 @@ fn finalize_unobserved(
     let entries: Vec<MissingSlot> = missing_slots
         .iter()
         .map(|k| MissingSlot {
-            snapshot: k.0.clone(),
-            subject: k.1.clone(),
-            field: k.2.clone(),
+            snapshot: k.snapshot.clone(),
+            subject: k.subject.clone(),
+            field: k.field.clone(),
             field_type: slot_key_to_ir_type(ctx.ir, k),
             suggested_locations: ctx
                 .ir
                 .object_model
                 .snapshots
-                .get(&k.0)
-                .and_then(|s| s.subjects.get(&k.1))
+                .get(&k.snapshot)
+                .and_then(|s| s.subjects.get(&k.subject))
                 .and_then(|subj| provenance_to_location(&subj.provenance))
                 .into_iter()
                 .collect(),
@@ -547,7 +546,7 @@ fn finalize_unobserved(
                 id: "f_open_unobserved".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::UnobservedDependency),
                 title: "閉部分観測下の欠陥評価に未観測スロットが存在します".to_owned(),
                 detail: archsig_ir::finding_detail::unobserved_dependency_detail(
                     summary,

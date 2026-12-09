@@ -50,48 +50,40 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> SolverOutcome {
         origins,
         vec![MathClause::G141D6, MathClause::G141D7, MathClause::G142G7],
     );
-    let mut checks = Vec::new();
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "chevalley",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     let missing = task.unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
-        return undetermined_chevalley(
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::UnobservedDependency { slots: missing },
-        );
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
 
-    if point_domain != PointDomain::AlgebraicClosure
+    if *runner.point_domain() != PointDomain::AlgebraicClosure
         || !matches!(coeff_domain, CoeffDomain::Q | CoeffDomain::Z)
     {
         let reason = SilenceReason::ApplicabilityConditionNotMet {
             condition: "chevalley_q_algebraic_closure_required".to_owned(),
             detail: format!(
-                "Chevalley constructible classification requires AlgebraicClosure over Q/Z, got `{coeff_domain}` / `{point_domain}`"
+                "Chevalley constructible classification requires AlgebraicClosure over Q/Z, got `{coeff_domain}` / `{}`",
+                runner.point_domain()
             ),
         };
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "chevalley_q_algebraic_closure_required",
             MathClause::G141D6,
             reason.code(),
-        ));
-        return undetermined_chevalley(coeff_domain, point_domain, checks, provenance, reason);
+        );
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "chevalley_q_algebraic_closure_required",
-        MathClause::G141D6,
-    ));
+    runner.check_passed("chevalley_q_algebraic_closure_required", MathClause::G141D6);
+    let (point_domain, _, mut checks, provenance) = runner.into_parts();
 
     if let Err(reason) = check_family_presentations_applicability(family, &mut checks) {
         return undetermined_chevalley(coeff_domain, point_domain, checks, provenance, reason);

@@ -210,7 +210,8 @@ pub fn verify_locked_report(report: &LockCheckReport) -> LangResult<()> {
         return Err(LangError::invalid(
             "lock_stale",
             "`--locked` requires an existing `archsig.lock`",
-        ));
+        )
+        .with_path("archsig.lock"));
     }
     if !report.schema_mismatches.is_empty() {
         return Err(LangError::invalid(
@@ -219,7 +220,8 @@ pub fn verify_locked_report(report: &LockCheckReport) -> LangResult<()> {
                 "schema digest mismatch under `--locked`: {}",
                 report.schema_mismatches.join(", ")
             ),
-        ));
+        )
+        .with_path("archsig.lock"));
     }
     if let Some(bad) = report
         .anchors
@@ -232,13 +234,15 @@ pub fn verify_locked_report(report: &LockCheckReport) -> LangResult<()> {
                 "source anchor `{}:{}` is not fresh ({:?})",
                 bad.path, bad.range_label, bad.status
             ),
-        ));
+        )
+        .with_path(&bad.path));
     }
     if let Some((p, r)) = report.stale_lock_only_anchors.first() {
         return Err(LangError::invalid(
             "lock_stale",
             format!("orphaned anchor `{p}:{r}` in `archsig.lock` under `--locked`"),
-        ));
+        )
+        .with_path("archsig.lock"));
     }
     Ok(())
 }
@@ -339,7 +343,8 @@ pub fn relocate_lock_with_limits(
         return Err(LangError::refuted(
             "lock_schema_mismatch",
             "cannot run `--relocate` when `archsig.lock` is missing or has schema digest drift",
-        ));
+        )
+        .with_path("archsig.lock"));
     }
 
     struct RelocTarget {
@@ -417,10 +422,9 @@ pub fn relocate_lock_with_limits(
         }
     }
 
-    let mut next_lock = bundle
-        .lock
-        .clone()
-        .ok_or_else(|| LangError::invalid("missing_lock", "`archsig.lock` is missing"))?;
+    let mut next_lock = bundle.lock.clone().ok_or_else(|| {
+        LangError::invalid("missing_lock", "`archsig.lock` is missing").with_path("archsig.lock")
+    })?;
 
     // 同一ファイル内の複数アンカーが連鎖シフト（例: 1-1 -> 2-2 かつ 2-2 -> 3-3）しても
     // 元の range_label で一括解決できるよう、ファイルごとに非破壊走査してからソートする。
@@ -905,7 +909,7 @@ fn rewrite_archmap_anchors(
 }
 
 fn fs_err_to_lang(err: FsError) -> LangError {
-    match err.kind {
+    let out = match err.kind {
         FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
         FsErrorKind::TooLarge => LangError::invalid("input_too_large", err.message),
         FsErrorKind::NotFound | FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
@@ -913,6 +917,11 @@ fn fs_err_to_lang(err: FsError) -> LangError {
         }
         FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),
         _ => LangError::error("io_write_failed", err.message),
+    };
+    if let Some(path) = err.path {
+        out.with_path(path)
+    } else {
+        out
     }
 }
 
@@ -929,6 +938,7 @@ pub fn read_bounded_opt_no_symlink(path: &Path, max_bytes: Option<u64>) -> LangR
                     "invalid_source_file",
                     format!("file `{}` is not valid UTF-8: {e}", path.display()),
                 )
+                .with_path(path.display().to_string())
             })
         }
         None => read_no_symlink(path),

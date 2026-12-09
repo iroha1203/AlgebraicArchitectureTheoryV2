@@ -18,9 +18,9 @@ pub(crate) mod safe_scheme_control_spec;
 pub(crate) mod safe_scheme_control_specialize;
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, build_limit_actions_from_code,
-    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_error, make_cache_key,
+    try_load_cached_compute,
 };
 use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::run_verify_partial_with_jobs;
@@ -33,8 +33,8 @@ use archsig_eval::{
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, InvariantRole, IrError, IrResult, MissingSlot,
-    ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson, WireJsonExt,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole, IrError, IrResult,
+    MissingSlot, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson, WireJsonExt,
 };
 use std::collections::BTreeMap;
 
@@ -415,9 +415,9 @@ pub fn compile_and_run_verify_with_jobs(
                             id: fid,
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
-                            code: archsig_ir::DomainFindingCode::InvariantViolated
-                                .as_str()
-                                .to_owned(),
+                            code: FindingCode::Domain(
+                                archsig_ir::DomainFindingCode::InvariantViolated,
+                            ),
                             title: v.detail.clone(),
                             detail:
                                 archsig_ir::finding_detail::invariant_violated_detail_with_counts(
@@ -438,6 +438,7 @@ pub fn compile_and_run_verify_with_jobs(
                 missing_slots,
                 detail,
                 locations,
+                ..
             } => {
                 if *code == archsig_ir::UndeterminedCode::UnobservedDependency
                     || !missing_slots.is_empty()
@@ -448,7 +449,7 @@ pub fn compile_and_run_verify_with_jobs(
                         id: format!("f_undet_{idx}"),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Blocking,
-                        code: code.as_str().to_owned(),
+                        code: FindingCode::Undetermined(*code),
                         title: detail.clone(),
                         detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                             *code,
@@ -487,14 +488,26 @@ pub fn compile_and_run_verify_with_jobs(
                     unpreserved_open_refutation = Some(report);
                 } else {
                     let mut extra_actions = Vec::new();
-                    for f in &non_missing_undet_findings {
-                        if let Some(code) = archsig_ir::UndeterminedCode::parse(&f.code) {
-                            if code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
-                                extra_actions
-                                    .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+                    for out in &eval_res {
+                        if let InvariantStatus::Undetermined {
+                            code,
+                            limit_info,
+                            missing_slots,
+                            detail,
+                            ..
+                        } = &out.status
+                            && *code != archsig_ir::UndeterminedCode::UnobservedDependency
+                            && missing_slots.is_empty()
+                        {
+                            if *code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                                extra_actions.extend(actions_for_undetermined(
+                                    *code,
+                                    limit_info.as_ref(),
+                                    detail,
+                                ));
                             } else if extra_actions.is_empty() {
                                 extra_actions
-                                    .extend(default_next_actions_for_undetermined(code, &f.title));
+                                    .extend(actions_for_undetermined(*code, None, detail));
                             }
                         }
                     }
@@ -646,12 +659,25 @@ pub fn compile_and_run_verify_with_jobs(
     if !non_missing_undet_findings.is_empty() {
         let first_summary = non_missing_undet_findings[0].title.clone();
         let mut next_actions = Vec::new();
-        for f in &non_missing_undet_findings {
-            if let Some(code) = archsig_ir::UndeterminedCode::parse(&f.code) {
-                if code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
-                    next_actions.extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+        for out in &eval_res {
+            if let InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                ..
+            } = &out.status
+                && *code != archsig_ir::UndeterminedCode::UnobservedDependency
+                && missing_slots.is_empty()
+            {
+                if *code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                    next_actions.extend(actions_for_undetermined(
+                        *code,
+                        limit_info.as_ref(),
+                        detail,
+                    ));
                 } else if next_actions.is_empty() {
-                    next_actions.extend(default_next_actions_for_undetermined(code, &f.title));
+                    next_actions.extend(actions_for_undetermined(*code, None, detail));
                 }
             }
         }
@@ -869,9 +895,9 @@ fn run_verify_eval_view(
             let mslots: Vec<MissingSlot> = missing_slots
                 .iter()
                 .map(|k| MissingSlot {
-                    snapshot: k.0.clone(),
-                    subject: k.1.clone(),
-                    field: k.2.clone(),
+                    snapshot: k.snapshot.clone(),
+                    subject: k.subject.clone(),
+                    field: k.field.clone(),
                     field_type: slot_key_to_ir_type(ctx.ir, k),
                     suggested_locations: out.locations.clone(),
                 })
@@ -889,9 +915,9 @@ fn run_verify_eval_view(
                         id: "f_eval_missing".to_owned(),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Blocking,
-                        code: archsig_ir::UndeterminedCode::UnobservedDependency
-                            .as_str()
-                            .to_owned(),
+                        code: FindingCode::Undetermined(
+                            archsig_ir::UndeterminedCode::UnobservedDependency,
+                        ),
                         title: format!("view `{}` 評価に未観測スロットが必要です", out.view_qname),
                         detail: archsig_ir::finding_detail::unobserved_dependency_detail(
                             format!("view `{}` depends on unobserved slot(s)", out.view_qname),

@@ -87,28 +87,26 @@ pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
             provenance.clauses.push(clause);
         }
     }
-    let mut checks = Vec::new();
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "diagnostics",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     if let CoeffDomain::Fp(p) = &coeff_domain {
         match crate::control::is_prime_checked(p, "diagnostics_coeff_domain") {
             Ok(true) => {}
             Ok(false) => {
                 let detail = format!("modulus {p} is not prime");
-                checks.push(ApplicabilityCheck::failed(
-                    "diagnostic_coeff_valid",
-                    MathClause::G142A1,
-                    detail.clone(),
-                ));
-                return diag_undetermined(
-                    coeff_domain.clone(),
-                    point_domain,
-                    checks,
-                    provenance,
-                    SilenceReason::UnsupportedCoeffRing {
-                        domain: coeff_domain,
-                        detail,
-                    },
-                );
+                runner.check_failed("diagnostic_coeff_valid", MathClause::G142A1, detail.clone());
+                return runner.undetermined(SilenceReason::UnsupportedCoeffRing {
+                    domain: coeff_domain,
+                    detail,
+                });
             }
             Err(e) => {
                 let reason = SilenceReason::from_algebra_with(e, |err| {
@@ -117,37 +115,24 @@ pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
                         detail: err.to_string(),
                     }
                 });
-                checks.push(ApplicabilityCheck::failed(
-                    "diagnostic_coeff_valid",
-                    MathClause::G142A1,
-                    reason.code(),
-                ));
-                return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+                runner.check_failed("diagnostic_coeff_valid", MathClause::G142A1, reason.code());
+                return runner.undetermined(reason);
             }
         }
     }
-    checks.push(ApplicabilityCheck::passed(
-        "diagnostic_coeff_valid",
-        MathClause::G142A1,
-    ));
+    runner.check_passed("diagnostic_coeff_valid", MathClause::G142A1);
 
     let nerve = match compute_nerve(&spec.nerve) {
         Ok(n) => {
-            checks.push(ApplicabilityCheck::passed(
-                "k1_supported_nerve_valid",
-                MathClause::G142A1,
-            ));
+            runner.check_passed("k1_supported_nerve_valid", MathClause::G142A1);
             n
         }
         Err(reason) => {
-            checks.push(ApplicabilityCheck::failed(
-                "k1_supported_nerve_valid",
-                MathClause::G142A1,
-                reason.code(),
-            ));
-            return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+            runner.check_failed("k1_supported_nerve_valid", MathClause::G142A1, reason.code());
+            return runner.undetermined(reason);
         }
     };
+    let (point_domain, _, checks, provenance) = runner.into_parts();
 
     let ctx = DiagnosticsRunContext {
         spec,

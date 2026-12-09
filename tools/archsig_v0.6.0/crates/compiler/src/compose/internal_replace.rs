@@ -707,11 +707,8 @@ fn build_strict_iso_from_corrs(
                         Ok(Err(PolyLowerError::Cancelled { signal, detail })) => {
                             return Ok(Err(EvalError::interrupted(signal, detail)));
                         }
-                        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => {
-                            return Ok(Err(EvalError::undetermined(
-                                UndeterminedCode::ResourceLimitExceeded,
-                                detail,
-                            )));
+                        Ok(Err(PolyLowerError::ResourceLimitExceeded { info, detail })) => {
+                            return Ok(Err(EvalError::resource_limit(info, detail)));
                         }
                         Ok(Err(_)) => None,
                         Err(e @ EvalError::Interrupted { .. })

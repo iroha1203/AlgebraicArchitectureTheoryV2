@@ -186,8 +186,9 @@ pub(super) fn enumerate_completions_for_records(
     enforce_limit: bool,
 ) -> Result<Vec<CompleteFiniteWorld>, SilenceReason> {
     let vars = build_decision_vars(fin, records)?;
-    let max_c = fin.max_completions;
-    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let active = crate::limits::active_limits();
+    let max_c = crate::solver::runner::resolve_limit(fin.max_completions, active.max_completions);
+    let max_steps = active.max_subset_steps;
     let mut steps = 0usize;
     let mut results = Vec::new();
     let mut cur = CompleteFiniteWorld {

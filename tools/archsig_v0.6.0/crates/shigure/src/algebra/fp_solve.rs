@@ -141,8 +141,9 @@ pub fn solve_fp_algebraic(
     }
 
     // 2. 消去結果が純アフィン系なら体上 RREF で大規模空間を直接求解・サンプリングする。
-    if rab.parameter_equations.iter().all(Poly::is_affine) {
-        let (mat, rhs) = extract_affine_fp(&rab.parameter_equations, n, &zero_fp);
+    if rab.parameter_equations.iter().all(Poly::is_affine)
+        && let Some((mat, rhs)) = crate::algebra::try_affine_rows(&rab.parameter_equations, n)
+    {
         match solve_affine_field(&mat, &rhs, n, &zero_fp).map_err(map_fp_alg_err)? {
             AffineSolutionField::Inconsistent {
                 certificate,
@@ -530,29 +531,6 @@ fn solve_triangular_fp_rec(
         solve_triangular_fp_rec(remaining_vars - 1, &next_basis, &next_invs, tctx, state)?;
     }
     Ok(())
-}
-
-fn extract_affine_fp(
-    equations: &[Poly<FpElem>],
-    num_vars: usize,
-    zero_fp: &FpElem,
-) -> (Vec<Vec<FpElem>>, Vec<FpElem>) {
-    let mut mat = Vec::with_capacity(equations.len());
-    let mut rhs = Vec::with_capacity(equations.len());
-    for poly in equations {
-        let mut row = vec![zero_fp.clone(); num_vars];
-        let mut constant = zero_fp.clone();
-        for (mono, coeff) in poly.terms() {
-            if mono.is_one() {
-                constant = coeff.clone();
-            } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
-                row[idx] = coeff.clone();
-            }
-        }
-        mat.push(row);
-        rhs.push(constant.neg_elem());
-    }
-    (mat, rhs)
 }
 
 fn split_to_state_poly_fp(

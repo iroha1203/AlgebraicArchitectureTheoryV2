@@ -98,12 +98,12 @@ fn thm_23_10_positive_q_fp3_z_and_two_sort_with_gcd() {
             terms: vec![
                 HankelLawTermSpec {
                     negated: false,
-                    coeff: ScalarLit::int(1),
+                    coeff: lit_for(&CoeffDomain::Q, 1),
                     path: vec!["g".into(), "f".into()],
                 },
                 HankelLawTermSpec {
                     negated: true,
-                    coeff: ScalarLit::int(1),
+                    coeff: lit_for(&CoeffDomain::Q, 1),
                     path: Vec::new(),
                 },
             ],
@@ -698,7 +698,7 @@ fn lem_23_8_z_observability_injective_vs_dual_surjective_and_limits() {
                 dst: "S".into(),
                 terms: vec![HankelLawTermSpec {
                     negated: false,
-                    coeff: ScalarLit::int(1),
+                    coeff: lit_for(&dom, 1),
                     path: vec!["e".into()],
                 }],
             }],

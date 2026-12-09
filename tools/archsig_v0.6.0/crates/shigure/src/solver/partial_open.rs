@@ -98,12 +98,13 @@ pub(super) fn analyze_quantifier_hierarchy(
         }
     }
 
+    let active = crate::limits::active_limits();
     let hs = enumerate_minimal_hitting_sets(&HittingSetInput {
         universe,
         hyperedges: hyperedges.clone(),
         weights: None,
-        max_steps: q.max_steps,
-        max_results: crate::limits::active_limits().max_hitting_set_results,
+        max_steps: crate::solver::runner::resolve_limit(q.max_steps, active.max_hitting_set_steps),
+        max_results: active.max_hitting_set_results,
     })
     .map_err(|e| {
         SilenceReason::from_algebra_with(e, |err| SilenceReason::FiniteEnumerationOutOfScope {

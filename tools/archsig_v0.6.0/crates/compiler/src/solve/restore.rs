@@ -11,7 +11,9 @@ use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, SnapshotOverlay, VerifyEvalOptions,
     encode_ir_value, evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
 };
-use archsig_ir::{CandidateEntry, IrRat, IrValue, UndeterminedCode, WireJson};
+use archsig_ir::{
+    CandidateEntry, IrRat, IrValue, ResourceLimitInfo, UndeterminedCode, WireJson,
+};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::Poly;
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
@@ -145,7 +147,7 @@ pub(crate) fn restore_and_reeval_candidate(
     let mut overlay = SnapshotOverlay::for_snapshot(prob.snapshot_id.clone());
     let mut assignments = BTreeMap::new();
     let mut changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
-    let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+    let mut total_cost = IrRat::from_int(BigInt::from(0));
 
     let reconstructed = if !prob.discrete_params.is_empty() {
         Some(reconstruct_discrete_assignments(prob, param_lits)?)
@@ -174,7 +176,7 @@ pub(crate) fn restore_and_reeval_candidate(
                 ctx.ir.limits.max_bigint_bits,
                 ctx.control,
             )?;
-            scalar_to_typed_ir_value(&post_lit, &slot.field_ty)
+            scalar_to_typed_ir_value(&post_lit, &slot.field_ty)?
         };
         let key = (slot.subject_id.clone(), slot.field_name.clone());
         overlay.insert_known(key.clone(), ir_val.clone());
@@ -185,7 +187,7 @@ pub(crate) fn restore_and_reeval_candidate(
             .is_some_and(|b| values_equal(b, &ir_val));
         if is_changed {
             changed_scope.insert(key);
-            total_cost = add_rat(&total_cost, &slot.cost);
+            total_cost = add_rat(&total_cost, &slot.cost)?;
         }
     }
 
@@ -371,14 +373,15 @@ fn independent_reevaluate(
             )
             .map_err(|e| match e {
                 EntityTupleError::Usage(ir) => EvalError::invalid(ir.message),
-                EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::Undetermined {
-                    code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!(
-                        "fixed view `{}` tuple count {actual} exceeds max_enum_points={max_pts}",
-                        view.qname
-                    ),
-                    missing_slots: BTreeSet::new(),
-                },
+                EntityTupleError::LimitExceeded { max_pts, actual } => {
+                    EvalError::resource_limit(
+                        ResourceLimitInfo::new("max_enum_points", max_pts as u64, actual as u64),
+                        format!(
+                            "fixed view `{}` tuple count {actual} exceeds max_enum_points={max_pts}",
+                            view.qname
+                        ),
+                    )
+                }
             })?;
             for tup in tuples {
                 let mut venv = BTreeMap::new();
@@ -434,11 +437,10 @@ fn independent_reevaluate(
         )
         .map_err(|e| match e {
             EntityTupleError::Usage(ir) => EvalError::invalid(ir.message),
-            EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::Undetermined {
-                code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
-                detail: format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
-                missing_slots: BTreeSet::new(),
-            },
+            EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::resource_limit(
+                ResourceLimitInfo::new("max_enum_points", max_pts as u64, actual as u64),
+                format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
+            ),
         })?;
         let pre_ctx = EvalCtx {
             ir: ctx.ir,
@@ -497,7 +499,7 @@ fn independent_reevaluate(
                     .unwrap_or(ResolvedType::Q);
                 env.insert(
                     pname.clone(),
-                    EvalVal::Known(scalar_to_typed_ir_value(lit, &pty)),
+                    EvalVal::Known(scalar_to_typed_ir_value(lit, &pty)?),
                 );
             }
             if let Some(rec) = reconstructed {
@@ -689,20 +691,27 @@ pub(crate) fn bigint_slice_to_param_map(
         .collect()
 }
 
-pub(crate) fn scalar_to_typed_ir_value(s: &ScalarLit, ty: &ResolvedType) -> IrValue {
+pub(crate) fn scalar_to_typed_ir_value(
+    s: &ScalarLit,
+    ty: &ResolvedType,
+) -> Result<IrValue, EvalError> {
     let raw = match s {
         ScalarLit::Z(n) => IrValue::Int(n.clone()),
-        ScalarLit::Q { num, den } => IrValue::Rat(IrRat::new(num.clone(), den.clone())),
+        ScalarLit::Q { num, den } => IrValue::Rat(
+            IrRat::try_new(num.clone(), den.clone())
+                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+        ),
         ScalarLit::Fp { value, modulus } => IrValue::Fp {
             value: BigInt::from(value.clone()),
             modulus: modulus.clone(),
         },
     };
-    normalize_value_for_type(&raw, ty)
+    Ok(normalize_value_for_type(&raw, ty))
 }
 
-fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+fn add_rat(a: &IrRat, b: &IrRat) -> Result<IrRat, EvalError> {
+    IrRat::try_new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+        .ok_or_else(|| EvalError::invalid("zero denominator in rational"))
 }
 
 fn one_scalar(domain: &CoeffDomain) -> Result<ScalarLit, String> {
@@ -803,15 +812,15 @@ mod tests {
     #[test]
     fn p6_sort_and_reindex_uses_exact_ir_rat_mathematical_order() {
         let mut items = vec![
-            dummy_cand("one", IrRat::new(BigInt::from(1), BigInt::from(1))),
-            dummy_cand("half", IrRat::new(BigInt::from(1), BigInt::from(2))),
-            dummy_cand("third", IrRat::new(BigInt::from(1), BigInt::from(3))),
-            dummy_cand("two_thirds", IrRat::new(BigInt::from(2), BigInt::from(3))),
+            dummy_cand("one", IrRat::try_new(BigInt::from(1), BigInt::from(1)).unwrap()),
+            dummy_cand("half", IrRat::try_new(BigInt::from(1), BigInt::from(2)).unwrap()),
+            dummy_cand("third", IrRat::try_new(BigInt::from(1), BigInt::from(3)).unwrap()),
+            dummy_cand("two_thirds", IrRat::try_new(BigInt::from(2), BigInt::from(3)).unwrap()),
             dummy_cand(
                 "huge",
-                IrRat::new(BigInt::from(10_000_000_000_i64), BigInt::from(3)),
+                IrRat::try_new(BigInt::from(10_000_000_000_i64), BigInt::from(3)).unwrap(),
             ),
-            dummy_cand("neg_quarter", IrRat::new(BigInt::from(-1), BigInt::from(4))),
+            dummy_cand("neg_quarter", IrRat::try_new(BigInt::from(-1), BigInt::from(4)).unwrap()),
         ];
         sort_and_reindex_candidates(&mut items);
         let labels: Vec<&str> = items.iter().map(|c| c.entry.label.as_str()).collect();

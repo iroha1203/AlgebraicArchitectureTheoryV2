@@ -22,7 +22,8 @@ use archsig_eval::verify_eval::{enumerate_domain_values, resolve_target_snapshot
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrChangeClause, IrError,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, FindingCode, InvariantRole,
+    IrChangeClause, IrError,
     IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope,
     TypedExpr, UndeterminedCode, WireJson, format_typed_expr,
 };
@@ -292,7 +293,6 @@ pub fn run_visibility(
             exposes: &exposes,
             req_invs: &req_invs,
             slot_coords: &slot_coords,
-            global_coords: &global_coords,
             domain: &domain,
             prov,
             control: ctx.control,
@@ -368,9 +368,7 @@ pub fn run_visibility(
                 id: "f_vis_false_match".to_owned(),
                 kind: archsig_ir::FindingKind::Counterexample,
                 severity: sev,
-                code: archsig_ir::DomainFindingCode::FalseMatchCounterexample
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FalseMatchCounterexample),
                 title: format!(
                     "false match counterexample on `{}` ({} vs {})",
                     cx.mismatched_coord, cx.left_patch, cx.right_patch

@@ -7,10 +7,10 @@ use crate::ir::presentation::{ComparisonPair, Presentation, StateLaw};
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::term::PolyExpr;
 use crate::ir::validate::{
-    CheckedChangeSpec, CheckedEvalCondition, ValidationError, collect_eval_unobserved,
-    collect_morphism_unobserved, collect_presentation_unobserved, require_non_empty,
-    validate_opt_source_ref, validate_poly_expr, validate_presentation_ref_checked_params,
-    validate_provenance,
+    CheckedChangeSpec, CheckedEvalCondition, ProvenancePolicy, TaskHeader, ValidationCtx,
+    ValidationError, collect_eval_unobserved, collect_morphism_unobserved,
+    collect_presentation_unobserved, require_non_empty, validate_opt_source_ref,
+    validate_poly_expr, validate_presentation_ref_checked_params,
 };
 use crate::ir::validate_change::{
     collect_and_check_param_names, validate_change_spec_struct_only,
@@ -83,8 +83,13 @@ pub struct CheckedTransferTask {
 
 impl CheckedTransferTask {
     pub fn validate(spec: TransferSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "transfer.name")?;
-        validate_provenance(&spec.provenance, &format!("transfer `{}`", spec.name))?;
+        let _vctx = ValidationCtx::begin(
+            "transfer",
+            &spec.name,
+            None,
+            &spec.provenance,
+            ProvenancePolicy::AllowEmpty,
+        )?;
         if spec.steps.is_empty() {
             return Err(ValidationError::ConversionError {
                 detail: format!("transfer `{}` requires at least one step", spec.name),
@@ -323,6 +328,14 @@ impl CheckedTransferTask {
             checked_change_spec,
             checked_eval_condition,
         })
+    }
+
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.checked_change_spec.inner().coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
     }
 
     pub fn spec(&self) -> &TransferSpec {

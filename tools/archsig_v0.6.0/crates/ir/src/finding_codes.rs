@@ -313,7 +313,7 @@ impl DomainFindingCode {
 }
 
 /// 全 `findings[].code` の正規統合型（26 種の `UndeterminedCode` ＋ 96 種の `DomainFindingCode`）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FindingCode {
     Undetermined(UndeterminedCode),
     Domain(DomainFindingCode),
@@ -344,5 +344,47 @@ impl FindingCode {
             out.push(Self::Domain(d));
         }
         out
+    }
+}
+
+impl std::fmt::Display for FindingCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl From<UndeterminedCode> for FindingCode {
+    fn from(code: UndeterminedCode) -> Self {
+        Self::Undetermined(code)
+    }
+}
+
+impl From<DomainFindingCode> for FindingCode {
+    fn from(code: DomainFindingCode) -> Self {
+        Self::Domain(code)
+    }
+}
+
+impl PartialEq<str> for FindingCode {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl PartialEq<&str> for FindingCode {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+impl PartialEq<FindingCode> for str {
+    fn eq(&self, other: &FindingCode) -> bool {
+        self == other.as_str()
+    }
+}
+
+impl PartialEq<FindingCode> for &str {
+    fn eq(&self, other: &FindingCode) -> bool {
+        *self == other.as_str()
     }
 }

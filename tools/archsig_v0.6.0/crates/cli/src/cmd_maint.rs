@@ -8,8 +8,9 @@ use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode};
 use archsig_ir::store::{HandleRef, load_evidence, load_handle};
 use archsig_ir::{
-    EvidenceDoc, Finding, FindingKind, IrError, IrResult, MissingSlot, NextAction, RESPONSE_FORMAT,
-    RESPONSE_SEMANTICS, ResponseEnvelope, Severity, Verdict, WireJson,
+    DomainFindingCode, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrResult,
+    MissingSlot, NextAction, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Severity,
+    Verdict, WireJson,
 };
 use archsig_lang::ast::workspace::WorkspaceFile;
 use archsig_lang::fmt::{
@@ -38,25 +39,16 @@ pub(crate) fn noncompute_envelope(
     missing_slots: Vec<MissingSlot>,
     next_actions: Vec<NextAction>,
 ) -> IrResult<(ResponseEnvelope, Option<EvidenceDoc>, bool)> {
-    let exit_code = archsig_ir::resolve_exit_code(verdict, None)?;
+    let _ = archsig_ir::resolve_exit_code(verdict, None)?;
     Ok((
-        ResponseEnvelope {
-            format: RESPONSE_FORMAT.to_owned(),
-            semantics: RESPONSE_SEMANTICS.to_owned(),
-            command: command.to_owned(),
+        ResponseEnvelope::noncompute(
+            command,
             verdict,
-            exit_code,
-            interrupt_kind: None,
-            handle: None,
             summary,
             findings,
-            candidates: Vec::new(),
             missing_slots,
             next_actions,
-            proof_scope: None,
-            evidence_ref: None,
-            issues: Vec::new(),
-        },
+        ),
         None,
         true,
     ))
@@ -74,7 +66,7 @@ pub(crate) fn run_version(_global: &GlobalOpts, _stderr: &mut String) -> CmdResu
             id: "version.info".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "version_info".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::VersionInfo),
             title: "ArchSig CLI version".to_owned(),
             detail: WireJson::obj([
                 (
@@ -167,7 +159,7 @@ pub(crate) fn run_init(
             id: "init.created".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "workspace_initialized".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::WorkspaceInitialized),
             title: "Workspace created; add `.archsig/` to `.gitignore`".to_owned(),
             detail: WireJson::obj([
                 ("workspace", WireJson::Str(ws_path.display().to_string())),
@@ -317,7 +309,7 @@ pub(crate) fn run_fmt(
                 id: format!("fmt.{i}"),
                 kind: FindingKind::Violation,
                 severity: Severity::Blocking,
-                code: "format_diff".to_owned(),
+                code: FindingCode::Domain(DomainFindingCode::FormatDiff),
                 title: format!("file `{}` is not canonically formatted", p.display()),
                 detail: WireJson::obj([("path", WireJson::Str(p.display().to_string()))]),
                 locations: Vec::new(),
@@ -416,7 +408,7 @@ pub(crate) fn run_lock(
                         id: "lock.missing".to_owned(),
                         kind: FindingKind::Violation,
                         severity: Severity::Blocking,
-                        code: "lock_missing".to_owned(),
+                        code: FindingCode::Domain(DomainFindingCode::LockMissing),
                         title: "`archsig.lock` does not exist".to_owned(),
                         detail: WireJson::obj([("lock_present", WireJson::Bool(false))]),
                         locations: Vec::new(),
@@ -500,7 +492,7 @@ pub(crate) fn run_lock(
                             id: format!("relocate.skip.{i}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Warning,
-                            code: "relocate_skipped".to_owned(),
+                            code: FindingCode::Domain(DomainFindingCode::RelocateSkipped),
                             title: format!("skipped `{p}:{rng}` ({})", st.human_label()),
                             detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
                             locations: Vec::new(),
@@ -599,7 +591,7 @@ pub(crate) fn run_status(
                 id: "lock.missing".to_owned(),
                 kind: FindingKind::Violation,
                 severity: Severity::Blocking,
-                code: "lock_missing".to_owned(),
+                code: FindingCode::Domain(DomainFindingCode::LockMissing),
                 title: "`archsig.lock` does not exist".to_owned(),
                 detail: WireJson::obj([("lock_present", WireJson::Bool(false))]),
                 locations: Vec::new(),
@@ -658,7 +650,7 @@ pub(crate) fn run_status(
         id: "status.summary".to_owned(),
         kind: FindingKind::CandidateSolution,
         severity: Severity::Info,
-        code: "workspace_status".to_owned(),
+        code: FindingCode::Domain(DomainFindingCode::WorkspaceStatus),
         title: format!(
             "{} snapshot(s), {} law declaration(s), {} missing slot(s)",
             ir.object_model.snapshots.len(),
@@ -791,7 +783,7 @@ pub(crate) fn run_show(
             id: format!("show.candidate.{idx}"),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "handle_candidate".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::HandleCandidate),
             title: format!("{}#{idx}: {}", stored.handle, c.label),
             detail: archsig_ir::finding_detail::handle_candidate_detail(
                 c.index,
@@ -807,7 +799,7 @@ pub(crate) fn run_show(
             id: "show.handle".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "stored_handle".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::StoredHandle),
             title: format!(
                 "{} (command={}, verdict={})",
                 stored.handle,
@@ -837,7 +829,7 @@ pub(crate) fn run_show(
             id: "show.evidence".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "evidence_doc".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::EvidenceDoc),
             title: format!("evidence for {}", stored.handle),
             detail: ev.to_wire_json(),
             locations: Vec::new(),
@@ -878,7 +870,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             id: format!("lock.schema.{i}"),
             kind: FindingKind::Violation,
             severity: Severity::Blocking,
-            code: "schema_digest_mismatch".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::SchemaDigestMismatch),
             title: format!("schema digest mismatch: {m}"),
             detail: WireJson::obj([("schema", WireJson::Str(m.clone()))]),
             locations: Vec::new(),
@@ -919,7 +911,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             id: format!("lock.anchor.{i}"),
             kind: FindingKind::Violation,
             severity: sev,
-            code: code.as_str().to_owned(),
+            code: FindingCode::Domain(code),
             title,
             detail: archsig_ir::finding_detail::anchor_drift_detail(
                 &anc.path,
@@ -934,7 +926,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             id: format!("lock.orphan.{i}"),
             kind: FindingKind::Violation,
             severity: Severity::Blocking,
-            code: "orphaned_lock_anchor".to_owned(),
+            code: FindingCode::Domain(DomainFindingCode::OrphanedLockAnchor),
             title: format!("orphaned anchor `{p}:{rng}` in `archsig.lock`"),
             detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
             locations: Vec::new(),

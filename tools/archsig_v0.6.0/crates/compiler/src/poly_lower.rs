@@ -3,7 +3,7 @@
 use archsig_common::control::Signal;
 use archsig_ir::{
     BinaryOp, CoeffDomainStats, FieldState, IrValue, IrView, OriginKind, OriginMode, ProvenanceRef,
-    TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, collect_typed_coeff_stats,
+    ResourceLimitInfo, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, collect_typed_coeff_stats,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::{AlgebraError, Poly};
@@ -26,10 +26,20 @@ pub enum PolyLowerError {
     Nonlinear(String),
     Unobserved(BTreeSet<String>),
     Cancelled { signal: Signal, detail: String },
-    ResourceLimitExceeded(String),
+    ResourceLimitExceeded {
+        info: ResourceLimitInfo,
+        detail: String,
+    },
 }
 
 impl PolyLowerError {
+    pub fn resource_limit(info: ResourceLimitInfo, detail: impl Into<String>) -> Self {
+        Self::ResourceLimitExceeded {
+            info,
+            detail: detail.into(),
+        }
+    }
+
     pub fn message(&self) -> String {
         match self {
             PolyLowerError::UnsupportedCoeffDomain(s)
@@ -37,7 +47,7 @@ impl PolyLowerError {
             | PolyLowerError::EqualityExpected(s)
             | PolyLowerError::Nonlinear(s)
             | PolyLowerError::Cancelled { detail: s, .. }
-            | PolyLowerError::ResourceLimitExceeded(s) => s.clone(),
+            | PolyLowerError::ResourceLimitExceeded { detail: s, .. } => s.clone(),
             PolyLowerError::Unobserved(slots) => format!(
                 "unobserved slot(s): {}",
                 slots.iter().cloned().collect::<Vec<_>>().join(", ")
@@ -480,76 +490,21 @@ fn inline_view_typed_call(
     expr_to_poly(&v.body, &sub, depth + 1)
 }
 
-/// 展開済み `Poly<C>` をアフィン形式 `(coeffs, rhs)`（`coeffs · x = rhs`）へ検証付きで変換する。
-pub(crate) fn try_affine_row_from_poly<C: RingCoeff>(
-    poly: &Poly<C>,
-    num_vars: usize,
-    zero: &C,
-) -> Option<(Vec<C>, C)> {
-    let mut row = vec![zero.zero_like(); num_vars];
-    let mut constant = zero.zero_like();
-    for (mono, coeff) in poly.terms() {
-        if mono.is_one() {
-            constant = coeff.clone();
-        } else if mono.total_degree() == 1 {
-            let (idx, _) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1)?;
-            if idx >= num_vars {
-                return None;
-            }
-            row[idx] = coeff.clone();
-        } else {
-            return None;
-        }
-    }
-    Some((row, constant.neg_ref()))
-}
-
-/// 展開済み `Poly<C>` をアフィン形式 `(coeffs, rhs)`（`coeffs · x = rhs`）へ変換する。
-pub(crate) fn affine_row_from_poly<C: RingCoeff>(
-    poly: &Poly<C>,
-    num_vars: usize,
-    zero: &C,
-) -> (Vec<C>, C) {
-    let mut row = vec![zero.zero_like(); num_vars];
-    let mut constant = zero.zero_like();
-    for (mono, coeff) in poly.terms() {
-        if mono.is_one() {
-            constant = coeff.clone();
-        } else if mono.total_degree() == 1
-            && let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
-            && idx < num_vars
-        {
-            row[idx] = coeff.clone();
-        }
-    }
-    (row, constant.neg_ref())
-}
-
-/// 展開済み `Poly<C>` 列を一括でアフィン行列と RHS ベクトルへ変換する。
-pub(crate) fn polys_to_affine_rows<C: RingCoeff>(
-    polys: &[Poly<C>],
-    num_vars: usize,
-    zero: &C,
-) -> (Vec<Vec<C>>, Vec<C>) {
-    let mut mat = Vec::with_capacity(polys.len());
-    let mut rhs = Vec::with_capacity(polys.len());
-    for poly in polys {
-        let (row, r) = affine_row_from_poly(poly, num_vars, zero);
-        mat.push(row);
-        rhs.push(r);
-    }
-    (mat, rhs)
-}
-
 fn map_alg_to_poly_lower<T>(res: Result<T, AlgebraError>) -> Result<Option<T>, PolyLowerError> {
     match res {
         Ok(v) => Ok(Some(v)),
         Err(AlgebraError::Cancelled { signal, detail }) => {
             Err(PolyLowerError::Cancelled { signal, detail })
         }
-        Err(AlgebraError::ResourceLimitExceeded { detail, .. }) => {
-            Err(PolyLowerError::ResourceLimitExceeded(detail))
-        }
+        Err(AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        }) => Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new(limit_name, limit, observed),
+            detail,
+        )),
         Err(_) => Ok(None),
     }
 }
@@ -557,13 +512,9 @@ fn map_alg_to_poly_lower<T>(res: Result<T, AlgebraError>) -> Result<Option<T>, P
 fn affine_poly_lits<C: RingCoeff>(
     poly: Poly<C>,
     n: usize,
-    zero: &C,
     to_lit: impl Fn(C) -> Option<ScalarLit>,
 ) -> Option<(Vec<ScalarLit>, ScalarLit)> {
-    if !poly.is_affine() {
-        return None;
-    }
-    let (row, c) = try_affine_row_from_poly(&poly, n, zero)?;
+    let (row, c) = poly.try_affine_row(n)?;
     Some((
         row.into_iter().map(&to_lit).collect::<Option<Vec<_>>>()?,
         to_lit(c)?,
@@ -580,23 +531,18 @@ pub(crate) fn polyexpr_to_affine_row(
     let n = var_order.len();
     Ok(match domain {
         CoeffDomain::Q => map_alg_to_poly_lower(Poly::from_expr_q(pe, bindings))?.and_then(|p| {
-            affine_poly_lits(p, n, &Rat::zero(), |r| {
+            affine_poly_lits(p, n, |r| {
                 ScalarLit::rat(r.num().clone(), r.den().clone())
             })
         }),
         CoeffDomain::Z => map_alg_to_poly_lower(Poly::from_expr_z(pe, bindings))?
-            .and_then(|p| affine_poly_lits(p, n, &BigInt::zero(), |z| Some(ScalarLit::Z(z)))),
-        CoeffDomain::Fp(m) => match map_alg_to_poly_lower(Poly::from_expr_fp(pe, bindings, m))? {
-            None => None,
-            Some(p) => {
-                let Some(zero_fp) = map_alg_to_poly_lower(FpElem::try_zero(m.clone()))? else {
-                    return Ok(None);
-                };
-                affine_poly_lits(p, n, &zero_fp, |fp| {
+            .and_then(|p| affine_poly_lits(p, n, |z| Some(ScalarLit::Z(z)))),
+        CoeffDomain::Fp(m) => map_alg_to_poly_lower(Poly::from_expr_fp(pe, bindings, m))?
+            .and_then(|p| {
+                affine_poly_lits(p, n, |fp| {
                     ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone())
                 })
-            }
-        },
+            }),
     })
 }
 
@@ -646,9 +592,15 @@ pub fn poly_to_affine_row(
                 AlgebraError::Cancelled { signal, detail } => {
                     PolyLowerError::Cancelled { signal, detail }
                 }
-                AlgebraError::ResourceLimitExceeded { detail, .. } => {
-                    PolyLowerError::ResourceLimitExceeded(detail)
-                }
+                AlgebraError::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    detail,
+                } => PolyLowerError::resource_limit(
+                    ResourceLimitInfo::new(limit_name, limit, observed),
+                    detail,
+                ),
                 _ => PolyLowerError::UnsupportedCoeffDomain(format!("invalid Fp({m}) modulus")),
             })?;
             eval_affine_to_lits(
@@ -904,7 +856,7 @@ mod issue7040_tests {
         let b_sh = ExprBindings::params_only(&vo_sh);
         let p_sh = Poly::from_expr_q(&lowered_sh, &b_sh).unwrap();
         assert_eq!(
-            try_affine_row_from_poly(&p_sh, 0, &Rat::zero()).unwrap().1,
+            p_sh.try_affine_row(0).unwrap().1,
             Rat::from_int(-12)
         );
 
@@ -922,15 +874,15 @@ mod issue7040_tests {
         let vo0 = VarOrder::new(vec![]).unwrap();
         let bindings = ExprBindings::params_only(&vo0);
         let poly = Poly::from_expr_q(&lowered, &bindings).unwrap();
-        let (_, neg_c) = try_affine_row_from_poly(&poly, 0, &Rat::zero()).unwrap();
+        let (_, neg_c) = poly.try_affine_row(0).unwrap();
         assert_eq!(neg_c, Rat::from_int(-6));
 
-        // try_affine_row_from_poly must reject x * y (degree 2)
+        // try_affine_row must reject x * y (degree 2)
         let xy = PolyExpr::prod(PolyExpr::param("x"), PolyExpr::param("y"));
         let vo = VarOrder::new(vec!["x".to_owned(), "y".to_owned()]).unwrap();
         let b2 = ExprBindings::params_only(&vo);
         let p2 = Poly::from_expr_q(&xy, &b2).unwrap();
-        assert!(try_affine_row_from_poly(&p2, 2, &Rat::zero()).is_none());
+        assert!(p2.try_affine_row(2).is_none());
 
         // Non-Var entity argument in ViewCall must be rejected (no silent empty env + snapshot shadowing)
         let mut ir_with_e1_param = ir.clone();

@@ -16,9 +16,9 @@ use crate::triage::lower_fast::{
 use crate::triage::push_triage_non_scalar_violation;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
-use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
+use archsig_eval::{EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrRat, IrSnapshot, IrSubject, IrValue};
-use archsig_ir::{Finding, IrInvariant, UndeterminedCode, UnifiedIr};
+use archsig_ir::{Finding, IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
@@ -41,6 +41,7 @@ pub(crate) struct TriageLowerCtx<'a> {
 
 pub(crate) struct TriageEvalUndetermined {
     pub code: UndeterminedCode,
+    pub limit_info: Option<ResourceLimitInfo>,
     pub missing_slots: BTreeSet<SlotKey>,
     pub detail: String,
 }
@@ -111,6 +112,7 @@ fn eval_and_record_non_scalar_or_missing(
             } else {
                 return Ok(Err(TriageEvalUndetermined {
                     code: *code,
+                    limit_info: None,
                     missing_slots: ms.clone(),
                     detail: detail.clone(),
                 }));
@@ -133,10 +135,12 @@ fn collect_expandable_missing_coords(
 ) -> Vec<(String, String, String)> {
     let mut extras = Vec::new();
     let mut seen = BTreeSet::new();
-    for (slot_snap, slot_subj, slot_field) in ms {
-        if slot_snap != lc.snap_id {
+    for sk in ms {
+        if sk.snapshot != lc.snap_id {
             continue;
         }
+        let slot_subj = &sk.subject;
+        let slot_field = &sk.field;
         let coord = format!("{slot_subj}.{slot_field}");
         if !related_set.contains(&coord)
             && lc.coord_domains.contains_key(&coord)
@@ -177,6 +181,11 @@ fn enumerate_allowed_tuples(
         if prod > lc.ir.limits.max_enum_points {
             return Ok(Err(TriageEvalUndetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    lc.ir.limits.max_enum_points as u64,
+                    prod as u64,
+                )),
                 missing_slots: BTreeSet::new(),
                 detail: format!(
                     "triage finite constraint enumeration exceeds max_enum_points ({})",
@@ -213,7 +222,7 @@ fn enumerate_allowed_tuples(
                 .unwrap_or(ResolvedType::Z);
             overrides.insert(
                 (subj_id.clone(), fname.clone()),
-                Some(scalar_to_ir_value(lit, &ty)),
+                Some(scalar_to_ir_value(lit, &ty)?),
             );
         }
         let mut overlay = SnapshotOverlay::for_snapshot(lc.snap_id);
@@ -234,6 +243,7 @@ fn enumerate_allowed_tuples(
                 InvariantStatus::Refuted { .. } => {}
                 InvariantStatus::Undetermined {
                     code,
+                    limit_info,
                     missing_slots: ms,
                     detail,
                     ..
@@ -250,6 +260,7 @@ fn enumerate_allowed_tuples(
                         if ms.is_empty() {
                             return Ok(Err(TriageEvalUndetermined {
                                 code: *code,
+                                limit_info: limit_info.clone(),
                                 missing_slots: BTreeSet::new(),
                                 detail: detail.clone(),
                             }));
@@ -260,6 +271,7 @@ fn enumerate_allowed_tuples(
                     } else {
                         return Ok(Err(TriageEvalUndetermined {
                             code: *code,
+                            limit_info: limit_info.clone(),
                             missing_slots: ms.clone(),
                             detail: detail.clone(),
                         }));
@@ -311,6 +323,7 @@ fn enumerate_with_expansion(
                 if !added {
                     return Ok(Err(TriageEvalUndetermined {
                         code: UndeterminedCode::UnobservedDependency,
+                        limit_info: None,
                         missing_slots: BTreeSet::new(),
                         detail: "unable to expand missing dependency coordinates".to_owned(),
                     }));
@@ -321,6 +334,11 @@ fn enumerate_with_expansion(
     }
     Ok(Err(TriageEvalUndetermined {
         code: UndeterminedCode::ResourceLimitExceeded,
+        limit_info: Some(ResourceLimitInfo::new(
+            "max_expand_rounds",
+            MAX_EXPAND_ROUNDS as u64,
+            (MAX_EXPAND_ROUNDS + 1) as u64,
+        )),
         missing_slots: BTreeSet::new(),
         detail: "triage dynamic coordinate expansion exceeded iteration cap".to_owned(),
     }))
@@ -572,6 +590,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
         if !inv.scalar_params.is_empty() {
             out.stop = Some(TriageEvalUndetermined {
                 code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
                     "triage target `{}` has free scalar parameters requiring finite bounds",
@@ -843,17 +862,21 @@ fn scalar_is_zero(lit: &ScalarLit) -> bool {
     }
 }
 
-pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> IrValue {
+pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Result<IrValue, EvalError> {
     match (lit, ty) {
-        (ScalarLit::Z(n), ResolvedType::Bool) => IrValue::Bool(!n.is_zero()),
-        (ScalarLit::Q { num, .. }, ResolvedType::Bool) => IrValue::Bool(!num.is_zero()),
-        (ScalarLit::Fp { value, .. }, ResolvedType::Bool) => IrValue::Bool(!value.is_zero()),
-        (ScalarLit::Z(n), _) => IrValue::Int(n.clone()),
-        (ScalarLit::Q { num, den }, _) => IrValue::Rat(IrRat::new(num.clone(), den.clone())),
-        (ScalarLit::Fp { value, modulus }, _) => IrValue::Fp {
+        (ScalarLit::Z(n), ResolvedType::Bool) => Ok(IrValue::Bool(!n.is_zero())),
+        (ScalarLit::Q { num, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!num.is_zero())),
+        (ScalarLit::Fp { value, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!value.is_zero())),
+        (ScalarLit::Z(n), _) => Ok(IrValue::Int(n.clone())),
+        (ScalarLit::Q { num, den }, _) => {
+            let r = IrRat::try_new(num.clone(), den.clone())
+                .ok_or_else(|| EvalError::Invalid("zero denominator in rational".to_owned()))?;
+            Ok(IrValue::Rat(r))
+        }
+        (ScalarLit::Fp { value, modulus }, _) => Ok(IrValue::Fp {
             value: BigInt::from(value.clone()),
             modulus: modulus.clone(),
-        },
+        }),
     }
 }
 
@@ -955,7 +978,7 @@ mod tests {
             &mut miss_fail,
         )
         .map_err(|e| format!("{e:?}"))?;
-        if !miss_fail.contains(&("s1".to_owned(), "it1".to_owned(), "b".to_owned())) {
+        if !miss_fail.contains(&SlotKey::new("s1", "it1", "b")) {
             return Err(format!(
                 "expected it1.b retained fail-closed: {miss_fail:?}"
             ));

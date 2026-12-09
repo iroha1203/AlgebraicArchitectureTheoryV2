@@ -29,8 +29,9 @@ pub(crate) mod why_not_alg_solve;
 pub(crate) mod why_not_reeval;
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    make_cache_key, try_load_cached_compute,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, make_cache_key, make_resource_limit_finding,
+    try_load_cached_compute,
 };
 use crate::solve::algebraic::run_solve_algebraic;
 use crate::solve::future_req::run_solve_future_req;
@@ -44,10 +45,10 @@ use archsig_eval::{
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate,
-    IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson, WireJsonExt,
-    provenance_to_location,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
+    FindingKind, HumanGate, IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson, WireJsonExt, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -302,6 +303,11 @@ fn run_finite_repair_path(
                     targets: &req.targets,
                     bindings: &req.bindings,
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                     detail: format!(
                         "entity tuple count {actual} exceeds max_enum_points={max_pts}"
                     ),
@@ -342,8 +348,10 @@ fn run_finite_repair_path(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => {
             return finalize_finite_undetermined(FiniteUndetArgs {
                 ctx,
@@ -354,6 +362,7 @@ fn run_finite_repair_path(
                 targets: &req.targets,
                 bindings: &req.bindings,
                 code,
+                limit_info,
                 detail,
                 missing_slots: &missing_slots,
                 inputs_doc,
@@ -448,7 +457,7 @@ fn run_finite_repair_path(
                 id: "f_fin_ref".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: "finite_repair_unsatisfiable".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
                 title: format!("`{}` の有限修復候補は存在しません", ch.qname),
                 detail: WireJson::obj([("detail", WireJson::Str(detail.clone()))]),
                 locations: Vec::new(),
@@ -502,6 +511,7 @@ fn run_finite_repair_path(
             targets: &req.targets,
             bindings: &req.bindings,
             code,
+            limit_info: None,
             detail,
             missing_slots: &missing_slots,
             inputs_doc,
@@ -518,6 +528,7 @@ struct FiniteUndetArgs<'a> {
     targets: &'a [String],
     bindings: &'a BTreeMap<String, (String, String)>,
     code: UndeterminedCode,
+    limit_info: Option<ResourceLimitInfo>,
     detail: String,
     missing_slots: &'a std::collections::BTreeSet<SlotKey>,
     inputs_doc: WireJson,
@@ -535,6 +546,7 @@ fn finalize_finite_undetermined(
         targets,
         bindings,
         code,
+        limit_info,
         detail,
         missing_slots,
         inputs_doc,
@@ -545,14 +557,14 @@ fn finalize_finite_undetermined(
         .map(|k| {
             let locs = snap
                 .subjects
-                .get(&k.1)
+                .get(&k.subject)
                 .and_then(|s| provenance_to_location(&s.provenance))
                 .into_iter()
                 .collect();
             MissingSlot {
-                snapshot: k.0.clone(),
-                subject: k.1.clone(),
-                field: k.2.clone(),
+                snapshot: k.snapshot.clone(),
+                subject: k.subject.clone(),
+                field: k.display_field(),
                 field_type: slot_key_to_ir_type(ctx.ir, k),
                 suggested_locations: locs,
             }
@@ -649,7 +661,7 @@ fn finalize_finite_undetermined(
                 id: "f_fin_ref".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: "finite_repair_unsatisfiable".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FiniteRepairUnsatisfiable),
                 title: format!("`{change_qname}` の有限修復候補は存在しません"),
                 detail: WireJson::obj([("detail", WireJson::Str(ref_detail.clone()))]),
                 locations: Vec::new(),
@@ -732,9 +744,9 @@ fn finalize_finite_undetermined(
             }
         }
         UndeterminedCode::ResourceLimitExceeded => {
-            acts.extend(crate::shigure_bridge::build_limit_actions_from_code(
-                ctx.ir,
+            acts.extend(actions_for_undetermined(
                 UndeterminedCode::ResourceLimitExceeded,
+                limit_info.as_ref(),
                 &detail,
             ));
         }
@@ -752,6 +764,37 @@ fn finalize_finite_undetermined(
         applicability_checks = qh.checks;
     }
 
+    let finding = if code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &limit_info
+    {
+        make_resource_limit_finding("f_fin_undet", detail.clone(), detail.clone(), info)
+    } else {
+        Finding {
+            id: "f_fin_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail.clone(),
+                &[
+                    ("change", WireJson::Str(change_qname.to_owned())),
+                    (
+                        "missing_slots",
+                        WireJson::Arr(
+                            crate::shigure_bridge::missing_slot_labels(&mslots)
+                                .into_iter()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                ],
+            ),
+            locations: Vec::new(),
+        }
+    };
+
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -760,31 +803,8 @@ fn finalize_finite_undetermined(
             canonical_args: canon,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_fin_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[
-                        ("change", WireJson::Str(change_qname.to_owned())),
-                        (
-                            "missing_slots",
-                            WireJson::Arr(
-                                crate::shigure_bridge::missing_slot_labels(&mslots)
-                                    .into_iter()
-                                    .map(WireJson::Str)
-                                    .collect(),
-                            ),
-                        ),
-                    ],
-                ),
-                locations: Vec::new(),
-            }],
+            summary: detail,
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: mslots,
             next_actions: acts,

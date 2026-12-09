@@ -2,19 +2,20 @@
 
 use crate::poly_lower::{PolyLowerError, detect_coeff_domain};
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
-    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
-    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
-    slot_keys_to_missing_slots,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
+    make_resource_limit_finding, map_silence_reason, run_shigure_guarded, run_shigure_validated,
+    shigure_checks_to_ir, silence_reason_limit_info, slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::future_req_lower::{FreqErrKind, FutureReqSpecArgs, build_future_req_spec};
 use archsig_eval::{SlotKey, resolve_invariant};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, InvariantRole,
-    IrChange, IrChangeClause, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, TypedExpr, UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrResult, NextAction,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, TypedExpr, UndeterminedCode,
+    Verdict, WireJson,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::multi_lift::{MultiLiftNamedVecSpec, validate_multi_lift_task};
@@ -51,6 +52,7 @@ pub fn run_solve_future_req(
             cache_key,
             inv_qname: &freq_inv.qname,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "invariant `{}` has no future requirement scalar parameter(s)",
                 freq_inv.qname
@@ -93,6 +95,7 @@ pub fn run_solve_future_req(
             cache_key,
             inv_qname: &freq_inv.qname,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "change `{}` has no scalar internal adjustment variables for `--future-req`",
                 ch.qname
@@ -111,6 +114,7 @@ pub fn run_solve_future_req(
             cache_key,
             inv_qname: &freq_inv.qname,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "change `{}` has `invertible` open conditions not supported by `--future-req`",
                 ch.qname
@@ -197,6 +201,7 @@ pub fn run_solve_future_req(
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code: UndeterminedCode::UnsupportedCoeffRing,
+                limit_info: None,
                 detail: msg,
                 missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
@@ -211,6 +216,7 @@ pub fn run_solve_future_req(
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.message(),
                 missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
@@ -228,6 +234,7 @@ pub fn run_solve_future_req(
             cache_key,
             inv_qname: &freq_inv.qname,
             code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
             detail: format!(
                 "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}`"
             ),
@@ -267,19 +274,17 @@ pub fn run_solve_future_req(
         }
         Err(FreqErrKind::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
-            limit_hint,
         }) => {
             let acts = if code == UndeterminedCode::UnobservedDependency {
                 vec![NextAction::RunCommand {
                     command: format!("archsig plan-obs --snapshot {snap_id}"),
                     reason: "unobserved slots block future-req lift analysis".to_owned(),
                 }]
-            } else if let Some((name, cur, obs)) = limit_hint {
-                vec![build_adjust_limit_action(name, cur, obs)]
             } else {
-                build_limit_actions_from_code(ctx.ir, code, &detail)
+                actions_for_undetermined(code, limit_info.as_ref(), &detail)
             };
             return finalize_freq_undet(FreqUndetArgs {
                 ctx,
@@ -288,6 +293,7 @@ pub fn run_solve_future_req(
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 acts,
@@ -359,7 +365,9 @@ pub fn run_solve_future_req(
                     id: format!("f_freq_obs_{ci}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "future_req_lift_obstructed".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::FutureReqLiftObstructed,
+                    ),
                     title: format!(
                         "将来要求 1 次持ち上げ障害（candidate={}, coker(J_z) 次元={}, smooth_chart={}）",
                         c.id, c.coker_jz_dim, c.smooth_chart_exists
@@ -374,7 +382,9 @@ pub fn run_solve_future_req(
                         id: format!("f_freq_tc_{ci}_{}", tc.name),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Warning,
-                        code: "future_req_lost_tangent_directions".to_owned(),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::FutureReqLostTangentDirections,
+                        ),
                         title: format!(
                             "理論比較 `{}` により {} 本の接方向が失われます",
                             tc.name,
@@ -460,6 +470,7 @@ pub fn run_solve_future_req(
             },
         ),
         ShVerdict::Undetermined(reason) => {
+            let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
             finalize_freq_undet(FreqUndetArgs {
                 ctx,
@@ -468,6 +479,7 @@ pub fn run_solve_future_req(
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code,
+                limit_info,
                 detail,
                 missing_slots: BTreeSet::new(),
                 acts,
@@ -484,6 +496,7 @@ struct FreqUndetArgs<'a> {
     cache_key: Option<&'a CommandCacheKey>,
     inv_qname: &'a str,
     code: UndeterminedCode,
+    limit_info: Option<ResourceLimitInfo>,
     detail: String,
     missing_slots: BTreeSet<SlotKey>,
     acts: Vec<NextAction>,
@@ -498,12 +511,43 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
         cache_key,
         inv_qname,
         code,
+        limit_info,
         detail,
         missing_slots,
         acts,
         inputs_doc,
     } = args;
     let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+    let finding = if code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &limit_info
+    {
+        make_resource_limit_finding("f_freq_undet", detail.clone(), detail.clone(), info)
+    } else {
+        Finding {
+            id: "f_freq_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail.clone(),
+                &[
+                    ("future_req", WireJson::Str(inv_qname.to_owned())),
+                    (
+                        "missing_slots",
+                        WireJson::Arr(
+                            crate::shigure_bridge::missing_slot_labels(&mslots)
+                                .into_iter()
+                                .map(WireJson::Str)
+                                .collect(),
+                        ),
+                    ),
+                ],
+            ),
+            locations: Vec::new(),
+        }
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -512,31 +556,8 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
             canonical_args: canon,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_freq_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[
-                        ("future_req", WireJson::Str(inv_qname.to_owned())),
-                        (
-                            "missing_slots",
-                            WireJson::Arr(
-                                crate::shigure_bridge::missing_slot_labels(&mslots)
-                                    .into_iter()
-                                    .map(WireJson::Str)
-                                    .collect(),
-                            ),
-                        ),
-                    ],
-                ),
-                locations: Vec::new(),
-            }],
+            summary: detail,
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: mslots,
             next_actions: acts,

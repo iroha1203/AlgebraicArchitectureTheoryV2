@@ -1,10 +1,9 @@
 //! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
-    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
-    run_shigure_validated, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet, map_silence_reason,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::partial_lower::{
     PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
@@ -13,9 +12,9 @@ use crate::verify::partial_lower::{
 use archsig_eval::{EvalError, InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrInvariant, IrResult,
-    MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrInvariant,
+    IrResult, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope,
+    Severity, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::partial::validate_partial_task;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
@@ -67,14 +66,26 @@ pub fn run_verify_partial_with_jobs(
     acc.undet_findings.extend(non_missing_undet.iter().cloned());
     if !non_missing_undet.is_empty() {
         acc.applicability_all = false;
-        for f in non_missing_undet {
-            if let Some(code) = UndeterminedCode::parse(&f.code) {
-                if code == UndeterminedCode::ResourceLimitExceeded {
-                    acc.next_actions
-                        .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+        for out in eval_outcomes {
+            if let InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                ..
+            } = &out.status
+                && *code != UndeterminedCode::UnobservedDependency
+                && missing_slots.is_empty()
+            {
+                if *code == UndeterminedCode::ResourceLimitExceeded {
+                    acc.next_actions.extend(actions_for_undetermined(
+                        *code,
+                        limit_info.as_ref(),
+                        detail,
+                    ));
                 } else if acc.next_actions.is_empty() {
                     acc.next_actions
-                        .extend(default_next_actions_for_undetermined(code, &f.title));
+                        .extend(actions_for_undetermined(*code, None, detail));
                 }
             }
         }
@@ -95,6 +106,7 @@ pub fn run_verify_partial_with_jobs(
     enum PreparedSubject<'a> {
         BindingLimit {
             inv: &'a IrInvariant,
+            limit_info: ResourceLimitInfo,
             detail: String,
         },
         Item {
@@ -109,8 +121,12 @@ pub fn run_verify_partial_with_jobs(
         let bindings =
             match resolve_subject_bindings(snap, inv, opts, ctx.ir.limits.max_enum_points) {
                 Ok(bs) => bs,
-                Err(detail) => {
-                    prepared_items.push(PreparedSubject::BindingLimit { inv, detail });
+                Err((limit_info, detail)) => {
+                    prepared_items.push(PreparedSubject::BindingLimit {
+                        inv,
+                        limit_info,
+                        detail,
+                    });
                     continue;
                 }
             };
@@ -218,10 +234,14 @@ pub fn run_verify_partial_with_jobs(
     let mut task_counter = 0usize;
     for (idx, item) in prepared_items.into_iter().enumerate() {
         match item {
-            PreparedSubject::BindingLimit { inv, detail } => {
-                acc.next_actions.extend(build_limit_actions_from_code(
-                    ctx.ir,
+            PreparedSubject::BindingLimit {
+                inv,
+                limit_info,
+                detail,
+            } => {
+                acc.next_actions.extend(actions_for_undetermined(
                     UndeterminedCode::ResourceLimitExceeded,
+                    Some(&limit_info),
                     &detail,
                 ));
                 acc.push_non_contingent(
@@ -349,7 +369,9 @@ pub fn run_verify_partial_with_jobs(
                                         id: format!("f_partial_refuted_{task_counter}"),
                                         kind: FindingKind::Violation,
                                         severity: Severity::Blocking,
-                                        code: "partial_refuted".to_owned(),
+                                        code: FindingCode::Domain(
+                                            archsig_ir::DomainFindingCode::PartialRefuted,
+                                        ),
                                         title: format!(
                                             "`{}` が全補完または整合条件下で反証されました",
                                             inv.qname
@@ -387,7 +409,7 @@ pub fn run_verify_partial_with_jobs(
                                     id: format!("f_partial_undet_{task_counter}"),
                                     kind: FindingKind::UndeterminedReason,
                                     severity: Severity::Blocking,
-                                    code: code.as_str().to_owned(),
+                                    code: FindingCode::Undetermined(code),
                                     title: detail,
                                     detail: crate::shigure_bridge::silence_reason_to_finding_detail(
                                         reason,
@@ -471,7 +493,7 @@ impl PartialAgg {
             id: format!("f_partial_unsup_{idx}"),
             kind: FindingKind::UndeterminedReason,
             severity: Severity::Blocking,
-            code: code.as_str().to_owned(),
+            code: FindingCode::Undetermined(code),
             title: format!("`{}` の部分補完は未決定です", inv.qname),
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 code,
@@ -501,7 +523,7 @@ impl PartialAgg {
                 id: format!("f_partial_ground_refuted_{idx}"),
                 kind: FindingKind::Violation,
                 severity: Severity::Blocking,
-                code: "invariant_violated".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantViolated),
                 title: detail.clone(),
                 detail: archsig_ir::finding_detail::invariant_violated_detail(
                     &inv.qname,
@@ -671,7 +693,7 @@ fn finalize_partial_result(
                 id: "f_unobserved".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::UnobservedDependency),
                 title: msg.clone(),
                 detail: archsig_ir::finding_detail::unobserved_dependency_detail(
                     msg,

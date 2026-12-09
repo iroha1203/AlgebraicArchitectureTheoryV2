@@ -1,8 +1,8 @@
 //! 経路 2（`Z` SNF）・経路 3（`Q` 半空間 dispatch）・経路 4（多項式 / `Fp` / `Rabinowitsch`）。
 
 use crate::shigure_bridge::{
-    CompileCtx, build_limit_actions_from_code, eval_err_to_ir, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded,
+    CompileCtx, actions_for_undetermined, eval_err_to_ir, finalize_interrupted, map_silence_reason,
+    run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_advanced::{
@@ -10,10 +10,9 @@ use crate::solve::algebraic_advanced::{
 };
 use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, LowerUndetArgs, RefutedDiagArgs, SilenceArgs,
-    affine_row_from_poly_q, expand_q_polys, expand_z_polys, extract_affine_z,
-    finalize_candidates_established, finalize_lower_undetermined, finalize_refuted_with_diagnosis,
-    finalize_silence, handle_alg_error, lift_poly_z_to_q, snf_empty_witness_json,
-    solve_q_halfspace,
+    expand_q_polys, expand_z_polys, finalize_candidates_established, finalize_lower_undetermined,
+    finalize_refuted_with_diagnosis, finalize_silence, handle_alg_error, lift_poly_z_to_q,
+    snf_empty_witness_json, solve_q_halfspace,
 };
 use crate::solve::coalgebra_solve::solve_mixed_coalgebra;
 use crate::solve::lower::{SolveLowerOutcome, lower_solve_problem};
@@ -24,14 +23,14 @@ use crate::solve::restore::{
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, IrChange, IrError, IrResult, ResponseEnvelope,
-    Severity, UndeterminedCode, WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange, IrError, IrResult,
+    ResponseEnvelope, Severity, UndeterminedCode, WireJson,
 };
 use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
     solve_polynomial_system_q,
 };
-use archsig_shigure::algebra::poly::{Poly, VarOrder};
+use archsig_shigure::algebra::poly::{Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::{ExprBindings, rabinowitsch_solve};
 use archsig_shigure::ir::change::PointDomain;
@@ -75,6 +74,7 @@ pub fn run_solve_algebraic(
         }
         SolveLowerOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             locations,
@@ -86,6 +86,7 @@ pub fn run_solve_algebraic(
                 cache_key,
                 change_qname: &ch.qname,
                 code,
+                limit_info,
                 detail,
                 missing_slots: &missing_slots,
                 locations,
@@ -137,8 +138,13 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 dctx.inputs_doc.clone(),
             );
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
             return finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &prob.change_qname,
@@ -146,6 +152,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::Snf],
                 code,
+                limit_info,
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -162,6 +169,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             cache_key: dctx.cache_key,
             backends: vec![BackendKind::Snf],
             code: UndeterminedCode::IntegerInequalityOutOfScope,
+            limit_info: None,
             detail: "integer inequality repair is out of Z SNF scope".to_owned(),
             acts: Vec::new(),
             inputs_doc: dctx.inputs_doc.clone(),
@@ -177,7 +185,20 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
     let invs_q: Vec<Poly<Rat>> = invs_z.iter().map(lift_poly_z_to_q).collect();
 
     if !invs_z.is_empty() && eqs_z.iter().all(Poly::is_affine) {
-        let (mat, rhs) = extract_affine_z(&eqs_z, num_vars);
+        let Some((mat, rhs)) = try_affine_rows(&eqs_z, num_vars) else {
+            return finalize_silence(SilenceArgs {
+                ctx,
+                change_qname: &prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::ShigureSolve],
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: "non-affine polynomial rejected by Z SNF solver".to_owned(),
+                acts: Vec::new(),
+                inputs_doc: dctx.inputs_doc.clone(),
+            });
+        };
         let snf_res =
             match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_z(&mat, &rhs, num_vars))
             {
@@ -333,7 +354,20 @@ fn solve_z_affine_snf(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let ctx = dctx.ctx;
     let prob = dctx.prob;
-    let (mat, rhs) = extract_affine_z(eqs_z, num_vars);
+    let Some((mat, rhs)) = try_affine_rows(eqs_z, num_vars) else {
+        return finalize_silence(SilenceArgs {
+            ctx,
+            change_qname: &prob.change_qname,
+            canon: dctx.canon,
+            cache_key: dctx.cache_key,
+            backends: vec![BackendKind::Snf],
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            detail: "non-affine polynomial rejected by Z SNF solver".to_owned(),
+            acts: Vec::new(),
+            inputs_doc: dctx.inputs_doc.clone(),
+        });
+    };
     let snf_res =
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_z(&mat, &rhs, num_vars)) {
             Ok(Ok(r)) => r,
@@ -403,7 +437,9 @@ fn solve_z_affine_snf(
                     id: "f_rat_relax".to_owned(),
                     kind: FindingKind::Realization,
                     severity: Severity::Info,
-                    code: "rational_relaxation_comparison".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::RationalRelaxationComparison,
+                    ),
                     title: format!("有理緩和参考解（Z 判定とは厳密分離）: {q_str}"),
                     detail: certs["rational_relaxation"].clone(),
                     locations: Vec::new(),
@@ -513,8 +549,13 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 dctx.inputs_doc.clone(),
             );
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
             return finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &prob.change_qname,
@@ -522,6 +563,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::ShigureSolve],
                 code,
+                limit_info,
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -542,6 +584,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::RationalHalfspace],
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "nonlinear inequalities or invertible halfspace constraints are outside rational halfspace solver".to_owned(),
                 acts: Vec::new(),
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -652,6 +695,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                     cache_key: dctx.cache_key,
                     backends: vec![BackendKind::ShigureSolve],
                     code,
+                    limit_info: None,
                     detail,
                     acts,
                     inputs_doc: dctx.inputs_doc.clone(),
@@ -664,6 +708,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::ShigureSolve],
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "unexpected outcome from affine Q solver".to_owned(),
                 acts: Vec::new(),
                 inputs_doc: dctx.inputs_doc.clone(),
@@ -726,14 +771,9 @@ fn solve_nonlinear_q_or_z(
     }
 
     let num_vars = dctx.var_order.len();
-    if !is_z_domain && rab.parameter_equations.iter().all(Poly::is_affine) {
-        let mat_rhs: Vec<(Vec<Rat>, Rat)> = rab
-            .parameter_equations
-            .iter()
-            .map(|p| affine_row_from_poly_q(p, num_vars))
-            .collect();
-        let mat: Vec<Vec<Rat>> = mat_rhs.iter().map(|(r, _)| r.clone()).collect();
-        let rhs: Vec<Rat> = mat_rhs.iter().map(|(_, b)| b.clone()).collect();
+    if !is_z_domain
+        && let Some((mat, rhs)) = try_affine_rows(&rab.parameter_equations, num_vars)
+    {
         let q_sol =
             match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, num_vars))
             {
@@ -804,6 +844,7 @@ fn solve_nonlinear_q_or_z(
         cache_key: dctx.cache_key,
         backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
         code,
+        limit_info: None,
         detail,
         acts,
         inputs_doc: dctx.inputs_doc.clone(),

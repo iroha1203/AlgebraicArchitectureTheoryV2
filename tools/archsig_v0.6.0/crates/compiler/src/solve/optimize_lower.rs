@@ -13,8 +13,8 @@ use crate::solve::lower_expr::{
 use archsig_common::control::Signal;
 use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrChangeClause, IrInvariant, IrSnapshot, IrView, UndeterminedCode,
-    UnifiedIr,
+    FieldState, IrChange, IrChangeClause, IrInvariant, IrSnapshot, IrView, ResourceLimitInfo,
+    UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::scalar::Rat;
@@ -47,7 +47,7 @@ pub(crate) enum OptimizeLowerErr {
         code: UndeterminedCode,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
-        limit_hint: Option<(&'static str, u64, u64)>,
+        limit_info: Option<ResourceLimitInfo>,
     },
 }
 
@@ -57,7 +57,7 @@ impl From<(UndeterminedCode, String)> for OptimizeLowerErr {
             code,
             detail,
             missing_slots: BTreeSet::new(),
-            limit_hint: None,
+            limit_info: None,
         }
     }
 }
@@ -86,23 +86,25 @@ fn map_opt_poly_row_res(
         | Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
             Err(OptimizeLowerErr::Interrupted { signal, detail })
         }
-        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => {
+        Ok(Err(PolyLowerError::ResourceLimitExceeded { info, detail })) => {
             Err(OptimizeLowerErr::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
                 detail,
                 missing_slots: BTreeSet::new(),
-                limit_hint: None,
+                limit_info: Some(info),
             })
         }
         Err(archsig_eval::EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => Err(OptimizeLowerErr::Undetermined {
             code,
             detail,
             missing_slots,
-            limit_hint: None,
+            limit_info,
         }),
         Ok(Err(e)) => Err((
             UndeterminedCode::ApplicabilityConditionNotMet,
@@ -164,7 +166,7 @@ where
             input_slots_set.insert(key.clone());
             input_v0_map.insert(key, lit);
         } else {
-            allow_missing.insert((
+            allow_missing.insert(SlotKey::new(
                 prob.snapshot_id.clone(),
                 slot.subject_id.clone(),
                 slot.field_name.clone(),
@@ -180,7 +182,7 @@ where
                 allow_missing.len()
             ),
             missing_slots: allow_missing,
-            limit_hint: None,
+            limit_info: None,
         });
     }
 
@@ -250,7 +252,7 @@ where
                                 inv.qname
                             ),
                             missing_slots: slots,
-                            limit_hint: None,
+                            limit_info: None,
                         });
                     }
                     WhenEvalResult::Interrupted(signal, detail) => {
@@ -350,7 +352,7 @@ where
                         code: UndeterminedCode::UnobservedDependency,
                         detail: format!("change `{}` `when` guard has missing slot", ch.qname),
                         missing_slots: slots,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 WhenEvalResult::Interrupted(signal, detail) => {
@@ -586,7 +588,11 @@ where
                 "Pareto scope enumeration (2^{k}) exceeds max_pareto_scopes={scope_limit}"
             ),
             missing_slots: BTreeSet::new(),
-            limit_hint: Some(("max_pareto_scopes", scope_limit as u64, observed)),
+            limit_info: Some(ResourceLimitInfo::new(
+                "max_pareto_scopes",
+                scope_limit as u64,
+                observed,
+            )),
         });
     }
     let mut scopes = Vec::with_capacity(1usize << k);
@@ -752,7 +758,11 @@ fn map_opt_tuples(
                     "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
                 ),
                 missing_slots: BTreeSet::new(),
-                limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    actual as u64,
+                )),
             })
         }
     }
@@ -840,7 +850,7 @@ fn lower_sym_allow_posts(
                             missing.len()
                         ),
                         missing_slots: missing,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 slot_post_map.insert((sid.clone(), field.clone()), p);
@@ -906,7 +916,7 @@ fn lower_constraints_symbolic(
                 missing.len()
             ),
             missing_slots: missing,
-            limit_hint: None,
+            limit_info: None,
         });
     }
     Ok(eqs)

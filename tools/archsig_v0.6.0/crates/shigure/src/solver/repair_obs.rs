@@ -5,11 +5,10 @@ use crate::algebra::VarOrder;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::change::PointDomain;
 use crate::ir::observation::CheckedObservationTask;
-use crate::ir::provenance::{MathClause, Provenance};
+use crate::ir::provenance::MathClause;
 use crate::ir::repair_obs::{AdaptiveSpec, CheckedRepairObsTask};
 use crate::ir::result::repair_obs::{AdaptiveTreeNode, AdaptiveTreeResult, RepairObsOutcomeDetail};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::term::CoeffDomain;
 use crate::solver::family_direct::{
     check_family_presentations_applicability, evaluate_goodness_at_point,
 };
@@ -26,194 +25,104 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `shigure_repair_obs` の計算核入口（AAT 第21章 §21.8–21.14）。
 pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
-    let point_domain = match &domain {
-        CoeffDomain::Z => PointDomain::IntegerPoints,
-        CoeffDomain::Q => PointDomain::RationalPoints,
-        CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-    };
-    let mut clauses = Vec::new();
-    let mut checks = Vec::new();
+    let runner = crate::solver::runner::TaskRunner::with_empty_clauses(
+        "repair_obs",
+        domain.clone(),
+        task.provenance(),
+    );
+    runner.run(|r| {
+        r.require_observed(&task.all_unobserved_slots(), MathClause::G140P0Dot1)?;
 
-    let missing = task.all_unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency { slots: missing }),
-            domain,
-            point_domain,
-            checks,
-            Provenance::new(task.provenance().origins.clone(), clauses),
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+        let mut refuted = false;
 
-    let mut refuted = false;
+        let adaptive = if let Some(spec) = task.adaptive() {
+            r.add_clauses([
+                MathClause::AatCh21Prop21Dot16,
+                MathClause::AatCh21Thm21Dot20,
+                MathClause::AatCh21Thm21Dot21,
+            ]);
+            let res = solve_adaptive(spec, r.checks_mut())?;
+            if !res.distinguishable || !res.tree_verified {
+                refuted = true;
+            }
+            Some(res)
+        } else {
+            None
+        };
 
-    let adaptive = if let Some(spec) = task.adaptive() {
-        clauses.push(MathClause::AatCh21Prop21Dot16);
-        clauses.push(MathClause::AatCh21Thm21Dot20);
-        clauses.push(MathClause::AatCh21Thm21Dot21);
-        match solve_adaptive(spec, &mut checks) {
-            Ok(res) => {
-                if !res.distinguishable || !res.tree_verified {
-                    refuted = true;
-                }
-                Some(res)
+        let conservation = if let Some(spec) = task.conservation() {
+            r.add_clauses([
+                MathClause::AatCh21Thm21Dot17,
+                MathClause::AatCh21Ex21Dot18,
+            ]);
+            let res = solve_conservation(spec, &domain, r.checks_mut())?;
+            if !res.complex_condition_verified
+                || res.scopes.iter().any(|s| {
+                    s.field_identity_verified == Some(false)
+                        || s.group_identity_verified == Some(false)
+                })
+            {
+                refuted = true;
             }
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(task.provenance().origins.clone(), clauses),
-                    None,
-                );
-            }
-        }
-    } else {
-        None
-    };
+            Some(res)
+        } else {
+            None
+        };
 
-    let conservation = if let Some(spec) = task.conservation() {
-        clauses.push(MathClause::AatCh21Thm21Dot17);
-        clauses.push(MathClause::AatCh21Ex21Dot18);
-        match solve_conservation(spec, &domain, &mut checks) {
-            Ok(res) => {
-                if !res.complex_condition_verified
-                    || res.scopes.iter().any(|s| {
-                        s.field_identity_verified == Some(false)
-                            || s.group_identity_verified == Some(false)
-                    })
-                {
-                    refuted = true;
-                }
-                Some(res)
+        let integer_sufficiency = if let Some(spec) = task.integer_sufficiency() {
+            r.add_clauses([
+                MathClause::AatCh21Thm21Dot23,
+                MathClause::AatCh21Lem21Dot24,
+                MathClause::AatCh21Thm21Dot25,
+                MathClause::AatCh21Ex21Dot26,
+            ]);
+            let res = solve_integer_sufficiency(spec, r.checks_mut())?;
+            if !res.empty_family
+                && !res.all_unsolvable
+                && (!res.decidability_sufficient || !res.concrete_output_sufficient)
+            {
+                refuted = true;
             }
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(task.provenance().origins.clone(), clauses),
-                    None,
-                );
-            }
-        }
-    } else {
-        None
-    };
+            Some(res)
+        } else {
+            None
+        };
 
-    let integer_sufficiency = if let Some(spec) = task.integer_sufficiency() {
-        clauses.push(MathClause::AatCh21Thm21Dot23);
-        clauses.push(MathClause::AatCh21Lem21Dot24);
-        clauses.push(MathClause::AatCh21Thm21Dot25);
-        clauses.push(MathClause::AatCh21Ex21Dot26);
-        match solve_integer_sufficiency(spec, &mut checks) {
-            Ok(res) => {
-                if !res.empty_family
-                    && !res.all_unsolvable
-                    && (!res.decidability_sufficient || !res.concrete_output_sufficient)
-                {
-                    refuted = true;
-                }
-                Some(res)
+        let overwrite_pareto = if let Some(spec) = task.overwrite_pareto() {
+            r.add_clauses([
+                MathClause::AatCh21Const21Dot27,
+                MathClause::AatCh21Thm21Dot28,
+                MathClause::AatCh21Ex21Dot29,
+                MathClause::AatCh21Prop21Dot30,
+                MathClause::AatCh21Def21Dot31,
+                MathClause::AatCh21Thm21Dot32,
+                MathClause::AatCh21Ex21Dot33,
+                MathClause::AatCh21Thm21Dot34,
+            ]);
+            let res = solve_overwrite_pareto(spec, &domain, r.checks_mut())?;
+            if !res.has_sufficient_pair || !res.monotonicity_verified {
+                refuted = true;
             }
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(task.provenance().origins.clone(), clauses),
-                    None,
-                );
-            }
-        }
-    } else {
-        None
-    };
+            Some(res)
+        } else {
+            None
+        };
 
-    let overwrite_pareto = if let Some(spec) = task.overwrite_pareto() {
-        clauses.push(MathClause::AatCh21Const21Dot27);
-        clauses.push(MathClause::AatCh21Thm21Dot28);
-        clauses.push(MathClause::AatCh21Ex21Dot29);
-        clauses.push(MathClause::AatCh21Prop21Dot30);
-        clauses.push(MathClause::AatCh21Def21Dot31);
-        clauses.push(MathClause::AatCh21Thm21Dot32);
-        clauses.push(MathClause::AatCh21Ex21Dot33);
-        clauses.push(MathClause::AatCh21Thm21Dot34);
-        match solve_overwrite_pareto(spec, &domain, &mut checks) {
-            Ok(res) => {
-                if !res.has_sufficient_pair || !res.monotonicity_verified {
-                    refuted = true;
-                }
-                Some(res)
-            }
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(task.provenance().origins.clone(), clauses),
-                    None,
-                );
-            }
-        }
-    } else {
-        None
-    };
-
-    let verdict = if refuted {
-        Verdict::Refuted
-    } else {
-        Verdict::Established
-    };
-    build_outcome(
-        verdict,
-        domain,
-        point_domain,
-        checks,
-        Provenance::new(task.provenance().origins.clone(), clauses),
-        Some(RepairObsOutcomeDetail {
-            adaptive,
-            conservation,
-            integer_sufficiency,
-            overwrite_pareto,
-        }),
-    )
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    repair_obs: Option<RepairObsOutcomeDetail>,
-) -> SolverOutcome {
-    SolverOutcome {
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: repair_obs.map_or(SolverDetail::None, |d| SolverDetail::RepairObs(Box::new(d))),
-    }
+        let verdict = if refuted {
+            Verdict::Refuted
+        } else {
+            Verdict::Established
+        };
+        Ok((
+            verdict,
+            SolverDetail::RepairObs(Box::new(RepairObsOutcomeDetail {
+                adaptive,
+                conservation,
+                integer_sufficiency,
+                overwrite_pareto,
+            })),
+        ))
+    })
 }
 
 struct AdaptiveTable {

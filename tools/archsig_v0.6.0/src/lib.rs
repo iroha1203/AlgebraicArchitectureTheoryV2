@@ -1,10 +1,7 @@
 //! `archsig` CLI バイナリの補助境界（プラットフォーム制御・シグナル駆動プロセス実行）。
 pub mod platform;
 
-use archsig_ir::{
-    IssueItem, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict, WireJsonExt,
-    resolve_exit_code,
-};
+use archsig_ir::{IssueItem, ResponseEnvelope, Verdict, WireJsonExt};
 use platform::{PlatformError, ProcessSignals};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -15,30 +12,18 @@ pub fn build_error_envelope(
     message: impl Into<String>,
 ) -> ResponseEnvelope {
     let message = message.into();
-    let exit_code = resolve_exit_code(verdict, None).unwrap_or(70);
-    ResponseEnvelope {
-        format: RESPONSE_FORMAT.to_owned(),
-        semantics: RESPONSE_SEMANTICS.to_owned(),
-        command: "cli".to_owned(),
+    ResponseEnvelope::error(
+        "cli",
         verdict,
-        exit_code,
-        interrupt_kind: None,
-        handle: None,
-        summary: message.clone(),
-        findings: Vec::new(),
-        candidates: Vec::new(),
-        missing_slots: Vec::new(),
-        next_actions: Vec::new(),
-        proof_scope: None,
-        evidence_ref: None,
-        issues: vec![IssueItem {
+        message.clone(),
+        vec![IssueItem {
             code: code.to_owned(),
             message,
             path: None,
             line: None,
             col: None,
         }],
-    }
+    )
 }
 
 fn deliver_envelope_stdout_or_stderr_fallback(env: &ResponseEnvelope) -> u8 {

@@ -4,10 +4,7 @@
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec, validate_constraint};
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{
-    ValidationError, require_non_empty, validate_coeff_domain, validate_nonempty_provenance,
-    validate_scalar_lit, validate_source_ref,
-};
+use crate::ir::validate::{ValidationError, require_non_empty, validate_scalar_lit, validate_source_ref};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 多源提示の 1 観測源（由来を混同せず上書きしない、定義 19.8）。
@@ -126,21 +123,26 @@ impl CheckedMultisourceTask {
     pub fn undeclared_unobserved_slots(&self) -> &[String] {
         &self.undeclared_unobserved_slots
     }
+
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.coeff_domain.clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
 }
 
 pub fn validate_multisource_task(
-    mut spec: MultisourceTaskSpec,
+    spec: MultisourceTaskSpec,
 ) -> Result<CheckedMultisourceTask, ValidationError> {
-    require_non_empty(&spec.name, "multisource.name")?;
-    validate_nonempty_provenance(&spec.provenance, &format!("multisource `{}`", spec.name))?;
-    validate_coeff_domain(&spec.coeff_domain, &format!("multisource `{}`", spec.name))?;
-
-    if spec.max_sources_subset_steps == 0 {
-        spec.max_sources_subset_steps = crate::limits::active_limits().max_hitting_set_steps;
-    }
-    if spec.max_results == 0 {
-        spec.max_results = crate::limits::active_limits().max_hitting_set_results;
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "multisource",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
 
     let mut coord_names = BTreeSet::new();
     for c in &spec.coords {

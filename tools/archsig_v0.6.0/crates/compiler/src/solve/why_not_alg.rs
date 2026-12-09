@@ -9,7 +9,7 @@ use crate::solve::why_not_alg_solve::{
     map_algebra_err_raw, solve_eq_system,
 };
 use archsig_eval::{EvalError, SlotKey, format_ir_value};
-use archsig_ir::{IrChange, IrValue, UndeterminedCode};
+use archsig_ir::{IrChange, IrValue, ResourceLimitInfo, UndeterminedCode};
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
@@ -61,6 +61,7 @@ pub(super) enum AlgReachability {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: Vec<SlotKey>,
     },
@@ -81,6 +82,7 @@ pub(super) fn check_algebraic_allow_reachability(
     if !prob.discrete_params.is_empty() {
         return AlgReachability::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "algebraic `--why-not` with discrete/numeric mixed parameters in `{}` is outside exact single-system reachability scope",
                 prob.change_qname
@@ -115,7 +117,7 @@ pub(super) fn check_algebraic_allow_reachability(
             None => match &slot.baseline {
                 Some(b) => (b.clone(), format_ir_value(b)),
                 None => {
-                    missing_unspecified.push((
+                    missing_unspecified.push(SlotKey::new(
                         prob.snapshot_id.clone(),
                         slot.subject_id.clone(),
                         slot.field_name.clone(),
@@ -137,6 +139,7 @@ pub(super) fn check_algebraic_allow_reachability(
             }
             return AlgReachability::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "unspecified allow slot `{}.{}` has non-scalar baseline `{val_repr}` for domain {:?} in `{}`",
                     slot.subject_id, slot.field_name, prob.domain, prob.change_qname
@@ -190,9 +193,14 @@ pub(super) fn check_algebraic_allow_reachability(
             RawSystemResult::Interrupted { signal, detail } => {
                 return AlgReachability::Interrupted { signal, detail };
             }
-            RawSystemResult::Undetermined { code, detail } => {
+            RawSystemResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            } => {
                 return AlgReachability::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots: Vec::new(),
                 };
@@ -209,10 +217,11 @@ pub(super) fn check_algebraic_allow_reachability(
     if !missing_unspecified.is_empty() {
         let labels: Vec<String> = missing_unspecified
             .iter()
-            .map(|(_, s, f)| format!("{s}.{f}"))
+            .map(|k| format!("{}.{}", k.subject, k.display_field()))
             .collect();
         return AlgReachability::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: format!(
                 "unspecified `allow` slot(s) have unobserved baseline in `{}`: {}",
                 prob.change_qname,
@@ -314,9 +323,14 @@ pub(super) fn check_algebraic_allow_reachability(
             RawSystemResult::Interrupted { signal, detail } => {
                 return AlgReachability::Interrupted { signal, detail };
             }
-            RawSystemResult::Undetermined { code, detail } => {
+            RawSystemResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            } => {
                 return AlgReachability::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots: Vec::new(),
                 };
@@ -380,11 +394,14 @@ fn filter_fp_invertibles(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
+                    ..
                 }) => {
                     return AlgReachability::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots: missing_slots.into_iter().collect(),
                     };
@@ -392,6 +409,7 @@ fn filter_fp_invertibles(
                 Err(e) => {
                     return AlgReachability::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: e.to_string(),
                         missing_slots: Vec::new(),
                     };
@@ -471,11 +489,14 @@ fn check_zero_param_allow(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                ..
             }) => {
                 return AlgReachability::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots: missing_slots.into_iter().collect(),
                 };
@@ -483,6 +504,7 @@ fn check_zero_param_allow(
             Err(e) => {
                 return AlgReachability::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: e.to_string(),
                     missing_slots: Vec::new(),
                 };
@@ -492,10 +514,11 @@ fn check_zero_param_allow(
     if !missing_unspecified.is_empty() {
         let labels: Vec<String> = missing_unspecified
             .iter()
-            .map(|(_, s, f)| format!("{s}.{f}"))
+            .map(|k| format!("{}.{}", k.subject, k.display_field()))
             .collect();
         return AlgReachability::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: format!(
                 "unspecified `allow` slot(s) have unobserved baseline in `{}`: {}",
                 prob.change_qname,
@@ -686,8 +709,13 @@ fn check_with_invertibles(
                 ),
             }
         }
-        RawSystemResult::Undetermined { code, detail } => AlgReachability::Undetermined {
+        RawSystemResult::Undetermined {
             code,
+            limit_info,
+            detail,
+        } => AlgReachability::Undetermined {
+            code,
+            limit_info,
             detail,
             missing_slots: Vec::new(),
         },
@@ -763,8 +791,13 @@ fn map_algebra_err(err: AlgebraError) -> AlgReachability {
         RawSystemResult::Interrupted { signal, detail } => {
             AlgReachability::Interrupted { signal, detail }
         }
-        RawSystemResult::Undetermined { code, detail } => AlgReachability::Undetermined {
+        RawSystemResult::Undetermined {
             code,
+            limit_info,
+            detail,
+        } => AlgReachability::Undetermined {
+            code,
+            limit_info,
             detail,
             missing_slots: Vec::new(),
         },

@@ -3,12 +3,13 @@
 use archsig_common::test_support::TempDir;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CommandCacheKey, EvidenceDoc, ExprClass, FieldState, Finding,
-    FindingKind, HandleRef, HumanGate, InterruptKind, IrDeclKind, IrNode, IrValue, MissingSlot,
-    NextAction, OperationClass, ProofScope, ProofScopeKind, ProvenanceRef, RESPONSE_FORMAT,
-    RESPONSE_SEMANTICS, ResponseEnvelope, Severity, SourceFreshness, SourceLocation, StoredHandle,
-    UndeterminedCode, Verdict, WireJson, WireJsonExt, byte_span_to_line_range, compute_handle_id,
-    load_cached_response, load_evidence, load_handle_checked, lower_bundle, parse_wire_json,
-    provenance_to_location, resolve_exit_code, save_cached_response, save_evidence, save_handle,
+    FindingCode, FindingKind, HandleRef, HumanGate, InterruptKind, IrDeclKind, IrNode, IrValue,
+    MissingSlot, NextAction, OperationClass, ProofScope, ProofScopeKind, ProvenanceRef,
+    RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Severity, SourceFreshness,
+    SourceLocation, StoredHandle, UndeterminedCode, Verdict, WireJson, WireJsonExt,
+    byte_span_to_line_range, compute_handle_id, load_cached_response, load_evidence,
+    load_handle_checked, lower_bundle, parse_wire_json, provenance_to_location, resolve_exit_code,
+    save_cached_response, save_evidence, save_handle,
 };
 use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::check::load_workspace;
@@ -387,9 +388,7 @@ fn verifies_26_undetermined_codes_8_verdicts_and_envelope_roundtrip() {
             id: "f_01".to_owned(),
             kind: FindingKind::UndeterminedReason,
             severity: Severity::Blocking,
-            code: UndeterminedCode::EmptyInterpretationFiber
-                .as_str()
-                .to_owned(),
+            code: FindingCode::Undetermined(UndeterminedCode::EmptyInterpretationFiber),
             title: "解釈ファイバーが空です".to_owned(),
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 UndeterminedCode::EmptyInterpretationFiber,

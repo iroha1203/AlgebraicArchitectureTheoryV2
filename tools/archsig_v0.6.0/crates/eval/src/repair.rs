@@ -198,7 +198,7 @@ pub fn solve_finite_repair_with_options(
     let default_cost = ch
         .default_cost
         .clone()
-        .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+        .unwrap_or_else(|| IrRat::from_int(1.into()));
 
     let has_scalar_params = ch.params.iter().any(|(_, pty)| type_qname(pty).is_none());
     let scalar_envs = if has_scalar_params {
@@ -582,7 +582,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
                 {
                     entry
                         .choices
-                        .push((b.clone(), IrRat::new(0.into(), 1.into())));
+                        .push((b.clone(), IrRat::from_int(0.into())));
                 }
                 for (cv, cc) in choices {
                     if !entry.choices.iter().any(|(v, _)| values_equal(v, &cv)) {
@@ -624,20 +624,23 @@ fn enumerate_repairs(
     if idx == rctx.slots.len() {
         rctx.visited_count += 1;
         if rctx.visited_count > rctx.max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    rctx.max_pts as u64,
+                    rctx.visited_count as u64,
+                ),
+                format!(
                     "finite repair space exceeded max_enum_points={}",
                     rctx.max_pts
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
 
         let mut overlay = SnapshotOverlay::for_snapshot(rctx.snap_id);
         let mut assignments = BTreeMap::new();
         let mut changed_scope = BTreeSet::new();
-        let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+        let mut total_cost = IrRat::from_int(BigInt::from(0));
 
         for (k, (val, c, is_changed)) in current.iter() {
             overlay.insert_known(k.clone(), val.clone());
@@ -745,7 +748,7 @@ fn enumerate_repairs(
         let eff_cost = if is_changed {
             cost.clone()
         } else {
-            IrRat::new(0.into(), 1.into())
+            IrRat::from_int(0.into())
         };
         current.insert(
             (slot.subject_id.clone(), slot.field_name.clone()),
@@ -848,14 +851,17 @@ pub(crate) fn check_goal_exprs(
         };
         total_tuples = total_tuples.saturating_mul(matches.len());
         if total_tuples > max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    total_tuples as u64,
+                ),
+                format!(
                     "change `{}` goal enumeration {} exceeds max_enum_points={max_pts}",
                     ch.qname, total_tuples
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         domains.push((pname.clone(), matches));
     }

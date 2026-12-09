@@ -18,9 +18,9 @@ use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, NextAction,
-    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
-    WireJson, WireJsonExt,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
+    IrResult, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity,
+    SourceLocation, UndeterminedCode, Verdict, WireJson, WireJsonExt,
 };
 use archsig_lang::lock::{AnchorStatus, LockCheckReport};
 use std::collections::{BTreeMap, BTreeSet};
@@ -360,7 +360,7 @@ fn run_diff_impact(
             } else {
                 Severity::Info
             },
-            code: "impacted_law_decl".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::ImpactedLawDecl),
             title: format!("impacted declaration: {qname}"),
             detail: WireJson::obj([
                 ("qname", WireJson::Str(qname.clone())),
@@ -717,7 +717,12 @@ fn compute_changed_slots(
 
 struct AfterStatusInfo {
     has_refuted: bool,
-    first_undetermined: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)>,
+    first_undetermined: Option<(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        BTreeSet<SlotKey>,
+        String,
+    )>,
 }
 
 fn collect_diff_findings(
@@ -730,7 +735,12 @@ fn collect_diff_findings(
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
     let mut has_refuted = false;
-    let mut first_undetermined: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)> = None;
+    let mut first_undetermined: Option<(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        BTreeSet<SlotKey>,
+        String,
+    )> = None;
 
     for (i, (sid, fld, before_v, after_v)) in changed_slots.iter().enumerate() {
         let slot_locs: Vec<SourceLocation> = after_snap_opt
@@ -743,7 +753,7 @@ fn collect_diff_findings(
             id: format!("diff.slot.{i}"),
             kind: FindingKind::MigrationStep,
             severity: Severity::Info,
-            code: "slot_changed".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SlotChanged),
             title: format!("changed `{sid}.{fld}`"),
             detail: WireJson::obj([
                 ("subject", WireJson::Str(sid.clone())),
@@ -772,11 +782,17 @@ fn collect_diff_findings(
             InvariantStatus::Refuted { .. } => has_refuted = true,
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 ..
             } if first_undetermined.is_none() => {
-                first_undetermined = Some((*code, missing_slots.clone(), detail.clone()));
+                first_undetermined = Some((
+                    *code,
+                    limit_info.clone(),
+                    missing_slots.clone(),
+                    detail.clone(),
+                ));
             }
             _ => {}
         }
@@ -795,7 +811,7 @@ fn collect_diff_findings(
                     id: format!("diff.regression.{}", after_e.qname),
                     kind: FindingKind::Regression,
                     severity: Severity::Blocking,
-                    code: "invariant_regression".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantRegression),
                     title: format!("regression on `{}` (-> refuted)", after_e.qname),
                     detail: WireJson::obj([
                         ("invariant", WireJson::Str(after_e.qname.clone())),
@@ -821,7 +837,9 @@ fn collect_diff_findings(
                     id: format!("diff.degraded.{}", after_e.qname),
                     kind: FindingKind::Regression,
                     severity: Severity::Blocking,
-                    code: "invariant_degraded_to_undetermined".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::InvariantDegradedToUndetermined,
+                    ),
                     title: format!(
                         "invariant `{}` degraded from established to undetermined ({})",
                         after_e.qname,
@@ -845,7 +863,7 @@ fn collect_diff_findings(
                     id: format!("diff.still_refuted.{}", after_e.qname),
                     kind: FindingKind::Violation,
                     severity: Severity::Blocking,
-                    code: "invariant_still_refuted".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantStillRefuted),
                     title: format!("invariant `{}` remains refuted", after_e.qname),
                     detail: WireJson::obj([
                         ("invariant", WireJson::Str(after_e.qname.clone())),
@@ -869,7 +887,7 @@ fn collect_diff_findings(
                     id: format!("diff.fixed.{}", after_e.qname),
                     kind: FindingKind::MigrationStep,
                     severity: Severity::Info,
-                    code: "invariant_fixed".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantFixed),
                     title: format!("invariant `{}` now established", after_e.qname),
                     detail: WireJson::obj([("invariant", WireJson::Str(after_e.qname.clone()))]),
                     locations: prev_locs.clone(),

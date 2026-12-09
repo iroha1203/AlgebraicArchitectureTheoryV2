@@ -8,7 +8,7 @@ use crate::poly_lower::{
     PolyLowerEnv, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
 };
 use crate::shigure_bridge::{FieldObserveCosts, collect_field_observe_costs};
-use archsig_eval::EvalVal;
+use archsig_eval::{EvalVal, SlotKey};
 use archsig_ir::model::{IrChange, IrSnapshot, IrValue};
 use archsig_ir::{IrChangeClause, IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
@@ -97,6 +97,7 @@ pub(crate) fn build_base_and_candidates(
         {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
                     "change `{}` uses `when`/`fix`/`goal`/`invertible` clauses unsupported in finite interpretation candidate lowering",
@@ -107,6 +108,7 @@ pub(crate) fn build_base_and_candidates(
         if ch.params.len() != 1 || !is_change_param_entity(&ch.params[0].1) {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
                     "change `{}` must bind a single entity parameter in finite interpretation lowering",
@@ -175,6 +177,7 @@ pub(crate) fn build_base_and_candidates(
         if has_allow_clauses && cands.is_empty() {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
                     "change `{}` allow clauses matched zero subjects in snapshot `{}`",
@@ -199,11 +202,8 @@ pub(crate) fn build_base_and_candidates(
                 } else if let Some((su, fl)) = missing_in_snap.get(raw_coord) {
                     return Err(InterpLowerStop::Undetermined {
                         code: UndeterminedCode::UnobservedDependency,
-                        missing_slots: BTreeSet::from([(
-                            inp.snap_id.to_owned(),
-                            su.clone(),
-                            fl.clone(),
-                        )]),
+                        limit_info: None,
+                        missing_slots: BTreeSet::from([SlotKey::new(inp.snap_id, su, fl)]),
                         detail: format!(
                             "change `{}` candidate leaves slot `{raw_coord}` unobserved",
                             ch.qname
@@ -212,6 +212,7 @@ pub(crate) fn build_base_and_candidates(
                 } else {
                     return Err(InterpLowerStop::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         missing_slots: BTreeSet::new(),
                         detail: format!(
                             "change `{}` candidate lacks value for coordinate `{raw_coord}`",
@@ -371,7 +372,7 @@ pub(crate) fn extract_single_candidate_overrides(
     cand: &CandidateMember,
     field_types: &BTreeMap<String, ResolvedType>,
     allowed_change_coords: &BTreeSet<String>,
-) -> BTreeMap<(String, String), Option<IrValue>> {
+) -> archsig_eval::EvalResult<BTreeMap<(String, String), Option<IrValue>>> {
     let mut out = BTreeMap::new();
     for (k, cv) in &cand.assignments {
         let Some(coord) = k.strip_prefix("c:") else {
@@ -387,10 +388,10 @@ pub(crate) fn extract_single_candidate_overrides(
             continue;
         };
         let ty = field_types.get(coord).cloned().unwrap_or(ResolvedType::Z);
-        let iv = crate::triage::scalar_to_ir_value(lit, &ty);
+        let iv = crate::triage::scalar_to_ir_value(lit, &ty)?;
         out.insert((subj.to_owned(), fld.to_owned()), Some(iv));
     }
-    out
+    Ok(out)
 }
 
 pub(crate) fn build_candidate_observations(

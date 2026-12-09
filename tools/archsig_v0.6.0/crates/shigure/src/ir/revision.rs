@@ -4,8 +4,7 @@
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::validate::{
-    ValidationError, require_non_empty, validate_coeff_domain, validate_nonempty_provenance,
-    validate_scalar_lit,
+    ValidationError, require_non_empty, validate_coeff_domain, validate_scalar_lit,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -175,19 +174,28 @@ impl CheckedRevisionTask {
     pub fn undeclared_unobserved_slots(&self) -> &[String] {
         &self.undeclared_unobserved_slots
     }
+
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.coeff_domain.clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
 }
 
 pub use crate::limits::DEFAULT_MAX_REVISION_COMPLETIONS;
 
 pub fn validate_revision_task(
-    mut spec: RevisionTaskSpec,
+    spec: RevisionTaskSpec,
 ) -> Result<CheckedRevisionTask, ValidationError> {
-    require_non_empty(&spec.name, "revision.name")?;
-    validate_nonempty_provenance(&spec.provenance, &format!("revision `{}`", spec.name))?;
-    validate_coeff_domain(&spec.coeff_domain, &format!("revision `{}`", spec.name))?;
-    if spec.max_completions == 0 {
-        spec.max_completions = crate::limits::active_limits().max_revision_completions;
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "revision",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
 
     let mut coord_names = BTreeSet::new();
     for c in &spec.coords {

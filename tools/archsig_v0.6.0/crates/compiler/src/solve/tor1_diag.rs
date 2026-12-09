@@ -6,7 +6,8 @@ use crate::solve::algebraic_finalize::algebra_err_to_eval_err;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
 use archsig_eval::EvalError;
 use archsig_ir::{
-    BackendKind, Finding, FindingKind, Severity, SourceLocation, UndeterminedCode, WireJson,
+    BackendKind, Finding, FindingCode, FindingKind, Severity, SourceLocation, UndeterminedCode,
+    WireJson,
 };
 use archsig_shigure::algebra::derived_tor1::{
     DerivedTor1Report, analyze_derived_intersection_tor1,
@@ -323,7 +324,9 @@ fn record_tor1_pair(
         id: format!("f_diag_tor1_{}", findings.len()),
         kind: FindingKind::Obstruction,
         severity: Severity::Warning,
-        code: "derived_intersection_tor1_nonzero".to_owned(),
+        code: FindingCode::Domain(
+            archsig_ir::DomainFindingCode::DerivedIntersectionTor1Nonzero,
+        ),
         title: format!(
             "ルール群 `{g1_name}` と `{g2_name}` が冗長・退化交差しており、微小な仕様変更で不整合が生じやすい構造です（共通因子の例: {}）",
             rep.tor1_witness_polys.join(", ")

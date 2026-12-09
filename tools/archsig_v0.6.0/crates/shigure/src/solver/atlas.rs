@@ -302,28 +302,26 @@ pub fn solve_atlas_task(task: &CheckedAtlasTask) -> SolverOutcome {
             provenance.clauses.push(clause);
         }
     }
-    let mut checks = Vec::new();
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "atlas",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
+    }
 
     if let CoeffDomain::Fp(p) = &coeff_domain {
         match crate::control::is_prime_checked(p, "atlas_coeff_domain") {
             Ok(true) => {}
             Ok(false) => {
                 let detail = format!("modulus {p} is not prime");
-                checks.push(ApplicabilityCheck::failed(
-                    "coeff_ring_valid",
-                    MathClause::G141G1,
-                    detail.clone(),
-                ));
-                return atlas_undetermined(
-                    coeff_domain.clone(),
-                    point_domain,
-                    checks,
-                    provenance,
-                    SilenceReason::UnsupportedCoeffRing {
-                        domain: coeff_domain,
-                        detail,
-                    },
-                );
+                runner.check_failed("coeff_ring_valid", MathClause::G141G1, detail.clone());
+                return runner.undetermined(SilenceReason::UnsupportedCoeffRing {
+                    domain: coeff_domain,
+                    detail,
+                });
             }
             Err(e) => {
                 let reason = SilenceReason::from_algebra_with(e, |err| {
@@ -332,45 +330,30 @@ pub fn solve_atlas_task(task: &CheckedAtlasTask) -> SolverOutcome {
                         detail: err.to_string(),
                     }
                 });
-                checks.push(ApplicabilityCheck::failed(
-                    "coeff_ring_valid",
-                    MathClause::G141G1,
-                    reason.code(),
-                ));
-                return atlas_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+                runner.check_failed("coeff_ring_valid", MathClause::G141G1, reason.code());
+                return runner.undetermined(reason);
             }
         }
     }
-    checks.push(ApplicabilityCheck::passed(
-        "coeff_ring_valid",
-        MathClause::G141G1,
-    ));
+    runner.check_passed("coeff_ring_valid", MathClause::G141G1);
 
     if !is_graph_connected(&spec.vertices, &spec.edges) {
-        checks.push(ApplicabilityCheck::failed(
+        runner.check_failed(
             "graph_connected",
             MathClause::G141G1,
             "graph is disconnected; visibility analysis requires a finite connected simple graph",
-        ));
-        return atlas_undetermined(
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            SilenceReason::DisconnectedGraphOutOfScope {
-                detail: format!(
-                    "graph in atlas task `{}` is disconnected (|V|={}, |E|={})",
-                    spec.name,
-                    spec.vertices.len(),
-                    spec.edges.len()
-                ),
-            },
         );
+        return runner.undetermined(SilenceReason::DisconnectedGraphOutOfScope {
+            detail: format!(
+                "graph in atlas task `{}` is disconnected (|V|={}, |E|={})",
+                spec.name,
+                spec.vertices.len(),
+                spec.edges.len()
+            ),
+        });
     }
-    checks.push(ApplicabilityCheck::passed(
-        "graph_connected",
-        MathClause::G141G1,
-    ));
+    runner.check_passed("graph_connected", MathClause::G141G1);
+    let (_, _, checks, provenance) = runner.into_parts();
 
     match &coeff_domain {
         CoeffDomain::Q => {

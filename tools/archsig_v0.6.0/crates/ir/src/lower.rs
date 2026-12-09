@@ -64,10 +64,10 @@ pub fn lower_bundle_with_cache(
         }
     }
 
-    let mut views = lower_views(&bundle.laws, &bundle.schemas);
+    let mut views = lower_views(&bundle.laws, &bundle.schemas)?;
     expand_view_supports(&mut views, &bundle.laws, &bundle.schemas);
 
-    let exposes = lower_exposes(&bundle.laws, &bundle.schemas, &views);
+    let exposes = lower_exposes(&bundle.laws, &bundle.schemas, &views)?;
     let invariants = lower_invariants(&bundle.laws, &bundle.schemas, &views);
     let cech_cover = build_cech_cover(&exposes, &invariants);
     let visibility_cover = VisibilityCover {
@@ -85,9 +85,9 @@ pub fn lower_bundle_with_cache(
         source_cache,
         &visibility_cover.views,
     )?;
-    let change_model = lower_change_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
+    let change_model = lower_change_model(&bundle.laws, &bundle.schemas, &visibility_cover.views)?;
     let correspondence_model =
-        lower_correspondence_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
+        lower_correspondence_model(&bundle.laws, &bundle.schemas, &visibility_cover.views)?;
 
     let dependency_graph = build_dependency_graph(&DepGraphInputs {
         object_model: &object_model,
@@ -498,11 +498,6 @@ pub fn try_lower_value_expr(val: &ValueExpr) -> IrResult<Option<IrValue>> {
     lower_value_expr_depth(val, None, None, 0)
 }
 
-/// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する（互換ラッパ）。
-pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
-    try_lower_value_expr(val).ok().flatten()
-}
-
 fn lower_value_expr_depth(
     val: &ValueExpr,
     expected_ty: Option<&ResolvedType>,
@@ -582,7 +577,13 @@ fn lower_value_expr_depth_inner(
         ValueExprKind::String(s) => Ok(Some(IrValue::Str(s.clone()))),
         ValueExprKind::Int(n) => Ok(Some(IrValue::Int(n.clone()))),
         ValueExprKind::Rat { num, den } => {
-            Ok(Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))))
+            let rat = IrRat::try_new(num.clone(), den.clone()).ok_or_else(|| {
+                IrError::invalid(
+                    "zero_denominator",
+                    format!("rational literal `{num}/{den}` has zero denominator"),
+                )
+            })?;
+            Ok(Some(IrValue::Rat(rat)))
         }
         ValueExprKind::Fp(fp) => {
             let value = if fp.modulus.is_zero() {

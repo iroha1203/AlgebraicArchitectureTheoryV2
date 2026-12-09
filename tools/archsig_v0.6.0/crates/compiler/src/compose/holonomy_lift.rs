@@ -18,10 +18,10 @@ use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value
 use archsig_ir::model::{FieldState, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind,
-    IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict, WireJson,
-    provenance_to_location,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
+    FindingKind, IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
+    WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::holonomy_h2::{
     GroupSectionStatus, HolonomyH2Report, ProtocolEdgeSpec, ReversibleProtocolSpec,
@@ -141,6 +141,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
                 missing_slots,
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         ),
         HolonomyCheckOutcome::Report { report, finding } => {
@@ -320,7 +321,7 @@ fn holonomy_report_to_finding(
             id: "compose.holonomy.individual_lift_failed".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "symmetry_lift_h2_obstruction".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SymmetryLiftH2Obstruction),
             title: format!("visible symmetry `{failing_element}` cannot lift across holonomy"),
             detail: WireJson::obj([
                 ("kind", WireJson::Str("individual_lift_failed".to_owned())),
@@ -354,7 +355,7 @@ fn holonomy_report_to_finding(
             id: "compose.holonomy.h2_obstruction".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "symmetry_lift_h2_obstruction".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SymmetryLiftH2Obstruction),
             title: format!(
                 "symmetry group lift fails H^2(H, K) section check on `{}` * `{}`",
                 failing_pair.0, failing_pair.1
@@ -554,7 +555,7 @@ fn extract_reversible_protocol_from_corrs(
                     FieldState::Missing { .. } => {
                         if fk == &v_field || relevant.contains(fk) {
                             missing_snap_id = &snap.id;
-                            missing_keys.insert((snap.id.clone(), sid.clone(), fk.clone()));
+                            missing_keys.insert(SlotKey::new(&snap.id, sid, fk));
                         }
                     }
                 }
@@ -624,8 +625,12 @@ fn extract_reversible_protocol_from_corrs(
                     next_full.remove(&v_field);
                     if node_states.insert((nvi, next_full.clone())) {
                         if node_states.len() > max_pts {
-                            return Err(EvalError::undetermined(
-                                UndeterminedCode::ResourceLimitExceeded,
+                            return Err(EvalError::resource_limit(
+                                ResourceLimitInfo::new(
+                                    "max_enum_points",
+                                    max_pts as u64,
+                                    node_states.len() as u64,
+                                ),
                                 format!(
                                     "protocol fiber closure exceeded max_enum_points ({max_pts})"
                                 ),

@@ -5,7 +5,7 @@
 //! - `--no-cache` 実行時と stdout / `evidence.json` が 1 バイト単位で完全一致するよう、
 //!   キャッシュ命中統計は出力封筒・証跡 JSON へ一切含めない。
 
-use crate::poly_lower::{polys_to_affine_rows, scalar_from_typed_ir_value};
+use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::CompileCtx;
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_finalize::DomainDispatchCtx;
@@ -282,7 +282,9 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
 ) -> Result<Option<PreparedAriadne<C>>, AlgebraError> {
     let n = var_order.len();
     let var_names = var_order.vars().to_vec();
-    let (mut mat, mut rhs) = polys_to_affine_rows(eqs, n, zero);
+    let Some((mut mat, mut rhs)) = archsig_shigure::algebra::poly::try_affine_rows(eqs, n) else {
+        return Ok(None);
+    };
 
     let mut shifts = Vec::new();
     let mut candidate_vars = Vec::new();
@@ -308,7 +310,9 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
                 &archsig_shigure::algebra::ExprBindings::params_only(var_order),
             ) {
                 Ok(poly) if poly.is_affine() => {
-                    let (row, neg_c) = crate::poly_lower::affine_row_from_poly(&poly, n, zero);
+                    let Some((row, neg_c)) = poly.try_affine_row(n) else {
+                        return Ok(None);
+                    };
                     let c_r = row[vi].clone();
                     if let Some(alpha) = c_r.coeff_inv() {
                         let b_r = neg_c.neg_ref();

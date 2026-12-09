@@ -21,8 +21,9 @@ use crate::shigure_bridge::{
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, IrSnapshot,
-    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
+    IrResult, IrSnapshot, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
 use archsig_shigure::ir::atlas::{AtlasRefinementSpec, AtlasTaskSpec, validate_atlas_task};
 use archsig_shigure::ir::diagnostics::{
@@ -353,9 +354,9 @@ pub fn run_compare_reading(
                         id: "f_cmp_law_incompat".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: archsig_ir::DomainFindingCode::CompareReadingLawIncompatibility
-                            .as_str()
-                            .to_owned(),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::CompareReadingLawIncompatibility,
+                        ),
                         title: detail.clone(),
                         detail: detail_wire,
                         locations: Vec::new(),
@@ -1016,7 +1017,7 @@ fn aggregate_compare_reading_outcomes(
                 id: format!("f_cmp_{tag}"),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Domain(code),
                 title: format!(
                     "compare-reading {tag} refuted (verified={})",
                     o.empty_witness.as_ref().is_some_and(|ew| ew.verified)
