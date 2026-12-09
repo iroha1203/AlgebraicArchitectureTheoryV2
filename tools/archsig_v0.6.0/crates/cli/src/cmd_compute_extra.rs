@@ -373,6 +373,14 @@ fn resolve_ingest_map_path(
         return Ok(raw.clone());
     }
     let cwd_cand = resolve_cli_path(cwd, raw);
+    let cwd_exists = if let Ok(meta) = std::fs::symlink_metadata(&cwd_cand) {
+        if !meta.file_type().is_symlink() {
+            reject_symlink_rel_components(cwd, raw)?;
+        }
+        true
+    } else {
+        false
+    };
     let Some((ws_dir, ws_ast)) = ws_info else {
         return Ok(cwd_cand);
     };
@@ -384,11 +392,10 @@ fn resolve_ingest_map_path(
             ws_maps_canon.push(canon);
         }
     }
-    if let Ok(meta) = std::fs::symlink_metadata(&cwd_cand) {
-        if meta.file_type().is_symlink() {
+    if cwd_exists {
+        if std::fs::symlink_metadata(&cwd_cand).is_ok_and(|m| m.file_type().is_symlink()) {
             return Ok(cwd_cand);
         }
-        reject_symlink_rel_components(cwd, raw)?;
         if let Ok(canon_cwd) = std::fs::canonicalize(&cwd_cand)
             && ws_maps_canon.contains(&canon_cwd)
         {

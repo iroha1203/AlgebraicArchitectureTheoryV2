@@ -603,5 +603,28 @@ fn cli_rejects_cwd_parent_symlink_dir_on_tla_ingest_map() -> TRes {
     assert_eq!(sym_ing.exit_code, 65, "stdout={}", sym_ing.stdout);
     let sym_env = parse_env(&sym_ing)?;
     assert_eq!(sym_env.issues[0].code, "symlink_rejected");
+
+    // スタンドアロン (`ws_info == None`) 経路でも `cwd` 側親ディレクトリ symlink を拒否すること
+    let sa = TempDir::try_new("cli_7045_sym_sa")?;
+    sa.try_write("real_maps/m.archmap", MAP_CLAIM)?;
+    std::os::unix::fs::symlink(sa.path.join("real_maps"), sa.path.join("sa_link"))?;
+    let sa_sym = run_in(
+        &sa.path,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            mapping_p.to_str().unwrap_or(""),
+            "--tlc-log",
+            log_p.to_str().unwrap_or(""),
+            "--map",
+            "sa_link/m.archmap",
+            "--snapshot",
+            "tla_sym_sa",
+        ],
+    );
+    assert_eq!(sa_sym.exit_code, 65, "stdout={}", sa_sym.stdout);
+    let sa_sym_env = parse_env(&sa_sym)?;
+    assert_eq!(sa_sym_env.issues[0].code, "symlink_rejected");
     Ok(())
 }
