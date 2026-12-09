@@ -449,9 +449,8 @@ pub(crate) fn div_lit(
             msg.to_owned(),
         )
     };
-    let ring_err = |msg: String| {
-        EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg)
-    };
+    let ring_err =
+        |msg: String| EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg);
     match (a, b, dom) {
         (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z)
             if *y == BigInt::from(1) || *y == BigInt::from(-1) =>
@@ -475,16 +474,16 @@ pub(crate) fn div_lit(
             CoeffDomain::Fp(p),
         ) if xm == p && ym == p => {
             let bx = FpElem::try_new(BigInt::from(x.clone()), p.clone()).map_err(|e| match e {
-                AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
+                AlgebraError::Cancelled { signal, detail } => {
+                    EvalError::interrupted(signal, detail)
+                }
                 AlgebraError::ResourceLimitExceeded { detail, .. } => {
                     EvalError::undetermined(UndeterminedCode::ResourceLimitExceeded, detail)
                 }
                 _ => ring_err("bad fp a".to_owned()),
             })?;
             let by = bx.with_same_modulus(BigInt::from(y.clone()));
-            let inv = by
-                .inv()
-                .ok_or_else(|| app_err("non-invertible Fp scale"))?;
+            let inv = by.inv().ok_or_else(|| app_err("non-invertible Fp scale"))?;
             let q = bx
                 .mul_checked(&inv)
                 .ok_or_else(|| ring_err("Fp modulus mismatch".to_owned()))?;

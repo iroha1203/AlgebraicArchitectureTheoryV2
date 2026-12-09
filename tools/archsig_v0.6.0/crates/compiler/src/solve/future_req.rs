@@ -299,8 +299,9 @@ pub fn run_solve_future_req(
     let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
         validate_multi_lift_task(spec)
     })
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
-    {
+    .and_then(|checked| {
+        run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    }) {
         Ok(o) => o,
         Err(e) => {
             return handle_eval_err_or_undet(

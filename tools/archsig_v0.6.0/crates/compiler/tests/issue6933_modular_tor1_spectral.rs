@@ -5,7 +5,7 @@
 //! - `plan-obs --interpretation`: パラメータ付き線形遷移系のモノドロミー大域選択（命題 D.9・例 D.10）
 //! - fail-closed リソース上限検査（`ResourceLimitExceeded`）
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

@@ -1,6 +1,6 @@
 //! `archsig-compiler` `solve` 経路 5〜7（診断・最適化・将来要求持ち上げ）＋ N-10・`--bind` 総合テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

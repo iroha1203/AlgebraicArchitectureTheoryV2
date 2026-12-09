@@ -1,6 +1,6 @@
 //! Issue #6916: 決定論的シード付きパラメトリック差分テスト（`Pruned` vs `NaiveOracle`、300+ ケース）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

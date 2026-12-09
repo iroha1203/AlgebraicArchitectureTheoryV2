@@ -10,29 +10,14 @@ use crate::ir::observation::{
     CandidateObservationDecl, CheckedObservationTask, ObservationTaskSpec,
 };
 use crate::ir::presentation::CoordValue;
-use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
+use crate::ir::provenance::{MathClause, OriginKind};
 use crate::ir::result::Verdict;
 use crate::ir::robustness::{
     CheckedChevalleyTask, CheckedRobustnessTask, ChevalleyTaskSpec, RobustnessTaskSpec,
 };
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use crate::test_support::{prov_clause as prov, q_expr, q_lit, src};
 use std::collections::BTreeMap;
-
-fn src(id: &str, kind: OriginKind) -> SourceRef {
-    SourceRef::new(id, kind)
-}
-
-fn prov(id: &str, clause: MathClause) -> Provenance {
-    Provenance::new(vec![src(id, OriginKind::HumanAdopted)], vec![clause])
-}
-
-fn q_lit(n: i64) -> ScalarLit {
-    ScalarLit::rat(n, 1).expect("denominator 1 is valid")
-}
-
-fn q_expr(n: i64) -> PolyExpr {
-    PolyExpr::constant(q_lit(n))
-}
 
 fn z_expr(n: i64) -> PolyExpr {
     PolyExpr::constant(ScalarLit::int(n))

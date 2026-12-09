@@ -1,6 +1,5 @@
 //! AAT 第24章（§24.1–24.6: 例 24.5・例 24.6・命題 24.7）最大安全状態スキーム計算核テスト。
 
-use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::safe_scheme::{
     SafeSchemeDualStateSpec, SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeOpSpec,
@@ -9,30 +8,9 @@ use crate::ir::safe_scheme::{
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::limits::{ShigureLimits, with_active_limits};
 use crate::solver::solve_safe_scheme_task;
+use crate::test_support::{cz as c_z, q_lit as c_q, sample_prov, sv as pv};
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
-
-fn sample_prov() -> Provenance {
-    Provenance::new(
-        vec![SourceRef::new("src", OriginKind::StaticAnalysis)],
-        vec![],
-    )
-}
-
-fn pv(s: &str) -> PolyExpr {
-    PolyExpr::StateVar(s.to_owned())
-}
-
-fn c_z(n: i64) -> PolyExpr {
-    PolyExpr::Const(ScalarLit::Z(BigInt::from(n)))
-}
-
-fn c_q(n: i64) -> ScalarLit {
-    ScalarLit::Q {
-        num: BigInt::from(n),
-        den: BigInt::from(1),
-    }
-}
 
 fn run_task(spec: SafeSchemeTaskSpec) -> crate::ir::result::SolverOutcome {
     let checked = validate_safe_scheme_task(spec).expect("valid safe_scheme task");

@@ -477,7 +477,6 @@ fn lower_single_triage_subject(
         overlay: None,
         ref_graph: Some(env.ref_graph),
         varying_coords: env.varying_coords,
-        varying_rev_reachable: Some(&env.varying_idx.varying_rev_reachable),
         coord_domains: lc.coord_domains,
         field_types: lc.field_types,
         dep_mode: lc.dep_mode,
@@ -585,7 +584,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
         let inv_info = analyze_invariant_support(lc.ir, &lc.snap.using_schemas, inv);
         if inv.entity_params.len() == 1 {
             let param_name = &inv.entity_params[0].0;
-            let varying_idx = build_inv_varying_index(lc, &inv_info, &varying_coords, &ref_graph);
+            let varying_idx = build_inv_varying_index(lc, &inv_info, &varying_coords);
             let inv_env = TriageInvEnv {
                 inv,
                 inv_info: &inv_info,

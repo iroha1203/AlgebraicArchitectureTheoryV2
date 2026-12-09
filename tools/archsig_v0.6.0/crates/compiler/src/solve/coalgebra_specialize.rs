@@ -13,8 +13,8 @@ use crate::solve::lower_expr::{
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr, format_ir_value};
 use archsig_ir::{
-    BinaryOp, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation,
-    TypedExpr, TypedExprKind, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr,
+    BinaryOp, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation, TypedExpr,
+    TypedExprKind, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
@@ -626,9 +626,7 @@ fn try_fold_discrete_eval(
 ) -> Result<Option<TypedExpr>, SolveLowerOutcome> {
     match try_eval_raw(expr, sctx, br, local_env)? {
         Some(EvalVal::Known(v)) => Ok(ir_value_to_typed_expr(sctx.ir, &v, &expr.ty)),
-        Some(EvalVal::LitInt(n)) => {
-            Ok(ir_value_to_typed_expr(sctx.ir, &IrValue::Int(n), &expr.ty))
-        }
+        Some(EvalVal::LitInt(n)) => Ok(ir_value_to_typed_expr(sctx.ir, &IrValue::Int(n), &expr.ty)),
         Some(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             detail: "discrete expression depends on unobserved slot(s)".to_owned(),
@@ -748,11 +746,7 @@ fn match_typed_pattern(
     }
 }
 
-fn ir_value_to_typed_expr(
-    ir: &UnifiedIr,
-    val: &IrValue,
-    ty: &ResolvedType,
-) -> Option<TypedExpr> {
+fn ir_value_to_typed_expr(ir: &UnifiedIr, val: &IrValue, ty: &ResolvedType) -> Option<TypedExpr> {
     let kind = match val {
         IrValue::Unit => TypedExprKind::Unit,
         IrValue::Bool(b) => TypedExprKind::Bool(*b),

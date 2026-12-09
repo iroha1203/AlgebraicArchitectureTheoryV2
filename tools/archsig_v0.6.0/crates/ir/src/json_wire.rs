@@ -116,16 +116,6 @@ fn write_compact(val: &WireJson, out: &mut String) {
             }
             out.push(']');
         }
-        WireJson::NodeReferences(refs) => {
-            out.push('[');
-            for (i, r) in refs.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                let _ = write!(out, "{{\"node\":\"n{r}\"}}");
-            }
-            out.push(']');
-        }
         WireJson::Obj(map) => {
             out.push('{');
             for (i, (k, v)) in map.iter().enumerate() {
@@ -153,27 +143,6 @@ fn write_pretty(val: &WireJson, indent: usize, out: &mut String) {
                 push_spaces(out, indent + 2);
                 write_pretty(item, indent + 2, out);
                 if i + 1 < items.len() {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            push_spaces(out, indent);
-            out.push(']');
-        }
-        WireJson::NodeReferences(refs) => {
-            if refs.is_empty() {
-                out.push_str("[]");
-                return;
-            }
-            out.push_str("[\n");
-            for (i, r) in refs.iter().enumerate() {
-                push_spaces(out, indent + 2);
-                out.push_str("{\n");
-                push_spaces(out, indent + 4);
-                let _ = writeln!(out, "\"node\": \"n{r}\"");
-                push_spaces(out, indent + 2);
-                out.push('}');
-                if i + 1 < refs.len() {
                     out.push(',');
                 }
                 out.push('\n');

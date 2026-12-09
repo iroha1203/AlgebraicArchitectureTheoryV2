@@ -612,12 +612,15 @@ fn eval_merge_node<C: FieldCoeff>(
 ) -> Result<(AriadneLocalSummary<C>, usize), AlgebraError> {
     match node {
         AriadneMergeNode::Leaf(idx) => {
-            let leaf = leaves.get(*idx).cloned().ok_or_else(|| AlgebraError::OutOfScope {
-                detail: format!(
-                    "ariadne merge leaf index {idx} out of bounds (leaves len = {})",
-                    leaves.len()
-                ),
-            })?;
+            let leaf = leaves
+                .get(*idx)
+                .cloned()
+                .ok_or_else(|| AlgebraError::OutOfScope {
+                    detail: format!(
+                        "ariadne merge leaf index {idx} out of bounds (leaves len = {})",
+                        leaves.len()
+                    ),
+                })?;
             Ok((leaf, 1))
         }
         AriadneMergeNode::Merge {

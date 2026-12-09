@@ -70,8 +70,7 @@ pub fn try_prime_power_refutation_z(
         let zero_fp = match FpElem::try_zero(p_u.clone()) {
             Ok(z) => z,
             Err(
-                e @ (AlgebraError::Cancelled { .. }
-                | AlgebraError::ResourceLimitExceeded { .. }),
+                e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. }),
             ) => return Err(e),
             Err(_) => continue,
         };
@@ -441,18 +440,12 @@ pub fn try_hensel_newton_root_z(
         if pow_p_n as usize > enum_cap {
             continue;
         }
-        if let Some(w) = newton_lift_p_adic(
-            eqs_z,
-            invs_z,
-            &jac_z,
-            num_vars,
-            p,
-            limits,
-            |cand, m_pk| {
+        if let Some(w) =
+            newton_lift_p_adic(eqs_z, invs_z, &jac_z, num_vars, p, limits, |cand, m_pk| {
                 let centered: Vec<BigInt> = cand.iter().map(|v| balanced_mod(v, m_pk)).collect();
                 verify_z_point(eqs_z, invs_z, &centered).then_some(centered)
-            },
-        )? {
+            })?
+        {
             return Ok(Some(w));
         }
     }
@@ -514,22 +507,16 @@ pub fn try_hensel_newton_root_q(
         }
         // `Q` 上の開条件 `g(x) != 0` には `Z` 単元条件 `g(x) ≡ ±1 (mod p)` が不要なため、
         // 基底 `F_p`-根列挙には `&[]` を渡し、`verify_q_point(eqs_q, invs_q, &rats)` で厳密判定する。
-        if let Some(w) = newton_lift_p_adic(
-            &eqs_z,
-            &[],
-            &jac_z,
-            num_vars,
-            p,
-            limits,
-            |cand, m_pk| {
+        if let Some(w) =
+            newton_lift_p_adic(&eqs_z, &[], &jac_z, num_vars, p, limits, |cand, m_pk| {
                 let rats: Option<Vec<Rat>> = cand
                     .iter()
                     .map(|v| wang_rational_reconstruct(v, m_pk))
                     .collect();
                 let rats = rats?;
                 verify_q_point(eqs_q, invs_q, &rats).then_some(rats)
-            },
-        )? {
+            })?
+        {
             return Ok(Some(w));
         }
     }
@@ -694,9 +681,9 @@ where
     let p_u = BigUint::from(p);
     let zero_fp = match FpElem::try_zero(p_u.clone()) {
         Ok(z) => z,
-        Err(
-            e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. }),
-        ) => return Err(e),
+        Err(e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. })) => {
+            return Err(e);
+        }
         Err(_) => return Ok(None),
     };
     let mut base_roots = Vec::new();

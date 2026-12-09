@@ -145,10 +145,9 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
         }
         for comp in &snap.completes {
             let comp_node = match &comp.filter {
-                Some((f, s)) => IrNode::Derived(format!(
-                    "complete:{snap_id}:{}:{f}={s}",
-                    comp.type_qname
-                )),
+                Some((f, s)) => {
+                    IrNode::Derived(format!("complete:{snap_id}:{}:{f}={s}", comp.type_qname))
+                }
                 None => IrNode::Derived(format!("complete:{snap_id}:{}", comp.type_qname)),
             };
             add_provenance_anchor_edges(&mut graph, &comp.provenance, comp_node.clone());
@@ -374,10 +373,9 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
             }
             let overlaps_fields = inv.support_fields.iter().any(|tf| ch_fields.contains(tf));
             let overlaps_empty_support = inv.support_fields.is_empty()
-                && inv
-                    .entity_params
-                    .iter()
-                    .any(|(_, t)| resolved_type_qname(t).is_some_and(|tq| ch_param_types.contains(tq)));
+                && inv.entity_params.iter().any(|(_, t)| {
+                    resolved_type_qname(t).is_some_and(|tq| ch_param_types.contains(tq))
+                });
             if overlaps_fields || overlaps_empty_support {
                 graph.add_edge(
                     IrNode::LawDecl {
@@ -561,9 +559,7 @@ fn decls_for_entity_type(inp: &DepGraphInputs<'_>, type_qname: &str) -> BTreeSet
         }
     }
     for (mq, mig) in &inp.correspondence_model.migrations {
-        if has_param_type(&mig.params)
-            || mig.target_fields.iter().any(|(tq, _)| tq == type_qname)
-        {
+        if has_param_type(&mig.params) || mig.target_fields.iter().any(|(tq, _)| tq == type_qname) {
             out.insert(mq.clone());
         }
     }

@@ -11,4 +11,6 @@ pub mod parser;
 pub mod record;
 pub mod source_cache;
 pub mod span;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 pub mod typed;

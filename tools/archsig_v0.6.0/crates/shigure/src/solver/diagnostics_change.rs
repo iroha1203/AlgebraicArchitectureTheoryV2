@@ -22,12 +22,13 @@ fn classify_ring_hom(
     target: &CoeffDomain,
 ) -> Result<(bool, bool), SilenceReason> {
     if let CoeffDomain::Fp(p) = target {
-        let prime = crate::control::is_prime_checked(p, "diagnostics_coeff_change").map_err(|e| {
-            SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
-                domain: target.clone(),
-                detail: err.to_string(),
-            })
-        })?;
+        let prime =
+            crate::control::is_prime_checked(p, "diagnostics_coeff_change").map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| SilenceReason::UnsupportedCoeffRing {
+                    domain: target.clone(),
+                    detail: err.to_string(),
+                })
+            })?;
         if !prime {
             return Err(SilenceReason::UnsupportedCoeffRing {
                 domain: target.clone(),

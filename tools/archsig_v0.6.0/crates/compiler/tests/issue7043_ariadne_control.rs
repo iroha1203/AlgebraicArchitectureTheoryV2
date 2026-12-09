@@ -1,6 +1,6 @@
 //! Issue #7043 回帰テスト: Ariadne 経路・`tor1_diag` における TLS 実行文脈・協調中断・非キャッシュ検証。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
@@ -200,13 +200,17 @@ fn ariadne_optimize_scope_and_diagnose_honor_cancel_and_limits() {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let opt_ok = run_ariadne_optimize_scope_with_stats(&ctx_probe, "s1", &ch, &canon, None, &req_opt)
-        .unwrap()
-        .expect("Ariadne optimize scope must succeed");
+    let opt_ok =
+        run_ariadne_optimize_scope_with_stats(&ctx_probe, "s1", &ch, &canon, None, &req_opt)
+            .unwrap()
+            .expect("Ariadne optimize scope must succeed");
     assert_eq!(opt_ok.envelope.verdict, Verdict::Established);
     assert!(opt_ok.evidence.certificates.contains_key("ariadne"));
     let total_hits = probe_hits.load(Ordering::SeqCst);
-    assert!(total_hits >= 5, "expected >= 5 checkpoints, got {total_hits}");
+    assert!(
+        total_hits >= 5,
+        "expected >= 5 checkpoints, got {total_hits}"
+    );
 
     // 1. optimize=scope の Ariadne 本体/双対探索内部でのキャンセルが Interrupted (exit 124) になる
     let cancel_idx = total_hits - 1;
@@ -219,9 +223,10 @@ fn ariadne_optimize_scope_and_diagnose_honor_cancel_and_limits() {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let opt_run = run_ariadne_optimize_scope_with_stats(&ctx_cancel, "s1", &ch, &canon, None, &req_opt)
-        .unwrap()
-        .expect("Ariadne optimize scope must handle cancellation directly");
+    let opt_run =
+        run_ariadne_optimize_scope_with_stats(&ctx_cancel, "s1", &ch, &canon, None, &req_opt)
+            .unwrap()
+            .expect("Ariadne optimize scope must handle cancellation directly");
     assert_eq!(opt_run.envelope.verdict, Verdict::Interrupted);
     assert_eq!(opt_run.envelope.exit_code, 124);
     assert!(cancel_hits.load(Ordering::SeqCst) > cancel_idx);
@@ -238,9 +243,10 @@ fn ariadne_optimize_scope_and_diagnose_honor_cancel_and_limits() {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let lim_run = run_ariadne_optimize_scope_with_stats(&ctx_lim, "s1", &ch, &canon, None, &req_opt)
-        .unwrap()
-        .expect("Ariadne optimize scope must surface TLS limit exceeded");
+    let lim_run =
+        run_ariadne_optimize_scope_with_stats(&ctx_lim, "s1", &ch, &canon, None, &req_opt)
+            .unwrap()
+            .expect("Ariadne optimize scope must surface TLS limit exceeded");
     assert_eq!(lim_run.envelope.verdict, Verdict::Undetermined);
     assert_eq!(lim_run.envelope.exit_code, 2);
     assert!(

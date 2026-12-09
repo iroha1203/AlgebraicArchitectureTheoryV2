@@ -5,7 +5,7 @@
 //!   2. 有限直和 `data` enum（nullary constructors）+ `(0 : Z)` 型注釈 + 非再帰 `view` の export/ingest 往復
 //!   3. デフォルト `CHECK_DEADLOCK TRUE` および `next_actions` の実行可能コマンドテンプレート
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_ir::{NextAction, ResponseEnvelope, Verdict, lower_bundle};

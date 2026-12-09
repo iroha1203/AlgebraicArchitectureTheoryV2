@@ -3,7 +3,7 @@
 //! - 端点観測核 $K_Y$ 情報損失（例 15.9）・欠測スロット fail-closed
 //! - `compose --merge`: 可逆プロトコル＋`symmetry` の Holonomy / $H^2(H, K)$ 群切断（例 9.16 往復失敗 & 分裂成功）
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

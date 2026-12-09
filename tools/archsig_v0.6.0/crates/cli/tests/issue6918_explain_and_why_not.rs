@@ -1,6 +1,6 @@
 //! Issue #6918 Pillar 2 & 3: `archsig explain <handle>`（JSON / `-H` / sync / offline）と `solve --why-not` CLI 契約テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{EvidenceDoc, Verdict, WireJson};
 use common::{TRes, TempWs, cli, parse_env};

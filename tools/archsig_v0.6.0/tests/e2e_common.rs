@@ -1,46 +1,12 @@
 //! 実バイナリ起動・一時ワークスペース RAII・`archsig.response/1` エンベロープ検証ヘルパ。
 
 use archsig_common::json::{JNode, JValue, parse};
-use archsig_common::test_support::TempDir;
-use std::path::{Path, PathBuf};
+pub use archsig_common::test_support::TempWs;
+use archsig_ir::{RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope};
+use std::path::Path;
 use std::process::Command;
 
 pub type TRes<T = ()> = Result<T, Box<dyn std::error::Error>>;
-
-pub struct TempWs {
-    _dir: TempDir,
-    pub root: PathBuf,
-}
-
-impl TempWs {
-    pub fn new(prefix: &str) -> TRes<Self> {
-        let dir = TempDir::try_new(&format!("bin_e2e_{prefix}"))?;
-        let root = dir.path.clone();
-        Ok(Self { _dir: dir, root })
-    }
-
-    pub fn write(&self, rel: &str, body: &str) -> TRes {
-        self._dir.try_write(rel, body)?;
-        Ok(())
-    }
-
-    pub fn setup_ws(&self, schema: &str, law: &str, map: &str) -> TRes {
-        self.write(
-            "archsig.workspace",
-            "workspace TestWs {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
-        )?;
-        self.write("schemas/s.atoms", schema)?;
-        self.write("laws/l.law", law)?;
-        self.write("maps/m.archmap", map)?;
-        if !self.root.join("src/main.rs").exists() {
-            self.write(
-                "src/main.rs",
-                "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
-            )?;
-        }
-        Ok(())
-    }
-}
 
 #[derive(Debug)]
 pub struct BinOutput {
@@ -111,21 +77,19 @@ pub fn parse_envelope(out: &BinOutput) -> Result<JNode, String> {
             out.exit_code, out.stderr
         ));
     }
-    let node = parse(trimmed.as_bytes()).map_err(|e| format!("invalid JSON output: {:?}", e))?;
-    let format = str_field(&node, "format")?;
-    if format != "archsig.response/1" {
-        return Err(format!("unexpected envelope format `{format}`"));
+    let env = ResponseEnvelope::from_json_bytes(trimmed.as_bytes())
+        .map_err(|e| format!("invalid response envelope: {e}"))?;
+    if env.format != RESPONSE_FORMAT {
+        return Err(format!("unexpected envelope format `{}`", env.format));
     }
-    let _ = str_field(&node, "semantics")?;
-    let _ = str_field(&node, "command")?;
-    let _ = str_field(&node, "verdict")?;
-    let _ = str_field(&node, "summary")?;
-    let env_code = num_field(&node, "exit_code")?;
-    if env_code != i64::from(out.exit_code) {
+    if env.semantics != RESPONSE_SEMANTICS {
+        return Err(format!("unexpected envelope semantics `{}`", env.semantics));
+    }
+    if i32::from(env.exit_code) != out.exit_code {
         return Err(format!(
-            "envelope exit_code {env_code} != process exit_code {}",
-            out.exit_code
+            "envelope exit_code {} != process exit_code {}",
+            env.exit_code, out.exit_code
         ));
     }
-    Ok(node)
+    parse(trimmed.as_bytes()).map_err(|e| format!("invalid JSON output: {e:?}"))
 }

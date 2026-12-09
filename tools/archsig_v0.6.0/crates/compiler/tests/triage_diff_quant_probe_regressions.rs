@@ -1,6 +1,6 @@
 //! Stage B-4 Rerun 13 / PR #6892 Rerun 2・4・5 量化プローブ回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

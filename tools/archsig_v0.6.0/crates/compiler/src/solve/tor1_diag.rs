@@ -1,7 +1,6 @@
 //! `solve --diagnose` 用：複数ルール族の非横断・退化交差 $\mathrm{Tor}_1^B(B/I_1, B/I_2) \cong (I_1 \cap I_2)/(I_1 I_2)$ 診断
 //! （AAT 第12章 §12.5 定理12.9・例12.10・付録C §C.3）。
 
-use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use crate::solve::algebraic_finalize::algebra_err_to_eval_err;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
@@ -77,17 +76,18 @@ pub(crate) fn append_derived_tor1_diagnostics(
             }
         }
         CoeffDomain::Fp(p) => {
-            let zero_fp = match run_shigure_guarded(ctx.ir, ctx.control, || FpElem::try_zero(p.clone())) {
-                Ok(Ok(z)) => z,
-                Ok(Err(AlgebraError::InvalidPrimeModulus { .. })) => {
-                    return Err(EvalError::undetermined(
-                        UndeterminedCode::UnsupportedCoeffRing,
-                        format!("invalid prime modulus {p} for derived Tor1 diagnostic"),
-                    ));
-                }
-                Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
-                Err(e) => return Err(e),
-            };
+            let zero_fp =
+                match run_shigure_guarded(ctx.ir, ctx.control, || FpElem::try_zero(p.clone())) {
+                    Ok(Ok(z)) => z,
+                    Ok(Err(AlgebraError::InvalidPrimeModulus { .. })) => {
+                        return Err(EvalError::undetermined(
+                            UndeterminedCode::UnsupportedCoeffRing,
+                            format!("invalid prime modulus {p} for derived Tor1 diagnostic"),
+                        ));
+                    }
+                    Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
+                    Err(e) => return Err(e),
+                };
             let group_polys = lower_group_polys_fp(ctx, &capped, p, &bindings)?;
             if group_polys.len() < 2 {
                 return Ok(());
@@ -269,7 +269,7 @@ fn record_tor1_pair(
     reports_json: &mut Vec<WireJson>,
     findings: &mut Vec<Finding>,
 ) {
-    let mut entry = shigure_json_to_wire(&rep.to_json());
+    let mut entry = rep.to_json();
     if let WireJson::Obj(ref mut map) = entry {
         map.insert("group_1".to_owned(), WireJson::Str(g1_name.to_owned()));
         map.insert("group_2".to_owned(), WireJson::Str(g2_name.to_owned()));

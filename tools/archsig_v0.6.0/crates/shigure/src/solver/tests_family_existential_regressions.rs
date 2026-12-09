@@ -11,30 +11,15 @@ use crate::ir::presentation::{
     ComparisonPair, CoordDecl, CoordValue, ObservationDecl, OperationDecl, PhaseDecl, Presentation,
     SortDecl, StateComparison, TranslatedStep, TranslatedWord, WordTranslation,
 };
-use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
+use crate::ir::provenance::{MathClause, OriginKind};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::robustness::{
     CandidateSelector, CheckedChevalleyTask, CheckedRobustnessTask, ChevalleyTaskSpec,
     RationalFiberProbe, RobustnessTaskSpec,
 };
-use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use crate::ir::term::{CoeffDomain, PolyExpr};
+use crate::test_support::{prov_clause as prov, q_expr, q_lit, src};
 use std::collections::BTreeMap;
-
-fn src(id: &str, kind: OriginKind) -> SourceRef {
-    SourceRef::new(id, kind)
-}
-
-fn prov(id: &str, clause: MathClause) -> Provenance {
-    Provenance::new(vec![src(id, OriginKind::HumanAdopted)], vec![clause])
-}
-
-fn q_lit(n: i64) -> ScalarLit {
-    ScalarLit::rat(n, 1).expect("denominator 1 is valid")
-}
-
-fn q_expr(n: i64) -> PolyExpr {
-    PolyExpr::constant(q_lit(n))
-}
 
 #[test]
 fn rf1_existential_preservation_rational_points_fails_closed_without_witness() {

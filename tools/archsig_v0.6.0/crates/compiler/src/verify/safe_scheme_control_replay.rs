@@ -31,9 +31,7 @@ pub(super) struct TransitionMeta<'a> {
 pub(super) fn scalar_lit_to_ir_value(lit: &ScalarLit) -> IrValue {
     match lit {
         ScalarLit::Z(n) => IrValue::Int(n.clone()),
-        ScalarLit::Q { num, den } => {
-            IrValue::Rat(archsig_ir::IrRat::new(num.clone(), den.clone()))
-        }
+        ScalarLit::Q { num, den } => IrValue::Rat(archsig_ir::IrRat::new(num.clone(), den.clone())),
         ScalarLit::Fp { value, modulus } => IrValue::Fp {
             value: num_bigint::BigInt::from(value.clone()),
             modulus: modulus.clone(),

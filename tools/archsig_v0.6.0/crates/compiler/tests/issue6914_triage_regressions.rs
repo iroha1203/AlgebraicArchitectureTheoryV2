@@ -1,6 +1,6 @@
 //! Issue #6914 回帰テスト: `triage` singleton 座標射影・`varying_rev_reachable` 枝刈り等価性。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

@@ -886,8 +886,16 @@ pub(crate) fn slice_set_at_c(
         .iter()
         .map(|s| {
             Ok(LocallyClosedStratum {
-                equations: s.equations.iter().map(drop_tail).collect::<Result<_, _>>()?,
-                invertibles: s.invertibles.iter().map(drop_tail).collect::<Result<_, _>>()?,
+                equations: s
+                    .equations
+                    .iter()
+                    .map(drop_tail)
+                    .collect::<Result<_, _>>()?,
+                invertibles: s
+                    .invertibles
+                    .iter()
+                    .map(drop_tail)
+                    .collect::<Result<_, _>>()?,
             })
         })
         .collect::<Result<Vec<_>, SilenceReason>>()?;

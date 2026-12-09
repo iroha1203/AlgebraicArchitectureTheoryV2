@@ -41,10 +41,7 @@ fn eval_pow_rejects_huge_exponents_without_oom_or_hang() {
     ));
 
     let err_rat = eval_pow(
-        EvalVal::Known(IrValue::Rat(IrRat::new(
-            BigInt::from(1),
-            BigInt::from(2),
-        ))),
+        EvalVal::Known(IrValue::Rat(IrRat::new(BigInt::from(1), BigInt::from(2)))),
         100_000_000,
         DEFAULT_MAX_BIGINT_BITS,
         None,

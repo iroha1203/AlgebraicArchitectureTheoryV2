@@ -1,7 +1,7 @@
 //! Stage B-3 統合テスト（後半）: `compose` モード 4 (`--internal-replace`)・
 //! モード 5 (`--migrate`)・モード 6 (`--compare-reading`)・中断・決定論性・キャッシュ。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

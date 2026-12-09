@@ -1,6 +1,6 @@
 //! Issue #6912 回帰テスト群（`freshness`・エラー位置・`--help`/`-h`・モード排他・`show`・`-H`）。
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

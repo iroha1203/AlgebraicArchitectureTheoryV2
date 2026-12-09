@@ -1,6 +1,6 @@
 //! Issue #6930: 複製余代数混合 solve・Fp(1000003) solve・Hensel-Newton Z/Q solve 実 CLI E2E テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

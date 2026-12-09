@@ -6,8 +6,8 @@ use crate::ir::path::{
     ProtocolExecutionSpec,
 };
 use crate::ir::presentation::{
-    ComparisonPair, CoordDecl, LawKind, OperationDecl, PhaseDecl, Presentation, SortDecl,
-    StateComparison, StateLaw, TranslatedStep, TranslatedWord, WordTranslation,
+    ComparisonPair, CoordDecl, LawKind, ObservationDecl, OperationDecl, PhaseDecl, Presentation,
+    SortDecl, StateComparison, StateLaw, TranslatedStep, TranslatedWord, WordTranslation,
 };
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{SilenceReason, Verdict};
@@ -961,4 +961,100 @@ fn path_r02_r03_coupled_start_law_projection_and_z_fractional_subst() {
         Some("1/2")
     );
     assert!(vp.reeval.matched);
+}
+
+#[test]
+fn sort_rank_one_required_fails_closed() {
+    let q = CoeffDomain::Q;
+    let pres = |name: &str| Presentation {
+        name: name.into(),
+        coeff_domain: q.clone(),
+        sorts: vec![SortDecl {
+            name: "D".into(),
+            rank: 2,
+            coeff_domain: q.clone(),
+            provenance: Some(orig("d")),
+        }],
+        phases: vec![PhaseDecl {
+            name: "Idle".into(),
+            coords: vec![CoordDecl::symbolic("x", "D")],
+            state_laws: vec![],
+            provenance: Some(orig("p")),
+        }],
+        operations: vec![OperationDecl {
+            name: "noop".into(),
+            source_phase: "Idle".into(),
+            target_phase: "Idle".into(),
+            args: vec![],
+            domain_laws: vec![],
+            updates: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+            provenance: None,
+        }],
+        observations: vec![ObservationDecl {
+            name: "obs".into(),
+            phase: "Idle".into(),
+            components: vec![PolyExpr::state("x")],
+            provenance: None,
+        }],
+        provenance: Provenance::new(vec![orig(name)], vec![MathClause::G140F1]),
+    };
+    let before = pres("BeforeR2");
+    let after = pres("AfterR2");
+    let comparison = StateMorphism {
+        source: "AfterR2".into(),
+        target: "BeforeR2".into(),
+        state_comparisons: vec![StateComparison {
+            after_phase: "Idle".into(),
+            before_phase: "Idle".into(),
+            map: BTreeMap::from([("x".into(), PolyExpr::state("x"))]),
+            provenance: None,
+        }],
+        word_translation: WordTranslation {
+            entries: vec![TranslatedWord {
+                after_operation: "noop".into(),
+                steps: vec![TranslatedStep {
+                    before_operation: "noop".into(),
+                    arg_exprs: vec![],
+                }],
+                provenance: None,
+            }],
+        },
+        provenance: None,
+    }
+    .to_comparison_pair(&after, &before);
+    let spec = PathSpec {
+        name: "rank2".into(),
+        kind: PathKind::EnlargedProtocolExecutionPath,
+        direction: MorphismDirection::TimeOrder,
+        query_mode: PathQueryMode::Find,
+        length: Some(1),
+        vertices: BTreeMap::new(),
+        rules: vec![],
+        start: None,
+        end: None,
+        protocol: Some(ProtocolExecutionSpec {
+            comparison,
+            start_phase: "Idle".into(),
+            start_laws: vec![],
+            end_phase: "Idle".into(),
+            end_laws: vec![],
+            allowed_ops: vec!["noop".into()],
+        }),
+        change_spec: ChangeSpec {
+            name: "H".into(),
+            coeff_domain: q,
+            parameters: vec![],
+            fixed: vec![],
+            editable: vec![],
+            provenance: Provenance::new(vec![orig("h")], vec![MathClause::G140F1]),
+        },
+        eval_condition: None,
+        provenance: Provenance::new(vec![orig("r2")], vec![MathClause::G140F1]),
+    };
+    let out = solve_path_task(&CheckedPathTask::validate(spec).unwrap());
+    assert!(matches!(
+        out.verdict,
+        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+            if condition == "sort_rank_one_required"
+    ));
 }

@@ -1,6 +1,6 @@
 //! Issue #6918 Pillar 1 & 3: 全計算コマンドの `findings[].detail` スキーマ遵守と `solve --why-not` 診断テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

@@ -4,7 +4,7 @@
 //! - `compose --compare-reading`: 定理 16.32 フレーム不変スペクトル一致（exit `0` vs `1`）
 //! - `plan-obs --interpretation`: 例 D.10 パラメータ付きモノドロミー障害 `spectral_monodromy_obstruction`
 
-mod common;
+use crate::common;
 
 use archsig_ir::Verdict;
 use common::{TRes, TempWs, cli, parse_env};

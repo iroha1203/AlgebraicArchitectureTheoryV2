@@ -480,8 +480,17 @@ pub(crate) fn finalize_open_domain_undetermined(
     missing_slots: Vec<MissingSlot>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_open_domain_undetermined_with_extra(
-        ctx, snap_id, canonical_args, cache_key, open_report, certificates,
-        extra_checks, backends_used, missing_slots, Vec::new(), Vec::new(),
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        open_report,
+        certificates,
+        extra_checks,
+        backends_used,
+        missing_slots,
+        Vec::new(),
+        Vec::new(),
     )
 }
 
@@ -677,35 +686,63 @@ fn execute_shigure_open_domain(
         representation: PartialRepresentation::FiniteTable(
             archsig_shigure::ir::partial::FinitePartialPresentation {
                 sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
-                operations: Vec::new(), relations: Vec::new(), slots: Vec::new(),
-                background_constraints: Vec::new(), records: Vec::new(),
+                operations: Vec::new(),
+                relations: Vec::new(),
+                slots: Vec::new(),
+                background_constraints: Vec::new(),
+                records: Vec::new(),
                 max_completions: ctx.ir.limits.max_enum_points.max(1),
             },
         ),
-        eval_laws: Vec::new(), quantifier_spec: None, open_domain: Some(od),
-        provenance: prov, undeclared_unobserved_slots: Vec::new(),
+        eval_laws: Vec::new(),
+        quantifier_spec: None,
+        open_domain: Some(od),
+        provenance: prov,
+        undeclared_unobserved_slots: Vec::new(),
     };
 
-    let outcome = match run_shigure_validated(ctx.ir, ctx.control, "open_domain_validation_failed", || {
-        validate_partial_task(spec)
-    })
-    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)))
-    {
-        Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(OpenDomainShigureExec { detail: None, checks: Vec::new(), interrupted: Some((signal, detail)), undetermined: None });
-        }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            return Ok(OpenDomainShigureExec { detail: None, checks: Vec::new(), interrupted: None, undetermined: Some((code, detail)) });
-        }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
+    let outcome =
+        match run_shigure_validated(ctx.ir, ctx.control, "open_domain_validation_failed", || {
+            validate_partial_task(spec)
+        })
+        .and_then(|checked| {
+            run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked))
+        }) {
+            Ok(o) => o,
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Ok(OpenDomainShigureExec {
+                    detail: None,
+                    checks: Vec::new(),
+                    interrupted: Some((signal, detail)),
+                    undetermined: None,
+                });
+            }
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                return Ok(OpenDomainShigureExec {
+                    detail: None,
+                    checks: Vec::new(),
+                    interrupted: None,
+                    undetermined: Some((code, detail)),
+                });
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
 
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec { detail: None, checks, interrupted: None, undetermined: None }),
+        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec {
+            detail: None,
+            checks,
+            interrupted: None,
+            undetermined: None,
+        }),
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
-            Some(detail) => Ok(OpenDomainShigureExec { detail: detail.open_domain.clone(), checks, interrupted: None, undetermined: None }),
+            Some(detail) => Ok(OpenDomainShigureExec {
+                detail: detail.open_domain.clone(),
+                checks,
+                interrupted: None,
+                undetermined: None,
+            }),
             None => Err(IrError::internal(
                 "open_domain_unexpected_detail",
                 format!(

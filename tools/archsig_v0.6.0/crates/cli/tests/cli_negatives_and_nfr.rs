@@ -1,6 +1,6 @@
 //! 全 12 必須負例（N-1〜N-12）・全 15 コマンド/形式・全 6 非機能要件（`validation.md §2–§3`）。
 
-mod common;
+use crate::common;
 
 use archsig_cli::{CliOutput, run_cli_with_control};
 use archsig_common::control::Control;

@@ -400,10 +400,6 @@ pub fn publish_output_dir(
     }
 }
 
-pub fn relative_slash_path(file: &Path, root: Option<&Path>) -> Result<String, FsError> {
-    relative_slash_path_in_root_or_ws(file, root, None).map(|(p, _)| p)
-}
-
 pub fn relative_slash_path_in_root_or_ws(
     file: &Path,
     root: Option<&Path>,

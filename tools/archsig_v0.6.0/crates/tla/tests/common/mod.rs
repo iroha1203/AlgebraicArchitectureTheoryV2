@@ -1,7 +1,7 @@
 //! `archsig-tla` 結合テスト用ワークスペース構築・実行ヘルパ。
 
 use archsig_common::control::Control;
-use archsig_common::test_support::TempDir;
+pub use archsig_common::test_support::TempWs;
 use archsig_ir::{
     EvidenceDoc, IrError, ResponseEnvelope, SourceFreshness, UnifiedIr, lower_bundle,
 };
@@ -15,35 +15,6 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 pub type TRes<T = ()> = Result<T, Box<dyn Error>>;
-
-pub struct TempWs {
-    _dir: TempDir,
-    pub root: PathBuf,
-}
-
-impl TempWs {
-    pub fn new(tag: &str) -> TRes<Self> {
-        let dir = TempDir::try_new(&format!("tla_test_{tag}"))?;
-        let root = dir.path.clone();
-        Ok(Self { _dir: dir, root })
-    }
-
-    pub fn write(&self, rel: &str, content: &str) -> TRes<PathBuf> {
-        Ok(self._dir.try_write(rel, content)?)
-    }
-
-    pub fn ws_path(&self) -> PathBuf {
-        self.root.join("archsig.workspace")
-    }
-
-    pub fn map_path(&self) -> PathBuf {
-        self.root.join("maps/m.archmap")
-    }
-
-    pub fn state_dir(&self) -> PathBuf {
-        self.root.join(".archsig/state")
-    }
-}
 
 pub fn write_standard_ws(
     ws: &TempWs,

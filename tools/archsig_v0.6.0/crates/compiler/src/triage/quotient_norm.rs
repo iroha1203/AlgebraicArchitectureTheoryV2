@@ -1,7 +1,6 @@
 //! `triage --aliases` 用：ガード付き単項操作の全域化商区間（構成 9.19・定理 9.5/9.20）と
 //! 保存切断・冪等正規化・端点観測核 $K_Y$（定理 9.8/9.21/15.4/15.12）を統合評価する。
 
-use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::inv_support::entity_matches_qname;
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::shigure_bridge::{
@@ -202,10 +201,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             });
         }
         *reeval_ok = *reeval_ok && q_report.quotient_verified;
-        q_reports_json.insert(
-            sort.clone(),
-            shigure_json_to_wire(&q_report.to_json(&sys.states)),
-        );
+        q_reports_json.insert(sort.clone(), q_report.to_json(&sys.states));
 
         if !q_report.interval_nonempty {
             if let Some(conflict) = &q_report.conflict {
@@ -288,7 +284,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             });
         }
         *reeval_ok = *reeval_ok && n_report.verified;
-        n_reports_json.insert(sort.clone(), shigure_json_to_wire(&n_report.to_json()));
+        n_reports_json.insert(sort.clone(), n_report.to_json());
 
         if !n_report.section_exists {
             if let Some(obs_w) = &n_report.section_obstruction {
@@ -327,7 +323,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     n_report.representatives.len()
                 ),
                 cost: None,
-                payload: shigure_json_to_wire(&n_report.to_json()),
+                payload: n_report.to_json(),
             });
             if n_report.endpoint_obs_kernel_size > 1
                 && let Some(il) = &n_report.info_loss_witness

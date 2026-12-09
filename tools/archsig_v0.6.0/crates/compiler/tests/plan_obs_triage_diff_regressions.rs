@@ -1,6 +1,6 @@
 //! Stage B-4 `$tool-review` Rerun 1 回帰テスト（Findings 1–7 全件）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

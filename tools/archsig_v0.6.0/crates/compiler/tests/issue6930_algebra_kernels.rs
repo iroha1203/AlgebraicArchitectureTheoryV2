@@ -1,6 +1,6 @@
 //! Issue #6930: SHIGURE 高度代数核（複製余代数混合ソルバ・Fp-Gröbner・Hensel-Newton Z/Q）compiler E2E テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

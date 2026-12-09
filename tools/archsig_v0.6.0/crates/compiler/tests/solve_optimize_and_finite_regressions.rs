@@ -1,6 +1,6 @@
 //! PR #6882 敵対レビュー Rerun-1 Findings 1〜6 に対する回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

@@ -14,10 +14,10 @@ use crate::algebra::ariadne_dual::compute_dual_minimal_scopes;
 use crate::algebra::artin::FiniteAlgebra;
 use crate::algebra::constructible::{ConstructibleSet, LocallyClosedStratum};
 use crate::algebra::constructible_image::project_stratum_image;
+use crate::algebra::fp_solve::solve_fp_algebraic;
 use crate::algebra::linear::{
     smith_normal_form_z_with_inverses_and_limits, solve_fp_enumeration_with_limit_name,
 };
-use crate::algebra::fp_solve::solve_fp_algebraic;
 use crate::algebra::modular_domain_tor::{ModularDomainSpec, analyze_modular_domain_transport};
 use crate::algebra::partition::enumerate_set_partitions;
 use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
@@ -152,7 +152,9 @@ fn huge_pow_and_large_prime_modulus_respect_limits_and_control() {
         let big_x = x.checked_pow_bounded(100_000_000, &limits, "test");
         assert!(big_x.is_ok(), "single monomial 1*x^100M is sparse");
         let p_big = big_x.unwrap();
-        let err_eval = p_big.eval_at(&[Rat::from_int(BigInt::from(2))]).unwrap_err();
+        let err_eval = p_big
+            .eval_at(&[Rat::from_int(BigInt::from(2))])
+            .unwrap_err();
         assert!(matches!(
             err_eval,
             AlgebraError::ResourceLimitExceeded {
@@ -179,28 +181,16 @@ fn huge_pow_and_large_prime_modulus_respect_limits_and_control() {
         // 3. open_repair_replace::extract_affine_linear: 1^u32::MAX がハングせず 2^100M は即拒否
         let vars = BTreeMap::new();
         let e_one = PolyExpr::pow(PolyExpr::Const(ScalarLit::Z(BigInt::from(1))), u32::MAX);
-        let lin_one = extract_affine_linear(
-            &e_one,
-            &vars,
-            0,
-            &CoeffDomain::Q,
-            &Rat::zero(),
-            &limits,
-        )
-        .unwrap()
-        .unwrap();
+        let lin_one =
+            extract_affine_linear(&e_one, &vars, 0, &CoeffDomain::Q, &Rat::zero(), &limits)
+                .unwrap()
+                .unwrap();
         assert_eq!(lin_one.constant, Rat::one());
 
         let e_huge = PolyExpr::pow(PolyExpr::Const(ScalarLit::Z(BigInt::from(2))), 100_000_000);
-        let err_rep = extract_affine_linear(
-            &e_huge,
-            &vars,
-            0,
-            &CoeffDomain::Q,
-            &Rat::zero(),
-            &limits,
-        )
-        .unwrap_err();
+        let err_rep =
+            extract_affine_linear(&e_huge, &vars, 0, &CoeffDomain::Q, &Rat::zero(), &limits)
+                .unwrap_err();
         assert!(matches!(
             err_rep,
             crate::ir::result::SilenceReason::ResourceLimitExceeded {
@@ -247,8 +237,8 @@ fn huge_pow_and_large_prime_modulus_respect_limits_and_control() {
 
     let cancel_ctl = cancelled_control(2);
     run_with_context(&limits, &cancel_ctl, || {
-        let e_val_cancel = validate_coeff_domain(&CoeffDomain::Fp(BigUint::from(17u32)), "test")
-            .unwrap_err();
+        let e_val_cancel =
+            validate_coeff_domain(&CoeffDomain::Fp(BigUint::from(17u32)), "test").unwrap_err();
         assert!(matches!(
             e_val_cancel,
             ValidationError::Cancelled {
@@ -291,19 +281,17 @@ fn backtrack_cartesian_and_hitting_set_cumulative_limits_enforced() {
                 },
             ],
             background_constraints: vec![],
-            records: vec![
-                PartialRecordSpec {
-                    id: "r1".into(),
-                    kind: PartialRecordKind::SlotAssignment {
-                        slot: "s3".into(),
-                        value: "c".into(), // 不一致値のため葉で棄却されるが内部探索ステップは増える
-                    },
+            records: vec![PartialRecordSpec {
+                id: "r1".into(),
+                kind: PartialRecordKind::SlotAssignment {
+                    slot: "s3".into(),
+                    value: "c".into(), // 不一致値のため葉で棄却されるが内部探索ステップは増える
                 },
-            ],
+            }],
             max_completions: 100,
         };
-        let pc_err = enumerate_completions_for_records(&fin_unsat, &fin_unsat.records, true)
-            .unwrap_err();
+        let pc_err =
+            enumerate_completions_for_records(&fin_unsat, &fin_unsat.records, true).unwrap_err();
         assert!(matches!(
             pc_err,
             crate::ir::result::SilenceReason::ResourceLimitExceeded {

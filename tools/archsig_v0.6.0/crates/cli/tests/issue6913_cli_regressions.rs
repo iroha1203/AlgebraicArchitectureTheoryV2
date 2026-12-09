@@ -4,7 +4,7 @@
 //! - Area 2: 文脈キーワードを含むワークスペースでの `fmt --check` / `lock` / `verify` / `solve`
 //! - Area 4: `tla export` の `--no-check-deadlock` と `--check-deadlock true --no-check-deadlock` 競合 exit 64
 
-mod common;
+use crate::common;
 
 use archsig_ir::{NextAction, Verdict};
 use common::{TRes, TempWs, cli, parse_env};

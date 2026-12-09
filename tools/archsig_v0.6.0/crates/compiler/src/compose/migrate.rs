@@ -733,10 +733,7 @@ pub fn run_migrate(
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            certs.insert(
-                "tower_lim1".to_owned(),
-                crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
-            );
+            certs.insert("tower_lim1".to_owned(), report.to_json());
             if let Some(f) = finding {
                 verdict = Verdict::Refuted;
                 findings.push(f);
@@ -819,10 +816,7 @@ pub fn run_migrate(
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            certs.insert(
-                "holonomy_h2".to_owned(),
-                crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
-            );
+            certs.insert("holonomy_h2".to_owned(), report.to_json());
             if let Some(f) = finding {
                 verdict = Verdict::Refuted;
                 findings.push(f);

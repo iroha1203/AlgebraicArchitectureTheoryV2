@@ -4,9 +4,7 @@ use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, make_undetermined_finding};
 use crate::solve::coalgebra_lower::reconstruct_discrete_assignments;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
-use crate::solve::restore::{
-    eval_poly_expr_at_checked, is_unit_scalar, scalar_to_typed_ir_value,
-};
+use crate::solve::restore::{eval_poly_expr_at_checked, is_unit_scalar, scalar_to_typed_ir_value};
 use crate::solve::{SolveRequest, WhyNotAssignment};
 use archsig_eval::repair::{format_repair_assignments, format_repair_scope};
 use archsig_eval::{

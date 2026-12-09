@@ -831,20 +831,29 @@ fn eval_if(
             let (tv_opt, t_trace) = eval_branch(then_b)?;
             let (ev_opt, e_trace) = eval_branch(else_b)?;
             if let (Some(tv), Some(ev)) = (&tv_opt, &ev_opt)
-                && let (Some(ti), Some(ei)) = (tv.clone().into_ir_value(), ev.clone().into_ir_value())
+                && let (Some(ti), Some(ei)) =
+                    (tv.clone().into_ir_value(), ev.clone().into_ir_value())
                 && values_equal(&ti, &ei)
             {
-                trace.accessed_provenances.extend(t_trace.accessed_provenances);
-                trace.accessed_provenances.extend(e_trace.accessed_provenances);
+                trace
+                    .accessed_provenances
+                    .extend(t_trace.accessed_provenances);
+                trace
+                    .accessed_provenances
+                    .extend(e_trace.accessed_provenances);
                 return Ok(EvalVal::Known(ti));
             }
             if let Some(tv) = tv_opt {
                 missing_slots.extend(tv.missing_slots());
-                trace.accessed_provenances.extend(t_trace.accessed_provenances);
+                trace
+                    .accessed_provenances
+                    .extend(t_trace.accessed_provenances);
             }
             if let Some(ev) = ev_opt {
                 missing_slots.extend(ev.missing_slots());
-                trace.accessed_provenances.extend(e_trace.accessed_provenances);
+                trace
+                    .accessed_provenances
+                    .extend(e_trace.accessed_provenances);
             }
             Ok(EvalVal::Unknown { missing_slots })
         }

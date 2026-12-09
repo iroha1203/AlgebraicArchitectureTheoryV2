@@ -173,10 +173,7 @@ fn enumerate_domain_values_depth(
             if p_usize > ir.limits.max_fp_points {
                 return Err(EvalError::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!(
-                        "Fp({p}) exceeds max_fp_points={}",
-                        ir.limits.max_fp_points
-                    ),
+                    detail: format!("Fp({p}) exceeds max_fp_points={}", ir.limits.max_fp_points),
                     missing_slots: BTreeSet::new(),
                 });
             }
@@ -268,9 +265,7 @@ fn enumerate_domain_values_depth(
             if total > max_pts {
                 return Err(EvalError::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!(
-                        "Option enumeration {total} exceeds max_enum_points={max_pts}"
-                    ),
+                    detail: format!("Option enumeration {total} exceeds max_enum_points={max_pts}"),
                     missing_slots: BTreeSet::new(),
                 });
             }
@@ -295,14 +290,7 @@ fn enumerate_domain_values_depth(
             let item_vecs: Vec<Vec<IrValue>> = ts
                 .iter()
                 .map(|t| {
-                    enumerate_domain_values_depth(
-                        ir,
-                        snapshot_id,
-                        t,
-                        control,
-                        excluded,
-                        depth + 1,
-                    )
+                    enumerate_domain_values_depth(ir, snapshot_id, t, control, excluded, depth + 1)
                 })
                 .collect::<EvalResult<Vec<_>>>()?;
             let prods = bounded_product(&item_vecs, max_pts, 0, "Tuple", control)?;

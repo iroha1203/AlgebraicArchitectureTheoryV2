@@ -3,8 +3,8 @@
 use crate::algebra::{
     AffineSolutionZ, AlgebraError, ExprBindings, FpAlgebraicOutcome, FpElem, GroebnerBasis,
     Monomial, MonomialOrder, Poly, Rat, RingCoeff, StrongGroebnerBasisZ, VarOrder,
-    decide_fp_ideal_membership, rabinowitsch_solve, solve_affine_z, solve_fp_algebraic,
-    try_hensel_newton_root_z, try_prime_power_refutation_z,
+    decide_fp_ideal_membership, quotient_membership_locus_fp, rabinowitsch_solve, solve_affine_z,
+    solve_fp_algebraic, try_hensel_newton_root_z, try_prime_power_refutation_z,
 };
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::provenance::MathClause;
@@ -12,7 +12,6 @@ use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason, Verdict
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::common_solve_q::solve_q_system;
 use crate::solver::context::display_polys;
-use crate::solver::domain_solve::collect_fp_strata;
 use crate::solver::preservation::{
     PreservationObligation, extract_ambient_param_coeffs, map_algebra_silence,
 };
@@ -311,9 +310,11 @@ fn solve_fp_system(
             return undetermined_system(
                 checks,
                 vec![],
-                SilenceReason::from_algebra_with(e, |_| SilenceReason::ApplicabilityConditionNotMet {
-                    condition: "valid_fp_modulus".to_owned(),
-                    detail: format!("modulus {modulus} is below 2"),
+                SilenceReason::from_algebra_with(e, |_| {
+                    SilenceReason::ApplicabilityConditionNotMet {
+                        condition: "valid_fp_modulus".to_owned(),
+                        detail: format!("modulus {modulus} is below 2"),
+                    }
                 }),
             );
         }
@@ -919,4 +920,119 @@ pub(crate) fn solve_affine_or_nonlinear_z(
         ),
         Err(e) => undetermined_system(checks, residual_display, map_algebra_silence(e)),
     }
+}
+
+pub(crate) type FpStrataPair = (
+    Vec<Poly<FpElem>>,
+    Vec<(Vec<Poly<FpElem>>, Vec<Poly<FpElem>>)>,
+);
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn collect_fp_strata(
+    obligations: &[PreservationObligation],
+    extra_param_eqs: &[PolyExpr],
+    eval_conds: &[&EvalCondition],
+    param_vars: &VarOrder,
+    modulus: &BigUint,
+    fp_zero: &FpElem,
+    limits: &crate::limits::ShigureLimits,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<FpStrataPair, SilenceReason> {
+    let param_bind = ExprBindings::params_only(param_vars);
+    let mut ambient_eqs = Vec::new();
+    let mut quotient_groups = Vec::new();
+    for ob in obligations {
+        if !ob.source_laws.is_empty() {
+            if param_vars.is_empty() {
+                match decide_fp_quotient_exact(ob, modulus)? {
+                    Some(true) => continue,
+                    Some(false) => {
+                        ambient_eqs.push(Poly::one(0, fp_zero.clone()));
+                        continue;
+                    }
+                    None => {
+                        let reason = SilenceReason::QuotientIdealOutOfScope {
+                            detail: "nonlinear multi-generator quotient state-law membership over F_p is out of scope".to_owned(),
+                        };
+                        checks.push(ApplicabilityCheck::failed(
+                            "fp_quotient_out_of_scope",
+                            MathClause::G141D4,
+                            reason.code(),
+                        ));
+                        return Err(reason);
+                    }
+                }
+            }
+            let (_, ob_bind) =
+                ExprBindings::from_slices(&ob.state_vars, &ob.arg_vars, param_vars.vars())
+                    .map_err(map_algebra_silence)?;
+            let target_p =
+                Poly::from_expr_fp(&ob.target, &ob_bind, modulus).map_err(map_algebra_silence)?;
+            if target_p.is_zero() {
+                continue;
+            }
+            let mut src_polys = Vec::new();
+            for l in &ob.source_laws {
+                let p = Poly::from_expr_fp(l, &ob_bind, modulus).map_err(map_algebra_silence)?;
+                if !p.is_zero() {
+                    src_polys.push(p);
+                }
+            }
+            let sa = ob.state_vars.len() + ob.arg_vars.len();
+            match quotient_membership_locus_fp(
+                &target_p, &src_polys, sa, param_vars, fp_zero, limits,
+            ) {
+                Ok(grp) => quotient_groups.push(grp),
+                Err(reason) => {
+                    checks.push(ApplicabilityCheck::failed(
+                        "fp_quotient_out_of_scope",
+                        MathClause::G141D4,
+                        reason.code(),
+                    ));
+                    return Err(reason);
+                }
+            }
+            continue;
+        }
+        extract_obligation_ambient_eqs(
+            ob,
+            param_vars,
+            |e, b| Poly::from_expr_fp(e, b, modulus),
+            &mut ambient_eqs,
+        )?;
+    }
+
+    let (ex_eqs, invs_fp) =
+        collect_eval_and_extra(extra_param_eqs, eval_conds, &param_bind, |e, b| {
+            Poly::from_expr_fp(e, b, modulus)
+        })?;
+    ambient_eqs.extend(ex_eqs);
+    let mut strata = vec![(ambient_eqs.clone(), invs_fp)];
+    for grp in quotient_groups {
+        if grp.is_empty() {
+            strata.clear();
+            break;
+        }
+        let mut next = Vec::new();
+        for (cur_eqs, cur_invs) in &strata {
+            for s in &grp {
+                if next.len() >= limits.max_quotient_branches {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_quotient_branches".to_owned(),
+                        limit: limits.max_quotient_branches as u64,
+                        observed: next.len().saturating_add(1) as u64,
+                        detail: "Fp quotient branch intersection exceeded max_quotient_branches"
+                            .to_owned(),
+                    });
+                }
+                let mut eqs = cur_eqs.clone();
+                eqs.extend(s.equations.iter().cloned());
+                let mut invs = cur_invs.clone();
+                invs.extend(s.invertibles.iter().cloned());
+                next.push((eqs, invs));
+            }
+        }
+        strata = next;
+    }
+    Ok((ambient_eqs, strata))
 }

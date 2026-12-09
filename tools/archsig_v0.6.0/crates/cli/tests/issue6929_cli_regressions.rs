@@ -1,6 +1,6 @@
 //! Issue #6929: 有限制御ガード付き多項式操作に対する `verify --all-words` 実 CLI E2E テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{UndeterminedCode, Verdict};
 use common::{TRes, TempWs, cli, parse_env};

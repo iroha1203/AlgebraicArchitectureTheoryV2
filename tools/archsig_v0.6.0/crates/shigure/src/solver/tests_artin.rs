@@ -6,39 +6,16 @@ use crate::ir::artin::{
 use crate::ir::change::NamedPoly;
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
-use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::solve_artin_task;
-use num_bigint::{BigInt, BigUint};
+use crate::test_support::{add, cz, mul, pow, sub, sv};
+use num_bigint::BigUint;
 
 fn prov(clauses: Vec<MathClause>) -> Provenance {
     Provenance::new(
         vec![SourceRef::new("test:artin", OriginKind::HumanAdopted)],
         clauses,
     )
-}
-
-fn sv(name: &str) -> PolyExpr {
-    PolyExpr::StateVar(name.into())
-}
-
-fn cz(n: i64) -> PolyExpr {
-    PolyExpr::Const(ScalarLit::Z(BigInt::from(n)))
-}
-
-fn add(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Add(Box::new(a), Box::new(b))
-}
-
-fn sub(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Sub(Box::new(a), Box::new(b))
-}
-
-fn mul(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Mul(Box::new(a), Box::new(b))
-}
-
-fn pow(a: PolyExpr, e: u32) -> PolyExpr {
-    PolyExpr::Pow(Box::new(a), e)
 }
 
 fn np(name: &str, expr: PolyExpr) -> NamedPoly {

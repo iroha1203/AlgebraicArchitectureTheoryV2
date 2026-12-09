@@ -1,6 +1,6 @@
 //! Rerun2 指摘 Finding [2]（`when` ガード可変フィールド依存・空パラメータ `when`）および `Fp(p)` `open_repair` 回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{

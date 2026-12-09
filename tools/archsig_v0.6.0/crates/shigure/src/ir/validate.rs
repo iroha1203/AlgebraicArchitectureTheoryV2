@@ -11,13 +11,9 @@ use crate::ir::presentation::{
 };
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::validate_change::{
-    collect_and_check_param_names, validate_change_spec_checked_params,
-    validate_comparison_pair_checked_params, validate_eval_condition_checked_params,
-};
+use archsig_common::control::Signal;
 #[cfg(debug_assertions)]
 use archsig_common::prime::is_prime;
-use archsig_common::control::Signal;
 use num_bigint::BigUint;
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
@@ -337,69 +333,6 @@ impl CheckedEvalCondition {
 
     pub fn inner(&self) -> &EvalCondition {
         &self.0
-    }
-}
-
-/// 検証済みの SHIGURE 計算タスク全体（`ComparisonPair` + `ChangeSpec` + 任意の `EvalCondition`）。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedShigureTask {
-    pair: CheckedComparisonPair,
-    change_spec: CheckedChangeSpec,
-    eval_condition: Option<CheckedEvalCondition>,
-}
-
-impl CheckedShigureTask {
-    pub fn validate(
-        pair: ComparisonPair,
-        change_spec: ChangeSpec,
-        eval_condition: Option<EvalCondition>,
-    ) -> Result<Self, ValidationError> {
-        let param_names = collect_and_check_param_names(&change_spec)?;
-        let checked_pair = validate_comparison_pair_checked_params(pair, &param_names)?;
-        let checked_spec = validate_change_spec_checked_params(change_spec, &checked_pair)?;
-        let checked_eval = match eval_condition {
-            Some(cond) => Some(validate_eval_condition_checked_params(
-                cond,
-                &checked_spec.inner().coeff_domain,
-                &param_names,
-            )?),
-            None => None,
-        };
-        Ok(Self {
-            pair: checked_pair,
-            change_spec: checked_spec,
-            eval_condition: checked_eval,
-        })
-    }
-
-    pub fn pair(&self) -> &ComparisonPair {
-        self.pair.inner()
-    }
-
-    pub fn change_spec(&self) -> &ChangeSpec {
-        self.change_spec.inner()
-    }
-
-    pub fn eval_condition(&self) -> Option<&EvalCondition> {
-        self.eval_condition
-            .as_ref()
-            .map(CheckedEvalCondition::inner)
-    }
-
-    /// タスク全体に含まれる未観測 slot（座標欠測および `PolyExpr::Unobserved`）を収集する。
-    pub fn unobserved_slots(&self) -> Vec<String> {
-        let mut slots = BTreeSet::new();
-        collect_presentation_unobserved(&self.pair.0.before, &mut slots);
-        collect_presentation_unobserved(&self.pair.0.after, &mut slots);
-        collect_morphism_unobserved(
-            &self.pair.0.state_comparisons,
-            &self.pair.0.word_translation,
-            &mut slots,
-        );
-        if let Some(cond) = &self.eval_condition {
-            collect_eval_unobserved(&cond.0, &mut slots);
-        }
-        slots.into_iter().collect()
     }
 }
 

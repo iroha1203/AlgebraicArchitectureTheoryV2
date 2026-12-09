@@ -200,7 +200,10 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
         ));
     }
     if req.future_req.is_some()
-        && (req.diagnose || !req.optimize.is_empty() || req.rational_relax || req.max_candidates.is_some())
+        && (req.diagnose
+            || !req.optimize.is_empty()
+            || req.rational_relax
+            || req.max_candidates.is_some())
     {
         return Err(IrError::usage(
             "conflicting_flags",

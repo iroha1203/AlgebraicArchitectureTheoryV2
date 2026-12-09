@@ -1,6 +1,6 @@
 //! `archsig-tla` fail-closed 負例マトリクス（exit 64 / 65 / 69）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_ir::{IrResult, SourceFreshness};

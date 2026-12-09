@@ -432,7 +432,8 @@ pub(crate) fn build_view_sub_env<'a>(
             let mut copied_any = false;
             for ((ep, f), poly) in &env.field_vars {
                 if ep == caller_name {
-                    sub.field_vars.insert((pname.clone(), f.clone()), poly.clone());
+                    sub.field_vars
+                        .insert((pname.clone(), f.clone()), poly.clone());
                     copied_any = true;
                 }
             }
@@ -563,7 +564,10 @@ fn affine_poly_lits<C: RingCoeff>(
         return None;
     }
     let (row, c) = try_affine_row_from_poly(&poly, n, zero)?;
-    Some((row.into_iter().map(&to_lit).collect::<Option<Vec<_>>>()?, to_lit(c)?))
+    Some((
+        row.into_iter().map(&to_lit).collect::<Option<Vec<_>>>()?,
+        to_lit(c)?,
+    ))
 }
 
 /// `ExprBindings` を用いて `PolyExpr` を `Poly` 経由でアフィン形式へ変換する。
@@ -575,8 +579,11 @@ pub(crate) fn polyexpr_to_affine_row(
 ) -> Result<Option<(Vec<ScalarLit>, ScalarLit)>, PolyLowerError> {
     let n = var_order.len();
     Ok(match domain {
-        CoeffDomain::Q => map_alg_to_poly_lower(Poly::from_expr_q(pe, bindings))?
-            .and_then(|p| affine_poly_lits(p, n, &Rat::zero(), |r| ScalarLit::rat(r.num().clone(), r.den().clone()))),
+        CoeffDomain::Q => map_alg_to_poly_lower(Poly::from_expr_q(pe, bindings))?.and_then(|p| {
+            affine_poly_lits(p, n, &Rat::zero(), |r| {
+                ScalarLit::rat(r.num().clone(), r.den().clone())
+            })
+        }),
         CoeffDomain::Z => map_alg_to_poly_lower(Poly::from_expr_z(pe, bindings))?
             .and_then(|p| affine_poly_lits(p, n, &BigInt::zero(), |z| Some(ScalarLit::Z(z)))),
         CoeffDomain::Fp(m) => match map_alg_to_poly_lower(Poly::from_expr_fp(pe, bindings, m))? {
@@ -585,7 +592,9 @@ pub(crate) fn polyexpr_to_affine_row(
                 let Some(zero_fp) = map_alg_to_poly_lower(FpElem::try_zero(m.clone()))? else {
                     return Ok(None);
                 };
-                affine_poly_lits(p, n, &zero_fp, |fp| ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone()))
+                affine_poly_lits(p, n, &zero_fp, |fp| {
+                    ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone())
+                })
             }
         },
     })
@@ -814,14 +823,16 @@ mod issue7040_tests {
         let p_sc = parse_schema_file(&f1).unwrap();
         let p_lw = parse_law_file(&f2).unwrap();
         let p_mp = parse_archmap_file(&f3).unwrap();
-        let checked = check_bundle(vec![f0, f1, f2, f3], &p_ws, &[p_sc], &[p_lw], &[p_mp], None).unwrap();
+        let checked =
+            check_bundle(vec![f0, f1, f2, f3], &p_ws, &[p_sc], &[p_lw], &[p_mp], None).unwrap();
         archsig_ir::lower_bundle(&checked, None).unwrap()
     }
 
     #[test]
     fn inline_view_fixed_snapshot_subject_and_shadow_isolation_and_nonaffine_reject() {
         let schema = "schema S version 1 {\n  entity E \"e\" {\n    x: Q \"x\";\n  }\n}\n";
-        let law = "law L using S {\n  view v_ent(a: E): Q = a.x + 1;\n  view v_sh(k: Q): Q = k + 2;\n}\n";
+        let law =
+            "law L using S {\n  view v_ent(a: E): Q = a.x + 1;\n  view v_sh(k: Q): Q = k + 2;\n}\n";
         let map = "archmap M using S {\n  origin o0 observed via static_analysis @ \"src/a.rs:1\";\n  snapshot v1 by o0 {\n    subject e1: E { x = 5; }\n  }\n}\n";
         let ir = build_ir(schema, law, map);
         let env = PolyLowerEnv {
@@ -831,7 +842,10 @@ mod issue7040_tests {
             domain: CoeffDomain::Q,
             var_polys: BTreeMap::from([("x".to_owned(), PolyExpr::param("outer_x"))]),
             entity_params: BTreeSet::new(),
-            field_vars: BTreeMap::from([(("a".to_owned(), "x".to_owned()), PolyExpr::param("outer_a_x"))]),
+            field_vars: BTreeMap::from([(
+                ("a".to_owned(), "x".to_owned()),
+                PolyExpr::param("outer_a_x"),
+            )]),
             post_field_vars: BTreeMap::from([(
                 ("a".to_owned(), "x".to_owned()),
                 PolyExpr::param("post_a_x"),
@@ -889,7 +903,10 @@ mod issue7040_tests {
         let vo_sh = VarOrder::new(vec![]).unwrap();
         let b_sh = ExprBindings::params_only(&vo_sh);
         let p_sh = Poly::from_expr_q(&lowered_sh, &b_sh).unwrap();
-        assert_eq!(try_affine_row_from_poly(&p_sh, 0, &Rat::zero()).unwrap().1, Rat::from_int(-12));
+        assert_eq!(
+            try_affine_row_from_poly(&p_sh, 0, &Rat::zero()).unwrap().1,
+            Rat::from_int(-12)
+        );
 
         let call_fixed = TypedExpr {
             kind: TypedExprKind::ViewCall {
@@ -949,9 +966,18 @@ mod issue7040_tests {
                 view_qname: "L.v_collide".to_owned(),
                 args: vec![TypedExpr {
                     kind: TypedExprKind::If {
-                        cond: Box::new(TypedExpr { kind: TypedExprKind::Bool(true), ty: ResolvedType::Bool }),
-                        then_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
-                        else_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
+                        cond: Box::new(TypedExpr {
+                            kind: TypedExprKind::Bool(true),
+                            ty: ResolvedType::Bool,
+                        }),
+                        then_branch: Box::new(TypedExpr {
+                            kind: TypedExprKind::Var("e1".to_owned()),
+                            ty: ResolvedType::Entity("S.E".to_owned()),
+                        }),
+                        else_branch: Box::new(TypedExpr {
+                            kind: TypedExprKind::Var("e1".to_owned()),
+                            ty: ResolvedType::Entity("S.E".to_owned()),
+                        }),
                     },
                     ty: ResolvedType::Entity("S.E".to_owned()),
                 }],

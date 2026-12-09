@@ -1,13 +1,13 @@
 //! Issue #7040（P0-A: 式評価器・IR 正規化・多項式変換の意味論と境界是正）回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest,
-    compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_verify,
+    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
+    compile_and_run_solve, compile_and_run_verify,
 };
-use archsig_eval::{FiberCheckStatus, check_fiber_sufficiency, plan_needed_observations};
+use archsig_eval::plan_needed_observations;
 use archsig_ir::{FieldState, IrRat, IrValue, SourceFreshness, UndeterminedCode, Verdict};
 use common::compile_inline;
 use num_bigint::BigInt;
@@ -276,11 +276,26 @@ archmap M using S {
 "#;
     let ir = compile_inline(schema, law, map);
     let ex = &ir.visibility_cover.exposes["L.ex"];
-    assert!(ex.reads_fields.contains(&("S.E".to_owned(), "pub_x".to_owned())));
-    assert!(!ex.reads_fields.contains(&("S.E".to_owned(), "secret".to_owned())));
-    assert!(!ex.reads_fields.contains(&("S.E".to_owned(), "active".to_owned())));
-    assert!(ex.cost_fields.contains(&("S.E".to_owned(), "secret".to_owned())));
-    assert!(ex.when_fields.contains(&("S.E".to_owned(), "active".to_owned())));
+    assert!(
+        ex.reads_fields
+            .contains(&("S.E".to_owned(), "pub_x".to_owned()))
+    );
+    assert!(
+        !ex.reads_fields
+            .contains(&("S.E".to_owned(), "secret".to_owned()))
+    );
+    assert!(
+        !ex.reads_fields
+            .contains(&("S.E".to_owned(), "active".to_owned()))
+    );
+    assert!(
+        ex.cost_fields
+            .contains(&("S.E".to_owned(), "secret".to_owned()))
+    );
+    assert!(
+        ex.when_fields
+            .contains(&("S.E".to_owned(), "active".to_owned()))
+    );
 
     // Closed-scope verification must reject `sec_ok` because `secret` is NOT in `reads`
     let ctrl = Control::unlimited();
@@ -298,37 +313,58 @@ archmap M using S {
     .unwrap();
     assert_eq!(env.verdict, Verdict::Undetermined);
 
-    // Multi-entity snapshot + guarded expose in check_fiber_sufficiency:
-    // must ignore `Other` subject o_1 and not error, and `when=false` disables expose for e_off_ok.
-    let fiber = check_fiber_sufficiency(
-        &ir,
-        Some("v1"),
-        &["L.ex".to_owned()],
-        "L.pub_ok",
-        Some(&ctrl),
+    // Guarded expose in `plan-obs --check-fibers` returns Undetermined per fibers.rs spec.
+    let (env_guarded, _) = compile_and_run_plan_obs(
+        &mk_ctx(&ir, &ctrl),
+        &PlanObsRequest {
+            mode: PlanObsMode::CheckFibers,
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.pub_ok".to_owned()],
+            exposes: vec!["L.ex".to_owned()],
+            ..Default::default()
+        },
     )
     .unwrap();
-    match fiber.status {
-        FiberCheckStatus::Established { checked_subjects } => {
-            assert_eq!(checked_subjects, 2);
-        }
-        other => panic!("expected Established with 2 E subjects, got {other:?}"),
-    }
+    assert_eq!(env_guarded.verdict, Verdict::Undetermined);
 
-    // On v2, both e_off_ok (pub_ok=true) and e_off_bad (pub_ok=false) have active=false -> both yield None fiber -> Refuted
-    let fiber_v2 = check_fiber_sufficiency(
-        &ir,
-        Some("v2"),
-        &["L.ex".to_owned()],
-        "L.pub_ok",
-        Some(&ctrl),
+    // Multi-entity snapshot with unguarded expose in `plan-obs --check-fibers`:
+    // must ignore `Other` subject o_1 and separate `v1` (Established) vs collide `v2` (Refuted).
+    let law_unguarded = r#"
+law L using S {
+  expose ex(e: E) {
+    reads e.active;
+  }
+  invariant required pub_ok(e: E) {
+    e.pub_x == 1
+  }
+}
+"#;
+    let ir_u = compile_inline(schema, law_unguarded, map);
+    let (fiber_v1, _) = compile_and_run_plan_obs(
+        &mk_ctx(&ir_u, &ctrl),
+        &PlanObsRequest {
+            mode: PlanObsMode::CheckFibers,
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.pub_ok".to_owned()],
+            exposes: vec!["L.ex".to_owned()],
+            ..Default::default()
+        },
     )
     .unwrap();
-    assert!(
-        matches!(fiber_v2.status, FiberCheckStatus::Refuted { .. }),
-        "when=false must collide differing subjects on None fiber, got {:?}",
-        fiber_v2.status
-    );
+    assert_eq!(fiber_v1.verdict, Verdict::Established, "v1={fiber_v1:?}");
+
+    let (fiber_v2, _) = compile_and_run_plan_obs(
+        &mk_ctx(&ir_u, &ctrl),
+        &PlanObsRequest {
+            mode: PlanObsMode::CheckFibers,
+            snapshot: Some("v2".to_owned()),
+            targets: vec!["L.pub_ok".to_owned()],
+            exposes: vec!["L.ex".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(fiber_v2.verdict, Verdict::Refuted, "v2={fiber_v2:?}");
 }
 
 #[test]

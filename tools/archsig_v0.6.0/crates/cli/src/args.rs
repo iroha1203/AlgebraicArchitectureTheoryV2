@@ -136,7 +136,6 @@ impl Command {
 #[derive(Clone, Debug, Default)]
 pub struct InitOpts {
     pub name: Option<String>,
-    pub root: Option<String>,
     pub dir: Option<PathBuf>,
 }
 
@@ -187,7 +186,6 @@ pub struct HelpOpts {
 #[derive(Clone, Debug, Default)]
 pub struct RecordOpts {
     pub batch: Option<String>,
-    pub map_path: Option<PathBuf>,
     pub snapshot: Option<String>,
     pub extends: Option<String>,
     pub origin: Option<String>,
@@ -342,7 +340,6 @@ impl Default for TlaExportOpts {
 pub struct TlaIngestOpts {
     pub mapping: Option<PathBuf>,
     pub tlc_log: Option<PathBuf>,
-    pub map_path: Option<PathBuf>,
     pub snapshot: Option<String>,
     pub record_entity: Option<String>,
     pub record_subject: Option<String>,

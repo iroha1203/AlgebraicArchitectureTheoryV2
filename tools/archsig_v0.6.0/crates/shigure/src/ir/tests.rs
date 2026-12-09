@@ -3,6 +3,63 @@ use num_bigint::{BigInt, BigUint};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Add, Mul, Sub};
 
+#[derive(Clone, Debug)]
+struct CheckedShigureTask {
+    pair: CheckedComparisonPair,
+    eval_condition: Option<CheckedEvalCondition>,
+}
+
+impl CheckedShigureTask {
+    fn validate(
+        pair: ComparisonPair,
+        change_spec: ChangeSpec,
+        eval_condition: Option<EvalCondition>,
+    ) -> Result<Self, ValidationError> {
+        let param_names = super::validate_change::collect_and_check_param_names(&change_spec)?;
+        let checked_pair =
+            super::validate_change::validate_comparison_pair_checked_params(pair, &param_names)?;
+        let checked_spec = super::validate_change::validate_change_spec_checked_params(
+            change_spec,
+            &checked_pair,
+        )?;
+        let checked_eval = match eval_condition {
+            Some(cond) => Some(
+                super::validate_change::validate_eval_condition_checked_params(
+                    cond,
+                    &checked_spec.inner().coeff_domain,
+                    &param_names,
+                )?,
+            ),
+            None => None,
+        };
+        Ok(Self {
+            pair: checked_pair,
+            eval_condition: checked_eval,
+        })
+    }
+
+    fn eval_condition(&self) -> Option<&EvalCondition> {
+        self.eval_condition
+            .as_ref()
+            .map(CheckedEvalCondition::inner)
+    }
+
+    fn unobserved_slots(&self) -> Vec<String> {
+        let mut slots = BTreeSet::new();
+        super::validate::collect_presentation_unobserved(&self.pair.inner().before, &mut slots);
+        super::validate::collect_presentation_unobserved(&self.pair.inner().after, &mut slots);
+        super::validate::collect_morphism_unobserved(
+            &self.pair.inner().state_comparisons,
+            &self.pair.inner().word_translation,
+            &mut slots,
+        );
+        if let Some(cond) = &self.eval_condition {
+            super::validate::collect_eval_unobserved(cond.inner(), &mut slots);
+        }
+        slots.into_iter().collect()
+    }
+}
+
 fn q(n: i64) -> PolyExpr {
     PolyExpr::rat(n, 1).expect("denominator 1 is valid")
 }

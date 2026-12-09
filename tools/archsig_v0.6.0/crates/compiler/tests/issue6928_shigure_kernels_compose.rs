@@ -1,6 +1,6 @@
 //! Issue #6928: `compose --migrate`・閉作用域マルチパッチ輸送の SHIGURE 計算核統合テスト（AC3・AC4）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

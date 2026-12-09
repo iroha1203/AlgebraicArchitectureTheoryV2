@@ -1,7 +1,7 @@
 //! Issue #7005 Wave 4 (P-14 CLI): `archsig verify` の既定 50 件上限・`--max-violations <N>`・
 //! `--all-violations`・キャッシュ分離・`-H` 出力・競合/不正値（exit 64）回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{Verdict, WireJson, WireJsonExt};
 use common::{TRes, TempWs, cli, parse_env};

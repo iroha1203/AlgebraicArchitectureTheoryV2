@@ -151,12 +151,10 @@ pub fn analyze_modular_domain_transport(
                 math_clauses: vec![MathClause::AatCh14Prop14Dot16],
             })
         }
-        CoeffDomain::Fp(p) => {
-            with_active_limits(limits, || {
-                let _ = FpElem::try_zero(p.clone())?;
-                analyze_fp_transport(spec, p, limits)
-            })
-        }
+        CoeffDomain::Fp(p) => with_active_limits(limits, || {
+            let _ = FpElem::try_zero(p.clone())?;
+            analyze_fp_transport(spec, p, limits)
+        }),
     }
 }
 

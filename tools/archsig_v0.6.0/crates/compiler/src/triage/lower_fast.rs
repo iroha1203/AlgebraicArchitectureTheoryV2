@@ -2,7 +2,6 @@
 
 use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{DepAnalysisMode, InvSupportInfo, field_matches_support_set};
-use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::lower::{
     LoweredTriageConstraints, TriageEvalUndetermined, TriageInvEnv, TriageLowerCtx,
     push_allowed_tuples, push_non_scalar_violation,
@@ -13,11 +12,10 @@ use archsig_ir::model::{FieldState, IrSubject};
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// 1 不変条件の変動座標・未観測スロット・到達可能 subject 集合を保持する索引。
+/// 1 不変条件の変動座標・未観測スロットを subject ごとに事前索引化する。
 pub(crate) struct TriageInvVaryingIndex {
     pub varying_by_subject: BTreeMap<String, Vec<(String, String, String)>>,
     pub uncovered_missing_subjects: BTreeSet<String>,
-    pub varying_rev_reachable: BTreeSet<String>,
 }
 
 /// 候補・複数値ドメイン・欠測を持つ座標集合を収集する。
@@ -56,11 +54,9 @@ pub(crate) fn build_inv_varying_index(
     lc: &TriageLowerCtx<'_>,
     inv_info: &InvSupportInfo,
     varying_coords: &BTreeSet<String>,
-    ref_graph: &SnapshotRefGraph,
 ) -> TriageInvVaryingIndex {
     let mut varying_by_subject: BTreeMap<String, Vec<(String, String, String)>> = BTreeMap::new();
     let mut uncovered_missing_subjects: BTreeSet<String> = BTreeSet::new();
-    let mut varying_subjects: BTreeSet<String> = BTreeSet::new();
     for (sid, s) in &lc.snap.subjects {
         for (fname, fstate) in &s.fields {
             if lc.dep_mode == DepAnalysisMode::Pruned
@@ -73,10 +69,8 @@ pub(crate) fn build_inv_varying_index(
                 && !lc.covered_missing_coords.contains(&coord)
             {
                 uncovered_missing_subjects.insert(sid.clone());
-                varying_subjects.insert(sid.clone());
             }
             if varying_coords.contains(&coord) && lc.coord_domains.contains_key(&coord) {
-                varying_subjects.insert(sid.clone());
                 varying_by_subject.entry(sid.clone()).or_default().push((
                     coord,
                     sid.clone(),
@@ -85,11 +79,9 @@ pub(crate) fn build_inv_varying_index(
             }
         }
     }
-    let varying_rev_reachable = ref_graph.backward_reachable(lc.snap, &varying_subjects);
     TriageInvVaryingIndex {
         varying_by_subject,
         uncovered_missing_subjects,
-        varying_rev_reachable,
     }
 }
 
@@ -163,7 +155,6 @@ pub(crate) fn eval_singleton_triage_subject(
                         overlay: None,
                         ref_graph: Some(env.ref_graph),
                         varying_coords: env.varying_coords,
-                        varying_rev_reachable: None,
                         coord_domains: lc.coord_domains,
                         field_types: lc.field_types,
                         dep_mode: lc.dep_mode,

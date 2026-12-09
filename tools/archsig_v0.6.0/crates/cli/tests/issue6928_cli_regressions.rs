@@ -1,7 +1,7 @@
 //! Issue #6928: `record --complete` / `lock --locked` / `verify` / `solve` / `compose --migrate` /
 //! `verify --closed-scope` 実 CLI E2E 回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{UndeterminedCode, Verdict, WireJsonExt};
 use common::{TRes, TempWs, cli, parse_env};

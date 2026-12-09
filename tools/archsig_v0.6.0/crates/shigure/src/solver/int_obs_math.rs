@@ -547,9 +547,7 @@ pub(crate) fn factor_prime_powers(
     }
     let mut recon = BigUint::one();
     for (p, exp) in &grouped {
-        if !crate::control::is_prime_checked(p, "int_obs_factor_verify")
-            .map_err(map_algebra_err)?
-        {
+        if !crate::control::is_prime_checked(p, "int_obs_factor_verify").map_err(map_algebra_err)? {
             return Err(SilenceReason::FiniteEnumerationOutOfScope {
                 detail: format!("non-prime factor `{p}` encountered"),
             });

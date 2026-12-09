@@ -1,6 +1,6 @@
 //! `validation.md §1` ユースケース 6〜9 実 CLI ワークフロー E2E テスト。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{NextAction, UndeterminedCode, Verdict};
 use common::{TRes, TempWs, cli, parse_env};

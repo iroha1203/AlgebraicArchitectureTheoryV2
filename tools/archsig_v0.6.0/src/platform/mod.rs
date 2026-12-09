@@ -14,6 +14,7 @@ use archsig_common::control::Control;
 #[cfg(unix)]
 use archsig_common::control::Signal;
 use std::fmt;
+use std::io::Write;
 
 /// プラットフォーム層で発生した構造化エラー。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,12 +53,16 @@ impl ProcessSignals {
 
 /// stdout へバイト列を書き出してフラッシュする。
 pub fn write_stdout_bytes(bytes: &[u8]) -> std::io::Result<()> {
-    imp::write_stdout_bytes(bytes)
+    let mut out = std::io::BufWriter::with_capacity(64 * 1024, std::io::stdout().lock());
+    out.write_all(bytes)?;
+    out.flush()
 }
 
 /// stderr へバイト列を書き出してフラッシュする。
 pub fn write_stderr_bytes(bytes: &[u8]) -> std::io::Result<()> {
-    imp::write_stderr_bytes(bytes)
+    let mut err = std::io::BufWriter::with_capacity(64 * 1024, std::io::stderr().lock());
+    err.write_all(bytes)?;
+    err.flush()
 }
 
 #[doc(hidden)]

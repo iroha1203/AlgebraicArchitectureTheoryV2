@@ -142,10 +142,7 @@ pub enum SilenceReason {
 
 impl SilenceReason {
     /// 協調中断（SIGINT / SIGTERM / --timeout）時の統一理由を構築する。
-    pub fn cancelled(
-        signal: archsig_common::control::Signal,
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn cancelled(signal: archsig_common::control::Signal, detail: impl Into<String>) -> Self {
         Self::ApplicabilityConditionNotMet {
             condition: format!("cancelled:{}", signal.wire()),
             detail: detail.into(),

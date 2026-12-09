@@ -5,7 +5,7 @@
 //! - S-4: `why-not` の実 `applicability_checks`・独立再評価・偽 `verified=true` 禁止
 //! - P-12: `=missing` 割当、`invertible` 違反分類（`why_not_goal_violated`）、`max_fp_points` 上限超過
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{CompileCtx, SolveRequest, WhyNotAssignment, compile_and_run_solve};

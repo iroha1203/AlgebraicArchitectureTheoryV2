@@ -36,21 +36,6 @@ pub(crate) struct DecomposedRepairArgs<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct OrdRat(IrRat);
-
-impl PartialOrd for OrdRat {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for OrdRat {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.0.cmp_math(&other.0)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 struct ComponentSolution {
     cost: IrRat,
     changed_count: usize,
@@ -637,10 +622,10 @@ pub(crate) fn solve_decomposed_finite_repair(
             .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
             });
-        let mut heap: BinaryHeap<Reverse<(OrdRat, Vec<usize>)>> = BinaryHeap::new();
+        let mut heap: BinaryHeap<Reverse<(IrRat, Vec<usize>)>> = BinaryHeap::new();
         let mut seen_idx: BTreeSet<Vec<usize>> = BTreeSet::new();
         seen_idx.insert(init_idx.clone());
-        heap.push(Reverse((OrdRat(init_cost), init_idx)));
+        heap.push(Reverse((init_cost, init_idx)));
 
         let max_attempts = emit_limit
             .saturating_mul(8)
@@ -663,7 +648,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                             .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
                                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
                             });
-                        heap.push(Reverse((OrdRat(nxt_cost), nxt)));
+                        heap.push(Reverse((nxt_cost, nxt)));
                     }
                 }
             }

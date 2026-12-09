@@ -18,18 +18,7 @@ use archsig_lang::parser::{
 use archsig_lang::span::{SourceFile, Span};
 use std::fs;
 
-fn check_inline(schema: &str, law: &str, map: &str) -> archsig_lang::check::CheckedBundle {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap()
-}
+use archsig_lang::test_support::check_inline;
 
 #[test]
 fn regression_finding1_utf8_provenance_and_eof_line_clamp() {

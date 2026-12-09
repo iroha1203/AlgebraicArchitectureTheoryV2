@@ -222,7 +222,10 @@ pub fn compile_and_run_plan_obs(
     match req.mode {
         PlanObsMode::FromHandle => {
             let (href, loaded) = preloaded_handle.ok_or_else(|| {
-                IrError::internal("missing_handle", "preloaded handle missing for plan-obs --from")
+                IrError::internal(
+                    "missing_handle",
+                    "preloaded handle missing for plan-obs --from",
+                )
             })?;
             run_plan_obs_from_handle(ctx, req, &href, &loaded, &cache_key, &canonical_args)
         }

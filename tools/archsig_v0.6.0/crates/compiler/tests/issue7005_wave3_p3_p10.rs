@@ -6,7 +6,7 @@
 //! - S-3: 深い合成 `TypedExpr` に対する `eval_expr` および深い `ValueExpr` の `lower_value_expr` が
 //!   スタックオーバーフローせず安全に終了すること
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

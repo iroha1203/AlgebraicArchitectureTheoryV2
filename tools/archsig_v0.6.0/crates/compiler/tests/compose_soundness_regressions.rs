@@ -1,6 +1,6 @@
 //! Stage B-3 PR #6884 敵対レビュー指摘 1–6 の回帰テスト（偽陽性・黙殺・フォールバック遮断）。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

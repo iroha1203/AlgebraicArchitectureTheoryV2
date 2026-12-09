@@ -1,6 +1,6 @@
 //! Issue #7046 CLI 回帰テスト: `-H` デコード/重複抑止、`explain` candidate 件数、`status`/`help` 人間向け表示、禁止語彙・Debug 名排除。
 
-mod common;
+use crate::common;
 
 use archsig_ir::{Verdict, WireJson};
 use common::{TRes, TempWs, cli, parse_env};

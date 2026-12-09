@@ -6,7 +6,7 @@
 //! - P-14: `verify` の既定 50 件上限・`--max-violations <N>`・`--all-violations`・
 //!   違反総数/打ち切り明示・`--jobs 1` vs `--jobs 4` 決定論一致・不正/競合フラグ拒否（exit 64）
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{

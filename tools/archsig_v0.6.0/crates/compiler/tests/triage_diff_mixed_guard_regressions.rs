@@ -1,6 +1,6 @@
 //! PR #6892 Rerun 6/7 混合分岐ガード（Let/View引数/SCC再帰/Eq/Implies/混合FieldAccess/先頭Noneリスト）回帰テスト。
 
-mod common;
+use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;

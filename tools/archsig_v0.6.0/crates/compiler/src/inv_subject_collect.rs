@@ -43,7 +43,6 @@ pub(crate) struct SubjectCollectCtx<'a> {
     pub overlay: Option<&'a SnapshotOverlay>,
     pub ref_graph: Option<&'a SnapshotRefGraph>,
     pub varying_coords: &'a BTreeSet<String>,
-    pub varying_rev_reachable: Option<&'a BTreeSet<String>>,
     pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
     pub field_types: &'a BTreeMap<String, ResolvedType>,
     pub dep_mode: DepAnalysisMode,
@@ -594,7 +593,6 @@ pub(crate) fn collect_subjects_for_1param_inv(
                     visited: &visited,
                     graph,
                 };
-                let _ = sctx.varying_rev_reachable;
                 probe_deferred_quant_subjects(sctx, &deferred, &penv)?
             };
             for sid in probed {

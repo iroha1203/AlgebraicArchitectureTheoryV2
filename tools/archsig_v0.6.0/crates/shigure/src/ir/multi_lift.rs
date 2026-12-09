@@ -140,14 +140,19 @@ pub fn validate_multi_lift_task(
             ));
         }
         let pset: BTreeSet<&str> = ov.patches.iter().map(String::as_str).collect();
-        if ov.patches.len() < 3 || pset.len() != ov.patches.len() || ov.patches.iter().any(|p| p.trim().is_empty()) {
+        if ov.patches.len() < 3
+            || pset.len() != ov.patches.len()
+            || ov.patches.iter().any(|p| p.trim().is_empty())
+        {
             return Err(err(
                 "nonabelian_overlap requires at least 3 distinct non-empty patches",
             ));
         }
         for (p1, p2, g) in &ov.transitions {
             if !pset.contains(p1.as_str()) || !pset.contains(p2.as_str()) || *g >= g_len {
-                return Err(err("nonabelian_overlap transition references invalid patch or group element"));
+                return Err(err(
+                    "nonabelian_overlap transition references invalid patch or group element",
+                ));
             }
         }
         for (p1, p2, gs) in ov.allowed.iter().chain(&ov.psis) {
@@ -155,7 +160,9 @@ pub fn validate_multi_lift_task(
                 || !pset.contains(p2.as_str())
                 || gs.iter().any(|&g| g >= g_len)
             {
-                return Err(err("nonabelian_overlap patch pair or group element out of bounds"));
+                return Err(err(
+                    "nonabelian_overlap patch pair or group element out of bounds",
+                ));
             }
         }
         for (p1, p2, p3, g) in &ov.cocycles {
@@ -164,7 +171,9 @@ pub fn validate_multi_lift_task(
                 || !pset.contains(p3.as_str())
                 || *g >= g_len
             {
-                return Err(err("nonabelian_overlap cocycle references invalid patch or group element"));
+                return Err(err(
+                    "nonabelian_overlap cocycle references invalid patch or group element",
+                ));
             }
         }
     }

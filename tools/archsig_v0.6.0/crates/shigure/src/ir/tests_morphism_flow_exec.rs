@@ -1,6 +1,43 @@
 use super::*;
-use crate::solver::{ShigureQueryKind, execute_shigure_task};
+use crate::ir::result::SolverOutcome;
+use crate::solver::solve_path_task;
 use std::collections::BTreeMap;
+
+fn run_enlarged_protocol(
+    comparison: ComparisonPair,
+    change_spec: ChangeSpec,
+    eval_condition: Option<EvalCondition>,
+) -> SolverOutcome {
+    let spec = PathSpec {
+        name: "dl_check".into(),
+        kind: PathKind::EnlargedProtocolExecutionPath,
+        direction: MorphismDirection::TimeOrder,
+        query_mode: PathQueryMode::Find,
+        length: Some(1),
+        vertices: BTreeMap::new(),
+        rules: vec![],
+        start: None,
+        end: None,
+        protocol: Some(ProtocolExecutionSpec {
+            comparison,
+            start_phase: "Active".into(),
+            start_laws: vec![StateLaw {
+                name: "start_x_zero".into(),
+                kind: LawKind::Representation,
+                polynomial: PolyExpr::state("x"),
+                provenance: None,
+            }],
+            end_phase: "Active".into(),
+            end_laws: vec![],
+            allowed_ops: vec!["apply".into()],
+        }),
+        change_spec,
+        eval_condition,
+        provenance: Provenance::new(vec![origin()], vec![MathClause::G140P5Dot2]),
+    };
+    let task = CheckedPathTask::validate(spec).expect("valid enlarged protocol task");
+    solve_path_task(&task)
+}
 
 fn origin() -> SourceRef {
     SourceRef::new("phase2-review-reg", OriginKind::HumanAdopted).with_location(
@@ -170,15 +207,16 @@ fn f2_operation_domain_laws_participate_in_preservation_and_param_free_check() {
         provenance: Provenance::new(vec![origin()], vec![MathClause::G140G2]),
     };
 
-    let task_without_dl = CheckedShigureTask::validate(
+    let out_without = run_enlarged_protocol(
         pair_no_dl.clone(),
         empty_change("H", vec![]),
         Some(cond_closure.clone()),
-    )
-    .expect("valid task without dl");
-    let out_without =
-        execute_shigure_task(&task_without_dl, ShigureQueryKind::ConditionalSolutionSpace);
+    );
     assert_eq!(out_without.verdict, Verdict::Refuted);
+    assert_eq!(
+        out_without.path().unwrap().protocol_preservation_verified,
+        Some(false)
+    );
 
     let mut pair_with_dl = pair_no_dl;
     pair_with_dl.after.operations[0].domain_laws.push(StateLaw {
@@ -187,14 +225,16 @@ fn f2_operation_domain_laws_participate_in_preservation_and_param_free_check() {
         polynomial: PolyExpr::state("x"),
         provenance: None,
     });
-    let task_with_dl = CheckedShigureTask::validate(
+    let out_with = run_enlarged_protocol(
         pair_with_dl,
         empty_change("H", vec![]),
         Some(cond_closure.clone()),
-    )
-    .expect("valid task with after domain_laws");
-    let out_with = execute_shigure_task(&task_with_dl, ShigureQueryKind::ConditionalSolutionSpace);
+    );
     assert_eq!(out_with.verdict, Verdict::Established);
+    assert_eq!(
+        out_with.path().unwrap().protocol_preservation_verified,
+        Some(true)
+    );
 
     // 1b. before 側の操作 domain_laws の引き戻しも after.domain_laws なしで Refuted・ありで Established
     let mut before_with_dl = before.clone();
@@ -207,15 +247,15 @@ fn f2_operation_domain_laws_participate_in_preservation_and_param_free_check() {
     let mut after_pullback = after.clone();
     let pair_pb_fail =
         id_edge("AfterDL", "BeforeDL").to_comparison_pair(&after_pullback, &before_with_dl);
-    let task_pb_fail = CheckedShigureTask::validate(
+    let out_pb_fail = run_enlarged_protocol(
         pair_pb_fail,
         empty_change("H", vec![]),
         Some(cond_closure.clone()),
-    )
-    .expect("valid task for before domain pullback failure");
+    );
+    assert_eq!(out_pb_fail.verdict, Verdict::Refuted);
     assert_eq!(
-        execute_shigure_task(&task_pb_fail, ShigureQueryKind::ConditionalSolutionSpace).verdict,
-        Verdict::Refuted
+        out_pb_fail.path().unwrap().protocol_preservation_verified,
+        Some(false)
     );
     after_pullback.operations[0].domain_laws.push(StateLaw {
         name: "after_req_x_zero".into(),
@@ -225,12 +265,12 @@ fn f2_operation_domain_laws_participate_in_preservation_and_param_free_check() {
     });
     let pair_pb_ok =
         id_edge("AfterDL", "BeforeDL").to_comparison_pair(&after_pullback, &before_with_dl);
-    let task_pb_ok =
-        CheckedShigureTask::validate(pair_pb_ok, empty_change("H", vec![]), Some(cond_closure))
-            .expect("valid task for before domain pullback match");
+    let out_pb_ok =
+        run_enlarged_protocol(pair_pb_ok, empty_change("H", vec![]), Some(cond_closure));
+    assert_eq!(out_pb_ok.verdict, Verdict::Established);
     assert_eq!(
-        execute_shigure_task(&task_pb_ok, ShigureQueryKind::ConditionalSolutionSpace).verdict,
-        Verdict::Established
+        out_pb_ok.path().unwrap().protocol_preservation_verified,
+        Some(true)
     );
 
     // 2. before 側の domain_laws に ParamVar が含まれる場合もパラメータフリー検査で沈黙する
@@ -241,9 +281,7 @@ fn f2_operation_domain_laws_participate_in_preservation_and_param_free_check() {
         provenance: None,
     });
     let pair_p = id_edge("AfterDL", "BeforeDL").to_comparison_pair(&after, &before);
-    let task_p = CheckedShigureTask::validate(pair_p, empty_change("H", vec!["k"]), None)
-        .expect("IR validates");
-    let out_p = execute_shigure_task(&task_p, ShigureQueryKind::SemanticPreservation);
+    let out_p = run_enlarged_protocol(pair_p, empty_change("H", vec!["k"]), None);
     assert!(matches!(
         out_p.verdict,
         Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
