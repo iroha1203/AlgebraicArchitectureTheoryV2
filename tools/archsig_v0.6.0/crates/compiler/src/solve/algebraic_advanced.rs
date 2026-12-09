@@ -276,7 +276,7 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
                 cache_key: dctx.cache_key,
                 backends: vec![BackendKind::ShigureSolve],
                 code,
-                limit_info: None,
+                limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),

@@ -498,7 +498,7 @@ fn lower_quant_constraint(
                         .insert(var.to_string(), PolyExpr::constant(sc));
                 } else if let IrValue::Rat(r) = &v
                     && matches!(acc.domain, CoeffDomain::Q)
-                    && let Some(sc) = ScalarLit::rat(r.num.clone(), r.den.clone())
+                    && let Some(sc) = ScalarLit::rat(r.num().clone(), r.den().clone())
                 {
                     sub.var_polys
                         .insert(var.to_string(), PolyExpr::constant(sc));

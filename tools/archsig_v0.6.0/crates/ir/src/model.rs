@@ -23,11 +23,22 @@ use std::collections::{BTreeMap, BTreeSet};
 /// 既約分母正の厳密有理数。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IrRat {
-    pub num: BigInt,
-    pub den: BigInt,
+    num: BigInt,
+    den: BigInt,
 }
 
 impl IrRat {
+    pub fn num(&self) -> &BigInt {
+        &self.num
+    }
+
+    pub fn den(&self) -> &BigInt {
+        &self.den
+    }
+
+    pub fn into_parts(self) -> (BigInt, BigInt) {
+        (self.num, self.den)
+    }
     pub fn from_i64(n: i64) -> Self {
         Self {
             num: BigInt::from(n),
@@ -699,7 +710,7 @@ mod tests {
     fn ir_rat_try_new_rejects_zero_denominator() {
         assert!(IrRat::try_new(BigInt::from(1), BigInt::from(0)).is_none());
         let reduced = IrRat::try_new(BigInt::from(4), BigInt::from(-6)).unwrap();
-        assert_eq!(reduced.num, BigInt::from(-2));
-        assert_eq!(reduced.den, BigInt::from(3));
+        assert_eq!(reduced.num(), &BigInt::from(-2));
+        assert_eq!(reduced.den(), &BigInt::from(3));
     }
 }

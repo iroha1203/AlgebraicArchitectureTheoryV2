@@ -965,7 +965,8 @@ fn aggregate_compare_reading_outcomes(
     for (tag, o) in &all_outcomes {
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, acts) = map_silence_reason(reason);
-            return finalize_compose_undet(
+            let limit_info = crate::shigure_silence::silence_reason_limit_info(reason);
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -978,6 +979,7 @@ fn aggregate_compare_reading_outcomes(
                     next_actions: acts,
                     inputs_doc: args.inputs_doc,
                 },
+                limit_info,
             );
         }
     }

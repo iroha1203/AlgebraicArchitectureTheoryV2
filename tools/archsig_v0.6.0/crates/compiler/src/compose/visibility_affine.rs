@@ -15,7 +15,7 @@ use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::model::IrExpose;
 use archsig_ir::{
     FieldState, IrChange, IrChangeClause, IrError, IrExposeClause, IrInvariant, IrResult,
-    IrSnapshot, IrValue, TypedExpr, UndeterminedCode, UnifiedIr,
+    IrSnapshot, IrValue, ResourceLimitInfo, TypedExpr, UndeterminedCode, UnifiedIr,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::VarOrder;
@@ -42,6 +42,7 @@ pub(crate) struct AffineVisArgs<'a> {
 pub(crate) enum AffineVisBuild {
     Ready(Box<VisibilityTaskSpec>),
     Interrupted(Signal, String),
+    ResourceLimitExceeded(ResourceLimitInfo, String),
     Undetermined(UndeterminedCode, String),
     Unobserved(BTreeSet<SlotKey>, String),
 }
@@ -59,8 +60,8 @@ fn raw_slots_to_keys(snap_id: &str, slots: BTreeSet<String>) -> BTreeSet<SlotKey
 fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> AffineVisBuild {
     match err {
         PolyLowerError::Cancelled { signal, detail } => AffineVisBuild::Interrupted(signal, detail),
-        PolyLowerError::ResourceLimitExceeded { detail, .. } => {
-            AffineVisBuild::Undetermined(UndeterminedCode::ResourceLimitExceeded, detail)
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            AffineVisBuild::ResourceLimitExceeded(info, detail)
         }
         PolyLowerError::Unobserved(slots) => {
             let detail = format!(
@@ -402,6 +403,9 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             ExposeMatOutcome::Undetermined(code, msg) => {
                 return Ok(AffineVisBuild::Undetermined(code, msg));
             }
+            ExposeMatOutcome::ResourceLimitExceeded(info, msg) => {
+                return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
+            }
         };
         patch_rows.push(pub_mat.clone());
         patches.push(VisibilityAffinePatchSpec {
@@ -446,6 +450,9 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 }
                 ExposeMatOutcome::Undetermined(code, msg) => {
                     return Ok(AffineVisBuild::Undetermined(code, msg));
+                }
+                ExposeMatOutcome::ResourceLimitExceeded(info, msg) => {
+                    return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
                 }
             };
             candidates.push(VisibilityAffineCandidateSpec {
@@ -503,6 +510,7 @@ enum ExposeMatOutcome {
     Nonlinear,
     Unobserved(BTreeSet<SlotKey>, String),
     Interrupted(Signal, String),
+    ResourceLimitExceeded(ResourceLimitInfo, String),
     Undetermined(UndeterminedCode, String),
     Unsupported(String),
 }
@@ -511,6 +519,9 @@ impl ExposeMatOutcome {
     fn from_vis_build(early: AffineVisBuild) -> Self {
         match early {
             AffineVisBuild::Interrupted(sig, msg) => Self::Interrupted(sig, msg),
+            AffineVisBuild::ResourceLimitExceeded(info, msg) => {
+                Self::ResourceLimitExceeded(info, msg)
+            }
             AffineVisBuild::Unobserved(slots, msg) => Self::Unobserved(slots, msg),
             AffineVisBuild::Undetermined(UndeterminedCode::ApplicabilityConditionNotMet, msg) => {
                 Self::Unsupported(msg)
@@ -543,12 +554,17 @@ fn try_affine_row_checked(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
         }) => {
             if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                 Err(AffineVisBuild::Unobserved(missing_slots, detail))
+            } else if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = limit_info
+            {
+                Err(AffineVisBuild::ResourceLimitExceeded(info, detail))
             } else {
                 Err(AffineVisBuild::Undetermined(code, detail))
             }

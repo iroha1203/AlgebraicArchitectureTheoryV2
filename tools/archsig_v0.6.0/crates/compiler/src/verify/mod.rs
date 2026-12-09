@@ -438,24 +438,38 @@ pub fn compile_and_run_verify_with_jobs(
                 missing_slots,
                 detail,
                 locations,
-                ..
+                limit_info,
             } => {
                 if *code == archsig_ir::UndeterminedCode::UnobservedDependency
                     || !missing_slots.is_empty()
                 {
                     has_missing = true;
                 } else {
+                    let detail_doc = if let Some(info) = limit_info {
+                        archsig_ir::finding_detail::undetermined_detail_with_extras(
+                            *code,
+                            detail,
+                            &[
+                                ("invariant", WireJson::Str(out.qname.clone())),
+                                ("limit_name", WireJson::Str(info.limit_name.clone())),
+                                ("limit", WireJson::Nat(info.limit)),
+                                ("observed", WireJson::Nat(info.observed)),
+                            ],
+                        )
+                    } else {
+                        archsig_ir::finding_detail::undetermined_detail_with_extras(
+                            *code,
+                            detail,
+                            &[("invariant", WireJson::Str(out.qname.clone()))],
+                        )
+                    };
                     non_missing_undet_findings.push(Finding {
                         id: format!("f_undet_{idx}"),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Blocking,
                         code: FindingCode::Undetermined(*code),
                         title: detail.clone(),
-                        detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                            *code,
-                            detail,
-                            &[("invariant", WireJson::Str(out.qname.clone()))],
-                        ),
+                        detail: detail_doc,
                         locations: locations.clone(),
                     });
                 }

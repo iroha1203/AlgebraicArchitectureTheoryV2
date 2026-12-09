@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 pub(crate) enum HolonomyCheckOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    ResourceLimitExceeded(String),
+    ResourceLimitExceeded(Option<archsig_ir::ResourceLimitInfo>, String),
     Undetermined {
         code: UndeterminedCode,
         detail: String,
@@ -109,20 +109,23 @@ pub(crate) fn run_compose_holonomy_symmetry(
         HolonomyCheckOutcome::Interrupted(sig, detail) => {
             finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc)
         }
-        HolonomyCheckOutcome::ResourceLimitExceeded(detail) => finalize_compose_undet(
-            ctx,
-            ComposeUndetArgs {
-                canon,
-                cache_key,
-                backends,
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail,
-                locations: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-            },
-        ),
+        HolonomyCheckOutcome::ResourceLimitExceeded(limit_info, detail) => {
+            crate::compose::finalize_compose_undet_with_limit(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+                limit_info,
+            )
+        }
         HolonomyCheckOutcome::Undetermined {
             code,
             detail,
@@ -256,10 +259,13 @@ pub(crate) fn check_compose_holonomy_symmetry(
         }
         Err(EvalError::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info,
             detail,
             ..
         }) => {
-            return Ok(HolonomyCheckOutcome::ResourceLimitExceeded(detail));
+            return Ok(HolonomyCheckOutcome::ResourceLimitExceeded(
+                limit_info, detail,
+            ));
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
@@ -292,9 +298,17 @@ pub(crate) fn check_compose_holonomy_symmetry(
         Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
             Ok(HolonomyCheckOutcome::Interrupted(signal, detail))
         }
-        Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
-            Ok(HolonomyCheckOutcome::ResourceLimitExceeded(detail))
-        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Ok(HolonomyCheckOutcome::ResourceLimitExceeded(
+            Some(archsig_ir::ResourceLimitInfo::new(
+                limit_name, limit, observed,
+            )),
+            detail,
+        )),
         Ok(Err(e)) => Ok(HolonomyCheckOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: e.to_string(),

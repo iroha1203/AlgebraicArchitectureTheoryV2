@@ -164,7 +164,7 @@ pub fn scalar_from_typed_ir_value(
         (IrValue::Int(n), ResolvedType::Z, CoeffDomain::Z) => Some(ScalarLit::int(n.clone())),
         (IrValue::Int(n), ResolvedType::Q, CoeffDomain::Q) => ScalarLit::rat(n.clone(), 1),
         (IrValue::Rat(r), ResolvedType::Q, CoeffDomain::Q) => {
-            ScalarLit::rat(r.num.clone(), r.den.clone())
+            ScalarLit::rat(r.num().clone(), r.den().clone())
         }
         (IrValue::Fp { value: v, modulus }, ResolvedType::Fp(p), CoeffDomain::Fp(dp))
             if modulus == p && p == dp =>

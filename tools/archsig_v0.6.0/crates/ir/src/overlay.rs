@@ -294,8 +294,8 @@ pub fn encode_ir_value(val: &IrValue) -> WireJson {
         ]),
         IrValue::Rat(r) => WireJson::obj([
             ("kind", WireJson::Str("q".into())),
-            ("num", WireJson::Str(r.num.to_string())),
-            ("den", WireJson::Str(r.den.to_string())),
+            ("num", WireJson::Str(r.num().to_string())),
+            ("den", WireJson::Str(r.den().to_string())),
         ]),
         IrValue::Fp { value, modulus } => WireJson::obj([
             ("kind", WireJson::Str("fp".into())),

@@ -34,8 +34,9 @@ use archsig_ir::model::{IrChange, IrCorrespondence, IrExpose, IrMigration};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
-    IrError, IrInvariant, IrRat, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson, WireJsonExt,
+    IrError, IrInvariant, IrRat, IrResult, NextAction, ProofScopeKind, ResourceLimitInfo,
+    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    WireJsonExt,
 };
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
@@ -219,7 +220,7 @@ pub(crate) fn resolve_change_ir<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult
 }
 
 pub(crate) fn rat_or_int_to_rat(r: &IrRat) -> Option<archsig_shigure::algebra::scalar::Rat> {
-    archsig_shigure::algebra::scalar::Rat::new(r.num.clone(), r.den.clone())
+    archsig_shigure::algebra::scalar::Rat::new(r.num().clone(), r.den().clone())
 }
 
 pub(crate) fn resolve_expose<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<&'a IrExpose> {
@@ -493,17 +494,36 @@ pub(crate) fn finalize_compose_undet(
     ctx: &CompileCtx<'_>,
     args: ComposeUndetArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_compose_undet_with_limit(ctx, args, None)
+}
+
+pub(crate) fn finalize_compose_undet_with_limit(
+    ctx: &CompileCtx<'_>,
+    args: ComposeUndetArgs<'_>,
+    limit_info: Option<ResourceLimitInfo>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut acts = args.next_actions;
     if acts.is_empty() {
-        acts = actions_for_undetermined(args.code, None, &args.detail);
+        acts = actions_for_undetermined(args.code, limit_info.as_ref(), &args.detail);
     }
-    let mut finding = crate::shigure_bridge::make_undetermined_finding(
-        "f_compose_undet",
-        args.code,
-        args.detail.clone(),
-        args.detail.clone(),
-        &[],
-    );
+    let mut finding = if args.code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = limit_info.as_ref()
+    {
+        make_resource_limit_finding(
+            "f_compose_undet",
+            args.detail.clone(),
+            args.detail.clone(),
+            info,
+        )
+    } else {
+        crate::shigure_bridge::make_undetermined_finding(
+            "f_compose_undet",
+            args.code,
+            args.detail.clone(),
+            args.detail.clone(),
+            &[],
+        )
+    };
     finding.locations = args.locations;
     finalize_compute_outcome(
         ctx,

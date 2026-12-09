@@ -29,8 +29,11 @@ pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Opti
 }
 
 pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::try_new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
-        .expect("nonzero IrRat denominators")
+    IrRat::try_new(
+        a.num() * b.den() + b.num() * a.den(),
+        a.den() * b.den(),
+    )
+    .expect("nonzero IrRat denominators")
 }
 
 pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;

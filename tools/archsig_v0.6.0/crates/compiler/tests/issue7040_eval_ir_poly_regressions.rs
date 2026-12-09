@@ -9,7 +9,10 @@ use archsig_compiler::{
     compile_and_run_verify,
 };
 use archsig_eval::{SlotKey, plan_needed_observations};
-use archsig_ir::{FieldState, IrRat, IrValue, SourceFreshness, UndeterminedCode, Verdict};
+use archsig_ir::{
+    FieldState, IrRat, IrValue, NextAction, SourceFreshness, UndeterminedCode, Verdict,
+    WireJsonExt,
+};
 use common::compile_inline;
 use num_bigint::BigInt;
 use std::collections::BTreeSet;
@@ -896,5 +899,224 @@ archmap MNP using SNP {
             .all(|f| f.code != UndeterminedCode::NonlinearPointExistenceOutOfScope.as_str()),
         "non-polynomial `if` must not be misclassified as nonlinear_point_existence_out_of_scope: {:?}",
         env.findings
+    );
+}
+
+#[test]
+fn issue7060_visibility_finite_resource_limit_preserves_limit_info_and_adjust_limit() {
+    let schema = r#"
+schema SVLim version 1 {
+  entity E "e" {
+    flag: Bool "flag";
+  }
+}
+"#;
+    let law = r#"
+law LVLim using SVLim {
+  expose ex(e: E) {
+    reads e.flag;
+  }
+  invariant required flag_ok(e: E) {
+    e.flag == true
+  }
+  change set_flag(e: E, f: Bool) {
+    allow e.flag = f;
+  }
+}
+"#;
+    let map = r#"
+archmap MVLim using SVLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      flag = true;
+    }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_enum_points = 1;
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            snapshots: vec!["v1".to_owned()],
+            exposes: vec!["LVLim.ex".to_owned()],
+            change: Some("LVLim.set_flag".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    let finding = env
+        .findings
+        .iter()
+        .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+        .expect("expected ResourceLimitExceeded finding");
+    let detail_json = finding.detail.to_canonical_json_line();
+    assert!(
+        detail_json.contains("\"limit_name\":\"max_enum_points\"")
+            && detail_json.contains("\"limit\":1")
+            && detail_json.contains("\"observed\":2"),
+        "expected structured limit fields in Finding.detail, got {detail_json}"
+    );
+    assert!(
+        env.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::AdjustLimit {
+                limit_name,
+                current: 1,
+                observed: 2,
+                ..
+            } if limit_name == "max_enum_points"
+        )),
+        "expected NextAction::AdjustLimit, got {:?}",
+        env.next_actions
+    );
+}
+
+#[test]
+fn issue7060_verify_partial_binding_limit_preserves_limit_info_in_finding() {
+    let schema = r#"
+schema SPLim version 1 {
+  entity E "e" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#;
+    let law = r#"
+law LPLim using SPLim {
+  invariant required pair_ok(a: E, b: E) {
+    a.x + b.y == 10
+  }
+}
+"#;
+    let map = r#"
+archmap MPLim using SPLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 5;
+    }
+    subject e2: E {
+      x = 5;
+      y = 5;
+    }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_enum_points = 1;
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["LPLim.pair_ok".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    let finding = env
+        .findings
+        .iter()
+        .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+        .expect("expected ResourceLimitExceeded finding in partial verify");
+    let detail_json = finding.detail.to_canonical_json_line();
+    assert!(
+        detail_json.contains("\"limit_name\":\"max_enum_points\"")
+            && detail_json.contains("\"limit\":1")
+            && detail_json.contains("\"observed\":2"),
+        "expected structured limit fields in Finding.detail, got {detail_json}"
+    );
+    assert!(
+        env.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::AdjustLimit {
+                limit_name,
+                current: 1,
+                observed: 2,
+                ..
+            } if limit_name == "max_enum_points"
+        )),
+        "expected NextAction::AdjustLimit, got {:?}",
+        env.next_actions
+    );
+}
+
+#[test]
+fn issue7060_internal_replace_non_poly_invariant_not_misclassified_as_nonlinear() {
+    let schema = r#"
+schema SIR version 1 {
+  entity E "e" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law_before = r#"
+law LIRBefore using SIR {
+  expose boundary(e: E) {
+    reads e.x;
+  }
+  invariant required branch_ok(e: E) {
+    if e.x == 1/1 then e.y == 2/1 else e.y == 3/1
+  }
+}
+"#;
+    let law_after = r#"
+law LIRAfter using SIR {
+  expose boundary(e: E) {
+    reads e.x;
+  }
+  invariant required simple_ok(e: E) {
+    e.x + e.y == 3/1
+  }
+}
+"#;
+    let map = r#"
+archmap MIR using SIR {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 1/1;
+      y = 2/1;
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, &format!("{law_before}\n{law_after}"), map);
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    let (env, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::InternalReplace,
+            before_law: Some("LIRBefore".to_owned()),
+            after_law: Some("LIRAfter".to_owned()),
+            exposes: vec!["LIRBefore.boundary".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    assert!(
+        env.summary
+            .contains("internal-replace requires polynomial equality constraints"),
+        "expected non-polynomial ApplicabilityConditionNotMet reason, got summary={:?}",
+        env.summary
+    );
+    assert!(
+        !env.summary.contains("nonlinear_out_of_scope"),
+        "must not misclassify non-polynomial `if` as nonlinear_out_of_scope: {:?}",
+        env.summary
     );
 }

@@ -518,13 +518,14 @@ pub fn run_migrate(
         }
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, mut acts) = map_silence_reason(reason);
+            let limit_info = crate::shigure_silence::silence_reason_limit_info(reason);
             if acts.is_empty() && code == UndeterminedCode::UnboundedSearchOutOfScope {
                 acts.push(NextAction::RunCommand {
                     command: format!("archsig compose --migrate {} --max-steps 4", mig.qname),
                     reason: "specify bounded steps".to_owned(),
                 });
             }
-            return finalize_compose_undet(
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -537,6 +538,7 @@ pub fn run_migrate(
                     next_actions: acts,
                     inputs_doc,
                 },
+                limit_info,
             );
         }
     }
@@ -688,11 +690,14 @@ pub fn run_migrate(
         crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
-        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(detail) => {
+        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(
+            limit_info,
+            detail,
+        ) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            return finalize_compose_undet(
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -705,6 +710,7 @@ pub fn run_migrate(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+                limit_info,
             );
         }
         crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(detail) => {
@@ -765,11 +771,14 @@ pub fn run_migrate(
         crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
-        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(detail) => {
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+            limit_info,
+            detail,
+        ) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            return finalize_compose_undet(
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -782,6 +791,7 @@ pub fn run_migrate(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+                limit_info,
             );
         }
         crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {

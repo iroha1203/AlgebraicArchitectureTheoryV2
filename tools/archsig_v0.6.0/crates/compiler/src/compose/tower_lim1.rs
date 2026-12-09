@@ -8,7 +8,7 @@ use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_eval::EvalError;
 use archsig_ir::{
     CoeffDomainStats, Finding, FindingCode, FindingKind, IrCorrClause, IrCorrespondence, IrResult,
-    Severity, WireJson,
+    ResourceLimitInfo, Severity, WireJson,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum MigrateTowerOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    ResourceLimitExceeded(String),
+    ResourceLimitExceeded(Option<ResourceLimitInfo>, String),
     Undetermined(String),
     Report {
         report: Box<TowerLim1Report>,
@@ -65,14 +65,26 @@ pub(crate) fn check_migrate_correspondence_tower(
             Ok(MigrateTowerOutcome::Interrupted(signal, detail))
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
-        })) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(format!(
-            "[{limit_name}] {detail}"
-        ))),
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(
+            Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
+        )),
         Ok(Err(other)) => Ok(MigrateTowerOutcome::Undetermined(other.to_string())),
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(MigrateTowerOutcome::Interrupted(signal, detail))
         }
+        Err(EvalError::Undetermined {
+            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+            limit_info,
+            detail,
+            ..
+        }) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(
+            limit_info, detail,
+        )),
         Err(EvalError::Undetermined { detail, .. }) => {
             Ok(MigrateTowerOutcome::Undetermined(detail))
         }
@@ -182,16 +194,14 @@ fn collect_entity_scalar_fields(
     (!scalar_fields.is_empty()).then_some(scalar_fields)
 }
 
-fn poly_lower_err_to_tower(err: PolyLowerError) -> Result<(), MigrateTowerOutcome> {
+/// 非多項式・非等式・非線形のみ「周期塔対象外 (`Ok(())`)」とし、中断・資源上限・未観測・係数域エラーを伝播する。
+fn fatal_tower_lower_err(err: PolyLowerError) -> Result<(), MigrateTowerOutcome> {
     match err {
         PolyLowerError::Cancelled { signal, detail } => {
             Err(MigrateTowerOutcome::Interrupted(signal, detail))
         }
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
-            Err(MigrateTowerOutcome::ResourceLimitExceeded(format!(
-                "[{}] {detail}",
-                info.limit_name
-            )))
+            Err(MigrateTowerOutcome::ResourceLimitExceeded(Some(info), detail))
         }
         PolyLowerError::Unobserved(_) | PolyLowerError::UnsupportedCoeffDomain(_) => {
             Err(MigrateTowerOutcome::Undetermined(err.message()))
@@ -254,7 +264,7 @@ fn extract_periodic_tower_from_corrs(
     };
     let domain = match coeff_domain_from_stats(&stats, "correspondence_tower") {
         Ok(d) => d,
-        Err(_) => return Ok(None),
+        Err(msg) => return Err(MigrateTowerOutcome::Undetermined(msg)),
     };
 
     let mut steps = Vec::with_capacity(corrs.len());
@@ -321,14 +331,14 @@ fn extract_step_from_corr(
                 let lp = match expr_to_poly(left, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        poly_lower_err_to_tower(e)?;
+                        fatal_tower_lower_err(e)?;
                         return Ok(None);
                     }
                 };
                 let rp = match expr_to_poly(right, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        poly_lower_err_to_tower(e)?;
+                        fatal_tower_lower_err(e)?;
                         return Ok(None);
                     }
                 };
@@ -344,7 +354,7 @@ fn extract_step_from_corr(
                 let rhs = match expr_to_poly(expr, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        poly_lower_err_to_tower(e)?;
+                        fatal_tower_lower_err(e)?;
                         return Ok(None);
                     }
                 };
@@ -372,7 +382,7 @@ fn extract_step_from_corr(
         let (row, rhs) = match poly_to_affine_row(eq, var_order.vars(), domain) {
             Ok(pair) => pair,
             Err(e) => {
-                poly_lower_err_to_tower(e)?;
+                fatal_tower_lower_err(e)?;
                 return Ok(None);
             }
         };

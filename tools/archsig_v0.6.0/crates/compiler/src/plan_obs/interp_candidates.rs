@@ -537,11 +537,11 @@ pub(crate) fn build_candidate_observations(
 }
 
 pub(crate) fn ceil_ir_rat(r: &archsig_ir::model::IrRat) -> BigInt {
-    if r.den.is_zero() {
+    if r.den().is_zero() {
         BigInt::from(1)
-    } else if r.num.is_zero() {
+    } else if r.num().is_zero() {
         BigInt::from(0)
     } else {
-        (r.num.clone() + r.den.clone() - BigInt::from(1)) / r.den.clone()
+        (r.num().clone() + r.den().clone() - BigInt::from(1)) / r.den().clone()
     }
 }

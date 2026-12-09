@@ -264,11 +264,11 @@ fn has_heterogeneous_allow_costs(prob: &LoweredSolveProblem) -> bool {
     let has_zero = prob
         .allow_slots
         .iter()
-        .any(|s| s.cost.num.sign() == num_bigint::Sign::NoSign);
+        .any(|s| s.cost.num().sign() == num_bigint::Sign::NoSign);
     let has_pos = prob
         .allow_slots
         .iter()
-        .any(|s| s.cost.num.sign() == num_bigint::Sign::Plus);
+        .any(|s| s.cost.num().sign() == num_bigint::Sign::Plus);
     has_zero && has_pos
 }
 
@@ -333,7 +333,7 @@ fn prepare_ariadne_problem<C: AriadneCoeff>(
 
     if extract_candidates {
         for (si, slot) in prob.allow_slots.iter().enumerate() {
-            if slot.cost.num.sign() != num_bigint::Sign::Plus {
+            if slot.cost.num().sign() != num_bigint::Sign::Plus {
                 continue;
             }
             let Some(&(vi, ref alpha, ref b_r)) = slot_expr_vars[si].as_ref() else {

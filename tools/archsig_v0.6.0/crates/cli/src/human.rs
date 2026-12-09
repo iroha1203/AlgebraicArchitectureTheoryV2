@@ -337,11 +337,11 @@ fn format_ir_value_human(val: &IrValue) -> String {
         IrValue::Str(s) => format!("{s:?}"),
         IrValue::Int(n) => n.to_string(),
         IrValue::Rat(r) => {
-            let den = r.den.to_string();
+            let den = r.den().to_string();
             if den == "1" {
-                r.num.to_string()
+                r.num().to_string()
             } else {
-                format!("{}/{}", r.num, den)
+                format!("{}/{}", r.num(), den)
             }
         }
         IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),

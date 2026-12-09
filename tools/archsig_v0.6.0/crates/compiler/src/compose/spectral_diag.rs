@@ -758,7 +758,7 @@ fn expr_to_poly_t(expr: &TypedExpr, param_name: &str) -> Option<PolyT> {
 fn ir_val_to_rat(val: &IrValue) -> Option<Rat> {
     match val {
         IrValue::Int(n) => Some(Rat::from_int(n.clone())),
-        IrValue::Rat(r) => Rat::new(r.num.clone(), r.den.clone()),
+        IrValue::Rat(r) => Rat::new(r.num().clone(), r.den().clone()),
         _ => None,
     }
 }

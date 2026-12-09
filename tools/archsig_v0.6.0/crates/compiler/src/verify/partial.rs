@@ -244,10 +244,24 @@ pub fn run_verify_partial_with_jobs(
                     Some(&limit_info),
                     &detail,
                 ));
+                let detail_doc = archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    &[
+                        ("invariant", WireJson::Str(inv.qname.clone())),
+                        ("target_kind", WireJson::Str("invariant".to_owned())),
+                        (
+                            "limit_name",
+                            WireJson::Str(limit_info.limit_name.clone()),
+                        ),
+                        ("limit", WireJson::Nat(limit_info.limit)),
+                        ("observed", WireJson::Nat(limit_info.observed)),
+                    ],
+                );
                 acc.push_non_contingent(
                     inv,
                     UndeterminedCode::ResourceLimitExceeded,
-                    detail,
+                    detail_doc,
                     snap_id,
                     None,
                     ctx,
@@ -261,10 +275,19 @@ pub fn run_verify_partial_with_jobs(
                 let prep = match outcome {
                     Ok(p) => p,
                     Err(detail) => {
+                        let detail_doc =
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                UndeterminedCode::UnsupportedCompletionClass,
+                                detail,
+                                &[
+                                    ("invariant", WireJson::Str(inv.qname.clone())),
+                                    ("target_kind", WireJson::Str("invariant".to_owned())),
+                                ],
+                            );
                         acc.push_non_contingent(
                             inv,
                             UndeterminedCode::UnsupportedCompletionClass,
-                            detail,
+                            detail_doc,
                             snap_id,
                             subj_bind.as_ref(),
                             ctx,
@@ -477,7 +500,7 @@ impl PartialAgg {
         &mut self,
         inv: &IrInvariant,
         code: UndeterminedCode,
-        detail: String,
+        detail: WireJson,
         snap_id: &str,
         subj_bind: Option<&(String, String)>,
         ctx: &CompileCtx<'_>,
@@ -495,14 +518,7 @@ impl PartialAgg {
             severity: Severity::Blocking,
             code: FindingCode::Undetermined(code),
             title: format!("`{}` の部分補完は未決定です", inv.qname),
-            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                code,
-                detail,
-                &[
-                    ("invariant", WireJson::Str(inv.qname.clone())),
-                    ("target_kind", WireJson::Str("invariant".to_owned())),
-                ],
-            ),
+            detail,
             locations: locs,
         });
     }

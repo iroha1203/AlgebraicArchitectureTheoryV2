@@ -608,7 +608,7 @@ where
                     sanitize_ident(&slot.subject_id),
                     sanitize_ident(&slot.field_name)
                 ));
-                let r = Rat::new(slot.cost.num.clone(), slot.cost.den.clone())
+                let r = Rat::new(slot.cost.num().clone(), slot.cost.den().clone())
                     .unwrap_or_else(Rat::zero);
                 s_cost = s_cost + r;
             }

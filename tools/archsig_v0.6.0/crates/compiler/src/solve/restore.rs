@@ -557,7 +557,7 @@ fn independent_reevaluate(
 fn is_unit_ir_value(val: &IrValue, domain: &CoeffDomain) -> bool {
     match (val, domain) {
         (IrValue::Int(n), CoeffDomain::Z) => *n == BigInt::from(1) || *n == BigInt::from(-1),
-        (IrValue::Rat(r), CoeffDomain::Q) => !r.num.is_zero(),
+        (IrValue::Rat(r), CoeffDomain::Q) => !r.num().is_zero(),
         (IrValue::Int(n), CoeffDomain::Q) => !n.is_zero(),
         (IrValue::Fp { value, modulus }, CoeffDomain::Fp(m)) if modulus == m => {
             !m.is_zero() && !value.mod_floor(&BigInt::from(m.clone())).is_zero()
@@ -710,8 +710,11 @@ pub(crate) fn scalar_to_typed_ir_value(
 }
 
 fn add_rat(a: &IrRat, b: &IrRat) -> Result<IrRat, EvalError> {
-    IrRat::try_new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
-        .ok_or_else(|| EvalError::invalid("zero denominator in rational"))
+    IrRat::try_new(
+        a.num() * b.den() + b.num() * a.den(),
+        a.den() * b.den(),
+    )
+    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))
 }
 
 fn one_scalar(domain: &CoeffDomain) -> Result<ScalarLit, String> {

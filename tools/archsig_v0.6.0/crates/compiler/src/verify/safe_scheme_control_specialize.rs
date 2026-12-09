@@ -414,8 +414,8 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType, ir: &UnifiedIr) -> T
         IrValue::Str(s) => TypedExprKind::String(s.clone()),
         IrValue::Int(n) => TypedExprKind::Int(n.clone()),
         IrValue::Rat(r) => TypedExprKind::Rat {
-            num: r.num.clone(),
-            den: r.den.clone(),
+            num: r.num().clone(),
+            den: r.den().clone(),
         },
         IrValue::Fp { value, modulus } => TypedExprKind::Fp {
             value: value.clone(),

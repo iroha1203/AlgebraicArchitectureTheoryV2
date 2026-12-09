@@ -23,9 +23,9 @@ use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, FindingCode, InvariantRole,
-    IrChangeClause, IrError,
-    IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope,
-    TypedExpr, UndeterminedCode, WireJson, format_typed_expr,
+    IrChangeClause, IrError, IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, TypedExpr, UndeterminedCode, WireJson,
+    format_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
@@ -240,8 +240,8 @@ pub fn run_visibility(
                     ctx, "compose", canon, sig, detail, backends, inputs_doc,
                 );
             }
-            FiniteVisBuild::LimitExceeded(detail) => {
-                return finalize_compose_undet(
+            FiniteVisBuild::LimitExceeded(limit_info, detail) => {
+                return crate::compose::finalize_compose_undet_with_limit(
                     ctx,
                     ComposeUndetArgs {
                         canon,
@@ -254,6 +254,7 @@ pub fn run_visibility(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                    Some(limit_info),
                 );
             }
             FiniteVisBuild::Undetermined(code, detail) => {
@@ -313,6 +314,23 @@ pub fn run_visibility(
                     &missing_keys,
                     detail,
                     inputs_doc,
+                );
+            }
+            AffineVisBuild::ResourceLimitExceeded(limit_info, detail) => {
+                return crate::compose::finalize_compose_undet_with_limit(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                    Some(limit_info),
                 );
             }
             AffineVisBuild::Undetermined(code, detail) => {
@@ -479,7 +497,7 @@ fn finalize_vis_unobserved(
 enum FiniteVisBuild {
     Ready(Box<VisibilityTaskSpec>),
     Interrupted(Signal, String),
-    LimitExceeded(String),
+    LimitExceeded(ResourceLimitInfo, String),
     Undetermined(UndeterminedCode, String),
     Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
 }
@@ -520,6 +538,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
@@ -527,15 +546,23 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                 }
+                if code == UndeterminedCode::ResourceLimitExceeded
+                    && let Some(info) = limit_info
+                {
+                    return Ok(FiniteVisBuild::LimitExceeded(info, detail));
+                }
                 return Ok(FiniteVisBuild::Undetermined(code, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
         if vals.len() > max_pts {
-            return Ok(FiniteVisBuild::LimitExceeded(format!(
-                "visibility parameter `{pname}` domain size {} exceeds max_enum_points={max_pts}",
-                vals.len()
-            )));
+            return Ok(FiniteVisBuild::LimitExceeded(
+                ResourceLimitInfo::new("max_enum_points", max_pts as u64, vals.len() as u64),
+                format!(
+                    "visibility parameter `{pname}` domain size {} exceeds max_enum_points={max_pts}",
+                    vals.len()
+                ),
+            ));
         }
         param_domains.push((pname.clone(), vals));
     }
@@ -555,9 +582,14 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 m.insert(pn.clone(), v.clone());
                 next.push(m);
                 if next.len() > max_pts {
-                    return Ok(FiniteVisBuild::LimitExceeded(format!(
-                        "visibility product tuples exceed max_enum_points={max_pts}"
-                    )));
+                    return Ok(FiniteVisBuild::LimitExceeded(
+                        ResourceLimitInfo::new(
+                            "max_enum_points",
+                            max_pts as u64,
+                            next.len() as u64,
+                        ),
+                        format!("visibility product tuples exceed max_enum_points={max_pts}"),
+                    ));
                 }
             }
         }
@@ -680,12 +712,18 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
             }) => {
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
+                }
+                if code == UndeterminedCode::ResourceLimitExceeded
+                    && let Some(info) = limit_info
+                {
+                    return Ok(FiniteVisBuild::LimitExceeded(info, detail));
                 }
                 return Ok(FiniteVisBuild::Undetermined(code, detail));
             }

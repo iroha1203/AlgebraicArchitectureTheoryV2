@@ -898,7 +898,7 @@ pub(crate) fn scalar_from_value_or_bool(
 }
 
 pub(crate) fn ir_rat_to_cost_lit(rat: &IrRat, _domain: &CoeffDomain) -> Option<ScalarLit> {
-    ScalarLit::rat(rat.num.clone(), rat.den.clone())
+    ScalarLit::rat(rat.num().clone(), rat.den().clone())
 }
 
 fn scalar_is_zero(lit: &ScalarLit) -> bool {

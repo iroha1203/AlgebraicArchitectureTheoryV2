@@ -184,10 +184,13 @@ pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     match (op, v) {
         (UnaryOp::Not, IrValue::Bool(b)) => Ok(EvalVal::Known(IrValue::Bool(!b))),
         (UnaryOp::Neg, IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(-n))),
-        (UnaryOp::Neg, IrValue::Rat(r)) => Ok(EvalVal::Known(IrValue::Rat(
-            IrRat::try_new(-r.num, r.den)
-                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
-        ))),
+        (UnaryOp::Neg, IrValue::Rat(r)) => {
+            let (num, den) = r.into_parts();
+            Ok(EvalVal::Known(IrValue::Rat(
+                IrRat::try_new(-num, den)
+                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+            )))
+        }
         (UnaryOp::Neg, IrValue::Fp { value, modulus }) => {
             let neg = (-value).mod_floor(&BigInt::from(modulus.clone()));
             Ok(EvalVal::Known(IrValue::Fp {
@@ -299,8 +302,9 @@ pub fn eval_pow(
             control,
         )?))),
         EvalVal::Known(IrValue::Rat(r)) => {
-            let num = pow_bigint_checked(r.num, exp, max_bigint_bits, control)?;
-            let den = pow_bigint_checked(r.den, exp, max_bigint_bits, control)?;
+            let (r_num, r_den) = r.into_parts();
+            let num = pow_bigint_checked(r_num, exp, max_bigint_bits, control)?;
+            let den = pow_bigint_checked(r_den, exp, max_bigint_bits, control)?;
             Ok(EvalVal::Known(IrValue::Rat(
                 IrRat::try_new(num, den)
                     .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
@@ -381,8 +385,11 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
         acc = match (acc, item) {
             (IrValue::Int(a), IrValue::Int(b)) => IrValue::Int(a + b),
             (IrValue::Rat(a), IrValue::Rat(b)) => IrValue::Rat(
-                IrRat::try_new(a.num * &b.den + b.num * &a.den, a.den * b.den)
-                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+                IrRat::try_new(
+                    a.num() * b.den() + b.num() * a.den(),
+                    a.den() * b.den(),
+                )
+                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
             ),
             (
                 IrValue::Fp {
@@ -504,9 +511,15 @@ fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
         }
         (IrValue::Rat(a), IrValue::Rat(b)) => {
             let res = match op {
-                BinaryOp::Add => IrRat::try_new(a.num * &b.den + b.num * &a.den, a.den * b.den),
-                BinaryOp::Sub => IrRat::try_new(a.num * &b.den - b.num * &a.den, a.den * b.den),
-                BinaryOp::Mul => IrRat::try_new(a.num * b.num, a.den * b.den),
+                BinaryOp::Add => IrRat::try_new(
+                    a.num() * b.den() + b.num() * a.den(),
+                    a.den() * b.den(),
+                ),
+                BinaryOp::Sub => IrRat::try_new(
+                    a.num() * b.den() - b.num() * a.den(),
+                    a.den() * b.den(),
+                ),
+                BinaryOp::Mul => IrRat::try_new(a.num() * b.num(), a.den() * b.den()),
                 _ => return Err(EvalError::invalid("unexpected arith op")),
             }
             .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
@@ -544,8 +557,8 @@ fn compare_scalars(l: &IrValue, r: &IrValue) -> EvalResult<std::cmp::Ordering> {
     match (l, r) {
         (IrValue::Int(a), IrValue::Int(b)) => Ok(a.cmp(b)),
         (IrValue::Rat(a), IrValue::Rat(b)) => {
-            let lhs = &a.num * &b.den;
-            let rhs = &b.num * &a.den;
+            let lhs = a.num() * b.den();
+            let rhs = b.num() * a.den();
             Ok(lhs.cmp(&rhs))
         }
         (a, b) => Err(EvalError::invalid(format!(
@@ -610,7 +623,7 @@ pub fn match_pattern(
         TypedPatternKind::String(s) => matches!(val, IrValue::Str(v) if v == s),
         TypedPatternKind::Int(n) => match val {
             IrValue::Int(v) => v == n,
-            IrValue::Rat(r) => r.den == BigInt::from(1) && &r.num == n,
+            IrValue::Rat(r) => r.den() == &BigInt::from(1) && r.num() == n,
             _ => false,
         },
         TypedPatternKind::Rat { num, den } => {

@@ -717,7 +717,7 @@ fn solve_numeric_branch(
                     let (code, detail, _) = map_silence_reason(&reason);
                     Ok(BranchOutcome::Undetermined {
                         code,
-                        limit_info: None,
+                        limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
                         detail,
                     })
                 }

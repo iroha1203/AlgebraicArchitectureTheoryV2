@@ -688,7 +688,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                     cache_key: dctx.cache_key,
                     backends: vec![BackendKind::ShigureSolve],
                     code,
-                    limit_info: None,
+                    limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
                     detail,
                     acts,
                     inputs_doc: dctx.inputs_doc.clone(),

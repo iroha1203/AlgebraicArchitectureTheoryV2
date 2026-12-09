@@ -526,9 +526,10 @@ pub fn run_assemble(
                     );
                 }
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+                    limit_info,
                     detail,
                 ) => {
-                    return finalize_compose_undet(
+                    return crate::compose::finalize_compose_undet_with_limit(
                         ctx,
                         ComposeUndetArgs {
                             canon,
@@ -541,6 +542,7 @@ pub fn run_assemble(
                             next_actions: Vec::new(),
                             inputs_doc,
                         },
+                        limit_info,
                     );
                 }
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {

@@ -269,8 +269,11 @@ impl<C: RingCoeff> Poly<C> {
         self.total_degree() <= 1
     }
 
-    /// アフィン多項式を `(row, rhs)`（`row · x = rhs`）へ検証付きで変換する（次数 2 以上・変数範囲外は `None`）。
+    /// アフィン多項式を `(row, rhs)`（`row · x = rhs`）へ検証付きで変換する（次数 2 以上・変数数不整合・変数範囲外は `None`）。
     pub fn try_affine_row(&self, num_vars: usize) -> Option<(Vec<C>, C)> {
+        if self.num_vars != num_vars {
+            return None;
+        }
         let mut row = vec![self.zero_coeff.clone(); num_vars];
         let mut constant = self.zero_coeff.clone();
         for (mono, coeff) in &self.terms {
@@ -1025,5 +1028,18 @@ mod try_affine_row_tests {
 
         // try_affine_rows fails closed on mixed slice
         assert!(try_affine_rows(&[aff, sq], 2).is_none());
+
+        // Dimension mismatch (self.num_vars != num_vars) even on constant polynomial -> None
+        let c3 = Poly {
+            num_vars: 3,
+            zero_coeff: BigInt::from(0),
+            terms: BTreeMap::from([(Monomial::one(3), BigInt::from(7))]),
+        };
+        assert_eq!(c3.try_affine_row(1), None);
+        assert_eq!(c3.try_affine_row(5), None);
+        assert_eq!(
+            c3.try_affine_row(3),
+            Some((vec![BigInt::from(0); 3], BigInt::from(-7)))
+        );
     }
 }
