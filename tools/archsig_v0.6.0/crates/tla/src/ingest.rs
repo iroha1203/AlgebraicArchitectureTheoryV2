@@ -4,7 +4,10 @@ use crate::fs_atomic::{
     PathOriginBase, TlaOutOptions, read_bounded_no_symlink, relative_slash_path_in_root_or_ws,
 };
 use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
-use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot, validate_and_prepare_lock};
+use crate::ingest_map::{
+    AppendSnapshotCtx, LockDriftWarning, append_ingest_snapshot, finalize_workspace_ingest,
+    load_workspace_for_ingest,
+};
 use crate::mapping::{ParsedMapping, parse_mapping_bytes};
 use crate::render::{
     TlaInterruptedArgs, TlaOutcomeArgs, finalize_tla_interrupted, finalize_tla_outcome,
@@ -15,18 +18,14 @@ use archsig_common::limits::DEFAULT_MAX_FILE_BYTES;
 use archsig_ir::provenance::byte_span_to_line_range;
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceFreshness, Verdict, WireJson,
-    WireJsonExt,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceFreshness, SourceLocation,
+    UnifiedIr, Verdict, WireJson, WireJsonExt,
 };
-use archsig_lang::ast::archmap::{OriginMode, SourceAnchor};
+use archsig_lang::ast::archmap::{OriginKind, OriginMode, SourceAnchor};
 use archsig_lang::check::conclusion_injection::detect_conclusion_injection;
-use archsig_lang::check::resolve_ws_root;
 use archsig_lang::fmt::archmap::format_archmap_file;
-use archsig_lang::lock::{
-    digest_bytes, read_bounded_opt_no_symlink, write_atomic_no_symlink_opts, write_lock_atomic_opts,
-};
+use archsig_lang::lock::{digest_bytes, write_atomic_no_symlink_opts, write_lock_atomic_opts};
 use archsig_lang::parser::archmap::parse_archmap_file;
-use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::record::WriteLockGuard;
 use archsig_lang::span::{SourceFile, Span};
 use std::collections::{BTreeMap, BTreeSet};
@@ -150,23 +149,6 @@ pub fn run_tla_ingest(
         .unwrap_or_else(|| format!("tla_{}", sanitize_id(&mapping.module)));
     validate_ingest_ids(&snap_id, req, &mapping, &parsed_log)?;
 
-    let eff_root = resolve_effective_root(req, max_bytes)?;
-    let ws_dir = req
-        .workspace_path
-        .as_deref()
-        .and_then(|p| p.parent())
-        .map(|p| {
-            if p.as_os_str().is_empty() {
-                Path::new(".")
-            } else {
-                p
-            }
-        });
-    let (log_rel_path, log_base) =
-        relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)?;
-    let (map_rel_path, _) =
-        relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)?;
-
     let lock_base = req
         .workspace_path
         .as_deref()
@@ -185,6 +167,36 @@ pub fn run_tla_ingest(
     })?;
     let map_src = SourceFile::new(0, req.map_path.display().to_string(), map_text);
     let mut map_ast = parse_archmap_file(&map_src)?;
+
+    let loaded_ws = match req.workspace_path.as_deref() {
+        Some(ws_path) => Some(load_workspace_for_ingest(
+            ws_path,
+            req.root_dir.as_deref(),
+            &req.map_path,
+            &map_ast,
+            max_bytes,
+        )?),
+        None => None,
+    };
+    let eff_root = loaded_ws
+        .as_ref()
+        .map(|w| w.root_dir.clone())
+        .or_else(|| req.root_dir.clone());
+    let ws_dir = req
+        .workspace_path
+        .as_deref()
+        .and_then(|p| p.parent())
+        .map(|p| {
+            if p.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                p
+            }
+        });
+    let (log_rel_path, log_base) =
+        relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)?;
+    let (map_rel_path, _) =
+        relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)?;
 
     let id_tag = sanitize_id(&snap_id);
     let orig_verdict_id = format!("o_tlc_run_{id_tag}");
@@ -254,6 +266,7 @@ pub fn run_tla_ingest(
             trace_anc: trace_anc.clone(),
             record_entity: req.record_entity.as_deref(),
             record_subject: req.record_subject.as_deref(),
+            pre_bundle: loaded_ws.as_ref().map(|w| &w.pre_bundle),
         },
     )?;
 
@@ -273,14 +286,15 @@ pub fn run_tla_ingest(
     {
         new_anchors.push(a);
     }
-    let next_lock_opt = validate_and_prepare_lock(
-        req.workspace_path.as_deref(),
-        req.root_dir.as_deref(),
-        &req.map_path,
-        reparsed,
-        &new_anchors,
-        max_bytes,
-    )?;
+    let prepared_opt = match loaded_ws {
+        Some(lw) => Some(finalize_workspace_ingest(
+            lw,
+            reparsed,
+            &new_anchors,
+            max_bytes,
+        )?),
+        None => None,
+    };
 
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return finalize_tla_interrupted(TlaInterruptedArgs {
@@ -302,19 +316,28 @@ pub fn run_tla_ingest(
         formatted_map.as_bytes(),
         req.out_opts.no_fsync,
     )?;
-    if let Some((lock_path, next_lock)) = next_lock_opt {
-        write_lock_atomic_opts(&lock_path, &next_lock, req.out_opts.no_fsync)?;
+    if let Some(prep) = &prepared_opt {
+        write_lock_atomic_opts(&prep.lock_path, &prep.next_lock, req.out_opts.no_fsync)?;
     }
 
     build_ingest_outcome(IngestOutcomeInput {
         req,
         mapping: &mapping,
         parsed_log: &parsed_log,
+        log_text,
+        log_rel_path: &log_rel_path,
         effective_corr,
         origin_mode,
         snap_id: &snap_id,
+        orig_verdict_id: &orig_verdict_id,
+        orig_trace_id: &orig_trace_id,
         ce_subject_id,
         rec_subject_id,
+        post_ingest_ir: prepared_opt.as_ref().map(|p| &p.post_ingest_ir),
+        drift_warnings: prepared_opt
+            .as_ref()
+            .map(|p| p.drift_warnings.as_slice())
+            .unwrap_or(&[]),
         inputs_digest: &inputs_digest,
         limits_digest: &limits_digest,
     })
@@ -397,24 +420,6 @@ fn validate_ingest_ids(
     Ok(())
 }
 
-fn resolve_effective_root(req: &TlaIngestRequest, max_bytes: u64) -> IrResult<Option<PathBuf>> {
-    if let Some(r) = &req.root_dir {
-        return Ok(Some(r.clone()));
-    }
-    if let Some(ws_path) = &req.workspace_path {
-        let ws_dir = ws_path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let ws_text = read_bounded_opt_no_symlink(ws_path, Some(max_bytes))?;
-        let ws_src = SourceFile::new(0, ws_path.display().to_string(), ws_text);
-        let ws_ast = parse_workspace_file(&ws_src)?;
-        let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
-        return Ok(Some(root_dir));
-    }
-    Ok(None)
-}
-
 fn make_log_anchor(log_text: &str, log_rel_path: &str, span: (usize, usize)) -> SourceAnchor {
     let (l1, l2) = byte_span_to_line_range(log_text, span.0, span.1).unwrap_or((1, 1));
     SourceAnchor {
@@ -430,11 +435,17 @@ struct IngestOutcomeInput<'a> {
     req: &'a TlaIngestRequest,
     mapping: &'a ParsedMapping,
     parsed_log: &'a ParsedTlcLog,
+    log_text: &'a str,
+    log_rel_path: &'a str,
     effective_corr: &'a str,
     origin_mode: OriginMode,
     snap_id: &'a str,
+    orig_verdict_id: &'a str,
+    orig_trace_id: &'a str,
     ce_subject_id: Option<String>,
     rec_subject_id: Option<String>,
+    post_ingest_ir: Option<&'a UnifiedIr>,
+    drift_warnings: &'a [LockDriftWarning],
     inputs_digest: &'a str,
     limits_digest: &'a str,
 }
@@ -446,11 +457,17 @@ fn build_ingest_outcome(
         req,
         mapping,
         parsed_log,
+        log_text,
+        log_rel_path,
         effective_corr,
         origin_mode,
         snap_id,
+        orig_verdict_id,
+        orig_trace_id,
         ce_subject_id,
         rec_subject_id,
+        post_ingest_ir,
+        drift_warnings,
         inputs_digest,
         limits_digest,
     } = input;
@@ -512,6 +529,36 @@ fn build_ingest_outcome(
         cert.insert("record_subject".to_owned(), WireJson::Str(rec.clone()));
     }
 
+    let (vl1, vl2) = byte_span_to_line_range(
+        log_text,
+        parsed_log.verdict_span.0,
+        parsed_log.verdict_span.1,
+    )
+    .unwrap_or((1, 1));
+    let verdict_loc = SourceLocation {
+        path: log_rel_path.to_owned(),
+        line_start: vl1,
+        line_end: vl2,
+        origin_id: orig_verdict_id.to_owned(),
+        origin_mode,
+        origin_kind: OriginKind::RuntimeObservation,
+    };
+    let trace_loc = parsed_log.final_state_span.map(|sp| {
+        let (tl1, tl2) = byte_span_to_line_range(log_text, sp.0, sp.1).unwrap_or((1, 1));
+        SourceLocation {
+            path: log_rel_path.to_owned(),
+            line_start: tl1,
+            line_end: tl2,
+            origin_id: orig_trace_id.to_owned(),
+            origin_mode,
+            origin_kind: OriginKind::RuntimeObservation,
+        }
+    });
+    let mut ce_locations = vec![verdict_loc];
+    if let Some(tl) = trace_loc {
+        ce_locations.push(tl);
+    }
+
     let detail_wire = WireJson::Obj(cert.clone().into());
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
@@ -563,7 +610,7 @@ fn build_ingest_outcome(
                 code: "tla_invariant_violated".to_owned(),
                 title: format!("TLC counterexample violated `{law_label}` ({inv})"),
                 detail: detail_wire.clone(),
-                locations: Vec::new(),
+                locations: ce_locations.clone(),
             });
             next_actions.push(NextAction::RunCommand {
                     command: format!("archsig verify --snapshot {snap_id}"),
@@ -586,7 +633,7 @@ fn build_ingest_outcome(
                 code: "tla_deadlock_reached".to_owned(),
                 title: "TLC reached deadlock state with no enabled operation".to_owned(),
                 detail: detail_wire.clone(),
-                locations: Vec::new(),
+                locations: ce_locations.clone(),
             });
             (
                 Verdict::Refuted,
@@ -606,7 +653,7 @@ fn build_ingest_outcome(
                 title: "TLC violated TypeOK declared finite bound (not a Law refutation)"
                     .to_owned(),
                 detail: detail_wire.clone(),
-                locations: Vec::new(),
+                locations: ce_locations,
             });
             next_actions.push(NextAction::RunTla {
                 command: format!(
@@ -627,17 +674,49 @@ fn build_ingest_outcome(
         }
     };
 
+    for (i, w) in drift_warnings.iter().enumerate() {
+        findings.push(Finding {
+            id: format!("tla.lock_drift.{i}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Warning,
+            code: "existing_anchor_drift_preserved".to_owned(),
+            title: w.message.clone(),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
+            locations: Vec::new(),
+        });
+    }
+    if !drift_warnings.is_empty() {
+        next_actions.push(NextAction::RunCommand {
+            command: "archsig lock --relocate".to_owned(),
+            reason:
+                "existing locked anchors drifted and were preserved; inspect before updating lock"
+                    .to_owned(),
+        });
+    }
+    let effective_freshness =
+        if !drift_warnings.is_empty() && req.source_freshness == SourceFreshness::Fresh {
+            SourceFreshness::Stale
+        } else {
+            req.source_freshness
+        };
+    let effective_ir_digest = post_ingest_ir
+        .map(|ir| ir.ir_digest.as_str())
+        .unwrap_or(inputs_digest);
+    let effective_limits_digest = post_ingest_ir
+        .map(|ir| digest_bytes(ir.limits.to_json().canonical().as_bytes()))
+        .unwrap_or_else(|| limits_digest.to_owned());
+
     let mut certs = BTreeMap::new();
     certs.insert("tla_ingest".to_owned(), detail_wire);
     finalize_tla_outcome(TlaOutcomeArgs {
         handle_command: "tla-ingest",
         display_command: "tla ingest",
-        ir_digest: inputs_digest,
-        limits_digest,
+        ir_digest: effective_ir_digest,
+        limits_digest: &effective_limits_digest,
         canonical_args: &req.canonical_args(snap_id),
         state_dir: req.state_dir.as_deref(),
         no_fsync: req.out_opts.no_fsync,
-        source_freshness: req.source_freshness,
+        source_freshness: effective_freshness,
         verdict,
         interrupt_kind: None,
         summary,
@@ -657,6 +736,7 @@ fn build_ingest_outcome(
         }],
         certificates: certs,
         reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+        ir: post_ingest_ir,
         inputs_doc: WireJson::obj([
             (
                 "mapping",

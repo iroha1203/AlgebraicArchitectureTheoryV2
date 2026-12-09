@@ -3,23 +3,28 @@
 use crate::ident::sanitize_id;
 use crate::mapping::ParsedMapping;
 use crate::tlc_log::ParsedTlcLog;
-use archsig_ir::{IrError, IrResult};
+use archsig_ir::{IrError, IrResult, UnifiedIr};
 use archsig_lang::ast::archmap::{
     ArchMapFile, ArchMapItem, FieldAssign, OriginDecl, OriginKind, OriginMode, SnapshotDecl,
     SnapshotItem, SourceAnchor, SubjectDecl, ValueExpr, ValueExprKind,
 };
+use archsig_lang::ast::law::LawFile;
+use archsig_lang::ast::lock::LockFile;
+use archsig_lang::ast::schema::SchemaFile;
 use archsig_lang::ast::types::TypeRef;
-use archsig_lang::check::{check_bundle, resolve_rel_path, resolve_ws_root};
+use archsig_lang::ast::workspace::WorkspaceFile;
+use archsig_lang::check::schema::{CheckedSchemaCatalog, resolve_type_ref_in_schemas};
+use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
     build_full_lock_with_cache, compute_anchor_entry_cached, read_bounded_opt_no_symlink,
     reject_symlink_if_exists, reject_symlink_rel,
 };
-use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
 use archsig_lang::parser::lock::parse_lock_file;
 use archsig_lang::parser::schema::parse_schema_file;
 use archsig_lang::parser::workspace::parse_workspace_file;
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::{SourceFile, Span};
 use num_bigint::BigInt;
 use std::collections::BTreeSet;
@@ -37,6 +42,34 @@ pub(crate) struct AppendSnapshotCtx<'a> {
     pub(crate) trace_anc: Option<SourceAnchor>,
     pub(crate) record_entity: Option<&'a str>,
     pub(crate) record_subject: Option<&'a str>,
+    pub(crate) pre_bundle: Option<&'a CheckedBundle>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LockDriftWarning {
+    pub(crate) path: String,
+    pub(crate) range_label: String,
+    pub(crate) message: String,
+}
+
+pub(crate) struct LoadedWorkspaceForIngest {
+    ws_ast: WorkspaceFile,
+    pub(crate) root_dir: PathBuf,
+    lock_path: PathBuf,
+    schema_asts: Vec<SchemaFile>,
+    law_asts: Vec<LawFile>,
+    map_asts: Vec<ArchMapFile>,
+    target_map_idx: usize,
+    lock_ast: Option<LockFile>,
+    files: Vec<SourceFile>,
+    pub(crate) pre_bundle: CheckedBundle,
+}
+
+pub(crate) struct PreparedWorkspaceIngest {
+    pub(crate) lock_path: PathBuf,
+    pub(crate) next_lock: LockFile,
+    pub(crate) post_ingest_ir: UnifiedIr,
+    pub(crate) drift_warnings: Vec<LockDriftWarning>,
 }
 
 pub(crate) fn append_ingest_snapshot(
@@ -55,6 +88,7 @@ pub(crate) fn append_ingest_snapshot(
         trace_anc,
         record_entity,
         record_subject,
+        pre_bundle,
     } = ctx;
     let sp = Span::new(0, 0, 0);
     for m in &map_ast.modules {
@@ -147,11 +181,29 @@ pub(crate) fn append_ingest_snapshot(
         }
     }
 
+    let using_schemas = target_mod.using_schemas.clone();
     let mut snap_items = Vec::new();
     let mut ce_subject_id = None;
     if parsed_log.outcome.has_trace_state() {
         let ce_sub = format!("{}_ce", mapping.subject);
         ensure_subject_not_in_parent(target_mod, &mapping.snapshot, &ce_sub)?;
+        let ce_owned_by = match pre_bundle {
+            Some(bundle) => resolve_owner_for_ingest(
+                bundle,
+                &using_schemas,
+                &mapping.snapshot,
+                &mapping.entity,
+                Some(&mapping.subject),
+                true,
+            )?,
+            None => resolve_standalone_ce_owner(
+                target_mod,
+                &mapping.snapshot,
+                &mapping.subject,
+                &mapping.entity,
+                &using_schemas,
+            ),
+        };
         let mut assigns = Vec::with_capacity(mapping.variables.len());
         for mv in &mapping.variables {
             let raw_val = parsed_log.final_state.get(&mv.tla_var).ok_or_else(|| {
@@ -184,7 +236,7 @@ pub(crate) fn append_ingest_snapshot(
         snap_items.push(SnapshotItem::Subject(SubjectDecl {
             id: ce_sub,
             ty: parse_type_ref(&mapping.entity),
-            owned_by: None,
+            owned_by: ce_owned_by,
             by_origin: Some(orig_trace_id.to_owned()),
             anchor: None,
             assigns,
@@ -206,6 +258,17 @@ pub(crate) fn append_ingest_snapshot(
             ));
         }
         ensure_subject_not_in_parent(target_mod, &mapping.snapshot, &rec_sub)?;
+        let rec_owned_by = match pre_bundle {
+            Some(bundle) => resolve_owner_for_ingest(
+                bundle,
+                &using_schemas,
+                &mapping.snapshot,
+                rec_ent,
+                Some(&mapping.subject),
+                false,
+            )?,
+            None => None,
+        };
         rec_subject_id = Some(rec_sub.clone());
         let metric_assigns = vec![
             int_assign(
@@ -228,7 +291,7 @@ pub(crate) fn append_ingest_snapshot(
         snap_items.push(SnapshotItem::Subject(SubjectDecl {
             id: rec_sub,
             ty: parse_type_ref(rec_ent),
-            owned_by: None,
+            owned_by: rec_owned_by,
             by_origin: None,
             anchor: None,
             assigns: metric_assigns,
@@ -310,17 +373,193 @@ fn ensure_subject_not_in_parent(
     Ok(())
 }
 
-pub(crate) fn validate_and_prepare_lock(
-    ws_path_opt: Option<&Path>,
-    root_override: Option<&Path>,
-    map_path: &Path,
-    updated_map_ast: ArchMapFile,
-    new_anchors: &[SourceAnchor],
-    max_file_bytes: u64,
-) -> IrResult<Option<(PathBuf, archsig_lang::ast::lock::LockFile)>> {
-    let Some(ws_path) = ws_path_opt else {
+fn resolve_entity_qname_in_catalog(
+    raw: &str,
+    using_schemas: &[String],
+    catalog: &CheckedSchemaCatalog,
+) -> IrResult<String> {
+    let tr = parse_type_ref(raw);
+    if tr.segments.len() >= 2 {
+        let qname = tr.segments.join(".");
+        if catalog.entities.contains_key(&qname) {
+            return Ok(qname);
+        }
+        let resolved = resolve_type_ref_in_schemas(&tr, using_schemas, catalog, &[])?;
+        if catalog.entities.contains_key(&resolved) {
+            return Ok(resolved);
+        }
+        return Err(IrError::invalid(
+            "unknown_entity",
+            format!("type `{raw}` resolved to `{resolved}`, which is not a declared entity"),
+        ));
+    }
+    let Some(short) = tr.segments.first() else {
+        return Err(IrError::invalid(
+            "unknown_entity",
+            format!("invalid empty entity reference `{raw}`"),
+        ));
+    };
+    let mut candidates = BTreeSet::new();
+    for schema in using_schemas {
+        let cand = format!("{schema}.{short}");
+        if catalog.entities.contains_key(&cand) {
+            candidates.insert(cand);
+        }
+    }
+    match candidates.len() {
+        1 => Ok(candidates.into_iter().next().unwrap_or_default()),
+        0 => Err(IrError::invalid(
+            "unknown_entity",
+            format!(
+                "entity `{raw}` not found in `using` schemas [{}]",
+                using_schemas.join(", ")
+            ),
+        )),
+        _ => {
+            let list: Vec<String> = candidates.into_iter().collect();
+            Err(IrError::invalid(
+                "ambiguous_entity",
+                format!(
+                    "entity `{raw}` is ambiguous across schemas [{}]; pass qualified name",
+                    list.join(", ")
+                ),
+            ))
+        }
+    }
+}
+
+fn resolve_owner_for_ingest(
+    pre_bundle: &CheckedBundle,
+    using_schemas: &[String],
+    base_snap_id: &str,
+    entity_raw: &str,
+    preferred_subject: Option<&str>,
+    is_counterexample: bool,
+) -> IrResult<Option<String>> {
+    let entity_qname =
+        resolve_entity_qname_in_catalog(entity_raw, using_schemas, &pre_bundle.schemas)?;
+    let Some(entity_decl) = pre_bundle.schemas.entities.get(&entity_qname) else {
+        return Err(IrError::invalid(
+            "unknown_entity",
+            format!("entity `{entity_qname}` not found in workspace schemas"),
+        ));
+    };
+    let Some((_, exp_owner_ty)) = &entity_decl.owned_by else {
         return Ok(None);
     };
+    let Some(base_snap) = pre_bundle.archmap.snapshots.get(base_snap_id) else {
+        return Err(IrError::invalid(
+            "unknown_base_snapshot",
+            format!("base snapshot `{base_snap_id}` not found in workspace"),
+        ));
+    };
+
+    if is_counterexample
+        && let Some(pref_id) = preferred_subject
+        && let Some(pref_subj) = base_snap.subjects.get(pref_id)
+        && let Some(owner_id) = &pref_subj.owned_by
+        && let Some(owner_subj) = base_snap.subjects.get(owner_id)
+        && owner_subj.type_qname == *exp_owner_ty
+    {
+        return Ok(Some(owner_id.clone()));
+    }
+
+    let owners: Vec<String> = base_snap
+        .subjects
+        .iter()
+        .filter(|(_, s)| s.type_qname == *exp_owner_ty)
+        .map(|(id, _)| id.clone())
+        .collect();
+    if owners.len() == 1 {
+        return Ok(Some(owners[0].clone()));
+    }
+    if !is_counterexample
+        && owners.len() > 1
+        && let Some(pref_id) = preferred_subject
+    {
+        if owners.iter().any(|o| o == pref_id) {
+            return Ok(Some(pref_id.to_owned()));
+        }
+        if let Some(pref_subj) = base_snap.subjects.get(pref_id)
+            && let Some(pref_owner) = &pref_subj.owned_by
+            && owners.iter().any(|o| o == pref_owner)
+        {
+            return Ok(Some(pref_owner.clone()));
+        }
+    }
+    if owners.is_empty() {
+        Err(IrError::invalid(
+            "missing_owner",
+            format!(
+                "entity `{entity_qname}` requires `owned by` subject of type `{exp_owner_ty}`, but snapshot `{base_snap_id}` has none"
+            ),
+        ))
+    } else {
+        Err(IrError::invalid(
+            "ambiguous_owner",
+            format!(
+                "entity `{entity_qname}` requires `owned by` subject of type `{exp_owner_ty}`, and snapshot `{base_snap_id}` has multiple candidates [{}]",
+                owners.join(", ")
+            ),
+        ))
+    }
+}
+
+fn type_ref_matches_entity_qname(
+    ty: &TypeRef,
+    entity_qname: &str,
+    using_schemas: &[String],
+) -> bool {
+    if ty.segments.len() >= 2 {
+        ty.segments.join(".") == entity_qname
+    } else if let Some(short) = ty.segments.first() {
+        using_schemas
+            .iter()
+            .any(|sc| format!("{sc}.{short}") == entity_qname)
+    } else {
+        false
+    }
+}
+
+fn resolve_standalone_ce_owner(
+    module: &archsig_lang::ast::archmap::ArchMapModule,
+    base_snap_id: &str,
+    sub_id: &str,
+    entity_qname: &str,
+    using_schemas: &[String],
+) -> Option<String> {
+    let mut cur = Some(base_snap_id.to_owned());
+    let mut seen = BTreeSet::new();
+    while let Some(sid) = cur {
+        if !seen.insert(sid.clone()) {
+            break;
+        }
+        let Some(snap) = module.items.iter().find_map(|it| match it {
+            ArchMapItem::Snapshot(s) if s.id == sid => Some(s),
+            _ => None,
+        }) else {
+            break;
+        };
+        for si in &snap.items {
+            if let SnapshotItem::Subject(s) = si
+                && s.id == sub_id
+                && type_ref_matches_entity_qname(&s.ty, entity_qname, using_schemas)
+            {
+                return s.owned_by.clone();
+            }
+        }
+        cur = snap.extends.clone();
+    }
+    None
+}
+
+pub(crate) fn load_workspace_for_ingest(
+    ws_path: &Path,
+    root_override: Option<&Path>,
+    map_path: &Path,
+    map_ast: &ArchMapFile,
+    max_file_bytes: u64,
+) -> IrResult<LoadedWorkspaceForIngest> {
     let ws_dir = ws_path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -364,14 +603,14 @@ pub(crate) fn validate_and_prepare_lock(
 
     let canon_target = std::fs::canonicalize(map_path).unwrap_or_else(|_| map_path.to_path_buf());
     let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
-    let mut matched = false;
+    let mut target_map_idx = None;
     for rel in &ws_ast.maps {
         reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
         let canon_p = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
-        if canon_p == canon_target {
-            matched = true;
-            map_asts.push(updated_map_ast.clone());
+        if target_map_idx.is_none() && canon_p == canon_target {
+            target_map_idx = Some(map_asts.len());
+            map_asts.push(map_ast.clone());
         } else {
             let src = SourceFile::new(
                 files.len(),
@@ -382,7 +621,7 @@ pub(crate) fn validate_and_prepare_lock(
             files.push(src);
         }
     }
-    if !matched {
+    let Some(target_map_idx) = target_map_idx else {
         return Err(IrError::invalid(
             "unknown_archmap_path",
             format!(
@@ -390,7 +629,7 @@ pub(crate) fn validate_and_prepare_lock(
                 map_path.display()
             ),
         ));
-    }
+    };
 
     let lock_path = ws_dir.join("archsig.lock");
     reject_symlink_if_exists(&lock_path)?;
@@ -407,8 +646,8 @@ pub(crate) fn validate_and_prepare_lock(
         None
     };
 
-    let bundle = check_bundle(
-        files,
+    let pre_bundle = check_bundle(
+        files.clone(),
         &ws_ast,
         &schema_asts,
         &law_asts,
@@ -416,29 +655,72 @@ pub(crate) fn validate_and_prepare_lock(
         lock_ast.clone(),
     )?;
 
+    Ok(LoadedWorkspaceForIngest {
+        ws_ast,
+        root_dir,
+        lock_path,
+        schema_asts,
+        law_asts,
+        map_asts,
+        target_map_idx,
+        lock_ast,
+        files,
+        pre_bundle,
+    })
+}
+
+pub(crate) fn finalize_workspace_ingest(
+    mut loaded: LoadedWorkspaceForIngest,
+    updated_map_ast: ArchMapFile,
+    new_anchors: &[SourceAnchor],
+    max_file_bytes: u64,
+) -> IrResult<PreparedWorkspaceIngest> {
+    loaded.map_asts[loaded.target_map_idx] = updated_map_ast;
+    let mut post_bundle = check_bundle(
+        loaded.files,
+        &loaded.ws_ast,
+        &loaded.schema_asts,
+        &loaded.law_asts,
+        &loaded.map_asts,
+        loaded.lock_ast.clone(),
+    )?;
+
     let mut source_cache = SourceFileCache::with_max_file_bytes(max_file_bytes);
-    if let Some(mut existing) = lock_ast {
+    let mut drift_warnings = Vec::new();
+    let next_lock = if let Some(mut existing) = loaded.lock_ast {
         for anc in new_anchors {
             let (fdig, fbytes, lentry) =
-                compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
+                compute_anchor_entry_cached(&loaded.root_dir, anc, &mut source_cache)?;
             if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == anc.path) {
-                if !src_entry.anchors.iter().any(|a| {
-                    a.range_label == lentry.range_label && a.excerpt_digest == lentry.excerpt_digest
-                }) {
-                    if let Some(old) = src_entry
-                        .anchors
-                        .iter_mut()
-                        .find(|a| a.range_label == lentry.range_label)
-                    {
-                        *old = lentry;
-                    } else {
-                        src_entry.anchors.push(lentry);
-                        src_entry
-                            .anchors
-                            .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+                if let Some(old) = src_entry
+                    .anchors
+                    .iter()
+                    .find(|a| a.range_label == lentry.range_label)
+                {
+                    if old.excerpt_digest != lentry.excerpt_digest {
+                        drift_warnings.push(LockDriftWarning {
+                            path: anc.path.clone(),
+                            range_label: lentry.range_label.clone(),
+                            message: format!(
+                                "existing locked anchor `{}:{}` has conflicting excerpt_digest; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
+                                anc.path, lentry.range_label
+                            ),
+                        });
                     }
-                    src_entry.digest = fdig;
-                    src_entry.bytes = fbytes;
+                } else if src_entry.digest == fdig {
+                    src_entry.anchors.push(lentry);
+                    src_entry
+                        .anchors
+                        .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+                } else {
+                    drift_warnings.push(LockDriftWarning {
+                        path: anc.path.clone(),
+                        range_label: lentry.range_label.clone(),
+                        message: format!(
+                            "source file `{}` digest drifted from existing lock entry; preserved existing lock digest instead of overwriting for anchor `{}` (run `archsig lock --relocate` or `archsig status`)",
+                            anc.path, lentry.range_label
+                        ),
+                    });
                 }
             } else {
                 existing
@@ -453,11 +735,24 @@ pub(crate) fn validate_and_prepare_lock(
                 existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
             }
         }
-        Ok(Some((lock_path, existing)))
+        existing
     } else {
-        let lock = build_full_lock_with_cache(&root_dir, &bundle, &mut source_cache)?;
-        Ok(Some((lock_path, lock)))
-    }
+        build_full_lock_with_cache(&loaded.root_dir, &post_bundle, &mut source_cache)?
+    };
+
+    post_bundle.lock = Some(next_lock.clone());
+    let post_ingest_ir = archsig_ir::lower_bundle_with_cache(
+        &post_bundle,
+        Some(&loaded.root_dir),
+        &mut source_cache,
+    )?;
+
+    Ok(PreparedWorkspaceIngest {
+        lock_path: loaded.lock_path,
+        next_lock,
+        post_ingest_ir,
+        drift_warnings,
+    })
 }
 
 fn parse_tla_value_expr(ty: &str, variants: &[String], raw: &str) -> Result<ValueExpr, String> {

@@ -6,7 +6,7 @@ use archsig_ir::store::{StoredHandle, compute_handle_id, save_evidence_opts, sav
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, InterruptKind, IrResult,
     MissingSlot, NextAction, ProofScope, ProofScopeKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
-    ResponseEnvelope, SourceFreshness, Verdict, WireJson, resolve_exit_code,
+    ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -348,6 +348,7 @@ pub struct TlaOutcomeArgs<'a> {
     pub applicability_checks: Vec<ApplicabilityCheck>,
     pub certificates: BTreeMap<String, WireJson>,
     pub reevaluation_doc: WireJson,
+    pub ir: Option<&'a UnifiedIr>,
     pub inputs_doc: WireJson,
 }
 
@@ -389,8 +390,17 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
     };
     envelope.validate(true)?;
 
+    let inputs_doc = match args.ir {
+        Some(ir) => archsig_ir::explain_facts::inject_observed_facts_for_envelope(
+            ir,
+            args.inputs_doc,
+            Some(&envelope),
+        ),
+        None => args.inputs_doc,
+    };
+
     let evidence = EvidenceDoc {
-        inputs: args.inputs_doc,
+        inputs: inputs_doc,
         ir_digest: args.ir_digest.to_owned(),
         applicability_checks: args.applicability_checks,
         certificates: args.certificates,
@@ -461,6 +471,7 @@ pub fn finalize_tla_interrupted(
         applicability_checks: Vec::new(),
         certificates: BTreeMap::new(),
         reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+        ir: None,
         inputs_doc: args.inputs_doc,
     })
 }
