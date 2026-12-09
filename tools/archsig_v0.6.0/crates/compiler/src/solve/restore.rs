@@ -5,12 +5,13 @@ use crate::solve::coalgebra_lower::{
     ReconstructedDiscrete, format_discrete_param_assignments, reconstruct_discrete_assignments,
 };
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
+use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::repair::resolve_change_decl;
 use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, SnapshotOverlay, VerifyEvalOptions,
     encode_ir_value, evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
 };
-use archsig_ir::{CandidateEntry, IrRat, IrValue, WireJson};
+use archsig_ir::{CandidateEntry, IrRat, IrValue, UndeterminedCode, WireJson};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::Poly;
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
@@ -27,43 +28,123 @@ pub(crate) struct RestoredCandidate {
     pub(crate) detail_msg: String,
 }
 
+fn check_scalar_bits(s: &ScalarLit, max_bits: u64, context: &str) -> Result<(), EvalError> {
+    let over = |bits: u64, what: &str| {
+        Err(EvalError::undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            format!("{context}: {what} bit length {bits} exceeds max_bigint_bits={max_bits}"),
+        ))
+    };
+    match s {
+        ScalarLit::Z(n) => {
+            if n.bits() > max_bits {
+                return over(n.bits(), "bigint");
+            }
+        }
+        ScalarLit::Q { num, den } => {
+            if num.bits() > max_bits {
+                return over(num.bits(), "rational numerator");
+            }
+            if den.bits() > max_bits {
+                return over(den.bits(), "rational denominator");
+            }
+        }
+        ScalarLit::Fp { value, modulus } => {
+            if modulus.bits() > max_bits {
+                return over(modulus.bits(), "Fp modulus");
+            }
+            if value.bits() > max_bits {
+                return over(value.bits(), "Fp value");
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn eval_poly_expr_at_checked(
+    poly: &PolyExpr,
+    params: &BTreeMap<String, ScalarLit>,
+    domain: &CoeffDomain,
+    max_bits: u64,
+    control: &Control,
+) -> Result<ScalarLit, EvalError> {
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Err(EvalError::interrupted(
+            sig,
+            "cancelled during restore polynomial evaluation",
+        ));
+    }
+    let out = match poly {
+        PolyExpr::Const(s) => s.clone(),
+        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => params
+            .get(v)
+            .cloned()
+            .ok_or_else(|| EvalError::invalid(format!("missing assignment for `{v}`")))?,
+        PolyExpr::Unobserved { slot, .. } => {
+            return Err(EvalError::invalid(format!("unobserved slot `{slot}`")));
+        }
+        PolyExpr::Neg(a) => {
+            let av = eval_poly_expr_at_checked(a, params, domain, max_bits, control)?;
+            scalar_neg(&av, domain).map_err(EvalError::invalid)?
+        }
+        PolyExpr::Add(a, b) => {
+            let av = eval_poly_expr_at_checked(a, params, domain, max_bits, control)?;
+            let bv = eval_poly_expr_at_checked(b, params, domain, max_bits, control)?;
+            scalar_add(&av, &bv, domain).map_err(EvalError::invalid)?
+        }
+        PolyExpr::Sub(a, b) => {
+            let av = eval_poly_expr_at_checked(a, params, domain, max_bits, control)?;
+            let bv_raw = eval_poly_expr_at_checked(b, params, domain, max_bits, control)?;
+            let bv = scalar_neg(&bv_raw, domain).map_err(EvalError::invalid)?;
+            scalar_add(&av, &bv, domain).map_err(EvalError::invalid)?
+        }
+        PolyExpr::Mul(a, b) => {
+            let av = eval_poly_expr_at_checked(a, params, domain, max_bits, control)?;
+            let bv = eval_poly_expr_at_checked(b, params, domain, max_bits, control)?;
+            scalar_mul(&av, &bv, domain).map_err(EvalError::invalid)?
+        }
+        PolyExpr::Pow(a, e) => {
+            let mut exp = *e;
+            let mut acc = one_scalar(domain).map_err(EvalError::invalid)?;
+            if exp == 0 {
+                check_scalar_bits(&acc, max_bits, "restore_eval")?;
+                return Ok(acc);
+            }
+            let mut base = eval_poly_expr_at_checked(a, params, domain, max_bits, control)?;
+            loop {
+                if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+                    return Err(EvalError::interrupted(
+                        sig,
+                        "cancelled during restore exponentiation",
+                    ));
+                }
+                if exp & 1 == 1 {
+                    acc = scalar_mul(&acc, &base, domain).map_err(EvalError::invalid)?;
+                    check_scalar_bits(&acc, max_bits, "restore_eval_pow")?;
+                }
+                exp >>= 1;
+                if exp == 0 {
+                    break;
+                }
+                base = scalar_mul(&base, &base, domain).map_err(EvalError::invalid)?;
+                check_scalar_bits(&base, max_bits, "restore_eval_pow")?;
+            }
+            acc
+        }
+    };
+    check_scalar_bits(&out, max_bits, "restore_eval")?;
+    Ok(out)
+}
+
 pub(crate) fn eval_poly_expr_at(
     poly: &PolyExpr,
     params: &BTreeMap<String, ScalarLit>,
     domain: &CoeffDomain,
 ) -> Result<ScalarLit, String> {
-    match poly {
-        PolyExpr::Const(s) => Ok(s.clone()),
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => params
-            .get(v)
-            .cloned()
-            .ok_or_else(|| format!("missing assignment for `{v}`")),
-        PolyExpr::Unobserved { slot, .. } => Err(format!("unobserved slot `{slot}`")),
-        PolyExpr::Neg(a) => scalar_neg(&eval_poly_expr_at(a, params, domain)?, domain),
-        PolyExpr::Add(a, b) => scalar_add(
-            &eval_poly_expr_at(a, params, domain)?,
-            &eval_poly_expr_at(b, params, domain)?,
-            domain,
-        ),
-        PolyExpr::Sub(a, b) => {
-            let av = eval_poly_expr_at(a, params, domain)?;
-            let bv = scalar_neg(&eval_poly_expr_at(b, params, domain)?, domain)?;
-            scalar_add(&av, &bv, domain)
-        }
-        PolyExpr::Mul(a, b) => scalar_mul(
-            &eval_poly_expr_at(a, params, domain)?,
-            &eval_poly_expr_at(b, params, domain)?,
-            domain,
-        ),
-        PolyExpr::Pow(a, e) => {
-            let base = eval_poly_expr_at(a, params, domain)?;
-            let mut acc = one_scalar(domain)?;
-            for _ in 0..*e {
-                acc = scalar_mul(&acc, &base, domain)?;
-            }
-            Ok(acc)
-        }
-    }
+    let limits = archsig_shigure::control::active_limits();
+    let control = archsig_shigure::control::active_control();
+    eval_poly_expr_at_checked(poly, params, domain, limits.max_bigint_bits, &control)
+        .map_err(|e| e.to_string())
 }
 
 pub(crate) fn restore_and_reeval_candidate(
@@ -97,8 +178,13 @@ pub(crate) fn restore_and_reeval_candidate(
                 .cloned()
                 .ok_or_else(|| EvalError::invalid("discrete slot branch index out of bounds"))?
         } else {
-            let post_lit = eval_poly_expr_at(&slot.post_poly, param_lits, &prob.domain)
-                .map_err(EvalError::invalid)?;
+            let post_lit = eval_poly_expr_at_checked(
+                &slot.post_poly,
+                param_lits,
+                &prob.domain,
+                ctx.ir.limits.max_bigint_bits,
+                ctx.control,
+            )?;
             scalar_to_typed_ir_value(&post_lit, &slot.field_ty)
         };
         let key = (slot.subject_id.clone(), slot.field_name.clone());
@@ -457,8 +543,13 @@ fn independent_reevaluate(
     }
 
     for inv_c in &prob.invertibles {
-        let val =
-            eval_poly_expr_at(&inv_c.poly, param_lits, &prob.domain).map_err(EvalError::invalid)?;
+        let val = eval_poly_expr_at_checked(
+            &inv_c.poly,
+            param_lits,
+            &prob.domain,
+            ctx.ir.limits.max_bigint_bits,
+            ctx.control,
+        )?;
         if !is_unit_scalar(&val, &prob.domain) {
             return Ok((
                 false,
@@ -740,5 +831,48 @@ mod tests {
         for (i, c) in items.iter().enumerate() {
             assert_eq!(c.entry.index, i);
         }
+    }
+
+    #[test]
+    fn eval_poly_expr_at_checked_bounds_large_pow_and_cancellation() {
+        let pow_expr = PolyExpr::Pow(Box::new(PolyExpr::Const(ScalarLit::int(2))), 1_000_000);
+        let err = eval_poly_expr_at_checked(
+            &pow_expr,
+            &BTreeMap::new(),
+            &CoeffDomain::Z,
+            64,
+            &Control::unlimited(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                EvalError::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    ..
+                }
+            ),
+            "expected ResourceLimitExceeded for large exponent, got {err:?}"
+        );
+
+        let cancel_ctl = Control::new(|pt| {
+            if pt == Checkpoint::Work {
+                Some(archsig_common::control::Signal::Timeout)
+            } else {
+                None
+            }
+        });
+        let cancel_err = eval_poly_expr_at_checked(
+            &pow_expr,
+            &BTreeMap::new(),
+            &CoeffDomain::Z,
+            64,
+            &cancel_ctl,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(cancel_err, EvalError::Interrupted { .. }),
+            "expected Interrupted on cancelled restore eval, got {cancel_err:?}"
+        );
     }
 }

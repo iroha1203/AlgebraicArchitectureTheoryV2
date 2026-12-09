@@ -380,11 +380,12 @@ pub(super) fn solve_affine(
             solve_affine_with_backend(af, &Rat::zero(), &FieldBackend, clauses, checks)
         }
         CoeffDomain::Fp(p) => {
-            let zero =
-                FpElem::zero(p.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+            let zero = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
                     detail: format!("non-prime modulus {p}"),
-                })?;
+                })
+            })?;
             solve_affine_with_backend(af, &zero, &FieldBackend, clauses, checks)
         }
         CoeffDomain::Z => {

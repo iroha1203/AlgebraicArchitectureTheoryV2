@@ -6,7 +6,6 @@ use super::hankel_field::{
 use super::hankel_z::{check_minimality_z, compare_realizations_z, synthesize_hankel_z};
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err, push_clause_unique};
 use crate::ShigureLimits;
-use crate::algebra::poly_expr::AlgebraError;
 use crate::algebra::scalar::{FpElem, Rat};
 use crate::control::check_cancelled;
 use crate::ir::change::PointDomain;
@@ -375,8 +374,8 @@ pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome 
                 &limits,
             )
         }
-        CoeffDomain::Fp(p) => match FpElem::zero(p.clone()) {
-            Some(zero) => run_field(
+        CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
+            Ok(zero) => run_field(
                 spec,
                 &atlas,
                 &domain,
@@ -387,17 +386,14 @@ pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome 
                 &zero,
                 &limits,
             ),
-            None => {
-                let err = map_algebra_err(AlgebraError::InvalidPrimeModulus { modulus: p.clone() });
-                build_outcome(
-                    Verdict::Undetermined(err),
-                    domain,
-                    point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
-                    None,
-                )
-            }
+            Err(err) => build_outcome(
+                Verdict::Undetermined(map_algebra_err(err)),
+                domain,
+                point_domain,
+                checks,
+                Provenance::new(origins, clauses),
+                None,
+            ),
         },
     }
 }

@@ -387,11 +387,11 @@ pub(super) fn solve_safe_scheme_control(
             checks,
         ),
         CoeffDomain::Fp(modulus) => {
-            let zero_fp = FpElem::zero(modulus.clone()).ok_or_else(|| {
-                SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: CoeffDomain::Fp(modulus.clone()),
                     detail: format!("modulus `{modulus}` is not prime"),
-                }
+                })
             })?;
             solve_control_generic(
                 spec,

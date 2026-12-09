@@ -5,7 +5,7 @@ use crate::plan_obs::hankel::build_hankel_from_trace;
 use crate::poly_lower::{PolyLowerEnv, expr_to_poly, int_to_scalar, poly_to_affine_row};
 use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
-    slot_keys_to_missing_slots,
+    run_shigure_validated, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_common::control::Signal;
@@ -220,11 +220,23 @@ pub(crate) fn synthesize_compare_target(
                 format!("comparison trace `{cmp_id}` has conflicting entries"),
             ));
         }
-        let checked = validate_hankel_task(built.spec, prov.clone()).map_err(|e| {
-            CompareTargetErr::undetermined(
+        let checked = run_shigure_validated(
+            ctx.ir,
+            ctx.control,
+            &format!("comparison trace `{cmp_id}` validation"),
+            || validate_hankel_task(built.spec, prov.clone()),
+        )
+        .map_err(|e| match e {
+            archsig_eval::EvalError::Interrupted { signal, detail } => {
+                CompareTargetErr::Interrupted { signal, detail }
+            }
+            archsig_eval::EvalError::Undetermined { code, detail, .. } => {
+                CompareTargetErr::undetermined(code, detail)
+            }
+            other => CompareTargetErr::undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("comparison trace `{cmp_id}` validation failed: {e:?}"),
-            )
+                format!("comparison trace `{cmp_id}` validation failed: {other}"),
+            ),
         })?;
         let out = run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_hankel_realization_task(&checked)

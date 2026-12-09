@@ -90,14 +90,14 @@ impl AriadneCoeff for FpElem {
 
     fn decode_scalar(&self, raw: &str) -> Option<Self> {
         let v = BigInt::from_str(raw).ok()?;
-        FpElem::new(v, self.modulus().clone())
+        Some(self.with_same_modulus(v))
     }
 
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Option<Self> {
         match lit {
-            ScalarLit::Z(n) => FpElem::new(n.clone(), self.modulus().clone()),
+            ScalarLit::Z(n) => Some(self.with_same_modulus(n.clone())),
             ScalarLit::Fp { value, modulus } if modulus == self.modulus() => {
-                FpElem::new(BigInt::from(value.clone()), modulus.clone())
+                Some(self.with_same_modulus(BigInt::from(value.clone())))
             }
             _ => None,
         }

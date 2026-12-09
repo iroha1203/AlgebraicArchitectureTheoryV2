@@ -226,13 +226,25 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
         Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
     };
 
-    if invs_fp.is_empty()
-        && eqs_fp.iter().all(Poly::is_affine)
-        && let Some(zero_fp) = archsig_shigure::algebra::scalar::FpElem::zero(modulus.clone())
-        && let Some((env, ev, _)) =
+    if invs_fp.is_empty() && eqs_fp.iter().all(Poly::is_affine) {
+        let zero_fp = match run_shigure_guarded(ctx.ir, ctx.control, || {
+            archsig_shigure::algebra::scalar::FpElem::try_zero(modulus.clone())
+        }) {
+            Ok(Ok(z)) => z,
+            Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
+            Err(e) => {
+                return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
+                    vec![BackendKind::ShigureSolve],
+                    e,
+                );
+            }
+        };
+        if let Some((env, ev, _)) =
             crate::solve::ariadne_solve::try_ariadne_solve(dctx, &eqs_fp, &zero_fp, false)?
-    {
-        return Ok((env, ev));
+        {
+            return Ok((env, ev));
+        }
     }
 
     let limits = ctx.ir.limits.clone();

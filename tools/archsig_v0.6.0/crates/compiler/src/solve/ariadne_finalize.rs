@@ -64,32 +64,19 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     from_optimize_scope: bool,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let total_vars = prep.var_names.len();
-    let cls =
-        match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, || {
-            compute_dual_minimal_scopes(
-                &prep.patches,
-                tree_res,
-                &prep.candidate_vars,
-                total_vars,
-                zero,
-                limits,
-            )
-        }) {
-            Ok(Ok(c)) => c,
-            Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    dctx.ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
-                    vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
-                );
-            }
-            Err(e) => return Err(eval_err_to_ir(e)),
-        };
+    let cls = match run_ariadne_alg(dctx, || {
+        compute_dual_minimal_scopes(
+            &prep.patches,
+            tree_res,
+            &prep.candidate_vars,
+            total_vars,
+            zero,
+            limits,
+        )
+    })? {
+        Ok(c) => c,
+        Err(env_ev) => return Ok(env_ev),
+    };
 
     let cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
     let mut certs = BTreeMap::new();
@@ -133,18 +120,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
             .collect();
         let restored = match restore_and_reeval_candidate(dctx.ctx, dctx.prob, idx, &pmap) {
             Ok(c) => c,
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    dctx.ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
-                    backends,
-                    dctx.inputs_doc.clone(),
-                );
-            }
-            Err(e) => return Err(eval_err_to_ir(e)),
+            Err(e) => return handle_diag_eval_error(dctx, backends, e),
         };
         if !restored.reeval_ok {
             return finalize_silence(SilenceArgs {

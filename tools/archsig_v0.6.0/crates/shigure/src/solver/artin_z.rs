@@ -452,11 +452,12 @@ fn compute_base_change_from_z(
             })
         }
         CoeffDomain::Fp(p) => {
-            let zero_fp =
-                FpElem::zero(p.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: bc.target_domain.clone(),
                     detail: format!("modulus {p} is not prime"),
-                })?;
+                })
+            })?;
             let obs_rels_fp: Vec<Poly<FpElem>> =
                 obs_rels.iter().map(|poly| poly_z_to_fp(poly, p)).collect();
             let extra_fp: Vec<Poly<FpElem>> = eliminated

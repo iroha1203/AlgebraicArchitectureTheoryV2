@@ -2,7 +2,7 @@
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, run_shigure_guarded, shigure_checks_to_ir,
+    finalize_compute_outcome, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::open_domain_scan::{
     FiberFilterSpec, OpenQuantKind, collect_quantifiers_in_expr,
@@ -674,19 +674,20 @@ fn execute_shigure_open_domain(
         undeclared_unobserved_slots: Vec::new(),
     };
 
-    let checked = validate_partial_task(spec).map_err(|e| {
-        IrError::internal(
-            "open_domain_validation_failed",
-            format!("open-domain partial validation failed: {e}"),
-        )
-    })?;
-    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
+    let outcome = match run_shigure_validated(ctx.ir, ctx.control, "open_domain_validation_failed", || {
+        validate_partial_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)))
+    {
         Ok(o) => o,
         Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(OpenDomainShigureExec { detail: None, checks: Vec::new(), interrupted: Some((signal, detail)) });
+        }
+        Err(EvalError::Undetermined { detail, .. }) => {
             return Ok(OpenDomainShigureExec {
                 detail: None,
-                checks: Vec::new(),
-                interrupted: Some((signal, detail)),
+                checks: vec![ApplicabilityCheck { name: "resource_limit".to_owned(), passed: false, detail }],
+                interrupted: None,
             });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
@@ -981,20 +982,11 @@ pub(crate) fn build_affine_restriction_spec(
     if num_vars == 0 || eval_equations.is_empty() || record_rows.is_empty() {
         return None;
     }
-    let m_matrix: Vec<Vec<ScalarLit>> = eval_equations
-        .iter()
-        .map(|(_, row, _)| row.clone())
-        .collect();
-    let b_rhs: Vec<ScalarLit> = eval_equations
-        .iter()
-        .map(|(_, _, rhs)| rhs.clone())
-        .collect();
-    let r_matrix: Vec<Vec<ScalarLit>> = record_rows.iter().map(|(_, row, _)| row.clone()).collect();
     Some(AffineRestrictionSpec {
         coeff_domain: domain,
-        m_matrix,
-        b_rhs,
-        r_matrix,
+        m_matrix: eval_equations.iter().map(|(_, r, _)| r.clone()).collect(),
+        b_rhs: eval_equations.iter().map(|(_, _, b)| b.clone()).collect(),
+        r_matrix: record_rows.iter().map(|(_, r, _)| r.clone()).collect(),
         num_vars,
     })
 }

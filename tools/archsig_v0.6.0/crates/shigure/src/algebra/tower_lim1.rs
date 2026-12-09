@@ -491,8 +491,7 @@ fn analyze_field_tower_fp(
     limits: &ShigureLimits,
 ) -> Result<TowerLim1Report, AlgebraError> {
     let period = spec.period_steps.len();
-    let zero = FpElem::zero(p.clone())
-        .ok_or_else(|| AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
+    let zero = FpElem::try_zero(p.clone())?;
     let mut mats = Vec::with_capacity(period);
     let mut forcings = Vec::with_capacity(period);
     for st in &spec.period_steps {

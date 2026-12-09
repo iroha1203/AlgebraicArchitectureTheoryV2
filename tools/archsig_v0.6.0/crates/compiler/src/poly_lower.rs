@@ -1,11 +1,12 @@
 //! 統一 IR 式・不変条件 → SHIGURE `PolyExpr` / `ScalarLit` / アフィン行変換器。
 
+use archsig_common::control::Signal;
 use archsig_ir::{
     BinaryOp, CoeffDomainStats, FieldState, IrValue, IrView, OriginKind, OriginMode, ProvenanceRef,
     TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, collect_typed_coeff_stats,
 };
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::poly::{AlgebraError, Poly};
 use archsig_shigure::algebra::poly_expr::{ExprBindings, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
 use archsig_shigure::ir::provenance::{OriginKind as ShOriginKind, SourceRef};
@@ -24,6 +25,8 @@ pub enum PolyLowerError {
     EqualityExpected(String),
     Nonlinear(String),
     Unobserved(BTreeSet<String>),
+    Cancelled { signal: Signal, detail: String },
+    ResourceLimitExceeded(String),
 }
 
 impl PolyLowerError {
@@ -32,7 +35,9 @@ impl PolyLowerError {
             PolyLowerError::UnsupportedCoeffDomain(s)
             | PolyLowerError::NonPolynomial(s)
             | PolyLowerError::EqualityExpected(s)
-            | PolyLowerError::Nonlinear(s) => s.clone(),
+            | PolyLowerError::Nonlinear(s)
+            | PolyLowerError::Cancelled { detail: s, .. }
+            | PolyLowerError::ResourceLimitExceeded(s) => s.clone(),
             PolyLowerError::Unobserved(slots) => format!(
                 "unobserved slot(s): {}",
                 slots.iter().cloned().collect::<Vec<_>>().join(", ")
@@ -570,7 +575,7 @@ pub(crate) fn polyexpr_to_affine_row(
             if !poly.is_affine() {
                 return None;
             }
-            let zero_fp = FpElem::zero(m.clone())?;
+            let zero_fp = FpElem::try_zero(m.clone()).ok()?;
             let (row, c) = try_affine_row_from_poly(&poly, n, &zero_fp)?;
             let row_lits = row
                 .into_iter()
@@ -624,8 +629,14 @@ pub fn poly_to_affine_row(
             },
         ),
         CoeffDomain::Fp(m) => {
-            let zero_fp = FpElem::zero(m.clone()).ok_or_else(|| {
-                PolyLowerError::UnsupportedCoeffDomain(format!("invalid Fp({m}) modulus"))
+            let zero_fp = FpElem::try_zero(m.clone()).map_err(|e| match e {
+                AlgebraError::Cancelled { signal, detail } => {
+                    PolyLowerError::Cancelled { signal, detail }
+                }
+                AlgebraError::ResourceLimitExceeded { detail, .. } => {
+                    PolyLowerError::ResourceLimitExceeded(detail)
+                }
+                _ => PolyLowerError::UnsupportedCoeffDomain(format!("invalid Fp({m}) modulus")),
             })?;
             eval_affine_to_lits(
                 poly,
@@ -633,9 +644,7 @@ pub fn poly_to_affine_row(
                 &zero_fp,
                 |s| match s {
                     ScalarLit::Fp { value, modulus } if modulus == m => {
-                        FpElem::new(BigInt::from(value.clone()), m.clone()).ok_or_else(|| {
-                            PolyLowerError::UnsupportedCoeffDomain("invalid Fp literal".into())
-                        })
+                        Ok(zero_fp.with_same_modulus(BigInt::from(value.clone())))
                     }
                     _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
                         "scalar `{s}` does not match {domain}"

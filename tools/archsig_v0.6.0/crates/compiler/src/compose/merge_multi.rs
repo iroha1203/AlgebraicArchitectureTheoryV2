@@ -4,15 +4,15 @@ pub use crate::compose::merge_overlap::run_merge_nonabelian_overlap;
 
 use crate::compose::merge::load_overlays_from_handles;
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
-    extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir,
-    zero_lit_domain,
+    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, extend_inv_params, finalize_compose_undet,
+    handle_compose_shigure_outcome, resolve_change_ir, zero_lit_domain,
 };
 use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, handle_eval_err_or_undet,
+    run_shigure_guarded, run_shigure_validated,
 };
 use crate::solve::lower_expr::{
     MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
@@ -537,13 +537,14 @@ pub fn run_merge_triple_lift(
         future_req: None,
         unobserved_slots: unobserved,
     };
-    let checked = validate_multi_lift_task(spec)
-        .map_err(|e| archsig_ir::IrError::invalid("multi_lift_validation", e.to_string()))?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
+        validate_multi_lift_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
     {
         Ok(o) => o,
         Err(e) => {
-            return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends, inputs_doc, e);
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }
     };
     let cand_payload = sh_out.to_json();

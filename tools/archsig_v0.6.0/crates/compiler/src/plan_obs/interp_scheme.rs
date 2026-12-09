@@ -977,6 +977,11 @@ fn poly_err_to_interp_stop(err: PolyLowerError, snap_id: &str) -> InterpLowerSto
             missing_slots: BTreeSet::new(),
             detail,
         },
+        PolyLowerError::ResourceLimitExceeded(detail) => InterpLowerStop::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            missing_slots: BTreeSet::new(),
+            detail,
+        },
         PolyLowerError::Unobserved(raw) => stop_unobs(snap_id, raw),
         other => stop_app(other.message()),
     }

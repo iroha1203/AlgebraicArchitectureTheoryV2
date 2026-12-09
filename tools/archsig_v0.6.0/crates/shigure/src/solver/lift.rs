@@ -63,17 +63,22 @@ pub fn solve_lift_task(task: &CheckedLiftTask) -> SolverOutcome {
             solve_lift_with_backend(spec, &FieldLiftBackend(QFieldAdapter), checks, provenance)
         }
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return lift_undetermined(
-                    coeff_domain.clone(),
-                    point_domain,
-                    checks,
-                    provenance,
-                    SilenceReason::UnsupportedCoeffRing {
-                        domain: coeff_domain,
-                        detail: format!("modulus {p} is not prime"),
-                    },
-                );
+            let zero_fp = match FpElem::try_zero(p.clone()) {
+                Ok(z) => z,
+                Err(e) => {
+                    return lift_undetermined(
+                        coeff_domain.clone(),
+                        point_domain,
+                        checks,
+                        provenance,
+                        SilenceReason::from_algebra_with(e, |_| {
+                            SilenceReason::UnsupportedCoeffRing {
+                                domain: coeff_domain,
+                                detail: format!("modulus {p} is not prime"),
+                            }
+                        }),
+                    );
+                }
             };
             let backend = FieldLiftBackend(FpFieldAdapter {
                 p: p.clone(),

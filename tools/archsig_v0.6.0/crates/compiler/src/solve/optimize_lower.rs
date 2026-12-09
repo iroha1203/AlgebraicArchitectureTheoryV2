@@ -30,7 +30,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use crate::solve::optimize_math::{
-    add_lits, div_lit, is_zero_lit, lit_to_fp_lossless, lit_to_rat_lossless, lit_to_z_lossless,
+    add_lits, div_lit, is_zero_lit, lit_to_rat_lossless, lit_to_z_lossless, lit_with_fp_ring,
     mul_lits as mul_lits_pub, neg_lit, sanitize_ident, sub_lit, subst_map_lits, zero_lit,
 };
 use crate::solve::optimize_math::{

@@ -609,12 +609,12 @@ pub(crate) fn compute_r_point_contrast(
     match base_domain {
         CoeffDomain::Q => r_point_contrast_field(&QFieldAdapter, &input),
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: base_domain.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             r_point_contrast_field(
                 &FpFieldAdapter {
                     p: p.clone(),

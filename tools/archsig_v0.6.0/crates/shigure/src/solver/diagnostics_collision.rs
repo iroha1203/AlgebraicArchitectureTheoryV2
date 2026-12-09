@@ -84,12 +84,12 @@ pub(crate) fn compute_collision_mv(
             Rat::zero(),
         )?,
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: diag_coeff.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             eval_mv_field(
                 &coarse_cpx,
                 &fine_cpx,

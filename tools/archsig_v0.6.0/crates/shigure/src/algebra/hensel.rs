@@ -67,8 +67,13 @@ pub fn try_prime_power_refutation_z(
         }
         let p_big = BigInt::from(p);
         let p_u = BigUint::from(p);
-        let Some(zero_fp) = FpElem::zero(p_u.clone()) else {
-            continue;
+        let zero_fp = match FpElem::try_zero(p_u.clone()) {
+            Ok(z) => z,
+            Err(
+                e @ (AlgebraError::Cancelled { .. }
+                | AlgebraError::ResourceLimitExceeded { .. }),
+            ) => return Err(e),
+            Err(_) => continue,
         };
 
         let mut layer: Vec<Vec<BigInt>> = Vec::new();
@@ -687,8 +692,12 @@ where
 {
     let p_big = BigInt::from(p);
     let p_u = BigUint::from(p);
-    let Some(zero_fp) = FpElem::zero(p_u.clone()) else {
-        return Ok(None);
+    let zero_fp = match FpElem::try_zero(p_u.clone()) {
+        Ok(z) => z,
+        Err(
+            e @ (AlgebraError::Cancelled { .. } | AlgebraError::ResourceLimitExceeded { .. }),
+        ) => return Err(e),
+        Err(_) => return Ok(None),
     };
     let mut base_roots = Vec::new();
     let mut coord = vec![BigInt::zero(); num_vars];

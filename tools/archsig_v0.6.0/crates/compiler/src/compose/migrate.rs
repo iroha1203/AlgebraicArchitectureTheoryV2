@@ -5,13 +5,14 @@ use crate::compose::migrate_reeval::{build_migration_candidates, reevaluate_migr
 use crate::compose::migrate_transfer::{MigrateCorrOutcome, run_transfer_and_path};
 use crate::compose::migrate_tree::build_auto_tree_groupoid;
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition,
-    eval_err_to_compose_interrupted_or_ir, finalize_compose_undet, resolve_migration,
+    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition, finalize_compose_undet,
+    resolve_migration,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_shigure_provenance,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -402,14 +403,17 @@ pub fn run_migrate(
             provenance: prov,
             undeclared_unobserved_slots: Vec::new(),
         };
-        let checked_mp = validate_migration_plan_task(mp_spec)
-            .map_err(|e| IrError::invalid("migration_plan_validation", e.to_string()))?;
-        match run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_migration_plan_task(&checked_mp)
+        match run_shigure_validated(ctx.ir, ctx.control, "migration_plan_validation", || {
+            validate_migration_plan_task(mp_spec)
+        })
+        .and_then(|checked_mp| {
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_migration_plan_task(&checked_mp)
+            })
         }) {
             Ok(o) => Some(o),
             Err(e) => {
-                return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends, inputs_doc, e);
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
             }
         }
     };

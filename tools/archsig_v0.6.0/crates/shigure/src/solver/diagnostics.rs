@@ -783,12 +783,12 @@ pub(crate) fn evaluate_complex_over_domain(
             evaluate_field_complex(dim0, dim1, dim2, d0, d1, Rat::zero(), "Q")
         }
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return Err(SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
                     detail: format!("modulus {p} is not prime"),
-                });
-            };
+                })
+            })?;
             let d0 = lift_mat_z_to_fp(&data.d0_z, p);
             let d1 = lift_mat_z_to_fp(&data.d1_z, p);
             let label = format!("F_{p}");

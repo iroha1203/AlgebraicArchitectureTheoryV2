@@ -14,7 +14,10 @@ use crate::algebra::ariadne_dual::compute_dual_minimal_scopes;
 use crate::algebra::artin::FiniteAlgebra;
 use crate::algebra::constructible::{ConstructibleSet, LocallyClosedStratum};
 use crate::algebra::constructible_image::project_stratum_image;
-use crate::algebra::linear::solve_fp_enumeration_with_limit_name;
+use crate::algebra::linear::{
+    smith_normal_form_z_with_inverses_and_limits, solve_fp_enumeration_with_limit_name,
+};
+use crate::algebra::fp_solve::solve_fp_algebraic;
 use crate::algebra::modular_domain_tor::{ModularDomainSpec, analyze_modular_domain_transport};
 use crate::algebra::partition::enumerate_set_partitions;
 use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
@@ -406,30 +409,51 @@ fn backtrack_cartesian_and_hitting_set_cumulative_limits_enforced() {
                 limit,
                 observed,
                 ..
-            } if limit_name == "max_bigint_bits" || (limit_name == "max_hitting_set_steps" && observed >= limit)
+            } if limit_name == "max_hitting_set_steps" && observed >= limit
         ));
     });
 }
 
 #[test]
 fn snf_inv_bigint_bit_limit_preserved_in_modular_domain_tor1() {
-    // 入力列 (120 は 7 bit <= 8) に対しユニモジュラ変換の逆行列要素が 14400 (14 bit > 8) に膨らみ、
-    // OutOfScope ではなく ResourceLimitExceeded("max_bigint_bits") として返ること
+    // 列ベクトルは全て <= 5 bit だが、SNF 本体 (<= 11 bit) は max_bigint_bits=12 を満たし、
+    // 逆行列追跡 u_inv のみが 14 bit > 12 で失敗する行列に対し ResourceLimitExceeded("max_bigint_bits") を保持すること
+    let mat = vec![
+        vec![BigInt::from(23), BigInt::from(23), BigInt::from(31)],
+        vec![BigInt::from(3), BigInt::from(-2), BigInt::from(23)],
+        vec![BigInt::from(7), BigInt::from(2), BigInt::from(31)],
+    ];
+    let tight = ShigureLimits {
+        max_bigint_bits: 12,
+        ..ShigureLimits::default()
+    };
+    let direct = smith_normal_form_z_with_inverses_and_limits(&mat, 3, &tight)
+        .expect("SNF forward pass must succeed within max_bigint_bits=12");
+    assert!(
+        matches!(
+            direct.u_inv,
+            Err(AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                limit: 12,
+                observed,
+                ref detail,
+            }) if limit_name == "max_bigint_bits" && observed > 12 && detail.contains("snf_z_u_inv")
+        ),
+        "expected u_inv to fail with snf_z_u_inv ResourceLimitExceeded, got {:?}",
+        direct.u_inv
+    );
+
     let spec = ModularDomainSpec {
         ambient_dim: 3,
         ambient_relations: vec![],
         u_gens: vec![
-            vec![BigInt::from(1), BigInt::from(120), BigInt::from(0)],
-            vec![BigInt::from(0), BigInt::from(1), BigInt::from(120)],
-            vec![BigInt::from(0), BigInt::from(0), BigInt::from(1)],
+            vec![BigInt::from(23), BigInt::from(3), BigInt::from(7)],
+            vec![BigInt::from(23), BigInt::from(-2), BigInt::from(2)],
+            vec![BigInt::from(31), BigInt::from(23), BigInt::from(31)],
         ],
-        v_gens: vec![vec![BigInt::from(2), BigInt::from(0), BigInt::from(0)]],
+        v_gens: vec![],
         value_map_u: None,
         target_domain: CoeffDomain::Fp(BigUint::from(2u32)),
-    };
-    let tight = ShigureLimits {
-        max_bigint_bits: 8,
-        ..ShigureLimits::default()
     };
     let err = analyze_modular_domain_transport(&spec, &tight).unwrap_err();
     assert!(
@@ -437,11 +461,61 @@ fn snf_inv_bigint_bit_limit_preserved_in_modular_domain_tor1() {
             err,
             AlgebraError::ResourceLimitExceeded {
                 ref limit_name,
-                limit: 8,
+                limit: 12,
                 observed,
-                ..
-            } if limit_name == "max_bigint_bits" && observed > 8
+                ref detail,
+            } if limit_name == "max_bigint_bits" && observed > 12 && detail.contains("snf_z_u_inv")
         ),
-        "expected ResourceLimitExceeded(max_bigint_bits), got {err:?}"
+        "expected ResourceLimitExceeded(snf_z_u_inv), got {err:?}"
     );
+}
+
+#[test]
+fn fp_elem_try_zero_and_solve_fp_algebraic_preserve_cancel_and_limits() {
+    let vars = VarOrder::new(vec!["x".to_owned()]).unwrap();
+    let tight = ShigureLimits {
+        max_bigint_bits: 1,
+        ..ShigureLimits::default()
+    };
+    let p5 = BigUint::from(5u32);
+    run_with_context(&tight, &Control::unlimited(), || {
+        let lim_err = FpElem::try_zero(p5.clone()).unwrap_err();
+        assert!(matches!(
+            lim_err,
+            AlgebraError::ResourceLimitExceeded {
+                ref limit_name,
+                limit: 1,
+                observed: 3,
+                ..
+            } if limit_name == "max_bigint_bits"
+        ));
+        let reason = solve_fp_algebraic(&[], &[], &vars, &p5, 1, &tight).unwrap_err();
+        assert!(
+            matches!(
+                reason,
+                crate::ir::result::SilenceReason::ResourceLimitExceeded {
+                    ref limit_name,
+                    limit: 1,
+                    observed: 3,
+                    ..
+                } if limit_name == "max_bigint_bits"
+            ),
+            "expected ResourceLimitExceeded, got {reason:?}"
+        );
+    });
+
+    let sig = cancelled_control(2);
+    run_with_context(&ShigureLimits::default(), &sig, || {
+        let cancel_err = FpElem::try_zero(p5.clone()).unwrap_err();
+        assert!(matches!(
+            cancel_err,
+            AlgebraError::Cancelled {
+                signal: Signal::Int,
+                ..
+            }
+        ));
+        let reason =
+            solve_fp_algebraic(&[], &[], &vars, &p5, 1, &ShigureLimits::default()).unwrap_err();
+        assert_cancelled_reason(&reason, "cancelled:SIGINT");
+    });
 }

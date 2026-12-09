@@ -148,8 +148,8 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             &mut checks,
                         )
                     }
-                    CoeffDomain::Fp(p) => match FpElem::zero(p.clone()) {
-                        Some(zero) => solve_triple_lift(
+                    CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
+                        Ok(zero) => solve_triple_lift(
                             tl,
                             &zero,
                             |e, b| Poly::from_expr_fp(e, b, p),
@@ -157,9 +157,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             &limits,
                             &mut checks,
                         ),
-                        None => Err(map_algebra_err(AlgebraError::InvalidPrimeModulus {
-                            modulus: p.clone(),
-                        })),
+                        Err(err) => Err(map_algebra_err(err)),
                     },
                     CoeffDomain::Z => unreachable!(),
                 };
@@ -200,8 +198,8 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             &mut checks,
                         )
                     }
-                    CoeffDomain::Fp(p) => match FpElem::zero(p.clone()) {
-                        Some(zero) => solve_future_req(
+                    CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
+                        Ok(zero) => solve_future_req(
                             fr,
                             &zero,
                             |e, b| Poly::from_expr_fp(e, b, p),
@@ -209,9 +207,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             &limits,
                             &mut checks,
                         ),
-                        None => Err(map_algebra_err(AlgebraError::InvalidPrimeModulus {
-                            modulus: p.clone(),
-                        })),
+                        Err(err) => Err(map_algebra_err(err)),
                     },
                     CoeffDomain::Z => unreachable!(),
                 };

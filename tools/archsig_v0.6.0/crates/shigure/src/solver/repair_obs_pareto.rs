@@ -88,11 +88,12 @@ pub(super) fn solve_overwrite_pareto(
         CoeffDomain::Z => solve_typed::<ZBackend, BigInt>(spec, &BigInt::zero(), checks),
         CoeffDomain::Q => solve_typed::<FieldBackend<Rat>, Rat>(spec, &Rat::zero(), checks),
         CoeffDomain::Fp(p) => {
-            let zero =
-                FpElem::zero(p.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+            let zero = FpElem::try_zero(p.clone()).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
                     detail: "invalid prime modulus".to_owned(),
-                })?;
+                })
+            })?;
             solve_typed::<FieldBackend<FpElem>, FpElem>(spec, &zero, checks)
         }
     }
@@ -722,9 +723,9 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
             }
             let mut common_found = false;
             for (km, sys) in k_systems.iter().enumerate() {
-        if km & 15 == 0 {
-            crate::control::check_cancelled_silence("repair_obs_pareto")?;
-        }
+                if km & 15 == 0 {
+                    crate::control::check_cancelled_silence("repair_obs_pareto")?;
+                }
                 let first_rhs = &rhs_table[km][fiber[0]];
                 if !fiber.iter().all(|&u| &rhs_table[km][u] == first_rhs) {
                     continue;

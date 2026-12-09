@@ -103,11 +103,12 @@ pub fn solve_fp_algebraic(
     limits: &ShigureLimits,
 ) -> Result<FpAlgebraicOutcome, SilenceReason> {
     let n = vars.len();
-    let zero_fp =
-        FpElem::zero(modulus.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+    let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
+        SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
             detail: format!("modulus `{modulus}` is not prime"),
-        })?;
+        })
+    })?;
 
     if n == 0
         || (equations.is_empty()

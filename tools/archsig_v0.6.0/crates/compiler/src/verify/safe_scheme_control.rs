@@ -5,8 +5,8 @@ use crate::poly_lower::{
     scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
-    parse_scalar_lit_str, run_shigure_guarded,
+    CompileCtx, build_shigure_provenance, finalize_interrupted, handle_eval_err_or_undet,
+    parse_scalar_lit_str, run_shigure_guarded, run_shigure_validated,
 };
 use crate::verify::VerifyRequest;
 use crate::verify::safe_scheme::{
@@ -24,7 +24,6 @@ use crate::verify::safe_scheme_control_spec::{
 use crate::verify::safe_scheme_control_specialize::{
     specialize_expr_for_control, typed_expr_to_ir_value,
 };
-use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, FieldState, IrError, IrInvariant, IrOperation, IrResult, IrValue,
@@ -689,27 +688,30 @@ pub(super) fn try_run_finite_control_safe_scheme(
         unobserved_slots,
     };
 
-    let checked = validate_safe_scheme_task(spec)
-        .map_err(|e| IrError::invalid("safe_scheme_control_validation", format!("{e:?}")))?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked))
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ("entity", WireJson::Str(entity_qname.to_owned())),
+    ]);
+    let sh_out = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "safe_scheme_control_validation",
+        || validate_safe_scheme_task(spec),
+    )
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked)))
     {
         Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
+        Err(e) => {
+            return handle_eval_err_or_undet(
                 ctx,
                 "verify",
                 canonical_args,
-                signal,
-                detail,
                 vec![BackendKind::SafeScheme],
-                WireJson::obj([
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                    ("entity", WireJson::Str(entity_qname.to_owned())),
-                ]),
+                inputs_doc,
+                e,
             )
             .map(Some);
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     build_control_outcome(

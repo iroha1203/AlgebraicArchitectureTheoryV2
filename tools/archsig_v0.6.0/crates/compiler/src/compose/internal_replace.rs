@@ -11,7 +11,8 @@ use crate::poly_lower::{
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, handle_eval_err_or_undet,
+    run_shigure_guarded, run_shigure_validated,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -387,8 +388,17 @@ pub fn run_internal_replace(
         unobserved_slots,
     };
 
-    let checked = validate_open_repair_task(spec)
-        .map_err(|e| IrError::invalid("internal_replace_validation", e.to_string()))?;
+    let checked = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "internal_replace_validation",
+        || validate_open_repair_task(spec),
+    ) {
+        Ok(c) => c,
+        Err(e) => {
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+        }
+    };
     let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked))
     {
         Ok(o) => o,

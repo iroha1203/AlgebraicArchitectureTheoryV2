@@ -305,15 +305,18 @@ fn solve_fp_system(
         return undetermined_system(checks, vec![], reason);
     }
 
-    let Some(fp_zero) = FpElem::zero(modulus.clone()) else {
-        return undetermined_system(
-            checks,
-            vec![],
-            SilenceReason::ApplicabilityConditionNotMet {
-                condition: "valid_fp_modulus".to_owned(),
-                detail: format!("modulus {modulus} is below 2"),
-            },
-        );
+    let fp_zero = match FpElem::try_zero(modulus.clone()) {
+        Ok(z) => z,
+        Err(e) => {
+            return undetermined_system(
+                checks,
+                vec![],
+                SilenceReason::from_algebra_with(e, |_| SilenceReason::ApplicabilityConditionNotMet {
+                    condition: "valid_fp_modulus".to_owned(),
+                    detail: format!("modulus {modulus} is below 2"),
+                }),
+            );
+        }
     };
     let limits = crate::limits::active_limits();
     let (ambient_eqs, strata) = match collect_fp_strata(

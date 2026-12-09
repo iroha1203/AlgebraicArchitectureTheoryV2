@@ -80,17 +80,22 @@ pub fn solve_artin_task(task: &CheckedArtinTask) -> SolverOutcome {
             provenance,
         ),
         CoeffDomain::Fp(p) => {
-            let Some(zero_fp) = FpElem::zero(p.clone()) else {
-                return artin_undetermined(
-                    coeff_domain.clone(),
-                    point_domain,
-                    checks,
-                    provenance,
-                    SilenceReason::UnsupportedCoeffRing {
-                        domain: coeff_domain,
-                        detail: format!("modulus {p} is not prime"),
-                    },
-                );
+            let zero_fp = match FpElem::try_zero(p.clone()) {
+                Ok(z) => z,
+                Err(e) => {
+                    return artin_undetermined(
+                        coeff_domain.clone(),
+                        point_domain,
+                        checks,
+                        provenance,
+                        SilenceReason::from_algebra_with(e, |_| {
+                            SilenceReason::UnsupportedCoeffRing {
+                                domain: coeff_domain,
+                                detail: format!("modulus {p} is not prime"),
+                            }
+                        }),
+                    );
+                }
             };
             let backend = FieldArtinBackend(FpFieldAdapter {
                 p: p.clone(),

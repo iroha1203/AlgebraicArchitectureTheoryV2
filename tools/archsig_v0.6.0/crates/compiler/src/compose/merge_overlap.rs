@@ -1,12 +1,14 @@
 //! `compose --merge` 3 パッチ以上 `nonabelian_overlap`（対称元からの有限群閉包・有効降下・ペア対応）。
 
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
-    finalize_compose_undet, handle_compose_shigure_outcome, resolve_correspondence_ir,
-    resolve_expose,
+    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, finalize_compose_undet,
+    handle_compose_shigure_outcome, resolve_correspondence_ir, resolve_expose,
 };
 use crate::poly_lower::entity_or_arrow_qname;
-use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
+use crate::shigure_bridge::{
+    CompileCtx, build_shigure_provenance, handle_eval_err_or_undet, run_shigure_guarded,
+    run_shigure_validated,
+};
 use archsig_common::control::Checkpoint;
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
@@ -430,14 +432,17 @@ pub fn run_merge_nonabelian_overlap(
         future_req: None,
         unobserved_slots: Vec::new(),
     };
-    let checked = validate_multi_lift_task(spec).map_err(|e| {
-        archsig_ir::IrError::invalid("nonabelian_overlap_validation", e.to_string())
-    })?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    let sh_out = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "nonabelian_overlap_validation",
+        || validate_multi_lift_task(spec),
+    )
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)))
     {
         Ok(o) => o,
         Err(e) => {
-            return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends, inputs_doc, e);
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }
     };
     let cand_payload = sh_out.to_json();

@@ -430,6 +430,11 @@ impl FpElem {
         }
     }
 
+    /// 既に素数検証済みの `self.modulus` 上の元を生成する（再素数判定を行わない）。
+    pub fn with_same_modulus(&self, value: BigInt) -> Self {
+        Self::from_checked_prime(value, self.modulus.clone())
+    }
+
     pub fn zero(modulus: BigUint) -> Option<Self> {
         Self::new(BigInt::zero(), modulus)
     }

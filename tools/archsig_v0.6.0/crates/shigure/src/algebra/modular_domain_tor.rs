@@ -166,8 +166,7 @@ fn analyze_fp_transport(
     limits: &ShigureLimits,
 ) -> Result<ModularDomainReport, AlgebraError> {
     let d = spec.ambient_dim;
-    let zero_fp =
-        FpElem::zero(p.clone()).ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
+    let zero_fp = FpElem::try_zero(p.clone())?;
 
     // 1. Z 上の交差 U \cap V \subseteq M = Z^d / im(R_M)
     let uv_int_gens = compute_z_intersection(

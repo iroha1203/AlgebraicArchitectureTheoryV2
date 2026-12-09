@@ -5,12 +5,11 @@ use crate::poly_lower::{
     scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, map_silence_reason, parse_scalar_lit_str,
-    run_shigure_guarded, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, finalize_compute_outcome,
+    handle_eval_err_or_undet, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::VerifyRequest;
-use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, FieldState, Finding, FindingKind, InvariantRole, IrError,
@@ -401,26 +400,26 @@ pub fn run_verify_safe_scheme(
         unobserved_slots,
     };
 
-    let checked = validate_safe_scheme_task(spec)
-        .map_err(|e| IrError::invalid("safe_scheme_validation", format!("{e:?}")))?;
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked))
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ("entity", WireJson::Str(entity_qname.clone())),
+    ]);
+    let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "safe_scheme_validation", || {
+        validate_safe_scheme_task(spec)
+    })
+    .and_then(|checked| run_shigure_guarded(ctx.ir, ctx.control, || solve_safe_scheme_task(&checked)))
     {
         Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
+        Err(e) => {
+            return handle_eval_err_or_undet(
                 ctx,
                 "verify",
                 canonical_args,
-                signal,
-                detail,
                 vec![BackendKind::SafeScheme],
-                WireJson::obj([
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                    ("entity", WireJson::Str(entity_qname)),
-                ]),
+                inputs_doc,
+                e,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     let checks = shigure_checks_to_ir(&sh_out.applicability);

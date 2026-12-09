@@ -666,9 +666,11 @@ pub(crate) fn map_poly_lower_code(e: &PolyLowerError) -> UndeterminedCode {
     match e {
         PolyLowerError::UnsupportedCoeffDomain(_) => UndeterminedCode::UnsupportedCoeffRing,
         PolyLowerError::Unobserved(_) => UndeterminedCode::UnobservedDependency,
+        PolyLowerError::ResourceLimitExceeded(_) => UndeterminedCode::ResourceLimitExceeded,
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
-        | PolyLowerError::Nonlinear(_) => UndeterminedCode::ApplicabilityConditionNotMet,
+        | PolyLowerError::Nonlinear(_)
+        | PolyLowerError::Cancelled { .. } => UndeterminedCode::ApplicabilityConditionNotMet,
     }
 }
 
