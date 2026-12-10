@@ -33,14 +33,23 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> SolverOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
-    let mut provenance = build_robustness_provenance(family);
-    let mut checks = Vec::new();
-
-    if let Err(reason) = check_robustness_applicability(task, &mut checks) {
-        return undetermined_robustness(coeff_domain, point_domain, checks, provenance, reason);
+    let provenance = build_robustness_provenance(family);
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "robustness",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
     }
 
-    let max_enum_points = crate::limits::active_limits().max_enum_points;
+    if let Err(reason) = check_robustness_applicability(task, runner.checks_mut()) {
+        return runner.undetermined(reason);
+    }
+
+    let max_enum_points = runner.limits().max_enum_points;
+    let (point_domain, _, mut checks, mut provenance) = runner.into_parts();
     let (real_enum, empty_w) = match enumerate_realizations_for_base(
         family,
         task.base_value(),

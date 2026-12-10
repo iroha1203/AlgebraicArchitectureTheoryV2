@@ -257,8 +257,9 @@ pub use transfer::{
 };
 pub use validate::{
     CheckedChangeSpec, CheckedComparisonPair, CheckedEvalCondition, CheckedPresentation,
-    ValidationError, validate_change_spec, validate_coeff_domain, validate_comparison_pair,
-    validate_eval_condition, validate_presentation,
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, validate_change_spec,
+    validate_coeff_domain, validate_comparison_pair, validate_eval_condition,
+    validate_presentation,
 };
 pub use visibility::{
     CheckedVisibilityTask, VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec,

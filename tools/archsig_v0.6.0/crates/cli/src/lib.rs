@@ -15,10 +15,7 @@ mod loader;
 mod output;
 
 use archsig_common::control::{Control, Signal};
-use archsig_ir::{
-    InterruptKind, IrError, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict,
-    resolve_exit_code,
-};
+use archsig_ir::{InterruptKind, IrError, ResponseEnvelope, Verdict};
 use archsig_lang::error::LangExitKind;
 use std::path::Path;
 
@@ -173,36 +170,14 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
         LangExitKind::Unsupported => Verdict::Unsupported,
         LangExitKind::Error => Verdict::Error,
     };
-    let exit_code = resolve_exit_code(verdict, None).unwrap_or(70);
-    let mut issue = archsig_ir::IssueItem {
+    let issue = archsig_ir::IssueItem {
         code: err.code.clone(),
         message: err.message.clone(),
         path: err.path.clone(),
         line: err.line,
         col: err.col,
     };
-    if issue.path.is_none()
-        && let Some(p) = extract_backtick_path(&err.message)
-    {
-        issue.path = Some(p);
-    }
-    ResponseEnvelope {
-        format: RESPONSE_FORMAT.to_owned(),
-        semantics: RESPONSE_SEMANTICS.to_owned(),
-        command: command.to_owned(),
-        verdict,
-        exit_code,
-        interrupt_kind: None,
-        handle: None,
-        summary: err.message.clone(),
-        findings: Vec::new(),
-        candidates: Vec::new(),
-        missing_slots: Vec::new(),
-        next_actions: Vec::new(),
-        proof_scope: None,
-        evidence_ref: None,
-        issues: vec![issue],
-    }
+    ResponseEnvelope::error(command, verdict, err.message.clone(), vec![issue])
 }
 
 pub(crate) fn interrupted_envelope(command: &str, sig: Signal) -> ResponseEnvelope {
@@ -211,51 +186,9 @@ pub(crate) fn interrupted_envelope(command: &str, sig: Signal) -> ResponseEnvelo
         Signal::Term => InterruptKind::Sigterm,
         Signal::Timeout => InterruptKind::Timeout,
     };
-    let exit_code = resolve_exit_code(Verdict::Interrupted, Some(ik)).unwrap_or(130);
-    ResponseEnvelope {
-        format: RESPONSE_FORMAT.to_owned(),
-        semantics: RESPONSE_SEMANTICS.to_owned(),
-        command: command.to_owned(),
-        verdict: Verdict::Interrupted,
-        exit_code,
-        interrupt_kind: Some(ik),
-        handle: None,
-        summary: format!("{command} interrupted ({})", ik.as_str()),
-        findings: Vec::new(),
-        candidates: Vec::new(),
-        missing_slots: Vec::new(),
-        next_actions: Vec::new(),
-        proof_scope: None,
-        evidence_ref: None,
-        issues: Vec::new(),
-    }
-}
-
-fn extract_backtick_path(msg: &str) -> Option<String> {
-    let mut rest = msg;
-    while let Some(start) = rest.find('`') {
-        let after = &rest[start + 1..];
-        let end = after.find('`')?;
-        let cand = &after[..end];
-        if cand.contains('/')
-            || [
-                ".atoms",
-                ".law",
-                ".archmap",
-                ".workspace",
-                ".lock",
-                ".json",
-                ".tla",
-                ".cfg",
-                ".log",
-                ".rs",
-            ]
-            .iter()
-            .any(|ext| cand.ends_with(ext))
-        {
-            return Some(cand.to_owned());
-        }
-        rest = &after[end + 1..];
-    }
-    None
+    ResponseEnvelope::interrupted(
+        command,
+        ik,
+        format!("{command} interrupted ({})", ik.as_str()),
+    )
 }

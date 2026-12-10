@@ -1,8 +1,7 @@
 //! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
-    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, finalize_compute_outcome,
     finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir,
 };
@@ -13,9 +12,9 @@ use crate::verify::partial_lower::{
 use archsig_eval::{EvalError, InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrInvariant, IrResult,
-    MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrInvariant,
+    IrResult, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope,
+    Severity, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::partial::validate_partial_task;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
@@ -67,14 +66,26 @@ pub fn run_verify_partial_with_jobs(
     acc.undet_findings.extend(non_missing_undet.iter().cloned());
     if !non_missing_undet.is_empty() {
         acc.applicability_all = false;
-        for f in non_missing_undet {
-            if let Some(code) = UndeterminedCode::parse(&f.code) {
-                if code == UndeterminedCode::ResourceLimitExceeded {
-                    acc.next_actions
-                        .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+        for out in eval_outcomes {
+            if let InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                ..
+            } = &out.status
+                && *code != UndeterminedCode::UnobservedDependency
+                && missing_slots.is_empty()
+            {
+                if *code == UndeterminedCode::ResourceLimitExceeded {
+                    acc.next_actions.extend(actions_for_undetermined(
+                        *code,
+                        limit_info.as_ref(),
+                        detail,
+                    ));
                 } else if acc.next_actions.is_empty() {
                     acc.next_actions
-                        .extend(default_next_actions_for_undetermined(code, &f.title));
+                        .extend(actions_for_undetermined(*code, None, detail));
                 }
             }
         }
@@ -95,6 +106,7 @@ pub fn run_verify_partial_with_jobs(
     enum PreparedSubject<'a> {
         BindingLimit {
             inv: &'a IrInvariant,
+            limit_info: ResourceLimitInfo,
             detail: String,
         },
         Item {
@@ -109,8 +121,12 @@ pub fn run_verify_partial_with_jobs(
         let bindings =
             match resolve_subject_bindings(snap, inv, opts, ctx.ir.limits.max_enum_points) {
                 Ok(bs) => bs,
-                Err(detail) => {
-                    prepared_items.push(PreparedSubject::BindingLimit { inv, detail });
+                Err((limit_info, detail)) => {
+                    prepared_items.push(PreparedSubject::BindingLimit {
+                        inv,
+                        limit_info,
+                        detail,
+                    });
                     continue;
                 }
             };
@@ -218,16 +234,34 @@ pub fn run_verify_partial_with_jobs(
     let mut task_counter = 0usize;
     for (idx, item) in prepared_items.into_iter().enumerate() {
         match item {
-            PreparedSubject::BindingLimit { inv, detail } => {
-                acc.next_actions.extend(build_limit_actions_from_code(
-                    ctx.ir,
+            PreparedSubject::BindingLimit {
+                inv,
+                limit_info,
+                detail,
+            } => {
+                acc.next_actions.extend(actions_for_undetermined(
                     UndeterminedCode::ResourceLimitExceeded,
+                    Some(&limit_info),
                     &detail,
                 ));
+                let detail_doc = archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    &[
+                        ("invariant", WireJson::Str(inv.qname.clone())),
+                        ("target_kind", WireJson::Str("invariant".to_owned())),
+                        (
+                            "limit_name",
+                            WireJson::Str(limit_info.limit_name.clone()),
+                        ),
+                        ("limit", WireJson::Nat(limit_info.limit)),
+                        ("observed", WireJson::Nat(limit_info.observed)),
+                    ],
+                );
                 acc.push_non_contingent(
                     inv,
                     UndeterminedCode::ResourceLimitExceeded,
-                    detail,
+                    detail_doc,
                     snap_id,
                     None,
                     ctx,
@@ -241,10 +275,19 @@ pub fn run_verify_partial_with_jobs(
                 let prep = match outcome {
                     Ok(p) => p,
                     Err(detail) => {
+                        let detail_doc =
+                            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                                UndeterminedCode::UnsupportedCompletionClass,
+                                detail,
+                                &[
+                                    ("invariant", WireJson::Str(inv.qname.clone())),
+                                    ("target_kind", WireJson::Str("invariant".to_owned())),
+                                ],
+                            );
                         acc.push_non_contingent(
                             inv,
                             UndeterminedCode::UnsupportedCompletionClass,
-                            detail,
+                            detail_doc,
                             snap_id,
                             subj_bind.as_ref(),
                             ctx,
@@ -275,27 +318,94 @@ pub fn run_verify_partial_with_jobs(
                             WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
                         );
                     }
+                    PartialSubjectPrep::Undetermined(u) => {
+                        acc.missing_all.extend(u.missing_slots.iter().cloned());
+                        if u.code == UndeterminedCode::UnobservedDependency
+                            && !u.missing_slots.is_empty()
+                            && u.limit_info.is_none()
+                        {
+                            acc.has_contingent = true;
+                        } else {
+                            let fid = format!("f_partial_undet_{}", acc.undet_findings.len() + 1);
+                            let mut locs = collect_subject_locations(
+                                ctx.ir,
+                                snap_id,
+                                inv,
+                                subj_bind.as_ref(),
+                            );
+                            if locs.is_empty() {
+                                locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            }
+                            let mut finding = if u.code == UndeterminedCode::ResourceLimitExceeded
+                                && let Some(info) = &u.limit_info
+                            {
+                                crate::shigure_bridge::make_resource_limit_finding(
+                                    fid,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    info,
+                                )
+                            } else if u.code
+                                == UndeterminedCode::GuardedOperationRequiresModelCheck
+                            {
+                                let ops = if u.guarded_operations.is_empty() {
+                                    crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                                } else {
+                                    u.guarded_operations
+                                };
+                                crate::shigure_bridge::make_guarded_undetermined_finding(
+                                    fid,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    ops,
+                                    Some(snap_id),
+                                )
+                            } else {
+                                let mslots = build_missing_slot_entries(ctx.ir, &u.missing_slots);
+                                crate::shigure_bridge::make_undetermined_finding(
+                                    fid,
+                                    u.code,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    &mslots,
+                                )
+                            };
+                            finding.locations = locs;
+                            acc.applicability_all = false;
+                            acc.has_non_contingent = true;
+                            acc.undet_findings.push(finding);
+                            acc.next_actions.extend(
+                                crate::shigure_bridge::actions_for_undetermined(
+                                    u.code,
+                                    u.limit_info.as_ref(),
+                                    &u.detail,
+                                ),
+                            );
+                        }
+                    }
                     PartialSubjectPrep::Compiled(_) => {
                         let sh_res = solved_map.remove(&idx).unwrap_or_else(|| {
                             Err(EvalError::Ir("missing solved partial task".to_owned()))
                         });
                         let sh_out = match sh_res {
                             Ok(o) => o,
-                            Err(EvalError::Interrupted { signal, detail }) => {
-                                return finalize_interrupted(
+                            Err(e) => {
+                                return crate::shigure_bridge::handle_eval_error(
                                     ctx,
-                                    "verify",
-                                    canonical_args,
-                                    signal,
-                                    detail,
-                                    vec![BackendKind::Partial],
-                                    WireJson::obj([(
-                                        "snapshot",
-                                        WireJson::Str(snap_id.to_owned()),
-                                    )]),
+                                    crate::shigure_bridge::EvalErrorHandleArgs {
+                                        command: "verify",
+                                        canonical_args,
+                                        cache_key,
+                                        snap_id: Some(snap_id),
+                                        backends_used: vec![BackendKind::Partial],
+                                        inputs_doc: WireJson::obj([(
+                                            "snapshot",
+                                            WireJson::Str(snap_id.to_owned()),
+                                        )]),
+                                    },
+                                    e,
                                 );
                             }
-                            Err(e) => return Err(eval_err_to_ir(e)),
                         };
 
                         task_counter += 1;
@@ -349,7 +459,9 @@ pub fn run_verify_partial_with_jobs(
                                         id: format!("f_partial_refuted_{task_counter}"),
                                         kind: FindingKind::Violation,
                                         severity: Severity::Blocking,
-                                        code: "partial_refuted".to_owned(),
+                                        code: FindingCode::Domain(
+                                            archsig_ir::DomainFindingCode::PartialRefuted,
+                                        ),
                                         title: format!(
                                             "`{}` が全補完または整合条件下で反証されました",
                                             inv.qname
@@ -370,6 +482,18 @@ pub fn run_verify_partial_with_jobs(
                                 }
                             }
                             ShVerdict::Undetermined(reason) => {
+                                let raw_slots =
+                                    crate::shigure_bridge::silence_reason_unobserved_slots(reason);
+                                let keys = crate::shigure_bridge::raw_slots_to_keys(
+                                    Some(snap_id),
+                                    raw_slots,
+                                );
+                                let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                                    ctx.ir,
+                                    snap_id,
+                                    &keys,
+                                );
+                                acc.missing_all.extend(keys);
                                 let (code, detail, acts) = map_silence_reason(reason);
                                 acc.applicability_all = false;
                                 acc.has_non_contingent = true;
@@ -383,18 +507,41 @@ pub fn run_verify_partial_with_jobs(
                                 if locs.is_empty() {
                                     locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
                                 }
-                                acc.undet_findings.push(Finding {
-                                    id: format!("f_partial_undet_{task_counter}"),
-                                    kind: FindingKind::UndeterminedReason,
-                                    severity: Severity::Blocking,
-                                    code: code.as_str().to_owned(),
-                                    title: detail,
-                                    detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                                        reason,
-                                        &[],
-                                    ),
-                                    locations: locs,
-                                });
+                                let mut finding = if code
+                                    == UndeterminedCode::GuardedOperationRequiresModelCheck
+                                {
+                                    let g_ops =
+                                        crate::shigure_bridge::silence_reason_guarded_operations(
+                                            reason,
+                                        );
+                                    let ops = if g_ops.is_empty() {
+                                        crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                                    } else {
+                                        g_ops.to_vec()
+                                    };
+                                    crate::shigure_bridge::make_guarded_undetermined_finding(
+                                        format!("f_partial_undet_{task_counter}"),
+                                        detail.clone(),
+                                        detail,
+                                        ops,
+                                        Some(snap_id),
+                                    )
+                                } else {
+                                    Finding {
+                                        id: format!("f_partial_undet_{task_counter}"),
+                                        kind: FindingKind::UndeterminedReason,
+                                        severity: Severity::Blocking,
+                                        code: FindingCode::Undetermined(code),
+                                        title: detail,
+                                        detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                                            reason,
+                                            &mslots,
+                                        ),
+                                        locations: locs.clone(),
+                                    }
+                                };
+                                finding.locations = locs;
+                                acc.undet_findings.push(finding);
                             }
                         }
                     }
@@ -455,7 +602,7 @@ impl PartialAgg {
         &mut self,
         inv: &IrInvariant,
         code: UndeterminedCode,
-        detail: String,
+        detail: WireJson,
         snap_id: &str,
         subj_bind: Option<&(String, String)>,
         ctx: &CompileCtx<'_>,
@@ -471,16 +618,9 @@ impl PartialAgg {
             id: format!("f_partial_unsup_{idx}"),
             kind: FindingKind::UndeterminedReason,
             severity: Severity::Blocking,
-            code: code.as_str().to_owned(),
+            code: FindingCode::Undetermined(code),
             title: format!("`{}` の部分補完は未決定です", inv.qname),
-            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                code,
-                detail,
-                &[
-                    ("invariant", WireJson::Str(inv.qname.clone())),
-                    ("target_kind", WireJson::Str("invariant".to_owned())),
-                ],
-            ),
+            detail,
             locations: locs,
         });
     }
@@ -501,7 +641,7 @@ impl PartialAgg {
                 id: format!("f_partial_ground_refuted_{idx}"),
                 kind: FindingKind::Violation,
                 severity: Severity::Blocking,
-                code: "invariant_violated".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::InvariantViolated),
                 title: detail.clone(),
                 detail: archsig_ir::finding_detail::invariant_violated_detail(
                     &inv.qname,
@@ -671,7 +811,7 @@ fn finalize_partial_result(
                 id: "f_unobserved".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::UnobservedDependency),
                 title: msg.clone(),
                 detail: archsig_ir::finding_detail::unobserved_dependency_detail(
                     msg,
@@ -711,7 +851,31 @@ fn finalize_partial_result(
             );
         }
         let pos_uncovered = open_report.has_type_wide_forall && !open_report.all_covered;
-        if let Some(unpres) = unpreserved_open_refutation {
+        if let Some((code, limit_info, detail)) = open_report.undetermined.clone() {
+            let f = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                crate::shigure_silence::make_resource_limit_finding(
+                    "f_open_domain_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    info,
+                )
+            } else {
+                crate::shigure_silence::make_undetermined_finding(
+                    "f_open_domain_undet",
+                    code,
+                    detail.clone(),
+                    detail.clone(),
+                    &missing_slot_entries,
+                )
+            };
+            acc.undet_findings.push(f);
+            acc.next_actions
+                .extend(actions_for_undetermined(code, limit_info.as_ref(), &detail));
+            acc.applicability_all = false;
+            acc.checks.extend(open_report.checks);
+        } else if let Some(unpres) = unpreserved_open_refutation {
             let combined = if pos_uncovered {
                 unpres.merge_uncovered(open_report)
             } else {
@@ -796,7 +960,9 @@ fn finalize_partial_result(
             WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
         );
     }
-    if open_report.has_type_wide_forall && !open_report.all_covered {
+    if open_report.undetermined.is_some()
+        || (open_report.has_type_wide_forall && !open_report.all_covered)
+    {
         return crate::verify::open_domain::finalize_open_domain_undetermined(
             ctx,
             snap_id,

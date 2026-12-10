@@ -193,7 +193,9 @@ pub(crate) fn run_explain(
             id: "explain.1.observed_facts".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "explain_observed_facts".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExplainObservedFacts,
+            ),
             title: format!(
                 "観測・欠測事実と由来: {} 件 (missing={}, scope={}, ir_sync={}, sources={}{trunc_suffix})",
                 facts_detail
@@ -212,7 +214,9 @@ pub(crate) fn run_explain(
             id: "explain.2.applicability".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "explain_applicability".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExplainApplicability,
+            ),
             title: format!(
                 "適用条件判定: satisfied={applicability_satisfied}, checks={}, scope={}, freshness={}",
                 checks_wire.len(),
@@ -242,7 +246,9 @@ pub(crate) fn run_explain(
             id: "explain.3.backend_evidence".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "explain_backend_and_evidence".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExplainBackendAndEvidence,
+            ),
             title: format!(
                 "使用バックエンド {} 種 / 証跡 {} 件",
                 backends.len(),
@@ -261,7 +267,9 @@ pub(crate) fn run_explain(
             id: "explain.4.reevaluation".to_owned(),
             kind: FindingKind::CandidateSolution,
             severity: Severity::Info,
-            code: "explain_reevaluation".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExplainReevaluation,
+            ),
             title: format!(
                 "再評価検算: verified={reeval_verified}, verdict={}, candidates={}",
                 stored.envelope.verdict.as_str(),

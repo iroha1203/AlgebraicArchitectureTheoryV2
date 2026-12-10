@@ -11,10 +11,10 @@ use crate::inv_support::{
 use crate::poly_lower::{coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
-    build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
+    actions_for_undetermined, collect_field_observe_costs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
     try_load_cached_compute,
 };
 use crate::triage::aliases::run_triage_aliases;
@@ -26,7 +26,8 @@ use archsig_eval::resolve_target_snapshot;
 use archsig_ir::WireJsonExt;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
 use archsig_ir::{
-    BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingKind, HumanGate,
+    BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingCode, FindingKind,
+    HumanGate,
     InvariantRole, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef,
     ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
     provenance_to_location,
@@ -122,7 +123,7 @@ pub(crate) fn push_triage_non_scalar_violation(
         id: format!("triage.non_scalar_violation.{}{}", inv.qname, suffix),
         kind: FindingKind::Conflict,
         severity: Severity::Blocking,
-        code: "non_scalar_invariant_violation".to_owned(),
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::NonScalarInvariantViolation),
         title: format!(
             "invariant `{}` violated on non-scalar snapshot state",
             inv.qname
@@ -265,6 +266,7 @@ fn run_triage_multisource(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::UnsupportedCoeffRing,
+                    limit_info: None,
                     detail,
                     backends_used: vec![BackendKind::Multisource],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -341,6 +343,7 @@ fn run_triage_multisource(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "candidate on non-scalar or domain-incompatible slot `{coord}` requires algebraic/triage extension"
                     ),
@@ -438,11 +441,8 @@ fn run_triage_multisource(
 
     if let Some(stop) = lowered.stop {
         let slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &stop.missing_slots);
-        let actions = if stop.code == UndeterminedCode::ResourceLimitExceeded {
-            build_limit_actions_from_code(ctx.ir, stop.code, &stop.detail)
-        } else {
-            Vec::new()
-        };
+        let actions =
+            actions_for_undetermined(stop.code, stop.limit_info.as_ref(), &stop.detail);
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
@@ -450,6 +450,7 @@ fn run_triage_multisource(
                 command: "triage",
                 canonical_args,
                 code: stop.code,
+                limit_info: stop.limit_info,
                 detail: stop.detail,
                 backends_used: vec![BackendKind::Multisource],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -465,7 +466,7 @@ fn run_triage_multisource(
     let undeclared_slots: Vec<String> = lowered
         .missing_slots
         .iter()
-        .map(|k| format!("{}.{}.{}", k.0, k.1, k.2))
+        .map(|k| format!("{}.{}.{}", k.snapshot, k.subject, k.display_field()))
         .collect();
 
     if coord_domains.is_empty() {
@@ -478,6 +479,7 @@ fn run_triage_multisource(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
                     detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
                     backends_used: vec![BackendKind::Multisource],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -609,6 +611,7 @@ fn run_triage_multisource(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!("multisource task validation failed: {detail}"),
                     backends_used: vec![BackendKind::Multisource],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -649,22 +652,20 @@ fn run_triage_multisource(
         };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &outcome.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "triage",
                 canonical_args,
-                code,
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: Some(snap_id),
                 backends_used: vec![BackendKind::Multisource],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots,
-                next_actions: acts,
+                extra_missing_slots: missing_slots,
+                extra_next_actions: Vec::new(),
                 inputs_doc,
             },
+            reason,
         );
     }
 
@@ -682,6 +683,7 @@ fn run_triage_multisource(
                 command: "triage",
                 canonical_args,
                 code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
                 detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
                 backends_used: vec![BackendKind::Multisource],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -707,7 +709,7 @@ fn run_triage_multisource(
                 id: format!("triage.conflict.{i}"),
                 kind: FindingKind::Conflict,
                 severity: Severity::Blocking,
-                code: "multisource_conflict".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::MultisourceConflict),
                 title: format!("minimal conflict among sources: {}", conflict.join(", ")),
                 detail: WireJson::obj([(
                     "sources",
@@ -758,7 +760,7 @@ fn run_triage_multisource(
                 id: format!("triage.item.{i}"),
                 kind: FindingKind::Conflict,
                 severity: Severity::Warning,
-                code: item_code.as_str().to_owned(),
+                code: FindingCode::Domain(item_code),
                 title: item.reason.clone(),
                 detail: item.to_json(),
                 locations: locs,

@@ -115,7 +115,7 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
                 updates: BTreeMap::from([
                     (
                         "x".into(),
-                        PolyExpr::Sub(Box::new(pv("y")), Box::new(c_z(1))),
+                        PolyExpr::Sub(Box::new(pv("y")), Box::new(PolyExpr::Const(c_q(1)))),
                     ),
                     ("y".into(), pv("y")),
                 ]),
@@ -127,7 +127,7 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
                     ("x".into(), pv("x")),
                     (
                         "y".into(),
-                        PolyExpr::Add(Box::new(pv("x")), Box::new(c_z(2))),
+                        PolyExpr::Add(Box::new(pv("x")), Box::new(PolyExpr::Const(c_q(2)))),
                     ),
                 ]),
             },
@@ -273,8 +273,8 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
     });
     assert!(matches!(
         guarded.verdict,
-        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
-            if condition == "unguarded_global_polynomial_operations"
+        Verdict::Undetermined(SilenceReason::GuardedOperationRequiresModelCheck { ref guarded_operations, .. })
+            if guarded_operations == &vec!["step".to_owned()]
     ));
 
     // q = 0 (no laws) and m = 0 (no operations)

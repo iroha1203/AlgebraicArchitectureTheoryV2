@@ -3,10 +3,10 @@
 use archsig_common::test_support::TempDir;
 use archsig_ir::provenance::resolve_provenance;
 use archsig_ir::{
-    BackendKind, CandidateEntry, ExprClass, FieldState, Finding, FindingKind, IrDeclKind, IrNode,
-    IrValue, ProofScope, ProofScopeKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope,
-    Severity, SourceFreshness, UndeterminedCode, Verdict, WireJson, byte_span_to_line_range,
-    lower_bundle, validate_handle_id,
+    BackendKind, CandidateEntry, ExprClass, FieldState, Finding, FindingCode, FindingKind,
+    IrDeclKind, IrNode, IrValue, ProofScope, ProofScopeKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
+    ResponseEnvelope, Severity, SourceFreshness, UndeterminedCode, Verdict, WireJson,
+    byte_span_to_line_range, lower_bundle, validate_handle_id,
 };
 use archsig_lang::ast::archmap::{OriginKind, OriginMode, SourceAnchor};
 use archsig_lang::check::archmap::CheckedOrigin;
@@ -433,9 +433,7 @@ fn regression_finding7_and_notes_1_2_validation() {
             id: "f1".to_owned(),
             kind: FindingKind::UndeterminedReason,
             severity: Severity::Blocking,
-            code: UndeterminedCode::EmptyInterpretationFiber
-                .as_str()
-                .to_owned(),
+            code: FindingCode::Undetermined(UndeterminedCode::EmptyInterpretationFiber),
             title: "empty fiber".to_owned(),
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 UndeterminedCode::EmptyInterpretationFiber,

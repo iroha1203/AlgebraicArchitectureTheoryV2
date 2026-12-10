@@ -289,7 +289,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
     for sym in &bool_u_syms {
         real_eqs.push(NamedPoly::new(
             format!("bool_param:{sym}"),
-            bool_domain_poly(sym, inp.domain),
+            bool_domain_poly(sym, inp.domain)?,
         ));
     }
 
@@ -305,11 +305,11 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
 
     if m > 1 {
         let sel = PolyExpr::ParamVar("__branch_sel".to_owned());
-        let mut sel_poly = PolyExpr::Const(scalar_int(1, inp.domain));
+        let mut sel_poly = PolyExpr::Const(try_scalar_int(1, inp.domain)?);
         for idx in 0..m {
             let term = PolyExpr::diff(
                 sel.clone(),
-                PolyExpr::Const(scalar_int(idx as i64, inp.domain)),
+                PolyExpr::Const(try_scalar_int(idx as i64, inp.domain)?),
             );
             sel_poly = PolyExpr::prod(sel_poly, term);
         }
@@ -370,7 +370,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
                 continue;
             }
             if let Some((su, fl)) = missing_in_snap.get(coord) {
-                missing_slots.insert((inp.snap_id.to_owned(), su.clone(), fl.clone()));
+                missing_slots.insert(SlotKey::new(inp.snap_id, su, fl));
             } else {
                 return Err(stop_app(format!(
                     "branch `{}` leaves coordinate `{coord}` unbound",
@@ -381,6 +381,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
         if !missing_slots.is_empty() {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
                 missing_slots,
                 detail: format!("branch `{}` leaves snapshot slots unobserved", br.id),
             });
@@ -412,7 +413,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
             let sel = PolyExpr::ParamVar("__branch_sel".to_owned());
             let sel_minus_i = PolyExpr::diff(
                 sel.clone(),
-                PolyExpr::Const(scalar_int(b_idx as i64, inp.domain)),
+                PolyExpr::Const(try_scalar_int(b_idx as i64, inp.domain)?),
             );
             for p_sym in pmap.values() {
                 real_eqs.push(NamedPoly::new(
@@ -420,12 +421,12 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
                     PolyExpr::prod(sel_minus_i.clone(), PolyExpr::ParamVar(p_sym.clone())),
                 ));
             }
-            let mut lagrange = PolyExpr::Const(scalar_int(1, inp.domain));
+            let mut lagrange = PolyExpr::Const(try_scalar_int(1, inp.domain)?);
             for j in 0..m {
                 if j != b_idx {
                     let term = PolyExpr::diff(
                         sel.clone(),
-                        PolyExpr::Const(scalar_int(j as i64, inp.domain)),
+                        PolyExpr::Const(try_scalar_int(j as i64, inp.domain)?),
                     );
                     lagrange = PolyExpr::prod(lagrange, term);
                 }
@@ -516,7 +517,7 @@ fn build_parametric_candidates(
         if *is_bool {
             cand_eqs.push(NamedPoly::new(
                 format!("bool_cparam:{cs}"),
-                bool_domain_poly(&cs, inp.domain),
+                bool_domain_poly(&cs, inp.domain)?,
             ));
         }
         var_polys.insert(sp.clone(), PolyExpr::ParamVar(cs));
@@ -760,8 +761,13 @@ fn scalar_ty_matches_domain(ty: &ResolvedType, domain: &CoeffDomain) -> Option<b
     }
 }
 
-fn scalar_int(v: i64, domain: &CoeffDomain) -> ScalarLit {
-    int_to_scalar(&BigInt::from(v), domain).unwrap_or_else(|_| ScalarLit::int(v))
+fn try_scalar_int(v: i64, domain: &CoeffDomain) -> Result<ScalarLit, InterpLowerStop> {
+    int_to_scalar(&BigInt::from(v), domain).map_err(|e| InterpLowerStop::Undetermined {
+        code: UndeterminedCode::UnsupportedCoeffRing,
+        limit_info: None,
+        missing_slots: BTreeSet::new(),
+        detail: e.message(),
+    })
 }
 
 fn branch_val_to_poly(
@@ -783,14 +789,14 @@ fn branch_val_to_poly(
     }
 }
 
-fn bool_domain_poly(var: &str, domain: &CoeffDomain) -> PolyExpr {
-    PolyExpr::prod(
+fn bool_domain_poly(var: &str, domain: &CoeffDomain) -> Result<PolyExpr, InterpLowerStop> {
+    Ok(PolyExpr::prod(
         PolyExpr::ParamVar(var.to_owned()),
         PolyExpr::diff(
             PolyExpr::ParamVar(var.to_owned()),
-            PolyExpr::Const(scalar_int(1, domain)),
+            PolyExpr::Const(try_scalar_int(1, domain)?),
         ),
-    )
+    ))
 }
 
 fn make_poly_env<'a>(
@@ -817,6 +823,7 @@ fn make_poly_env<'a>(
 fn stop_app(detail: impl Into<String>) -> InterpLowerStop {
     InterpLowerStop::Undetermined {
         code: UndeterminedCode::ApplicabilityConditionNotMet,
+        limit_info: None,
         missing_slots: BTreeSet::new(),
         detail: detail.into(),
     }
@@ -843,7 +850,7 @@ fn formula_to_poly_eqs_and_invs(
     match &expr.kind {
         TypedExprKind::Bool(true) => Ok(()),
         TypedExprKind::Bool(false) => {
-            eqs.push(PolyExpr::Const(scalar_int(1, &env.domain)));
+            eqs.push(PolyExpr::Const(int_to_scalar(&BigInt::from(1), &env.domain)?));
             Ok(())
         }
         TypedExprKind::Binary {
@@ -869,7 +876,7 @@ fn formula_to_poly_eqs_and_invs(
                 rhs,
             } => push_diff(*op == BinaryOp::NotEq, lhs, rhs, env, eqs, invs),
             TypedExprKind::Bool(true) => {
-                eqs.push(PolyExpr::Const(scalar_int(1, &env.domain)));
+                eqs.push(PolyExpr::Const(int_to_scalar(&BigInt::from(1), &env.domain)?));
                 Ok(())
             }
             TypedExprKind::Bool(false) => Ok(()),
@@ -908,7 +915,10 @@ fn expr_or_bool_to_poly(
     env: &PolyLowerEnv<'_>,
 ) -> Result<PolyExpr, PolyLowerError> {
     match &expr.kind {
-        TypedExprKind::Bool(b) => Ok(PolyExpr::Const(scalar_int(i64::from(*b), &env.domain))),
+        TypedExprKind::Bool(b) => Ok(PolyExpr::Const(int_to_scalar(
+            &BigInt::from(i64::from(*b)),
+            &env.domain,
+        )?)),
         _ => expr_to_poly(expr, env, 0),
     }
 }
@@ -925,15 +935,10 @@ fn check_poly_unobserved(polys: &[PolyExpr], snap_id: &str) -> Result<(), Interp
 }
 
 fn stop_unobs(snap_id: &str, raw: BTreeSet<String>) -> InterpLowerStop {
-    let missing_slots: BTreeSet<SlotKey> = raw
-        .iter()
-        .filter_map(|s| {
-            s.split_once('.')
-                .map(|(su, fl)| (snap_id.to_owned(), su.to_owned(), fl.to_owned()))
-        })
-        .collect();
+    let missing_slots = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &raw);
     InterpLowerStop::Undetermined {
         code: UndeterminedCode::UnobservedDependency,
+        limit_info: None,
         missing_slots,
         detail: format!(
             "parametric scheme depends on unobserved slot(s): {}",
@@ -977,12 +982,14 @@ fn poly_err_to_interp_stop(err: PolyLowerError, snap_id: &str) -> InterpLowerSto
         }
         PolyLowerError::UnsupportedCoeffDomain(detail) => InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
             missing_slots: BTreeSet::new(),
             detail,
         },
-        PolyLowerError::ResourceLimitExceeded(detail) => InterpLowerStop::Undetermined {
+        PolyLowerError::ResourceLimitExceeded { info, detail } => InterpLowerStop::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
             missing_slots: BTreeSet::new(),
+            limit_info: Some(info),
             detail,
         },
         PolyLowerError::Unobserved(raw) => stop_unobs(snap_id, raw),

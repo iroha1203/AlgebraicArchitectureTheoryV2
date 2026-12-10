@@ -2,7 +2,9 @@
 
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::validate::ValidationError;
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, require_non_empty,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +74,14 @@ pub struct CheckedMultiLiftTask {
 }
 
 impl CheckedMultiLiftTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &MultiLiftTaskSpec {
         &self.spec
     }
@@ -92,8 +102,15 @@ fn err(msg: impl Into<String>) -> ValidationError {
 pub fn validate_multi_lift_task(
     spec: MultiLiftTaskSpec,
 ) -> Result<CheckedMultiLiftTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(err("multi_lift task name cannot be empty"));
+    let vctx = ValidationCtx::begin(
+        "multi_lift",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        ProvenancePolicy::AllowEmpty,
+    )?;
+    for (idx, slot) in spec.unobserved_slots.iter().enumerate() {
+        require_non_empty(slot, &vctx.label(&format!("unobserved_slots[{idx}]")))?;
     }
     if spec.triple_lift.is_none() && spec.nonabelian_overlap.is_none() && spec.future_req.is_none()
     {
@@ -102,17 +119,34 @@ pub fn validate_multi_lift_task(
             spec.name
         )));
     }
+    let empty = BTreeSet::new();
     if let Some(tl) = &spec.triple_lift {
         if tl.vars.is_empty() || tl.directions.len() < 2 {
             return Err(err(
                 "triple_lift requires non-empty vars and >= 2 directions",
             ));
         }
-        let vset: BTreeSet<&str> = tl.vars.iter().map(String::as_str).collect();
-        if vset.len() != tl.vars.len() || tl.base_point.len() != tl.vars.len() {
-            return Err(err("triple_lift vars and base_point length mismatch"));
+        let vset = vctx.check_unique_non_empty(
+            tl.vars.iter().map(String::as_str),
+            "triple_lift state variable",
+        )?;
+        if tl.base_point.len() != tl.vars.len()
+            || !tl.vars.iter().all(|v| tl.base_point.contains_key(v))
+        {
+            return Err(err("triple_lift vars and base_point keys mismatch"));
         }
+        for (k, v) in &tl.base_point {
+            vctx.check_scalar(v, &format!("triple_lift.base_point `{k}`"))?;
+        }
+        let mut dir_ids = BTreeSet::new();
         for d in &tl.directions {
+            require_non_empty(&d.id, "triple_lift.direction.id")?;
+            if !dir_ids.insert(d.id.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "triple_lift direction",
+                    name: d.id.clone(),
+                });
+            }
             if d.values.len() != tl.vars.len() || !tl.vars.iter().all(|v| d.values.contains_key(v))
             {
                 return Err(err(format!(
@@ -120,6 +154,26 @@ pub fn validate_multi_lift_task(
                     d.id
                 )));
             }
+            for (k, v) in &d.values {
+                vctx.check_scalar(v, &format!("triple_lift.direction `{}`.{k}", d.id))?;
+            }
+        }
+        let mut law_names = BTreeSet::new();
+        for l in &tl.laws {
+            require_non_empty(&l.name, "triple_lift.law.name")?;
+            if !law_names.insert(l.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "triple_lift law",
+                    name: l.name.clone(),
+                });
+            }
+            vctx.check_poly(
+                &l.poly,
+                &vset,
+                &empty,
+                &empty,
+                &format!("triple_lift.law `{}`", l.name),
+            )?;
         }
     }
     if let Some(ov) = &spec.nonabelian_overlap {
@@ -129,6 +183,10 @@ pub fn validate_multi_lift_task(
                 "nonabelian_overlap requires non-empty elements and identity < elements.len()",
             ));
         }
+        let _ = vctx.check_unique_non_empty(
+            ov.elements.iter().map(String::as_str),
+            "nonabelian_overlap element",
+        )?;
         if ov.mul_table.len() != g_len
             || ov
                 .mul_table
@@ -178,23 +236,52 @@ pub fn validate_multi_lift_task(
         }
     }
     if let Some(fr) = &spec.future_req {
-        let req_set: BTreeSet<&str> = fr.req_vars.iter().map(String::as_str).collect();
-        let int_set: BTreeSet<&str> = fr.internal_vars.iter().map(String::as_str).collect();
+        let req_set = vctx.check_unique_non_empty(
+            fr.req_vars.iter().map(String::as_str),
+            "future_req req_var",
+        )?;
+        let int_set = vctx.check_unique_non_empty(
+            fr.internal_vars.iter().map(String::as_str),
+            "future_req internal_var",
+        )?;
         if fr.internal_vars.is_empty() || fr.candidates.is_empty() {
             return Err(err(
                 "future_req requires non-empty internal_vars and at least one candidate",
             ));
         }
-        if req_set.len() != fr.req_vars.len()
-            || int_set.len() != fr.internal_vars.len()
-            || !req_set.is_disjoint(&int_set)
-        {
+        if !req_set.is_disjoint(&int_set) {
             return Err(err(
                 "future_req req_vars and internal_vars must be distinct and disjoint",
             ));
         }
+        let all_vars: BTreeSet<String> = req_set.union(&int_set).cloned().collect();
+        let mut law_names = BTreeSet::new();
+        for l in &fr.laws {
+            require_non_empty(&l.name, "future_req.law.name")?;
+            if !law_names.insert(l.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "future_req law",
+                    name: l.name.clone(),
+                });
+            }
+            vctx.check_poly(
+                &l.poly,
+                &all_vars,
+                &empty,
+                &empty,
+                &format!("future_req.law `{}`", l.name),
+            )?;
+        }
         let expected_cand_len = req_set.len() + int_set.len();
+        let mut cand_ids = BTreeSet::new();
         for cand in &fr.candidates {
+            require_non_empty(&cand.id, "future_req.candidate.id")?;
+            if !cand_ids.insert(cand.id.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "future_req candidate",
+                    name: cand.id.clone(),
+                });
+            }
             if cand.values.len() != expected_cand_len
                 || !fr
                     .req_vars
@@ -207,8 +294,19 @@ pub fn validate_multi_lift_task(
                     cand.id
                 )));
             }
+            for (k, v) in &cand.values {
+                vctx.check_scalar(v, &format!("future_req.candidate `{}`.{k}", cand.id))?;
+            }
         }
+        let mut req_ids = BTreeSet::new();
         for r in &fr.requirements {
+            require_non_empty(&r.id, "future_req.requirement.id")?;
+            if !req_ids.insert(r.id.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "future_req requirement",
+                    name: r.id.clone(),
+                });
+            }
             if r.values.len() != req_set.len()
                 || !fr.req_vars.iter().all(|v| r.values.contains_key(v))
             {
@@ -216,6 +314,36 @@ pub fn validate_multi_lift_task(
                     "future_req requirement `{}` variable set does not match req_vars",
                     r.id
                 )));
+            }
+            for (k, v) in &r.values {
+                vctx.check_scalar(v, &format!("future_req.requirement `{}`.{k}", r.id))?;
+            }
+        }
+        let mut tc_names = BTreeSet::new();
+        for tc in &fr.theory_comparisons {
+            require_non_empty(&tc.name, "future_req.theory_comparison.name")?;
+            if !tc_names.insert(tc.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "future_req theory_comparison",
+                    name: tc.name.clone(),
+                });
+            }
+            let mut extra_names = BTreeSet::new();
+            for l in &tc.extra_laws {
+                require_non_empty(&l.name, "future_req.theory_comparison.law.name")?;
+                if !extra_names.insert(l.name.as_str()) {
+                    return Err(ValidationError::DuplicateDecl {
+                        kind: "future_req theory_comparison law",
+                        name: format!("{}.{}", tc.name, l.name),
+                    });
+                }
+                vctx.check_poly(
+                    &l.poly,
+                    &all_vars,
+                    &empty,
+                    &empty,
+                    &format!("future_req.theory_comparison `{}` law `{}`", tc.name, l.name),
+                )?;
             }
         }
     }

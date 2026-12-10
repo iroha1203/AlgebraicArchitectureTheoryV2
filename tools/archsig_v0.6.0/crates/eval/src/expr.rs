@@ -171,10 +171,7 @@ fn eval_expr_mut_inner(
         TypedExprKind::Bool(b) => Ok(EvalVal::Known(IrValue::Bool(*b))),
         TypedExprKind::String(s) => Ok(EvalVal::Known(IrValue::Str(s.clone()))),
         TypedExprKind::Int(n) => match &expr.ty {
-            ResolvedType::Q => Ok(EvalVal::Known(IrValue::Rat(IrRat::new(
-                n.clone(),
-                1.into(),
-            )))),
+            ResolvedType::Q => Ok(EvalVal::Known(IrValue::Rat(IrRat::from_int(n.clone())))),
             ResolvedType::Fp(p) => {
                 let m = BigInt::from(p.clone());
                 Ok(EvalVal::Known(IrValue::Fp {
@@ -184,10 +181,10 @@ fn eval_expr_mut_inner(
             }
             _ => Ok(EvalVal::LitInt(n.clone())),
         },
-        TypedExprKind::Rat { num, den } => Ok(EvalVal::Known(IrValue::Rat(IrRat::new(
-            num.clone(),
-            den.clone(),
-        )))),
+        TypedExprKind::Rat { num, den } => Ok(EvalVal::Known(IrValue::Rat(
+            IrRat::try_new(num.clone(), den.clone())
+                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+        ))),
         TypedExprKind::Fp { value, modulus } => {
             let m = BigInt::from(modulus.clone());
             Ok(EvalVal::Known(IrValue::Fp {
@@ -553,7 +550,7 @@ fn eval_field_access(
         return match entry {
             OverlayEntry::Missing => {
                 let mut missing_slots = BTreeSet::new();
-                missing_slots.insert((snap_id, subj_id, field.to_owned()));
+                missing_slots.insert(SlotKey::new(snap_id, subj_id, field));
                 Ok(EvalVal::Unknown { missing_slots })
             }
             OverlayEntry::Known(v) => {
@@ -582,7 +579,7 @@ fn eval_field_access(
         Some(FieldState::Missing { .. }) => {
             trace.record(&subj.provenance);
             let mut missing_slots = BTreeSet::new();
-            missing_slots.insert((snap_id, subj_id, field.to_owned()));
+            missing_slots.insert(SlotKey::new(snap_id, subj_id, field));
             Ok(EvalVal::Unknown { missing_slots })
         }
         None => Err(EvalError::invalid(format!(
@@ -706,7 +703,12 @@ fn eval_index(
                 {
                     let slot_k = subj_key.unwrap_or(unquoted);
                     let mut ms = BTreeSet::new();
-                    ms.insert((snapshot, subject, format!("{field}[{slot_k}]")));
+                    ms.insert(SlotKey::with_map_key(
+                        snapshot,
+                        subject,
+                        field.clone(),
+                        slot_k,
+                    ));
                     return Ok(EvalVal::Unknown { missing_slots: ms });
                 }
             }
@@ -923,14 +925,17 @@ fn eval_quant(
 
     let limit = ctx.ir.limits.max_enum_points;
     if elements.len() > limit {
-        return Err(EvalError::Undetermined {
-            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_enum_points",
+                limit as u64,
+                elements.len() as u64,
+            ),
+            format!(
                 "quantifier domain {} exceeds max_enum_points={limit}",
                 elements.len()
             ),
-            missing_slots: BTreeSet::new(),
-        });
+        ));
     }
 
     let mut missing = BTreeSet::new();
@@ -975,29 +980,21 @@ pub fn slot_key_to_ir_type(ir: &UnifiedIr, key: &SlotKey) -> String {
     let Some(subj) = ir
         .object_model
         .snapshots
-        .get(&key.0)
-        .and_then(|s| s.subjects.get(&key.1))
+        .get(&key.snapshot)
+        .and_then(|s| s.subjects.get(&key.subject))
     else {
         return "Unknown".to_owned();
     };
     let field_ty = subj
         .fields
-        .get(&key.2)
+        .get(&key.field)
         .map(|fs| match fs {
             FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
         })
-        .or_else(|| {
-            let (base, rest) = key.2.split_once('[')?;
-            if !rest.ends_with(']') {
-                return None;
-            }
-            let base_ty = match subj.fields.get(base)? {
-                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
-            };
-            match base_ty {
-                ResolvedType::Map(_, val_ty) => Some(val_ty.as_ref()),
-                _ => None,
-            }
+        .and_then(|base_ty| match (&key.map_key, base_ty) {
+            (Some(_), ResolvedType::Map(_, val_ty)) => Some(val_ty.as_ref()),
+            (Some(_), _) => None,
+            (None, ty) => Some(ty),
         });
     field_ty
         .map(format_resolved_type)

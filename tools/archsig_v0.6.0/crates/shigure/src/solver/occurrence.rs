@@ -28,28 +28,22 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `shigure_occurrence`（第17章）の計算核入口。
 pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
     let provenance = with_ch17_clauses(task.provenance());
-    let mut checks = Vec::new();
-
-    let missing = task.undeclared_unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::AatCh17Thm17Dot2,
-            format!("undeclared unobserved slots: {}", missing.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: missing.to_vec(),
-            }),
-            checks,
-            provenance,
-            None,
-        );
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "occurrence",
+        CoeffDomain::Z,
+        PointDomain::RationalPoints,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        return runner.undetermined(reason);
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
+
+    if let Err(reason) = runner.require_observed(
+        task.undeclared_unobserved_slots(),
         MathClause::AatCh17Thm17Dot2,
-    ));
+    ) {
+        return runner.undetermined(reason);
+    }
 
     // Step (a): 定理 17.2・命題 17.3 の最小機能閉包と衝突検算（定義 17.1 の G_e^+ => D_p^+ を補完）
     let cong_input = build_congruence_input(task);
@@ -58,35 +52,36 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
         Err(err) => {
             let detail = format!("{err:?}");
             let reason = map_algebra_error_to_silence(err);
-            checks.push(ApplicabilityCheck::failed(
+            runner.check_failed(
                 "congruence_closure_within_bound",
                 MathClause::AatCh17Thm17Dot2,
                 detail,
-            ));
-            return build_outcome(Verdict::Undetermined(reason), checks, provenance, None);
+            );
+            return runner.undetermined(reason);
         }
     };
-    checks.push(ApplicabilityCheck::passed(
+    runner.check_passed(
         "minimal_functional_closure_computed",
         MathClause::AatCh17Thm17Dot2,
-    ));
+    );
 
     let formatted_collisions: Vec<OccurrenceCollisionDetail> =
         cong.collisions.iter().map(format_collision).collect();
 
     if !cong.collisions.is_empty() {
         if cong.derivation_verified {
-            checks.push(ApplicabilityCheck::passed(
+            runner.check_passed(
                 "collision_witness_derivation_verified",
                 MathClause::AatCh17Thm17Dot2,
-            ));
+            );
         } else {
-            checks.push(ApplicabilityCheck::failed(
+            runner.check_failed(
                 "collision_witness_derivation_verified",
                 MathClause::AatCh17Thm17Dot2,
                 "collision derivation step verification failed",
-            ));
+            );
         }
+        let max_iterations = runner.resolve_limit(task.max_partitions(), |l| l.max_set_partitions);
         let eval_ctx = if task.context_closed_17_5()
             && let Ok((sort_map, fixed_sorts, base_readings, ops, rels)) =
                 build_setting_17_5_inputs(task)
@@ -96,7 +91,7 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
                 base_readings,
                 ops,
                 rels,
-                max_iterations: task.max_partitions(),
+                max_iterations,
             }) {
             ref_res.classes
         } else {
@@ -123,14 +118,14 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
             coarsest_sound_classes: None,
             attribute_realization: attr_fail,
         };
-        return build_outcome(Verdict::Refuted, checks, provenance, Some(detail));
+        return runner.finish(Verdict::Refuted, SolverDetail::Occurrence(Box::new(detail)));
     }
 
     // Step (b): 設定 17.5 の反復細分（定理 17.6・命題 17.8）または一般有限健全同定の全列挙（例 17.7）
     let sound_analysis = if task.context_closed_17_5() {
-        analyze_setting_17_5(task, &mut checks)
+        analyze_setting_17_5(task, runner.checks_mut())
     } else {
-        analyze_general_finite(task, &mut checks)
+        analyze_general_finite(task, runner.checks_mut())
     };
 
     let sound = match sound_analysis {
@@ -148,11 +143,9 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
                 coarsest_sound_classes: None,
                 attribute_realization: None,
             };
-            return build_outcome(
-                Verdict::Undetermined(silence),
-                checks,
-                provenance,
-                Some(detail),
+            return runner.undetermined_with_detail(
+                silence,
+                SolverDetail::Occurrence(Box::new(detail)),
             );
         }
     };
@@ -182,7 +175,7 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
             coarsest_sound_classes: None,
             attribute_realization: attr_fail,
         };
-        return build_outcome(Verdict::Refuted, checks, provenance, Some(detail));
+        return runner.finish(Verdict::Refuted, SolverDetail::Occurrence(Box::new(detail)));
     }
 
     // Step (c): 設定 17.9 の最小補助属性値域サイズ・属性構成（例 17.12・例 17.13）
@@ -193,10 +186,10 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
             &sound.sound_partitions,
         ) {
             Ok(attr) => {
-                checks.push(ApplicabilityCheck::passed(
+                runner.check_passed(
                     "initial_readouts_attribute_realization_checked",
                     MathClause::AatCh17Thm17Dot11,
-                ));
+                );
                 Some(attr)
             }
             Err(silence) => {
@@ -212,11 +205,9 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
                     coarsest_sound_classes: None,
                     attribute_realization: None,
                 };
-                return build_outcome(
-                    Verdict::Undetermined(silence),
-                    checks,
-                    provenance,
-                    Some(detail),
+                return runner.undetermined_with_detail(
+                    silence,
+                    SolverDetail::Occurrence(Box::new(detail)),
                 );
             }
         }
@@ -245,7 +236,7 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
         coarsest_sound_classes: sound.coarsest_sound_classes,
         attribute_realization,
     };
-    build_outcome(verdict, checks, provenance, Some(detail))
+    runner.finish(verdict, SolverDetail::Occurrence(Box::new(detail)))
 }
 
 struct SoundAnalysisOutcome {
@@ -272,28 +263,6 @@ fn with_ch17_clauses(base: &Provenance) -> Provenance {
         }
     }
     prov
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    occurrence: Option<OccurrenceOutcomeDetail>,
-) -> SolverOutcome {
-    SolverOutcome {
-        verdict,
-        coeff_domain: CoeffDomain::Z,
-        point_domain: PointDomain::RationalPoints,
-        applicability,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: occurrence.map_or(SolverDetail::None, |d| {
-            SolverDetail::Occurrence(Box::new(d))
-        }),
-    }
 }
 
 pub(super) fn map_algebra_error_to_silence(
@@ -342,7 +311,10 @@ fn build_congruence_input(task: &CheckedOccurrenceTask) -> CongruenceInput {
         requests: task.identity_requests().to_vec(),
         op_records: task.op_records().to_vec(),
         predicate_records: pred_records,
-        max_steps: task.max_congruence_steps(),
+        max_steps: crate::solver::runner::resolve_limit(
+            task.max_congruence_steps(),
+            crate::limits::active_limits().max_congruence_steps,
+        ),
     }
 }
 
@@ -421,13 +393,17 @@ fn analyze_setting_17_5(
 ) -> Result<SoundAnalysisOutcome, SilenceReason> {
     let (sort_map, fixed_sorts, base_readings, ops, rels) = build_setting_17_5_inputs(task)?;
 
+    let max_iterations = crate::solver::runner::resolve_limit(
+        task.max_partitions(),
+        crate::limits::active_limits().max_set_partitions,
+    );
     let ref_res: PartitionRefinementResult = refine_partition(&RefinementInput {
         sorts: sort_map.clone(),
         fixed_sorts: fixed_sorts.clone(),
         base_readings: base_readings.clone(),
         ops: ops.clone(),
         rels: rels.clone(),
-        max_iterations: task.max_partitions(),
+        max_iterations,
     })
     .map_err(map_refinement_err)?;
 
@@ -508,7 +484,7 @@ fn analyze_setting_17_5(
             base_readings: init_readings,
             ops,
             rels,
-            max_iterations: task.max_partitions(),
+            max_iterations,
         })
         .map_err(map_refinement_err)?;
         let kerp_lookup = build_class_lookup(&kerp_res.classes);
@@ -699,7 +675,10 @@ fn analyze_general_finite(
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SoundAnalysisOutcome, SilenceReason> {
     let mut per_sort_partitions: Vec<(String, Vec<Vec<Vec<String>>>)> = Vec::new();
-    let max_part = task.max_partitions();
+    let max_part = crate::solver::runner::resolve_limit(
+        task.max_partitions(),
+        crate::limits::active_limits().max_set_partitions,
+    );
     for sort in task.sorts() {
         let parts = if sort.is_fixed_value {
             vec![sort.elements.iter().map(|e| vec![e.clone()]).collect()]

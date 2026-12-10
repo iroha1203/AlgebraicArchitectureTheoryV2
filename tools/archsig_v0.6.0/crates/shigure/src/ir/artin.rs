@@ -5,8 +5,7 @@ use crate::ir::change::NamedPoly;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::ir::validate::{
-    ValidationError, validate_coeff_domain, validate_opt_source_ref, validate_provenance,
-    validate_scalar_lit,
+    ValidationError, validate_coeff_domain, validate_opt_source_ref, validate_scalar_lit,
 };
 use std::collections::BTreeSet;
 
@@ -68,6 +67,14 @@ pub struct CheckedArtinTask {
 }
 
 impl CheckedArtinTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &ArtinTaskSpec {
         &self.spec
     }
@@ -79,19 +86,14 @@ impl CheckedArtinTask {
 
 /// `ArtinTaskSpec` を検証して `CheckedArtinTask` を構築する。
 pub fn validate_artin_task(spec: ArtinTaskSpec) -> Result<CheckedArtinTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(ValidationError::EmptyName {
-            context: "artin_task".to_owned(),
-        });
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "artin_task",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("artin_task `{}`", spec.name);
-    validate_coeff_domain(&spec.coeff_domain, &ctx)?;
-    if spec.provenance.origins.is_empty() {
-        return Err(ValidationError::ConversionError {
-            detail: format!("missing provenance in {ctx}"),
-        });
-    }
-    validate_provenance(&spec.provenance, &ctx)?;
     if spec.max_order == 0 {
         return Err(ValidationError::ConversionError {
             detail: "artin_task max_order must be >= 1".to_owned(),

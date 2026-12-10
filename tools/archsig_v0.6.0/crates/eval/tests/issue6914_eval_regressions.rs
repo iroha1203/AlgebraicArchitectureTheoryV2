@@ -356,7 +356,7 @@ law L using S {
         "expected Missing slot e_2.opt in changed_scope: {:?}",
         best.changed_scope
     );
-    assert_eq!(best.total_cost, IrRat::new(4.into(), 1.into()));
+    assert_eq!(best.total_cost, IrRat::from_int(4.into()));
     assert_eq!(
         best.assignments.get(&("e_2".to_owned(), "opt".to_owned())),
         Some(&IrValue::Int(2.into()))
@@ -464,7 +464,7 @@ law L using S {
     };
     assert_eq!(
         solutions[0].total_cost,
-        IrRat::new(2.into(), 3.into()),
+        IrRat::try_new(2.into(), 3.into()).unwrap(),
         "1/3 + 1/3 = 2/3 must beat 1/2 + 1/2 = 1"
     );
 
@@ -488,7 +488,7 @@ law L using S {
     else {
         panic!("expected Established, got {:?}", out_full.status);
     };
-    assert_eq!(full_sols[0].total_cost, IrRat::new(2.into(), 3.into()));
+    assert_eq!(full_sols[0].total_cost, IrRat::try_new(2.into(), 3.into()).unwrap());
 }
 
 #[test]

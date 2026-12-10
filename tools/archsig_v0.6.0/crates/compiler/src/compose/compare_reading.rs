@@ -21,8 +21,9 @@ use crate::shigure_bridge::{
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, IrSnapshot,
-    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
+    IrResult, IrSnapshot, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
 use archsig_shigure::ir::atlas::{AtlasRefinementSpec, AtlasTaskSpec, validate_atlas_task};
 use archsig_shigure::ir::diagnostics::{
@@ -284,6 +285,7 @@ pub fn run_compare_reading(
         }
         LawComparisonOutcome::Undet {
             code,
+            limit_info,
             detail,
             slots,
         } => {
@@ -293,6 +295,29 @@ pub fn run_compare_reading(
             } else {
                 Vec::new()
             };
+            let finding = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = limit_info.as_ref()
+            {
+                crate::shigure_bridge::make_resource_limit_finding(
+                    "f_cmp_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    info,
+                )
+            } else {
+                make_undetermined_finding(
+                    "f_cmp_undet",
+                    code,
+                    detail.clone(),
+                    detail.clone(),
+                    &missing_slots,
+                )
+            };
+            let next_actions = crate::shigure_bridge::actions_for_undetermined(
+                code,
+                limit_info.as_ref(),
+                &detail,
+            );
             return finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -302,16 +327,10 @@ pub fn run_compare_reading(
                     verdict: Verdict::Undetermined,
                     interrupt_kind: None,
                     summary: detail.clone(),
-                    findings: vec![make_undetermined_finding(
-                        "f_cmp_undet",
-                        code,
-                        detail.clone(),
-                        detail.clone(),
-                        &missing_slots,
-                    )],
+                    findings: vec![finding],
                     candidates: Vec::new(),
                     missing_slots,
-                    next_actions: Vec::new(),
+                    next_actions,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: vec![BackendKind::Diagnostics],
                     applicability_satisfied: false,
@@ -353,9 +372,9 @@ pub fn run_compare_reading(
                         id: "f_cmp_law_incompat".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: archsig_ir::DomainFindingCode::CompareReadingLawIncompatibility
-                            .as_str()
-                            .to_owned(),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::CompareReadingLawIncompatibility,
+                        ),
                         title: detail.clone(),
                         detail: detail_wire,
                         locations: Vec::new(),
@@ -964,7 +983,8 @@ fn aggregate_compare_reading_outcomes(
     for (tag, o) in &all_outcomes {
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, acts) = map_silence_reason(reason);
-            return finalize_compose_undet(
+            let limit_info = crate::shigure_silence::silence_reason_limit_info(reason);
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -977,6 +997,7 @@ fn aggregate_compare_reading_outcomes(
                     next_actions: acts,
                     inputs_doc: args.inputs_doc,
                 },
+                limit_info,
             );
         }
     }
@@ -1016,7 +1037,7 @@ fn aggregate_compare_reading_outcomes(
                 id: format!("f_cmp_{tag}"),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Domain(code),
                 title: format!(
                     "compare-reading {tag} refuted (verified={})",
                     o.empty_witness.as_ref().is_some_and(|ew| ew.verified)
@@ -1041,20 +1062,28 @@ fn aggregate_compare_reading_outcomes(
         crate::compose::modular_domain::CompareAuxStatus::Refuted => {
             verdict = Verdict::Refuted;
         }
-        crate::compose::modular_domain::CompareAuxStatus::Undetermined(code, detail) => {
-            return finalize_compose_undet(
+        crate::compose::modular_domain::CompareAuxStatus::Undetermined(payload) => {
+            let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                ctx.ir,
+                args.snap_opt.map_or("", |s| s.id.as_str()),
+                &payload.missing_slots,
+            );
+            return crate::compose::finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
                     cache_key,
                     backends: args.backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
+                    code: payload.code,
+                    detail: payload.detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc: args.inputs_doc,
                 },
+                payload.limit_info,
+                mslots,
+                payload.guarded_operations,
             );
         }
         crate::compose::modular_domain::CompareAuxStatus::Interrupted(sig, detail) => {

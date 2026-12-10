@@ -32,36 +32,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
     let coeff_domain = &spec.change_spec.coeff_domain;
     let eval_refs: Vec<&EvalCondition> = task.eval_condition().into_iter().collect();
     let provenance = build_transfer_provenance(task, &eval_refs);
-
-    let point_domain = match resolve_consistent_point_domain(coeff_domain, &eval_refs) {
-        Ok(pd) => pd,
-        Err(reason) => {
-            return undetermined_transfer(
-                coeff_domain,
-                &PointDomain::AlgebraicClosure,
-                vec![ApplicabilityCheck::failed(
-                    "consistent_point_domain",
-                    MathClause::G140G1,
-                    reason.code(),
-                )],
-                provenance,
-                vec![],
-                DomainRelation::Empty,
-                vec![],
-                vec![],
-                reason,
-            );
-        }
-    };
-
-    let mut checks = Vec::new();
-    let missing = task.unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::G140P0Dot1,
-            format!("missing slots: {}", missing.join(", ")),
-        ));
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "transfer",
+        coeff_domain.clone(),
+        PointDomain::AlgebraicClosure,
+        provenance,
+    );
+    if let Err(reason) = runner.check_cancelled() {
+        let (point_domain, _, checks, provenance) = runner.into_parts();
         return undetermined_transfer(
             coeff_domain,
             &point_domain,
@@ -71,13 +49,45 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             DomainRelation::Empty,
             vec![],
             vec![],
-            SilenceReason::UnobservedDependency { slots: missing },
+            reason,
         );
     }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::G140P0Dot1,
-    ));
+
+    match resolve_consistent_point_domain(coeff_domain, &eval_refs) {
+        Ok(pd) => runner.set_point_domain(pd),
+        Err(reason) => {
+            runner.check_failed("consistent_point_domain", MathClause::G140G1, reason.code());
+            let (point_domain, _, checks, provenance) = runner.into_parts();
+            return undetermined_transfer(
+                coeff_domain,
+                &point_domain,
+                checks,
+                provenance,
+                vec![],
+                DomainRelation::Empty,
+                vec![],
+                vec![],
+                reason,
+            );
+        }
+    }
+
+    let missing = task.unobserved_slots();
+    if let Err(reason) = runner.require_observed(&missing, MathClause::G140P0Dot1) {
+        let (point_domain, _, checks, provenance) = runner.into_parts();
+        return undetermined_transfer(
+            coeff_domain,
+            &point_domain,
+            checks,
+            provenance,
+            vec![],
+            DomainRelation::Empty,
+            vec![],
+            vec![],
+            reason,
+        );
+    }
+    let (point_domain, _, mut checks, provenance) = runner.into_parts();
 
     for step in &spec.steps {
         for pres in [&step.comparison.before, &step.comparison.after] {

@@ -5,6 +5,7 @@ use crate::codes::{
     UndeterminedCode, Verdict, resolve_exit_code,
 };
 use crate::error::{IrError, IrResult};
+use crate::finding_codes::FindingCode;
 use crate::json_wire::{
     WireJson, WireJsonExt, opt_str_field, opt_u64_field, parse_wire_json, req_field,
 };
@@ -20,7 +21,7 @@ pub struct Finding {
     pub id: String,
     pub kind: FindingKind,
     pub severity: Severity,
-    pub code: String,
+    pub code: FindingCode,
     pub title: String,
     pub detail: WireJson,
     pub locations: Vec<SourceLocation>,
@@ -32,7 +33,7 @@ impl Finding {
             ("id", WireJson::Str(self.id.clone())),
             ("kind", WireJson::Str(self.kind.as_str().to_owned())),
             ("severity", WireJson::Str(self.severity.as_str().to_owned())),
-            ("code", WireJson::Str(self.code.clone())),
+            ("code", WireJson::Str(self.code.as_str().to_owned())),
             ("title", WireJson::Str(self.title.clone())),
             ("detail", self.detail.clone()),
             (
@@ -59,9 +60,9 @@ impl Finding {
         let severity = Severity::parse(sev_s).ok_or_else(|| {
             IrError::invalid_envelope(format!("unknown finding severity `{sev_s}`"))
         })?;
-        let code = req_field(obj, "code", "Finding")?
-            .as_str("Finding.code")?
-            .to_owned();
+        let code_s = req_field(obj, "code", "Finding")?.as_str("Finding.code")?;
+        let code = FindingCode::parse(code_s)
+            .ok_or_else(|| IrError::invalid_envelope(format!("unknown finding code `{code_s}`")))?;
         let title = req_field(obj, "title", "Finding")?
             .as_str("Finding.title")?
             .to_owned();
@@ -506,6 +507,78 @@ pub struct ResponseEnvelope {
 }
 
 impl ResponseEnvelope {
+    /// 非計算コマンド・事前エラー用の共通基本構築（`format`/`semantics`/`exit_code` を規約固定）。
+    pub fn noncompute(
+        command: impl Into<String>,
+        verdict: Verdict,
+        summary: impl Into<String>,
+        findings: Vec<Finding>,
+        missing_slots: Vec<MissingSlot>,
+        next_actions: Vec<NextAction>,
+    ) -> Self {
+        Self {
+            format: RESPONSE_FORMAT.to_owned(),
+            semantics: RESPONSE_SEMANTICS.to_owned(),
+            command: command.into(),
+            verdict,
+            exit_code: resolve_exit_code(verdict, None).unwrap_or(70),
+            interrupt_kind: None,
+            handle: None,
+            summary: summary.into(),
+            findings,
+            candidates: Vec::new(),
+            missing_slots,
+            next_actions,
+            proof_scope: None,
+            evidence_ref: None,
+            issues: Vec::new(),
+        }
+    }
+
+    /// 事前・CLI 入力エラー用封筒（単一 `IssueItem` 付き）。
+    pub fn error(
+        command: impl Into<String>,
+        verdict: Verdict,
+        summary: impl Into<String>,
+        issues: Vec<IssueItem>,
+    ) -> Self {
+        let mut env = Self::noncompute(
+            command,
+            verdict,
+            summary,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+        env.issues = issues;
+        env
+    }
+
+    /// 協調中断（SIGTERM / SIGINT / Timeout）用の非計算・事前中断封筒。
+    pub fn interrupted(
+        command: impl Into<String>,
+        interrupt_kind: InterruptKind,
+        summary: impl Into<String>,
+    ) -> Self {
+        Self {
+            format: RESPONSE_FORMAT.to_owned(),
+            semantics: RESPONSE_SEMANTICS.to_owned(),
+            command: command.into(),
+            verdict: Verdict::Interrupted,
+            exit_code: resolve_exit_code(Verdict::Interrupted, Some(interrupt_kind)).unwrap_or(130),
+            interrupt_kind: Some(interrupt_kind),
+            handle: None,
+            summary: summary.into(),
+            findings: Vec::new(),
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            proof_scope: None,
+            evidence_ref: None,
+            issues: Vec::new(),
+        }
+    }
+
     /// 計算結果または非計算応答のフィールド整合・null 規則・空ファイバー規律を強制して検証する。
     pub fn validate(&self, is_compute_command: bool) -> IrResult<()> {
         if self.format != RESPONSE_FORMAT {
@@ -562,7 +635,7 @@ impl ResponseEnvelope {
         }
 
         if !is_show_or_explain {
-            let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
+            let empty_code = FindingCode::Undetermined(UndeterminedCode::EmptyInterpretationFiber);
             let has_empty_finding = self.findings.iter().any(|f| f.code == empty_code);
             if let Some(ps) = &self.proof_scope {
                 if ps.vacuously_true_empty_fiber {

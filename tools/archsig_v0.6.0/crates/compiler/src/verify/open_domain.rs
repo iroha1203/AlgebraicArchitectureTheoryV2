@@ -1,7 +1,7 @@
 //! 開領域の全称網羅検査・`.archmap` `complete` 宣言との照合・SHIGURE `OpenDomainSpec` 接続。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
     build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome,
     finalize_undetermined_outcome, run_shigure_guarded, run_shigure_validated,
     shigure_checks_to_ir,
@@ -14,9 +14,10 @@ use archsig_eval::EvalError;
 use archsig_ir::model::IrCompleteDecl;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrInvariant,
-    IrResult, IrSnapshot, IrValue, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
+    IrInvariant, IrResult, IrSnapshot, IrValue, MissingSlot, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    provenance_to_location,
 };
 use archsig_shigure::ir::partial::{
     AffineRestrictionSpec, FiberCoverageCheckSpec, OpenDomainSpec, OpenOpTable, OpenRelTable,
@@ -56,7 +57,7 @@ pub(crate) struct OpenDomainReport {
     pub(crate) open_domain_result: Option<OpenDomainResultDetail>,
     pub(crate) checks: Vec<ApplicabilityCheck>,
     pub(crate) interrupted: Option<(Signal, String)>,
-    pub(crate) undetermined: Option<(UndeterminedCode, String)>,
+    pub(crate) undetermined: Option<(UndeterminedCode, Option<ResourceLimitInfo>, String)>,
 }
 
 impl OpenDomainReport {
@@ -346,7 +347,7 @@ pub(crate) fn filter_open_domain_preserved_refutations(
         if let Some((sig, detail)) = rep.interrupted {
             return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
         }
-        if !rep.has_type_wide_forall || rep.all_covered {
+        if rep.undetermined.is_none() && (!rep.has_type_wide_forall || rep.all_covered) {
             preserved_qnames.insert(qname.clone());
             preserved_invs.push(inv);
         } else {
@@ -406,6 +407,9 @@ impl OpenDomainReport {
         if self.open_domain_result.is_none() {
             self.open_domain_result = other.open_domain_result;
         }
+        if self.undetermined.is_none() {
+            self.undetermined = other.undetermined;
+        }
         self
     }
 
@@ -454,7 +458,7 @@ impl OpenDomainReport {
             id: "f_open_domain_uncovered".to_owned(),
             kind: FindingKind::UndeterminedReason,
             severity: Severity::Blocking,
-            code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+            code: FindingCode::Undetermined(UndeterminedCode::UnobservedDependency),
             title: detail.clone(),
             detail: archsig_ir::finding_detail::unobserved_dependency_detail(
                 detail,
@@ -509,8 +513,8 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     extra_findings: Vec<Finding>,
     extra_next_actions: Vec<NextAction>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    if let Some((code, detail)) = open_report.undetermined {
-        let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+    if let Some((code, limit_info, detail)) = open_report.undetermined {
+        let next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
         return finalize_undetermined_outcome(
             ctx,
             None,
@@ -518,6 +522,7 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
                 command: "verify",
                 canonical_args,
                 code,
+                limit_info,
                 detail,
                 backends_used,
                 scope_kind: ProofScopeKind::PartialEvaluation,
@@ -667,7 +672,7 @@ struct OpenDomainShigureExec {
     detail: Option<OpenDomainResultDetail>,
     checks: Vec<ApplicabilityCheck>,
     interrupted: Option<(Signal, String)>,
-    undetermined: Option<(UndeterminedCode, String)>,
+    undetermined: Option<(UndeterminedCode, Option<ResourceLimitInfo>, String)>,
 }
 
 fn execute_shigure_open_domain(
@@ -717,12 +722,17 @@ fn execute_shigure_open_domain(
                     undetermined: None,
                 });
             }
-            Err(EvalError::Undetermined { code, detail, .. }) => {
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                detail,
+                ..
+            }) => {
                 return Ok(OpenDomainShigureExec {
                     detail: None,
                     checks: Vec::new(),
                     interrupted: None,
-                    undetermined: Some((code, detail)),
+                    undetermined: Some((code, limit_info, detail)),
                 });
             }
             Err(e) => return Err(eval_err_to_ir(e)),
@@ -730,12 +740,16 @@ fn execute_shigure_open_domain(
 
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec {
-            detail: None,
-            checks,
-            interrupted: None,
-            undetermined: None,
-        }),
+        ShVerdict::Undetermined(reason) => {
+            let (code, detail, _) = crate::shigure_bridge::map_silence_reason(reason);
+            let limit_info = crate::shigure_bridge::silence_reason_limit_info(reason);
+            Ok(OpenDomainShigureExec {
+                detail: None,
+                checks,
+                interrupted: None,
+                undetermined: Some((code, limit_info, detail)),
+            })
+        }
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
             Some(detail) => Ok(OpenDomainShigureExec {
                 detail: detail.open_domain.clone(),

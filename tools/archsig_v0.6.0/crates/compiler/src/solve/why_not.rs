@@ -6,9 +6,9 @@
 //! - 自由パラメータが残る場合は単一特殊解での誤った `refuted` を防ぎ、`goal` 等式の連立求解または `undetermined` を返す。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, make_undetermined_finding,
-    slot_keys_to_missing_slots,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, make_resource_limit_finding,
+    make_undetermined_finding, slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::lower::{
@@ -32,9 +32,9 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::typed_walk::{PolarityMode, collect_free_var_polarities};
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrChange, IrError,
-    IrResult, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SnapshotOverlay,
-    UndeterminedCode, Verdict, WireJson, format_typed_expr,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange,
+    IrError, IrResult, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    SnapshotOverlay, UndeterminedCode, Verdict, WireJson, format_typed_expr,
 };
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet};
@@ -292,18 +292,26 @@ fn collect_slot_info_and_check_fix_allow(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => {
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            state.undet_findings.push(make_undetermined_finding(
-                "f_whynot_slot_undet",
-                code,
-                detail.clone(),
-                detail,
-                &ms,
-            ));
+            let f = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                state.next_actions.extend(actions_for_undetermined(
+                    code,
+                    Some(info),
+                    &detail,
+                ));
+                make_resource_limit_finding("f_whynot_slot_undet", detail.clone(), detail, info)
+            } else {
+                make_undetermined_finding("f_whynot_slot_undet", code, detail.clone(), detail, &ms)
+            };
+            state.undet_findings.push(f);
             None
         }
         Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
@@ -344,7 +352,7 @@ fn collect_slot_info_and_check_fix_allow(
                     id: format!("f_whynot_fix_fld_{i}"),
                     kind: FindingKind::Violation,
                     severity: Severity::Blocking,
-                    code: "why_not_fix_violated".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotFixViolated),
                     title: msg.clone(),
                     detail: archsig_ir::finding_detail::why_not_fix_detail(
                         "field",
@@ -378,7 +386,7 @@ fn collect_slot_info_and_check_fix_allow(
                         id: format!("f_whynot_allow_range_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "why_not_allow_out_of_scope".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail(
                             "value_out_of_range",
@@ -401,7 +409,7 @@ fn collect_slot_info_and_check_fix_allow(
                     id: format!("f_whynot_allow_slot_{i}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "why_not_allow_out_of_scope".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
                     title: msg.clone(),
                     detail: archsig_ir::finding_detail::why_not_allow_detail(
                         "slot_not_allowed",
@@ -479,7 +487,7 @@ fn evaluate_algebraic_reachability(
                         id: format!("f_whynot_alg_slot_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "why_not_allow_out_of_scope".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail(
                             "slot_not_allowed",
@@ -509,7 +517,10 @@ fn evaluate_algebraic_reachability(
                     state.alg_params_unique = sol.is_unique;
                     state.alg_fp_solutions = sol.fp_solutions;
                     state.effective_invertibles = sol.invertibles;
-                    state.extra_scalar_env = build_scalar_env(wctx.ch, &sol.sample_params);
+                    state.extra_scalar_env = match build_scalar_env(wctx.ch, &sol.sample_params) {
+                        Ok(env) => env,
+                        Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
+                    };
                     match check_invertibles_on_sample(
                         ctx,
                         &state.effective_invertibles,
@@ -545,7 +556,7 @@ fn evaluate_algebraic_reachability(
                         id: format!("f_whynot_joint_{goal_kind}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "why_not_goal_violated".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
                         title: detail.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail(
                             goal_kind, expression, detail,
@@ -574,7 +585,7 @@ fn evaluate_algebraic_reachability(
                         id: "f_whynot_alg_unreach".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: "why_not_allow_out_of_scope".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
                         title: cause.detail.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail_with_pinned(
                             "algebraic_allow_unreachable",
@@ -590,25 +601,46 @@ fn evaluate_algebraic_reachability(
                 }
                 AlgReachability::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                 } => {
                     state.alg_undetermined = true;
-                    if code == UndeterminedCode::ResourceLimitExceeded {
-                        state
-                            .next_actions
-                            .extend(build_limit_actions_from_code(ctx.ir, code, &detail));
-                    }
                     let missing_set: BTreeSet<SlotKey> = missing_slots.iter().cloned().collect();
                     state.missing_all.extend(missing_set.iter().cloned());
                     let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_set);
-                    state.undet_findings.push(make_undetermined_finding(
-                        "f_whynot_alg_undet",
-                        code,
-                        detail.clone(),
-                        detail,
-                        &ms,
-                    ));
+                    let f = if code == UndeterminedCode::ResourceLimitExceeded {
+                        state.next_actions.extend(actions_for_undetermined(
+                            code,
+                            limit_info.as_ref(),
+                            &detail,
+                        ));
+                        if let Some(info) = &limit_info {
+                            make_resource_limit_finding(
+                                "f_whynot_alg_undet",
+                                detail.clone(),
+                                detail,
+                                info,
+                            )
+                        } else {
+                            make_undetermined_finding(
+                                "f_whynot_alg_undet",
+                                code,
+                                detail.clone(),
+                                detail,
+                                &ms,
+                            )
+                        }
+                    } else {
+                        make_undetermined_finding(
+                            "f_whynot_alg_undet",
+                            code,
+                            detail.clone(),
+                            detail,
+                            &ms,
+                        )
+                    };
+                    state.undet_findings.push(f);
                 }
                 AlgReachability::Interrupted { signal, detail } => {
                     return StageStep::done(finalize_interrupted(
@@ -637,6 +669,7 @@ fn evaluate_algebraic_reachability(
         }
         Ok(SolveLowerOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
@@ -644,13 +677,28 @@ fn evaluate_algebraic_reachability(
             state.alg_undetermined = true;
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            state.undet_findings.push(make_undetermined_finding(
-                "f_whynot_alg_lower_undet",
-                code,
-                detail.clone(),
-                detail,
-                &ms,
-            ));
+            let f = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                state
+                    .next_actions
+                    .extend(actions_for_undetermined(code, Some(info), &detail));
+                make_resource_limit_finding(
+                    "f_whynot_alg_lower_undet",
+                    detail.clone(),
+                    detail,
+                    info,
+                )
+            } else {
+                make_undetermined_finding(
+                    "f_whynot_alg_lower_undet",
+                    code,
+                    detail.clone(),
+                    detail,
+                    &ms,
+                )
+            };
+            state.undet_findings.push(f);
         }
         Err(e) => return StageStep::done(Err(e)),
     }
@@ -746,7 +794,7 @@ fn evaluate_fixed_views_and_goals(
                         id: format!("f_whynot_goal_{i}"),
                         kind: FindingKind::Violation,
                         severity: Severity::Blocking,
-                        code: "why_not_goal_violated".to_owned(),
+                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail("goal", gexpr, msg),
                         locations: Vec::new(),
@@ -840,7 +888,7 @@ fn evaluate_fixed_views_and_goals(
                             id: format!("f_whynot_goal_{i}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
-                            code: "why_not_goal_violated".to_owned(),
+                            code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
                             title: msg.clone(),
                             detail: archsig_ir::finding_detail::why_not_goal_detail(
                                 "goal", gexpr, msg,
@@ -879,19 +927,38 @@ fn evaluate_fixed_views_and_goals(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                ..
             }) => {
                 goal_undetermined = true;
                 state.missing_all.extend(missing_slots.iter().cloned());
                 let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-                state.undet_findings.push(make_undetermined_finding(
-                    "f_whynot_goal_eval_undet",
-                    code,
-                    detail.clone(),
-                    detail,
-                    &ms,
-                ));
+                let f = if code == UndeterminedCode::ResourceLimitExceeded
+                    && let Some(info) = &limit_info
+                {
+                    state.next_actions.extend(actions_for_undetermined(
+                        code,
+                        Some(info),
+                        &detail,
+                    ));
+                    make_resource_limit_finding(
+                        "f_whynot_goal_eval_undet",
+                        detail.clone(),
+                        detail,
+                        info,
+                    )
+                } else {
+                    make_undetermined_finding(
+                        "f_whynot_goal_eval_undet",
+                        code,
+                        detail.clone(),
+                        detail,
+                        &ms,
+                    )
+                };
+                state.undet_findings.push(f);
             }
             Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
         }
@@ -952,7 +1019,9 @@ fn evaluate_required_invariants(
                             id: format!("f_whynot_inv_{idx}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
-                            code: "why_not_invariant_violated".to_owned(),
+                            code: FindingCode::Domain(
+                                archsig_ir::DomainFindingCode::WhyNotInvariantViolated,
+                            ),
                             title: detail.clone(),
                             detail: archsig_ir::finding_detail::why_not_invariant_detail(
                                 &out.qname,
@@ -964,6 +1033,7 @@ fn evaluate_required_invariants(
                     }
                     InvariantStatus::Undetermined {
                         code,
+                        limit_info,
                         missing_slots,
                         detail,
                         locations,
@@ -971,13 +1041,29 @@ fn evaluate_required_invariants(
                         inv_undetermined = true;
                         state.missing_all.extend(missing_slots.iter().cloned());
                         let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, missing_slots);
-                        let mut f = make_undetermined_finding(
-                            format!("f_whynot_inv_undet_{idx}"),
-                            *code,
-                            detail.clone(),
-                            detail.clone(),
-                            &ms,
-                        );
+                        let mut f = if *code == UndeterminedCode::ResourceLimitExceeded
+                            && let Some(info) = limit_info
+                        {
+                            state.next_actions.extend(actions_for_undetermined(
+                                *code,
+                                Some(info),
+                                detail,
+                            ));
+                            make_resource_limit_finding(
+                                format!("f_whynot_inv_undet_{idx}"),
+                                detail.clone(),
+                                detail.clone(),
+                                info,
+                            )
+                        } else {
+                            make_undetermined_finding(
+                                format!("f_whynot_inv_undet_{idx}"),
+                                *code,
+                                detail.clone(),
+                                detail.clone(),
+                                &ms,
+                            )
+                        };
                         if f.locations.is_empty() {
                             f.locations = locations.clone();
                         }
@@ -999,19 +1085,38 @@ fn evaluate_required_invariants(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => {
             inv_undetermined = true;
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            state.undet_findings.push(make_undetermined_finding(
-                "f_whynot_inv_eval_undet",
-                code,
-                detail.clone(),
-                detail,
-                &ms,
-            ));
+            let f = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                state.next_actions.extend(actions_for_undetermined(
+                    code,
+                    Some(info),
+                    &detail,
+                ));
+                make_resource_limit_finding(
+                    "f_whynot_inv_eval_undet",
+                    detail.clone(),
+                    detail,
+                    info,
+                )
+            } else {
+                make_undetermined_finding(
+                    "f_whynot_inv_eval_undet",
+                    code,
+                    detail.clone(),
+                    detail,
+                    &ms,
+                )
+            };
+            state.undet_findings.push(f);
         }
         Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
     }

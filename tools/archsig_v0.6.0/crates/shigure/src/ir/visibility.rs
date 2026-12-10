@@ -3,7 +3,10 @@
 use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_nonempty_provenance};
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, validate_nonempty_provenance,
+    validate_scalar_lit,
+};
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -152,6 +155,14 @@ pub struct CheckedVisibilityTask {
 }
 
 impl CheckedVisibilityTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &VisibilityTaskSpec {
         &self.spec
     }
@@ -568,39 +579,7 @@ fn validate_scalar_domain(
     expected: &CoeffDomain,
     context: &str,
 ) -> Result<(), ValidationError> {
-    match (lit, expected) {
-        (ScalarLit::Z(_), CoeffDomain::Z) => Ok(()),
-        (ScalarLit::Q { den, .. }, CoeffDomain::Q) => {
-            if *den <= BigInt::zero() {
-                Err(ValidationError::InvalidRational {
-                    context: context.to_owned(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(exp_p)) if modulus == exp_p => {
-            if value >= modulus {
-                Err(ValidationError::InvalidFpLiteral {
-                    context: context.to_owned(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        _ => {
-            let actual = match lit {
-                ScalarLit::Z(_) => CoeffDomain::Z,
-                ScalarLit::Q { .. } => CoeffDomain::Q,
-                ScalarLit::Fp { modulus, .. } => CoeffDomain::Fp(modulus.clone()),
-            };
-            Err(ValidationError::DomainMismatch {
-                expected: expected.clone(),
-                actual,
-                context: context.to_owned(),
-            })
-        }
-    }
+    validate_scalar_lit(lit, expected, context)
 }
 
 fn validate_matrix_cols(
@@ -764,10 +743,14 @@ fn validate_affine(
 pub fn validate_visibility_task(
     spec: VisibilityTaskSpec,
 ) -> Result<CheckedVisibilityTask, ValidationError> {
-    require_non_empty(&spec.name, "visibility.name")?;
+    let _vctx = ValidationCtx::begin(
+        "visibility",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("visibility `{}`", spec.name);
-    validate_nonempty_provenance(&spec.provenance, &ctx)?;
-    validate_coeff_domain(&spec.coeff_domain, &ctx)?;
     match (&spec.finite_table, &spec.affine) {
         (Some(ft), None) => validate_finite_table(ft, &format!("{ctx}.finite_table"))?,
         (None, Some(af)) => validate_affine(af, &spec.coeff_domain, &format!("{ctx}.affine"))?,
@@ -779,4 +762,63 @@ pub fn validate_visibility_task(
         }
     }
     Ok(CheckedVisibilityTask { spec })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::sample_prov;
+    use num_bigint::BigInt;
+
+    #[test]
+    fn visibility_affine_rejects_unreduced_rational() {
+        let prov = sample_prov();
+        let mk_spec = |num: i64, den: i64| VisibilityTaskSpec {
+            name: "vis_unreduced_q".to_owned(),
+            coeff_domain: CoeffDomain::Q,
+            provenance: prov.clone(),
+            nonlinear_out_of_scope: false,
+            unobserved_slots: Vec::new(),
+            finite_table: None,
+            affine: Some(VisibilityAffineSpec {
+                coords: vec!["x".to_owned()],
+                patches: vec![VisibilityAffinePatchSpec {
+                    id: "p0".to_owned(),
+                    coords: vec!["x".to_owned()],
+                    base_point: vec![ScalarLit::Q {
+                        num: BigInt::from(num),
+                        den: BigInt::from(den),
+                    }],
+                    direction_matrix: vec![vec![ScalarLit::Q {
+                        num: BigInt::from(1),
+                        den: BigInt::from(1),
+                    }]],
+                    eval_matrix: vec![vec![ScalarLit::Q {
+                        num: BigInt::from(1),
+                        den: BigInt::from(1),
+                    }]],
+                    eval_offset: vec![ScalarLit::Q {
+                        num: BigInt::from(0),
+                        den: BigInt::from(1),
+                    }],
+                    pub_matrix: vec![vec![ScalarLit::Q {
+                        num: BigInt::from(1),
+                        den: BigInt::from(1),
+                    }]],
+                }],
+                supports: Vec::new(),
+                shared_readouts: Vec::new(),
+                candidates: Vec::new(),
+            }),
+        };
+        assert!(matches!(
+            validate_visibility_task(mk_spec(2, 4)),
+            Err(ValidationError::InvalidRational { .. })
+        ));
+        assert!(matches!(
+            validate_visibility_task(mk_spec(0, 2)),
+            Err(ValidationError::InvalidRational { .. })
+        ));
+        assert!(validate_visibility_task(mk_spec(1, 2)).is_ok());
+    }
 }

@@ -8,9 +8,9 @@ use crate::compose::{
     finalize_compose_undet, resolve_correspondence_ir,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    make_undetermined_finding, slot_keys_to_missing_slots,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, finalize_compute_outcome,
+    finalize_interrupted, finalize_undetermined_outcome, make_undetermined_finding,
+    slot_keys_to_missing_slots,
 };
 use archsig_eval::assemble::{AssembleStatus, AssembledSubject, assemble_snapshots};
 use archsig_eval::{
@@ -18,9 +18,9 @@ use archsig_eval::{
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind,
-    InvariantRole, IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingCode,
+    FindingKind, InvariantRole, IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope,
+    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -120,7 +120,7 @@ pub fn run_assemble(
                     id: format!("f_asm_conflict_{i}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "cech_overlap_conflict".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::CechOverlapConflict),
                     title: msg.clone(),
                     detail: WireJson::obj([("conflict", WireJson::Str(msg.clone()))]),
                     locations: locations.clone(),
@@ -213,12 +213,11 @@ pub fn run_assemble(
                 &corrs,
                 ctx.control,
             ) {
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                Err(e) => {
+                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                        ctx, canon, backends, inputs_doc, e,
                     );
                 }
-                Err(e) => return Err(eval_err_to_ir(e)),
                 Ok(Some(NaturalityOutcome::Undetermined(code, detail))) => {
                     return finalize_compose_undet(
                         ctx,
@@ -249,7 +248,9 @@ pub fn run_assemble(
                                 id: "f_asm_nat".to_owned(),
                                 kind: FindingKind::Obstruction,
                                 severity: Severity::Blocking,
-                                code: "operation_naturality_conflict".to_owned(),
+                                code: FindingCode::Domain(
+                                    archsig_ir::DomainFindingCode::OperationNaturalityConflict,
+                                ),
                                 title: op_conflict.clone(),
                                 detail: archsig_ir::finding_detail::detail_text(op_conflict),
                                 locations: Vec::new(),
@@ -285,12 +286,15 @@ pub fn run_assemble(
                 Some(ctx.control),
             ) {
                 Ok(out) => out,
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                Err(mut e) => {
+                    if let EvalError::Undetermined { missing_slots, .. } = &mut e {
+                        *missing_slots =
+                            map_assembled_missing(ctx.ir, &assembled_subjects, missing_slots);
+                    }
+                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                        ctx, canon, backends, inputs_doc, e,
                     );
                 }
-                Err(e) => return Err(eval_err_to_ir(e)),
             };
 
             let mut missing_keys: BTreeSet<SlotKey> = BTreeSet::new();
@@ -304,7 +308,7 @@ pub fn run_assemble(
                             id: format!("f_asm_law_{}", refuted_findings.len()),
                             kind: FindingKind::Obstruction,
                             severity: Severity::Blocking,
-                            code: "global_law_violated".to_owned(),
+                            code: FindingCode::Domain(archsig_ir::DomainFindingCode::GlobalLawViolated),
                             title: format!("{}: {detail}", inv_out.qname),
                             detail: WireJson::obj([(
                                 "invariant",
@@ -315,16 +319,18 @@ pub fn run_assemble(
                     }
                     InvariantStatus::Undetermined {
                         code,
+                        limit_info,
                         missing_slots,
                         detail,
                         locations,
+                        ..
                     } => {
                         if *code == UndeterminedCode::UnobservedDependency {
                             for k in missing_slots {
                                 missing_keys.insert(k.clone());
                             }
                         } else {
-                            return finalize_compose_undet(
+                            return crate::compose::finalize_compose_undet_with_limit(
                                 ctx,
                                 ComposeUndetArgs {
                                     canon,
@@ -337,6 +343,7 @@ pub fn run_assemble(
                                     next_actions: Vec::new(),
                                     inputs_doc,
                                 },
+                                limit_info.clone(),
                             );
                         }
                     }
@@ -385,8 +392,12 @@ pub fn run_assemble(
             }
 
             if !missing_keys.is_empty() {
-                let has_explicit_missing = missing_keys.iter().any(|(_, sub, fld)| {
-                    let orig_sub = sub.split("#t").next().unwrap_or(sub);
+                let has_explicit_missing = missing_keys.iter().any(|k| {
+                    let orig_sub = k
+                        .subject
+                        .split("#t")
+                        .next()
+                        .unwrap_or(k.subject.as_str());
                     assembled_subjects
                         .get(orig_sub)
                         .and_then(|asub| {
@@ -396,7 +407,7 @@ pub fn run_assemble(
                                     .snapshots
                                     .get(sid)
                                     .and_then(|s| s.subjects.get(oid))
-                                    .and_then(|o| o.fields.get(fld))
+                                    .and_then(|o| o.fields.get(&k.field))
                                     .filter(|fs| fs.is_missing())
                             })
                         })
@@ -519,9 +530,10 @@ pub fn run_assemble(
                     );
                 }
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+                    limit_info,
                     detail,
                 ) => {
-                    return finalize_compose_undet(
+                    return crate::compose::finalize_compose_undet_with_limit(
                         ctx,
                         ComposeUndetArgs {
                             canon,
@@ -534,6 +546,7 @@ pub fn run_assemble(
                             next_actions: Vec::new(),
                             inputs_doc,
                         },
+                        limit_info,
                     );
                 }
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
@@ -555,6 +568,7 @@ pub fn run_assemble(
                             missing_slots,
                             next_actions: Vec::new(),
                             inputs_doc,
+                            limit_info: None,
                         },
                     );
                 }
@@ -667,21 +681,37 @@ fn map_assembled_missing(
     missing_keys: &BTreeSet<SlotKey>,
 ) -> BTreeSet<SlotKey> {
     let mut out = BTreeSet::new();
-    for (_, sub, fld) in missing_keys {
-        let base_sub = sub.split("#t").next().unwrap_or(sub);
+    for key in missing_keys {
+        let base_sub = key
+            .subject
+            .split("#t")
+            .next()
+            .unwrap_or(key.subject.as_str());
         if let Some(asub) = assembled_subjects.get(base_sub) {
             for (sid, oid) in &asub.members {
                 if let Some(s) = ir.object_model.snapshots.get(sid)
                     && let Some(subj) = s.subjects.get(oid)
-                    && subj.fields.get(fld).is_some_and(FieldState::is_missing)
+                    && subj.fields.get(&key.field).is_some_and(FieldState::is_missing)
                 {
-                    out.insert((sid.clone(), oid.clone(), fld.clone()));
+                    out.insert(SlotKey {
+                        snapshot: sid.clone(),
+                        subject: oid.clone(),
+                        field: key.field.clone(),
+                        map_key: key.map_key.clone(),
+                    });
                 }
             }
-            if out.iter().all(|(_, _, f)| f != fld)
+            if out
+                .iter()
+                .all(|k| k.field != key.field || k.map_key != key.map_key)
                 && let Some((sid, oid)) = asub.members.first()
             {
-                out.insert((sid.clone(), oid.clone(), fld.clone()));
+                out.insert(SlotKey {
+                    snapshot: sid.clone(),
+                    subject: oid.clone(),
+                    field: key.field.clone(),
+                    map_key: key.map_key.clone(),
+                });
             }
         }
     }

@@ -251,7 +251,7 @@ fn ariadne_optimize_scope_and_diagnose_honor_cancel_and_limits() {
     assert_eq!(lim_run.envelope.exit_code, 2);
     assert!(
         lim_run.envelope.findings.iter().any(|f| {
-            f.code.contains("resource_limit_exceeded")
+            f.code == archsig_ir::UndeterminedCode::ResourceLimitExceeded.as_str()
                 && f.detail
                     .canonical()
                     .contains("Ariadne dual hitting-set refinement exceeded step limit")

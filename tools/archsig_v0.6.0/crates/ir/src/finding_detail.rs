@@ -412,13 +412,7 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
         )));
     }
 
-    let Some(fc) = FindingCode::parse(code) else {
-        return Err(IrError::invalid_envelope(format!(
-            "unknown finding code `{code}` without schema validator"
-        )));
-    };
-
-    match fc {
+    match finding.code {
         FindingCode::Undetermined(uc) => {
             let inner_code = req_str(obj, "code", code)?;
             if inner_code != uc.as_str() {

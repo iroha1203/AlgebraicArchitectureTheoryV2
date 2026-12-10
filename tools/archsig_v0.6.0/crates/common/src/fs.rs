@@ -44,6 +44,7 @@ pub enum FsErrorKind {
 pub struct FsError {
     pub kind: FsErrorKind,
     pub message: String,
+    pub path: Option<String>,
 }
 
 impl FsError {
@@ -51,7 +52,18 @@ impl FsError {
         Self {
             kind,
             message: message.into(),
+            path: None,
         }
+    }
+
+    pub fn with_path(mut self, path: impl Into<String>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
+    pub fn with_path_ref(mut self, path: &Path) -> Self {
+        self.path = Some(path.to_string_lossy().into_owned());
+        self
     }
 }
 
@@ -60,7 +72,8 @@ pub fn reject_symlink_if_exists(path: &Path) -> Result<(), FsError> {
         Ok(meta) if meta.file_type().is_symlink() => Err(FsError::new(
             FsErrorKind::SymlinkRejected,
             format!("symlink `{}` is forbidden", path.display()),
-        )),
+        )
+        .with_path_ref(path)),
         _ => Ok(()),
     }
 }
@@ -87,6 +100,7 @@ pub fn ensure_dir_no_symlink(dir: &Path) -> Result<(), FsError> {
             FsErrorKind::Io,
             format!("failed creating `{}`: {e}", dir.display()),
         )
+        .with_path_ref(dir)
     })?;
     reject_symlink_if_exists(dir)
 }
@@ -99,24 +113,28 @@ pub fn read_bounded_no_symlink(path: &Path, max_bytes: u64) -> Result<Vec<u8>, F
                 FsErrorKind::NotFound,
                 format!("input file `{}` not found", path.display()),
             )
+            .with_path_ref(path)
         } else {
             FsError::new(
                 FsErrorKind::Io,
                 format!("failed inspecting `{}`: {e}", path.display()),
             )
+            .with_path_ref(path)
         }
     })?;
     if meta.file_type().is_symlink() {
         return Err(FsError::new(
             FsErrorKind::SymlinkRejected,
             format!("symlink `{}` is forbidden", path.display()),
-        ));
+        )
+        .with_path_ref(path));
     }
     if !meta.is_file() {
         return Err(FsError::new(
             FsErrorKind::NotRegularFile,
             format!("input `{}` is not a regular file", path.display()),
-        ));
+        )
+        .with_path_ref(path));
     }
     read_regular_file_bounded(path, max_bytes)
         .map_err(|e| classify_bounded_read_error(path, max_bytes, e))
@@ -132,16 +150,19 @@ fn classify_bounded_read_error(path: &Path, max_bytes: u64, e: std::io::Error) -
                 info.observed
             ),
         )
+        .with_path_ref(path)
     } else if e.kind() == std::io::ErrorKind::NotFound {
         FsError::new(
             FsErrorKind::NotFound,
             format!("input file `{}` not found: {e}", path.display()),
         )
+        .with_path_ref(path)
     } else {
         FsError::new(
             FsErrorKind::Io,
             format!("failed reading `{}`: {e}", path.display()),
         )
+        .with_path_ref(path)
     }
 }
 
@@ -152,6 +173,7 @@ pub fn read_no_symlink_bounded(path: &Path, max_bytes: u64) -> Result<String, Fs
             FsErrorKind::InvalidUtf8,
             format!("failed to read `{}` as UTF-8: {e}", path.display()),
         )
+        .with_path_ref(path)
     })
 }
 
@@ -180,6 +202,7 @@ pub fn write_atomic_no_symlink_opts(
                 FsErrorKind::Io,
                 format!("cannot create temp `{}`: {e}", tmp.display()),
             )
+            .with_path_ref(&tmp)
         })?;
     let write_res = if no_fsync {
         file.write_all(bytes)
@@ -195,14 +218,16 @@ pub fn write_atomic_no_symlink_opts(
                 path.display(),
                 parent.display()
             ),
-        ));
+        )
+        .with_path_ref(path));
     }
     if let Err(e) = fs::rename(&tmp, path) {
         let _ = fs::remove_file(&tmp);
         return Err(FsError::new(
             FsErrorKind::Io,
             format!("failed renaming `{}`: {e}", path.display()),
-        ));
+        )
+        .with_path_ref(path));
     }
     Ok(())
 }
@@ -227,6 +252,7 @@ impl WriteLockGuard {
                     FsErrorKind::WriteLockBusy,
                     format!("failed to acquire `{}`: {e}", lock_path.display()),
                 )
+                .with_path_ref(&lock_path)
             })?;
         let _ = writeln!(f, "pid={}", std::process::id());
         Ok(Self { path: lock_path })
@@ -267,7 +293,8 @@ pub fn validate_output_dir(dir: &Path, opts: OutDirOptions) -> Result<(), FsErro
                         "cannot write to non-directory or symlink `--out` `{}`",
                         dir.display()
                     ),
-                ));
+                )
+                .with_path_ref(dir));
             }
             if !opts.overwrite {
                 return Err(FsError::new(
@@ -276,7 +303,8 @@ pub fn validate_output_dir(dir: &Path, opts: OutDirOptions) -> Result<(), FsErro
                         "output directory `{}` already exists (pass --overwrite to replace)",
                         dir.display()
                     ),
-                ));
+                )
+                .with_path_ref(dir));
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -284,7 +312,8 @@ pub fn validate_output_dir(dir: &Path, opts: OutDirOptions) -> Result<(), FsErro
             return Err(FsError::new(
                 FsErrorKind::Io,
                 format!("cannot inspect `--out` `{}`: {e}", dir.display()),
-            ));
+            )
+            .with_path_ref(dir));
         }
     }
     let parent = dir
@@ -300,7 +329,8 @@ pub fn validate_output_dir(dir: &Path, opts: OutDirOptions) -> Result<(), FsErro
                 "output parent directory `{}` does not exist (pass --create-parents)",
                 parent.display()
             ),
-        ));
+        )
+        .with_path_ref(parent));
     }
     Ok(())
 }
@@ -321,6 +351,7 @@ pub fn publish_output_dir(
                 FsErrorKind::Io,
                 format!("cannot create parent directory `{}`: {e}", parent.display()),
             )
+            .with_path_ref(parent)
         })?;
     }
     let tmp_dir = sibling_temp_path(dir, "stage");
@@ -332,6 +363,7 @@ pub fn publish_output_dir(
                 tmp_dir.display()
             ),
         )
+        .with_path_ref(&tmp_dir)
     })?;
     let mut guard = TempDirGuard {
         path: Some(tmp_dir.clone()),
@@ -343,6 +375,7 @@ pub fn publish_output_dir(
                 FsErrorKind::Io,
                 format!("cannot write staged file `{}`: {e}", p.display()),
             )
+            .with_path_ref(&p)
         })?;
     }
     if !opts.no_fsync
@@ -359,13 +392,15 @@ pub fn publish_output_dir(
                     "cannot overwrite non-directory or symlink `--out` `{}`",
                     dir.display()
                 ),
-            ));
+            )
+            .with_path_ref(dir));
         }
         if !opts.overwrite {
             return Err(FsError::new(
                 FsErrorKind::OutExists,
                 format!("output directory `{}` already exists", dir.display()),
-            ));
+            )
+            .with_path_ref(dir));
         }
         let backup = sibling_temp_path(dir, "backup");
         fs::rename(dir, &backup).map_err(|e| {
@@ -373,6 +408,7 @@ pub fn publish_output_dir(
                 FsErrorKind::Io,
                 format!("cannot move existing output `{}`: {e}", dir.display()),
             )
+            .with_path_ref(dir)
         })?;
         match fs::rename(&tmp_dir, dir) {
             Ok(()) => {
@@ -385,7 +421,8 @@ pub fn publish_output_dir(
                 Err(FsError::new(
                     FsErrorKind::Io,
                     format!("cannot publish output directory `{}`: {e}", dir.display()),
-                ))
+                )
+                .with_path_ref(dir))
             }
         }
     } else {
@@ -394,6 +431,7 @@ pub fn publish_output_dir(
                 FsErrorKind::Io,
                 format!("cannot publish output directory `{}`: {e}", dir.display()),
             )
+            .with_path_ref(dir)
         })?;
         guard.path = None;
         Ok(())
@@ -420,6 +458,7 @@ pub fn relative_slash_path_in_root_or_ws(
                     FsErrorKind::InvalidPath,
                     format!("cannot determine UTF-8 file name for `{}`", file.display()),
                 )
+                .with_path_ref(file)
             })?;
         return Ok((name, PathOriginBase::Fallback));
     };
@@ -441,7 +480,8 @@ pub fn relative_slash_path_in_root_or_ws(
                 .map(|w| format!(" or workspace `{}`", w.display()))
                 .unwrap_or_default()
         ),
-    ))
+    )
+    .with_path_ref(file))
 }
 
 fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> {
@@ -456,6 +496,7 @@ fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> 
                 base.display()
             ),
         )
+        .with_path_ref(file)
     })?;
     let mut parts = Vec::new();
     for comp in rel.components() {
@@ -466,6 +507,7 @@ fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> 
                         FsErrorKind::InvalidPath,
                         format!("non-UTF-8 segment in `{}`", file.display()),
                     )
+                    .with_path_ref(file)
                 })?;
                 parts.push(s);
             }
@@ -473,7 +515,8 @@ fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> 
                 return Err(FsError::new(
                     FsErrorKind::InvalidPath,
                     format!("file `{}` resolves to non-normalized path", file.display()),
-                ));
+                )
+                .with_path_ref(file));
             }
         }
     }
@@ -485,7 +528,8 @@ fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> 
                 file.display(),
                 base.display()
             ),
-        ));
+        )
+        .with_path_ref(file));
     }
     Ok(parts.join("/"))
 }
@@ -521,7 +565,8 @@ fn ensure_creatable_parent(parent: &Path) -> Result<(), FsError> {
                         "output parent ancestor `{}` is not a directory",
                         dir.display()
                     ),
-                ));
+                )
+                .with_path_ref(dir));
             }
             break;
         }

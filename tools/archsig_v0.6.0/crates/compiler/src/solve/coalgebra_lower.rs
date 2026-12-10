@@ -7,7 +7,8 @@ use archsig_eval::{
     format_ir_value,
 };
 use archsig_ir::{
-    IrError, IrSnapshot, IrValue, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr,
+    IrError, IrSnapshot, IrValue, ResourceLimitInfo, SourceLocation, TypedExpr, UndeterminedCode,
+    UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::scalar::Rat;
@@ -124,11 +125,14 @@ pub(crate) fn collect_discrete_params(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                ..
             }) => {
                 return Ok(Err(SolveLowerOutcome::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                     locations: Vec::new(),
@@ -137,6 +141,7 @@ pub(crate) fn collect_discrete_params(
             Err(other) => {
                 return Ok(Err(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: other.to_string(),
                     missing_slots: BTreeSet::new(),
                     locations: Vec::new(),
@@ -147,6 +152,7 @@ pub(crate) fn collect_discrete_params(
         if variants.is_empty() {
             return Ok(Err(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!("discrete parameter `{pname}` has empty finite domain"),
                 missing_slots: BTreeSet::new(),
                 locations: Vec::new(),
@@ -155,6 +161,11 @@ pub(crate) fn collect_discrete_params(
         if total_product > ir.limits.max_enum_points {
             return Ok(Err(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    ir.limits.max_enum_points as u64,
+                    total_product as u64,
+                )),
                 detail: format!(
                     "discrete parameter product {total_product} exceeds max_enum_points={}",
                     ir.limits.max_enum_points
@@ -214,9 +225,15 @@ pub(crate) fn build_discrete_branches(
 
     for (d_idx, dp) in params.iter().enumerate() {
         let mut next = Vec::with_capacity(branches.len().saturating_mul(dp.variants.len()));
-        if branches.len().saturating_mul(dp.variants.len()) > max_pts {
+        let prod = branches.len().saturating_mul(dp.variants.len());
+        if prod > max_pts {
             return Err(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    prod as u64,
+                )),
                 detail: format!("discrete branch count exceeds max_enum_points={max_pts}"),
                 missing_slots: BTreeSet::new(),
                 locations: Vec::new(),
@@ -284,6 +301,7 @@ pub(crate) fn eval_discrete_slot_post(
             Ok(EvalVal::Unknown { missing_slots }) => {
                 return Err(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
                     detail: format!(
                         "discrete allow slot `{}.{}` depends on unobserved slot(s)",
                         slot_key.0, slot_key.1
@@ -295,9 +313,25 @@ pub(crate) fn eval_discrete_slot_post(
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Err(SolveLowerOutcome::Interrupted { signal, detail });
             }
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                ..
+            }) => {
+                return Err(SolveLowerOutcome::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    locations: Vec::new(),
+                });
+            }
             Err(e) => {
                 return Err(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!("discrete allow evaluation failed: {e}"),
                     missing_slots: BTreeSet::new(),
                     locations: Vec::new(),

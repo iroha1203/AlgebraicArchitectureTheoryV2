@@ -1,7 +1,7 @@
 //! 第24章 問題 24.8：有限制御区分多項式操作の応答封筒構築・`archsig_eval` 独立順方向再評価・境界応答。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, finalize_compute_outcome,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, finalize_compute_outcome,
     finalize_interrupted, map_silence_reason, parse_scalar_lit_str, shigure_checks_to_ir,
 };
 use crate::verify::safe_scheme::finalize_applicability_undet;
@@ -10,10 +10,10 @@ use archsig_eval::{
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrDeclKind, IrInvariant,
-    IrOperation, IrResult, IrSnapshot, IrValue, MissingSlot, ProofScopeKind, ResponseEnvelope,
-    Severity, SnapshotOverlay, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    provenance_to_location,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrDeclKind,
+    IrInvariant, IrOperation, IrResult, IrSnapshot, IrValue, MissingSlot, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SnapshotOverlay, SourceLocation,
+    UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::ir::result::Verdict as ShVerdict;
 use archsig_shigure::ir::result::safe_scheme::SafeSchemeStateResult;
@@ -28,14 +28,18 @@ pub(super) struct TransitionMeta<'a> {
     pub(super) fixed_scalar_args: BTreeMap<String, IrValue>,
 }
 
-pub(super) fn scalar_lit_to_ir_value(lit: &ScalarLit) -> IrValue {
+pub(super) fn scalar_lit_to_ir_value(lit: &ScalarLit) -> archsig_eval::EvalResult<IrValue> {
     match lit {
-        ScalarLit::Z(n) => IrValue::Int(n.clone()),
-        ScalarLit::Q { num, den } => IrValue::Rat(archsig_ir::IrRat::new(num.clone(), den.clone())),
-        ScalarLit::Fp { value, modulus } => IrValue::Fp {
+        ScalarLit::Z(n) => Ok(IrValue::Int(n.clone())),
+        ScalarLit::Q { num, den } => {
+            let r = archsig_ir::IrRat::try_new(num.clone(), den.clone())
+                .ok_or_else(|| EvalError::Invalid("zero denominator in rational".to_owned()))?;
+            Ok(IrValue::Rat(r))
+        }
+        ScalarLit::Fp { value, modulus } => Ok(IrValue::Fp {
             value: num_bigint::BigInt::from(value.clone()),
             modulus: modulus.clone(),
-        },
+        }),
     }
 }
 
@@ -132,7 +136,9 @@ pub(super) fn build_control_outcome(
                     id: format!("f_word_{}", st.id),
                     kind: FindingKind::Counterexample,
                     severity: Severity::Blocking,
-                    code: "safe_scheme_counterexample_word".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::SafeSchemeCounterexampleWord,
+                    ),
                     title: format!(
                         "初期状態 `{}` で最短反例語 [{}] を検出",
                         st.id,
@@ -154,7 +160,9 @@ pub(super) fn build_control_outcome(
                 id: format!("f_dual_word_{}", dst.id),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "safe_scheme_dual_counterexample_word".to_owned(),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::SafeSchemeDualCounterexampleWord,
+                ),
                 title: format!(
                     "双対数接プローブ `{}` で一次非減性／反例語 [{}] を検出",
                     dst.id,
@@ -270,7 +278,7 @@ pub(super) fn build_control_outcome(
                 id: "f_safe_undet".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Undetermined(code),
                 title: detail.clone(),
                 detail: crate::shigure_bridge::silence_reason_to_finding_detail(
                     reason,
@@ -361,7 +369,7 @@ fn verify_counterexample_with_eval(
                 let Some(lit) = parse_scalar_lit_str(raw, domain) else {
                     return Ok(false);
                 };
-                env.insert(an.clone(), EvalVal::Known(scalar_lit_to_ir_value(&lit)));
+                env.insert(an.clone(), EvalVal::Known(scalar_lit_to_ir_value(&lit)?));
             }
         }
         let mut trace = EvalTrace::default();
@@ -502,8 +510,12 @@ pub(super) fn finalize_limit_exceeded(
         observed: observed as u64,
         detail: detail.clone(),
     };
-    let next_actions =
-        build_limit_actions_from_code(ctx.ir, UndeterminedCode::ResourceLimitExceeded, &detail);
+    let limit_info = ResourceLimitInfo::new(limit_name, limit as u64, observed as u64);
+    let next_actions = actions_for_undetermined(
+        UndeterminedCode::ResourceLimitExceeded,
+        Some(&limit_info),
+        &detail,
+    );
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -517,7 +529,7 @@ pub(super) fn finalize_limit_exceeded(
                 id: "f_safe_limit".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::ResourceLimitExceeded.as_str().to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::ResourceLimitExceeded),
                 title: detail,
                 detail: crate::shigure_bridge::silence_reason_to_finding_detail(&reason, &[]),
                 locations: Vec::new(),

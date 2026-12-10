@@ -1,18 +1,16 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
-use crate::poly_lower::{
-    PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations, polys_to_affine_rows,
-};
+use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, TypedExprKind,
-    UndeterminedCode, UnifiedIr,
+    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, ResourceLimitInfo,
+    TypedExprKind, UndeterminedCode, UnifiedIr,
 };
 use archsig_shigure::algebra::ExprBindings;
-use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::poly::{Poly, try_affine_rows};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::atlas::GraphEdgeSpec;
 use archsig_shigure::ir::diagnostics::{
@@ -47,6 +45,7 @@ pub(crate) enum LawComparisonOutcome {
     Interrupted(Signal, String),
     Undet {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         slots: BTreeSet<SlotKey>,
     },
@@ -517,9 +516,9 @@ pub(crate) fn check_law_compatibility_and_readouts(
                     Ok(v) => v,
                     Err(outcome) => return outcome,
                 };
-            if cp.iter().all(Poly::is_affine) && fp.iter().all(Poly::is_affine) {
-                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_fp);
-                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_fp);
+            if let (Some((cm, cr)), Some((fm, fr))) =
+                (try_affine_rows(&cp, n), try_affine_rows(&fp, n))
+            {
                 crate::compose::compare_reading_ideal::check_affine_field_compat(
                     ir,
                     control,
@@ -554,9 +553,9 @@ pub(crate) fn check_law_compatibility_and_readouts(
                     Ok(v) => v,
                     Err(outcome) => return outcome,
                 };
-            if cp.iter().all(Poly::is_affine) && fp.iter().all(Poly::is_affine) {
-                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_q);
-                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_q);
+            if let (Some((cm, cr)), Some((fm, fr))) =
+                (try_affine_rows(&cp, n), try_affine_rows(&fp, n))
+            {
                 crate::compose::compare_reading_ideal::check_affine_field_compat(
                     ir,
                     control,
@@ -575,7 +574,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
             }
         }
         CoeffDomain::Z => {
-            let zero_z = BigInt::zero();
+            let _zero_z = BigInt::zero();
             let (cz, fz) =
                 match crate::compose::compare_reading_ideal::run_nerve_guarded(ir, control, || {
                     let cz: Vec<Poly<BigInt>> = coarse_polys
@@ -591,9 +590,9 @@ pub(crate) fn check_law_compatibility_and_readouts(
                     Ok(v) => v,
                     Err(outcome) => return outcome,
                 };
-            if cz.iter().all(Poly::is_affine) && fz.iter().all(Poly::is_affine) {
-                let (cm, cr) = polys_to_affine_rows(&cz, n, &zero_z);
-                let (fm, fr) = polys_to_affine_rows(&fz, n, &zero_z);
+            if let (Some((cm, cr)), Some((fm, fr))) =
+                (try_affine_rows(&cz, n), try_affine_rows(&fz, n))
+            {
                 crate::compose::compare_reading_ideal::check_affine_z_compat(
                     ir,
                     control,
@@ -630,9 +629,10 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 SnapViolation::Interrupted(sig, detail) => {
                     return LawComparisonOutcome::Interrupted(sig, detail);
                 }
-                SnapViolation::Undet(code, detail, slots) => {
+                SnapViolation::Undet(code, limit_info, detail, slots) => {
                     return LawComparisonOutcome::Undet {
                         code,
+                        limit_info,
                         detail,
                         slots,
                     };
@@ -664,7 +664,12 @@ pub(crate) fn check_law_compatibility_and_readouts(
 enum SnapViolation {
     Count(i64),
     Interrupted(Signal, String),
-    Undet(UndeterminedCode, String, BTreeSet<SlotKey>),
+    Undet(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        String,
+        BTreeSet<SlotKey>,
+    ),
     Err(String),
 }
 
@@ -706,6 +711,7 @@ fn eval_inv_violation_on_snap(
             Ok(EvalVal::Unknown { missing_slots }) => {
                 return SnapViolation::Undet(
                     UndeterminedCode::UnobservedDependency,
+                    None,
                     format!(
                         "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
                         inv.qname, snap.id
@@ -724,10 +730,11 @@ fn eval_inv_violation_on_snap(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 ..
-            }) => return SnapViolation::Undet(code, detail, missing_slots),
+            }) => return SnapViolation::Undet(code, limit_info, detail, missing_slots),
             Err(e) => return SnapViolation::Err(e.to_string()),
         }
     }
@@ -737,9 +744,19 @@ fn eval_inv_violation_on_snap(
 pub(crate) fn scalar_for_domain(domain: &CoeffDomain, n: i64) -> ScalarLit {
     match domain {
         CoeffDomain::Z => ScalarLit::int(n),
-        CoeffDomain::Q => ScalarLit::rat(n, 1).unwrap_or_else(|| ScalarLit::int(n)),
+        CoeffDomain::Q => ScalarLit::Q {
+            num: BigInt::from(n),
+            den: BigInt::from(1),
+        },
         CoeffDomain::Fp(m) => {
-            ScalarLit::fp(BigInt::from(n), m.clone()).unwrap_or_else(|| ScalarLit::int(0))
+            if let Some(lit) = ScalarLit::fp(BigInt::from(n), m.clone()) {
+                lit
+            } else {
+                ScalarLit::Fp {
+                    value: num_bigint::BigUint::from(0u32),
+                    modulus: m.clone(),
+                }
+            }
         }
     }
 }

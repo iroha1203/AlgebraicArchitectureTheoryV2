@@ -12,7 +12,8 @@ use crate::shigure_bridge::{
 use crate::verify::VerifyRequest;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, FieldState, Finding, FindingKind, InvariantRole, IrError,
+    BackendKind, EvidenceDoc, FieldState, Finding, FindingCode, FindingKind, InvariantRole,
+    IrError,
     IrInvariant, IrOperation, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
     Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
 };
@@ -23,7 +24,7 @@ use archsig_shigure::ir::safe_scheme::{
     SafeSchemeDualStateSpec, SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeOpSpec,
     SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_safe_scheme_task;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -80,9 +81,7 @@ pub(super) fn finalize_guarded_tla_guidance(
                 id: "f_guarded_op".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::GuardedOperationRequiresModelCheck
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Undetermined(UndeterminedCode::GuardedOperationRequiresModelCheck),
                 title: msg.clone(),
                 detail: archsig_ir::finding_detail::guarded_ops_detail(
                     msg,
@@ -248,6 +247,33 @@ pub fn run_verify_safe_scheme(
         let eqs = match formula_to_poly_equations(&inv.body, &p_env) {
             Ok(eqs) => eqs,
             Err(e) => {
+                if !matches!(
+                    e,
+                    crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                        | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                        | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                ) {
+                    return crate::shigure_bridge::handle_eval_error(
+                        ctx,
+                        crate::shigure_bridge::EvalErrorHandleArgs {
+                            command: "verify",
+                            canonical_args,
+                            cache_key,
+                            snap_id: Some(snap_id),
+                            backends_used: vec![BackendKind::SafeScheme],
+                            inputs_doc: WireJson::obj([
+                                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                ("invariant", WireJson::Str(inv.qname.clone())),
+                            ]),
+                        },
+                        crate::shigure_bridge::poly_lower_err_to_eval_err(
+                            Some(snap_id),
+                            e,
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            &format!("invariant `{}`", inv.qname),
+                        ),
+                    );
+                }
                 return finalize_applicability_undet(
                     ctx,
                     snap_id,
@@ -308,8 +334,6 @@ pub fn run_verify_safe_scheme(
                     )
                 })?;
                 arg_vars.insert(pn.clone(), PolyExpr::constant(lit));
-            } else {
-                arg_vars.insert(pn.clone(), PolyExpr::arg(format!("{op_spec_name}_{pn}")));
             }
         }
         let p_env = PolyLowerEnv {
@@ -335,6 +359,33 @@ pub fn run_verify_safe_scheme(
                 let poly = match expr_to_poly(&pa.value, &p_env, 0) {
                     Ok(p) => p,
                     Err(e) => {
+                        if !matches!(
+                            e,
+                            crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                                | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                                | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                        ) {
+                            return crate::shigure_bridge::handle_eval_error(
+                                ctx,
+                                crate::shigure_bridge::EvalErrorHandleArgs {
+                                    command: "verify",
+                                    canonical_args,
+                                    cache_key,
+                                    snap_id: Some(snap_id),
+                                    backends_used: vec![BackendKind::SafeScheme],
+                                    inputs_doc: WireJson::obj([
+                                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                        ("operation", WireJson::Str(op.qname.clone())),
+                                    ]),
+                                },
+                                crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                    Some(snap_id),
+                                    e,
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    &format!("operation `{}`", op.qname),
+                                ),
+                            );
+                        }
                         return finalize_applicability_undet(
                             ctx,
                             snap_id,
@@ -392,8 +443,10 @@ pub fn run_verify_safe_scheme(
         }
         if !missing_this && values.len() == vars.len() {
             if req.dual_probe {
-                let one = int_to_scalar(&1.into(), &domain).unwrap_or_else(|_| ScalarLit::int(1));
-                let zero = int_to_scalar(&0.into(), &domain).unwrap_or_else(|_| ScalarLit::int(0));
+                let one = int_to_scalar(&1.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
+                let zero = int_to_scalar(&0.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
                 for dir_var in &vars {
                     let mut dvals = BTreeMap::new();
                     for (k, base_v) in &values {
@@ -480,7 +533,9 @@ pub fn run_verify_safe_scheme(
                     id: format!("f_word_{}", st.id),
                     kind: FindingKind::Counterexample,
                     severity: Severity::Blocking,
-                    code: "safe_scheme_counterexample_word".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::SafeSchemeCounterexampleWord,
+                    ),
                     title: format!(
                         "初期状態 `{}` で最短反例語 [{}] を検出",
                         st.id,
@@ -519,7 +574,9 @@ pub fn run_verify_safe_scheme(
                 id: format!("f_dual_word_{}", dst.id),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "safe_scheme_dual_counterexample_word".to_owned(),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::SafeSchemeDualCounterexampleWord,
+                ),
                 title: format!(
                     "双対数接プローブ `{}` で一次非減性／反例語 [{}] を検出",
                     dst.id,
@@ -626,7 +683,7 @@ pub fn run_verify_safe_scheme(
                 id: "f_safe_undet".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Undetermined(code),
                 title: detail.clone(),
                 detail: crate::shigure_bridge::silence_reason_to_finding_detail(
                     reason,
@@ -709,7 +766,7 @@ pub(super) fn finalize_applicability_undet_with_code(
                 id: "f_safe_app".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
+                code: FindingCode::Undetermined(code),
                 title: reason.clone(),
                 detail: archsig_ir::finding_detail::undetermined_detail(code, reason),
                 locations: Vec::new(),

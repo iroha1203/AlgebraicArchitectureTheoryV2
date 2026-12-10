@@ -181,6 +181,7 @@ pub(crate) fn eval_singleton_triage_subject(
             }
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 ..
@@ -192,6 +193,7 @@ pub(crate) fn eval_singleton_triage_subject(
                 } else {
                     sub_out.stop = Some(TriageEvalUndetermined {
                         code,
+                        limit_info,
                         missing_slots,
                         detail,
                     });

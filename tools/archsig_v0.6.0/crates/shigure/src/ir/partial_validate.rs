@@ -8,16 +8,19 @@ use crate::ir::partial::{
 };
 use crate::ir::partial_open_validate::validate_open_domain;
 use crate::ir::validate::{
-    ValidationError, require_non_empty, validate_coeff_domain, validate_nonempty_provenance,
+    ProvenancePolicy, ValidationCtx, ValidationError, require_non_empty, validate_coeff_domain,
     validate_scalar_lit,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-pub fn validate_partial_task(
-    mut spec: PartialTaskSpec,
-) -> Result<CheckedPartialTask, ValidationError> {
-    require_non_empty(&spec.name, "partial.name")?;
-    validate_nonempty_provenance(&spec.provenance, &format!("partial `{}`", spec.name))?;
+pub fn validate_partial_task(spec: PartialTaskSpec) -> Result<CheckedPartialTask, ValidationError> {
+    let _vctx = ValidationCtx::begin(
+        "partial",
+        &spec.name,
+        None,
+        &spec.provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
 
     let mut seen_law_names = BTreeSet::new();
     for law in &spec.eval_laws {
@@ -30,11 +33,8 @@ pub fn validate_partial_task(
         }
     }
 
-    match &mut spec.representation {
+    match &spec.representation {
         PartialRepresentation::FiniteTable(fin) => {
-            if fin.max_completions == 0 {
-                fin.max_completions = crate::limits::active_limits().max_completions;
-            }
             validate_finite_partial(fin, &spec.eval_laws)?;
         }
         PartialRepresentation::Affine(aff) => {
@@ -51,7 +51,7 @@ pub fn validate_partial_task(
         }
     }
 
-    if let Some(q) = &mut spec.quantifier_spec {
+    if let Some(q) = &spec.quantifier_spec {
         validate_quantifier_spec(q)?;
     }
 
@@ -70,10 +70,7 @@ pub fn validate_partial_task(
     ))
 }
 
-fn validate_quantifier_spec(q: &mut QuantifierHierarchySpec) -> Result<(), ValidationError> {
-    if q.max_steps == 0 {
-        q.max_steps = crate::limits::active_limits().max_hitting_set_steps;
-    }
+fn validate_quantifier_spec(q: &QuantifierHierarchySpec) -> Result<(), ValidationError> {
     if q.candidates.is_empty() && q.completions.is_empty() {
         return Err(ValidationError::ConversionError {
             detail: "quantifier_spec cannot have both empty candidates and empty completions"

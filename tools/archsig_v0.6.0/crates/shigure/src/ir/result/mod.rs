@@ -136,6 +136,11 @@ pub enum SilenceReason {
         observed: u64,
         detail: String,
     },
+    /// ガード付き操作が存在し、代数的一様語長境界を適用できない（モデル検査必須）。
+    GuardedOperationRequiresModelCheck {
+        guarded_operations: Vec<String>,
+        detail: String,
+    },
     /// その他の適用条件未充足。
     ApplicabilityConditionNotMet { condition: String, detail: String },
 }
@@ -169,6 +174,15 @@ impl SilenceReason {
                 observed,
                 detail,
             },
+            crate::algebra::poly::AlgebraError::UnobservedDependency { slots } => {
+                Self::UnobservedDependency { slots }
+            }
+            crate::algebra::poly::AlgebraError::InvalidPrimeModulus { modulus } => {
+                Self::UnsupportedCoeffRing {
+                    domain: crate::ir::term::CoeffDomain::Fp(modulus),
+                    detail: "invalid prime modulus Fp".to_owned(),
+                }
+            }
             other => fallback(other),
         }
     }
@@ -209,6 +223,9 @@ impl SilenceReason {
                 "operator_revision_reuse_rejected"
             }
             SilenceReason::ResourceLimitExceeded { .. } => "resource_limit_exceeded",
+            SilenceReason::GuardedOperationRequiresModelCheck { .. } => {
+                "guarded_operation_requires_model_check"
+            }
             SilenceReason::ApplicabilityConditionNotMet { .. } => "applicability_condition_not_met",
         }
     }
@@ -260,6 +277,16 @@ impl SilenceReason {
             }
             SilenceReason::UnsupportedCoeffRing { domain, detail } => {
                 obj.insert("coeff_domain".into(), domain.wire());
+                obj.insert("detail".into(), Json::str(detail));
+            }
+            SilenceReason::GuardedOperationRequiresModelCheck {
+                guarded_operations,
+                detail,
+            } => {
+                obj.insert(
+                    "guarded_operations".into(),
+                    Json::Arr(guarded_operations.iter().map(Json::str).collect()),
+                );
                 obj.insert("detail".into(), Json::str(detail));
             }
             SilenceReason::ApplicabilityConditionNotMet { condition, detail } => {
@@ -788,5 +815,53 @@ impl SolverOutcome {
             }
         }
         Json::Obj(obj)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::algebra::poly::AlgebraError;
+
+    #[test]
+    fn from_algebra_with_preserves_unobserved_and_coeff_ring_errors() {
+        let fallback = |e: AlgebraError| SilenceReason::ApplicabilityConditionNotMet {
+            condition: "fallback".to_owned(),
+            detail: e.to_string(),
+        };
+        assert_eq!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::UnobservedDependency {
+                    slots: vec!["e1.x".to_owned()],
+                },
+                fallback,
+            ),
+            SilenceReason::UnobservedDependency {
+                slots: vec!["e1.x".to_owned()],
+            }
+        );
+        assert!(matches!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::InvalidPrimeModulus {
+                    modulus: 4u32.into(),
+                },
+                fallback,
+            ),
+            SilenceReason::UnsupportedCoeffRing {
+                domain: CoeffDomain::Fp(m),
+                ..
+            } if m == 4u32.into()
+        ));
+        assert!(matches!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::DomainMismatch {
+                    expected: "Q".to_owned(),
+                    actual: "Z".to_owned(),
+                },
+                fallback,
+            ),
+            SilenceReason::ApplicabilityConditionNotMet { condition, .. }
+                if condition == "fallback"
+        ));
     }
 }

@@ -1,9 +1,11 @@
 //! 経路 6: `solve --optimize scope,cost` → `repair_obs`（保存則・整数十分性・パレート前線）。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
-    build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, build_shigure_provenance,
+    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    make_guarded_undetermined_finding, make_resource_limit_finding, map_silence_reason,
+    raw_slots_to_keys, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    silence_reason_guarded_operations, silence_reason_limit_info, silence_reason_unobserved_slots,
     slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
@@ -15,8 +17,9 @@ use crate::solve::optimize_verify::{
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrChange, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    IrChange, IrResult, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity,
+    UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
 use archsig_shigure::ir::repair_obs::{CheckedRepairObsTask, RepairObsTaskSpec};
@@ -63,11 +66,12 @@ pub fn run_solve_optimize(
         }
         crate::solve::lower::SolveLowerOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
         } => {
-            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, None);
+            let acts = undet_actions_for_opt(code, &detail, limit_info.as_ref());
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
                 snap_id,
@@ -75,8 +79,10 @@ pub fn run_solve_optimize(
                 cache_key,
                 ch,
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                guarded_operations: Vec::new(),
                 acts,
                 inputs_doc,
             });
@@ -91,11 +97,13 @@ pub fn run_solve_optimize(
             cache_key,
             ch,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "change `{}` has no mutable `allow` slots for `--optimize`",
                 ch.qname
             ),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -109,9 +117,11 @@ pub fn run_solve_optimize(
             cache_key,
             ch,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: "`--optimize` requires closed affine equalities without inequalities or `invertible`"
                 .to_owned(),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -169,9 +179,9 @@ pub fn run_solve_optimize(
             code,
             detail,
             missing_slots,
-            limit_hint,
+            limit_info,
         }) => {
-            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, limit_hint);
+            let acts = undet_actions_for_opt(code, &detail, limit_info.as_ref());
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
                 snap_id,
@@ -179,8 +189,10 @@ pub fn run_solve_optimize(
                 cache_key,
                 ch,
                 code,
+                limit_info,
                 detail,
                 missing_slots,
+                guarded_operations: Vec::new(),
                 acts,
                 inputs_doc,
             });
@@ -213,8 +225,14 @@ pub fn run_solve_optimize(
                 inputs_doc,
             );
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
                 snap_id,
@@ -222,8 +240,10 @@ pub fn run_solve_optimize(
                 cache_key: None,
                 ch,
                 code,
+                limit_info,
                 detail,
-                missing_slots: BTreeSet::new(),
+                missing_slots,
+                guarded_operations,
                 acts,
                 inputs_doc,
             });
@@ -236,8 +256,10 @@ pub fn run_solve_optimize(
                 cache_key,
                 ch,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!("repair_obs spec validation failed: {e}"),
                 missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -257,6 +279,29 @@ pub fn run_solve_optimize(
                 vec![BackendKind::RepairObs],
                 inputs_doc,
             );
+        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key: None,
+                ch,
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations,
+                acts,
+                inputs_doc,
+            });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
@@ -289,7 +334,9 @@ pub fn run_solve_optimize(
                     id: "f_opt_int_suf".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Warning,
-                    code: "integer_observation_insufficient".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::IntegerObservationInsufficient,
+                    ),
                     title: format!(
                         "整数観測十分性: 可解性判定={} / 具体出力={}",
                         isuf.decidability_sufficient, isuf.concrete_output_sufficient
@@ -363,10 +410,11 @@ pub fn run_solve_optimize(
             }
             ParetoVerifyOutcome::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
             } => {
-                let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, None);
+                let acts = undet_actions_for_opt(code, &detail, limit_info.as_ref());
                 return finalize_opt_undet(OptUndetArgs {
                     ctx,
                     snap_id,
@@ -374,8 +422,10 @@ pub fn run_solve_optimize(
                     cache_key,
                     ch,
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
+                    guarded_operations: Vec::new(),
                     acts,
                     inputs_doc,
                 });
@@ -393,11 +443,13 @@ pub fn run_solve_optimize(
                     cache_key,
                     ch,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "{}: Pareto candidate failed internal check or concrete v0 reevaluation",
                         ch.qname
                     ),
                     missing_slots: BTreeSet::new(),
+                    guarded_operations: Vec::new(),
                     acts: Vec::new(),
                     inputs_doc,
                 });
@@ -470,7 +522,11 @@ pub fn run_solve_optimize(
             },
         ),
         ShVerdict::Undetermined(reason) => {
+            let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
+            let missing_slots =
+                raw_slots_to_keys(Some(snap_id), silence_reason_unobserved_slots(reason));
+            let guarded_operations = silence_reason_guarded_operations(reason).to_vec();
             finalize_opt_undet(OptUndetArgs {
                 ctx,
                 snap_id,
@@ -478,8 +534,10 @@ pub fn run_solve_optimize(
                 cache_key,
                 ch,
                 code,
+                limit_info,
                 detail,
-                missing_slots: BTreeSet::new(),
+                missing_slots,
+                guarded_operations,
                 acts,
                 inputs_doc,
             })
@@ -494,18 +552,18 @@ struct OptUndetArgs<'a> {
     cache_key: Option<&'a CommandCacheKey>,
     ch: &'a IrChange,
     code: UndeterminedCode,
+    limit_info: Option<ResourceLimitInfo>,
     detail: String,
     missing_slots: BTreeSet<archsig_eval::SlotKey>,
+    guarded_operations: Vec<String>,
     acts: Vec<NextAction>,
     inputs_doc: WireJson,
 }
 
 fn undet_actions_for_opt(
-    ir: &archsig_ir::UnifiedIr,
-    _snap_id: &str,
     code: UndeterminedCode,
     detail: &str,
-    limit_hint: Option<(&'static str, u64, u64)>,
+    limit_info: Option<&ResourceLimitInfo>,
 ) -> Vec<NextAction> {
     if code == UndeterminedCode::UnobservedDependency {
         return vec![NextAction::RunCommand {
@@ -513,10 +571,7 @@ fn undet_actions_for_opt(
             reason: "unobserved slots block optimization".to_owned(),
         }];
     }
-    if let Some((name, cur, obs)) = limit_hint {
-        return vec![build_adjust_limit_action(name, cur, obs)];
-    }
-    build_limit_actions_from_code(ir, code, detail)
+    actions_for_undetermined(code, limit_info, detail)
 }
 
 fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
@@ -527,12 +582,53 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
         cache_key,
         ch,
         code,
+        limit_info,
         detail,
         missing_slots,
+        guarded_operations,
         acts,
         inputs_doc,
     } = args;
     let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+    let finding = if code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &limit_info
+    {
+        make_resource_limit_finding("f_opt_undet", detail.clone(), detail.clone(), info)
+    } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_opt_undet",
+            detail.clone(),
+            detail.clone(),
+            guarded_operations,
+            Some(snap_id),
+        )
+    } else {
+        let mut extras = vec![("change", WireJson::Str(ch.qname.clone()))];
+        if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
+            extras.push((
+                "missing_slots",
+                WireJson::Arr(
+                    crate::shigure_bridge::missing_slot_labels(&mslots)
+                        .into_iter()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
+        Finding {
+            id: "f_opt_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail.clone(),
+                &extras,
+            ),
+            locations: Vec::new(),
+        }
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -541,31 +637,8 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
             canonical_args: canon,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_opt_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: code.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[
-                        ("change", WireJson::Str(ch.qname.clone())),
-                        (
-                            "missing_slots",
-                            WireJson::Arr(
-                                crate::shigure_bridge::missing_slot_labels(&mslots)
-                                    .into_iter()
-                                    .map(WireJson::Str)
-                                    .collect(),
-                            ),
-                        ),
-                    ],
-                ),
-                locations: Vec::new(),
-            }],
+            summary: detail,
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: mslots,
             next_actions: acts,

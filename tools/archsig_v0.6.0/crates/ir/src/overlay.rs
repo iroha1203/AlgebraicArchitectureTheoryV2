@@ -294,8 +294,8 @@ pub fn encode_ir_value(val: &IrValue) -> WireJson {
         ]),
         IrValue::Rat(r) => WireJson::obj([
             ("kind", WireJson::Str("q".into())),
-            ("num", WireJson::Str(r.num.to_string())),
-            ("den", WireJson::Str(r.den.to_string())),
+            ("num", WireJson::Str(r.num().to_string())),
+            ("den", WireJson::Str(r.den().to_string())),
         ]),
         IrValue::Fp { value, modulus } => WireJson::obj([
             ("kind", WireJson::Str("fp".into())),
@@ -431,7 +431,10 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
             let den = ds
                 .parse::<BigInt>()
                 .map_err(|_| IrError::invalid("invalid_handle", format!("invalid Q den `{ds}`")))?;
-            Ok(IrValue::Rat(IrRat::new(num, den)))
+            let rat = IrRat::try_new(num, den).ok_or_else(|| {
+                IrError::invalid("invalid_handle", "zero denominator in Q IrValue")
+            })?;
+            Ok(IrValue::Rat(rat))
         }
         "fp" => {
             let vs = obj

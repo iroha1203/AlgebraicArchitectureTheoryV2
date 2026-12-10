@@ -11,9 +11,9 @@ use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value};
 use archsig_ir::model::{FieldState, IrAliasCandidate, IrExpose, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::{
-    CandidateEntry, Finding, FindingKind, IrExposeClause, IrResult, MissingSlot, Severity,
-    SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson,
-    provenance_to_location, visit_typed_expr,
+    CandidateEntry, Finding, FindingCode, FindingKind, IrExposeClause, IrResult, MissingSlot,
+    ResourceLimitInfo, Severity, SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode,
+    Verdict, WireJson, provenance_to_location, visit_typed_expr,
 };
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::quotient_norm::{
@@ -27,6 +27,7 @@ pub(crate) enum QuotientAugmentOutcome {
     Interrupted(archsig_common::control::Signal, String),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: Vec<MissingSlot>,
     },
@@ -118,8 +119,10 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots: ms,
+                ..
             }) => {
                 let missing_slots = if ms.is_empty() {
                     Vec::new()
@@ -128,6 +131,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                 };
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                 });
@@ -139,6 +143,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                 let missing_slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_keys);
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
                     detail: format!(
                         "guarded unary operation on sort `{sort}` depends on unobserved slot(s)"
                     ),
@@ -147,6 +152,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             }
             return Ok(QuotientAugmentOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!("could not build finite partial operation system on sort `{sort}`"),
                 missing_slots: Vec::new(),
             });
@@ -172,9 +178,15 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
                 return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
             }
-            Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+            Ok(Err(AlgebraError::ResourceLimitExceeded {
+                limit_name,
+                limit,
+                observed,
+                detail,
+            })) => {
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
                     detail,
                     missing_slots: Vec::new(),
                 });
@@ -182,6 +194,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             Ok(Err(e)) => {
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: e.to_string(),
                     missing_slots: Vec::new(),
                 });
@@ -194,6 +207,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
         if !q_report.quotient_verified {
             return Ok(QuotientAugmentOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "totalized quotient reevaluation verification failed on sort `{sort}`"
                 ),
@@ -214,7 +228,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     id: format!("triage.quotient.conflict.{sort}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "guarded_op_domain_conflict".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::GuardedOpDomainConflict),
                     title: format!(
                         "alias quotient conflict on `{sort}` between `{}` and `{}`",
                         conflict.lhs_state, conflict.rhs_state
@@ -255,9 +269,15 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
                 return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
             }
-            Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+            Ok(Err(AlgebraError::ResourceLimitExceeded {
+                limit_name,
+                limit,
+                observed,
+                detail,
+            })) => {
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
                     detail,
                     missing_slots: Vec::new(),
                 });
@@ -265,6 +285,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             Ok(Err(e)) => {
                 return Ok(QuotientAugmentOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: e.to_string(),
                     missing_slots: Vec::new(),
                 });
@@ -277,6 +298,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
         if !n_report.verified {
             return Ok(QuotientAugmentOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "normalization section idempotent reevaluation failed on sort `{sort}`"
                 ),
@@ -292,7 +314,9 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     id: format!("triage.normalization.missing.{sort}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Warning,
-                    code: "normalization_section_missing".to_owned(),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::NormalizationSectionMissing,
+                    ),
                     title: format!("quotient on `{sort}` lacks a preserving normalization section"),
                     detail: WireJson::obj([
                         ("class_index", WireJson::Nat(obs_w.class_index as u64)),
@@ -332,7 +356,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     id: format!("triage.normalization.info_loss.{sort}"),
                     kind: FindingKind::Counterexample,
                     severity: Severity::Warning,
-                    code: "normalization_info_loss".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::NormalizationInfoLoss),
                     title: format!(
                         "normalization on `{sort}` has non-trivial observation kernel (|K_Y| = {})",
                         n_report.endpoint_obs_kernel_size
@@ -545,7 +569,11 @@ fn build_partial_op_system_for_sort(
                     tuple.insert(fname.clone(), v.clone());
                 }
                 FieldState::Missing { .. } => {
-                    missing_keys.insert((snap_id.to_owned(), sid.clone(), fname.clone()));
+                    missing_keys.insert(SlotKey::new(
+                        snap_id.to_owned(),
+                        sid.clone(),
+                        fname.clone(),
+                    ));
                     return Ok(None);
                 }
             }
@@ -554,8 +582,12 @@ fn build_partial_op_system_for_sort(
             Some(&existing) => existing,
             None => {
                 if state_tuples.len() >= max_pts {
-                    return Err(EvalError::undetermined(
-                        UndeterminedCode::ResourceLimitExceeded,
+                    return Err(EvalError::resource_limit(
+                        ResourceLimitInfo::new(
+                            "max_enum_points",
+                            max_pts as u64,
+                            (state_tuples.len() + 1) as u64,
+                        ),
                         format!(
                             "reachable states on `{sort}` exceeded max_enum_points ({max_pts})"
                         ),
@@ -598,8 +630,12 @@ fn build_partial_op_system_for_sort(
                         Some(&existing) => existing,
                         None => {
                             if state_tuples.len() >= max_pts {
-                                return Err(EvalError::undetermined(
-                                    UndeterminedCode::ResourceLimitExceeded,
+                                return Err(EvalError::resource_limit(
+                                    ResourceLimitInfo::new(
+                                        "max_enum_points",
+                                        max_pts as u64,
+                                        (state_tuples.len() + 1) as u64,
+                                    ),
                                     format!(
                                         "reachable states on `{sort}` exceeded max_enum_points ({max_pts})"
                                     ),

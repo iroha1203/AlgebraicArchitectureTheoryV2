@@ -1,16 +1,17 @@
 //! 経路 5: `solve` が `Refuted` 時の自動診断＋`--diagnose`（`interaction` / `integer_obstruction` / `lift` / `artin`）。
 
 use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded, run_shigure_validated};
-use crate::solve::algebraic_finalize::affine_row_from_poly_q;
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::{BackendKind, Finding, FindingKind, IrResult, Severity, WireJson};
+use archsig_ir::{
+    BackendKind, Finding, FindingCode, FindingKind, IrResult, Severity, UndeterminedCode, WireJson,
+};
 use archsig_shigure::algebra::interaction::{
     analyze_coordinate_interaction, require_closed_for_interaction,
 };
 use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
-use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::snf::SnfFactorizationZ;
 use archsig_shigure::ir::artin::{ArtinTaskSpec, validate_artin_task};
@@ -101,7 +102,13 @@ pub(crate) fn diagnose_refuted(
                 EvalError::Interrupted { signal, detail } => {
                     return Ok(DiagnoseOutcome::Interrupted { signal, detail });
                 }
-                EvalError::Undetermined { code, detail, .. } => {
+                EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                    limit_info,
+                    guarded_operations,
+                } => {
                     if !out.backends.contains(&BackendKind::Diagnostics) {
                         out.backends.push(BackendKind::Diagnostics);
                     }
@@ -112,15 +119,19 @@ pub(crate) fn diagnose_refuted(
                             ("detail", WireJson::Str(detail.clone())),
                         ]),
                     );
-                    out.findings.push(Finding {
-                        id: "f_diag_tower_lim1_undet".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Info,
-                        code: code.as_str().to_owned(),
-                        title: format!("tower lim1 diagnostic undetermined: {detail}"),
-                        detail: WireJson::obj([("detail", WireJson::Str(detail))]),
-                        locations: Vec::new(),
-                    });
+                    out.findings.push(make_diag_undetermined_finding(
+                        ctx,
+                        DiagUndetFindingArgs {
+                            id: "f_diag_tower_lim1_undet",
+                            snap_id: &input.prob.snapshot_id,
+                            code,
+                            title: format!("tower lim1 diagnostic undetermined: {detail}"),
+                            detail,
+                            missing_slots: &missing_slots,
+                            limit_info: limit_info.as_ref(),
+                            guarded_operations,
+                        },
+                    ));
                 }
                 other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
             }
@@ -140,6 +151,8 @@ pub(crate) fn diagnose_refuted(
                     code,
                     detail,
                     missing_slots,
+                    limit_info,
+                    guarded_operations,
                 } => {
                     if !out.backends.contains(&BackendKind::Diagnostics) {
                         out.backends.push(BackendKind::Diagnostics);
@@ -151,20 +164,19 @@ pub(crate) fn diagnose_refuted(
                             ("detail", WireJson::Str(detail.clone())),
                         ]),
                     );
-                    let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
-                        ctx.ir,
-                        &input.prob.snapshot_id,
-                        &missing_slots,
-                    );
-                    let mut uf = crate::shigure_bridge::make_undetermined_finding(
-                        "f_diag_tor1_undet",
-                        code,
-                        format!("derived Tor1 diagnostic undetermined: {detail}"),
-                        detail,
-                        &slots,
-                    );
-                    uf.severity = Severity::Info;
-                    out.findings.push(uf);
+                    out.findings.push(make_diag_undetermined_finding(
+                        ctx,
+                        DiagUndetFindingArgs {
+                            id: "f_diag_tor1_undet",
+                            snap_id: &input.prob.snapshot_id,
+                            code,
+                            title: format!("derived Tor1 diagnostic undetermined: {detail}"),
+                            detail,
+                            missing_slots: &missing_slots,
+                            limit_info: limit_info.as_ref(),
+                            guarded_operations,
+                        },
+                    ));
                 }
                 other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
             }
@@ -191,7 +203,10 @@ fn run_interaction_diagnosis(
                     id: "f_diag_open_inter".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: reason.code().to_owned(),
+                    code: FindingCode::Undetermined(
+                        UndeterminedCode::parse(reason.code())
+                            .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet),
+                    ),
                     title: "開条件（invertible）を含むため閉条件相互作用解析へ丸めません"
                         .to_owned(),
                     detail: crate::shigure_bridge::silence_reason_to_finding_detail(&reason, &[]),
@@ -229,7 +244,7 @@ fn run_interaction_diagnosis(
                     id: "f_diag_interaction".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "interaction_analysis".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::InteractionAnalysis),
                     title,
                     detail: wire,
                     locations: Vec::new(),
@@ -397,7 +412,7 @@ fn run_integer_obstruction_diagnosis(
             id: "f_diag_int_obs".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "integer_prime_power_unsolvable".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::IntegerPrimePowerUnsolvable),
             title,
             detail: wire,
             locations: Vec::new(),
@@ -518,7 +533,7 @@ fn run_lift_and_artin_diagnosis(
                     id: "f_diag_lift".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "syzygy_lift_diagnosis".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::SyzygyLiftDiagnosis),
                     title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
                     detail,
                     locations: Vec::new(),
@@ -567,7 +582,7 @@ fn run_lift_and_artin_diagnosis(
                     id: "f_diag_artin".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Info,
-                    code: "artin_detection_order".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::ArtinDetectionOrder),
                     title: {
                         let nu_str = ad
                             .detection_order_nu
@@ -587,9 +602,12 @@ fn run_lift_and_artin_diagnosis(
 
 fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
     match p {
-        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => PolyExpr::Const(
-            ScalarLit::rat(n.clone(), BigInt::from(1)).unwrap_or_else(|| ScalarLit::Z(n.clone())),
-        ),
+        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => {
+            PolyExpr::Const(ScalarLit::Q {
+                num: n.clone(),
+                den: BigInt::from(1),
+            })
+        }
         PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
             PolyExpr::StateVar(v.clone())
         }
@@ -617,25 +635,24 @@ fn compute_affine_mus_labels(
     eqs_q: &[Poly<Rat>],
     num_vars: usize,
 ) -> Result<Vec<String>, EvalError> {
-    let rows: Vec<(Vec<Rat>, Rat)> = eqs_q
-        .iter()
-        .map(|poly| affine_row_from_poly_q(poly, num_vars))
-        .collect();
+    let Some((mat, rhs)) = try_affine_rows(eqs_q, num_vars) else {
+        return Ok(Vec::new());
+    };
 
-    let mut keep = vec![true; rows.len()];
-    for i in 0..rows.len() {
+    let mut keep = vec![true; mat.len()];
+    for i in 0..mat.len() {
         keep[i] = false;
-        let sub_m: Vec<Vec<Rat>> = rows
+        let sub_m: Vec<Vec<Rat>> = mat
             .iter()
             .enumerate()
             .filter(|(j, _)| keep[*j])
-            .map(|(_, (r, _))| r.clone())
+            .map(|(_, r)| r.clone())
             .collect();
-        let sub_b: Vec<Rat> = rows
+        let sub_b: Vec<Rat> = rhs
             .iter()
             .enumerate()
             .filter(|(j, _)| keep[*j])
-            .map(|(_, (_, b))| b.clone())
+            .map(|(_, b)| b.clone())
             .collect();
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_q(&sub_m, &sub_b, num_vars)
@@ -657,4 +674,157 @@ fn compute_affine_mus_labels(
         .filter(|(_, k)| **k)
         .filter_map(|(i, _)| prob.equalities.get(i).map(|c| c.label.clone()))
         .collect())
+}
+
+struct DiagUndetFindingArgs<'a> {
+    id: &'a str,
+    snap_id: &'a str,
+    code: UndeterminedCode,
+    title: String,
+    detail: String,
+    missing_slots: &'a std::collections::BTreeSet<archsig_eval::SlotKey>,
+    limit_info: Option<&'a archsig_ir::ResourceLimitInfo>,
+    guarded_operations: Vec<String>,
+}
+
+fn make_diag_undetermined_finding(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    args: DiagUndetFindingArgs<'_>,
+) -> Finding {
+    let mut finding = if args.code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = args.limit_info
+    {
+        crate::shigure_bridge::make_resource_limit_finding(args.id, args.title, args.detail, info)
+    } else if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        crate::shigure_bridge::make_guarded_undetermined_finding(
+            args.id,
+            args.title,
+            args.detail,
+            args.guarded_operations,
+            Some(args.snap_id),
+        )
+    } else {
+        let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+            ctx.ir,
+            args.snap_id,
+            args.missing_slots,
+        );
+        crate::shigure_bridge::make_undetermined_finding(
+            args.id,
+            args.code,
+            args.title,
+            args.detail,
+            &slots,
+        )
+    };
+    finding.severity = Severity::Info;
+    finding
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shigure_bridge::CompileCtx;
+    use archsig_common::control::Control;
+    use archsig_ir::{ResourceLimitInfo, SourceFreshness};
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn diag_undetermined_finding_satisfies_schema_for_all_variants() {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(
+            1,
+            "a.atoms".to_owned(),
+            "schema S version 1 { entity E \"e\" { a: Z \"a\"; } }\n".to_owned(),
+        );
+        let f2 = SourceFile::new(
+            2,
+            "a.law".to_owned(),
+            "law L using S { invariant required ok(x: E) { x.a == 0 } }\n".to_owned(),
+        );
+        let f3 = SourceFile::new(
+            3,
+            "a.archmap".to_owned(),
+            "archmap M using S {\n  origin o1 observed via static_analysis @ \"a.rs:1\";\n  snapshot s1 by o1 { subject e1: E { a = 0; } }\n}\n"
+                .to_owned(),
+        );
+        let bundle = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap()],
+            &[parse_archmap_file(&f3).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = archsig_ir::lower_bundle(&bundle, None).unwrap();
+        let ctl = Control::unlimited();
+        let ctx = CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &ctl,
+            no_cache: true,
+            no_fsync: false,
+            source_freshness: SourceFreshness::Fresh,
+        };
+
+        let lim = ResourceLimitInfo::new("max_coeff_bits", 32, 64);
+        let f_lim = make_diag_undetermined_finding(
+            &ctx,
+            DiagUndetFindingArgs {
+                id: "f_diag_tower_lim1_undet",
+                snap_id: "s1",
+                code: UndeterminedCode::ResourceLimitExceeded,
+                title: "limit exceeded".to_owned(),
+                detail: "max_coeff_bits exceeded".to_owned(),
+                missing_slots: &std::collections::BTreeSet::new(),
+                limit_info: Some(&lim),
+                guarded_operations: Vec::new(),
+            },
+        );
+        assert_eq!(f_lim.severity, Severity::Info);
+        archsig_ir::finding_detail::validate_finding_detail(&f_lim)
+            .expect("limit finding must validate");
+
+        let mut missing = std::collections::BTreeSet::new();
+        missing.insert(archsig_eval::SlotKey::new("s1", "e1", "a"));
+        let f_unobs = make_diag_undetermined_finding(
+            &ctx,
+            DiagUndetFindingArgs {
+                id: "f_diag_tower_lim1_undet",
+                snap_id: "s1",
+                code: UndeterminedCode::UnobservedDependency,
+                title: "unobserved".to_owned(),
+                detail: "slot s1.e1.a missing".to_owned(),
+                missing_slots: &missing,
+                limit_info: None,
+                guarded_operations: Vec::new(),
+            },
+        );
+        archsig_ir::finding_detail::validate_finding_detail(&f_unobs)
+            .expect("unobserved finding must validate");
+
+        let f_guard = make_diag_undetermined_finding(
+            &ctx,
+            DiagUndetFindingArgs {
+                id: "f_diag_tower_lim1_undet",
+                snap_id: "s1",
+                code: UndeterminedCode::GuardedOperationRequiresModelCheck,
+                title: "guarded".to_owned(),
+                detail: "guarded op".to_owned(),
+                missing_slots: &std::collections::BTreeSet::new(),
+                limit_info: None,
+                guarded_operations: vec!["L.step".to_owned()],
+            },
+        );
+        archsig_ir::finding_detail::validate_finding_detail(&f_guard)
+            .expect("guarded finding must validate");
+    }
 }

@@ -2,7 +2,9 @@
 
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::ValidationError;
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, require_non_empty,
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,16 +53,24 @@ pub struct CheckedIntObsTask {
 }
 
 impl CheckedIntObsTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &IntObsTaskSpec {
         &self.spec
     }
 
-    pub fn provenance(&self) -> &Provenance {
-        &self.provenance
-    }
-
     pub fn coeff_domain(&self) -> &CoeffDomain {
         &self.spec.coeff_domain
+    }
+
+    pub fn provenance(&self) -> &Provenance {
+        &self.provenance
     }
 }
 
@@ -69,6 +79,7 @@ fn err(msg: impl Into<String>) -> ValidationError {
 }
 
 fn validate_matrix_shape(
+    vctx: &ValidationCtx<'_>,
     mat: &[Vec<ScalarLit>],
     rows: usize,
     cols: usize,
@@ -87,11 +98,19 @@ fn validate_matrix_shape(
                 r.len()
             )));
         }
+        for (cidx, cell) in r.iter().enumerate() {
+            vctx.check_scalar(cell, &format!("{label}[{idx}][{cidx}]"))?;
+        }
     }
     Ok(())
 }
 
-fn validate_complex(c: &IntObsComplexSpec, label: &str) -> Result<(), ValidationError> {
+fn validate_complex(
+    vctx: &ValidationCtx<'_>,
+    c: &IntObsComplexSpec,
+    label: &str,
+) -> Result<(), ValidationError> {
+    require_non_empty(&c.name, &format!("{label}.name"))?;
     if c.dims.is_empty() {
         return Err(err(format!("{label}: dims must not be empty")));
     }
@@ -103,6 +122,7 @@ fn validate_complex(c: &IntObsComplexSpec, label: &str) -> Result<(), Validation
             )));
         }
         validate_matrix_shape(
+            vctx,
             mat,
             c.dims[k + 1],
             c.dims[k],
@@ -117,6 +137,13 @@ pub fn validate_int_obs_task(
     spec: IntObsTaskSpec,
     provenance: Provenance,
 ) -> Result<CheckedIntObsTask, ValidationError> {
+    let vctx = ValidationCtx::begin(
+        "integer_obstruction",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &provenance,
+        ProvenancePolicy::AllowEmpty,
+    )?;
     if spec.repair_check.is_none() && spec.zero_reflection.is_none() && spec.period_bound.is_none()
     {
         return Err(err(format!(
@@ -125,11 +152,13 @@ pub fn validate_int_obs_task(
         )));
     }
     validate_complex(
+        &vctx,
         &spec.complex,
         &format!("integer_obstruction `{}` complex", spec.name),
     )?;
     if let Some(target) = &spec.target_complex {
         validate_complex(
+            &vctx,
             target,
             &format!("integer_obstruction `{}` target_complex", spec.name),
         )?;
@@ -147,6 +176,9 @@ pub fn validate_int_obs_task(
                 "repair_check cocycle length {} != expected {expected_dim}",
                 rc.cocycle.len()
             )));
+        }
+        for (idx, cell) in rc.cocycle.iter().enumerate() {
+            vctx.check_scalar(cell, &format!("repair_check.cocycle[{idx}]"))?;
         }
     }
     if let Some(zr) = &spec.zero_reflection {
@@ -178,6 +210,7 @@ pub fn validate_int_obs_task(
                 )));
             }
             validate_matrix_shape(
+                &vctx,
                 mat,
                 target.dims[k],
                 spec.complex.dims[k],
@@ -193,13 +226,16 @@ pub fn validate_int_obs_task(
             )));
         }
         let expected_dim = spec.complex.dims[pb.degree];
-        if let Some(z) = &pb.cocycle
-            && z.len() != expected_dim
-        {
-            return Err(err(format!(
-                "period_bound cocycle length {} != expected {expected_dim}",
-                z.len()
-            )));
+        if let Some(z) = &pb.cocycle {
+            if z.len() != expected_dim {
+                return Err(err(format!(
+                    "period_bound cocycle length {} != expected {expected_dim}",
+                    z.len()
+                )));
+            }
+            for (idx, cell) in z.iter().enumerate() {
+                vctx.check_scalar(cell, &format!("period_bound.cocycle[{idx}]"))?;
+            }
         }
         if let Some(basis) = &pb.cycle_basis {
             for (idx, c) in basis.iter().enumerate() {
@@ -208,6 +244,9 @@ pub fn validate_int_obs_task(
                         "period_bound cycle_basis[{idx}] length {} != expected {expected_dim}",
                         c.len()
                     )));
+                }
+                for (jidx, cell) in c.iter().enumerate() {
+                    vctx.check_scalar(cell, &format!("period_bound.cycle_basis[{idx}][{jidx}]"))?;
                 }
             }
         }

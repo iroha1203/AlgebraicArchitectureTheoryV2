@@ -19,7 +19,7 @@ use archsig_eval::{
 use archsig_ir::model::{FieldState, IrChange, IrInterpretation, IrSnapshot, IrValue};
 use archsig_ir::{
     CheckedBranchVal, CoeffDomainStats, InvariantRole, IrChangeClause, IrInvariant, IrResult,
-    TypedExpr, UndeterminedCode, UnifiedIr,
+    ResourceLimitInfo, TypedExpr, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -49,6 +49,7 @@ pub(crate) enum InterpLowerStop {
     EmptyFiber(String),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         missing_slots: BTreeSet<SlotKey>,
         detail: String,
     },
@@ -229,7 +230,14 @@ pub(crate) fn build_interp_family_spec(
         .map(provenance_to_source_ref)
         .unwrap_or_else(|| provenance_to_source_ref(&inp.snap.provenance));
 
-    let zero = int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0));
+    let zero = int_to_scalar(&BigInt::zero(), inp.domain).map_err(|e| {
+        InterpLowerStop::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
+            missing_slots: BTreeSet::new(),
+            detail: e.message(),
+        }
+    })?;
     let has_scalar_change = inp.change.is_some_and(|ch| {
         ch.params.iter().any(|(_, ty)| {
             matches!(
@@ -284,7 +292,7 @@ pub(crate) fn build_interp_family_spec(
             inp.target_invs,
             &branch_coords,
             &allowed_change_coords,
-        )
+        )?
     } else {
         None
     };
@@ -295,6 +303,7 @@ pub(crate) fn build_interp_family_spec(
     if has_real_change && !can_use_symbolic_eqs && cand_members.len() > 1 {
         return Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             missing_slots: BTreeSet::new(),
             detail: "non-equational target with multi-choice `--change` requires symbolic polynomial lowering".to_owned(),
         });
@@ -304,6 +313,7 @@ pub(crate) fn build_interp_family_spec(
         && cand_members.len() == 1
     {
         extract_single_candidate_overrides(&cand_members[0], &field_types, &allowed_change_coords)
+            .map_err(InterpLowerStop::Interrupted)?
     } else {
         BTreeMap::new()
     };
@@ -321,6 +331,7 @@ pub(crate) fn build_interp_family_spec(
         }
         return Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             missing_slots: BTreeSet::new(),
             detail: format!(
                 "interpretation `{}` has zero scalar coordinates",
@@ -332,6 +343,7 @@ pub(crate) fn build_interp_family_spec(
         if u_vars.contains(cv) {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: format!("variable collision on candidate var `{cv}`"),
             });
@@ -365,7 +377,10 @@ pub(crate) fn build_interp_family_spec(
                 break;
             }
             assignments.insert(coord.clone(), CoordValue::Observed(lit.clone()));
-            overlay_overrides.insert((s.clone(), f.clone()), Some(scalar_to_ir_value(&lit, &ty)));
+            overlay_overrides.insert(
+                (s.clone(), f.clone()),
+                Some(scalar_to_ir_value(&lit, &ty).map_err(InterpLowerStop::Interrupted)?),
+            );
         }
         if conflicts_with_known {
             continue;
@@ -385,10 +400,11 @@ pub(crate) fn build_interp_family_spec(
             }
             if !assignments.contains_key(c) {
                 if let Some((su, fl)) = missing_in_snap.get(c) {
-                    unassigned_missing.insert((inp.snap_id.to_owned(), su.clone(), fl.clone()));
+                    unassigned_missing.insert(SlotKey::new(inp.snap_id, su, fl));
                 } else {
                     return Err(InterpLowerStop::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         missing_slots: BTreeSet::new(),
                         detail: format!("branch `{}` does not bind coordinate `{c}`", br.id),
                     });
@@ -398,7 +414,8 @@ pub(crate) fn build_interp_family_spec(
         if !unassigned_missing.is_empty() {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
-                missing_slots: unassigned_missing,
+                limit_info: None,
+                missing_slots: unassigned_missing.into_iter().collect(),
                 detail: format!("branch `{}` leaves snapshot slots unobserved", br.id),
             });
         }
@@ -409,11 +426,14 @@ pub(crate) fn build_interp_family_spec(
                 target_overrides.insert(k.clone(), v.clone());
             }
             let ok = check_branch_satisfies_targets(inp, target_overrides)?;
-            let ind = if ok {
-                int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0))
-            } else {
-                int_to_scalar(&BigInt::from(1), inp.domain).unwrap_or_else(|_| ScalarLit::int(1))
-            };
+            let ind = int_to_scalar(&BigInt::from(if ok { 0 } else { 1 }), inp.domain).map_err(
+                |e| InterpLowerStop::Undetermined {
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    limit_info: None,
+                    missing_slots: BTreeSet::new(),
+                    detail: e.message(),
+                },
+            )?;
             assignments.insert("__target_ok".to_owned(), CoordValue::Observed(ind));
         }
         members.push(RealizationMember {
@@ -530,6 +550,7 @@ fn eval_ground_branch_val(
         CheckedBranchVal::Value(ve) => {
             value_expr_to_scalar(ve, inp.domain).ok_or_else(|| InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: "branch assignment value is missing or incompatible with scalar domain"
                     .to_owned(),
@@ -560,6 +581,7 @@ fn eval_ground_branch_val(
                     scalar_from_value_or_bool(&iv, ty, inp.domain).ok_or_else(|| {
                         InterpLowerStop::Undetermined {
                             code: UndeterminedCode::UnsupportedCoeffRing,
+                            limit_info: None,
                             missing_slots: BTreeSet::new(),
                             detail: "branch expression result incompatible with coefficient domain"
                                 .to_owned(),
@@ -569,12 +591,14 @@ fn eval_ground_branch_val(
                 EvalVal::LitInt(n) => {
                     int_to_scalar(&n, inp.domain).map_err(|err| InterpLowerStop::Undetermined {
                         code: UndeterminedCode::UnsupportedCoeffRing,
+                        limit_info: None,
                         missing_slots: BTreeSet::new(),
                         detail: err.message(),
                     })
                 }
                 EvalVal::Unknown { missing_slots } => Err(InterpLowerStop::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
                     missing_slots,
                     detail: "branch assignment expression depends on unobserved slot".to_owned(),
                 }),
@@ -606,6 +630,7 @@ pub(crate) fn eval_expr_to_scalar(
         EvalVal::Known(iv) => scalar_from_value_or_bool(&iv, ty, inp.domain).ok_or_else(|| {
             InterpLowerStop::Undetermined {
                 code: UndeterminedCode::UnsupportedCoeffRing,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: "allow rule expression incompatible with scalar domain".to_owned(),
             }
@@ -613,12 +638,14 @@ pub(crate) fn eval_expr_to_scalar(
         EvalVal::LitInt(n) => {
             int_to_scalar(&n, inp.domain).map_err(|err| InterpLowerStop::Undetermined {
                 code: UndeterminedCode::UnsupportedCoeffRing,
+                limit_info: None,
                 missing_slots: BTreeSet::new(),
                 detail: err.message(),
             })
         }
         EvalVal::Unknown { missing_slots } => Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             missing_slots,
             detail: "allow rule expression depends on unobserved slot".to_owned(),
         }),
@@ -653,11 +680,13 @@ fn eval_ground_where(
         EvalVal::Known(IrValue::Bool(b)) => Ok(b),
         EvalVal::Unknown { missing_slots } => Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             missing_slots,
             detail: "branch `where` condition depends on unobserved slot".to_owned(),
         }),
         _ => Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             missing_slots: BTreeSet::new(),
             detail: "branch `where` expression did not evaluate to Bool".to_owned(),
         }),
@@ -684,6 +713,7 @@ fn check_branch_satisfies_targets(
     for o in &outcomes {
         if let InvariantStatus::Undetermined {
             code,
+            limit_info,
             missing_slots,
             detail,
             ..
@@ -691,6 +721,7 @@ fn check_branch_satisfies_targets(
         {
             return Err(InterpLowerStop::Undetermined {
                 code: *code,
+                limit_info: limit_info.clone(),
                 missing_slots: missing_slots.clone(),
                 detail: detail.clone(),
             });

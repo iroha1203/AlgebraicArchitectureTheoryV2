@@ -6,8 +6,8 @@ use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
 use archsig_eval::expr::{EvalCtx, eval_expr};
@@ -16,7 +16,8 @@ use archsig_eval::{EvalVal, SlotKey, format_ir_value};
 use archsig_ir::model::{FieldState, IrExpose, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrExposeClause,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
+    IrExposeClause,
     IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
     TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
@@ -49,6 +50,7 @@ pub(crate) fn run_triage_aliases(
                 command: "triage",
                 canonical_args,
                 code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!("snapshot `{snap_id}` not found"),
                 backends_used: vec![BackendKind::Occurrence],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -79,6 +81,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "guarded expose `{}` is not supported in `triage --aliases`",
                         exp.qname
@@ -100,6 +103,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "`triage --aliases` expose `{}` must take 1 entity parameter",
                         exp.qname
@@ -122,6 +126,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "`triage --aliases` expose `{}` parameter must be an entity/arrow type",
                         exp.qname
@@ -253,7 +258,7 @@ pub(crate) fn run_triage_aliases(
                     id: format!("triage.alias.sort_mismatch.{idx}"),
                     kind: FindingKind::Conflict,
                     severity: Severity::Blocking,
-                    code: "alias_sort_mismatch".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::AliasSortMismatch),
                     title: format!(
                         "alias `{}` == `{}` crosses sorts `{}` and `{}`",
                         alias.lhs, alias.rhs, l.type_qname, r.type_qname
@@ -275,7 +280,7 @@ pub(crate) fn run_triage_aliases(
                     id: format!("triage.alias.unknown_subject.{idx}"),
                     kind: FindingKind::Conflict,
                     severity: Severity::Blocking,
-                    code: "alias_unknown_subject".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::AliasUnknownSubject),
                     title: format!(
                         "alias `{}` == `{}` references undeclared subject in `{snap_id}`",
                         alias.lhs, alias.rhs
@@ -361,7 +366,7 @@ pub(crate) fn run_triage_aliases(
     let undeclared_slots: Vec<String> = sig
         .missing_slots
         .iter()
-        .map(|k| format!("{}.{}.{}", k.0, k.1, k.2))
+        .map(|k| format!("{}.{}.{}", k.snapshot, k.subject, k.display_field()))
         .collect();
 
     let initial_readouts = build_initial_readouts(&sort_map, &sig.base_readings);
@@ -419,6 +424,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!("occurrence task validation failed: {detail}"),
                     backends_used: vec![BackendKind::Occurrence],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -459,29 +465,20 @@ pub(crate) fn run_triage_aliases(
     };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &outcome.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        let eff_acts = if code == archsig_ir::UndeterminedCode::UnobservedDependency
-            && !missing_slots.is_empty()
-        {
-            Vec::new()
-        } else {
-            acts
-        };
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "triage",
                 canonical_args,
-                code,
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: Some(snap_id),
                 backends_used: vec![BackendKind::Occurrence],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots,
-                next_actions: eff_acts,
+                extra_missing_slots: missing_slots,
+                extra_next_actions: Vec::new(),
                 inputs_doc,
             },
+            reason,
         );
     }
 
@@ -497,7 +494,7 @@ pub(crate) fn run_triage_aliases(
                 id: format!("triage.occurrence.collision.{i}"),
                 kind: FindingKind::Conflict,
                 severity: Severity::Blocking,
-                code: "alias_collision".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::AliasCollision),
                 title: col.detail.clone(),
                 detail: WireJson::obj([
                     ("kind", WireJson::Str(col.kind.clone())),
@@ -543,7 +540,7 @@ pub(crate) fn run_triage_aliases(
                 id: format!("triage.occurrence.sep.{i}"),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: "separating_context".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::SeparatingContext),
                 title: format!(
                     "`{}` vs `{}` separated by `{}`",
                     sep.lhs, sep.rhs, sep.context_expr
@@ -614,6 +611,7 @@ pub(crate) fn run_triage_aliases(
         }
         crate::triage::quotient_norm::QuotientAugmentOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
         } => {
@@ -624,6 +622,7 @@ pub(crate) fn run_triage_aliases(
                     command: "triage",
                     canonical_args,
                     code,
+                    limit_info,
                     detail,
                     backends_used: vec![BackendKind::Occurrence],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -727,7 +726,11 @@ fn collect_occurrence_signature(
 
             match fstate {
                 FieldState::Missing { .. } => {
-                    missing_slots.insert((snap.id.clone(), subj_id.clone(), fname.clone()));
+                    missing_slots.insert(SlotKey::new(
+                        snap.id.clone(),
+                        subj_id.clone(),
+                        fname.clone(),
+                    ));
                 }
                 FieldState::Known { value, .. } if is_ref_ty => {
                     if let IrValue::SubjectRef {

@@ -11,7 +11,7 @@ use crate::compose::{
 };
 use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
+    CompileCtx, eval_err_to_ir, finalize_interrupted,
     handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::{Checkpoint, Signal};
@@ -22,9 +22,10 @@ use archsig_eval::verify_eval::{enumerate_domain_values, resolve_target_snapshot
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrChangeClause, IrError,
-    IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope,
-    TypedExpr, UndeterminedCode, WireJson, format_typed_expr,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, FindingCode, InvariantRole,
+    IrChangeClause, IrError, IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, TypedExpr, UndeterminedCode, WireJson,
+    format_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
@@ -168,10 +169,11 @@ pub fn run_visibility(
             );
         }
     };
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh20Set20Dot18]);
-    if prov.origins.is_empty() {
-        prov = archsig_shigure::ir::provenance::Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        Some(snap),
+        vec![MathClause::AatCh20Set20Dot18],
+    );
 
     let task_spec = if !unobserved_slots.is_empty() {
         VisibilityTaskSpec {
@@ -239,24 +241,8 @@ pub fn run_visibility(
                     ctx, "compose", canon, sig, detail, backends, inputs_doc,
                 );
             }
-            FiniteVisBuild::LimitExceeded(detail) => {
-                return finalize_compose_undet(
-                    ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends,
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        code: UndeterminedCode::ResourceLimitExceeded,
-                        detail,
-                        locations: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
-                );
-            }
-            FiniteVisBuild::Undetermined(code, detail) => {
-                return finalize_compose_undet(
+            FiniteVisBuild::Undetermined(code, limit_info, detail) => {
+                return crate::compose::finalize_compose_undet_with_limit(
                     ctx,
                     ComposeUndetArgs {
                         canon,
@@ -269,18 +255,25 @@ pub fn run_visibility(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                    limit_info,
                 );
             }
             FiniteVisBuild::Unobserved(missing_keys, detail) => {
                 return finalize_vis_unobserved(
                     ctx,
-                    cache_key,
-                    canon,
+                    crate::compose::ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
                     &snap.id,
-                    backends,
                     &missing_keys,
-                    detail,
-                    inputs_doc,
                 );
             }
         }
@@ -292,7 +285,6 @@ pub fn run_visibility(
             exposes: &exposes,
             req_invs: &req_invs,
             slot_coords: &slot_coords,
-            global_coords: &global_coords,
             domain: &domain,
             prov,
             control: ctx.control,
@@ -306,13 +298,36 @@ pub fn run_visibility(
             AffineVisBuild::Unobserved(missing_keys, detail) => {
                 return finalize_vis_unobserved(
                     ctx,
-                    cache_key,
-                    canon,
+                    crate::compose::ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
                     &snap.id,
-                    backends,
                     &missing_keys,
-                    detail,
-                    inputs_doc,
+                );
+            }
+            AffineVisBuild::ResourceLimitExceeded(limit_info, detail) => {
+                return crate::compose::finalize_compose_undet_with_limit(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                    Some(limit_info),
                 );
             }
             AffineVisBuild::Undetermined(code, detail) => {
@@ -338,6 +353,22 @@ pub fn run_visibility(
         validate_visibility_task(task_spec)
     }) {
         Ok(c) => c,
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("visibility task validation failed: {detail}"),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
         Err(e) => {
             return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }
@@ -368,9 +399,7 @@ pub fn run_visibility(
                 id: "f_vis_false_match".to_owned(),
                 kind: archsig_ir::FindingKind::Counterexample,
                 severity: sev,
-                code: archsig_ir::DomainFindingCode::FalseMatchCounterexample
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FalseMatchCounterexample),
                 title: format!(
                     "false match counterexample on `{}` ({} vs {})",
                     cx.mismatched_coord, cx.left_patch, cx.right_patch
@@ -431,49 +460,44 @@ pub fn run_visibility(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn finalize_vis_unobserved(
     ctx: &CompileCtx<'_>,
-    cache_key: Option<&CommandCacheKey>,
-    canon: &str,
+    args: crate::compose::ComposeUndetArgs<'_>,
     snap_id: &str,
-    backends: Vec<BackendKind>,
     missing_keys: &BTreeSet<archsig_eval::value_ops::SlotKey>,
-    detail: String,
-    inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let missing_slots =
         crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, missing_keys);
     crate::shigure_bridge::finalize_compute_outcome(
         ctx,
-        cache_key,
+        args.cache_key,
         crate::shigure_bridge::ComputeOutcomeArgs {
             command: "compose",
-            canonical_args: canon,
+            canonical_args: args.canon,
             verdict: archsig_ir::Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
+            summary: args.detail.clone(),
             findings: vec![crate::shigure_bridge::make_undetermined_finding(
                 "f_vis_unobserved",
-                UndeterminedCode::UnobservedDependency,
-                detail.clone(),
-                detail.clone(),
+                args.code,
+                args.detail.clone(),
+                args.detail.clone(),
                 &missing_slots,
             )],
             candidates: Vec::new(),
             missing_slots,
-            next_actions: Vec::new(),
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used: backends,
+            next_actions: args.next_actions,
+            scope_kind: args.scope_kind,
+            backends_used: args.backends,
             applicability_satisfied: false,
             bounded: true,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: false,
-            caveat: detail,
+            caveat: args.detail,
             applicability_checks: Vec::new(),
             certificates: BTreeMap::new(),
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc,
+            inputs_doc: args.inputs_doc,
         },
     )
 }
@@ -481,8 +505,7 @@ fn finalize_vis_unobserved(
 enum FiniteVisBuild {
     Ready(Box<VisibilityTaskSpec>),
     Interrupted(Signal, String),
-    LimitExceeded(String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
 }
 
@@ -522,6 +545,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
@@ -529,15 +553,23 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                 }
-                return Ok(FiniteVisBuild::Undetermined(code, detail));
+                return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
         if vals.len() > max_pts {
-            return Ok(FiniteVisBuild::LimitExceeded(format!(
-                "visibility parameter `{pname}` domain size {} exceeds max_enum_points={max_pts}",
-                vals.len()
-            )));
+            return Ok(FiniteVisBuild::Undetermined(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    vals.len() as u64,
+                )),
+                format!(
+                    "visibility parameter `{pname}` domain size {} exceeds max_enum_points={max_pts}",
+                    vals.len()
+                ),
+            ));
         }
         param_domains.push((pname.clone(), vals));
     }
@@ -557,9 +589,15 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 m.insert(pn.clone(), v.clone());
                 next.push(m);
                 if next.len() > max_pts {
-                    return Ok(FiniteVisBuild::LimitExceeded(format!(
-                        "visibility product tuples exceed max_enum_points={max_pts}"
-                    )));
+                    return Ok(FiniteVisBuild::Undetermined(
+                        UndeterminedCode::ResourceLimitExceeded,
+                        Some(ResourceLimitInfo::new(
+                            "max_enum_points",
+                            max_pts as u64,
+                            next.len() as u64,
+                        )),
+                        format!("visibility product tuples exceed max_enum_points={max_pts}"),
+                    ));
                 }
             }
         }
@@ -630,6 +668,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             None => {
                                 return Ok(FiniteVisBuild::Undetermined(
                                     UndeterminedCode::UnobservedDependency,
+                                    None,
                                     format!("allow rhs for `{sid}.{field}` observed missing slot"),
                                 ));
                             }
@@ -639,6 +678,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         }
                         Err(EvalError::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                             ..
@@ -648,7 +688,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             {
                                 return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                             }
-                            return Ok(FiniteVisBuild::Undetermined(code, detail));
+                            return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
                         }
                         Err(e) => return Err(eval_err_to_ir(e)),
                     }
@@ -682,6 +722,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
@@ -689,7 +730,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                 }
-                return Ok(FiniteVisBuild::Undetermined(code, detail));
+                return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
@@ -704,6 +745,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 }
                 archsig_eval::InvariantStatus::Undetermined {
                     code,
+                    limit_info,
                     missing_slots,
                     detail,
                     ..
@@ -715,7 +757,11 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             detail.clone(),
                         ));
                     }
-                    return Ok(FiniteVisBuild::Undetermined(*code, detail.clone()));
+                    return Ok(FiniteVisBuild::Undetermined(
+                        *code,
+                        limit_info.clone(),
+                        detail.clone(),
+                    ));
                 }
             }
         }
@@ -732,7 +778,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 Err(FiniteEvalErr::Unobserved(slots, d)) => {
                     return Ok(FiniteVisBuild::Unobserved(slots, d));
                 }
-                Err(FiniteEvalErr::Undet(c, d)) => return Ok(FiniteVisBuild::Undetermined(c, d)),
+                Err(FiniteEvalErr::Undet(c, li, d)) => {
+                    return Ok(FiniteVisBuild::Undetermined(c, li, d));
+                }
                 Err(FiniteEvalErr::Fatal(e)) => return Err(e),
             };
             per_patch_rows[ei].push(VisibilityTableRowSpec {
@@ -778,8 +826,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         Err(FiniteEvalErr::Unobserved(slots, d)) => {
                             return Ok(FiniteVisBuild::Unobserved(slots, d));
                         }
-                        Err(FiniteEvalErr::Undet(c, d)) => {
-                            return Ok(FiniteVisBuild::Undetermined(c, d));
+                        Err(FiniteEvalErr::Undet(c, li, d)) => {
+                            return Ok(FiniteVisBuild::Undetermined(c, li, d));
                         }
                         Err(FiniteEvalErr::Fatal(e)) => return Err(e),
                     };
@@ -843,8 +891,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             Err(FiniteEvalErr::Unobserved(slots, d)) => {
                                 return Ok(FiniteVisBuild::Unobserved(slots, d));
                             }
-                            Err(FiniteEvalErr::Undet(c, d)) => {
-                                return Ok(FiniteVisBuild::Undetermined(c, d));
+                            Err(FiniteEvalErr::Undet(c, li, d)) => {
+                                return Ok(FiniteVisBuild::Undetermined(c, li, d));
                             }
                             Err(FiniteEvalErr::Fatal(e)) => return Err(e),
                         };

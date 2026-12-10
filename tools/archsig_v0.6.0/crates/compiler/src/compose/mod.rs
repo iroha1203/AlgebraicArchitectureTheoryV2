@@ -23,19 +23,21 @@ pub(crate) mod visibility_affine;
 
 pub(crate) use crate::poly_lower::polyexpr_to_affine_row;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, make_cache_key, map_shigure_verdict,
-    map_silence_reason, shigure_checks_to_ir, silence_reason_to_finding_detail,
-    slot_keys_to_missing_slots, try_load_cached_compute,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, make_cache_key,
+    make_guarded_undetermined_finding, make_resource_limit_finding, make_undetermined_finding,
+    map_shigure_verdict, map_silence_reason, shigure_checks_to_ir, silence_reason_limit_info,
+    silence_reason_to_finding_detail, slot_keys_to_missing_slots, try_load_cached_compute,
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::model::{IrCorrespondence, IrExpose, IrMigration};
+use archsig_ir::model::{IrChange, IrCorrespondence, IrExpose, IrMigration};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, InvariantRole, IrChange,
-    IrError, IrInvariant, IrRat, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson, WireJsonExt,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
+    IrError, IrInvariant, IrRat, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr,
+    Verdict, WireJson, WireJsonExt,
 };
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
@@ -219,7 +221,7 @@ pub(crate) fn resolve_change_ir<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult
 }
 
 pub(crate) fn rat_or_int_to_rat(r: &IrRat) -> Option<archsig_shigure::algebra::scalar::Rat> {
-    archsig_shigure::algebra::scalar::Rat::new(r.num.clone(), r.den.clone())
+    archsig_shigure::algebra::scalar::Rat::new(r.num().clone(), r.den().clone())
 }
 
 pub(crate) fn resolve_expose<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<&'a IrExpose> {
@@ -383,39 +385,39 @@ pub(crate) fn handle_compose_shigure_outcome(
     let mut caveat = "composed via exact algebraic solver".to_owned();
 
     if let ShVerdict::Undetermined(reason) = &sh_out.verdict {
+        let limit_info = silence_reason_limit_info(reason);
         let (code, detail, acts) = map_silence_reason(reason);
         if summary.is_empty() {
             summary = detail.clone();
         }
         if let SilenceReason::UnobservedDependency { slots } = reason {
-            let mut key_set = BTreeSet::new();
             let sid_default = snap_id.unwrap_or("");
-            for raw in slots {
-                let mut parts = raw.split('.');
-                match (parts.next(), parts.next(), parts.next()) {
-                    (Some(s), Some(sub), Some(fld)) => {
-                        key_set.insert((s.to_owned(), sub.to_owned(), fld.to_owned()));
-                    }
-                    (Some(sub), Some(fld), None) => {
-                        key_set.insert((sid_default.to_owned(), sub.to_owned(), fld.to_owned()));
-                    }
-                    _ => {}
-                }
-            }
+            let key_set = crate::shigure_bridge::raw_slots_to_keys(snap_id, slots);
             missing_slots = slot_keys_to_missing_slots(ctx.ir, sid_default, &key_set);
         }
-        findings.push(Finding {
-            id: "f_compose_undet".to_owned(),
-            kind: FindingKind::UndeterminedReason,
-            severity: Severity::Blocking,
-            code: code.as_str().to_owned(),
-            title: detail.clone(),
-            detail: silence_reason_to_finding_detail(reason, &missing_slots),
-            locations: Vec::new(),
-        });
+        if code == UndeterminedCode::ResourceLimitExceeded
+            && let Some(info) = &limit_info
+        {
+            findings.push(make_resource_limit_finding(
+                "f_compose_undet",
+                detail.clone(),
+                detail.clone(),
+                info,
+            ));
+        } else {
+            findings.push(Finding {
+                id: "f_compose_undet".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: FindingCode::Undetermined(code),
+                title: detail.clone(),
+                detail: silence_reason_to_finding_detail(reason, &missing_slots),
+                locations: Vec::new(),
+            });
+        }
         next_actions.extend(acts);
-        if next_actions.is_empty() && code == UndeterminedCode::ResourceLimitExceeded {
-            next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
+        if next_actions.is_empty() {
+            next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
         }
         caveat = detail;
     } else if verdict == Verdict::Refuted {
@@ -425,7 +427,7 @@ pub(crate) fn handle_compose_shigure_outcome(
                 id: "f_compose_refuted".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: "compose_refuted".to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::ComposeRefuted),
                 title: format!("compose refuted (verified={})", ew.verified),
                 detail: ew.to_json(),
                 locations: Vec::new(),
@@ -481,17 +483,90 @@ pub(crate) fn finalize_compose_undet(
     ctx: &CompileCtx<'_>,
     args: ComposeUndetArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let mut acts = args.next_actions;
-    if acts.is_empty() && args.code == UndeterminedCode::ResourceLimitExceeded {
-        acts = build_limit_actions_from_code(ctx.ir, args.code, &args.detail);
+    finalize_compose_undet_with_limit(ctx, args, None)
+}
+
+pub(crate) struct ComposeUndetPayload {
+    pub(crate) code: UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
+    pub(crate) missing_slots: BTreeSet<archsig_eval::SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
+    pub(crate) detail: String,
+}
+
+impl ComposeUndetPayload {
+    pub(crate) fn simple(code: UndeterminedCode, detail: String) -> Box<Self> {
+        Box::new(Self {
+            code,
+            limit_info: None,
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
+            detail,
+        })
     }
-    let mut finding = crate::shigure_bridge::make_undetermined_finding(
-        "f_compose_undet",
-        args.code,
-        args.detail.clone(),
-        args.detail.clone(),
-        &[],
-    );
+
+    pub(crate) fn from_eval(
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        missing_slots: BTreeSet<archsig_eval::SlotKey>,
+        guarded_operations: Vec<String>,
+        detail: String,
+    ) -> Box<Self> {
+        Box::new(Self {
+            code,
+            limit_info,
+            missing_slots,
+            guarded_operations,
+            detail,
+        })
+    }
+}
+
+pub(crate) fn finalize_compose_undet_with_limit(
+    ctx: &CompileCtx<'_>,
+    args: ComposeUndetArgs<'_>,
+    limit_info: Option<ResourceLimitInfo>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_compose_undet_structured(ctx, args, limit_info, Vec::new(), Vec::new())
+}
+
+pub(crate) fn finalize_compose_undet_structured(
+    ctx: &CompileCtx<'_>,
+    args: ComposeUndetArgs<'_>,
+    limit_info: Option<ResourceLimitInfo>,
+    missing_slots: Vec<MissingSlot>,
+    guarded_operations: Vec<String>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut acts = args.next_actions;
+    if acts.is_empty() {
+        acts = actions_for_undetermined(args.code, limit_info.as_ref(), &args.detail);
+    }
+    let mut finding = if args.code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = limit_info.as_ref()
+    {
+        make_resource_limit_finding(
+            "f_compose_undet",
+            args.detail.clone(),
+            args.detail.clone(),
+            info,
+        )
+    } else if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_compose_undet",
+            args.detail.clone(),
+            args.detail.clone(),
+            guarded_operations,
+            None,
+        )
+    } else {
+        make_undetermined_finding(
+            "f_compose_undet",
+            args.code,
+            args.detail.clone(),
+            args.detail.clone(),
+            &missing_slots,
+        )
+    };
     finding.locations = args.locations;
     finalize_compute_outcome(
         ctx,
@@ -504,7 +579,7 @@ pub(crate) fn finalize_compose_undet(
             summary: args.detail.clone(),
             findings: vec![finding],
             candidates: Vec::new(),
-            missing_slots: Vec::new(),
+            missing_slots,
             next_actions: acts,
             scope_kind: args.scope_kind,
             backends_used: args.backends,
@@ -574,10 +649,16 @@ pub(crate) fn eval_err_to_compose_interrupted_or_ir(
     inputs_doc: WireJson,
     err: EvalError,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    match err {
-        EvalError::Interrupted { signal, detail } => {
-            finalize_interrupted(ctx, "compose", canon, signal, detail, backends, inputs_doc)
-        }
-        other => Err(eval_err_to_ir(other)),
-    }
+    crate::shigure_bridge::handle_eval_error(
+        ctx,
+        crate::shigure_bridge::EvalErrorHandleArgs {
+            command: "compose",
+            canonical_args: canon,
+            cache_key: None,
+            snap_id: None,
+            backends_used: backends,
+            inputs_doc,
+        },
+        err,
+    )
 }

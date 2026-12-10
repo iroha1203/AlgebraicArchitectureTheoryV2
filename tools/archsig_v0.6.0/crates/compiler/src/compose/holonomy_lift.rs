@@ -18,10 +18,10 @@ use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value
 use archsig_ir::model::{FieldState, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind,
-    IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict, WireJson,
-    provenance_to_location,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
+    FindingKind, IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
+    WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::holonomy_h2::{
     GroupSectionStatus, HolonomyH2Report, ProtocolEdgeSpec, ReversibleProtocolSpec,
@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 pub(crate) enum HolonomyCheckOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    ResourceLimitExceeded(String),
+    ResourceLimitExceeded(Option<archsig_ir::ResourceLimitInfo>, String),
     Undetermined {
         code: UndeterminedCode,
         detail: String,
@@ -109,20 +109,23 @@ pub(crate) fn run_compose_holonomy_symmetry(
         HolonomyCheckOutcome::Interrupted(sig, detail) => {
             finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc)
         }
-        HolonomyCheckOutcome::ResourceLimitExceeded(detail) => finalize_compose_undet(
-            ctx,
-            ComposeUndetArgs {
-                canon,
-                cache_key,
-                backends,
-                scope_kind: ProofScopeKind::BoundedModelCheck,
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail,
-                locations: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc,
-            },
-        ),
+        HolonomyCheckOutcome::ResourceLimitExceeded(limit_info, detail) => {
+            crate::compose::finalize_compose_undet_with_limit(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+                limit_info,
+            )
+        }
         HolonomyCheckOutcome::Undetermined {
             code,
             detail,
@@ -141,6 +144,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
                 missing_slots,
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         ),
         HolonomyCheckOutcome::Report { report, finding } => {
@@ -255,10 +259,29 @@ pub(crate) fn check_compose_holonomy_symmetry(
         }
         Err(EvalError::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info,
             detail,
             ..
         }) => {
-            return Ok(HolonomyCheckOutcome::ResourceLimitExceeded(detail));
+            return Ok(HolonomyCheckOutcome::ResourceLimitExceeded(
+                limit_info, detail,
+            ));
+        }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            let snap_ref = missing_slots
+                .iter()
+                .next()
+                .map_or("", |k| k.snapshot.as_str());
+            return Ok(HolonomyCheckOutcome::Undetermined {
+                code,
+                detail,
+                missing_slots: slot_keys_to_missing_slots(ctx.ir, snap_ref, &missing_slots),
+            });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
@@ -291,9 +314,17 @@ pub(crate) fn check_compose_holonomy_symmetry(
         Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
             Ok(HolonomyCheckOutcome::Interrupted(signal, detail))
         }
-        Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
-            Ok(HolonomyCheckOutcome::ResourceLimitExceeded(detail))
-        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Ok(HolonomyCheckOutcome::ResourceLimitExceeded(
+            Some(archsig_ir::ResourceLimitInfo::new(
+                limit_name, limit, observed,
+            )),
+            detail,
+        )),
         Ok(Err(e)) => Ok(HolonomyCheckOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: e.to_string(),
@@ -320,7 +351,7 @@ fn holonomy_report_to_finding(
             id: "compose.holonomy.individual_lift_failed".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "symmetry_lift_h2_obstruction".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SymmetryLiftH2Obstruction),
             title: format!("visible symmetry `{failing_element}` cannot lift across holonomy"),
             detail: WireJson::obj([
                 ("kind", WireJson::Str("individual_lift_failed".to_owned())),
@@ -354,7 +385,7 @@ fn holonomy_report_to_finding(
             id: "compose.holonomy.h2_obstruction".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "symmetry_lift_h2_obstruction".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::SymmetryLiftH2Obstruction),
             title: format!(
                 "symmetry group lift fails H^2(H, K) section check on `{}` * `{}`",
                 failing_pair.0, failing_pair.1
@@ -554,7 +585,7 @@ fn extract_reversible_protocol_from_corrs(
                     FieldState::Missing { .. } => {
                         if fk == &v_field || relevant.contains(fk) {
                             missing_snap_id = &snap.id;
-                            missing_keys.insert((snap.id.clone(), sid.clone(), fk.clone()));
+                            missing_keys.insert(SlotKey::new(&snap.id, sid, fk));
                         }
                     }
                 }
@@ -624,8 +655,12 @@ fn extract_reversible_protocol_from_corrs(
                     next_full.remove(&v_field);
                     if node_states.insert((nvi, next_full.clone())) {
                         if node_states.len() > max_pts {
-                            return Err(EvalError::undetermined(
-                                UndeterminedCode::ResourceLimitExceeded,
+                            return Err(EvalError::resource_limit(
+                                ResourceLimitInfo::new(
+                                    "max_enum_points",
+                                    max_pts as u64,
+                                    node_states.len() as u64,
+                                ),
                                 format!(
                                     "protocol fiber closure exceeded max_enum_points ({max_pts})"
                                 ),

@@ -358,7 +358,8 @@ pub fn format_typed_expr(expr: &TypedExpr) -> String {
         TypedExprKind::Bool(b) => b.to_string(),
         TypedExprKind::String(s) => escape_canonical_str(s),
         TypedExprKind::Int(n) => n.to_string(),
-        TypedExprKind::Rat { num, den } => IrRat::new(num.clone(), den.clone()).to_display_string(),
+        TypedExprKind::Rat { num, den } => IrRat::try_new(num.clone(), den.clone())
+            .map_or_else(|| format!("{num}/{den}"), |r| r.to_display_string()),
         TypedExprKind::Fp { value, modulus } => format_fp_canonical(value, modulus),
         TypedExprKind::None => "none".to_owned(),
         TypedExprKind::Some(inner) => format!("some({})", format_typed_expr(inner)),
@@ -558,9 +559,8 @@ fn format_typed_pattern(pat: &TypedPattern) -> String {
         TypedPatternKind::Bool(b) => b.to_string(),
         TypedPatternKind::String(s) => escape_canonical_str(s),
         TypedPatternKind::Int(n) => n.to_string(),
-        TypedPatternKind::Rat { num, den } => {
-            IrRat::new(num.clone(), den.clone()).to_display_string()
-        }
+        TypedPatternKind::Rat { num, den } => IrRat::try_new(num.clone(), den.clone())
+            .map_or_else(|| format!("{num}/{den}"), |r| r.to_display_string()),
         TypedPatternKind::Fp { value, modulus } => format_fp_canonical(value, modulus),
         TypedPatternKind::None => "none".to_owned(),
         TypedPatternKind::Some(inner) => format!("some({})", format_typed_pattern(inner)),

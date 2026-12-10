@@ -28,6 +28,15 @@ pub(crate) enum ComplexBuildOutcome {
     Inapplicable(String),
     UnsupportedRing(String),
     Interrupted(archsig_common::control::Signal, String),
+    Undetermined(Box<ComplexBuildUndet>),
+}
+
+pub(crate) struct ComplexBuildUndet {
+    pub(crate) code: archsig_ir::UndeterminedCode,
+    pub(crate) limit_info: Option<archsig_ir::ResourceLimitInfo>,
+    pub(crate) detail: String,
+    pub(crate) missing_slots: BTreeSet<SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -360,7 +369,14 @@ pub(crate) fn build_closed_complex(
             Ok(Some(ComplexBuildOutcome::Interrupted(sig, detail))) => {
                 return Ok(ComplexBuildOutcome::Interrupted(sig, detail));
             }
-            Ok(_) | Err(_) => {
+            Ok(Some(ComplexBuildOutcome::Undetermined(u))) => {
+                return Ok(ComplexBuildOutcome::Undetermined(u));
+            }
+            Ok(Some(ComplexBuildOutcome::Unobserved(ms))) => {
+                return Ok(ComplexBuildOutcome::Unobserved(ms));
+            }
+            Err(e) => return Err(e),
+            Ok(_) => {
                 cb.restore_ambient_state(snap_state);
                 face_counter = saved_fc;
             }
@@ -438,9 +454,21 @@ fn collect_invariant_faces(
                     .collect();
                 let next_len = acc.len().saturating_mul(candidates.len());
                 if next_len > ctx.ir.limits.max_enum_points {
-                    return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
-                        "subject tuple count {next_len} exceeds max_enum_points={}",
-                        ctx.ir.limits.max_enum_points
+                    return Ok(Some(ComplexBuildOutcome::Undetermined(Box::new(
+                        ComplexBuildUndet {
+                            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                            limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                                "max_enum_points",
+                                ctx.ir.limits.max_enum_points as u64,
+                                next_len as u64,
+                            )),
+                            detail: format!(
+                                "subject tuple count {next_len} exceeds max_enum_points={}",
+                                ctx.ir.limits.max_enum_points
+                            ),
+                            missing_slots: BTreeSet::new(),
+                            guarded_operations: Vec::new(),
+                        },
                     ))));
                 }
                 let mut next = Vec::with_capacity(next_len);
@@ -491,6 +519,23 @@ fn collect_invariant_faces(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(Some(ComplexBuildOutcome::Interrupted(signal, detail)));
                 }
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    guarded_operations,
+                }) => {
+                    return Ok(Some(ComplexBuildOutcome::Undetermined(Box::new(
+                        ComplexBuildUndet {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots,
+                            guarded_operations,
+                        },
+                    ))));
+                }
                 Err(e) => return Err(eval_err_to_ir(e)),
             };
             match when_res {
@@ -515,6 +560,15 @@ fn collect_invariant_faces(
         };
         match append_subject_equation_faces(&mut bend, &subj_tuple) {
             Ok(()) => {}
+            Err(DefectErr::Interrupted(sig, detail)) => {
+                return Ok(Some(ComplexBuildOutcome::Interrupted(sig, detail)));
+            }
+            Err(DefectErr::Undetermined(u)) => {
+                return Ok(Some(ComplexBuildOutcome::Undetermined(u)));
+            }
+            Err(DefectErr::UnsupportedRing(reason)) => {
+                return Ok(Some(ComplexBuildOutcome::UnsupportedRing(reason)));
+            }
             Err(DefectErr::Unobserved(ms)) => return Ok(Some(ComplexBuildOutcome::Unobserved(ms))),
             Err(DefectErr::Inapplicable(reason)) => {
                 return Ok(Some(ComplexBuildOutcome::Inapplicable(reason)));
@@ -525,8 +579,37 @@ fn collect_invariant_faces(
 }
 
 enum DefectErr {
+    Interrupted(archsig_common::control::Signal, String),
+    Undetermined(Box<ComplexBuildUndet>),
+    UnsupportedRing(String),
     Unobserved(BTreeSet<SlotKey>),
     Inapplicable(String),
+}
+
+fn poly_lower_err_to_defect_err(
+    snap_id: &str,
+    err: crate::poly_lower::PolyLowerError,
+) -> DefectErr {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => DefectErr::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            DefectErr::Undetermined(Box::new(ComplexBuildUndet {
+                code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(info),
+                detail,
+                missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
+            }))
+        }
+        PolyLowerError::Unobserved(slots) => {
+            DefectErr::Unobserved(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &slots))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => DefectErr::UnsupportedRing(detail),
+        PolyLowerError::NonPolynomial(detail)
+        | PolyLowerError::EqualityExpected(detail)
+        | PolyLowerError::Nonlinear(detail) => DefectErr::Inapplicable(detail),
+    }
 }
 
 struct ComplexEqCtx<'a> {
@@ -669,7 +752,7 @@ fn append_subject_equation_faces(
         arg_vars: BTreeMap::new(),
     };
     let polys = formula_to_poly_equations(&b.inv.body, &p_env)
-        .map_err(|e| DefectErr::Inapplicable(e.message()))?;
+        .map_err(|e| poly_lower_err_to_defect_err(b.snap_id, e))?;
 
     let subj_label = if subj_tuple.is_empty() {
         "ground".to_owned()
@@ -682,7 +765,7 @@ fn append_subject_equation_faces(
     };
     for (eq_idx, eq) in polys.iter().enumerate() {
         let (coeffs_lit, rhs_lit) = poly_to_affine_row(eq, &coord_names, b.domain)
-            .map_err(|e| DefectErr::Inapplicable(e.message()))?;
+            .map_err(|e| poly_lower_err_to_defect_err(b.snap_id, e))?;
         let rhs = FieldScalar::from_lit(&rhs_lit, b.domain).map_err(DefectErr::Inapplicable)?;
         let mut lhs_eval = FieldScalar::zero(b.domain);
         let mut terms: Vec<(String, FieldScalar)> = Vec::new();
@@ -697,7 +780,11 @@ fn append_subject_equation_faces(
             match &meta.cur_val {
                 Some(x0) => lhs_eval = lhs_eval.add(&c.mul(x0)),
                 None => {
-                    missing.insert((b.snap_id.to_owned(), meta.sid.clone(), meta.fname.clone()));
+                    missing.insert(archsig_eval::SlotKey::new(
+                        b.snap_id,
+                        &meta.sid,
+                        &meta.fname,
+                    ));
                 }
             }
             let ename = b.cb.ensure_var_edge(&meta.sid, &meta.fname, meta.allowed);

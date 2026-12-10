@@ -16,9 +16,9 @@ use archsig_eval::{EvalError, EvalVal, SlotKey, format_ir_value, resolve_target_
 use archsig_ir::model::{IrExpose, IrSnapshot, IrValue, IrView};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrExposeClause, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
-    Verdict, WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate, IrError,
+    IrExposeClause, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    SourceLocation, UndeterminedCode, Verdict, WireJson,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -137,6 +137,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -353,7 +354,9 @@ pub(crate) fn run_plan_obs_check_fibers(
                 id: format!("plan-obs.check-fibers.{}.{i}", inv.qname),
                 kind: FindingKind::VisibilityGap,
                 severity: Severity::Blocking,
-                code: "fiber_separation_counterexample".to_owned(),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::FiberSeparationCounterexample,
+                ),
                 title: format!(
                     "subjects `{ts}` (pass) and `{fs}` (fail) on `{}` agree on exposed observers",
                     inv.qname
@@ -407,6 +410,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                     missing_slots: missing,
                     next_actions: actions,
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -428,6 +432,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }

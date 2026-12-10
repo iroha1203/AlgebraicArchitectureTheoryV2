@@ -5,10 +5,7 @@ use crate::algebra::scalar::Rat;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{
-    ValidationError, require_non_empty, validate_coeff_domain, validate_nonempty_provenance,
-    validate_scalar_lit, validate_source_ref,
-};
+use crate::ir::validate::{ValidationError, require_non_empty, validate_scalar_lit, validate_source_ref};
 use num_bigint::BigInt;
 use num_traits::Signed;
 use std::collections::{BTreeMap, BTreeSet};
@@ -207,6 +204,14 @@ pub struct CheckedRepairObsTask {
 }
 
 impl CheckedRepairObsTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.name.clone(),
+            coeff_domain: Some(self.coeff_domain.clone()),
+            provenance: self.provenance.clone(),
+        }
+    }
+
     pub fn validate(spec: RepairObsTaskSpec) -> Result<Self, ValidationError> {
         validate_repair_obs_task(spec)
     }
@@ -256,9 +261,13 @@ impl CheckedRepairObsTask {
 pub fn validate_repair_obs_task(
     spec: RepairObsTaskSpec,
 ) -> Result<CheckedRepairObsTask, ValidationError> {
-    require_non_empty(&spec.name, "repair_obs.name")?;
-    validate_nonempty_provenance(&spec.provenance, &format!("repair_obs `{}`", spec.name))?;
-    validate_coeff_domain(&spec.coeff_domain, &format!("repair_obs `{}`", spec.name))?;
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "repair_obs",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
 
     if spec.adaptive.is_none()
         && spec.conservation.is_none()

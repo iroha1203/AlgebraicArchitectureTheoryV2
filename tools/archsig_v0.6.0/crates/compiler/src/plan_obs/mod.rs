@@ -313,7 +313,7 @@ fn run_plan_obs_from_handle(
         .envelope
         .missing_slots
         .iter()
-        .map(|ms| (ms.snapshot.clone(), ms.subject.clone(), ms.field.clone()))
+        .map(|ms| SlotKey::from_display_field(&ms.snapshot, &ms.subject, &ms.field))
         .collect();
     let snap_from_handle = loaded
         .stored
@@ -327,25 +327,19 @@ fn run_plan_obs_from_handle(
         && let Some(snap_id) = &snap_from_handle
         && let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id)
     {
-        for (subj_id, subj) in &snap.subjects {
-            for (fname, fstate) in &subj.fields {
-                if matches!(fstate, FieldState::Missing { .. }) {
-                    slot_keys.insert((snap_id.clone(), subj_id.clone(), fname.clone()));
-                }
-            }
-        }
+        slot_keys = collect_snapshot_missing_slot_keys(snap_id, snap, &BTreeSet::new());
     }
 
     if !target_fields.is_empty() {
-        slot_keys.retain(|(snap_id, subj_id, fname)| {
+        slot_keys.retain(|sk| {
             ctx.ir
                 .object_model
                 .snapshots
-                .get(snap_id)
-                .and_then(|s| s.subjects.get(subj_id))
+                .get(&sk.snapshot)
+                .and_then(|s| s.subjects.get(&sk.subject))
                 .is_some_and(|subj| {
                     target_fields.iter().any(|(ent, fld)| {
-                        fld == fname
+                        *fld == sk.field
                             && (ent == &subj.type_qname
                                 || subj.type_qname.ends_with(&format!(".{ent}")))
                     })
@@ -409,6 +403,37 @@ fn run_plan_obs_from_handle(
     )
 }
 
+fn collect_snapshot_missing_slot_keys(
+    snap_id: &str,
+    snap: &archsig_ir::model::IrSnapshot,
+    target_fields: &BTreeSet<(String, String)>,
+) -> BTreeSet<SlotKey> {
+    let mut slot_keys = BTreeSet::new();
+    let is_relevant = |subj: &archsig_ir::model::IrSubject, fname: &str| -> bool {
+        target_fields.is_empty()
+            || target_fields.iter().any(|(ent, fld)| {
+                fld == fname
+                    && (ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")))
+            })
+    };
+    for (subj_id, subj) in &snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            if matches!(fstate, FieldState::Missing { .. }) && is_relevant(subj, fname) {
+                slot_keys.insert(SlotKey::new(snap_id, subj_id, fname));
+            }
+        }
+        for (fname, mkeys) in &subj.missing_map_keys {
+            if !is_relevant(subj, fname) {
+                continue;
+            }
+            for mk in mkeys {
+                slot_keys.insert(SlotKey::with_map_key(snap_id, subj_id, fname, mk));
+            }
+        }
+    }
+    slot_keys
+}
+
 fn run_plan_obs_needed(
     ctx: &CompileCtx<'_>,
     snap_opt: Option<&str>,
@@ -423,23 +448,7 @@ fn run_plan_obs_needed(
 
     let target_fields = collect_needed_target_fields(ctx, &req.targets, req.change.as_deref())?;
 
-    let mut slot_keys = BTreeSet::new();
-    for (subj_id, subj) in &snap.subjects {
-        for (fname, fstate) in &subj.fields {
-            if !matches!(fstate, FieldState::Missing { .. }) {
-                continue;
-            }
-            let relevant = target_fields.is_empty()
-                || target_fields.iter().any(|(ent, fld)| {
-                    fld == fname
-                        && (ent == &subj.type_qname
-                            || subj.type_qname.ends_with(&format!(".{ent}")))
-                });
-            if relevant {
-                slot_keys.insert((snap_id.clone(), subj_id.clone(), fname.clone()));
-            }
-        }
-    }
+    let slot_keys = collect_snapshot_missing_slot_keys(&snap_id, snap, &target_fields);
 
     let mut input_pairs = vec![("snapshot", WireJson::Str(snap_id.clone()))];
     if let Some(ch) = &req.change {
@@ -502,7 +511,7 @@ fn finalize_needed_outcome(
             field: s.field.clone(),
             field_type: archsig_eval::slot_key_to_ir_type(
                 ctx.ir,
-                &(s.snapshot.clone(), s.subject.clone(), s.field.clone()),
+                &SlotKey::from_display_field(&s.snapshot, &s.subject, &s.field),
             ),
             suggested_locations: s.suggested_locations.clone(),
         })
@@ -557,7 +566,14 @@ fn finalize_needed_outcome(
                     outcome
                         .minimal_for_feasibility
                         .iter()
-                        .map(|(sn, su, fl)| WireJson::Str(format!("{sn}.{su}.{fl}")))
+                        .map(|sk| {
+                            WireJson::Str(format!(
+                                "{}.{}.{}",
+                                sk.snapshot,
+                                sk.subject,
+                                sk.display_field()
+                            ))
+                        })
                         .collect(),
                 ),
             ),
@@ -567,7 +583,14 @@ fn finalize_needed_outcome(
                     outcome
                         .minimal_for_assignment
                         .iter()
-                        .map(|(sn, su, fl)| WireJson::Str(format!("{sn}.{su}.{fl}")))
+                        .map(|sk| {
+                            WireJson::Str(format!(
+                                "{}.{}.{}",
+                                sk.snapshot,
+                                sk.subject,
+                                sk.display_field()
+                            ))
+                        })
                         .collect(),
                 ),
             ),
@@ -577,7 +600,7 @@ fn finalize_needed_outcome(
     let slot_key_set: BTreeSet<SlotKey> = outcome
         .missing_slots
         .iter()
-        .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
+        .map(|s| SlotKey::from_display_field(&s.snapshot, &s.subject, &s.field))
         .collect();
     let qh_exec = if let Some(ch) = effective_change {
         let ch_qname = resolve_named_decl(&ctx.ir.change_model.changes, ch, "change")?.0;

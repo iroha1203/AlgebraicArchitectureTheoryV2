@@ -36,7 +36,7 @@ use archsig_shigure::ir::safe_scheme::{
     SafeSchemeControlLocationSpec, SafeSchemeControlTransitionSpec, SafeSchemeDualStateSpec,
     SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_safe_scheme_task;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -240,6 +240,34 @@ pub(super) fn try_run_finite_control_safe_scheme(
             let eqs = match formula_to_poly_equations(&sb, &p_env) {
                 Ok(eqs) => eqs,
                 Err(e) => {
+                    if !matches!(
+                        e,
+                        crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                            | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                            | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                    ) {
+                        return crate::shigure_bridge::handle_eval_error(
+                            ctx,
+                            crate::shigure_bridge::EvalErrorHandleArgs {
+                                command: "verify",
+                                canonical_args,
+                                cache_key,
+                                snap_id: Some(snap_id),
+                                backends_used: vec![BackendKind::SafeScheme],
+                                inputs_doc: WireJson::obj([
+                                    ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                    ("invariant", WireJson::Str(inv.qname.clone())),
+                                ]),
+                            },
+                            crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                Some(snap_id),
+                                e,
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                &format!("invariant `{}` at `{loc_id}`", inv.qname),
+                            ),
+                        )
+                        .map(Some);
+                    }
                     return finalize_applicability_undet(
                         ctx,
                         snap_id,
@@ -388,7 +416,11 @@ pub(super) fn try_run_finite_control_safe_scheme(
                             ),
                         )
                     })?;
-                    fixed_scalar_ir.insert(pn.clone(), scalar_lit_to_ir_value(&lit));
+                    fixed_scalar_ir.insert(
+                        pn.clone(),
+                        scalar_lit_to_ir_value(&lit)
+                            .map_err(|e| IrError::invalid("invalid_rat", e.to_string()))?,
+                    );
                     arg_vars_map.insert(pn.clone(), PolyExpr::constant(lit));
                 } else {
                     if !is_domain_scalar_ty(ty, &domain) {
@@ -505,6 +537,34 @@ pub(super) fn try_run_finite_control_safe_scheme(
                         let poly = match expr_to_poly(&specialized, &p_env, 0) {
                             Ok(p) => p,
                             Err(e) => {
+                                if !matches!(
+                                    e,
+                                    crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                                        | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                                        | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                                ) {
+                                    return crate::shigure_bridge::handle_eval_error(
+                                        ctx,
+                                        crate::shigure_bridge::EvalErrorHandleArgs {
+                                            command: "verify",
+                                            canonical_args,
+                                            cache_key,
+                                            snap_id: Some(snap_id),
+                                            backends_used: vec![BackendKind::SafeScheme],
+                                            inputs_doc: WireJson::obj([
+                                                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                                ("operation", WireJson::Str(op.qname.clone())),
+                                            ]),
+                                        },
+                                        crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                            Some(snap_id),
+                                            e,
+                                            UndeterminedCode::ApplicabilityConditionNotMet,
+                                            &format!("operation `{}` at `{from_id}`", op.qname),
+                                        ),
+                                    )
+                                    .map(Some);
+                                }
                                 return finalize_applicability_undet(
                                     ctx,
                                     snap_id,
@@ -649,8 +709,10 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 .clone();
             subject_locs.insert(sid.clone(), cf_vals);
             if req.dual_probe {
-                let one = int_to_scalar(&1.into(), &domain).unwrap_or_else(|_| ScalarLit::int(1));
-                let zero = int_to_scalar(&0.into(), &domain).unwrap_or_else(|_| ScalarLit::int(0));
+                let one = int_to_scalar(&1.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
+                let zero = int_to_scalar(&0.into(), &domain)
+                    .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
                 for dir_var in &vars {
                     let mut dvals = BTreeMap::new();
                     for (k, base_v) in &values {

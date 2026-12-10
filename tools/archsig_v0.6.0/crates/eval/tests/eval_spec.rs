@@ -100,7 +100,7 @@ fn billing_example_v1_v2_and_evaluate_view() {
     .unwrap();
     assert_eq!(
         view_out.value,
-        EvalVal::Known(IrValue::Rat(IrRat::new(BigInt::from(800), BigInt::from(1))))
+        EvalVal::Known(IrValue::Rat(IrRat::from_int(BigInt::from(800))))
     );
 
     // Unobserved slot on a Confirmed Invoice with omitted discount_cap -> Undetermined(UnobservedDependency)
@@ -157,11 +157,7 @@ archmap BillingObs using Billing {
             ..
         } => {
             assert_eq!(*code, UndeterminedCode::UnobservedDependency);
-            let expected: SlotKey = (
-                "v_conf".to_owned(),
-                "inv_conf".to_owned(),
-                "discount_cap".to_owned(),
-            );
+            let expected = SlotKey::new("v_conf", "inv_conf", "discount_cap");
             assert!(missing_slots.contains(&expected));
         }
         other => panic!("expected Undetermined(UnobservedDependency), got {other:?}"),
@@ -315,7 +311,7 @@ archmap M using S {
             assert!(solutions.iter().all(|s| s.reevaluation_verified));
             assert_eq!(
                 solutions[0].total_cost,
-                IrRat::new(BigInt::from(2), BigInt::from(1))
+                IrRat::from_int(BigInt::from(2))
             );
             assert_eq!(
                 solutions[0].changed_scope,
@@ -504,28 +500,20 @@ archmap M using S {
 
     // Missing slot cost ordering
     let missing = BTreeSet::from([
-        (
-            "s1".to_owned(),
-            "a_miss".to_owned(),
-            "secret_balance".to_owned(),
-        ),
-        (
-            "s1".to_owned(),
-            "a_miss".to_owned(),
-            "public_tier".to_owned(),
-        ),
+        SlotKey::new("s1", "a_miss", "secret_balance"),
+        SlotKey::new("s1", "a_miss", "public_tier"),
     ]);
     let plan = plan_needed_observations(&ir, Some("s1"), &missing, &[], None).unwrap();
     assert_eq!(plan.missing_slots.len(), 2);
     assert_eq!(plan.missing_slots[0].field, "public_tier");
     assert_eq!(
         plan.missing_slots[0].observe_cost,
-        IrRat::new(BigInt::from(2), BigInt::from(1))
+        IrRat::from_int(BigInt::from(2))
     );
     assert_eq!(plan.missing_slots[1].field, "secret_balance");
     assert_eq!(
         plan.missing_slots[1].observe_cost,
-        IrRat::new(BigInt::from(7), BigInt::from(1))
+        IrRat::from_int(BigInt::from(7))
     );
 }
 
@@ -782,10 +770,41 @@ archmap M using S {
             assert!(solutions[0].changed_scope.is_empty());
             assert_eq!(
                 solutions[0].total_cost,
-                IrRat::new(BigInt::from(0), BigInt::from(1))
+                IrRat::from_int(BigInt::from(0))
             );
             assert_eq!(minimal_scopes, vec![BTreeSet::new()]);
         }
         other => panic!("expected FiniteRepairStatus::Established, got {other:?}"),
     }
+}
+
+#[test]
+fn slot_key_map_key_preserves_brackets_and_resolves_map_value_type() {
+    let schema = r#"
+schema MapSlot version 1 {
+  entity Holder "保持者" {
+    weights: Map<Bool, Q> "重み";
+  }
+}
+"#;
+    let law = r#"
+law MapLaw using MapSlot {
+  invariant required positive_weight(h: Holder) {
+    true
+  }
+}
+"#;
+    let map = r#"
+archmap MapSnap using MapSlot {
+  origin o observed via static_analysis @ "map.rs:1-5";
+  snapshot s1 by o {
+    subject h1: Holder {
+    }
+  }
+}
+"#;
+    let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
+    let key = SlotKey::with_map_key("s1", "h1", "weights", "a[nested]b");
+    assert_eq!(key.display_field(), "weights[a[nested]b]");
+    assert_eq!(archsig_eval::expr::slot_key_to_ir_type(&ir, &key), "Q");
 }

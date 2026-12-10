@@ -1,6 +1,6 @@
 //! `solve --optimize` の観測クエリ収集・具象点 `v0` 復元および元仕様再評価検算。
 
-use crate::poly_lower::{PolyLowerEnv, expr_to_poly, poly_to_affine_row};
+use crate::poly_lower::{PolyLowerEnv, PolyLowerError, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, run_shigure_guarded};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use crate::solve::lower_expr::entity_or_arrow_qname;
@@ -13,8 +13,8 @@ use crate::solve::restore::{eval_poly_expr_at_checked, restore_and_reeval_candid
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::{
-    IrChange, IrChangeClause, IrExposeClause, IrRat, TypedExpr, TypedExprKind, UndeterminedCode,
-    WireJson,
+    IrChange, IrChangeClause, IrExposeClause, IrRat, ResourceLimitInfo, TypedExpr, TypedExprKind,
+    UndeterminedCode, WireJson,
 };
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::linear::{
@@ -91,8 +91,8 @@ pub(crate) fn collect_optimize_queries(
 
     let mut covered_single_slots = BTreeSet::new();
     for (qi, (src, cost_rat, mod_name)) in raw_obs.into_iter().enumerate() {
-        let rat_cost =
-            Rat::new(cost_rat.num, cost_rat.den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
+        let (cost_num, cost_den) = cost_rat.into_parts();
+        let rat_cost = Rat::new(cost_num, cost_den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
         let (body_expr, params, qkind_prefix) = match src {
             ObsQuerySource::Expr(e, ps) => (e, ps, "obs"),
             ObsQuerySource::View(vw) => (&vw.body, vw.params.clone(), "obs_view"),
@@ -116,7 +116,11 @@ pub(crate) fn collect_optimize_queries(
                         "observation query entity tuple count {actual} exceeds max_enum_points={max_pts}"
                     ),
                     missing_slots: BTreeSet::new(),
-                    limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+                    limit_info: Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                 });
             }
             Err(EntityTupleError::Usage(_)) => continue,
@@ -160,10 +164,20 @@ pub(crate) fn collect_optimize_queries(
                     )
                         .into());
                 }
-                if let Ok(poly) = expr_to_poly(inner, &env, 0)
-                    && let Ok((row_lits, _)) =
-                        poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
-                {
+                let poly_opt = match expr_to_poly(inner, &env, 0) {
+                    Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
+                        Ok((row_lits, _)) => Some(row_lits),
+                        Err(e) => {
+                            opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                        None
+                    }
+                };
+                if let Some(row_lits) = poly_opt {
                     let coeffs: Vec<BigInt> = row_lits.iter().map(lit_to_z_lossless).collect();
                     if coeffs.iter().any(|c| c != &BigInt::zero()) {
                         let qid = format!("{qkind_prefix}_rem_{qi}_t{ti}");
@@ -182,8 +196,20 @@ pub(crate) fn collect_optimize_queries(
                     }
                 }
             }
-            if let Ok(poly) = expr_to_poly(body_expr, &env, 0)
-                && let Ok((row_lits, _)) = poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
+            let lin_opt = match expr_to_poly(body_expr, &env, 0) {
+                Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
+                    Ok((row_lits, _)) => Some(row_lits),
+                    Err(e) => {
+                        opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                        None
+                    }
+                },
+                Err(e) => {
+                    opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
+                    None
+                }
+            };
+            if let Some(row_lits) = lin_opt
                 && row_lits.iter().any(|c| !is_zero_lit(c))
             {
                 let qid = format!("{qkind_prefix}_lin_{qi}_t{ti}");
@@ -227,6 +253,43 @@ pub(crate) fn collect_optimize_queries(
     Ok(queries)
 }
 
+fn opt_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), OptimizeLowerErr> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => {
+            Err(OptimizeLowerErr::Interrupted { signal, detail })
+        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail,
+                missing_slots: BTreeSet::new(),
+                limit_info: Some(info),
+            })
+        }
+        PolyLowerError::Unobserved(raw) => {
+            let missing_slots = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &raw);
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "unobserved slot(s) in optimize query: {}",
+                    raw.into_iter().collect::<Vec<_>>().join(", ")
+                ),
+                missing_slots,
+                limit_info: None,
+            })
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => Err(OptimizeLowerErr::Undetermined {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            detail,
+            missing_slots: BTreeSet::new(),
+            limit_info: None,
+        }),
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 pub(crate) enum ParetoVerifyOutcome {
     Done {
         all_ok: bool,
@@ -238,6 +301,7 @@ pub(crate) enum ParetoVerifyOutcome {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
     },
@@ -252,6 +316,7 @@ enum SlotPointResult {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
     },
     Error(String),
@@ -339,11 +404,14 @@ pub(crate) fn verify_pareto_front_at_v0(
                     }
                     Err(EvalError::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
+                        ..
                     }) => {
                         return ParetoVerifyOutcome::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                         };
@@ -381,11 +449,14 @@ pub(crate) fn verify_pareto_front_at_v0(
                     }
                     Err(EvalError::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
+                        ..
                     }) => {
                         return ParetoVerifyOutcome::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                         };
@@ -410,9 +481,14 @@ pub(crate) fn verify_pareto_front_at_v0(
             SlotPointResult::Interrupted { signal, detail } => {
                 return ParetoVerifyOutcome::Interrupted { signal, detail };
             }
-            SlotPointResult::Undetermined { code, detail } => {
+            SlotPointResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            } => {
                 return ParetoVerifyOutcome::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots: BTreeSet::new(),
                 };
@@ -492,18 +568,29 @@ where
             SlotPointResult::Interrupted { signal, detail }
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => SlotPointResult::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!("[{limit_name}] {detail}"),
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
         },
         Ok(Err(e)) => SlotPointResult::Error(e.to_string()),
         Err(EvalError::Interrupted { signal, detail }) => {
             SlotPointResult::Interrupted { signal, detail }
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            SlotPointResult::Undetermined { code, detail }
-        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            ..
+        }) => SlotPointResult::Undetermined {
+            code,
+            limit_info,
+            detail,
+        },
         Err(e) => SlotPointResult::Error(eval_err_to_ir(e).message),
     }
 }
@@ -546,8 +633,17 @@ fn solve_concrete_slot_point(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return SlotPointResult::Interrupted { signal, detail };
                 }
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return SlotPointResult::Undetermined { code, detail };
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    ..
+                }) => {
+                    return SlotPointResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    };
                 }
                 Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };
@@ -620,15 +716,30 @@ fn solve_concrete_slot_point(
                 | Err(EvalError::Interrupted { signal, detail }) => {
                     return SlotPointResult::Interrupted { signal, detail };
                 }
-                Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+                Ok(Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    detail,
+                })) => {
                     return SlotPointResult::Undetermined {
                         code: UndeterminedCode::ResourceLimitExceeded,
+                        limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
                         detail,
                     };
                 }
                 Ok(Err(e)) => return SlotPointResult::Error(e.to_string()),
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return SlotPointResult::Undetermined { code, detail };
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    ..
+                }) => {
+                    return SlotPointResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    };
                 }
                 Err(e) => return SlotPointResult::Error(eval_err_to_ir(e).message),
             };

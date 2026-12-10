@@ -6,9 +6,7 @@ use crate::ir::artin::{check_expr_refs, check_named_poly};
 use crate::ir::change::NamedPoly;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::validate::{
-    ValidationError, validate_coeff_domain, validate_provenance, validate_scalar_lit,
-};
+use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_scalar_lit};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `TargetSupportedNerve` の 1 chart 支持仕様（G-142 A1・B1）。
@@ -162,6 +160,14 @@ pub struct CheckedDiagnosticsTask {
 }
 
 impl CheckedDiagnosticsTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.diagnostic_coeff.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &DiagnosticsTaskSpec {
         &self.spec
     }
@@ -286,19 +292,14 @@ pub fn validate_supported_nerve(
 pub fn validate_diagnostics_task(
     spec: DiagnosticsTaskSpec,
 ) -> Result<CheckedDiagnosticsTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(ValidationError::EmptyName {
-            context: "diagnostics_task".to_owned(),
-        });
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "diagnostics_task",
+        &spec.name,
+        Some(&spec.diagnostic_coeff),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("diagnostics_task `{}`", spec.name);
-    validate_coeff_domain(&spec.diagnostic_coeff, &ctx)?;
-    if spec.provenance.origins.is_empty() {
-        return Err(ValidationError::ConversionError {
-            detail: format!("missing provenance in {ctx}"),
-        });
-    }
-    validate_provenance(&spec.provenance, &ctx)?;
 
     let (source_set, target_set, law_names, poly_base_vars) = match &spec.readout {
         DiagnosticsReadoutSpec::Static {

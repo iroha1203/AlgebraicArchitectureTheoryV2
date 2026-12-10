@@ -6,8 +6,7 @@ use crate::cmd_record_batch_parse::ParsedSetEntry;
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    Finding, FindingKind, IrError, IrResult, NextAction, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
-    ResponseEnvelope, Severity, Verdict,
+    Finding, FindingKind, IrError, IrResult, NextAction, ResponseEnvelope, Severity, Verdict,
 };
 use archsig_lang::ast::archmap::{
     ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, CompleteDecl, FieldAssign,
@@ -637,7 +636,9 @@ pub(crate) fn finish_record_outcome(
             id: format!("record.warn.{i}"),
             kind: FindingKind::Violation,
             severity: Severity::Warning,
-            code: "existing_anchor_drift_preserved".to_owned(),
+            code: archsig_ir::FindingCode::Domain(
+                archsig_ir::DomainFindingCode::ExistingAnchorDriftPreserved,
+            ),
             title: w.message.clone(),
             detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
             locations: Vec::new(),
@@ -665,25 +666,16 @@ pub(crate) fn finish_record_outcome(
             findings.len()
         ),
     };
-    let exit_code = archsig_ir::resolve_exit_code(Verdict::Established, None)?;
+    let _ = archsig_ir::resolve_exit_code(Verdict::Established, None)?;
     Ok((
-        ResponseEnvelope {
-            format: RESPONSE_FORMAT.to_owned(),
-            semantics: RESPONSE_SEMANTICS.to_owned(),
-            command: "record".to_owned(),
-            verdict: Verdict::Established,
-            exit_code,
-            interrupt_kind: None,
-            handle: None,
+        ResponseEnvelope::noncompute(
+            "record",
+            Verdict::Established,
             summary,
             findings,
-            candidates: Vec::new(),
-            missing_slots: Vec::new(),
+            Vec::new(),
             next_actions,
-            proof_scope: None,
-            evidence_ref: None,
-            issues: Vec::new(),
-        },
+        ),
         None,
         true,
     ))

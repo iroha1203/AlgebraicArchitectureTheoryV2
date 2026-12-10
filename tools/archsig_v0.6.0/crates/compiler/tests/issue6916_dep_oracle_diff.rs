@@ -237,7 +237,7 @@ fn build_snapshot_body(
 fn normalized_findings(env: &ResponseEnvelope) -> BTreeSet<(String, String)> {
     env.findings
         .iter()
-        .map(|f| (format!("{:?}", f.kind), f.code.clone()))
+        .map(|f| (format!("{:?}", f.kind), f.code.as_str().to_owned()))
         .collect()
 }
 

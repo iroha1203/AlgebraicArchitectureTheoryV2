@@ -370,7 +370,9 @@ pub(super) fn typed_expr_to_ir_value(expr: &TypedExpr) -> Option<IrValue> {
         TypedExprKind::Bool(b) => Some(IrValue::Bool(*b)),
         TypedExprKind::String(s) => Some(IrValue::Str(s.clone())),
         TypedExprKind::Int(n) => Some(IrValue::Int(n.clone())),
-        TypedExprKind::Rat { num, den } => Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))),
+        TypedExprKind::Rat { num, den } => {
+            IrRat::try_new(num.clone(), den.clone()).map(IrValue::Rat)
+        }
         TypedExprKind::Fp { value, modulus } => {
             let norm = if modulus.is_zero() {
                 value.clone()
@@ -412,8 +414,8 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType, ir: &UnifiedIr) -> T
         IrValue::Str(s) => TypedExprKind::String(s.clone()),
         IrValue::Int(n) => TypedExprKind::Int(n.clone()),
         IrValue::Rat(r) => TypedExprKind::Rat {
-            num: r.num.clone(),
-            den: r.den.clone(),
+            num: r.num().clone(),
+            den: r.den().clone(),
         },
         IrValue::Fp { value, modulus } => TypedExprKind::Fp {
             value: value.clone(),

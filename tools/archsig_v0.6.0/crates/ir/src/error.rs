@@ -40,6 +40,11 @@ impl IrError {
         self
     }
 
+    pub fn with_path(mut self, path: impl Into<String>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
     pub fn usage(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(LangExitKind::Usage, code, message)
     }
@@ -82,6 +87,7 @@ impl IrError {
 
     pub fn symlink_rejected(path: &str) -> Self {
         Self::invalid("symlink_rejected", format!("symlink `{path}` is forbidden"))
+            .with_path(path)
     }
 
     pub fn io_error(message: impl Into<String>) -> Self {
@@ -118,7 +124,7 @@ impl From<LangError> for IrError {
 /// `archsig-common::fs::FsError` を `IrError` の終了コード規約へ写像する。
 pub fn fs_err_to_ir(err: archsig_common::fs::FsError) -> IrError {
     use archsig_common::fs::FsErrorKind;
-    match err.kind {
+    let out = match err.kind {
         FsErrorKind::SymlinkRejected => IrError::invalid("symlink_rejected", err.message),
         FsErrorKind::InvalidOutDir => IrError::usage("invalid_out_dir", err.message),
         FsErrorKind::OutExists => IrError::usage("out_exists", err.message),
@@ -132,5 +138,10 @@ pub fn fs_err_to_ir(err: archsig_common::fs::FsError) -> IrError {
         FsErrorKind::TooLarge => IrError::invalid("input_too_large", err.message),
         FsErrorKind::WriteLockBusy => IrError::internal("write_lock_busy", err.message),
         FsErrorKind::Io => IrError::io_error(err.message),
+    };
+    if let Some(path) = err.path {
+        out.with_path(path)
+    } else {
+        out
     }
 }

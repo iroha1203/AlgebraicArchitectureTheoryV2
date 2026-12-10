@@ -11,7 +11,7 @@ use crate::triage::scalar_to_ir_value;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
-use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
+use archsig_ir::{IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
@@ -41,7 +41,12 @@ pub(crate) struct BuiltSnf {
     pub before_extra_constraints: Vec<RevisionConstraintSpec>,
     pub after_extra_constraints: Vec<RevisionConstraintSpec>,
     pub snf_spec: Option<SnfRevisionSpec>,
-    pub stop: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)>,
+    pub stop: Option<(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        BTreeSet<SlotKey>,
+        String,
+    )>,
 }
 
 #[derive(Clone)]
@@ -172,7 +177,12 @@ fn rows_to_linear_constraints(
     out
 }
 
-type StopTuple = (UndeterminedCode, BTreeSet<SlotKey>, String);
+type StopTuple = (
+    UndeterminedCode,
+    Option<ResourceLimitInfo>,
+    BTreeSet<SlotKey>,
+    String,
+);
 
 struct TupleLowerTarget<'a> {
     snap_id: &'a str,
@@ -208,6 +218,11 @@ fn lower_subject_or_snap_tuples(
         if prod > inp.ir.limits.max_enum_points {
             return Ok(Err((
                 UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    inp.ir.limits.max_enum_points as u64,
+                    prod as u64,
+                )),
                 BTreeSet::new(),
                 format!(
                     "diff finite constraint enumeration exceeds max_enum_points ({})",
@@ -249,6 +264,7 @@ fn lower_subject_or_snap_tuples(
         .next()
         && let InvariantStatus::Undetermined {
             code,
+            limit_info,
             missing_slots,
             detail,
             ..
@@ -257,7 +273,7 @@ fn lower_subject_or_snap_tuples(
         if is_before || inp.after_has_refuted {
             return Ok(Ok(None));
         }
-        return Ok(Err((code, missing_slots, detail)));
+        return Ok(Err((code, limit_info, missing_slots, detail)));
     }
 
     let mut valid_tuples = Vec::new();
@@ -273,7 +289,7 @@ fn lower_subject_or_snap_tuples(
                 .unwrap_or(ResolvedType::Z);
             ov.insert_known(
                 (subj_id.clone(), fname.clone()),
-                scalar_to_ir_value(lit, &ty),
+                scalar_to_ir_value(lit, &ty)?,
             );
         }
         let opts = VerifyEvalOptions {
@@ -290,6 +306,7 @@ fn lower_subject_or_snap_tuples(
                 InvariantStatus::Refuted { .. } => {}
                 InvariantStatus::Undetermined {
                     code,
+                    limit_info,
                     missing_slots,
                     detail,
                     ..
@@ -301,7 +318,12 @@ fn lower_subject_or_snap_tuples(
                     if is_before || inp.after_has_refuted {
                         return Ok(Ok(None));
                     }
-                    return Ok(Err((*code, missing_slots.clone(), detail.clone())));
+                    return Ok(Err((
+                        *code,
+                        limit_info.clone(),
+                        missing_slots.clone(),
+                        detail.clone(),
+                    )));
                 }
             }
         }

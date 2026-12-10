@@ -15,7 +15,7 @@ use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::model::IrExpose;
 use archsig_ir::{
     FieldState, IrChange, IrChangeClause, IrError, IrExposeClause, IrInvariant, IrResult,
-    IrSnapshot, IrValue, TypedExpr, UndeterminedCode, UnifiedIr,
+    IrSnapshot, IrValue, ResourceLimitInfo, TypedExpr, UndeterminedCode, UnifiedIr,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::VarOrder;
@@ -34,7 +34,6 @@ pub(crate) struct AffineVisArgs<'a> {
     pub(crate) exposes: &'a [&'a IrExpose],
     pub(crate) req_invs: &'a [&'a IrInvariant],
     pub(crate) slot_coords: &'a [(String, String, String)],
-    pub(crate) global_coords: &'a [String],
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) prov: Provenance,
     pub(crate) control: &'a Control,
@@ -43,16 +42,48 @@ pub(crate) struct AffineVisArgs<'a> {
 pub(crate) enum AffineVisBuild {
     Ready(Box<VisibilityTaskSpec>),
     Interrupted(Signal, String),
+    ResourceLimitExceeded(ResourceLimitInfo, String),
     Undetermined(UndeterminedCode, String),
     Unobserved(BTreeSet<SlotKey>, String),
+}
+
+fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> AffineVisBuild {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => AffineVisBuild::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            AffineVisBuild::ResourceLimitExceeded(info, detail)
+        }
+        PolyLowerError::Unobserved(slots) => {
+            let detail = format!(
+                "{context}: unobserved slot(s): {}",
+                slots.iter().cloned().collect::<Vec<_>>().join(", ")
+            );
+            let keys = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), slots);
+            if keys.is_empty() {
+                AffineVisBuild::Undetermined(UndeterminedCode::UnobservedDependency, detail)
+            } else {
+                AffineVisBuild::Unobserved(keys, detail)
+            }
+        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => {
+            AffineVisBuild::Undetermined(UndeterminedCode::UnsupportedCoeffRing, msg)
+        }
+        PolyLowerError::NonPolynomial(msg)
+        | PolyLowerError::EqualityExpected(msg)
+        | PolyLowerError::Nonlinear(msg) => AffineVisBuild::Undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{context}: {msg}"),
+        ),
+    }
 }
 
 fn collect_poly_unobserved_slots(pe: &PolyExpr, snap_id: &str, out: &mut BTreeSet<SlotKey>) {
     match pe {
         PolyExpr::Unobserved { slot, .. } => {
-            if let Some((sid, fld)) = slot.split_once('.') {
-                out.insert((snap_id.to_owned(), sid.to_owned(), fld.to_owned()));
-            }
+            out.extend(crate::shigure_bridge::raw_slots_to_keys(
+                Some(snap_id),
+                [slot.as_str()],
+            ));
         }
         PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_unobserved_slots(a, snap_id, out),
         PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
@@ -74,39 +105,80 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         exposes,
         req_invs,
         slot_coords,
-        global_coords,
         domain,
         prov,
         control,
     } = args;
-    let n = global_coords.len();
-    let (var_order, bindings) = ExprBindings::from_slices(global_coords, &[], &[])
+    let in_scope_fields: BTreeSet<(&str, &str)> = exposes
+        .iter()
+        .flat_map(|e| {
+            e.reads_fields
+                .iter()
+                .chain(e.optional_reads.iter().flat_map(|o| o.fields.iter()))
+        })
+        .chain(ch.target_fields.iter())
+        .chain(req_invs.iter().flat_map(|inv| inv.support_fields.iter()))
+        .map(|(tq, f)| (tq.as_str(), f.as_str()))
+        .collect();
+
+    let mut active_coords: Vec<&(String, String, String)> = Vec::with_capacity(slot_coords.len());
+    let mut base_point: Vec<ScalarLit> = Vec::with_capacity(slot_coords.len());
+    let mut base_missing: BTreeSet<SlotKey> = BTreeSet::new();
+    for entry @ (sid, fld, _) in slot_coords {
+        let Some(subj) = snap.subjects.get(sid) else {
+            if sid == "_dummy" && fld == "_v" {
+                continue;
+            }
+            base_missing.insert(SlotKey::new(&snap.id, sid, fld));
+            continue;
+        };
+        match subj.fields.get(fld) {
+            Some(FieldState::Known { value, ty, .. }) => {
+                if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
+                    active_coords.push(entry);
+                    base_point.push(lit);
+                } else if in_scope_fields.contains(&(subj.type_qname.as_str(), fld.as_str())) {
+                    return Ok(AffineVisBuild::Undetermined(
+                        UndeterminedCode::UnsupportedCoeffRing,
+                        format!(
+                            "slot `{}.{}` has non-scalar value incompatible with visibility affine domain",
+                            sid, fld
+                        ),
+                    ));
+                }
+            }
+            Some(FieldState::Missing { .. }) | None => {
+                base_missing.insert(SlotKey::new(&snap.id, sid, fld));
+            }
+        }
+    }
+    if !base_missing.is_empty() {
+        return Ok(AffineVisBuild::Unobserved(
+            base_missing,
+            "visibility `base_point` depends on unobserved slot(s)".to_owned(),
+        ));
+    }
+    if active_coords.is_empty() {
+        return Ok(AffineVisBuild::Undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            "visibility affine analysis found no scalar coordinates compatible with coefficient domain"
+                .to_owned(),
+        ));
+    }
+
+    let active_global_coords: Vec<String> = active_coords.iter().map(|(_, _, c)| c.clone()).collect();
+    let n = active_global_coords.len();
+    let (var_order, bindings) = ExprBindings::from_slices(&active_global_coords, &[], &[])
         .map_err(|e| archsig_ir::IrError::invalid("visibility_bindings", e.to_string()))?;
 
-    let slot_map: BTreeMap<(String, String), PolyExpr> = slot_coords
+    let slot_map: BTreeMap<(String, String), PolyExpr> = active_coords
         .iter()
         .map(|(s, f, c)| ((s.clone(), f.clone()), PolyExpr::state(c)))
         .collect();
-    let slot_idx_map: BTreeMap<(&str, &str), usize> = slot_coords
+    let slot_idx_map: BTreeMap<(&str, &str), usize> = active_coords
         .iter()
         .enumerate()
         .map(|(i, (s, f, _))| ((s.as_str(), f.as_str()), i))
-        .collect();
-
-    let base_point: Vec<ScalarLit> = slot_coords
-        .iter()
-        .map(|(sid, fld, _)| {
-            snap.subjects
-                .get(sid)
-                .and_then(|s| s.fields.get(fld))
-                .and_then(|fs| match fs {
-                    FieldState::Known { value, ty, .. } => {
-                        scalar_from_typed_ir_value(value, ty, domain)
-                    }
-                    FieldState::Missing { .. } => None,
-                })
-                .unwrap_or_else(|| zero_lit_domain(domain))
-        })
         .collect();
 
     let mut nonlinear = false;
@@ -195,6 +267,19 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                             ),
                         ));
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Ok(if code == UndeterminedCode::ResourceLimitExceeded
+                            && let Some(info) = limit_info
+                        {
+                            AffineVisBuild::ResourceLimitExceeded(info, detail)
+                        } else {
+                            AffineVisBuild::Undetermined(code, detail)
+                        });
+                    }
                     WhenEvalResult::Invalid(msg) => {
                         return Ok(AffineVisBuild::Undetermined(
                             UndeterminedCode::ApplicabilityConditionNotMet,
@@ -230,12 +315,12 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     break;
                 }
                 Err(e) => {
-                    return Ok(AffineVisBuild::Undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!(
-                            "visibility affine analysis requires equality constraints in `{}`: {}",
-                            inv.qname,
-                            e.message()
+                    return Ok(poly_err_to_vis_build(
+                        &snap.id,
+                        e,
+                        &format!(
+                            "visibility affine analysis requires equality constraints in `{}`",
+                            inv.qname
                         ),
                     ));
                 }
@@ -252,15 +337,16 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                         ),
                     ));
                 }
-                let (row, c) =
-                    match try_affine_row_checked(ir, control, &pe, &bindings, &var_order, domain) {
-                        Ok(Some(v)) => v,
-                        Ok(None) => {
-                            nonlinear = true;
-                            break;
-                        }
-                        Err(early) => return Ok(early),
-                    };
+                let (row, c) = match try_affine_row_checked(
+                    ir, control, &snap.id, &pe, &bindings, &var_order, domain,
+                ) {
+                    Ok(Some(v)) => v,
+                    Ok(None) => {
+                        nonlinear = true;
+                        break;
+                    }
+                    Err(early) => return Ok(early),
+                };
                 eval_matrix.push(row);
                 eval_offset.push(c);
             }
@@ -321,11 +407,14 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             ExposeMatOutcome::Undetermined(code, msg) => {
                 return Ok(AffineVisBuild::Undetermined(code, msg));
             }
+            ExposeMatOutcome::ResourceLimitExceeded(info, msg) => {
+                return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
+            }
         };
         patch_rows.push(pub_mat.clone());
         patches.push(VisibilityAffinePatchSpec {
             id: ex.qname.clone(),
-            coords: global_coords.to_vec(),
+            coords: active_global_coords.clone(),
             base_point: base_point.clone(),
             direction_matrix: direction_matrix.clone(),
             eval_matrix: eval_matrix.clone(),
@@ -366,6 +455,9 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 ExposeMatOutcome::Undetermined(code, msg) => {
                     return Ok(AffineVisBuild::Undetermined(code, msg));
                 }
+                ExposeMatOutcome::ResourceLimitExceeded(info, msg) => {
+                    return Ok(AffineVisBuild::ResourceLimitExceeded(info, msg));
+                }
             };
             candidates.push(VisibilityAffineCandidateSpec {
                 id: format!("{}::opt_{oi}", ex.qname),
@@ -393,7 +485,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                     id: format!("shared_{i}_{j}"),
                     p1: exposes[i].qname.clone(),
                     p2: exposes[j].qname.clone(),
-                    on_coords: global_coords.to_vec(),
+                    on_coords: active_global_coords.clone(),
                     matrix: common_rows,
                 });
             }
@@ -408,7 +500,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         unobserved_slots: Vec::new(),
         finite_table: None,
         affine: Some(VisibilityAffineSpec {
-            coords: global_coords.to_vec(),
+            coords: active_global_coords,
             patches,
             supports: Vec::new(),
             shared_readouts,
@@ -422,13 +514,34 @@ enum ExposeMatOutcome {
     Nonlinear,
     Unobserved(BTreeSet<SlotKey>, String),
     Interrupted(Signal, String),
+    ResourceLimitExceeded(ResourceLimitInfo, String),
     Undetermined(UndeterminedCode, String),
     Unsupported(String),
+}
+
+impl ExposeMatOutcome {
+    fn from_vis_build(early: AffineVisBuild) -> Self {
+        match early {
+            AffineVisBuild::Interrupted(sig, msg) => Self::Interrupted(sig, msg),
+            AffineVisBuild::ResourceLimitExceeded(info, msg) => {
+                Self::ResourceLimitExceeded(info, msg)
+            }
+            AffineVisBuild::Unobserved(slots, msg) => Self::Unobserved(slots, msg),
+            AffineVisBuild::Undetermined(UndeterminedCode::ApplicabilityConditionNotMet, msg) => {
+                Self::Unsupported(msg)
+            }
+            AffineVisBuild::Undetermined(code, msg) => Self::Undetermined(code, msg),
+            AffineVisBuild::Ready(_) => {
+                Self::Unsupported("unexpected ready outcome in visibility error path".to_owned())
+            }
+        }
+    }
 }
 
 fn try_affine_row_checked(
     ir: &UnifiedIr,
     control: &Control,
+    snap_id: &str,
     pe: &PolyExpr,
     bindings: &ExprBindings,
     var_order: &VarOrder,
@@ -438,17 +551,32 @@ fn try_affine_row_checked(
         polyexpr_to_affine_row(pe, bindings, var_order, domain)
     }) {
         Ok(Ok(opt)) => Ok(opt),
-        Ok(Err(PolyLowerError::Cancelled { signal, detail }))
-        | Err(EvalError::Interrupted { signal, detail }) => {
+        Ok(Err(PolyLowerError::Nonlinear(_))) => Ok(None),
+        Ok(Err(e)) => Err(poly_err_to_vis_build(snap_id, e, "visibility affine row")),
+        Err(EvalError::Interrupted { signal, detail }) => {
             Err(AffineVisBuild::Interrupted(signal, detail))
         }
-        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => Err(
-            AffineVisBuild::Undetermined(UndeterminedCode::ResourceLimitExceeded, detail),
-        ),
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            Err(AffineVisBuild::Undetermined(code, detail))
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                Err(AffineVisBuild::Unobserved(missing_slots, detail))
+            } else if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = limit_info
+            {
+                Err(AffineVisBuild::ResourceLimitExceeded(info, detail))
+            } else {
+                Err(AffineVisBuild::Undetermined(code, detail))
+            }
         }
-        Ok(Err(_)) | Err(_) => Ok(None),
+        Err(e) => Err(AffineVisBuild::Undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            e.to_string(),
+        )),
     }
 }
 
@@ -528,6 +656,21 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
                         ),
                     );
                 }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return if code == UndeterminedCode::ResourceLimitExceeded
+                        && let Some(info) = limit_info
+                    {
+                        ExposeMatOutcome::ResourceLimitExceeded(info, detail)
+                    } else if code == UndeterminedCode::ApplicabilityConditionNotMet {
+                        ExposeMatOutcome::Unsupported(detail)
+                    } else {
+                        ExposeMatOutcome::Undetermined(code, detail)
+                    };
+                }
                 WhenEvalResult::Invalid(msg) => {
                     return ExposeMatOutcome::Unsupported(msg);
                 }
@@ -556,7 +699,14 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
         for expr in exprs {
             let pe = match expr_to_poly(expr, &penv, 0) {
                 Ok(p) => p,
-                Err(_) => return ExposeMatOutcome::Nonlinear,
+                Err(PolyLowerError::Nonlinear(_)) => return ExposeMatOutcome::Nonlinear,
+                Err(e) => {
+                    return ExposeMatOutcome::from_vis_build(poly_err_to_vis_build(
+                        &snap.id,
+                        e,
+                        &format!("expose `{}` expression", ex.qname),
+                    ));
+                }
             };
             let mut miss = BTreeSet::new();
             collect_poly_unobserved_slots(&pe, &snap.id, &mut miss);
@@ -570,16 +720,11 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
                 );
             }
             let (row, _) =
-                match try_affine_row_checked(ir, control, &pe, bindings, var_order, domain) {
+                match try_affine_row_checked(ir, control, &snap.id, &pe, bindings, var_order, domain)
+                {
                     Ok(Some(v)) => v,
                     Ok(None) => return ExposeMatOutcome::Nonlinear,
-                    Err(AffineVisBuild::Interrupted(sig, msg)) => {
-                        return ExposeMatOutcome::Interrupted(sig, msg);
-                    }
-                    Err(AffineVisBuild::Undetermined(code, msg)) => {
-                        return ExposeMatOutcome::Undetermined(code, msg);
-                    }
-                    Err(_) => return ExposeMatOutcome::Nonlinear,
+                    Err(early) => return ExposeMatOutcome::from_vis_build(early),
                 };
             rows.push(row);
         }
@@ -620,13 +765,12 @@ fn build_coupled_direction_matrix(
     for sp in &scalar_params {
         ext_coords.push(format!("__p_{sp}"));
     }
-    let Ok((ext_order, ext_bindings)) = ExprBindings::from_slices(&ext_coords, &[], &[]) else {
-        return Ok((
-            vec![vec![zero_lit_domain(domain)]; n],
-            false,
-            BTreeSet::new(),
-        ));
-    };
+    let (ext_order, ext_bindings) = ExprBindings::from_slices(&ext_coords, &[], &[]).map_err(|e| {
+        AffineVisBuild::Undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("invalid visibility direction bindings: {e}"),
+        )
+    })?;
 
     let mut dir_cols: Vec<Vec<ScalarLit>> =
         vec![vec![zero_lit_domain(domain); n]; scalar_params.len()];
@@ -676,14 +820,25 @@ fn build_coupled_direction_matrix(
                     post_field_vars: BTreeMap::new(),
                     arg_vars: avars,
                 };
-                let Ok(pe) = expr_to_poly(value, &penv, 0) else {
-                    nonlinear = true;
-                    continue;
+                let pe = match expr_to_poly(value, &penv, 0) {
+                    Ok(p) => p,
+                    Err(PolyLowerError::Nonlinear(_)) => {
+                        nonlinear = true;
+                        continue;
+                    }
+                    Err(e) => {
+                        return Err(poly_err_to_vis_build(
+                            &snap.id,
+                            e,
+                            &format!("visibility `change` `{}` allow rhs", ch.qname),
+                        ));
+                    }
                 };
                 collect_poly_unobserved_slots(&pe, &snap.id, &mut dir_missing);
                 let (ext_row, _) = match try_affine_row_checked(
                     ir,
                     control,
+                    &snap.id,
                     &pe,
                     &ext_bindings,
                     &ext_order,
@@ -737,7 +892,7 @@ fn build_coupled_direction_matrix(
 pub(super) enum FiniteEvalErr {
     Interrupted(Signal, String),
     Unobserved(BTreeSet<SlotKey>, String),
-    Undet(UndeterminedCode, String),
+    Undet(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Fatal(IrError),
 }
 
@@ -778,12 +933,14 @@ pub(super) fn eval_expose_exprs(
     let (pname, pty) = ex.params.first().ok_or_else(|| {
         FiniteEvalErr::Undet(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             format!("expose `{}` has no entity parameter", ex.qname),
         )
     })?;
     let expected_tq = entity_or_arrow_qname(pty).ok_or_else(|| {
         FiniteEvalErr::Undet(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             format!("expose `{}` param `{pname}` is not an entity", ex.qname),
         )
     })?;
@@ -817,6 +974,7 @@ pub(super) fn eval_expose_exprs(
                 Ok(_) => {
                     return Err(FiniteEvalErr::Undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
+                        None,
                         format!(
                             "expose `{}` `when` guard did not evaluate to bool",
                             ex.qname
@@ -828,6 +986,7 @@ pub(super) fn eval_expose_exprs(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                     ..
@@ -835,7 +994,7 @@ pub(super) fn eval_expose_exprs(
                     if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                         return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
                     }
-                    return Err(FiniteEvalErr::Undet(code, detail));
+                    return Err(FiniteEvalErr::Undet(code, limit_info, detail));
                 }
                 Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
             }
@@ -855,6 +1014,7 @@ pub(super) fn eval_expose_exprs(
                     None => {
                         return Err(FiniteEvalErr::Undet(
                             UndeterminedCode::UnobservedDependency,
+                            None,
                             format!("expose `{}` read observed missing slot", ex.qname),
                         ));
                     }
@@ -864,6 +1024,7 @@ pub(super) fn eval_expose_exprs(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                     ..
@@ -871,7 +1032,7 @@ pub(super) fn eval_expose_exprs(
                     if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                         return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
                     }
-                    return Err(FiniteEvalErr::Undet(code, detail));
+                    return Err(FiniteEvalErr::Undet(code, limit_info, detail));
                 }
                 Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
             }

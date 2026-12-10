@@ -9,10 +9,10 @@ use crate::ir::presentation::{ComparisonPair, Presentation, StateLaw};
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::term::{PolyExpr, ScalarLit};
 use crate::ir::validate::{
-    CheckedChangeSpec, CheckedComparisonPair, CheckedEvalCondition, ValidationError,
-    collect_eval_unobserved, collect_morphism_unobserved, collect_presentation_unobserved,
-    require_non_empty, validate_opt_source_ref, validate_poly_expr,
-    validate_presentation_ref_checked_params, validate_provenance, validate_scalar_lit,
+    CheckedChangeSpec, CheckedComparisonPair, CheckedEvalCondition, ProvenancePolicy, TaskHeader,
+    ValidationCtx, ValidationError, collect_eval_unobserved, collect_morphism_unobserved,
+    collect_presentation_unobserved, require_non_empty, validate_opt_source_ref,
+    validate_poly_expr, validate_presentation_ref_checked_params, validate_scalar_lit,
 };
 use crate::ir::validate_change::{
     collect_and_check_param_names, validate_change_spec_checked_params,
@@ -107,8 +107,13 @@ pub struct CheckedPathTask {
 
 impl CheckedPathTask {
     pub fn validate(spec: PathSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "path.name")?;
-        validate_provenance(&spec.provenance, &format!("path `{}`", spec.name))?;
+        let _vctx = ValidationCtx::begin(
+            "path",
+            &spec.name,
+            None,
+            &spec.provenance,
+            ProvenancePolicy::AllowEmpty,
+        )?;
         let param_names = collect_and_check_param_names(&spec.change_spec)?;
         let domain = spec.change_spec.coeff_domain.clone();
 
@@ -197,6 +202,14 @@ impl CheckedPathTask {
             checked_eval_condition,
             checked_protocol_cmp,
         })
+    }
+
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.checked_change_spec.inner().coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
     }
 
     pub fn spec(&self) -> &PathSpec {

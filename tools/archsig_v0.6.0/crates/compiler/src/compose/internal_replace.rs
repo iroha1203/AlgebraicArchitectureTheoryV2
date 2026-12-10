@@ -3,22 +3,25 @@
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, collect_module_required_invs,
     eval_err_to_compose_interrupted_or_ir, extend_inv_params, finalize_compose_undet,
-    handle_compose_shigure_outcome, polyexpr_to_affine_row, resolve_change_ir,
-    resolve_correspondence_ir, resolve_expose,
+    finalize_compose_undet_with_limit, handle_compose_shigure_outcome, polyexpr_to_affine_row,
+    resolve_change_ir, resolve_correspondence_ir, resolve_expose,
 };
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, handle_eval_err_or_undet,
-    run_shigure_guarded, run_shigure_validated,
+    CompileCtx, UndeterminedOutcomeArgs, eval_err_to_ir,
+    finalize_interrupted, finalize_undetermined_outcome, handle_eval_err_or_undet,
+    run_shigure_guarded, run_shigure_validated, slot_keys_to_missing_slots,
 };
-use archsig_eval::EvalError;
+use archsig_common::control::Signal;
+use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, IrCorrClause, IrError, IrInvariant, IrResult,
-    IrSnapshot, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
+    IrSnapshot, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, UndeterminedCode, UnifiedIr,
+    WireJson,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::scalar::Rat;
@@ -228,20 +231,15 @@ pub fn run_internal_replace(
         nonlinear: &mut nonlinear,
     }) {
         Ok(v) => v,
-        Err((code, detail)) => {
-            return finalize_compose_undet(
+        Err(stop) => {
+            return finalize_lower_side_stop(
                 ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
+                canon,
+                cache_key,
+                snap_opt.map(|s| s.id.as_str()),
+                backends,
+                inputs_doc,
+                stop,
             );
         }
     };
@@ -259,20 +257,15 @@ pub fn run_internal_replace(
         nonlinear: &mut nonlinear,
     }) {
         Ok(v) => v,
-        Err((code, detail)) => {
-            return finalize_compose_undet(
+        Err(stop) => {
+            return finalize_lower_side_stop(
                 ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
+                canon,
+                cache_key,
+                snap_opt.map(|s| s.id.as_str()),
+                backends,
+                inputs_doc,
+                stop,
             );
         }
     };
@@ -333,11 +326,11 @@ pub fn run_internal_replace(
     let strict_iso = match build_strict_iso_from_corrs(
         ctx,
         req,
+        snap_opt,
         &domain,
         &shared_type_fields,
         &leaked_type_fields,
-        &before_internal,
-        &after_internal,
+        (&before_internal, &after_internal),
     )? {
         Ok(s) => s,
         Err(EvalError::Invalid(detail)) => {
@@ -357,14 +350,26 @@ pub fn run_internal_replace(
             );
         }
         Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            return crate::shigure_bridge::handle_eval_error(
+                ctx,
+                crate::shigure_bridge::EvalErrorHandleArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    cache_key,
+                    snap_id: snap_opt.map(|s| s.id.as_str()),
+                    backends_used: backends,
+                    inputs_doc,
+                },
+                e,
+            );
         }
     };
 
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh11Cor11Dot25]);
-    if prov.origins.is_empty() {
-        prov = archsig_shigure::ir::provenance::Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        None,
+        vec![MathClause::AatCh11Cor11Dot25],
+    );
     let spec = OpenRepairTaskSpec {
         name: format!("replace:{before_mod}->{after_mod}"),
         coeff_domain: domain,
@@ -397,6 +402,22 @@ pub fn run_internal_replace(
             validate_open_repair_task(spec)
         }) {
             Ok(c) => c,
+            Err(EvalError::Invalid(detail)) => {
+                return crate::compose::finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("internal_replace task validation failed: {detail}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
             Err(e) => {
                 return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
             }
@@ -492,9 +513,80 @@ struct LowerSideArgs<'a> {
     nonlinear: &'a mut bool,
 }
 
-fn lower_side_laws(
-    args: LowerSideArgs<'_>,
-) -> Result<Vec<OpenRepairLawSpec>, (UndeterminedCode, String)> {
+enum LowerSideStop {
+    Interrupted(Signal, String),
+    Undetermined {
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        missing_slots: BTreeSet<SlotKey>,
+        detail: String,
+    },
+}
+
+fn finalize_lower_side_stop(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    snap_id: Option<&str>,
+    backends: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    stop: LowerSideStop,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    match stop {
+        LowerSideStop::Interrupted(sig, detail) => {
+            finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc)
+        }
+        LowerSideStop::Undetermined {
+            code,
+            limit_info,
+            missing_slots,
+            detail,
+        } => {
+            if !missing_slots.is_empty() {
+                let mslots = slot_keys_to_missing_slots(
+                    ctx.ir,
+                    snap_id.unwrap_or(""),
+                    &missing_slots,
+                );
+                finalize_undetermined_outcome(
+                    ctx,
+                    cache_key,
+                    UndeterminedOutcomeArgs {
+                        command: "compose",
+                        canonical_args: canon,
+                        code,
+                        detail,
+                        backends_used: backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        vacuously_true_empty_fiber: false,
+                        missing_slots: mslots,
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                        limit_info,
+                    },
+                )
+            } else {
+                finalize_compose_undet_with_limit(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                    limit_info,
+                )
+            }
+        }
+    }
+}
+
+fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, LowerSideStop> {
     let LowerSideArgs {
         ir,
         snap_opt,
@@ -511,13 +603,15 @@ fn lower_side_laws(
     let mut out = Vec::new();
     for inv in invs {
         if inv.when_expr.is_some() {
-            return Err((
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
+            return Err(LowerSideStop::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                missing_slots: BTreeSet::new(),
+                detail: format!(
                     "internal-replace does not support conditional `when` guard on invariant `{}`",
                     inv.qname
                 ),
-            ));
+            });
         }
         let mut field_vars = BTreeMap::new();
         for (pname, pty) in &inv.entity_params {
@@ -577,8 +671,54 @@ fn lower_side_laws(
                     });
                 }
             }
-            Err(_) => {
+            Err(PolyLowerError::Nonlinear(_)) => {
                 *nonlinear = true;
+            }
+            Err(PolyLowerError::Cancelled { signal, detail }) => {
+                return Err(LowerSideStop::Interrupted(signal, detail));
+            }
+            Err(PolyLowerError::ResourceLimitExceeded { info, detail }) => {
+                return Err(LowerSideStop::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(info),
+                    missing_slots: BTreeSet::new(),
+                    detail,
+                });
+            }
+            Err(PolyLowerError::Unobserved(raw)) => {
+                let missing_slots = crate::shigure_bridge::raw_slots_to_keys(
+                    snap_opt.map(|s| s.id.as_str()),
+                    &raw,
+                );
+                return Err(LowerSideStop::Undetermined {
+                    code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
+                    missing_slots,
+                    detail: format!(
+                        "internal-replace invariant `{}` depends on unobserved slot(s): {}",
+                        inv.qname,
+                        raw.into_iter().collect::<Vec<_>>().join(", ")
+                    ),
+                });
+            }
+            Err(PolyLowerError::UnsupportedCoeffDomain(msg)) => {
+                return Err(LowerSideStop::Undetermined {
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    limit_info: None,
+                    missing_slots: BTreeSet::new(),
+                    detail: msg,
+                });
+            }
+            Err(PolyLowerError::NonPolynomial(msg) | PolyLowerError::EqualityExpected(msg)) => {
+                return Err(LowerSideStop::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
+                    missing_slots: BTreeSet::new(),
+                    detail: format!(
+                        "internal-replace requires polynomial equality constraints in `{}`: {msg}",
+                        inv.qname
+                    ),
+                });
             }
         }
     }
@@ -602,11 +742,11 @@ fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
 fn build_strict_iso_from_corrs(
     ctx: &CompileCtx<'_>,
     req: &ComposeRequest,
+    snap_opt: Option<&IrSnapshot>,
     domain: &CoeffDomain,
     shared_type_fields: &BTreeSet<(String, String)>,
     leaked_type_fields: &BTreeSet<(String, String)>,
-    before_internal: &[String],
-    after_internal: &[String],
+    (before_internal, after_internal): (&[String], &[String]),
 ) -> IrResult<Result<Option<StrictIsoWitnessSpec>, EvalError>> {
     let ir = ctx.ir;
     if req.correspondences.is_empty() {
@@ -653,7 +793,7 @@ fn build_strict_iso_from_corrs(
     }
     let penv = PolyLowerEnv {
         ir,
-        snapshot_id: None,
+        snapshot_id: snap_opt.map(|s| s.id.as_str()),
         module_name: &corr.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
@@ -674,11 +814,12 @@ fn build_strict_iso_from_corrs(
             let pe = match expr_to_poly(expr, &penv, 0) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(Err(EvalError::invalid(format!(
-                        "correspondence `{}` lift `{field}` lowering failed: {}",
-                        corr.qname,
-                        e.message()
-                    ))));
+                    return Ok(Err(crate::shigure_bridge::poly_lower_err_to_eval_err(
+                        penv.snapshot_id,
+                        e,
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        &format!("correspondence `{}` lift `{field}` lowering failed", corr.qname),
+                    )));
                 }
             };
             forward.insert(av.clone(), pe.clone());
@@ -707,16 +848,32 @@ fn build_strict_iso_from_corrs(
                         Ok(Err(PolyLowerError::Cancelled { signal, detail })) => {
                             return Ok(Err(EvalError::interrupted(signal, detail)));
                         }
-                        Ok(Err(PolyLowerError::ResourceLimitExceeded(detail))) => {
+                        Ok(Err(PolyLowerError::ResourceLimitExceeded { info, detail })) => {
+                            return Ok(Err(EvalError::resource_limit(info, detail)));
+                        }
+                        Ok(Err(PolyLowerError::UnsupportedCoeffDomain(msg))) => {
                             return Ok(Err(EvalError::undetermined(
-                                UndeterminedCode::ResourceLimitExceeded,
-                                detail,
+                                UndeterminedCode::UnsupportedCoeffRing,
+                                msg,
+                            )));
+                        }
+                        Ok(Err(PolyLowerError::Unobserved(slots))) => {
+                            let msg = format!(
+                                "unobserved slot(s) in correspondence lift: {}",
+                                slots.iter().cloned().collect::<Vec<_>>().join(", ")
+                            );
+                            let keys = crate::shigure_bridge::raw_slots_to_keys(
+                                snap_opt.map(|s| s.id.as_str()),
+                                &slots,
+                            );
+                            return Ok(Err(EvalError::undetermined_with_missing(
+                                UndeterminedCode::UnobservedDependency,
+                                msg,
+                                keys,
                             )));
                         }
                         Ok(Err(_)) => None,
-                        Err(e @ EvalError::Interrupted { .. })
-                        | Err(e @ EvalError::Undetermined { .. }) => return Ok(Err(e)),
-                        Err(_) => None,
+                        Err(e) => return Ok(Err(e)),
                     };
                     if let Some((coeffs, neg_beta)) = aff_opt
                         && let Some(inv_pe) = invert_affine_with_shared(

@@ -20,9 +20,9 @@ use archsig_eval::{
 };
 use archsig_ir::store::{CommandCacheKey, HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind, InvariantRole,
-    IrError, IrResult, IrSnapshot, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingCode, FindingKind,
+    InvariantRole, IrError, IrResult, IrSnapshot, IrValue, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
 use archsig_shigure::ir::change::{ChangeSpec, EditableTarget, ParamDecl};
 use archsig_shigure::ir::diagram::{
@@ -152,7 +152,7 @@ fn run_merge_two_diagram(
     for key @ (sid, fld) in &all_slots {
         let base_val = match snap.subjects.get(sid).and_then(|s| s.fields.get(fld)) {
             Some(FieldState::Missing { .. }) => {
-                missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
+                missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
             Some(FieldState::Known { value, .. }) => value.clone(),
@@ -160,7 +160,7 @@ fn run_merge_two_diagram(
         };
         let va = match ov_a.get_override_key(key) {
             Some(archsig_ir::OverlayEntry::Missing) => {
-                missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
+                missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
             Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
@@ -168,7 +168,7 @@ fn run_merge_two_diagram(
         };
         let vb = match ov_b.get_override_key(key) {
             Some(archsig_ir::OverlayEntry::Missing) => {
-                missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
+                missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
             Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
@@ -430,9 +430,11 @@ fn run_merge_two_diagram(
             }
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 locations,
+                ..
             } => {
                 if *code == UndeterminedCode::UnobservedDependency {
                     let mslots = slot_keys_to_missing_slots(ctx.ir, &snap_id, missing_slots);
@@ -475,7 +477,7 @@ fn run_merge_two_diagram(
                         },
                     );
                 }
-                return finalize_compose_undet(
+                return crate::compose::finalize_compose_undet_with_limit(
                     ctx,
                     ComposeUndetArgs {
                         canon,
@@ -488,6 +490,7 @@ fn run_merge_two_diagram(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                    limit_info.clone(),
                 );
             }
             InvariantStatus::Established { .. } => {}
@@ -604,7 +607,7 @@ fn finalize_merge_refuted(
             id: format!("f_merge_ref_{i}"),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: code.as_str().to_owned(),
+            code: FindingCode::Domain(code),
             title: m.clone(),
             detail: WireJson::obj([("detail", WireJson::Str(m.clone()))]),
             locations: Vec::new(),

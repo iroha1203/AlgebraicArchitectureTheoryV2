@@ -5,19 +5,22 @@ use crate::compose::migrate_reeval::{build_migration_candidates, reevaluate_migr
 use crate::compose::migrate_transfer::{MigrateCorrOutcome, run_transfer_and_path};
 use crate::compose::migrate_tree::build_auto_tree_groupoid;
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition, finalize_compose_undet,
-    resolve_migration,
+    ComposeRequest, ComposeUndetArgs, ComposeUndetPayload, cancelled_signal_from_condition,
+    finalize_compose_undet, finalize_compose_undet_structured, resolve_migration,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
-    build_shigure_provenance, finalize_compute_outcome, finalize_interrupted,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
+    finalize_compute_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
-    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    map_silence_reason, raw_slots_to_keys, run_shigure_guarded, run_shigure_validated,
+    shigure_checks_to_ir, silence_reason_guarded_operations, silence_reason_limit_info,
+    silence_reason_unobserved_slots, slot_keys_to_missing_slots,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrMigrationClause, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrMigrationClause,
+    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
@@ -243,22 +246,8 @@ pub fn run_migrate(
                 },
             );
         }
-        MigrateProtoExec::Undetermined(code, detail) => {
-            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key: None,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions,
-                    inputs_doc,
-                },
-            );
+        MigrateProtoExec::Undetermined(payload) => {
+            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
         }
         MigrateProtoExec::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
@@ -349,8 +338,8 @@ pub fn run_migrate(
         &excluded_steps,
     )? {
         Ok(tg) => tg,
-        Err(detail) => {
-            return finalize_compose_undet(
+        Err((limit_info, detail)) => {
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -363,6 +352,7 @@ pub fn run_migrate(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+                limit_info,
             );
         }
     };
@@ -405,10 +395,11 @@ pub fn run_migrate(
         }
         None
     } else {
-        let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatAppEProbEDot1]);
-        if prov.origins.is_empty() {
-            prov = archsig_shigure::ir::provenance::Provenance::default();
-        }
+        let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+            ctx.ir,
+            None,
+            vec![MathClause::AatAppEProbEDot1],
+        );
         let mp_spec = MigrationPlanTaskSpec {
             name: mig.qname.clone(),
             coeff_domain: CoeffDomain::Q,
@@ -420,17 +411,41 @@ pub fn run_migrate(
             provenance: prov,
             undeclared_unobserved_slots: Vec::new(),
         };
-        match run_shigure_validated(ctx.ir, ctx.control, "migration_plan_validation", || {
-            validate_migration_plan_task(mp_spec)
-        })
-        .and_then(|checked_mp| {
-            run_shigure_guarded(ctx.ir, ctx.control, || {
-                solve_migration_plan_task(&checked_mp)
-            })
+        let checked_mp = match run_shigure_validated(
+            ctx.ir,
+            ctx.control,
+            "migration_plan_validation",
+            || validate_migration_plan_task(mp_spec),
+        ) {
+            Ok(c) => c,
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::BoundedModelCheck,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("migration_plan validation failed: {detail}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            }
+        };
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_migration_plan_task(&checked_mp)
         }) {
             Ok(o) => Some(o),
             Err(e) => {
-                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+                return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                    ctx, canon, backends, inputs_doc, e,
+                );
             }
         }
     };
@@ -460,22 +475,8 @@ pub fn run_migrate(
                 },
             );
         }
-        Some(MigrateCorrOutcome::Undetermined(code, detail)) => {
-            let next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key: None,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions,
-                    inputs_doc,
-                },
-            );
+        Some(MigrateCorrOutcome::Undetermined(payload)) => {
+            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
         }
         Some(MigrateCorrOutcome::Executed(t, p)) => (Some(*t), *p),
         None => (None, None),
@@ -517,13 +518,21 @@ pub fn run_migrate(
         }
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, mut acts) = map_silence_reason(reason);
+            let limit_info = silence_reason_limit_info(reason);
+            let snap_id = req.snapshots.first().map(String::as_str).unwrap_or("");
+            let slot_keys = raw_slots_to_keys(
+                (!snap_id.is_empty()).then_some(snap_id),
+                silence_reason_unobserved_slots(reason),
+            );
+            let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &slot_keys);
+            let guarded_ops = silence_reason_guarded_operations(reason).to_vec();
             if acts.is_empty() && code == UndeterminedCode::UnboundedSearchOutOfScope {
                 acts.push(NextAction::RunCommand {
                     command: format!("archsig compose --migrate {} --max-steps 4", mig.qname),
                     reason: "specify bounded steps".to_owned(),
                 });
             }
-            return finalize_compose_undet(
+            return finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -536,6 +545,9 @@ pub fn run_migrate(
                     next_actions: acts,
                     inputs_doc,
                 },
+                limit_info,
+                mslots,
+                guarded_ops,
             );
         }
     }
@@ -563,7 +575,7 @@ pub fn run_migrate(
             id: "f_mig_width_limit".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
-            code: "migrate_migration_plan_refuted".to_owned(),
+            code: FindingCode::Domain(archsig_ir::DomainFindingCode::MigrateMigrationPlanRefuted),
             title: format!(
                 "migration `{}` has inadmissible step(s) under max_concurrent_changes={mw}",
                 mig.qname
@@ -602,9 +614,7 @@ pub fn run_migrate(
                     id: "f_mig_protocol".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: archsig_ir::DomainFindingCode::MigrateProtocolRefuted
-                        .as_str()
-                        .to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::MigrateProtocolRefuted),
                     title: "migration protocol execution refuted within step bound".to_owned(),
                     detail: o.to_json(),
                     locations: Vec::new(),
@@ -625,7 +635,7 @@ pub fn run_migrate(
                     id: format!("f_mig_{tag}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: code.as_str().to_owned(),
+                    code: FindingCode::Domain(code),
                     title: format!("migration {tag} refuted (verified={})", ew.verified),
                     detail: ew.to_json(),
                     locations: Vec::new(),
@@ -671,9 +681,7 @@ pub fn run_migrate(
                 id: "f_mig_direct_switch".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity,
-                code: archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected
-                    .as_str()
-                    .to_owned(),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected),
                 title: "direct active-phase switch rejected by protocol execution check".to_owned(),
                 detail: archsig_ir::finding_detail::protocol_direct_switch_detail(
                     true,
@@ -691,42 +699,12 @@ pub fn run_migrate(
         crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
-        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(detail) => {
+        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(payload) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-            );
-        }
-        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(detail) => {
-            if !backends.contains(&BackendKind::Diagnostics) {
-                backends.push(BackendKind::Diagnostics);
-            }
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
+            return finalize_migrate_payload(
+                ctx, req, canon, cache_key, backends, inputs_doc, *payload,
             );
         }
         crate::compose::tower_lim1::MigrateTowerOutcome::Report { report, finding } => {
@@ -768,11 +746,14 @@ pub fn run_migrate(
         crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
-        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(detail) => {
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+            limit_info,
+            detail,
+        ) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            return finalize_compose_undet(
+            return crate::compose::finalize_compose_undet_with_limit(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -785,6 +766,7 @@ pub fn run_migrate(
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
+                limit_info,
             );
         }
         crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
@@ -809,6 +791,7 @@ pub fn run_migrate(
                     missing_slots,
                     next_actions: Vec::new(),
                     inputs_doc,
+                    limit_info: None,
                 },
             );
         }
@@ -897,5 +880,45 @@ pub fn run_migrate(
             reevaluation_doc: reeval.doc,
             inputs_doc,
         },
+    )
+}
+
+fn finalize_migrate_payload(
+    ctx: &CompileCtx<'_>,
+    req: &ComposeRequest,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    backends: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    payload: ComposeUndetPayload,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let next_actions =
+        actions_for_undetermined(payload.code, payload.limit_info.as_ref(), &payload.detail);
+    let mslots = slot_keys_to_missing_slots(
+        ctx.ir,
+        req.snapshots.first().map(String::as_str).unwrap_or(""),
+        &payload.missing_slots,
+    );
+    let eff_cache_key = if payload.code == UndeterminedCode::ResourceLimitExceeded {
+        None
+    } else {
+        cache_key
+    };
+    finalize_compose_undet_structured(
+        ctx,
+        ComposeUndetArgs {
+            canon,
+            cache_key: eff_cache_key,
+            backends,
+            scope_kind: ProofScopeKind::BoundedModelCheck,
+            code: payload.code,
+            detail: payload.detail,
+            locations: Vec::new(),
+            next_actions,
+            inputs_doc,
+        },
+        payload.limit_info,
+        mslots,
+        payload.guarded_operations,
     )
 }

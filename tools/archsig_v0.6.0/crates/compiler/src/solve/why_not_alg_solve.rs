@@ -2,7 +2,6 @@
 
 use crate::poly_lower::{expr_to_poly, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{CompileCtx, map_silence_reason, run_shigure_guarded};
-use crate::solve::algebraic_finalize::affine_row_from_poly_q;
 use crate::solve::lower::{
     EntityTupleError, LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome,
     resolve_entity_tuples,
@@ -17,15 +16,15 @@ use crate::solve::restore::{
 };
 use crate::solve::why_not_alg::{AlgReachability, WhyNotAlgArgs};
 use archsig_eval::{EvalError, values_equal};
-use archsig_ir::{FieldState, IrValue, UndeterminedCode};
+use archsig_ir::{FieldState, IrValue, ResourceLimitInfo, UndeterminedCode};
 use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
     solve_fp_enumeration, solve_polynomial_system_q,
 };
-use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
-use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::{ExprBindings, rabinowitsch_solve};
 use archsig_shigure::ir::change::PointDomain;
+use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,6 +37,7 @@ pub(super) enum RawSystemResult {
     Inconsistent,
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
     },
     Interrupted {
@@ -68,16 +68,24 @@ pub(super) fn map_algebra_err_raw(err: AlgebraError) -> RawSystemResult {
         AlgebraError::Cancelled { signal, detail } => {
             RawSystemResult::Interrupted { signal, detail }
         }
-        AlgebraError::ResourceLimitExceeded { detail, .. } => RawSystemResult::Undetermined {
+        AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => RawSystemResult::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
             detail,
         },
         AlgebraError::UnobservedDependency { slots } => RawSystemResult::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: format!("unobserved algebraic dependency: {}", slots.join(", ")),
         },
         other => RawSystemResult::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: other.to_string(),
         },
     }
@@ -115,14 +123,13 @@ fn solve_z_raw(
         Err(e) => {
             return RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             };
         }
     };
 
-    if eqs_z.iter().all(Poly::is_affine) {
-        let (mat, rhs) =
-            crate::poly_lower::polys_to_affine_rows(&eqs_z, var_order.len(), &0.into());
+    if let Some((mat, rhs)) = try_affine_rows(&eqs_z, var_order.len()) {
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_z(&mat, &rhs, var_order.len())
         }) {
@@ -150,6 +157,7 @@ fn solve_z_raw(
                     }
                     Ok(Ok(_)) => RawSystemResult::Undetermined {
                         code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                        limit_info: None,
                         detail: format!(
                             "cannot decide Z reachability with `invertible` constraints and free parameters in `{}`",
                             prob.change_qname
@@ -157,6 +165,7 @@ fn solve_z_raw(
                     },
                     Err(e) => RawSystemResult::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: e.to_string(),
                     },
                 }
@@ -168,6 +177,7 @@ fn solve_z_raw(
             }
             Err(e) => RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             },
         }
@@ -178,6 +188,7 @@ fn solve_z_raw(
             Ok(Ok(rab)) if rab.is_empty_over_closure => RawSystemResult::Inconsistent,
             Ok(Ok(_)) => RawSystemResult::Undetermined {
                 code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                limit_info: None,
                 detail: format!(
                     "nonlinear Z reachability in `{}` is out of exact integer scope",
                     prob.change_qname
@@ -189,6 +200,7 @@ fn solve_z_raw(
             }
             Err(e) => RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             },
         }
@@ -223,18 +235,13 @@ fn solve_q_raw(
         Err(e) => {
             return RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             };
         }
     };
     let num_vars = var_order.len();
-    if eqs_q.iter().all(Poly::is_affine) {
-        let mat_rhs: Vec<(Vec<Rat>, Rat)> = eqs_q
-            .iter()
-            .map(|p| affine_row_from_poly_q(p, num_vars))
-            .collect();
-        let mat: Vec<Vec<Rat>> = mat_rhs.iter().map(|(r, _)| r.clone()).collect();
-        let rhs: Vec<Rat> = mat_rhs.iter().map(|(_, b)| b.clone()).collect();
+    if let Some((mat, rhs)) = try_affine_rows(&eqs_q, num_vars) {
         return match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_q(&mat, &rhs, num_vars)
         }) {
@@ -277,6 +284,7 @@ fn solve_q_raw(
                             }
                             _ => RawSystemResult::Undetermined {
                                 code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                                limit_info: None,
                                 detail: format!(
                                     "cannot find Q point satisfying `invertible` constraints in `{}`",
                                     prob.change_qname
@@ -292,6 +300,7 @@ fn solve_q_raw(
             }
             Err(e) => RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             },
         };
@@ -302,68 +311,68 @@ fn solve_q_raw(
             rabinowitsch_solve(&eqs_q, &invs_q, var_order)
         }) {
             Ok(Ok(rab)) if rab.is_empty_over_closure => RawSystemResult::Inconsistent,
-            Ok(Ok(rab)) if rab.parameter_equations.iter().all(Poly::is_affine) => {
-                let mat_rhs: Vec<(Vec<Rat>, Rat)> = rab
-                    .parameter_equations
-                    .iter()
-                    .map(|p| affine_row_from_poly_q(p, num_vars))
-                    .collect();
-                let mat: Vec<Vec<Rat>> = mat_rhs.iter().map(|(r, _)| r.clone()).collect();
-                let rhs: Vec<Rat> = mat_rhs.iter().map(|(_, b)| b.clone()).collect();
-                match run_shigure_guarded(ctx.ir, ctx.control, || {
-                    solve_affine_q(&mat, &rhs, num_vars)
-                }) {
-                    Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => RawSystemResult::Inconsistent,
-                    Ok(Ok(AffineSolutionQ::Consistent {
-                        particular,
-                        kernel_basis,
-                        ..
-                    })) => {
-                        let pts = sample_affine_points_q(
-                            &particular,
-                            &kernel_basis,
-                            &invs_q,
-                            ctx.ir.limits.max_enum_points,
-                        );
-                        if let Some(pt) = pts.first() {
-                            RawSystemResult::Consistent {
-                                sample: rat_slice_to_param_map(var_order.vars(), pt),
-                                is_unique: kernel_basis.is_empty(),
-                                fp_solutions: None,
-                            }
-                        } else {
-                            RawSystemResult::Undetermined {
-                                code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                                detail: format!(
-                                    "cannot find Q point satisfying `invertible` constraints in `{}`",
-                                    prob.change_qname
-                                ),
+            Ok(Ok(rab)) => {
+                if let Some((mat, rhs)) = try_affine_rows(&rab.parameter_equations, num_vars) {
+                    match run_shigure_guarded(ctx.ir, ctx.control, || {
+                        solve_affine_q(&mat, &rhs, num_vars)
+                    }) {
+                        Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => RawSystemResult::Inconsistent,
+                        Ok(Ok(AffineSolutionQ::Consistent {
+                            particular,
+                            kernel_basis,
+                            ..
+                        })) => {
+                            let pts = sample_affine_points_q(
+                                &particular,
+                                &kernel_basis,
+                                &invs_q,
+                                ctx.ir.limits.max_enum_points,
+                            );
+                            if let Some(pt) = pts.first() {
+                                RawSystemResult::Consistent {
+                                    sample: rat_slice_to_param_map(var_order.vars(), pt),
+                                    is_unique: kernel_basis.is_empty(),
+                                    fp_solutions: None,
+                                }
+                            } else {
+                                RawSystemResult::Undetermined {
+                                    code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                                    limit_info: None,
+                                    detail: format!(
+                                        "cannot find Q point satisfying `invertible` constraints in `{}`",
+                                        prob.change_qname
+                                    ),
+                                }
                             }
                         }
+                        Ok(Err(e)) => map_algebra_err_raw(e),
+                        Err(EvalError::Interrupted { signal, detail }) => {
+                            RawSystemResult::Interrupted { signal, detail }
+                        }
+                        Err(e) => RawSystemResult::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: e.to_string(),
+                        },
                     }
-                    Ok(Err(e)) => map_algebra_err_raw(e),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        RawSystemResult::Interrupted { signal, detail }
+                } else {
+                    RawSystemResult::Undetermined {
+                        code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                        limit_info: None,
+                        detail: format!(
+                            "nonlinear Q reachability in `{}` is out of rational point existence scope",
+                            prob.change_qname
+                        ),
                     }
-                    Err(e) => RawSystemResult::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: e.to_string(),
-                    },
                 }
             }
-            Ok(Ok(_)) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                detail: format!(
-                    "nonlinear Q reachability in `{}` is out of rational point existence scope",
-                    prob.change_qname
-                ),
-            },
             Ok(Err(e)) => map_algebra_err_raw(e),
             Err(EvalError::Interrupted { signal, detail }) => {
                 RawSystemResult::Interrupted { signal, detail }
             }
             Err(e) => RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             },
         };
@@ -386,8 +395,21 @@ fn solve_q_raw(
             | SystemPointOutcome::Empty { .. },
         ) => RawSystemResult::Inconsistent,
         Ok(SystemPointOutcome::Undetermined(reason)) => {
+            let limit_info = match &reason {
+                SilenceReason::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    ..
+                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
+                _ => None,
+            };
             let (code, detail, _) = map_silence_reason(&reason);
-            RawSystemResult::Undetermined { code, detail }
+            RawSystemResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            }
         }
         Ok(
             SystemPointOutcome::NonEmptyOverClosure { .. }
@@ -395,6 +417,7 @@ fn solve_q_raw(
             | SystemPointOutcome::FiniteField(_),
         ) => RawSystemResult::Undetermined {
             code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+            limit_info: None,
             detail: format!(
                 "nonlinear Q reachability in `{}` is out of rational point existence scope",
                 prob.change_qname
@@ -405,6 +428,7 @@ fn solve_q_raw(
         }
         Err(e) => RawSystemResult::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: e.to_string(),
         },
     }
@@ -438,6 +462,7 @@ fn solve_fp_raw(
         Err(e) => {
             return RawSystemResult::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: e.to_string(),
             };
         }
@@ -467,14 +492,28 @@ fn solve_fp_raw(
             }
         }
         Ok(Err(reason)) => {
+            let limit_info = match &reason {
+                SilenceReason::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    ..
+                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
+                _ => None,
+            };
             let (code, detail, _) = map_silence_reason(&reason);
-            RawSystemResult::Undetermined { code, detail }
+            RawSystemResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            }
         }
         Err(EvalError::Interrupted { signal, detail }) => {
             RawSystemResult::Interrupted { signal, detail }
         }
         Err(e) => RawSystemResult::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: e.to_string(),
         },
     }
@@ -621,6 +660,11 @@ pub(super) fn build_overlay_goals_and_invertibles(
             Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
                 return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                     detail: format!(
                         "entity tuple count {actual} exceeds max_enum_points={max_pts}"
                     ),
@@ -630,6 +674,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
             Err(EntityTupleError::Usage(e)) => {
                 return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: e.message,
                     missing_slots: Vec::new(),
                 });
@@ -709,6 +754,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
                     return OverlayGoalLowerOutcome::Early(
                         match poly_err_to_solve_outcome(
                             &e,
+                            Some(&prob.snapshot_id),
                             Some(format!(
                                 "invertible clause on target overlay: {}",
                                 e.message()
@@ -720,16 +766,19 @@ pub(super) fn build_overlay_goals_and_invertibles(
                             }
                             SolveLowerOutcome::Undetermined {
                                 code,
+                                limit_info,
                                 detail,
                                 missing_slots,
                                 ..
                             } => AlgReachability::Undetermined {
                                 code,
+                                limit_info,
                                 detail,
                                 missing_slots: missing_slots.into_iter().collect(),
                             },
                             _ => AlgReachability::Undetermined {
                                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                                limit_info: None,
                                 detail: e.message(),
                                 missing_slots: Vec::new(),
                             },
@@ -743,6 +792,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
     if !missing_acc.is_empty() {
         return OverlayGoalLowerOutcome::Early(AlgReachability::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: format!(
                 "parameter-dependent `goal`/`invertible` depends on unobserved slot on target overlay in `{}`",
                 prob.change_qname
@@ -761,11 +811,13 @@ fn map_lower_early(early: SolveLowerOutcome) -> AlgReachability {
     match early {
         SolveLowerOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
         } => AlgReachability::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots: missing_slots.into_iter().collect(),
         },

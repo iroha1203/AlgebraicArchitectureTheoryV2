@@ -22,7 +22,7 @@ use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{SlotKey, resolve_invariant, resolve_view_decl};
 use archsig_ir::{
     FieldState, InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrRat, IrSnapshot,
-    IrValue, IrView, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr,
+    IrValue, IrView, ResourceLimitInfo, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr,
     provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
@@ -76,6 +76,7 @@ pub enum SolveLowerOutcome {
     Ready(Box<LoweredSolveProblem>),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
         locations: Vec<SourceLocation>,
@@ -120,6 +121,7 @@ pub fn lower_solve_problem(
         } else {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "change `{}` mixes unsupported non-numeric parameter `{pname}` with algebraic solver",
                     ch.qname
@@ -156,7 +158,7 @@ pub fn lower_solve_problem(
     }
     let domain = match detect_coeff_domain(&domain_exprs, &all_params, ir, &ch.module) {
         Ok(d) => d,
-        Err(e) => return Ok(poly_err_to_solve_outcome(&e, None, Vec::new())),
+        Err(e) => return Ok(poly_err_to_solve_outcome(&e, Some(snap_id), None, Vec::new())),
     };
 
     let discrete_collect = match collect_discrete_params(
@@ -192,6 +194,11 @@ pub fn lower_solve_problem(
         Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    actual as u64,
+                )),
                 detail: format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
                 missing_slots: BTreeSet::new(),
                 locations: Vec::new(),
@@ -201,6 +208,7 @@ pub fn lower_solve_problem(
     if !entity_params.is_empty() && change_tuples.is_empty() {
         return Ok(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!("no matching subjects for `{}` in `{snap_id}`", ch.qname),
             missing_slots: BTreeSet::new(),
             locations: Vec::new(),
@@ -229,6 +237,7 @@ pub fn lower_solve_problem(
         ) {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "change `{}` `when` guard references mutable or search variable",
                     ch.qname
@@ -248,9 +257,23 @@ pub fn lower_solve_problem(
                     w_missing.extend(slots);
                     w_locs.extend(locs);
                 }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Ok(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: Vec::new(),
+                    });
+                }
                 WhenEvalResult::Invalid(msg) => {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: msg,
                         missing_slots: BTreeSet::new(),
                         locations: Vec::new(),
@@ -265,6 +288,7 @@ pub fn lower_solve_problem(
             if !w_missing.is_empty() {
                 return Ok(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
                     detail: format!(
                         "change `{}` `when` guard depends on missing slot(s)",
                         ch.qname
@@ -275,6 +299,7 @@ pub fn lower_solve_problem(
             }
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!("change `{}` `when` guard false on all subjects", ch.qname),
                 missing_slots: BTreeSet::new(),
                 locations: Vec::new(),
@@ -294,7 +319,7 @@ pub fn lower_solve_problem(
     let default_cost = ch
         .default_cost
         .clone()
-        .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+        .unwrap_or_else(|| IrRat::from_int(1.into()));
 
     let mut slot_post_map: BTreeMap<(String, String), PolyExpr> = BTreeMap::new();
     let mut branch_slot_post_maps: Vec<BTreeMap<(String, String), PolyExpr>> =
@@ -413,6 +438,7 @@ pub fn lower_solve_problem(
                 if slot_post_map.contains_key(&key) {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: format!(
                             "conflicting `allow` updates for discrete slot `{sid}.{field}`"
                         ),
@@ -460,6 +486,7 @@ pub fn lower_solve_problem(
                     Err(e) => {
                         return Ok(poly_err_to_solve_outcome(
                             &e,
+                            Some(snap_id),
                             Some(format!("allow `{target}.{field}`: {}", e.message())),
                             provenance_to_location(slot_prov).into_iter().collect(),
                         ));
@@ -472,6 +499,7 @@ pub fn lower_solve_problem(
                 if prev != &post_poly {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: format!(
                             "conflicting `allow` updates generated for slot `{sid}.{field}`"
                         ),
@@ -586,6 +614,7 @@ pub fn lower_solve_problem(
                 Err(e) => {
                     return Ok(poly_err_to_solve_outcome(
                         &e,
+                        Some(snap_id),
                         Some(format!("invertible clause: {}", e.message())),
                         Vec::new(),
                     ));
@@ -598,6 +627,7 @@ pub fn lower_solve_problem(
         if !inv.scalar_params.is_empty() {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "invariant `{}` has symbolic scalar parameter(s); use `--future-req`",
                     inv.qname
@@ -618,6 +648,11 @@ pub fn lower_solve_problem(
             Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
                 return Ok(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                     detail: format!(
                         "invariant `{}` entity tuple count {actual} exceeds max_enum_points={max_pts}",
                         inv.qname
@@ -642,6 +677,7 @@ pub fn lower_solve_problem(
                 ) {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
                         detail: format!(
                             "invariant `{}` `when` guard references mutable or search variable (`law.md §2.5.3`)",
                             inv.qname
@@ -657,9 +693,23 @@ pub fn lower_solve_problem(
                         missing_acc.extend(slots);
                         continue;
                     }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Ok(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: Vec::new(),
+                        });
+                    }
                     WhenEvalResult::Invalid(msg) => {
                         return Ok(SolveLowerOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
                             detail: msg,
                             missing_slots: BTreeSet::new(),
                             locations: Vec::new(),
@@ -739,6 +789,7 @@ pub fn lower_solve_problem(
         {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "fixed view `{}` takes non-entity scalar parameter(s)",
                     fv.qname
@@ -759,6 +810,11 @@ pub fn lower_solve_problem(
             Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
                 return Ok(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ResourceLimitExceeded,
+                    limit_info: Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        actual as u64,
+                    )),
                     detail: format!(
                         "fixed view `{}` entity tuple count {actual} exceeds max_enum_points={max_pts}",
                         fv.qname
@@ -822,6 +878,7 @@ pub fn lower_solve_problem(
                 (Err(e), _) | (_, Err(e)) => {
                     return Ok(poly_err_to_solve_outcome(
                         &e,
+                        Some(snap_id),
                         Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
                         Vec::new(),
                     ));
@@ -833,6 +890,7 @@ pub fn lower_solve_problem(
     if !missing_acc.is_empty() {
         return Ok(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: format!(
                 "change `{}` depends on {} unobserved slot(s)",
                 ch.qname,

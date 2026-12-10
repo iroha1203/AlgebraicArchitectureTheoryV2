@@ -146,49 +146,20 @@ pub fn solve_revision_task(task: &CheckedRevisionTask) -> SolverOutcome {
     let provenance = with_ch19_rev_clauses(task.provenance());
     let coeff_domain = task.coeff_domain().clone();
     let point_domain = point_domain_for(&coeff_domain);
-    let mut checks = Vec::new();
-
-    let missing = task.undeclared_unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
+    let runner = crate::solver::runner::TaskRunner::from_provenance(
+        "revision",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
+    runner.run(|r| {
+        r.require_observed(
+            task.undeclared_unobserved_slots(),
             MathClause::AatCh19Thm19Dot4,
-            format!("undeclared unobserved slots: {}", missing.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: missing.to_vec(),
-            }),
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::AatCh19Thm19Dot4,
-    ));
-
-    match solve_revision_inner(task, &coeff_domain, &mut checks) {
-        Ok((verdict, detail)) => build_outcome(
-            verdict,
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            Some(detail),
-        ),
-        Err(reason) => build_outcome(
-            Verdict::Undetermined(reason),
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            None,
-        ),
-    }
+        )?;
+        let (verdict, detail) = solve_revision_inner(task, &coeff_domain, r.checks_mut())?;
+        Ok((verdict, SolverDetail::Revision(Box::new(detail))))
+    })
 }
 
 fn solve_revision_inner(
@@ -256,13 +227,17 @@ fn solve_revision_inner(
         .chain(&task.after().extra_constraints)
         .collect();
 
+    let max_completions = crate::solver::runner::resolve_limit(
+        task.max_completions(),
+        crate::limits::active_limits().max_revision_completions,
+    );
     let comp_before = enumerate_coord_completions_with_limit(
         task.coords(),
         &before_assign,
         &[],
         &before_cons,
         domain,
-        task.max_completions(),
+        max_completions,
         "max_revision_completions",
     )?;
     let comp_after = enumerate_coord_completions_with_limit(
@@ -271,7 +246,7 @@ fn solve_revision_inner(
         &[],
         &after_cons,
         domain,
-        task.max_completions(),
+        max_completions,
         "max_revision_completions",
     )?;
 
@@ -740,26 +715,4 @@ fn with_ch19_rev_clauses(base: &Provenance) -> Provenance {
         }
     }
     prov
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    revision: Option<RevisionOutcomeDetail>,
-) -> SolverOutcome {
-    SolverOutcome {
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: revision.map_or(SolverDetail::None, |d| SolverDetail::Revision(Box::new(d))),
-    }
 }

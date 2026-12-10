@@ -1,15 +1,10 @@
-//! SHIGURE `SilenceReason` / `UndeterminedCode` 統一変換および判定不能確定ヘルパ。
+//! SHIGURE `SilenceReason` / `UndeterminedCode` 統一変換および判定不能 Finding / NextAction ヘルパ。
 
-use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, map_silence_reason,
-};
-use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, HumanGate, IrResult, MissingSlot,
-    NextAction, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    Finding, FindingCode, FindingKind, HumanGate, MissingSlot, NextAction, ResourceLimitInfo,
+    Severity, UndeterminedCode, UnifiedIr, WireJson, WireJsonExt,
 };
 use archsig_shigure::ir::result::SilenceReason;
-use std::collections::BTreeMap;
 
 pub(crate) fn build_adjust_limit_action(
     limit_name: &str,
@@ -25,133 +20,62 @@ pub(crate) fn build_adjust_limit_action(
     }
 }
 
-fn extract_observed_count_from_detail(detail: &str, cur: u64) -> u64 {
-    if let Some((before_exceeds, _)) = detail.split_once(" exceeds ")
-        && let Some(n) = before_exceeds.split_whitespace().last().and_then(|tok| {
-            tok.trim_matches(|c: char| !c.is_ascii_digit())
-                .parse::<u64>()
-                .ok()
-        })
-        && n > cur
-    {
-        return n;
-    }
-    for (i, segment) in detail.split('`').enumerate() {
-        if i % 2 == 1 {
-            continue;
-        }
-        for tok in segment.split(|c: char| !c.is_ascii_digit()) {
-            if let Ok(n) = tok.parse::<u64>()
-                && n > cur
-            {
-                return n;
-            }
-        }
-    }
-    cur + 1
-}
-
-fn has_limit_key_token(detail: &str, key: &str) -> bool {
-    let bytes = detail.as_bytes();
-    for (idx, _) in detail.match_indices(key) {
-        let before_ok = idx == 0 || {
-            let b = bytes[idx - 1];
-            !(b.is_ascii_alphanumeric() || b == b'_')
-        };
-        let after = idx + key.len();
-        let after_ok = after >= bytes.len() || {
-            let b = bytes[after];
-            !(b.is_ascii_alphanumeric() || b == b'_')
-        };
-        if before_ok && after_ok {
-            return true;
-        }
-    }
-    false
-}
-
-/// `detail` 文字列から該当する `SHIGURE_LIMIT_KEYS` 50 項目のキー名と現在値・観測値を推定する。
-pub(crate) fn detect_limit_from_detail(
-    limits: &archsig_common::shigure_limits::ShigureLimitConfig,
-    detail: &str,
-) -> (&'static str, u64, u64) {
-    let mut best: Option<&'static str> = None;
-    for &key in archsig_common::shigure_limits::SHIGURE_LIMIT_KEYS {
-        if has_limit_key_token(detail, key) && best.is_none_or(|b| key.len() > b.len()) {
-            best = Some(key);
-        }
-    }
-    let lname = if let Some(k) = best {
-        k
-    } else if detail.contains("bit length") {
-        "max_bigint_bits"
-    } else if detail.contains("polynomial term count") {
-        "max_poly_terms"
-    } else {
-        "max_enum_points"
-    };
-    let cur = match limits.get(lname) {
-        Some(v) => v,
-        None => limits.max_enum_points as u64,
-    };
-    let obs = extract_observed_count_from_detail(detail, cur);
-    (lname, cur, obs)
-}
-
-/// `Finding` が `resource_limit_exceeded` かつ `ir.limits` に基づく `limit_name`/`limit`/`observed` 補完が未適用または既定値のままなら補完する。
-pub(crate) fn enrich_resource_limit_finding(ir: &UnifiedIr, finding: &mut Finding) {
-    if finding.code != UndeterminedCode::ResourceLimitExceeded.as_str() {
-        return;
-    }
-    let archsig_ir::json_wire::WireJson::Obj(ref mut map) = finding.detail else {
-        return;
-    };
-    let detail_str = match map.get("detail") {
-        Some(WireJson::Str(s)) => s.clone(),
-        _ => String::new(),
-    };
-    let has_limit_name = map.contains_key("limit_name");
-    let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
-    if !has_limit_name {
-        let (lname, cur, obs) = detect_limit_from_detail(&ir.limits, &detail_str);
-        map.insert("limit_name".to_owned(), WireJson::Str(lname.to_owned()));
-        map.insert("limit".to_owned(), WireJson::Nat(cur));
-        map.insert("observed".to_owned(), WireJson::Nat(obs));
-        return;
-    }
-    let existing_name = map.get("limit_name").and_then(|v| match v {
-        WireJson::Str(s) => Some(s.clone()),
-        _ => None,
-    });
-    if let Some(lname) = existing_name
-        && let Some(actual_cur) = ir.limits.get(&lname)
-        && let Some(default_cur) = defaults.get(&lname)
-        && actual_cur != default_cur
-        && let Some(WireJson::Nat(recorded_cur)) = map.get("limit").cloned()
-        && recorded_cur == default_cur
-    {
-        map.insert("limit".to_owned(), WireJson::Nat(actual_cur));
-        if let Some(WireJson::Nat(recorded_obs)) = map.get("observed").cloned()
-            && recorded_obs <= actual_cur
-        {
-            map.insert(
-                "observed".to_owned(),
-                WireJson::Nat(extract_observed_count_from_detail(&detail_str, actual_cur)),
+/// SHIGURE の `SilenceReason` を `computations.md §3.1` 全 26 種 `UndeterminedCode` と `NextAction` へ写像する。
+pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, Vec<NextAction>) {
+    let code = UndeterminedCode::parse(reason.code())
+        .unwrap_or(UndeterminedCode::ApplicabilityConditionNotMet);
+    match reason {
+        SilenceReason::UnobservedDependency { slots } => (
+            code,
+            format!("unobserved dependencies remain: {}", slots.join(", ")),
+            vec![NextAction::RunCommand {
+                command: "archsig plan-obs --from <handle>".to_owned(),
+                reason: "missing slot(s) must be observed before definitive verification"
+                    .to_owned(),
+            }],
+        ),
+        SilenceReason::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        } => (
+            UndeterminedCode::ResourceLimitExceeded,
+            detail.clone(),
+            vec![build_adjust_limit_action(limit_name, *limit, *observed)],
+        ),
+        SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations,
+            detail,
+        } => (
+            UndeterminedCode::GuardedOperationRequiresModelCheck,
+            detail.clone(),
+            vec![NextAction::RunTla {
+                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
+                reason: format!(
+                    "guarded operation(s) [{}] require bounded TLA+ model checking",
+                    guarded_operations.join(", ")
+                ),
+            }],
+        ),
+        SilenceReason::ApplicabilityConditionNotMet { detail, .. } => (
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            detail.clone(),
+            default_next_actions_for_undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                detail,
+            ),
+        ),
+        other => {
+            let detail = format!(
+                "{} ({})",
+                other.code(),
+                other.to_json().to_canonical_json_line()
             );
+            let acts = default_next_actions_for_undetermined(code, &detail);
+            (code, detail, acts)
         }
     }
-}
-
-pub(crate) fn build_limit_actions_from_code(
-    ir: &UnifiedIr,
-    code: UndeterminedCode,
-    detail: &str,
-) -> Vec<NextAction> {
-    if code != UndeterminedCode::ResourceLimitExceeded {
-        return Vec::new();
-    }
-    let (lname, cur, obs) = detect_limit_from_detail(&ir.limits, detail);
-    vec![build_adjust_limit_action(lname, cur, obs)]
 }
 
 /// 26 種の判定不能コードそれぞれに対して、具体的な回復・次手アクションを生成する。
@@ -284,11 +208,11 @@ pub fn default_next_actions_for_undetermined(
                 reason: detail.to_owned(),
             },
         ],
-        UndeterminedCode::ResourceLimitExceeded => {
-            let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
-            let (lname, cur, obs) = detect_limit_from_detail(&defaults, detail);
-            vec![build_adjust_limit_action(lname, cur, obs)]
-        }
+        UndeterminedCode::ResourceLimitExceeded => vec![NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec!["raise_limit".to_owned(), "simplify_scope".to_owned()],
+            reason: detail.to_owned(),
+        }],
         UndeterminedCode::ApplicabilityConditionNotMet => vec![NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,
             options: vec![
@@ -300,6 +224,53 @@ pub fn default_next_actions_for_undetermined(
     }
 }
 
+/// SHIGURE の `SilenceReason` から構造化資源上限情報を抽出する。
+pub fn silence_reason_limit_info(reason: &SilenceReason) -> Option<ResourceLimitInfo> {
+    match reason {
+        SilenceReason::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            ..
+        } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
+        _ => None,
+    }
+}
+
+/// SHIGURE の `SilenceReason` から未観測スロット一覧を抽出する。
+pub fn silence_reason_unobserved_slots(reason: &SilenceReason) -> &[String] {
+    match reason {
+        SilenceReason::UnobservedDependency { slots } => slots.as_slice(),
+        _ => &[],
+    }
+}
+
+/// SHIGURE の `SilenceReason` からガード付き操作一覧を抽出する。
+pub fn silence_reason_guarded_operations(reason: &SilenceReason) -> &[String] {
+    match reason {
+        SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations, ..
+        } => guarded_operations.as_slice(),
+        _ => &[],
+    }
+}
+
+/// 判定不能コードと構造化資源上限情報から回復アクション列を生成する。
+pub fn actions_for_undetermined(
+    code: UndeterminedCode,
+    limit_info: Option<&ResourceLimitInfo>,
+    detail: &str,
+) -> Vec<NextAction> {
+    if let Some(info) = limit_info {
+        return vec![build_adjust_limit_action(
+            &info.limit_name,
+            info.limit,
+            info.observed,
+        )];
+    }
+    default_next_actions_for_undetermined(code, detail)
+}
+
 /// 欠測スロット列から統一文字列表現 `"@snap/subj.field"` の一覧を作る。
 pub(crate) fn missing_slot_labels(missing_slots: &[MissingSlot]) -> Vec<String> {
     missing_slots
@@ -308,68 +279,7 @@ pub(crate) fn missing_slot_labels(missing_slots: &[MissingSlot]) -> Vec<String> 
         .collect()
 }
 
-/// `detail` 文面からガード付き操作名リストを抽出する（`[a, b]` または `` `a` `` 形式に対応）。
-fn extract_guarded_ops_from_detail(detail: &str) -> Vec<String> {
-    let mut ops = Vec::new();
-    for marker in ["guarded operations [", "guarded operation(s) ["] {
-        if let Some((_, rest)) = detail.split_once(marker)
-            && let Some((inside, _)) = rest.split_once(']')
-        {
-            for part in inside.split(',') {
-                let trimmed = part.trim();
-                if !trimmed.is_empty() {
-                    ops.push(trimmed.to_owned());
-                }
-            }
-        }
-    }
-    if ops.is_empty() {
-        let mut rest = detail;
-        while let Some((_, after_open)) = rest.split_once('`') {
-            let Some((inside, after_close)) = after_open.split_once('`') else {
-                break;
-            };
-            rest = after_close;
-            for part in inside.split(',') {
-                let trimmed = part.trim();
-                if !trimmed.is_empty() && !matches!(trimmed, "when" | "operation" | "tla") {
-                    ops.push(trimmed.to_owned());
-                }
-            }
-        }
-    }
-    ops.sort();
-    ops.dedup();
-    ops
-}
-
-/// `UnifiedIr` に実在するガード付き操作の `op.qname` のみを受理して抽出し、一致なし時は IR 全件へフォールバックする。
-fn extract_guarded_ops_from_detail_for_ir(ir: &UnifiedIr, detail: &str) -> Vec<String> {
-    let raw = extract_guarded_ops_from_detail(detail);
-    let mut matched = Vec::new();
-    for cand in raw {
-        if let Some(op) = ir.operation_system.operations.get(&cand)
-            && op.is_guarded
-        {
-            matched.push(op.qname.clone());
-            continue;
-        }
-        for op in ir.operation_system.operations.values() {
-            if op.is_guarded && (op.name == cand || op.qname.ends_with(&format!(".{cand}"))) {
-                matched.push(op.qname.clone());
-            }
-        }
-    }
-    matched.sort();
-    matched.dedup();
-    if matched.is_empty() {
-        collect_ir_guarded_operations(ir)
-    } else {
-        matched
-    }
-}
-
-fn collect_ir_guarded_operations(ir: &UnifiedIr) -> Vec<String> {
+pub(crate) fn collect_ir_guarded_operations(ir: &UnifiedIr) -> Vec<String> {
     let mut ops: Vec<String> = ir
         .operation_system
         .operations
@@ -425,19 +335,47 @@ pub(crate) fn silence_reason_to_finding_detail(
                 &[("coeff_domain", domain.wire())],
             )
         }
+        SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations, ..
+        } => archsig_ir::finding_detail::guarded_ops_detail(
+            detail,
+            guarded_operations.clone(),
+            None,
+        ),
         SilenceReason::ApplicabilityConditionNotMet { condition, .. } => {
-            if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-                let ops = extract_guarded_ops_from_detail(&detail);
-                archsig_ir::finding_detail::guarded_ops_detail(detail, ops, None)
-            } else {
-                archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code,
-                    detail,
-                    &[("condition", WireJson::Str(condition.clone()))],
-                )
-            }
+            archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail,
+                &[("condition", WireJson::Str(condition.clone()))],
+            )
         }
         _ => archsig_ir::finding_detail::undetermined_detail(code, detail),
+    }
+}
+
+/// 構造化 `ResourceLimitInfo` を伴う `resource_limit_exceeded` の `Finding` を構築する。
+pub fn make_resource_limit_finding(
+    id: impl Into<String>,
+    title: impl Into<String>,
+    detail: impl Into<String>,
+    info: &ResourceLimitInfo,
+) -> Finding {
+    Finding {
+        id: id.into(),
+        kind: FindingKind::UndeterminedReason,
+        severity: Severity::Blocking,
+        code: FindingCode::Undetermined(UndeterminedCode::ResourceLimitExceeded),
+        title: title.into(),
+        detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+            UndeterminedCode::ResourceLimitExceeded,
+            detail.into(),
+            &[
+                ("limit_name", WireJson::Str(info.limit_name.clone())),
+                ("limit", WireJson::Nat(info.limit)),
+                ("observed", WireJson::Nat(info.observed)),
+            ],
+        ),
+        locations: Vec::new(),
     }
 }
 
@@ -459,29 +397,15 @@ pub fn make_undetermined_finding(
             )
         }
         UndeterminedCode::GuardedOperationRequiresModelCheck => {
-            let ops = extract_guarded_ops_from_detail(&d);
-            archsig_ir::finding_detail::guarded_ops_detail(d, ops, None)
-        }
-        UndeterminedCode::ResourceLimitExceeded => {
-            let defaults = archsig_common::shigure_limits::ShigureLimitConfig::default();
-            let (lname, cur, obs) = detect_limit_from_detail(&defaults, &d);
-            archsig_ir::finding_detail::undetermined_detail_with_extras(
-                code,
-                d,
-                &[
-                    ("limit_name", WireJson::Str(lname.to_owned())),
-                    ("limit", WireJson::Nat(cur)),
-                    ("observed", WireJson::Nat(obs)),
-                ],
-            )
+            archsig_ir::finding_detail::guarded_ops_detail(d, Vec::new(), None)
         }
         _ => archsig_ir::finding_detail::undetermined_detail(code, d),
     };
     Finding {
         id: id.into(),
-        kind: archsig_ir::FindingKind::UndeterminedReason,
-        severity: archsig_ir::Severity::Blocking,
-        code: code.as_str().to_owned(),
+        kind: FindingKind::UndeterminedReason,
+        severity: Severity::Blocking,
+        code: FindingCode::Undetermined(code),
         title: title.into(),
         detail: detail_json,
         locations: missing_slots
@@ -489,20 +413,6 @@ pub fn make_undetermined_finding(
             .flat_map(|s| s.suggested_locations.iter().cloned())
             .collect(),
     }
-}
-
-/// `finalize_undetermined_outcome` への入力パラメータ。
-pub struct UndeterminedOutcomeArgs<'a> {
-    pub command: &'a str,
-    pub canonical_args: &'a str,
-    pub code: UndeterminedCode,
-    pub detail: String,
-    pub backends_used: Vec<BackendKind>,
-    pub scope_kind: ProofScopeKind,
-    pub vacuously_true_empty_fiber: bool,
-    pub missing_slots: Vec<MissingSlot>,
-    pub next_actions: Vec<NextAction>,
-    pub inputs_doc: WireJson,
 }
 
 /// ガード付き操作名リストを明示して `guarded_operation_requires_model_check` の `Finding` を構築する。
@@ -518,148 +428,106 @@ pub fn make_guarded_undetermined_finding(
     let d = detail.into();
     Finding {
         id: id.into(),
-        kind: archsig_ir::FindingKind::UndeterminedReason,
-        severity: archsig_ir::Severity::Blocking,
-        code: UndeterminedCode::GuardedOperationRequiresModelCheck
-            .as_str()
-            .to_owned(),
+        kind: FindingKind::UndeterminedReason,
+        severity: Severity::Blocking,
+        code: FindingCode::Undetermined(UndeterminedCode::GuardedOperationRequiresModelCheck),
         title: title.into(),
         detail: archsig_ir::finding_detail::guarded_ops_detail(d, guarded_operations, snapshot),
         locations: Vec::new(),
     }
 }
 
-/// ガード付き操作の `Verdict::Undetermined` 確定ヘルパ（`guarded_operations` に実 `op.qname` 列を格納する）。
-pub fn finalize_guarded_undetermined_outcome(
-    ctx: &CompileCtx<'_>,
-    cache_key: Option<&CommandCacheKey>,
-    args: UndeterminedOutcomeArgs<'_>,
-    guarded_operations: Vec<String>,
-    snapshot: Option<&str>,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let ops = if guarded_operations.is_empty() {
-        collect_ir_guarded_operations(ctx.ir)
-    } else {
-        guarded_operations
-    };
-    let eff_actions = if !args.next_actions.is_empty() {
-        args.next_actions
-    } else {
-        default_next_actions_for_undetermined(args.code, &args.detail)
-    };
-    let finding = make_guarded_undetermined_finding(
-        format!("{}.undetermined.0", args.command),
-        format!("{}: undetermined ({})", args.command, args.code.as_str()),
-        args.detail.clone(),
-        ops,
-        snapshot,
-    );
-    finalize_compute_outcome(
-        ctx,
-        cache_key,
-        ComputeOutcomeArgs {
-            command: args.command,
-            canonical_args: args.canonical_args,
-            verdict: Verdict::Undetermined,
-            interrupt_kind: None,
-            summary: format!(
-                "{}: undetermined ({}): {}",
-                args.command,
-                args.code.as_str(),
-                args.detail
-            ),
-            findings: vec![finding],
-            candidates: Vec::new(),
-            missing_slots: args.missing_slots,
-            next_actions: eff_actions,
-            scope_kind: args.scope_kind,
-            backends_used: args.backends_used,
-            applicability_satisfied: false,
-            bounded: false,
-            vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
-            reevaluation_verified: false,
-            caveat: "undetermined; inspect next_actions or undetermined_code".to_owned(),
-            applicability_checks: vec![ApplicabilityCheck {
-                name: args.code.as_str().to_owned(),
-                passed: false,
-                detail: args.detail,
-            }],
-            certificates: BTreeMap::new(),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc: args.inputs_doc,
-        },
-    )
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// 共通の `Verdict::Undetermined` 確定ヘルパ。
-pub fn finalize_undetermined_outcome(
-    ctx: &CompileCtx<'_>,
-    cache_key: Option<&CommandCacheKey>,
-    args: UndeterminedOutcomeArgs<'_>,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-        let extracted = extract_guarded_ops_from_detail_for_ir(ctx.ir, &args.detail);
-        return finalize_guarded_undetermined_outcome(ctx, cache_key, args, extracted, None);
+    #[test]
+    fn custom_limit_name_preserved_and_none_limit_info_asks_human() {
+        let reason = SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_grobner_basis_steps".to_owned(),
+            limit: 12,
+            observed: 42,
+            detail: "basis computation exceeded custom step budget".to_owned(),
+        };
+        let info = silence_reason_limit_info(&reason).expect("expected structured ResourceLimitInfo");
+        assert_eq!(info.limit_name, "max_grobner_basis_steps");
+        assert_eq!(info.limit, 12);
+        assert_eq!(info.observed, 42);
+
+        let acts = actions_for_undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            Some(&info),
+            "basis computation exceeded custom step budget",
+        );
+        assert_eq!(
+            acts,
+            vec![NextAction::AdjustLimit {
+                limit_name: "max_grobner_basis_steps".to_owned(),
+                current: 12,
+                observed: 42,
+                command: "--limit max_grobner_basis_steps=42".to_owned(),
+            }]
+        );
+
+        let finding = make_resource_limit_finding(
+            "f_custom_limit",
+            "custom limit exceeded",
+            "basis computation exceeded custom step budget",
+            &info,
+        );
+        let WireJson::Obj(finding_map) = &finding.detail else {
+            panic!("expected WireJson::Obj detail");
+        };
+        assert_eq!(
+            finding_map.get("limit_name"),
+            Some(&WireJson::Str("max_grobner_basis_steps".to_owned()))
+        );
+        assert_eq!(finding_map.get("limit"), Some(&WireJson::Nat(12)));
+        assert_eq!(finding_map.get("observed"), Some(&WireJson::Nat(42)));
+
+        let fallback_acts = actions_for_undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            None,
+            "resource limit without metadata",
+        );
+        assert_eq!(fallback_acts.len(), 1);
+        assert!(matches!(
+            fallback_acts[0],
+            NextAction::AskHuman {
+                gate: HumanGate::ReviewConstraintsOrScope,
+                ..
+            }
+        ));
     }
-    let eff_actions = if !args.next_actions.is_empty() {
-        args.next_actions
-    } else if args.code == UndeterminedCode::ResourceLimitExceeded {
-        build_limit_actions_from_code(ctx.ir, args.code, &args.detail)
-    } else if args.code == UndeterminedCode::UnobservedDependency && !args.missing_slots.is_empty()
-    {
-        args.missing_slots
-            .iter()
-            .map(|s| NextAction::RecordObservation {
-                snapshot: s.snapshot.clone(),
-                subject: s.subject.clone(),
-                field: s.field.clone(),
-                suggested_locations: s.suggested_locations.clone(),
-                reason: format!("observe missing slot `{}.{}`", s.subject, s.field),
-            })
-            .collect()
-    } else {
-        default_next_actions_for_undetermined(args.code, &args.detail)
-    };
-    let finding = make_undetermined_finding(
-        format!("{}.undetermined.0", args.command),
-        args.code,
-        format!("{}: undetermined ({})", args.command, args.code.as_str()),
-        args.detail.clone(),
-        &args.missing_slots,
-    );
-    finalize_compute_outcome(
-        ctx,
-        cache_key,
-        ComputeOutcomeArgs {
-            command: args.command,
-            canonical_args: args.canonical_args,
-            verdict: Verdict::Undetermined,
-            interrupt_kind: None,
-            summary: format!(
-                "{}: undetermined ({}): {}",
-                args.command,
-                args.code.as_str(),
-                args.detail
-            ),
-            findings: vec![finding],
-            candidates: Vec::new(),
-            missing_slots: args.missing_slots,
-            next_actions: eff_actions,
-            scope_kind: args.scope_kind,
-            backends_used: args.backends_used,
-            applicability_satisfied: false,
-            bounded: false,
-            vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
-            reevaluation_verified: false,
-            caveat: "undetermined; inspect next_actions or undetermined_code".to_owned(),
-            applicability_checks: vec![ApplicabilityCheck {
-                name: args.code.as_str().to_owned(),
-                passed: false,
-                detail: args.detail,
-            }],
-            certificates: BTreeMap::new(),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc: args.inputs_doc,
-        },
-    )
+
+    #[test]
+    fn guarded_operation_silence_emits_structured_ops_without_detail_scraping() {
+        let reason = SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations: vec!["M.step_a".to_owned(), "M.step_b".to_owned()],
+            detail: "guarded operations exceed uniform algebraic word bound".to_owned(),
+        };
+        let (code, detail, acts) = map_silence_reason(&reason);
+        assert_eq!(code, UndeterminedCode::GuardedOperationRequiresModelCheck);
+        assert_eq!(
+            detail,
+            "guarded operations exceed uniform algebraic word bound"
+        );
+        assert!(matches!(
+            acts.first(),
+            Some(NextAction::RunTla { reason, .. })
+                if reason.contains("M.step_a") && reason.contains("M.step_b")
+        ));
+
+        let detail_json = silence_reason_to_finding_detail(&reason, &[]);
+        let WireJson::Obj(detail_map) = &detail_json else {
+            panic!("expected WireJson::Obj detail");
+        };
+        assert_eq!(
+            detail_map.get("guarded_operations"),
+            Some(&WireJson::Arr(vec![
+                WireJson::Str("M.step_a".to_owned()),
+                WireJson::Str("M.step_b".to_owned()),
+            ]))
+        );
+    }
 }

@@ -25,8 +25,8 @@ pub use archsig_lang::check::archmap::{
     CheckedBranch, CheckedBranchVal, DefaultSnapshotResolution,
 };
 pub use codes::{
-    BackendKind, FindingKind, HumanGate, InterruptKind, ProofScopeKind, Severity, SourceFreshness,
-    UndeterminedCode, Verdict, resolve_exit_code,
+    BackendKind, FindingKind, HumanGate, InterruptKind, ProofScopeKind, ResourceLimitInfo,
+    Severity, SourceFreshness, UndeterminedCode, Verdict, resolve_exit_code,
 };
 pub use envelope::{
     ApplicabilityCheck, CandidateEntry, EvidenceDoc, Finding, IssueItem, MissingSlot, NextAction,
@@ -37,8 +37,7 @@ pub use finding_codes::{DomainFindingCode, FindingCode};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
 pub use lower::{
-    lower_bundle, lower_bundle_with_cache, lower_value_expr, try_lower_value_expr,
-    try_lower_value_expr_with_type,
+    lower_bundle, lower_bundle_with_cache, try_lower_value_expr, try_lower_value_expr_with_type,
 };
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,

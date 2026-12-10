@@ -43,10 +43,18 @@ pub enum FiniteRepairStatus {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<archsig_ir::ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
     },
 }
+
+pub(crate) type RepairUndet = (
+    UndeterminedCode,
+    Option<archsig_ir::ResourceLimitInfo>,
+    String,
+    BTreeSet<SlotKey>,
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FiniteRepairOutcome {
@@ -168,6 +176,7 @@ pub fn solve_finite_repair_with_options(
             snapshot_id: snap_id,
             status: FiniteRepairStatus::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: format!(
                     "change `{}` contains `invertible` ring-unit clauses; algebraic backend required",
                     ch.qname
@@ -185,6 +194,7 @@ pub fn solve_finite_repair_with_options(
             snapshot_id: snap_id,
             status: FiniteRepairStatus::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
                 detail: format!(
                     "change `{}` fixed view depends on unobserved slot(s)",
                     ch.qname
@@ -198,7 +208,7 @@ pub fn solve_finite_repair_with_options(
     let default_cost = ch
         .default_cost
         .clone()
-        .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+        .unwrap_or_else(|| IrRat::from_int(1.into()));
 
     let has_scalar_params = ch.params.iter().any(|(_, pty)| type_qname(pty).is_none());
     let scalar_envs = if has_scalar_params {
@@ -218,7 +228,7 @@ pub fn solve_finite_repair_with_options(
 
     let max_pts = ir.limits.max_enum_points;
     let mut all_solutions: Vec<FiniteRepairSolution> = Vec::new();
-    let mut first_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
+    let mut first_undet: Option<RepairUndet> = None;
     let mut any_when_active = false;
     let mut any_allow_slots = false;
 
@@ -230,6 +240,7 @@ pub fn solve_finite_repair_with_options(
             if first_undet.is_none() {
                 first_undet = Some((
                     UndeterminedCode::UnobservedDependency,
+                    None,
                     format!(
                         "change `{}` `when` guard depends on unobserved slot(s)",
                         ch.qname
@@ -260,11 +271,12 @@ pub fn solve_finite_repair_with_options(
             AllowSlotsResult::Ready(s) => s,
             AllowSlotsResult::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
             } => {
                 if first_undet.is_none() {
-                    first_undet = Some((code, detail, missing_slots));
+                    first_undet = Some((code, limit_info, detail, missing_slots));
                 }
                 continue;
             }
@@ -301,11 +313,12 @@ pub fn solve_finite_repair_with_options(
                 }
                 FiniteRepairStatus::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                 } => {
                     if first_undet.is_none() {
-                        first_undet = Some((code, detail, missing_slots));
+                        first_undet = Some((code, limit_info, detail, missing_slots));
                     }
                 }
                 FiniteRepairStatus::Refuted { .. } => {}
@@ -340,12 +353,13 @@ pub fn solve_finite_repair_with_options(
     }
 
     if all_solutions.is_empty() {
-        if let Some((code, detail, missing_slots)) = first_undet {
+        if let Some((code, limit_info, detail, missing_slots)) = first_undet {
             return Ok(FiniteRepairOutcome {
                 change_qname: ch.qname.clone(),
                 snapshot_id: snap_id.clone(),
                 status: FiniteRepairStatus::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                 },
@@ -357,6 +371,7 @@ pub fn solve_finite_repair_with_options(
                 snapshot_id: snap_id.clone(),
                 status: FiniteRepairStatus::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!(
                         "change `{}` `when` guard does not hold for any subject tuple in `{snap_id}`",
                         ch.qname
@@ -371,6 +386,7 @@ pub fn solve_finite_repair_with_options(
                 snapshot_id: snap_id.clone(),
                 status: FiniteRepairStatus::Undetermined {
                     code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    limit_info: None,
                     detail: format!("change `{}` exposes no finite mutable slots", ch.qname),
                     missing_slots: BTreeSet::new(),
                 },
@@ -446,6 +462,7 @@ pub(crate) enum AllowSlotsResult {
     Ready(Vec<AllowedSlotChoice>),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<archsig_ir::ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
     },
@@ -561,6 +578,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
                     EvalVal::Unknown { missing_slots } => {
                         return Ok(AllowSlotsResult::Undetermined {
                             code: UndeterminedCode::UnobservedDependency,
+                            limit_info: None,
                             detail: format!(
                                 "change `{}` allow `{target}.{field}` depends on unobserved slot(s)",
                                 ch.qname
@@ -582,7 +600,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
                 {
                     entry
                         .choices
-                        .push((b.clone(), IrRat::new(0.into(), 1.into())));
+                        .push((b.clone(), IrRat::from_int(0.into())));
                 }
                 for (cv, cc) in choices {
                     if !entry.choices.iter().any(|(v, _)| values_equal(v, &cv)) {
@@ -609,7 +627,7 @@ struct RepairSearchCtx<'a> {
     control: Option<&'a Control>,
     visited_count: usize,
     valid_solutions: Vec<FiniteRepairSolution>,
-    saw_undetermined: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
+    saw_undetermined: Option<RepairUndet>,
 }
 
 fn enumerate_repairs(
@@ -624,20 +642,23 @@ fn enumerate_repairs(
     if idx == rctx.slots.len() {
         rctx.visited_count += 1;
         if rctx.visited_count > rctx.max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    rctx.max_pts as u64,
+                    rctx.visited_count as u64,
+                ),
+                format!(
                     "finite repair space exceeded max_enum_points={}",
                     rctx.max_pts
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
 
         let mut overlay = SnapshotOverlay::for_snapshot(rctx.snap_id);
         let mut assignments = BTreeMap::new();
         let mut changed_scope = BTreeSet::new();
-        let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+        let mut total_cost = IrRat::from_int(BigInt::from(0));
 
         for (k, (val, c, is_changed)) in current.iter() {
             overlay.insert_known(k.clone(), val.clone());
@@ -665,10 +686,11 @@ fn enumerate_repairs(
         if let Some(undet) = inv_outcomes.iter().find_map(|o| match &o.status {
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
-            } => Some((*code, detail.clone(), missing_slots.clone())),
+            } => Some((*code, limit_info.clone(), detail.clone(), missing_slots.clone())),
             _ => None,
         }) {
             if rctx.saw_undetermined.is_none() {
@@ -692,6 +714,7 @@ fn enumerate_repairs(
                 if rctx.saw_undetermined.is_none() {
                     rctx.saw_undetermined = Some((
                         UndeterminedCode::UnobservedDependency,
+                        None,
                         format!(
                             "change `{}` goal expression depends on {} unobserved slot(s)",
                             rctx.ch.qname,
@@ -717,6 +740,7 @@ fn enumerate_repairs(
                 if rctx.saw_undetermined.is_none() {
                     rctx.saw_undetermined = Some((
                         UndeterminedCode::UnobservedDependency,
+                        None,
                         format!(
                             "change `{}` fixed view preservation depends on {} unobserved slot(s)",
                             rctx.ch.qname,
@@ -745,7 +769,7 @@ fn enumerate_repairs(
         let eff_cost = if is_changed {
             cost.clone()
         } else {
-            IrRat::new(0.into(), 1.into())
+            IrRat::from_int(0.into())
         };
         current.insert(
             (slot.subject_id.clone(), slot.field_name.clone()),
@@ -848,14 +872,17 @@ pub(crate) fn check_goal_exprs(
         };
         total_tuples = total_tuples.saturating_mul(matches.len());
         if total_tuples > max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    total_tuples as u64,
+                ),
+                format!(
                     "change `{}` goal enumeration {} exceeds max_enum_points={max_pts}",
                     ch.qname, total_tuples
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         domains.push((pname.clone(), matches));
     }

@@ -8,9 +8,7 @@ use crate::shigure_bridge::{
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::{
-    IrMigration, IrMigrationClause, IrOperation, IrResult, UndeterminedCode, UnifiedIr,
-};
+use archsig_ir::{IrMigration, IrMigrationClause, IrOperation, IrResult, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::typed::{TypedExpr, TypedExprKind};
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -47,8 +45,45 @@ pub(crate) enum MigrateProtoExec {
     None,
     Ready(Box<MigrateProtocolOutcome>),
     Inapplicable(String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Interrupted(Signal, String),
+}
+
+fn poly_lower_err_to_migrate_proto(
+    err: crate::poly_lower::PolyLowerError,
+    inapplicable_msg: String,
+) -> MigrateProtoExec {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => MigrateProtoExec::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => MigrateProtoExec::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                Some(info),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ),
+        ),
+        PolyLowerError::Unobserved(slots) => {
+            MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
+                archsig_ir::UndeterminedCode::UnobservedDependency,
+                None,
+                crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                Vec::new(),
+                inapplicable_msg,
+            ))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(_) => {
+            MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::simple(
+                archsig_ir::UndeterminedCode::UnsupportedCoeffRing,
+                inapplicable_msg,
+            ))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => MigrateProtoExec::Inapplicable(inapplicable_msg),
+    }
 }
 
 struct ProtoPhaseInfo {
@@ -247,11 +282,13 @@ pub(crate) fn run_migrate_protocol(
             let polys = match formula_to_poly_equations(w, &env) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(MigrateProtoExec::Inapplicable(format!(
-                        "phase `{}` `when` clause requires polynomial equality for protocol lowering: {}",
-                        ph.id,
-                        e.message()
-                    )));
+                    return Ok(poly_lower_err_to_migrate_proto(
+                        e,
+                        format!(
+                            "phase `{}` `when` clause requires polynomial equality for protocol lowering",
+                            ph.id
+                        ),
+                    ));
                 }
             };
             for (li, poly) in polys.into_iter().enumerate() {
@@ -327,11 +364,13 @@ pub(crate) fn run_migrate_protocol(
                 let pe = match expr_to_poly(&pa.value, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "operation `{via_name}` post-assignment to `{}` is non-polynomial: {}",
-                            pa.field,
-                            e.message()
-                        )));
+                        return Ok(poly_lower_err_to_migrate_proto(
+                            e,
+                            format!(
+                                "operation `{via_name}` post-assignment to `{}` is non-polynomial",
+                                pa.field
+                            ),
+                        ));
                     }
                 };
                 updates.insert(coord_key.clone(), pe);
@@ -340,10 +379,12 @@ pub(crate) fn run_migrate_protocol(
                 let polys = match formula_to_poly_equations(w, &env) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "operation `{via_name}` `when` guard requires polynomial equality: {}",
-                            e.message()
-                        )));
+                        return Ok(poly_lower_err_to_migrate_proto(
+                            e,
+                            format!(
+                                "operation `{via_name}` `when` guard requires polynomial equality"
+                            ),
+                        ));
                     }
                 };
                 for (wi, p) in polys.into_iter().enumerate() {
@@ -739,9 +780,21 @@ fn eval_path_spec(
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(Err(MigrateProtoExec::Interrupted(signal, detail)))
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            Ok(Err(MigrateProtoExec::Undetermined(code, detail)))
-        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => Ok(Err(MigrateProtoExec::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+            ),
+        ))),
         Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
     }
 }

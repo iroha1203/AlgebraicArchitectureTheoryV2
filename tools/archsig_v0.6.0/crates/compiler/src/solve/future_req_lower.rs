@@ -1,8 +1,8 @@
 //! `solve --future-req` 用の IR 低下・比較理論・基点・方向解析ヘルパー。
 
 use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, polys_to_affine_rows,
-    provenance_to_source_ref, scalar_from_typed_ir_value,
+    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
+    scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
 use crate::solve::SolveRequest;
@@ -15,12 +15,12 @@ use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
 use archsig_ir::{
     FieldState, IrChange, IrChangeClause, IrError, IrInvariant, IrSnapshot, IrView,
-    UndeterminedCode, UnifiedIr,
+    ResourceLimitInfo, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
-use archsig_shigure::algebra::poly::{AlgebraError, Poly};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, try_affine_rows};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec,
@@ -36,18 +36,54 @@ pub(crate) enum FreqErrKind {
     Interrupted(Signal, String),
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
-        limit_hint: Option<(&'static str, u64, u64)>,
     },
 }
 
 fn freq_undet(code: UndeterminedCode, detail: String) -> FreqErrKind {
     FreqErrKind::Undetermined {
         code,
+        limit_info: None,
         detail,
         missing_slots: BTreeSet::new(),
-        limit_hint: None,
+    }
+}
+
+fn poly_lower_err_to_freq_err(
+    snap_id: &str,
+    err: crate::poly_lower::PolyLowerError,
+    context: &str,
+) -> FreqErrKind {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => FreqErrKind::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => FreqErrKind::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(info),
+            detail,
+            missing_slots: BTreeSet::new(),
+        },
+        PolyLowerError::Unobserved(slots) => {
+            let joined = slots.iter().cloned().collect::<Vec<_>>().join(", ");
+            FreqErrKind::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail: format!("{context}: unobserved slot(s): {joined}"),
+                missing_slots: crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &slots),
+            }
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => freq_undet(
+            UndeterminedCode::UnsupportedCoeffRing,
+            format!("{context}: {detail}"),
+        ),
+        PolyLowerError::NonPolynomial(detail)
+        | PolyLowerError::EqualityExpected(detail)
+        | PolyLowerError::Nonlinear(detail) => freq_undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{context}: {detail}"),
+        ),
     }
 }
 
@@ -61,11 +97,15 @@ fn map_freq_tuples(
         Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
             Err(FreqErrKind::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    actual as u64,
+                )),
                 detail: format!(
                     "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
                 ),
                 missing_slots: BTreeSet::new(),
-                limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
             })
         }
     }
@@ -221,11 +261,16 @@ fn map_base_point_err<T>(
             Err(FreqErrKind::Interrupted(signal, detail))
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
-        })) => Err(freq_undet(
-            UndeterminedCode::ResourceLimitExceeded,
-            format!("[{limit_name}] {detail}"),
-        )),
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Err(FreqErrKind::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
+            missing_slots: BTreeSet::new(),
+        }),
         Ok(Err(_)) | Err(_) => Ok(None),
     }
 }
@@ -238,10 +283,14 @@ fn solve_base_point_candidates(
     domain: &CoeffDomain,
 ) -> Result<Vec<MultiLiftNamedVecSpec>, FreqErrKind> {
     let zero_lit = match domain {
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())
-            .unwrap_or_else(|| ScalarLit::int(BigInt::from(0))),
-        _ => ScalarLit::rat(BigInt::from(0), BigInt::from(1))
-            .unwrap_or_else(|| ScalarLit::int(BigInt::from(0))),
+        CoeffDomain::Fp(p) => ScalarLit::Fp {
+            value: num_bigint::BigUint::from(0u32),
+            modulus: p.clone(),
+        },
+        _ => ScalarLit::Q {
+            num: BigInt::from(0),
+            den: BigInt::from(1),
+        },
     };
 
     let mut values = BTreeMap::new();
@@ -264,18 +313,16 @@ fn solve_base_point_candidates(
                 for p in &t_zero_laws {
                     polys.push(Poly::from_expr_q(p, &bind)?);
                 }
-                if polys.iter().all(Poly::is_affine) {
-                    let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &Rat::zero());
-                    if let AffineSolutionField::Consistent { particular, .. } =
+                if let Some((mat, rhs)) = try_affine_rows(&polys, vord.len())
+                    && let AffineSolutionField::Consistent { particular, .. } =
                         solve_affine_field(&mat, &rhs, vord.len(), &Rat::zero())?
-                    {
-                        return Ok(Some(
-                            particular
-                                .into_iter()
-                                .map(|val| ScalarLit::rat(val.num().clone(), val.den().clone()))
-                                .collect(),
-                        ));
-                    }
+                {
+                    return Ok(Some(
+                        particular
+                            .into_iter()
+                            .map(|val| ScalarLit::rat(val.num().clone(), val.den().clone()))
+                            .collect(),
+                    ));
                 }
                 Ok(None)
             }))?,
@@ -286,23 +333,21 @@ fn solve_base_point_candidates(
                     for pe in &t_zero_laws {
                         polys.push(Poly::from_expr_fp(pe, &bind, p)?);
                     }
-                    if polys.iter().all(Poly::is_affine) {
-                        let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &z);
-                        if let AffineSolutionField::Consistent { particular, .. } =
+                    if let Some((mat, rhs)) = try_affine_rows(&polys, vord.len())
+                        && let AffineSolutionField::Consistent { particular, .. } =
                             solve_affine_field(&mat, &rhs, vord.len(), &z)?
-                        {
-                            return Ok(Some(
-                                particular
-                                    .into_iter()
-                                    .map(|val| {
-                                        ScalarLit::fp(
-                                            BigInt::from(val.value().clone()),
-                                            val.modulus().clone(),
-                                        )
-                                    })
-                                    .collect(),
-                            ));
-                        }
+                    {
+                        return Ok(Some(
+                            particular
+                                .into_iter()
+                                .map(|val| {
+                                    ScalarLit::fp(
+                                        BigInt::from(val.value().clone()),
+                                        val.modulus().clone(),
+                                    )
+                                })
+                                .collect(),
+                        ));
                     }
                     Ok(None)
                 }))?
@@ -437,6 +482,18 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                 WhenEvalResult::Interrupted(sig, msg) => {
                     return Err(FreqErrKind::Interrupted(sig, msg));
                 }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(FreqErrKind::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        limit_info,
+                    });
+                }
                 WhenEvalResult::Invalid(msg) => {
                     return Err(freq_undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
@@ -454,7 +511,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     w_missing.len()
                 ),
                 missing_slots: w_missing,
-                limit_hint: None,
+                limit_info: None,
             });
         }
         if active_tuples.is_empty() {
@@ -500,10 +557,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
                 let p = expr_to_poly(value, &pre_env, 0).map_err(|e| {
-                    freq_undet(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!("allow `{target}.{field}`: {}", e.message()),
-                    )
+                    poly_lower_err_to_freq_err(ac.snap_id, e, &format!("allow `{target}.{field}`"))
                 })?;
                 let mut missing = BTreeSet::new();
                 collect_poly_missing(ac.snap_id, &p, &mut missing);
@@ -515,7 +569,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                             missing.len()
                         ),
                         missing_slots: missing,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 if let Some(prev) = slot_post_map.get(&(sid.clone(), field.clone())) {
@@ -558,10 +612,7 @@ fn lower_change_goals_into_laws(
         });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
             let polys = formula_to_poly_equations(gexpr, &env).map_err(|e| {
-                freq_undet(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!("goal lowering: {}", e.message()),
-                )
+                poly_lower_err_to_freq_err(inv_ctx.snap_id, e, "goal lowering")
             })?;
             for (ei, p) in polys.into_iter().enumerate() {
                 let mut missing = BTreeSet::new();
@@ -571,7 +622,7 @@ fn lower_change_goals_into_laws(
                         code: UndeterminedCode::UnobservedDependency,
                         detail: format!("goal depends on {} unobserved slot(s)", missing.len()),
                         missing_slots: missing,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 let lname = format!("{}__goal_{gi}_t{ti}_e{ei}", ch.qname);
@@ -657,16 +708,10 @@ fn lower_one_fixed_view(
             separate_pre_post: false,
         });
         let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
-            freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("fixed view `{}`: {}", vw.qname, e.message()),
-            )
+            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
         })?;
         let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
-            freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("fixed view `{}`: {}", vw.qname, e.message()),
-            )
+            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
         })?;
         let diff = PolyExpr::diff(p_post, p_pre);
         let mut missing = BTreeSet::new();
@@ -680,7 +725,7 @@ fn lower_one_fixed_view(
                     missing.len()
                 ),
                 missing_slots: missing,
-                limit_hint: None,
+                limit_info: None,
             });
         }
         let lname = format!("fix_view_{}_t{ti}", vw.qname);
@@ -751,11 +796,23 @@ fn lower_inv_into_laws(
                             slots.len()
                         ),
                         missing_slots: slots,
-                        limit_hint: None,
+                        limit_info: None,
                     });
                 }
                 WhenEvalResult::Interrupted(sig, msg) => {
                     return Err(FreqErrKind::Interrupted(sig, msg));
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(FreqErrKind::Undetermined {
+                        code,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        limit_info,
+                    });
                 }
                 WhenEvalResult::Invalid(msg) => {
                     return Err(freq_undet(
@@ -784,8 +841,13 @@ fn lower_inv_into_laws(
             post_field_vars: BTreeMap::new(),
             arg_vars: inv_ctx.arg_vars.clone(),
         };
-        let polys = formula_to_poly_equations(&inv.body, &env)
-            .map_err(|e| freq_undet(UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
+        let polys = formula_to_poly_equations(&inv.body, &env).map_err(|e| {
+            poly_lower_err_to_freq_err(
+                inv_ctx.snap_id,
+                e,
+                &format!("future_req invariant `{}`", inv.qname),
+            )
+        })?;
         for (ei, p) in polys.into_iter().enumerate() {
             let mut missing = BTreeSet::new();
             collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);
@@ -798,7 +860,7 @@ fn lower_inv_into_laws(
                         missing.len()
                     ),
                     missing_slots: missing,
-                    limit_hint: None,
+                    limit_info: None,
                 });
             }
             let lname = format!("{}_t{ti}_e{ei}", inv.qname);

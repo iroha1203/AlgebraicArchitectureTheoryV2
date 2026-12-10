@@ -144,7 +144,7 @@ pub use partition::{
     PartitionRefinementResult, RefinementInput, SeparatingContext, SeparatingWitness,
     enumerate_set_partitions, partition_refines, refine_partition,
 };
-pub use poly::{AlgebraError, ExprBindings, Monomial, Poly, VarOrder};
+pub use poly::{AlgebraError, ExprBindings, Monomial, Poly, VarOrder, try_affine_rows};
 pub use quotient::{
     DEFAULT_MAX_QUOTIENT_BRANCHES, DEFAULT_MAX_QUOTIENT_Y_PAIRS, QuotientStratum,
     quotient_membership_locus,

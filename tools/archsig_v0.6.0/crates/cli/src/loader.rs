@@ -50,7 +50,8 @@ pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String>
                 "`{}` exceeds --max-file-bytes ({max_bytes})",
                 path.display()
             ),
-        ),
+        )
+        .with_path(path.display().to_string()),
         _ => fs_err_to_ir(e),
     })?;
     String::from_utf8(bytes).map_err(|e| {
@@ -58,6 +59,7 @@ pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String>
             "invalid_utf8",
             format!("file `{}` is not valid UTF-8: {e}", path.display()),
         )
+        .with_path(path.display().to_string())
     })
 }
 
@@ -120,7 +122,8 @@ pub(crate) fn load_workspace_context_with_mode(
             return Err(IrError::invalid(
                 "missing_workspace",
                 "no `archsig.workspace` found and no `--schema`/`--law`/`--map` provided",
-            ));
+            )
+            .with_path("archsig.workspace"));
         }
         let synth = WorkspaceFile {
             doc_comments: Vec::new(),

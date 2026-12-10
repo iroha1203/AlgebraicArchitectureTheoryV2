@@ -299,7 +299,7 @@ pub(crate) fn build_verify_quantifier_spec(
             comp_ov.snapshot_id = Some(snap_id.to_owned());
         }
         for (sk, val) in assign {
-            comp_ov.insert_known((sk.1.clone(), sk.2.clone()), val.clone());
+            comp_ov.insert_known((sk.subject.clone(), sk.field.clone()), val.clone());
         }
         opts.overlay = Some(comp_ov);
         let eval_res = match evaluate_invariants(ctx.ir, &opts, Some(ctx.control)) {
@@ -372,7 +372,7 @@ pub(crate) fn collect_inv_missing_slots(
                 matches!(fstate, FieldState::Missing { .. })
             };
             if is_missing {
-                out.insert((snap_id.to_owned(), sid.clone(), fname.clone()));
+                out.insert(SlotKey::new(snap_id, sid, fname));
             }
         }
     }
@@ -460,13 +460,13 @@ fn collect_finite_slot_domains(
     let mut domains = Vec::with_capacity(missing_slots.len());
 
     for sk in missing_slots {
-        if sk.0 != snap_id {
+        if sk.snapshot != snap_id {
             continue;
         }
-        let Some(subj) = snap.subjects.get(&sk.1) else {
+        let Some(subj) = snap.subjects.get(&sk.subject) else {
             return QuantifierBuildOutcome::Unavailable;
         };
-        let Some(FieldState::Missing { ty }) = subj.fields.get(&sk.2) else {
+        let Some(FieldState::Missing { ty }) = subj.fields.get(&sk.field) else {
             return QuantifierBuildOutcome::Unavailable;
         };
         let vals = match enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)) {
@@ -550,11 +550,11 @@ fn apply_completion_in_place(
     })?;
 
     for (sk, val) in assign {
-        if let Some(subj) = snap.subjects.get_mut(&sk.1)
+        if let Some(subj) = snap.subjects.get_mut(&sk.subject)
             && let Some(ty) = ty_map.get(sk)
         {
             subj.fields.insert(
-                sk.2.clone(),
+                sk.field.clone(),
                 FieldState::Known {
                     value: val.clone(),
                     ty: (*ty).clone(),
@@ -578,5 +578,5 @@ fn format_solution_key(sol: &FiniteRepairSolution) -> String {
 }
 
 fn slot_label(k: &SlotKey) -> String {
-    format!("{}.{}.{}", k.0, k.1, k.2)
+    format!("{}.{}.{}", k.snapshot, k.subject, k.display_field())
 }

@@ -11,8 +11,8 @@ use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, enumerate_domain_values, eval_expr,
 };
 use archsig_ir::{
-    BinaryOp, FieldState, IrSnapshot, IrValue, ProvenanceRef, SourceLocation, TypedExpr,
-    TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
+    BinaryOp, FieldState, IrSnapshot, IrValue, ProvenanceRef, ResourceLimitInfo, SourceLocation,
+    TypedExpr, TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::expr::QuantKind;
 use archsig_lang::check::schema::ResolvedType;
@@ -49,6 +49,7 @@ pub(crate) fn lower_constraint_formula(
     if depth > 64 {
         return Some(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: "constraint lowering recursion limit exceeded".to_owned(),
             missing_slots: BTreeSet::new(),
             locations: acc.locs.clone(),
@@ -63,8 +64,17 @@ pub(crate) fn lower_constraint_formula(
     match &expr.kind {
         TypedExprKind::Bool(true) => None,
         TypedExprKind::Bool(false) => {
-            let one = int_to_scalar(&BigInt::from(1), acc.domain)
-                .unwrap_or_else(|_| ScalarLit::int(BigInt::from(1)));
+            let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
+                Ok(s) => s,
+                Err(e) => {
+                    return Some(poly_err_to_solve_outcome(
+                        &e,
+                        Some(acc.snap_id),
+                        None,
+                        acc.locs.clone(),
+                    ));
+                }
+            };
             acc.equalities.push(LoweredConstraint {
                 label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
                 poly: PolyExpr::constant(one),
@@ -107,12 +117,18 @@ pub(crate) fn lower_constraint_formula(
                 sub.var_polys.insert(name.clone(), vp);
                 lower_constraint_formula(body, &sub, acc, control, depth + 1)
             }
-            Err(e) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
+            Err(e) => Some(poly_err_to_solve_outcome(
+                &e,
+                Some(acc.snap_id),
+                None,
+                acc.locs.clone(),
+            )),
         },
         TypedExprKind::ViewCall { view_qname, args } => {
             let Some(view) = env.ir.visibility_cover.views.get(view_qname) else {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!("view `{view_qname}` not found"),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
@@ -120,7 +136,12 @@ pub(crate) fn lower_constraint_formula(
             };
             match build_view_sub_env(view, args, env, depth) {
                 Ok(sub) => lower_constraint_formula(&view.body, &sub, acc, control, depth + 1),
-                Err(e) => Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone())),
+                Err(e) => Some(poly_err_to_solve_outcome(
+                    &e,
+                    Some(acc.snap_id),
+                    None,
+                    acc.locs.clone(),
+                )),
             }
         }
         _ => {
@@ -146,8 +167,17 @@ pub(crate) fn lower_constraint_formula(
                 ) {
                     WhenEvalResult::True => return None,
                     WhenEvalResult::False => {
-                        let one = int_to_scalar(&BigInt::from(1), acc.domain)
-                            .unwrap_or_else(|_| ScalarLit::int(BigInt::from(1)));
+                        let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                return Some(poly_err_to_solve_outcome(
+                                    &e,
+                                    Some(acc.snap_id),
+                                    None,
+                                    acc.locs.clone(),
+                                ));
+                            }
+                        };
                         acc.equalities.push(LoweredConstraint {
                             label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
                             poly: PolyExpr::constant(one),
@@ -162,11 +192,33 @@ pub(crate) fn lower_constraint_formula(
                     WhenEvalResult::Interrupted(signal, detail) => {
                         return Some(SolveLowerOutcome::Interrupted { signal, detail });
                     }
-                    WhenEvalResult::Invalid(_) => {}
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return Some(SolveLowerOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
+                    WhenEvalResult::Invalid(msg) => {
+                        return Some(SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            limit_info: None,
+                            detail: msg,
+                            missing_slots: BTreeSet::new(),
+                            locations: acc.locs.clone(),
+                        });
+                    }
                 }
             }
             Some(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail: "constraint contains branching or non-algebraic formula construct"
                     .to_owned(),
                 missing_slots: BTreeSet::new(),
@@ -195,14 +247,18 @@ fn lower_binary_constraint(
                 });
                 None
             }
-            (Err(e), _) | (_, Err(e)) => {
-                Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone()))
-            }
+            (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(
+                &e,
+                Some(acc.snap_id),
+                None,
+                acc.locs.clone(),
+            )),
         },
         BinaryOp::LtEq | BinaryOp::GtEq => {
             if matches!(acc.domain, CoeffDomain::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::IntegerInequalityOutOfScope,
+                    limit_info: None,
                     detail:
                         "integer linear/polynomial inequalities (`<=`, `>=`) are out of Z SNF scope"
                             .to_owned(),
@@ -213,6 +269,7 @@ fn lower_binary_constraint(
             if !matches!(acc.domain, CoeffDomain::Q) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
                     detail: format!("order inequality requires Q domain, found {}", acc.domain),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
@@ -237,15 +294,19 @@ fn lower_binary_constraint(
                     });
                     None
                 }
-                (Err(e), _) | (_, Err(e)) => {
-                    Some(poly_err_to_solve_outcome(&e, None, acc.locs.clone()))
-                }
+                (Err(e), _) | (_, Err(e)) => Some(poly_err_to_solve_outcome(
+                    &e,
+                    Some(acc.snap_id),
+                    None,
+                    acc.locs.clone(),
+                )),
             }
         }
         BinaryOp::Lt | BinaryOp::Gt => {
             if matches!(acc.domain, CoeffDomain::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::IntegerInequalityOutOfScope,
+                    limit_info: None,
                     detail: "integer strict inequalities (`<`, `>`) are out of Z SNF scope"
                         .to_owned(),
                     missing_slots: BTreeSet::new(),
@@ -254,6 +315,7 @@ fn lower_binary_constraint(
             }
             Some(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
                 detail:
                     "strict inequalities (`<`, `>`) are outside closed halfspace/algebraic scope"
                         .to_owned(),
@@ -263,6 +325,7 @@ fn lower_binary_constraint(
         }
         _ => Some(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
             detail: format!(
                 "boolean operator `{op:?}` cannot be lowered to polynomial/halfspace constraints"
             ),
@@ -286,6 +349,11 @@ fn check_quant_enum_limit(
 ) -> Option<SolveLowerOutcome> {
     (count > acc.ir.limits.max_enum_points).then(|| SolveLowerOutcome::Undetermined {
         code: UndeterminedCode::ResourceLimitExceeded,
+        limit_info: Some(ResourceLimitInfo::new(
+            "max_enum_points",
+            acc.ir.limits.max_enum_points as u64,
+            count as u64,
+        )),
         detail: format!(
             "quantifier `{var}` domain size {count} exceeds max_enum_points={}",
             acc.ir.limits.max_enum_points
@@ -311,6 +379,7 @@ fn lower_quant_constraint(
     if !matches!(kind, QuantKind::Forall) {
         return Some(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::RationalChangeQuantification,
+            limit_info: None,
             detail: "existential quantifier inside solve constraint is out of scope".to_owned(),
             missing_slots: BTreeSet::new(),
             locations: acc.locs.clone(),
@@ -321,6 +390,7 @@ fn lower_quant_constraint(
             if matches!(rty, ResolvedType::Q | ResolvedType::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::RationalChangeQuantification,
+                    limit_info: None,
                     detail: format!("unexpanded infinite quantifier over `{var}` is out of scope"),
                     missing_slots: BTreeSet::new(),
                     locations: acc.locs.clone(),
@@ -333,11 +403,14 @@ fn lower_quant_constraint(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
+                    ..
                 }) => {
                     return Some(SolveLowerOutcome::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
                         locations: acc.locs.clone(),
@@ -346,6 +419,7 @@ fn lower_quant_constraint(
                 Err(_) => {
                     return Some(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::RationalChangeQuantification,
+                        limit_info: None,
                         detail: format!("non-finite quantifier domain for `{var}`"),
                         missing_slots: BTreeSet::new(),
                         locations: acc.locs.clone(),
@@ -399,6 +473,7 @@ fn lower_quant_constraint(
                         } else {
                             return Some(SolveLowerOutcome::Undetermined {
                                 code: UndeterminedCode::RationalChangeQuantification,
+                                limit_info: None,
                                 detail: format!("cannot lower quantified value for `{var}`"),
                                 missing_slots: BTreeSet::new(),
                                 locations: acc.locs.clone(),
@@ -436,13 +511,14 @@ fn lower_quant_constraint(
                         .insert(var.to_string(), PolyExpr::constant(sc));
                 } else if let IrValue::Rat(r) = &v
                     && matches!(acc.domain, CoeffDomain::Q)
-                    && let Some(sc) = ScalarLit::rat(r.num.clone(), r.den.clone())
+                    && let Some(sc) = ScalarLit::rat(r.num().clone(), r.den().clone())
                 {
                     sub.var_polys
                         .insert(var.to_string(), PolyExpr::constant(sc));
                 } else {
                     return Some(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::RationalChangeQuantification,
+                        limit_info: None,
                         detail: format!("unsupported quantified element type for `{var}`"),
                         missing_slots: BTreeSet::new(),
                         locations: acc.locs.clone(),
@@ -481,6 +557,7 @@ fn eval_ground_collection(
         Ok(EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs))) => Ok(xs),
         Ok(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
+            limit_info: None,
             detail: "quantifier collection depends on missing slot(s)".to_owned(),
             missing_slots,
             locations: trace.to_locations(),
@@ -488,8 +565,22 @@ fn eval_ground_collection(
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(SolveLowerOutcome::Interrupted { signal, detail })
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Err(SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            locations: trace.to_locations(),
+        }),
         _ => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::RationalChangeQuantification,
+            limit_info: None,
             detail: "quantifier collection cannot be statically evaluated".to_owned(),
             missing_slots: BTreeSet::new(),
             locations: Vec::new(),
@@ -587,6 +678,11 @@ pub(crate) enum WhenEvalResult {
         slots: BTreeSet<SlotKey>,
         locs: Vec<SourceLocation>,
     },
+    Undetermined {
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        detail: String,
+    },
     Invalid(String),
     Interrupted(Signal, String),
 }
@@ -632,22 +728,47 @@ pub(crate) fn eval_fixed_when(
         Err(EvalError::Interrupted { signal, detail }) => {
             WhenEvalResult::Interrupted(signal, detail)
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                WhenEvalResult::Missing {
+                    slots: missing_slots,
+                    locs: trace.to_locations(),
+                }
+            } else {
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                }
+            }
+        }
         Err(e) => WhenEvalResult::Invalid(e.to_string()),
     }
+}
+
+fn push_raw_missing_slots<'a>(
+    snap_id: &str,
+    raw: impl IntoIterator<Item = &'a String>,
+    out: &mut BTreeSet<SlotKey>,
+) {
+    out.extend(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), raw));
 }
 
 pub(crate) fn collect_poly_missing(snap_id: &str, poly: &PolyExpr, out: &mut BTreeSet<SlotKey>) {
     let mut raw = BTreeSet::new();
     poly.collect_unobserved(&mut raw);
-    for s in raw {
-        if let Some((sid, fld)) = s.split_once('.') {
-            out.insert((snap_id.to_owned(), sid.to_owned(), fld.to_owned()));
-        }
-    }
+    push_raw_missing_slots(snap_id, &raw, out);
 }
 
 pub(crate) fn poly_err_to_solve_outcome(
     e: &PolyLowerError,
+    snap_id: Option<&str>,
     detail: Option<String>,
     locations: Vec<SourceLocation>,
 ) -> SolveLowerOutcome {
@@ -657,10 +778,19 @@ pub(crate) fn poly_err_to_solve_outcome(
             detail: detail.clone(),
         };
     }
+    let limit_info = match e {
+        PolyLowerError::ResourceLimitExceeded { info, .. } => Some(info.clone()),
+        _ => None,
+    };
+    let mut missing_slots = BTreeSet::new();
+    if let (PolyLowerError::Unobserved(raw), Some(sid)) = (e, snap_id) {
+        push_raw_missing_slots(sid, raw, &mut missing_slots);
+    }
     SolveLowerOutcome::Undetermined {
         code: map_poly_lower_code(e),
+        limit_info,
         detail: detail.unwrap_or_else(|| e.message()),
-        missing_slots: BTreeSet::new(),
+        missing_slots,
         locations,
     }
 }
@@ -669,7 +799,7 @@ pub(crate) fn map_poly_lower_code(e: &PolyLowerError) -> UndeterminedCode {
     match e {
         PolyLowerError::UnsupportedCoeffDomain(_) => UndeterminedCode::UnsupportedCoeffRing,
         PolyLowerError::Unobserved(_) => UndeterminedCode::UnobservedDependency,
-        PolyLowerError::ResourceLimitExceeded(_) => UndeterminedCode::ResourceLimitExceeded,
+        PolyLowerError::ResourceLimitExceeded { .. } => UndeterminedCode::ResourceLimitExceeded,
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_)

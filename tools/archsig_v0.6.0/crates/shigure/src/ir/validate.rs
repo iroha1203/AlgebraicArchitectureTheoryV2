@@ -853,3 +853,93 @@ pub(crate) fn validate_presentation_ref_checked_params(
 
     Ok(())
 }
+
+/// 22 スライス共通のプロベナンス検証方針。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProvenancePolicy {
+    AllowEmpty,
+    RequireNonEmpty,
+}
+
+/// 全 22 タスクスライス共通の検証済みヘッダ情報（既存 `*TaskSpec` フィールド互換を維持）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskHeader {
+    pub name: String,
+    pub coeff_domain: Option<CoeffDomain>,
+    pub provenance: Provenance,
+}
+
+/// 全 22 スライスが経由する純粋（TLS 非依存）入力検証コンテキスト。
+pub struct ValidationCtx<'a> {
+    slice: &'static str,
+    task_name: &'a str,
+    coeff_domain: Option<&'a CoeffDomain>,
+}
+
+impl<'a> ValidationCtx<'a> {
+    pub fn begin(
+        slice: &'static str,
+        name: &'a str,
+        coeff_domain: Option<&'a CoeffDomain>,
+        provenance: &Provenance,
+        prov_policy: ProvenancePolicy,
+    ) -> Result<Self, ValidationError> {
+        require_non_empty(name, &format!("{slice}.name"))?;
+        let ctx = format!("{slice} `{name}`");
+        match prov_policy {
+            ProvenancePolicy::AllowEmpty => validate_provenance(provenance, &ctx)?,
+            ProvenancePolicy::RequireNonEmpty => validate_nonempty_provenance(provenance, &ctx)?,
+        }
+        if let Some(cd) = coeff_domain {
+            validate_coeff_domain(cd, &ctx)?;
+        }
+        Ok(Self {
+            slice,
+            task_name: name,
+            coeff_domain,
+        })
+    }
+
+    pub fn label(&self, sub: &str) -> String {
+        format!("{} `{}`.{sub}", self.slice, self.task_name)
+    }
+
+    pub fn check_scalar(&self, lit: &ScalarLit, sub: &str) -> Result<(), ValidationError> {
+        let cd = self
+            .coeff_domain
+            .expect("ValidationCtx::check_scalar requires coeff_domain");
+        validate_scalar_lit(lit, cd, &self.label(sub))
+    }
+
+    pub fn check_poly(
+        &self,
+        expr: &PolyExpr,
+        states: &BTreeSet<String>,
+        args: &BTreeSet<String>,
+        params: &BTreeSet<String>,
+        sub: &str,
+    ) -> Result<(), ValidationError> {
+        let cd = self
+            .coeff_domain
+            .expect("ValidationCtx::check_poly requires coeff_domain");
+        validate_poly_expr(expr, cd, states, args, params, &self.label(sub))
+    }
+
+    pub fn check_unique_non_empty<'s>(
+        &self,
+        names: impl IntoIterator<Item = &'s str>,
+        kind: &'static str,
+    ) -> Result<BTreeSet<String>, ValidationError> {
+        let mut seen = BTreeSet::new();
+        for name in names {
+            require_non_empty(name, kind)?;
+            if !seen.insert(name.to_owned()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind,
+                    name: name.to_owned(),
+                });
+            }
+        }
+        Ok(seen)
+    }
+}

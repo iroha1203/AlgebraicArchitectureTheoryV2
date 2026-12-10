@@ -7,7 +7,7 @@ use crate::ir::change::NamedPoly;
 use crate::ir::diagnostics::{SupportedNerveSpec, validate_supported_nerve};
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr};
-use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_provenance};
+use crate::ir::validate::ValidationError;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 有限有向単純グラフの 1 辺仕様（`from -> to`, offset `b_e`）。
@@ -133,6 +133,14 @@ pub struct CheckedAtlasTask {
 }
 
 impl CheckedAtlasTask {
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &AtlasTaskSpec {
         &self.spec
     }
@@ -141,19 +149,14 @@ impl CheckedAtlasTask {
 /// `AtlasTaskSpec` を検証して `CheckedAtlasTask` を構築する。
 /// 注意: グラフ連結性は計算核側で適用条件検査し、非連結グラフは沈黙（`disconnected_graph_out_of_scope`）を返す。
 pub fn validate_atlas_task(spec: AtlasTaskSpec) -> Result<CheckedAtlasTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(ValidationError::EmptyName {
-            context: "atlas_task".to_owned(),
-        });
-    }
+    let _vctx = crate::ir::validate::ValidationCtx::begin(
+        "atlas_task",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        crate::ir::validate::ProvenancePolicy::RequireNonEmpty,
+    )?;
     let ctx = format!("atlas_task `{}`", spec.name);
-    validate_coeff_domain(&spec.coeff_domain, &ctx)?;
-    if spec.provenance.origins.is_empty() {
-        return Err(ValidationError::ConversionError {
-            detail: format!("missing provenance in {ctx}"),
-        });
-    }
-    validate_provenance(&spec.provenance, &ctx)?;
 
     let dom = &spec.coeff_domain;
     let empty_vars = BTreeSet::new();

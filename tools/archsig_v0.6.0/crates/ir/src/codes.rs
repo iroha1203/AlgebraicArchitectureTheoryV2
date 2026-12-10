@@ -498,3 +498,21 @@ impl SourceFreshness {
         }
     }
 }
+
+/// 資源上限超過時の構造化メタデータ（文字面逆パースを排し全層で厳密伝播する）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResourceLimitInfo {
+    pub limit_name: String,
+    pub limit: u64,
+    pub observed: u64,
+}
+
+impl ResourceLimitInfo {
+    pub fn new(limit_name: impl Into<String>, limit: u64, observed: u64) -> Self {
+        Self {
+            limit_name: limit_name.into(),
+            limit,
+            observed,
+        }
+    }
+}

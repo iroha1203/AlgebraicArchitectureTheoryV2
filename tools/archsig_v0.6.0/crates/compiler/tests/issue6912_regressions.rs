@@ -296,8 +296,8 @@ archmap Api using Web {
 
     // 4. observe_cost per-field matching + targets filtering in plan_needed_observations
     let all_missing: BTreeSet<SlotKey> = [
-        ("v1".to_owned(), "pay".to_owned(), "auth".to_owned()),
-        ("v1".to_owned(), "pay".to_owned(), "logging".to_owned()),
+        SlotKey::new("v1", "pay", "auth"),
+        SlotKey::new("v1", "pay", "logging"),
     ]
     .into_iter()
     .collect();

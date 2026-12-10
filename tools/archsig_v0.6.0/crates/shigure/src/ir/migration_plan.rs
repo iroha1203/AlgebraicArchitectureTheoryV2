@@ -3,7 +3,9 @@
 use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::CoeffDomain;
-use crate::ir::validate::ValidationError;
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError,
+};
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 // ---- 1. 名前付き接続の移行幅・一時資源最適化（設定 E.3 / 定理 E.4 / 命題 E.7）----
@@ -159,6 +161,14 @@ impl CheckedMigrationPlanTask {
         validate_migration_plan_task(spec)
     }
 
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &MigrationPlanTaskSpec {
         &self.spec
     }
@@ -201,12 +211,13 @@ fn conv_err(detail: impl Into<String>) -> ValidationError {
 pub fn validate_migration_plan_task(
     spec: MigrationPlanTaskSpec,
 ) -> Result<CheckedMigrationPlanTask, ValidationError> {
-    if spec.provenance.origins.is_empty() {
-        return Err(conv_err(format!(
-            "migration_plan `{}` requires at least one origin",
-            spec.name
-        )));
-    }
+    let _vctx = ValidationCtx::begin(
+        "migration_plan",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
     if !spec.unbounded_paths
         && !spec.infinite_candidates
         && spec.named_bridges.is_none()

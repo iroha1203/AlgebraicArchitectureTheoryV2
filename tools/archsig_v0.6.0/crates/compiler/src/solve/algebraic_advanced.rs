@@ -1,11 +1,11 @@
 //! `solve_algebraic` 高度カーネル統合（付録 C.9 補題 C.12 Hensel-Newton 持ち上げ/局所反証、`Fp`-Gröbner）。
 
 use crate::poly_lower::scalar_from_typed_ir_value;
-use crate::shigure_bridge::{finalize_interrupted, map_silence_reason, run_shigure_guarded};
+use crate::shigure_bridge::{finalize_interrupted, run_shigure_guarded};
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs, expand_fp_polys,
-    finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
-    handle_alg_error,
+    DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, expand_fp_polys,
+    finalize_candidates_established, finalize_eval_undetermined, finalize_refuted_with_diagnosis,
+    finalize_solve_silence_reason, handle_alg_error,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use crate::solve::restore::{
@@ -13,8 +13,8 @@ use crate::solve::restore::{
 };
 use archsig_eval::EvalError;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, IrResult, IrValue, ResponseEnvelope, Severity,
-    WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult, IrValue,
+    ResponseEnvelope, Severity, WireJson,
 };
 use archsig_shigure::algebra::fp_solve::{FpAlgebraicOutcome, solve_fp_algebraic};
 use archsig_shigure::algebra::hensel::{
@@ -66,7 +66,7 @@ pub(crate) fn try_hensel_newton_solve(
                     id: "f_hensel_obstruction".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: "hensel_local_obstruction".to_owned(),
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::HenselLocalObstruction),
                     title: format!(
                         "整数解は mod {}^{} (= {}) 上に局所解を持ちません",
                         obs.prime, obs.exponent, obs.modulus
@@ -93,18 +93,13 @@ pub(crate) fn try_hensel_newton_solve(
             }
             Ok(Ok(_)) => {}
             Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(Some(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 )?));
             }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         }
 
         let hint_z = extract_baseline_hint_z(prob, dctx.var_order);
@@ -135,18 +130,13 @@ pub(crate) fn try_hensel_newton_solve(
             }
             Ok(Ok(_)) => return Ok(None),
             Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(Some(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 )?));
             }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         }
     }
 
@@ -179,16 +169,11 @@ pub(crate) fn try_hensel_newton_solve(
         }
         Ok(Ok(_)) => Ok(None),
         Ok(Err(e)) => Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-        Err(EvalError::Interrupted { signal, detail }) => Ok(Some(finalize_interrupted(
-            ctx,
-            "solve",
-            dctx.canon,
-            signal,
-            detail,
+        Err(e) => Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+            dctx,
             vec![BackendKind::ShigureSolve],
-            dctx.inputs_doc.clone(),
+            e,
         )?)),
-        Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
     }
 }
 
@@ -209,19 +194,24 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
                 dctx.inputs_doc.clone(),
             );
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            let acts = crate::shigure_bridge::build_limit_actions_from_code(ctx.ir, code, &detail);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => {
+            return finalize_eval_undetermined(
+                dctx,
+                vec![BackendKind::ShigureSolve],
+                EvalUndetArgs {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots: &missing_slots,
+                    guarded_operations,
+                },
+            );
         }
         Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
     };
@@ -260,31 +250,15 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
     }) {
         Ok(Ok(r)) => r,
         Ok(Err(reason)) => {
-            let (code, detail, acts) = map_silence_reason(&reason);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
+            return finalize_solve_silence_reason(dctx, BackendKind::ShigureSolve, &reason);
         }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
+        Err(e) => {
+            return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                dctx,
                 vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
+                e,
             );
         }
-        Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
     };
 
     match res {

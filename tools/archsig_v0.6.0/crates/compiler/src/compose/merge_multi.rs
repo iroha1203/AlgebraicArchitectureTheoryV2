@@ -11,7 +11,7 @@ use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, handle_eval_err_or_undet,
+    CompileCtx, eval_err_to_ir, handle_eval_err_or_undet,
     run_shigure_guarded, run_shigure_validated,
 };
 use crate::solve::lower_expr::{
@@ -28,7 +28,7 @@ use archsig_shigure::ir::multi_lift::{
     MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec, MultiLiftTripleSpec,
     validate_multi_lift_task,
 };
-use archsig_shigure::ir::provenance::{MathClause, Provenance};
+use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_shigure::solve_multi_lift_task;
 use num_bigint::BigInt;
@@ -218,14 +218,8 @@ pub fn run_merge_triple_lift_with_preloaded(
 
     if vars.is_empty() {
         if !unobserved.is_empty() {
-            let mut key_set = BTreeSet::new();
-            for raw in &unobserved {
-                let mut parts = raw.split('.');
-                if let (Some(s), Some(sub), Some(fld)) = (parts.next(), parts.next(), parts.next())
-                {
-                    key_set.insert((s.to_owned(), sub.to_owned(), fld.to_owned()));
-                }
-            }
+            let key_set =
+                crate::shigure_bridge::raw_slots_to_keys(Some(&snap_id), &unobserved);
             let missing_slots =
                 crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap_id, &key_set);
             let detail = format!(
@@ -353,14 +347,35 @@ pub fn run_merge_triple_lift_with_preloaded(
                     WhenEvalResult::True => {}
                     WhenEvalResult::False => continue,
                     WhenEvalResult::Missing { slots, .. } => {
-                        for (_, s, f) in slots {
-                            unobserved.push(format!("{snap_id}.{s}.{f}"));
+                        for k in slots {
+                            unobserved.push(format!("{snap_id}.{}.{}", k.subject, k.display_field()));
                         }
                         continue;
                     }
                     WhenEvalResult::Interrupted(signal, detail) => {
                         return crate::shigure_bridge::finalize_interrupted(
                             ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                        );
+                    }
+                    WhenEvalResult::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                    } => {
+                        return crate::compose::finalize_compose_undet_with_limit(
+                            ctx,
+                            ComposeUndetArgs {
+                                canon,
+                                cache_key,
+                                backends,
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                code,
+                                detail,
+                                locations: Vec::new(),
+                                next_actions: Vec::new(),
+                                inputs_doc,
+                            },
+                            limit_info,
                         );
                     }
                     WhenEvalResult::Invalid(msg) => {
@@ -422,7 +437,31 @@ pub fn run_merge_triple_lift_with_preloaded(
             };
             let eqs = match crate::poly_lower::formula_to_poly_equations(&inv.body, &env) {
                 Ok(v) => v,
-                Err(_) => {
+                Err(e) => {
+                    if !matches!(
+                        e,
+                        crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                            | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                            | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                    ) {
+                        return crate::shigure_bridge::handle_eval_error(
+                            ctx,
+                            crate::shigure_bridge::EvalErrorHandleArgs {
+                                command: "compose",
+                                canonical_args: canon,
+                                cache_key: None,
+                                snap_id: Some(&snap_id),
+                                backends_used: backends,
+                                inputs_doc,
+                            },
+                            crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                Some(&snap_id),
+                                e,
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                &format!("invariant `{}`", inv.qname),
+                            ),
+                        );
+                    }
                     return finalize_compose_undet(
                         ctx,
                         ComposeUndetArgs {
@@ -432,8 +471,9 @@ pub fn run_merge_triple_lift_with_preloaded(
                             scope_kind: ProofScopeKind::ExactAlgebraicModel,
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
                             detail: format!(
-                                "invariant `{}` is not an equality system for triple_lift",
-                                inv.qname
+                                "invariant `{}` lowering failed for triple_lift: {}",
+                                inv.qname,
+                                e.message()
                             ),
                             locations: Vec::new(),
                             next_actions: Vec::new(),
@@ -452,17 +492,17 @@ pub fn run_merge_triple_lift_with_preloaded(
     }
 
     let mut directions = Vec::with_capacity(overlays.len());
-    let mut missing_override_keys: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut missing_override_keys: BTreeSet<archsig_eval::SlotKey> = BTreeSet::new();
     for (hi, ov) in overlays.iter().enumerate() {
         let mut values = BTreeMap::new();
         for (slot_key, vname) in &slot_to_var {
             let b = base_point[vname].clone();
             let diff = match ov.get_override_key(slot_key) {
                 Some(archsig_ir::OverlayEntry::Missing) => {
-                    missing_override_keys.insert((
-                        snap_id.clone(),
-                        slot_key.0.clone(),
-                        slot_key.1.clone(),
+                    missing_override_keys.insert(archsig_eval::SlotKey::from_display_field(
+                        &snap_id,
+                        &slot_key.0,
+                        &slot_key.1,
                     ));
                     zero_lit_domain(&domain)
                 }
@@ -520,14 +560,16 @@ pub fn run_merge_triple_lift_with_preloaded(
                 missing_slots,
                 next_actions: Vec::new(),
                 inputs_doc,
+                limit_info: None,
             },
         );
     }
 
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh12Thm12Dot16]);
-    if prov.origins.is_empty() {
-        prov = Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        None,
+        vec![MathClause::AatCh12Thm12Dot16],
+    );
     let spec = MultiLiftTaskSpec {
         name: "compose_triple_lift".to_owned(),
         coeff_domain: domain,
@@ -542,15 +584,36 @@ pub fn run_merge_triple_lift_with_preloaded(
         future_req: None,
         unobserved_slots: unobserved,
     };
-    let sh_out = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
+    let checked = match run_shigure_validated(ctx.ir, ctx.control, "multi_lift_validation", || {
         validate_multi_lift_task(spec)
-    })
-    .and_then(|checked| {
-        run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
     }) {
-        Ok(o) => o,
+        Ok(c) => c,
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("multi_lift task validation failed: {detail}"),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
         Err(e) => {
             return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+        }
+    };
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)) {
+        Ok(o) => o,
+        Err(e) => {
+            return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                ctx, canon, backends, inputs_doc, e,
+            );
         }
     };
     let cand_payload = sh_out.to_json();

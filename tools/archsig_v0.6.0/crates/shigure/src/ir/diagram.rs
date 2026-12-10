@@ -9,7 +9,7 @@ use crate::ir::provenance::Provenance;
 use crate::ir::validate::{
     CheckedChangeSpec, CheckedEvalCondition, ValidationError, collect_eval_unobserved,
     collect_morphism_unobserved, collect_presentation_unobserved, require_non_empty,
-    validate_opt_source_ref, validate_presentation_ref_checked_params, validate_provenance,
+    validate_opt_source_ref, validate_presentation_ref_checked_params,
 };
 use crate::ir::validate_change::{
     collect_and_check_param_names, validate_change_spec_struct_only,
@@ -73,8 +73,13 @@ pub struct CheckedDiagramTask {
 
 impl CheckedDiagramTask {
     pub fn validate(spec: DiagramSpec) -> Result<Self, ValidationError> {
-        require_non_empty(&spec.name, "diagram.name")?;
-        validate_provenance(&spec.provenance, &format!("diagram `{}`", spec.name))?;
+        let _vctx = crate::ir::validate::ValidationCtx::begin(
+            "diagram",
+            &spec.name,
+            None,
+            &spec.provenance,
+            crate::ir::validate::ProvenancePolicy::AllowEmpty,
+        )?;
         let param_names = collect_and_check_param_names(&spec.change_spec)?;
         let checked_change_spec = validate_change_spec_struct_only(spec.change_spec.clone())?;
         let domain = &checked_change_spec.inner().coeff_domain;
@@ -211,6 +216,14 @@ impl CheckedDiagramTask {
             checked_eval_condition,
             checked_edge_evals,
         })
+    }
+
+    pub fn header(&self) -> crate::ir::validate::TaskHeader {
+        crate::ir::validate::TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.checked_change_spec.inner().coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
     }
 
     pub fn spec(&self) -> &DiagramSpec {

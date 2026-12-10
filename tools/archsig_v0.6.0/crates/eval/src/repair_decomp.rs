@@ -57,7 +57,12 @@ impl Ord for ComponentSolution {
     }
 }
 
-type UndeterminedInfo = (UndeterminedCode, String, BTreeSet<SlotKey>);
+type UndeterminedInfo = (
+    UndeterminedCode,
+    Option<archsig_ir::ResourceLimitInfo>,
+    String,
+    BTreeSet<SlotKey>,
+);
 
 struct CompEvalTarget<'a> {
     args: &'a DecomposedRepairArgs<'a>,
@@ -80,6 +85,7 @@ fn evaluate_component_candidate(
         if !inv.scalar_params.is_empty() {
             return Ok(Err(Some((
                 UndeterminedCode::FiniteEnumerationOutOfScope,
+                None,
                 format!(
                     "invariant `{}` requires symbolic scalar parameter",
                     inv.qname
@@ -126,11 +132,17 @@ fn evaluate_component_candidate(
                         InvariantStatus::Refuted { .. } => return Ok(Err(None)),
                         InvariantStatus::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                             ..
                         } => {
-                            return Ok(Err(Some((*code, detail.clone(), missing_slots.clone()))));
+                            return Ok(Err(Some((
+                                *code,
+                                limit_info.clone(),
+                                detail.clone(),
+                                missing_slots.clone(),
+                            ))));
                         }
                     }
                 }
@@ -154,11 +166,17 @@ fn evaluate_component_candidate(
                     InvariantStatus::Refuted { .. } => return Ok(Err(None)),
                     InvariantStatus::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
                         ..
                     } => {
-                        return Ok(Err(Some((*code, detail.clone(), missing_slots.clone()))));
+                        return Ok(Err(Some((
+                            *code,
+                            limit_info.clone(),
+                            detail.clone(),
+                            missing_slots.clone(),
+                        ))));
                     }
                 }
             }
@@ -225,6 +243,7 @@ fn evaluate_component_candidate(
                     GoalCheck::Unknown(ms) => {
                         return Ok(Err(Some((
                             UndeterminedCode::UnobservedDependency,
+                            None,
                             format!(
                                 "change `{}` goal depends on unobserved slot(s)",
                                 args.ch.qname
@@ -256,6 +275,7 @@ fn evaluate_component_candidate(
                 GoalCheck::Unknown(ms) => {
                     return Ok(Err(Some((
                         UndeterminedCode::UnobservedDependency,
+                        None,
                         format!(
                             "change `{}` goal depends on unobserved slot(s)",
                             args.ch.qname
@@ -278,6 +298,7 @@ fn evaluate_component_candidate(
         GoalCheck::False => Ok(Err(None)),
         GoalCheck::Unknown(ms) => Ok(Err(Some((
             UndeterminedCode::UnobservedDependency,
+            None,
             format!(
                 "change `{}` fixed view preservation depends on unobserved slot(s)",
                 args.ch.qname
@@ -292,7 +313,7 @@ struct CompEnumCtx<'a> {
     slot_indices: &'a [usize],
     visited: usize,
     valid: Vec<ComponentSolution>,
-    saw_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
+    saw_undet: Option<UndeterminedInfo>,
 }
 
 fn enumerate_component(
@@ -308,18 +329,21 @@ fn enumerate_component(
     if pos == cctx.slot_indices.len() {
         cctx.visited += 1;
         if cctx.visited > args.max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    args.max_pts as u64,
+                    cctx.visited as u64,
+                ),
+                format!(
                     "finite repair component exceeded max_enum_points={}",
                     args.max_pts
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         let mut ov = SnapshotOverlay::for_snapshot(args.snap_id);
         let mut changed_count = 0usize;
-        let mut cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+        let mut cost = IrRat::from_int(BigInt::from(0));
         for (k, (val, c, chg)) in current.iter() {
             ov.insert_known(k.clone(), val.clone());
             if *chg {
@@ -349,7 +373,7 @@ fn enumerate_component(
         let eff_cost = if is_changed {
             cost.clone()
         } else {
-            IrRat::new(0.into(), 1.into())
+            IrRat::from_int(0.into())
         };
         current.insert(
             (slot.subject_id.clone(), slot.field_name.clone()),
@@ -381,14 +405,17 @@ pub(crate) fn solve_decomposed_finite_repair(
 
     let (mut dsu, subj_to_idx, components) = build_slot_components(&args, snap, &invs);
     if components.len() <= 1 {
-        return Err(EvalError::Undetermined {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_enum_points",
+                args.max_pts as u64,
+                (args.max_pts + 1) as u64,
+            ),
+            format!(
                 "finite repair space exceeds max_enum_points={} and could not decompose cleanly",
                 args.max_pts
             ),
-            missing_slots: BTreeSet::new(),
-        });
+        ));
     }
 
     let mut comp_subjects_map: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
@@ -481,11 +508,17 @@ pub(crate) fn solve_decomposed_finite_repair(
                         }
                         InvariantStatus::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                             ..
                         } if isolated_undet.is_none() => {
-                            isolated_undet = Some((*code, detail.clone(), missing_slots.clone()));
+                            isolated_undet = Some((
+                                *code,
+                                limit_info.clone(),
+                                detail.clone(),
+                                missing_slots.clone(),
+                            ));
                         }
                         InvariantStatus::Undetermined { .. } => {}
                     }
@@ -519,11 +552,17 @@ pub(crate) fn solve_decomposed_finite_repair(
                     }
                     InvariantStatus::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
                         ..
                     } if isolated_undet.is_none() => {
-                        isolated_undet = Some((*code, detail.clone(), missing_slots.clone()));
+                        isolated_undet = Some((
+                            *code,
+                            limit_info.clone(),
+                            detail.clone(),
+                            missing_slots.clone(),
+                        ));
                     }
                     InvariantStatus::Undetermined { .. } => {}
                 }
@@ -575,12 +614,13 @@ pub(crate) fn solve_decomposed_finite_repair(
         let mut current = BTreeMap::new();
         enumerate_component(&mut cctx, 0, &mut current)?;
         if cctx.valid.is_empty() {
-            if let Some((code, detail, missing_slots)) = cctx.saw_undet {
+            if let Some((code, limit_info, detail, missing_slots)) = cctx.saw_undet {
                 return Ok(FiniteRepairOutcome {
                     change_qname: args.ch.qname.clone(),
                     snapshot_id: args.snap_id.to_owned(),
                     status: FiniteRepairStatus::Undetermined {
                         code,
+                        limit_info,
                         detail,
                         missing_slots,
                     },
@@ -605,7 +645,7 @@ pub(crate) fn solve_decomposed_finite_repair(
 
     let emit_limit = args.max_candidates.unwrap_or(16).max(2).min(args.max_pts);
     let mut verified_solutions: Vec<FiniteRepairSolution> = Vec::new();
-    let mut last_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
+    let mut last_undet: Option<UndeterminedInfo> = None;
     let mut budget_hit = false;
 
     if unhealthy_comp_sols.is_empty() {
@@ -619,7 +659,7 @@ pub(crate) fn solve_decomposed_finite_repair(
         let init_cost = init_idx
             .iter()
             .enumerate()
-            .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
+            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
             });
         let mut heap: BinaryHeap<Reverse<(IrRat, Vec<usize>)>> = BinaryHeap::new();
@@ -645,7 +685,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                         let nxt_cost = nxt
                             .iter()
                             .enumerate()
-                            .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
+                            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
                                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
                             });
                         heap.push(Reverse((nxt_cost, nxt)));
@@ -673,7 +713,7 @@ pub(crate) fn solve_decomposed_finite_repair(
     }
 
     if verified_solutions.is_empty() {
-        if let Some((code, detail, missing_slots)) =
+        if let Some((code, limit_info, detail, missing_slots)) =
             last_undet.or(first_comp_undet).or(isolated_undet)
         {
             return Ok(FiniteRepairOutcome {
@@ -681,6 +721,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                 snapshot_id: args.snap_id.to_owned(),
                 status: FiniteRepairStatus::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                 },
@@ -695,14 +736,17 @@ pub(crate) fn solve_decomposed_finite_repair(
                 },
             });
         }
-        return Err(EvalError::Undetermined {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_enum_points",
+                args.max_pts as u64,
+                args.max_pts as u64,
+            ),
+            format!(
                 "decomposed finite repair candidates failed global reevaluation within budget for `{}`",
                 args.ch.qname
             ),
-            missing_slots: BTreeSet::new(),
-        });
+        ));
     }
 
     verified_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
@@ -729,7 +773,7 @@ fn build_merged_candidate(
 ) -> EvalResult<FiniteRepairSolution> {
     let mut assignments = healthy_assignments.clone();
     let mut changed_scope = BTreeSet::new();
-    let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+    let mut total_cost = IrRat::from_int(BigInt::from(0));
     for sol in picked {
         for (k, (val, c, chg)) in &sol.assignments {
             assignments.insert(k.clone(), val.clone());
@@ -751,7 +795,7 @@ fn build_merged_candidate(
 fn verify_global_candidate(
     args: &DecomposedRepairArgs<'_>,
     cand: FiniteRepairSolution,
-    last_undet: &mut Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
+    last_undet: &mut Option<UndeterminedInfo>,
 ) -> EvalResult<Option<FiniteRepairSolution>> {
     let mut overlay = SnapshotOverlay::for_snapshot(args.snap_id);
     for (k, v) in &cand.assignments {
@@ -774,10 +818,16 @@ fn verify_global_candidate(
     if let Some(undet) = inv_outcomes.iter().find_map(|o| match &o.status {
         InvariantStatus::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
-        } => Some((*code, detail.clone(), missing_slots.clone())),
+        } => Some((
+            *code,
+            limit_info.clone(),
+            detail.clone(),
+            missing_slots.clone(),
+        )),
         _ => None,
     }) {
         if last_undet.is_none() {
@@ -801,6 +851,7 @@ fn verify_global_candidate(
             if last_undet.is_none() {
                 *last_undet = Some((
                     UndeterminedCode::UnobservedDependency,
+                    None,
                     format!(
                         "change `{}` goal expression depends on {} unobserved slot(s)",
                         args.ch.qname,
@@ -826,6 +877,7 @@ fn verify_global_candidate(
             if last_undet.is_none() {
                 *last_undet = Some((
                     UndeterminedCode::UnobservedDependency,
+                    None,
                     format!(
                         "change `{}` fixed view preservation depends on {} unobserved slot(s)",
                         args.ch.qname,

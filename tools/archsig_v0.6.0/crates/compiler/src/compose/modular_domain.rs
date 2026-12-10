@@ -1,8 +1,10 @@
 //! `compose --compare-reading --coeff-target` 用：非平坦係数変更時の定義域交差増分・値写像降下検査
 //! （AAT 第14章 §14.6 定理14.13・例14.14・命題14.15・命題14.16・付録C §C.8 命題C.10）。
 
-use crate::compose::{ComposeUndetArgs, finalize_compose_undet, parse_coeff_target};
-use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row};
+use crate::compose::{ComposeUndetArgs, parse_coeff_target};
+use crate::poly_lower::{
+    PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row,
+};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, finalize_interrupted,
     run_shigure_guarded, try_load_cached_compute,
@@ -11,9 +13,9 @@ use archsig_eval::EvalError;
 use archsig_ir::model::{IrOperation, IrSnapshot};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrResult, ProofScopeKind,
-    ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
+    TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::ast::expr::{BinaryOp, QuantKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -31,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum CompareAuxStatus {
     Clean,
     Refuted,
-    Undetermined(UndeterminedCode, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Interrupted(archsig_common::control::Signal, String),
 }
 
@@ -60,8 +62,8 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
         ModularRunOutcome::Interrupted(sig, detail) => {
             return Ok(CompareAuxStatus::Interrupted(sig, detail));
         }
-        ModularRunOutcome::Undetermined(code, detail) => {
-            return Ok(CompareAuxStatus::Undetermined(code, detail));
+        ModularRunOutcome::Undetermined(payload) => {
+            return Ok(CompareAuxStatus::Undetermined(payload));
         }
         ModularRunOutcome::Done {
             reports_wire,
@@ -85,8 +87,20 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
         crate::compose::spectral_diag::SpectralRunOutcome::Interrupted(sig, detail) => {
             return Ok(CompareAuxStatus::Interrupted(sig, detail));
         }
-        crate::compose::spectral_diag::SpectralRunOutcome::Undetermined(code, detail) => {
-            return Ok(CompareAuxStatus::Undetermined(code, detail));
+        crate::compose::spectral_diag::SpectralRunOutcome::Undetermined(
+            code,
+            limit_info,
+            detail,
+        ) => {
+            return Ok(CompareAuxStatus::Undetermined(
+                crate::compose::ComposeUndetPayload::from_eval(
+                    code,
+                    limit_info,
+                    BTreeSet::new(),
+                    Vec::new(),
+                    detail,
+                ),
+            ));
         }
         crate::compose::spectral_diag::SpectralRunOutcome::Done {
             report_wire,
@@ -154,20 +168,36 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
             )
             .map(Some);
         }
-        CompareAuxStatus::Undetermined(code, detail) => {
-            return finalize_compose_undet(
+        CompareAuxStatus::Undetermined(payload) => {
+            let snap_ref = payload
+                .missing_slots
+                .iter()
+                .next()
+                .map(|k| k.snapshot.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| snap_opt.map(|s| s.id.as_str()))
+                .unwrap_or("");
+            let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                ctx.ir,
+                snap_ref,
+                &payload.missing_slots,
+            );
+            return crate::compose::finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
                     cache_key,
                     backends,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
+                    code: payload.code,
+                    detail: payload.detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
                 },
+                payload.limit_info,
+                mslots,
+                payload.guarded_operations,
             )
             .map(Some);
         }
@@ -229,7 +259,7 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
 enum ModularRunOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Done {
         reports_wire: WireJson,
         obstructed_findings: Vec<Finding>,
@@ -285,13 +315,29 @@ fn run_modular_domain_pair_checks(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(ModularRunOutcome::Interrupted(signal, detail));
                 }
-                Err(EvalError::Undetermined { code, detail, .. }) => {
-                    return Ok(ModularRunOutcome::Undetermined(code, detail));
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    guarded_operations,
+                }) => {
+                    return Ok(ModularRunOutcome::Undetermined(
+                        crate::compose::ComposeUndetPayload::from_eval(
+                            code,
+                            limit_info,
+                            missing_slots,
+                            guarded_operations,
+                            detail,
+                        ),
+                    ));
                 }
                 Err(other) => {
                     return Ok(ModularRunOutcome::Undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        other.to_string(),
+                        crate::compose::ComposeUndetPayload::simple(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            other.to_string(),
+                        ),
                     ));
                 }
             }
@@ -412,8 +458,10 @@ fn run_single_domain_spec(
         Ok(Ok(rep)) => {
             if !rep.verified {
                 return Err(ModularRunOutcome::Undetermined(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    "modular domain transport independent verification failed".to_owned(),
+                    crate::compose::ComposeUndetPayload::simple(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        "modular domain transport independent verification failed".to_owned(),
+                    ),
                 ));
             }
             Ok(rep)
@@ -422,30 +470,59 @@ fn run_single_domain_spec(
             Err(ModularRunOutcome::Interrupted(signal, detail))
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
-            format!("[{limit_name}] {detail}"),
+            crate::compose::ComposeUndetPayload::from_eval(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ),
         )),
         Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
             Err(ModularRunOutcome::Undetermined(
-                UndeterminedCode::UnobservedDependency,
-                format!("unobserved dependency: {}", slots.join(", ")),
+                crate::compose::ComposeUndetPayload::from_eval(
+                    UndeterminedCode::UnobservedDependency,
+                    None,
+                    crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                    Vec::new(),
+                    format!("unobserved dependency: {}", slots.join(", ")),
+                ),
             ))
         }
         Ok(Err(other)) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            other.to_string(),
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                other.to_string(),
+            ),
         )),
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(ModularRunOutcome::Interrupted(signal, detail))
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            Err(ModularRunOutcome::Undetermined(code, detail))
-        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => Err(ModularRunOutcome::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+            ),
+        )),
         Err(other) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            other.to_string(),
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                other.to_string(),
+            ),
         )),
     }
 }
@@ -524,7 +601,7 @@ fn push_report_and_findings(
         id: format!("f_mod_dom_{}", findings.len()),
         kind: FindingKind::Obstruction,
         severity: Severity::Blocking,
-        code: "modular_domain_expansion_leak".to_owned(),
+        code: FindingCode::Domain(archsig_ir::DomainFindingCode::ModularDomainExpansionLeak),
         title,
         detail,
         locations: locations.to_vec(),
@@ -643,25 +720,27 @@ fn extract_guarded_op(
     let ncols = all_vars.len();
     let mut mat_rows = Vec::new();
     for (lhs, rhs) in eq_pairs {
-        let Ok(lp) = expr_to_poly(lhs, &env, 0) else {
-            return Ok(None);
+        let lp = match expr_to_poly(lhs, &env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
         };
-        let Ok(rp) = expr_to_poly(rhs, &env, 0) else {
-            return Ok(None);
+        let rp = match expr_to_poly(rhs, &env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
         };
         let diff = PolyExpr::diff(lp, rp);
         let (row, rhs_lit) = match poly_to_affine_row(&diff, &all_vars, &CoeffDomain::Z) {
             Ok(pair) => pair,
-            Err(crate::poly_lower::PolyLowerError::Unobserved(slots)) => {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!(
-                        "unobserved dependency: {}",
-                        slots.into_iter().collect::<Vec<_>>().join(", ")
-                    ),
-                ));
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
             }
-            Err(_) => return Ok(None),
         };
         let ScalarLit::Z(c_rhs) = rhs_lit else {
             return Ok(None);
@@ -691,11 +770,14 @@ fn extract_guarded_op(
             return Err(EvalError::interrupted(signal, detail));
         }
         Ok(Err(AlgebraError::ResourceLimitExceeded {
-            limit_name, detail, ..
+            limit_name,
+            limit,
+            observed,
+            detail,
         })) => {
-            return Err(EvalError::undetermined(
-                UndeterminedCode::ResourceLimitExceeded,
-                format!("[{limit_name}] {detail}"),
+            return Err(EvalError::resource_limit(
+                ResourceLimitInfo::new(limit_name, limit, observed),
+                detail,
             ));
         }
         Ok(Err(e)) => {
@@ -729,7 +811,7 @@ fn extract_guarded_op(
             &all_vars,
             &kept_kernel,
             &zero_proj_kernel,
-        )
+        )?
     } else {
         None
     };
@@ -761,6 +843,29 @@ fn flatten_eq_conj<'a>(expr: &'a TypedExpr, out: &mut Vec<(&'a TypedExpr, &'a Ty
     }
 }
 
+fn poly_lower_err_to_eval_opt(err: PolyLowerError) -> archsig_eval::EvalResult<()> {
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => Err(EvalError::interrupted(signal, detail)),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            Err(EvalError::resource_limit(info, detail))
+        }
+        PolyLowerError::Unobserved(slots) => {
+            Err(crate::shigure_bridge::poly_lower_err_to_eval_err(
+                None,
+                PolyLowerError::Unobserved(slots),
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                "modular_domain",
+            ))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => {
+            Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => Ok(()),
+    }
+}
+
 fn extract_post_assign_value_map(
     op: &IrOperation,
     ent_param: &str,
@@ -768,19 +873,31 @@ fn extract_post_assign_value_map(
     all_vars: &[String],
     kept_kernel: &[Vec<BigInt>],
     zero_proj_kernel: &[Vec<BigInt>],
-) -> Option<Vec<Vec<BigInt>>> {
+) -> archsig_eval::EvalResult<Option<Vec<Vec<BigInt>>>> {
     let mut assign_rows = Vec::new();
     for pa in &op.post_assigns {
         if pa.target != ent_param {
-            return None;
+            return Ok(None);
         }
-        let pe = expr_to_poly(&pa.value, env, 0).ok()?;
-        let (row, rhs_lit) = poly_to_affine_row(&pe, all_vars, &CoeffDomain::Z).ok()?;
+        let pe = match expr_to_poly(&pa.value, env, 0) {
+            Ok(p) => p,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
+        };
+        let (row, rhs_lit) = match poly_to_affine_row(&pe, all_vars, &CoeffDomain::Z) {
+            Ok(pair) => pair,
+            Err(e) => {
+                poly_lower_err_to_eval_opt(e)?;
+                return Ok(None);
+            }
+        };
         let ScalarLit::Z(c_rhs) = rhs_lit else {
-            return None;
+            return Ok(None);
         };
         if !c_rhs.is_zero() {
-            return None;
+            return Ok(None);
         }
         let zrow: Option<Vec<BigInt>> = row
             .into_iter()
@@ -789,14 +906,17 @@ fn extract_post_assign_value_map(
                 _ => None,
             })
             .collect();
-        assign_rows.push(zrow?);
+        let Some(zrow) = zrow else {
+            return Ok(None);
+        };
+        assign_rows.push(zrow);
     }
     // 状態射影が 0 の補助変数カーネル（未束縛補助変数）に値写像が依存する場合は Z 上で well-defined でないため除外
     for zk in zero_proj_kernel {
         for row in &assign_rows {
             let val: BigInt = row.iter().zip(zk.iter()).map(|(a, b)| a * b).sum();
             if !val.is_zero() {
-                return None;
+                return Ok(None);
             }
         }
     }
@@ -810,7 +930,7 @@ fn extract_post_assign_value_map(
         cols.push(img);
     }
     let _ = &op.qname;
-    Some(cols)
+    Ok(Some(cols))
 }
 
 fn entity_locations(

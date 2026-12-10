@@ -102,14 +102,17 @@ fn bounded_product(
         }
         let next_cap = acc.len().saturating_mul(list.len());
         if existing_len.saturating_add(next_cap) > max_pts {
-            return Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: format!(
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    existing_len.saturating_add(next_cap) as u64,
+                ),
+                format!(
                     "{ctx_label} enumeration {} exceeds max_enum_points={max_pts}",
                     existing_len.saturating_add(next_cap)
                 ),
-                missing_slots: BTreeSet::new(),
-            });
+            ));
         }
         let mut next = Vec::with_capacity(next_cap);
         for prefix in &acc {
@@ -150,39 +153,43 @@ fn enumerate_domain_values_depth(
     match ty {
         ResolvedType::Unit => {
             if max_pts == 0 {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: "Unit enumeration 1 exceeds max_enum_points=0".to_owned(),
-                    missing_slots: BTreeSet::new(),
-                });
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new("max_enum_points", 0, 1),
+                    "Unit enumeration 1 exceeds max_enum_points=0",
+                ));
             }
             Ok(vec![IrValue::Unit])
         }
         ResolvedType::Bool => {
             if 2 > max_pts {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!("Bool enumeration 2 exceeds max_enum_points={max_pts}"),
-                    missing_slots: BTreeSet::new(),
-                });
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new("max_enum_points", max_pts as u64, 2),
+                    format!("Bool enumeration 2 exceeds max_enum_points={max_pts}"),
+                ));
             }
             Ok(vec![IrValue::Bool(false), IrValue::Bool(true)])
         }
         ResolvedType::Fp(p) => {
             let p_usize = usize::try_from(p).unwrap_or(usize::MAX);
             if p_usize > ir.limits.max_fp_points {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!("Fp({p}) exceeds max_fp_points={}", ir.limits.max_fp_points),
-                    missing_slots: BTreeSet::new(),
-                });
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(
+                        "max_fp_points",
+                        ir.limits.max_fp_points as u64,
+                        p_usize as u64,
+                    ),
+                    format!("Fp({p}) exceeds max_fp_points={}", ir.limits.max_fp_points),
+                ));
             }
             if p_usize > max_pts {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!("Fp({p}) exceeds max_enum_points={max_pts}"),
-                    missing_slots: BTreeSet::new(),
-                });
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        p_usize as u64,
+                    ),
+                    format!("Fp({p}) exceeds max_enum_points={max_pts}"),
+                ));
             }
             Ok((0..p_usize)
                 .map(|v| IrValue::Fp {
@@ -207,14 +214,17 @@ fn enumerate_domain_values_depth(
             for c in &dt.ctors {
                 if c.args.is_empty() {
                     if out.len() + 1 > max_pts {
-                        return Err(EvalError::Undetermined {
-                            code: UndeterminedCode::ResourceLimitExceeded,
-                            detail: format!(
+                        return Err(EvalError::resource_limit(
+                            archsig_ir::ResourceLimitInfo::new(
+                                "max_enum_points",
+                                max_pts as u64,
+                                (out.len() + 1) as u64,
+                            ),
+                            format!(
                                 "data `{dq}` enumeration {} exceeds max_enum_points={max_pts}",
                                 out.len() + 1
                             ),
-                            missing_slots: BTreeSet::new(),
-                        });
+                        ));
                     }
                     out.push(IrValue::Ctor {
                         path: c.qname.clone(),
@@ -263,11 +273,14 @@ fn enumerate_domain_values_depth(
             )?;
             let total = 1usize.saturating_add(inner_vals.len());
             if total > max_pts {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!("Option enumeration {total} exceeds max_enum_points={max_pts}"),
-                    missing_slots: BTreeSet::new(),
-                });
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_pts as u64,
+                        total as u64,
+                    ),
+                    format!("Option enumeration {total} exceeds max_enum_points={max_pts}"),
+                ));
             }
             let mut vals = Vec::with_capacity(total);
             vals.push(IrValue::None);
@@ -279,11 +292,10 @@ fn enumerate_domain_values_depth(
         ResolvedType::Tuple(ts) => {
             if ts.is_empty() {
                 if max_pts == 0 {
-                    return Err(EvalError::Undetermined {
-                        code: UndeterminedCode::ResourceLimitExceeded,
-                        detail: "Tuple() enumeration 1 exceeds max_enum_points=0".to_owned(),
-                        missing_slots: BTreeSet::new(),
-                    });
+                    return Err(EvalError::resource_limit(
+                        archsig_ir::ResourceLimitInfo::new("max_enum_points", 0, 1),
+                        "Tuple() enumeration 1 exceeds max_enum_points=0",
+                    ));
                 }
                 return Ok(vec![IrValue::Tuple(Vec::new())]);
             }

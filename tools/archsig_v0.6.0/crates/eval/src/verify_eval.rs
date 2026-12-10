@@ -7,8 +7,8 @@ use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    InvariantRole, IrInvariant, IrValue, IrView, SourceLocation, UndeterminedCode, UnifiedIr,
-    provenance_to_location,
+    InvariantRole, IrInvariant, IrValue, IrView, ResourceLimitInfo, SourceLocation,
+    UndeterminedCode, UnifiedIr, provenance_to_location,
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,6 +78,7 @@ pub enum InvariantStatus {
         missing_slots: BTreeSet<SlotKey>,
         detail: String,
         locations: Vec<SourceLocation>,
+        limit_info: Option<ResourceLimitInfo>,
     },
 }
 
@@ -101,10 +102,12 @@ pub fn resolve_target_snapshot<'a>(
     }
     match &ir.object_model.default_snapshot {
         DefaultSnapshotResolution::Unique(id) => Ok(id.clone()),
-        DefaultSnapshotResolution::Ambiguous(ids) => Err(EvalError::usage(format!(
-            "ambiguous default snapshot across branches [{}]; pass `--snapshot`",
-            ids.join(", ")
-        ))),
+        DefaultSnapshotResolution::Ambiguous(ids) => {
+            Err(EvalError::ambiguous_default_snapshot(format!(
+                "ambiguous default snapshot across branches [{}]; pass `--snapshot`",
+                ids.join(", ")
+            )))
+        }
         DefaultSnapshotResolution::None => Err(EvalError::usage(
             "workspace has no snapshot to select; pass `--snapshot`",
         )),
@@ -294,6 +297,7 @@ fn evaluate_single_invariant(
                 inv.qname
             ),
             locations: Vec::new(),
+            limit_info: None,
         });
     }
 
@@ -338,6 +342,11 @@ fn evaluate_single_invariant(
                     inv.qname, total_tuples
                 ),
                 locations: Vec::new(),
+                limit_info: Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    total_tuples as u64,
+                )),
             });
         }
     }
@@ -480,6 +489,7 @@ fn finalize_single_invariant_status(
             missing_slots: missing_acc,
             detail: format!("invariant `{}` depends on missing slot(s)", inv.qname),
             locations: locs,
+            limit_info: None,
         });
     }
 
@@ -493,6 +503,7 @@ fn finalize_single_invariant_status(
             missing_slots,
             detail,
             locations: locs,
+            limit_info: None,
         });
     }
 
@@ -617,6 +628,7 @@ fn evaluate_single_invariant_parallel(
                                 code,
                                 detail,
                                 missing_slots,
+                                ..
                             }) if code != UndeterminedCode::ResourceLimitExceeded => {
                                 res.missing_acc.extend(missing_slots.iter().cloned());
                                 res.unknown_locs.extend(trace.accessed_provenances);
@@ -786,6 +798,7 @@ fn recurse_tuples(
                 code,
                 detail,
                 missing_slots,
+                ..
             }) if code != UndeterminedCode::ResourceLimitExceeded => {
                 acc.missing_acc.extend(missing_slots.iter().cloned());
                 acc.unknown_locs.extend(trace.accessed_provenances);

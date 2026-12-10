@@ -2,7 +2,9 @@
 
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::validate::ValidationError;
+use crate::ir::validate::{
+    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError, require_non_empty,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -115,6 +117,14 @@ pub struct CheckedOpenRepairTask {
 }
 
 impl CheckedOpenRepairTask {
+    pub fn header(&self) -> TaskHeader {
+        TaskHeader {
+            name: self.spec.name.clone(),
+            coeff_domain: Some(self.spec.coeff_domain.clone()),
+            provenance: self.spec.provenance.clone(),
+        }
+    }
+
     pub fn spec(&self) -> &OpenRepairTaskSpec {
         &self.spec
     }
@@ -132,16 +142,19 @@ fn err(msg: impl Into<String>) -> ValidationError {
     ValidationError::ConversionError { detail: msg.into() }
 }
 
-fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), ValidationError> {
+fn validate_closed_impossibility(
+    vctx: &ValidationCtx<'_>,
+    ci: &ClosedImpossibilitySpec,
+) -> Result<(), ValidationError> {
     if ci.kernel_dim == 0 || ci.vertices.is_empty() {
         return Err(err(
             "closed_impossibility requires kernel_dim >= 1 and non-empty vertices",
         ));
     }
-    let mut vset: BTreeSet<&str> = ci.vertices.iter().map(String::as_str).collect();
-    if vset.len() != ci.vertices.len() {
-        return Err(err("duplicate vertex in closed_impossibility"));
-    }
+    let mut vset = vctx.check_unique_non_empty(
+        ci.vertices.iter().map(String::as_str),
+        "closed_impossibility vertex",
+    )?;
     for fv in &ci.fixed_vertices {
         if !vset.contains(fv.as_str()) {
             return Err(err(format!("unknown fixed vertex `{fv}`")));
@@ -149,6 +162,7 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
     }
     let mut edge_names = BTreeSet::new();
     for e in &ci.edges {
+        require_non_empty(&e.name, "closed_impossibility.edge.name")?;
         if !edge_names.insert(e.name.as_str()) {
             return Err(err(format!("duplicate edge `{}`", e.name)));
         }
@@ -158,16 +172,26 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
                 e.name
             )));
         }
-        if let Some(mat) = &e.transport
-            && (mat.len() != ci.kernel_dim || mat.iter().any(|r| r.len() != ci.kernel_dim))
-        {
-            return Err(err(format!(
-                "edge `{}` transport dimension does not match kernel_dim={}",
-                e.name, ci.kernel_dim
-            )));
+        if let Some(mat) = &e.transport {
+            if mat.len() != ci.kernel_dim || mat.iter().any(|r| r.len() != ci.kernel_dim) {
+                return Err(err(format!(
+                    "edge `{}` transport dimension does not match kernel_dim={}",
+                    e.name, ci.kernel_dim
+                )));
+            }
+            for (r_idx, row) in mat.iter().enumerate() {
+                for (c_idx, cell) in row.iter().enumerate() {
+                    vctx.check_scalar(cell, &format!("edge `{}`.transport[{r_idx}][{c_idx}]", e.name))?;
+                }
+            }
         }
     }
+    let mut face_names = BTreeSet::new();
     for f in &ci.faces {
+        require_non_empty(&f.name, "closed_impossibility.face.name")?;
+        if !face_names.insert(f.name.as_str()) {
+            return Err(err(format!("duplicate face `{}`", f.name)));
+        }
         if f.lhs_path.is_empty() || f.rhs_path.is_empty() {
             return Err(err(format!("face `{}` has empty path", f.name)));
         }
@@ -178,6 +202,9 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
                 f.defect.len(),
                 ci.kernel_dim
             )));
+        }
+        for (d_idx, cell) in f.defect.iter().enumerate() {
+            vctx.check_scalar(cell, &format!("face `{}`.defect[{d_idx}]", f.name))?;
         }
         for eid in f.lhs_path.iter().chain(f.rhs_path.iter()) {
             if !edge_names.contains(eid.as_str()) {
@@ -190,7 +217,8 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
     }
     if let Some(ext) = &ci.ambient_extension {
         for v in &ext.extra_vertices {
-            if !vset.insert(v.as_str()) {
+            require_non_empty(v, "closed_impossibility.extra_vertex")?;
+            if !vset.insert(v.clone()) {
                 return Err(err(format!("extra vertex `{v}` already exists")));
             }
         }
@@ -200,6 +228,7 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
             }
         }
         for e in &ext.extra_edges {
+            require_non_empty(&e.name, "closed_impossibility.extra_edge.name")?;
             if !edge_names.insert(e.name.as_str()) {
                 return Err(err(format!("duplicate extra edge `{}`", e.name)));
             }
@@ -209,18 +238,33 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
                     e.name
                 )));
             }
-            if let Some(mat) = &e.transport
-                && (mat.len() != ci.kernel_dim || mat.iter().any(|r| r.len() != ci.kernel_dim))
-            {
-                return Err(err(format!(
-                    "extra edge `{}` transport dimension does not match kernel_dim={}",
-                    e.name, ci.kernel_dim
-                )));
+            if let Some(mat) = &e.transport {
+                if mat.len() != ci.kernel_dim || mat.iter().any(|r| r.len() != ci.kernel_dim) {
+                    return Err(err(format!(
+                        "extra edge `{}` transport dimension does not match kernel_dim={}",
+                        e.name, ci.kernel_dim
+                    )));
+                }
+                for (r_idx, row) in mat.iter().enumerate() {
+                    for (c_idx, cell) in row.iter().enumerate() {
+                        vctx.check_scalar(
+                            cell,
+                            &format!("extra_edge `{}`.transport[{r_idx}][{c_idx}]", e.name),
+                        )?;
+                    }
+                }
             }
         }
         for f in &ext.extra_faces {
+            require_non_empty(&f.name, "closed_impossibility.extra_face.name")?;
+            if !face_names.insert(f.name.as_str()) {
+                return Err(err(format!("duplicate extra face `{}`", f.name)));
+            }
             if f.lhs_path.is_empty() || f.rhs_path.is_empty() || f.defect.len() != ci.kernel_dim {
                 return Err(err(format!("invalid extra face `{}`", f.name)));
+            }
+            for (d_idx, cell) in f.defect.iter().enumerate() {
+                vctx.check_scalar(cell, &format!("extra_face `{}`.defect[{d_idx}]", f.name))?;
             }
             for eid in f.lhs_path.iter().chain(f.rhs_path.iter()) {
                 if !edge_names.contains(eid.as_str()) {
@@ -238,8 +282,15 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
 pub fn validate_open_repair_task(
     spec: OpenRepairTaskSpec,
 ) -> Result<CheckedOpenRepairTask, ValidationError> {
-    if spec.name.trim().is_empty() {
-        return Err(err("open_repair task name cannot be empty"));
+    let vctx = ValidationCtx::begin(
+        "open_repair",
+        &spec.name,
+        Some(&spec.coeff_domain),
+        &spec.provenance,
+        ProvenancePolicy::AllowEmpty,
+    )?;
+    for (idx, slot) in spec.unobserved_slots.iter().enumerate() {
+        require_non_empty(slot, &vctx.label(&format!("unobserved_slots[{idx}]")))?;
     }
     if spec.closed_impossibility.is_none() && spec.internal_replace.is_none() {
         return Err(err(format!(
@@ -248,30 +299,25 @@ pub fn validate_open_repair_task(
         )));
     }
     if let Some(ci) = &spec.closed_impossibility {
-        validate_closed_impossibility(ci)?;
+        validate_closed_impossibility(&vctx, ci)?;
     }
     if let Some(ir) = &spec.internal_replace {
-        let shared: BTreeSet<&str> = ir.shared_vars.iter().map(String::as_str).collect();
-        let ext: BTreeSet<&str> = ir.external_vars.iter().map(String::as_str).collect();
-        let before: BTreeSet<&str> = ir
-            .before_side
-            .internal_vars
-            .iter()
-            .map(String::as_str)
-            .collect();
-        let after: BTreeSet<&str> = ir
-            .after_side
-            .internal_vars
-            .iter()
-            .map(String::as_str)
-            .collect();
-        if shared.len() != ir.shared_vars.len()
-            || ext.len() != ir.external_vars.len()
-            || before.len() != ir.before_side.internal_vars.len()
-            || after.len() != ir.after_side.internal_vars.len()
-        {
-            return Err(err("duplicate variable in internal_replace"));
-        }
+        let shared = vctx.check_unique_non_empty(
+            ir.shared_vars.iter().map(String::as_str),
+            "internal_replace.shared_var",
+        )?;
+        let ext = vctx.check_unique_non_empty(
+            ir.external_vars.iter().map(String::as_str),
+            "internal_replace.external_var",
+        )?;
+        let before = vctx.check_unique_non_empty(
+            ir.before_side.internal_vars.iter().map(String::as_str),
+            "internal_replace.before_var",
+        )?;
+        let after = vctx.check_unique_non_empty(
+            ir.after_side.internal_vars.iter().map(String::as_str),
+            "internal_replace.after_var",
+        )?;
         if !shared.is_disjoint(&before)
             || !shared.is_disjoint(&after)
             || !ext.is_disjoint(&shared)
@@ -282,27 +328,164 @@ pub fn validate_open_repair_task(
                 "internal_replace shared_vars, external_vars, and internal_vars must be pairwise disjoint",
             ));
         }
-        if let Some(iso) = &ir.strict_iso
-            && (!iso
+        for c in &ir.shared_candidates {
+            if !shared.contains(c) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "shared_var",
+                    name: c.clone(),
+                    context: "internal_replace.shared_candidates".to_owned(),
+                });
+            }
+        }
+        for c in &ir.before_side.internal_candidates {
+            if !before.contains(c) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "before_side.internal_var",
+                    name: c.clone(),
+                    context: "internal_replace.before_side.internal_candidates".to_owned(),
+                });
+            }
+        }
+        for c in &ir.after_side.internal_candidates {
+            if !after.contains(c) {
+                return Err(ValidationError::UnknownRef {
+                    kind: "after_side.internal_var",
+                    name: c.clone(),
+                    context: "internal_replace.after_side.internal_candidates".to_owned(),
+                });
+            }
+        }
+        let empty = BTreeSet::new();
+        let before_all: BTreeSet<String> = shared
+            .iter()
+            .chain(&before)
+            .chain(&ext)
+            .cloned()
+            .collect();
+        let after_all: BTreeSet<String> = shared
+            .iter()
+            .chain(&after)
+            .chain(&ext)
+            .cloned()
+            .collect();
+        let mut before_law_names = BTreeSet::new();
+        for l in &ir.before_side.laws {
+            require_non_empty(&l.name, "internal_replace.before_side.law.name")?;
+            if !before_law_names.insert(l.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "internal_replace before law",
+                    name: l.name.clone(),
+                });
+            }
+            vctx.check_poly(
+                &l.poly,
+                &before_all,
+                &empty,
+                &empty,
+                &format!("internal_replace.before_side.law `{}`", l.name),
+            )?;
+        }
+        let mut after_law_names = BTreeSet::new();
+        for l in &ir.after_side.laws {
+            require_non_empty(&l.name, "internal_replace.after_side.law.name")?;
+            if !after_law_names.insert(l.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "internal_replace after law",
+                    name: l.name.clone(),
+                });
+            }
+            vctx.check_poly(
+                &l.poly,
+                &after_all,
+                &empty,
+                &empty,
+                &format!("internal_replace.after_side.law `{}`", l.name),
+            )?;
+        }
+        let mut scope_names = BTreeSet::new();
+        for sc in &ir.scopes {
+            require_non_empty(&sc.name, "internal_replace.scope.name")?;
+            if !scope_names.insert(sc.name.as_str()) {
+                return Err(ValidationError::DuplicateDecl {
+                    kind: "internal_replace scope",
+                    name: sc.name.clone(),
+                });
+            }
+            for v in &sc.shared_allowed {
+                if !shared.contains(v) {
+                    return Err(ValidationError::UnknownRef {
+                        kind: "shared_var",
+                        name: v.clone(),
+                        context: format!("internal_replace.scope `{}`.shared_allowed", sc.name),
+                    });
+                }
+            }
+            for v in &sc.before_allowed {
+                if !before.contains(v) {
+                    return Err(ValidationError::UnknownRef {
+                        kind: "before_side.internal_var",
+                        name: v.clone(),
+                        context: format!("internal_replace.scope `{}`.before_allowed", sc.name),
+                    });
+                }
+            }
+            for v in &sc.after_allowed {
+                if !after.contains(v) {
+                    return Err(ValidationError::UnknownRef {
+                        kind: "after_side.internal_var",
+                        name: v.clone(),
+                        context: format!("internal_replace.scope `{}`.after_allowed", sc.name),
+                    });
+                }
+            }
+        }
+        let before_shared: BTreeSet<String> = shared.union(&before).cloned().collect();
+        let after_shared: BTreeSet<String> = shared.union(&after).cloned().collect();
+        if let Some(iso) = &ir.strict_iso {
+            if !iso
                 .forward
                 .keys()
-                .all(|k| after.contains(k.as_str()) || shared.contains(k.as_str()))
+                .all(|k| after.contains(k) || shared.contains(k))
                 || !iso
                     .backward
                     .keys()
-                    .all(|k| before.contains(k.as_str()) || shared.contains(k.as_str())))
-        {
-            return Err(err(
-                "internal_replace strict_iso keys must belong to (after_side/before_side internal_vars) U shared_vars",
-            ));
+                    .all(|k| before.contains(k) || shared.contains(k))
+            {
+                return Err(err(
+                    "internal_replace strict_iso keys must belong to (after_side/before_side internal_vars) U shared_vars",
+                ));
+            }
+            for (k, expr) in &iso.forward {
+                vctx.check_poly(
+                    expr,
+                    &before_shared,
+                    &empty,
+                    &empty,
+                    &format!("internal_replace.strict_iso.forward `{k}`"),
+                )?;
+            }
+            for (k, expr) in &iso.backward {
+                vctx.check_poly(
+                    expr,
+                    &after_shared,
+                    &empty,
+                    &empty,
+                    &format!("internal_replace.strict_iso.backward `{k}`"),
+                )?;
+            }
         }
-        if let Some(sub) = &ir.subdivision
-            && (!before.contains(sub.replaced_edge.as_str())
-                || !after.contains(sub.split_edges[0].as_str())
-                || !after.contains(sub.split_edges[1].as_str())
-                || sub.split_edges[0] == sub.split_edges[1])
-        {
-            return Err(err("invalid subdivision edge references"));
+        if let Some(sub) = &ir.subdivision {
+            if !before.contains(&sub.replaced_edge)
+                || !after.contains(&sub.split_edges[0])
+                || !after.contains(&sub.split_edges[1])
+                || sub.split_edges[0] == sub.split_edges[1]
+            {
+                return Err(err("invalid subdivision edge references"));
+            }
+            vctx.check_scalar(
+                &sub.transport_factor,
+                "internal_replace.subdivision.transport_factor",
+            )?;
         }
     }
     Ok(CheckedOpenRepairTask { spec })

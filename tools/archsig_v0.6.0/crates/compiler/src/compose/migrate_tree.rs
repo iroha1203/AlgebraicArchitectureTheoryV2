@@ -1,6 +1,6 @@
 //! `compose --migrate` 用自動木分解＋最適経路 groupoid 生成（定理 E.6）。
 
-use archsig_ir::{IrMigration, IrMigrationClause, IrResult};
+use archsig_ir::{IrMigration, IrMigrationClause, IrResult, ResourceLimitInfo};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
     GroupoidStateIsoSpec, GroupoidStepMorSpec, TreeBagSpec, TreeCostEntrySpec, TreeCostFnSpec,
@@ -17,6 +17,9 @@ struct StepScheduleItem {
     width: u64,
 }
 
+pub(crate) type TreeGroupoidBuild =
+    Result<Option<TreeGroupoidSpec>, (Option<ResourceLimitInfo>, String)>;
+
 /// `migration` 宣言内の `phase` / `step` / `bridge` / `after` / `cost` の相互作用ハイパーグラフから
 /// 最小次数（fill-in）木分解 `(bags, tree_edges)` と `TreeGroupoidSpec` を自動構築する。
 pub(crate) fn build_auto_tree_groupoid(
@@ -26,7 +29,7 @@ pub(crate) fn build_auto_tree_groupoid(
     start_phase_opt: Option<&str>,
     end_phase_opt: Option<&str>,
     excluded_steps: &BTreeSet<String>,
-) -> IrResult<Result<Option<TreeGroupoidSpec>, String>> {
+) -> IrResult<TreeGroupoidBuild> {
     let mut phase_names: Vec<String> = Vec::new();
     let mut step_items: Vec<StepScheduleItem> = Vec::new();
     let mut directed_steps: Vec<(String, String, String, Rat)> = Vec::new();
@@ -87,6 +90,7 @@ pub(crate) fn build_auto_tree_groupoid(
     });
 
     if !has_explicit_after && !directed_steps.is_empty() && phase_names.len() >= 2 {
+        let enum_cap = max_enum_points.max(1);
         return Ok(build_phase_path_groupoid(
             &phase_names,
             &directed_steps,
@@ -95,7 +99,17 @@ pub(crate) fn build_auto_tree_groupoid(
             start_phase_opt,
             end_phase_opt,
         )
-        .map(Some));
+        .map(Some)
+        .map_err(|detail| {
+            (
+                Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    enum_cap as u64,
+                    steps.max(1) as u64,
+                )),
+                detail,
+            )
+        }));
     }
 
     if step_items.is_empty() && bridge_pairs.is_empty() {
@@ -120,9 +134,17 @@ pub(crate) fn build_auto_tree_groupoid(
     }
 
     let eff_steps = steps.max(1);
-    if eff_steps > max_enum_points.max(1) {
-        return Ok(Err(format!(
-            "tree_groupoid stage steps {eff_steps} exceeds max_enum_points={max_enum_points}"
+    let enum_cap = max_enum_points.max(1);
+    if eff_steps > enum_cap {
+        return Ok(Err((
+            Some(ResourceLimitInfo::new(
+                "max_enum_points",
+                enum_cap as u64,
+                eff_steps as u64,
+            )),
+            format!(
+                "tree_groupoid stage steps {eff_steps} exceeds max_enum_points={max_enum_points}"
+            ),
         )));
     }
     let stage_dom: Vec<String> = (0..eff_steps).map(|s| format!("t{s}")).collect();
@@ -238,15 +260,31 @@ pub(crate) fn build_auto_tree_groupoid(
         let max_covers = max_enum_points.max(64);
         let covers = match collect_minimal_width_covers(&widths, &pairwise_mutex, mw, max_covers) {
             Ok(c) => c,
-            Err(msg) => return Ok(Err(msg)),
+            Err(msg) => {
+                return Ok(Err((
+                    Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        max_covers as u64,
+                        (max_covers + 1) as u64,
+                    )),
+                    msg,
+                )));
+            }
         };
         let enum_cap = max_enum_points.max(1);
         for (c_idx, subset) in covers.into_iter().enumerate() {
             let k = subset.len();
             let total_tuples = eff_steps.checked_pow(k as u32);
             if total_tuples.is_none_or(|n| n > enum_cap) {
-                return Ok(Err(format!(
-                    "tree_groupoid stage width cover relation ({eff_steps}^{k}) exceeds max_enum_points={max_enum_points}"
+                return Ok(Err((
+                    Some(ResourceLimitInfo::new(
+                        "max_enum_points",
+                        enum_cap as u64,
+                        total_tuples.unwrap_or(usize::MAX) as u64,
+                    )),
+                    format!(
+                        "tree_groupoid stage width cover relation ({eff_steps}^{k}) exceeds max_enum_points={max_enum_points}"
+                    ),
                 )));
             }
             let edge_vars: Vec<usize> = subset

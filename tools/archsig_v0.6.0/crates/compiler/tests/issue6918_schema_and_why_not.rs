@@ -419,7 +419,7 @@ archmap AlgMap using Alg {
             why_not: vec![WhyNotAssignment {
                 subject: "a1".to_owned(),
                 field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::new(0.into(), 1.into()))),
+                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new(0.into(), 1.into()).unwrap())),
                 raw_repr: "a1.qval=0".to_owned(),
             }],
             ..SolveRequest::default()
@@ -562,7 +562,7 @@ law ExtraLaw using Alg {
             why_not: vec![WhyNotAssignment {
                 subject: "a1".to_owned(),
                 field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::new((-1).into(), 1.into()))),
+                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new((-1).into(), 1.into()).unwrap())),
                 raw_repr: "a1.qval=-1".to_owned(),
             }],
             ..SolveRequest::default()
@@ -611,7 +611,7 @@ law ExtraLaw using Alg {
             why_not: vec![WhyNotAssignment {
                 subject: "a1".to_owned(),
                 field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::new(4.into(), 1.into()))),
+                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new(4.into(), 1.into()).unwrap())),
                 raw_repr: "a1.qval=4".to_owned(),
             }],
             ..SolveRequest::default()

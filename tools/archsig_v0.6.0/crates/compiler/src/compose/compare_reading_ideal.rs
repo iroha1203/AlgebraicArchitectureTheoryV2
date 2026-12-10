@@ -67,11 +67,17 @@ pub(crate) fn compare_nonlinear_field_ideals<C: FieldCoeff>(
         Ok(Err(archsig_shigure::algebra::poly::AlgebraError::Cancelled { signal, detail })) => {
             Some(LawComparisonOutcome::Interrupted(signal, detail))
         }
-        Ok(Err(
-            ref e @ archsig_shigure::algebra::poly::AlgebraError::ResourceLimitExceeded { .. },
-        )) => Some(LawComparisonOutcome::Undet {
+        Ok(Err(archsig_shigure::algebra::poly::AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Some(LawComparisonOutcome::Undet {
             code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
-            detail: e.to_string(),
+            limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                limit_name, limit, observed,
+            )),
+            detail,
             slots: BTreeSet::new(),
         }),
         Ok(Err(e)) => Some(LawComparisonOutcome::Unsupported(format!(
@@ -82,11 +88,13 @@ pub(crate) fn compare_nonlinear_field_ideals<C: FieldCoeff>(
         }
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
         }) => Some(LawComparisonOutcome::Undet {
             code,
+            limit_info,
             detail,
             slots: missing_slots,
         }),
@@ -121,20 +129,29 @@ pub(crate) fn run_nerve_guarded<T>(
         | Err(EvalError::Interrupted { signal, detail }) => {
             Err(LawComparisonOutcome::Interrupted(signal, detail))
         }
-        Ok(Err(ref e @ AlgebraError::ResourceLimitExceeded { .. })) => {
-            Err(LawComparisonOutcome::Undet {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                detail: e.to_string(),
-                slots: BTreeSet::new(),
-            })
-        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Err(LawComparisonOutcome::Undet {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                limit_name, limit, observed,
+            )),
+            detail,
+            slots: BTreeSet::new(),
+        }),
         Ok(Err(e)) => Err(LawComparisonOutcome::Unsupported(e.to_string())),
         Err(EvalError::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
+            ..
         }) => Err(LawComparisonOutcome::Undet {
             code,
+            limit_info,
             detail,
             slots: missing_slots,
         }),

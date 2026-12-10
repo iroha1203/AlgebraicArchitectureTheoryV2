@@ -5,168 +5,93 @@ use crate::ir::change::PointDomain;
 use crate::ir::partial::{CheckedPartialTask, PartialRepresentation};
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::occurrence_partial::PartialOutcomeDetail;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::solver::partial_affine::analyze_affine_partial;
 use crate::solver::partial_completions::analyze_finite_partial;
 use crate::solver::partial_open::{analyze_open_domain, analyze_quantifier_hierarchy};
+use crate::solver::runner::{TaskRunner, default_point_domain};
 
 /// `shigure_partial`（第18章）の計算核入口。
 pub fn solve_partial_task(task: &CheckedPartialTask) -> SolverOutcome {
     let provenance = with_ch18_clauses(task.provenance());
-    let mut checks = Vec::new();
     let (coeff_domain, point_domain) = match task.representation() {
         PartialRepresentation::Affine(aff) => {
-            let pd = match &aff.coeff_domain {
-                CoeffDomain::Q => PointDomain::RationalPoints,
-                CoeffDomain::Z => PointDomain::IntegerPoints,
-                CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-            };
-            (aff.coeff_domain.clone(), pd)
+            (aff.coeff_domain.clone(), default_point_domain(&aff.coeff_domain))
         }
         _ => (CoeffDomain::Z, PointDomain::RationalPoints),
     };
+    let runner = TaskRunner::from_provenance("partial", coeff_domain, point_domain, provenance);
+    runner.run(|r| {
+        r.require_observed(task.undeclared_unobserved_slots(), MathClause::AatCh18Def18Dot1)?;
 
-    let missing = task.undeclared_unobserved_slots();
-    if !missing.is_empty() {
-        checks.push(ApplicabilityCheck::failed(
-            "unobserved_slots_absent",
-            MathClause::AatCh18Def18Dot1,
-            format!("undeclared unobserved slots: {}", missing.join(", ")),
-        ));
-        return build_outcome(
-            Verdict::Undetermined(SilenceReason::UnobservedDependency {
-                slots: missing.to_vec(),
-            }),
-            coeff_domain,
-            point_domain,
-            checks,
-            provenance,
-            None,
-        );
-    }
-    checks.push(ApplicabilityCheck::passed(
-        "unobserved_slots_absent",
-        MathClause::AatCh18Def18Dot1,
-    ));
-
-    let comp_res = match task.representation() {
-        PartialRepresentation::FiniteTable(fin) => {
-            analyze_finite_partial(fin, task.eval_laws(), &mut checks)
-        }
-        PartialRepresentation::Affine(aff) => analyze_affine_partial(aff, &mut checks),
-        PartialRepresentation::UnsupportedClass { description } => {
-            checks.push(ApplicabilityCheck::failed(
-                "supported_completion_class",
-                MathClause::AatCh18Def18Dot4,
-                description.clone(),
-            ));
-            return build_outcome(
-                Verdict::Undetermined(SilenceReason::UnsupportedCompletionClass {
+        let comp = match task.representation() {
+            PartialRepresentation::FiniteTable(fin) => {
+                analyze_finite_partial(fin, task.eval_laws(), r.checks_mut())?
+            }
+            PartialRepresentation::Affine(aff) => analyze_affine_partial(aff, r.checks_mut())?,
+            PartialRepresentation::UnsupportedClass { description } => {
+                r.check_failed(
+                    "supported_completion_class",
+                    MathClause::AatCh18Def18Dot4,
+                    description.clone(),
+                );
+                return Err(SilenceReason::UnsupportedCompletionClass {
                     detail: description.clone(),
-                }),
-                coeff_domain,
-                point_domain,
-                checks,
-                provenance,
-                None,
-            );
-        }
-    };
-
-    let comp = match comp_res {
-        Ok(c) => c,
-        Err(reason) => {
-            return build_outcome(
-                Verdict::Undetermined(reason),
-                coeff_domain,
-                point_domain,
-                checks,
-                provenance,
-                None,
-            );
-        }
-    };
-
-    let quantifier_hierarchy = match task.quantifier_spec() {
-        Some(q) => match analyze_quantifier_hierarchy(q, &mut checks) {
-            Ok(detail) => Some(detail),
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    coeff_domain,
-                    point_domain,
-                    checks,
-                    provenance,
-                    None,
-                );
+                });
             }
-        },
-        None => None,
-    };
+        };
 
-    let open_domain = match task.open_domain() {
-        Some(od) => match analyze_open_domain(od, &mut checks) {
-            Ok(detail) => Some(detail),
-            Err(reason) => {
-                return build_outcome(
-                    Verdict::Undetermined(reason),
-                    coeff_domain,
-                    point_domain,
-                    checks,
-                    provenance,
-                    None,
-                );
+        let quantifier_hierarchy = task
+            .quantifier_spec()
+            .map(|q| analyze_quantifier_hierarchy(q, r.checks_mut()))
+            .transpose()?;
+
+        let open_domain = task
+            .open_domain()
+            .map(|od| analyze_open_domain(od, r.checks_mut()))
+            .transpose()?;
+
+        let required_law_refuted = task.eval_laws().iter().any(|law| {
+            if !law.is_required_law {
+                return false;
             }
-        },
-        None => None,
-    };
+            comp.law_evaluations
+                .iter()
+                .find(|s| s.law_name == law.name)
+                .is_some_and(|s| {
+                    s.supervaluation == "false"
+                        || s.conditional_conclusion_eval.as_deref()
+                            == Some("refuted_on_antecedent_domain")
+                })
+        });
 
-    let required_law_refuted = task.eval_laws().iter().any(|law| {
-        if !law.is_required_law {
-            return false;
-        }
-        comp.law_evaluations
-            .iter()
-            .find(|s| s.law_name == law.name)
-            .is_some_and(|s| {
-                s.supervaluation == "false"
-                    || s.conditional_conclusion_eval.as_deref()
-                        == Some("refuted_on_antecedent_domain")
-            })
-    });
+        let affine_equation_refuted =
+            matches!(task.representation(), PartialRepresentation::Affine(_))
+                && comp
+                    .law_evaluations
+                    .iter()
+                    .any(|s| s.supervaluation == "false");
 
-    let affine_equation_refuted = matches!(task.representation(), PartialRepresentation::Affine(_))
-        && comp
-            .law_evaluations
-            .iter()
-            .any(|s| s.supervaluation == "false");
+        let verdict = if !comp.consistent || required_law_refuted || affine_equation_refuted {
+            Verdict::Refuted
+        } else {
+            Verdict::Established
+        };
 
-    let verdict = if !comp.consistent || required_law_refuted || affine_equation_refuted {
-        Verdict::Refuted
-    } else {
-        Verdict::Established
-    };
+        let detail = PartialOutcomeDetail {
+            completion_consistent: comp.consistent,
+            completion_count: comp.completion_count,
+            minimal_inconsistent_subsets: comp.minimal_inconsistent_subsets,
+            mus_verified: comp.mus_verified,
+            law_evaluations: comp.law_evaluations,
+            kleene_soundness_verified: comp.kleene_soundness_verified,
+            quantifier_hierarchy,
+            open_domain,
+        };
 
-    let detail = PartialOutcomeDetail {
-        completion_consistent: comp.consistent,
-        completion_count: comp.completion_count,
-        minimal_inconsistent_subsets: comp.minimal_inconsistent_subsets,
-        mus_verified: comp.mus_verified,
-        law_evaluations: comp.law_evaluations,
-        kleene_soundness_verified: comp.kleene_soundness_verified,
-        quantifier_hierarchy,
-        open_domain,
-    };
-
-    build_outcome(
-        verdict,
-        coeff_domain,
-        point_domain,
-        checks,
-        provenance,
-        Some(detail),
-    )
+        Ok((verdict, SolverDetail::Partial(Box::new(detail))))
+    })
 }
 
 fn with_ch18_clauses(base: &Provenance) -> Provenance {
@@ -188,26 +113,4 @@ fn with_ch18_clauses(base: &Provenance) -> Provenance {
         }
     }
     prov
-}
-
-fn build_outcome(
-    verdict: Verdict,
-    coeff_domain: CoeffDomain,
-    point_domain: PointDomain,
-    applicability: Vec<ApplicabilityCheck>,
-    provenance: Provenance,
-    partial: Option<PartialOutcomeDetail>,
-) -> SolverOutcome {
-    SolverOutcome {
-        verdict,
-        coeff_domain,
-        point_domain,
-        applicability,
-        provenance,
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        detail: partial.map_or(SolverDetail::None, |d| SolverDetail::Partial(Box::new(d))),
-    }
 }

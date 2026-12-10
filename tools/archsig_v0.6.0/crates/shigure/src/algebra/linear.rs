@@ -805,8 +805,10 @@ pub fn solve_polynomial_system_q(
             }
         },
         PointDomain::RationalPoints => {
-            if invertibles.is_empty() && equations.iter().all(Poly::is_affine) {
-                let (mat, rhs) = extract_affine_q(equations, vars.len());
+            if invertibles.is_empty()
+                && equations.iter().all(Poly::is_affine)
+                && let Some((mat, rhs)) = crate::algebra::try_affine_rows(equations, vars.len())
+            {
                 return match solve_affine_q(&mat, &rhs, vars.len()) {
                     Ok(sol) => SystemPointOutcome::AffineQ(sol),
                     Err(e) => SystemPointOutcome::Undetermined(map_system_alg_err(
@@ -821,9 +823,11 @@ pub fn solve_polynomial_system_q(
                 },
                 Ok(rab) => {
                     // 代数閉包上は非空。可逆条件がなく消去後基底が純 affine なら Q 点を厳密決定できる。
-                    if invertibles.is_empty() && rab.parameter_equations.iter().all(Poly::is_affine)
+                    if invertibles.is_empty()
+                        && rab.parameter_equations.iter().all(Poly::is_affine)
+                        && let Some((mat, rhs)) =
+                            crate::algebra::try_affine_rows(&rab.parameter_equations, vars.len())
                     {
-                        let (mat, rhs) = extract_affine_q(&rab.parameter_equations, vars.len());
                         match solve_affine_q(&mat, &rhs, vars.len()) {
                             Ok(sol) => return SystemPointOutcome::AffineQ(sol),
                             Err(
@@ -890,31 +894,11 @@ pub fn solve_polynomial_system_q(
     }
 }
 
-fn extract_affine_q(equations: &[Poly<Rat>], num_vars: usize) -> (Vec<Vec<Rat>>, Vec<Rat>) {
-    let mut matrix = Vec::with_capacity(equations.len());
-    let mut rhs = Vec::with_capacity(equations.len());
-    for poly in equations {
-        let mut row = vec![Rat::zero(); num_vars];
-        let mut constant = Rat::zero();
-        for (mono, coeff) in poly.terms() {
-            if mono.is_one() {
-                constant = coeff.clone();
-            } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
-                row[idx] = coeff.clone();
-            }
-        }
-        // `row * x + constant = 0`  <=>  `row * x = -constant`
-        matrix.push(row);
-        rhs.push(-constant);
-    }
-    (matrix, rhs)
-}
-
 fn extract_affine_z_from_q(
     equations: &[Poly<Rat>],
     num_vars: usize,
 ) -> Option<(Vec<Vec<BigInt>>, Vec<BigInt>)> {
-    let (mat_q, rhs_q) = extract_affine_q(equations, num_vars);
+    let (mat_q, rhs_q) = crate::algebra::try_affine_rows(equations, num_vars)?;
     let mut mat_z = Vec::with_capacity(mat_q.len());
     let mut rhs_z = Vec::with_capacity(rhs_q.len());
     for (row, b) in mat_q.into_iter().zip(rhs_q) {

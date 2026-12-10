@@ -504,7 +504,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
             why_not: vec![WhyNotAssignment {
                 subject: "b1".to_owned(),
                 field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::new(2.into(), 1.into()))),
+                value: Some(IrValue::Rat(IrRat::try_new(2.into(), 1.into()).unwrap())),
                 raw_repr: "b1.x=2".to_owned(),
             }],
             ..SolveRequest::default()
@@ -531,7 +531,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
             why_not: vec![WhyNotAssignment {
                 subject: "b1".to_owned(),
                 field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::new(3.into(), 1.into()))),
+                value: Some(IrValue::Rat(IrRat::try_new(3.into(), 1.into()).unwrap())),
                 raw_repr: "b1.x=3".to_owned(),
             }],
             ..SolveRequest::default()
@@ -556,7 +556,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
             why_not: vec![WhyNotAssignment {
                 subject: "b1".to_owned(),
                 field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::new(0.into(), 1.into()))),
+                value: Some(IrValue::Rat(IrRat::try_new(0.into(), 1.into()).unwrap())),
                 raw_repr: "b1.x=0".to_owned(),
             }],
             ..SolveRequest::default()
@@ -584,7 +584,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
             why_not: vec![WhyNotAssignment {
                 subject: "b1".to_owned(),
                 field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::new(4.into(), 1.into()))),
+                value: Some(IrValue::Rat(IrRat::try_new(4.into(), 1.into()).unwrap())),
                 raw_repr: "b1.x=4".to_owned(),
             }],
             ..SolveRequest::default()
