@@ -570,26 +570,18 @@ fn decls_for_entity_type(inp: &DepGraphInputs<'_>, type_qname: &str) -> BTreeSet
 
 /// `expose` パッチ群（未宣言時は `invariant` 支持集合）から Čech 被覆を構築する（`computations.md §1`）。
 ///
-/// 既定上限 `MAX_CECH_SIMPLICES` の範囲内で構築し、超過時は空の被覆を返す。
-/// 厳格な上限エラーおよび協調中断が必要な呼び出し元は [`build_cech_cover_with_control`] を使用する。
+/// 既定上限 `MAX_CECH_SIMPLICES` の範囲内で構築し、超過時は `resource_limit_exceeded` エラーを返す。
+/// 協調中断が必要な呼び出し元は [`build_cech_cover_with_control`] を使用する。
 pub fn build_cech_cover(
     exposes: &BTreeMap<String, crate::model::IrExpose>,
     invariants: &BTreeMap<String, crate::model::IrInvariant>,
-) -> CechCover {
-    match build_cech_cover_with_control(
+) -> IrResult<CechCover> {
+    build_cech_cover_with_control(
         exposes,
         invariants,
         MAX_CECH_SIMPLICES,
         &Control::unlimited(),
-    ) {
-        Ok(cover) => cover,
-        Err(_) => CechCover {
-            patches: BTreeMap::new(),
-            edges: Vec::new(),
-            faces: Vec::new(),
-            auto_generated: exposes.is_empty(),
-        },
-    }
+    )
 }
 
 /// `Control` チェックポイントと単体総数上限 `max_simplices` 付きで Čech 被覆を構築する（`computations.md §1`）。
@@ -629,6 +621,12 @@ pub fn build_cech_cover_with_control(
         }
     }
 
+    let limit_hint = if auto_generated {
+        "declare explicit expose patches or simplify invariant field supports"
+    } else {
+        "reduce overlapping expose patches"
+    };
+
     let mut adj: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); names.len()];
     let mut unique_edge_count: usize = 0;
     let mut ticks: usize = 0;
@@ -653,7 +651,7 @@ pub fn build_cech_cover_with_control(
                                 unique_edge_count as u64,
                             ),
                             format!(
-                                "Cech cover simplex count exceeds maximum ({max_simplices}); reduce overlapping expose patches"
+                                "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
                             ),
                         ));
                     }
@@ -690,7 +688,7 @@ pub fn build_cech_cover_with_control(
                         total as u64,
                     ),
                     format!(
-                        "Cech cover simplex count exceeds maximum ({max_simplices}); reduce overlapping expose patches"
+                        "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
                     ),
                 ));
             }
@@ -721,7 +719,7 @@ pub fn build_cech_cover_with_control(
                                 total as u64,
                             ),
                             format!(
-                                "Cech cover simplex count exceeds maximum ({max_simplices}); reduce overlapping expose patches"
+                                "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
                             ),
                         ));
                     }

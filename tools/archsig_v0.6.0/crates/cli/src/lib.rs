@@ -189,12 +189,12 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
         let next_action = archsig_ir::NextAction::AskHuman {
             gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
             options: vec![
-                "reduce_overlapping_exposes".to_owned(),
+                "reduce_overlapping_patches".to_owned(),
                 "simplify_scope".to_owned(),
             ],
             reason: format!(
-                "fixed IR guard `{}` ({}) exceeded (observed {}); reduce overlapping expose patches",
-                info.limit_name, info.limit, info.observed
+                "fixed IR guard `{}` ({}) exceeded (observed {}): {}",
+                info.limit_name, info.limit, info.observed, err.message
             ),
         };
         return ResponseEnvelope::noncompute(

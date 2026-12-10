@@ -130,7 +130,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
 | `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、候補検算の `archsig verify --on ...` 等 |
 | `"record_observation"` | `snapshot`, `subject`, `field`, `suggested_locations`, `reason` | `unobserved_dependency` で不足スロットが特定されたとき |
 | `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき |
-| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | `resource_limit_exceeded` 発生時 |
+| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | 設定可能な SHIGURE 50 項目上限の `resource_limit_exceeded` 発生時（`max_cech_simplices`・`max_view_depth` 等の固定上限超過時は `"ask_human"` / `review_constraints_or_scope` を発行） |
 | `"ask_human"` | `gate`, `options`, `reason` | 人間判断の 4 関門（`adopt_required_law` / `confirm_observation` / `review_constraints_or_scope` / `choose_among_solutions`）に到達したとき |
 
 ### 2.5 `proof_scope`（過大一般化の構造的防止）
