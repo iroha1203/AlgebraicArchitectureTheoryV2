@@ -83,7 +83,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`、ならびに IR 構築段階の固定資源上限超過による `undetermined` / `resource_limit_exceeded`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。
@@ -130,7 +130,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
 | `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、候補検算の `archsig verify --on ...` 等 |
 | `"record_observation"` | `snapshot`, `subject`, `field`, `suggested_locations`, `reason` | `unobserved_dependency` で不足スロットが特定されたとき |
 | `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき |
-| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | `resource_limit_exceeded` 発生時 |
+| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | 設定可能な SHIGURE 50 項目上限の `resource_limit_exceeded` 発生時（`max_cech_simplices`・`max_view_depth` 等の固定上限超過時は `"ask_human"` / `review_constraints_or_scope` を発行） |
 | `"ask_human"` | `gate`, `options`, `reason` | 人間判断の 4 関門（`adopt_required_law` / `confirm_observation` / `review_constraints_or_scope` / `choose_among_solutions`）に到達したとき |
 
 ### 2.5 `proof_scope`（過大一般化の構造的防止）

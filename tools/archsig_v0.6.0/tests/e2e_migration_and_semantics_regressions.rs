@@ -1149,3 +1149,545 @@ archmap M using S {
     );
     Ok(())
 }
+
+/// Issue #7081 (ArchSig v0.6.0 QA Wave 3):
+/// - S-1: 400 invariants without `expose` completes fast & low-memory; overlapping explicit `expose`
+///   enforces `resource_limit_exceeded` (exit 2) and `--timeout` (exit 124).
+/// - P-1: structural recursion of `types_ref_compatible` / `is_ref_assignable` for Option / Tuple /
+///   List / Set / Map composite keys, while rejecting mismatched explicit owners, distinct entities,
+///   and narrowing into `Owned`.
+/// - M-1: fixed `Z` inequalities under local `let` and finite constant-set `forall` evaluate in `solve`
+///   (and `--rational-relax`), while mutable `Z` inequalities remain `integer_inequality_out_of_scope` (exit 2).
+#[test]
+fn issue_7081_qa_wave3_regressions() -> Result<(), Box<dyn std::error::Error>> {
+    // --- S-1 (400 invariants without expose + overlapping explicit exposes + --timeout) ---
+    let ws_s1_400 = TempWs::new("i7081_s1_400")?;
+    let schema_s1 = "schema S version 1 {\n  entity A \"a\" { x: Z \"x\"; }\n}\n";
+    let mut law_s1_400 = String::from("law L using S {\n");
+    for i in 0..400 {
+        law_s1_400.push_str(&format!(
+            "  invariant required p_{i:03}(a: A) {{ a.x >= 0 }}\n"
+        ));
+    }
+    law_s1_400.push_str("}\n");
+    let map_s1 = "archmap M using S {\n  origin sa specification via human_adopted note \"spec\";\n  snapshot v1 by sa {\n    subject a1: A { x = -1; }\n  }\n}\n";
+    ws_s1_400.setup_ws(schema_s1, &law_s1_400, map_s1)?;
+
+    let out_status = run_cli_in(&ws_s1_400.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_status.exit_code, 0,
+        "400 invariants without expose must succeed in status: {}",
+        out_status.stdout
+    );
+    let out_verify = run_cli_in(
+        &ws_s1_400.root,
+        &[
+            "verify",
+            "--all-violations",
+            "--full-evidence",
+            "--no-cache",
+            "--no-root",
+        ],
+    );
+    assert_eq!(
+        out_verify.exit_code, 1,
+        "400 failing invariants must return refuted (1): {}",
+        out_verify.stdout
+    );
+
+    let ws_s1_exp = TempWs::new("i7081_s1_many_exposes")?;
+    let mut law_s1_exp = String::from("law L using S {\n");
+    for i in 0..65 {
+        law_s1_exp.push_str(&format!("  expose e_{i:02}(a: A) {{ reads a.x; }}\n"));
+    }
+    law_s1_exp.push_str("  invariant required ok(a: A) { a.x >= 0 }\n}\n");
+    ws_s1_exp.setup_ws(schema_s1, &law_s1_exp, map_s1)?;
+    let out_limit = run_cli_in(&ws_s1_exp.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_limit.exit_code, 2,
+        "65 overlapping exposes must exit 2 (undetermined / resource_limit_exceeded): {}",
+        out_limit.stdout
+    );
+    assert!(
+        out_limit.stdout.contains("resource_limit_exceeded")
+            && out_limit.stdout.contains("max_cech_simplices"),
+        "expected resource_limit_exceeded for max_cech_simplices: {}",
+        out_limit.stdout
+    );
+    assert!(
+        !out_limit.stdout.contains("--limit max_cech_simplices"),
+        "fixed max_cech_simplices guard must not suggest unknown --limit flag: {}",
+        out_limit.stdout
+    );
+    // Compute command (`verify`) on 65 overlapping exposes must also exit 2 and pass ResponseEnvelope::validate(true)
+    let out_limit_verify = run_cli_in(&ws_s1_exp.root, &["verify", "--no-root", "--no-cache"]);
+    assert_eq!(
+        out_limit_verify.exit_code, 2,
+        "verify on 65 overlapping exposes must exit 2: {}",
+        out_limit_verify.stdout
+    );
+    let parsed_verify_env = archsig_ir::ResponseEnvelope::from_wire_json(
+        &archsig_ir::parse_wire_json(out_limit_verify.stdout.as_bytes())?,
+    )?;
+    parsed_verify_env.validate(true)?;
+    let out_timeout = run_cli_in(
+        &ws_s1_exp.root,
+        &["status", "--timeout", "1ms", "--no-root"],
+    );
+    assert!(
+        matches!(out_timeout.exit_code, 124 | 2),
+        "status --timeout 1ms on 65 overlapping exposes must exit 124 (timeout) or 2 (resource_limit_exceeded), not OOM: {}",
+        out_timeout.stdout
+    );
+    // Deterministic in-process Control check for Timeout (124), SIGINT (130), SIGTERM (143)
+    for (sig, expected_exit) in [
+        (archsig_common::control::Signal::Timeout, 124u8),
+        (archsig_common::control::Signal::Int, 130u8),
+        (archsig_common::control::Signal::Term, 143u8),
+    ] {
+        let mut seen = 0usize;
+        let ctrl = archsig_common::control::Control::new(move |cp| {
+            if cp == archsig_common::control::Checkpoint::FiniteIteration {
+                seen += 1;
+                if seen >= 2 {
+                    return Some(sig);
+                }
+            }
+            None
+        });
+        let args: Vec<String> = ["status", "--no-root"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let out = archsig_cli::run_cli_with_control(&args, &ws_s1_exp.root, ctrl);
+        assert_eq!(
+            out.exit_code, expected_exit,
+            "Cech cover construction must honor {sig:?} checkpoint with exit {expected_exit}: {}",
+            out.stdout
+        );
+    }
+
+    // --- P-1 (composite types_ref_compatible / is_ref_assignable) ---
+    let ws_p1 = TempWs::new("i7081_p1_composite_ref")?;
+    let schema_p1 = r#"
+schema Ledger version 1 {
+  entity Account "acc" {
+    balance: Q "bal";
+  }
+  entity Entry owned by acc: Account "entry" {
+    delta: Q "delta";
+    prev: Option<Owned<Entry, acc>> "prev entry";
+  }
+  entity Graph "graph" {
+    pair_ref: (Ref<Entry>, Q) "pair ref";
+    edge_set: Set<(Ref<Entry>, Ref<Entry>)> "edge set";
+    pair_rates: Map<(Ref<Entry>, Ref<Entry>), Q> "pair rates";
+    node_list: List<Ref<Entry>> "node list";
+  }
+}
+"#;
+    let law_p1 = r#"
+law L using Ledger {
+  invariant required no_self_prev(e: Entry) {
+    e.prev != some(e)
+  }
+  invariant required pair_match(g: Graph, e1: Entry, e2: Entry)
+    when e1 != e2
+  {
+    ((e1, e2) in g.edge_set) implies ((g.pair_rates[(e1, e2)] == 10) and (g.pair_ref == (e1, 5)) and (g.node_list == [e1]))
+  }
+  invariant required bal_target(a: Account) {
+    a.balance == 10
+  }
+  change adj_bal(a: Account, d: Q) {
+    allow a.balance = a.balance + d;
+  }
+}
+"#;
+    let map_p1 = r#"
+archmap M using Ledger {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject acc1: Account { balance = 0; }
+    subject e1: Entry owned by acc1 { delta = 1; prev = none; }
+    subject e2: Entry owned by acc1 { delta = 2; prev = some(e1); }
+    subject g1: Graph {
+      pair_ref = (e1, 5);
+      edge_set = {(e1, e2)};
+      pair_rates = map {(e1, e2) => 10};
+      node_list = [e1];
+    }
+  }
+}
+"#;
+    ws_p1.setup_ws(schema_p1, law_p1, map_p1)?;
+    let out_p1_verify = run_cli_in(
+        &ws_p1.root,
+        &[
+            "verify",
+            "--target",
+            "L.no_self_prev",
+            "--target",
+            "L.pair_match",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_p1_verify.exit_code, 0,
+        "composite Option/Tuple/List/Set/Map ref compatibility must verify cleanly: {}",
+        out_p1_verify.stdout
+    );
+    let out_p1_solve = run_cli_in(
+        &ws_p1.root,
+        &[
+            "solve",
+            "--change",
+            "L.adj_bal",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_p1_solve.exit_code, 0,
+        "solve with composite ref invariants must succeed: {}",
+        out_p1_solve.stdout
+    );
+
+    // Failure cases P-1:
+    // (a) distinct explicit owners Option<Owned<Entry, a1>> == Option<Owned<Entry, a2>> -> exit 65
+    let ws_p1_bad_owner = TempWs::new("i7081_p1_bad_owner")?;
+    let schema_p1_bad = r#"
+schema S version 1 {
+  entity A "a" { x: Z "x"; }
+  entity B "b" { y: Z "y"; }
+  entity E owned by a: A "e" {
+    v: Z "v";
+    prev: Option<Owned<E, a>> "prev";
+  }
+  entity Holder "h" {
+    opt_ref: Option<Ref<E>> "opt ref";
+    pair_a: (Ref<A>, Z) "pair a";
+    pair_b: (Ref<B>, Z) "pair b";
+  }
+}
+"#;
+    let map_p1_bad = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject a1: A { x = 1; }
+    subject a2: A { x = 2; }
+    subject b1: B { y = 1; }
+    subject e1: E owned by a1 { v = 1; prev = none; }
+    subject e2: E owned by a2 { v = 2; prev = none; }
+    subject h1: Holder { opt_ref = some(e1); pair_a = (a1, 1); pair_b = (b1, 1); }
+  }
+}
+"#;
+    let law_p1_bad_owner = r#"
+law L using S {
+  view cmp(a1: A, a2: A, x1: Option<Owned<E, a1>>, x2: Option<Owned<E, a2>>): Bool = x1 == x2;
+  invariant required bad(e1: E) { e1.v >= 0 }
+}
+"#;
+    ws_p1_bad_owner.setup_ws(schema_p1_bad, law_p1_bad_owner, map_p1_bad)?;
+    assert_eq!(
+        run_cli_in(&ws_p1_bad_owner.root, &["status", "--no-root"]).exit_code,
+        65,
+        "Option<Owned<E, a1>> == Option<Owned<E, a2>> must be rejected (exit 65)"
+    );
+
+    // (b) distinct entities (Ref<A>, Z) == (Ref<B>, Z) -> exit 65
+    let ws_p1_bad_ent = TempWs::new("i7081_p1_bad_ent")?;
+    let law_p1_bad_ent = r#"
+law L using S {
+  invariant required bad(h: Holder) { h.pair_a == h.pair_b }
+}
+"#;
+    ws_p1_bad_ent.setup_ws(schema_p1_bad, law_p1_bad_ent, map_p1_bad)?;
+    assert_eq!(
+        run_cli_in(&ws_p1_bad_ent.root, &["status", "--no-root"]).exit_code,
+        65,
+        "(Ref<A>, Z) == (Ref<B>, Z) must be rejected (exit 65)"
+    );
+
+    // (c) narrowing Option<Ref<E>> -> Option<Owned<E, a>> -> exit 65
+    let ws_p1_bad_narrow = TempWs::new("i7081_p1_bad_narrow")?;
+    let law_p1_bad_narrow = r#"
+law L using S {
+  view need_opt_owned(a: A, oe: Option<Owned<E, a>>): Bool = oe == none;
+  invariant required bad(a: A, h: Holder) { need_opt_owned(a, h.opt_ref) }
+}
+"#;
+    ws_p1_bad_narrow.setup_ws(schema_p1_bad, law_p1_bad_narrow, map_p1_bad)?;
+    assert_eq!(
+        run_cli_in(&ws_p1_bad_narrow.root, &["status", "--no-root"]).exit_code,
+        65,
+        "Option<Ref<E>> must NOT narrow to Option<Owned<E, a>> (exit 65)"
+    );
+
+    // --- M-1 (fixed Z inequalities under let and constant-set forall in solve) ---
+    let ws_m1_ok = TempWs::new("i7081_m1_local_fixed")?;
+    let schema_m1 = r#"
+schema S version 1 {
+  entity State "state" {
+    fixed_cap: Z "fixed cap";
+    x: Z "mutable x";
+  }
+}
+"#;
+    let law_m1_ok = r#"
+law L using S {
+  invariant required let_fixed_ok(s: State) {
+    let c = s.fixed_cap in c >= 0
+  }
+  invariant required forall_const_ok(s: State) {
+    forall k in {1, 2, 3}. k >= 1
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    let map_m1 = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State { fixed_cap = 50; x = 4; }
+  }
+}
+"#;
+    ws_m1_ok.setup_ws(schema_m1, law_m1_ok, map_m1)?;
+    let out_m1_solve = run_cli_in(
+        &ws_m1_ok.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_solve.exit_code, 0,
+        "solve with let/forall fixed Z inequalities must succeed (exit 0): {}",
+        out_m1_solve.stdout
+    );
+    let out_m1_relax = run_cli_in(
+        &ws_m1_ok.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--rational-relax",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_relax.exit_code, 0,
+        "solve --rational-relax with let/forall fixed Z inequalities must succeed (exit 0): {}",
+        out_m1_relax.stdout
+    );
+
+    // Refuted case M-1: false fixed Z inequality under let -> exit 1 (refuted)
+    let ws_m1_refuted = TempWs::new("i7081_m1_refuted")?;
+    let law_m1_refuted = r#"
+law L using S {
+  invariant required let_fixed_false(s: State) {
+    let c = s.fixed_cap in c >= 1000
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    ws_m1_refuted.setup_ws(schema_m1, law_m1_refuted, map_m1)?;
+    let out_m1_refuted = run_cli_in(
+        &ws_m1_refuted.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_refuted.exit_code, 1,
+        "false fixed Z inequality under let must refute (exit 1): {}",
+        out_m1_refuted.stdout
+    );
+
+    // Failure case M-1: mutable Z variable bound via let in inequality -> exit 2 (integer_inequality_out_of_scope)
+    let ws_m1_mut = TempWs::new("i7081_m1_mut_let")?;
+    let law_m1_mut = r#"
+law L using S {
+  invariant required let_mutable_ineq(s: State) {
+    let m = s.x in m >= 0
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    ws_m1_mut.setup_ws(schema_m1, law_m1_mut, map_m1)?;
+    let out_m1_mut = run_cli_in(
+        &ws_m1_mut.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_mut.exit_code, 2,
+        "mutable Z inequality under let must return exit 2 (integer_inequality_out_of_scope): {}",
+        out_m1_mut.stdout
+    );
+    assert!(
+        out_m1_mut
+            .stdout
+            .contains("integer_inequality_out_of_scope"),
+        "expected integer_inequality_out_of_scope: {}",
+        out_m1_mut.stdout
+    );
+
+    // Review Finding 2 regressions: view param shadowing scalar name & entity param rebinding
+    let ws_m1_view = TempWs::new("i7081_m1_view_scope")?;
+    let law_m1_view_shadow = r#"
+law L using S {
+  view check_pos(s: Z): Bool = s >= 0;
+  invariant required v_shadow(s: State) {
+    check_pos(s.fixed_cap)
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    ws_m1_view.setup_ws(schema_m1, law_m1_view_shadow, map_m1)?;
+    let out_m1_view_shadow = run_cli_in(
+        &ws_m1_view.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_view_shadow.exit_code, 0,
+        "view scalar param shadowing outer entity param must evaluate cleanly: {}",
+        out_m1_view_shadow.stdout
+    );
+
+    let ws_m1_view_rebind = TempWs::new("i7081_m1_view_rebind")?;
+    let law_m1_view_rebind = r#"
+law L using S {
+  view check_cap(s: State): Bool = s.fixed_cap >= 0;
+  invariant required v_rebind(s: State, s2: State) {
+    check_cap(s2)
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    let map_m1_two = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State { fixed_cap = 50; x = 4; }
+    subject s2: State { fixed_cap = -5; x = 4; }
+  }
+}
+"#;
+    ws_m1_view_rebind.setup_ws(schema_m1, law_m1_view_rebind, map_m1_two)?;
+    let out_m1_view_rebind = run_cli_in(
+        &ws_m1_view_rebind.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_view_rebind.exit_code, 1,
+        "view entity param rebinding must evaluate s2 (-5 < 0) and refute (exit 1), not misread s1: {}",
+        out_m1_view_rebind.stdout
+    );
+
+    // Review Finding 4 regression: missing fixed Z field under let -> unobserved_dependency with missing_slots
+    let ws_m1_missing = TempWs::new("i7081_m1_missing_let")?;
+    let map_m1_missing = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State { fixed_cap = missing; x = 4; }
+  }
+}
+"#;
+    ws_m1_missing.setup_ws(schema_m1, law_m1_ok, map_m1_missing)?;
+    let out_m1_missing = run_cli_in(
+        &ws_m1_missing.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_missing.exit_code, 2,
+        "missing fixed Z under let must exit 2: {}",
+        out_m1_missing.stdout
+    );
+    assert!(
+        out_m1_missing.stdout.contains("unobserved_dependency")
+            && out_m1_missing.stdout.contains("fixed_cap"),
+        "missing fixed Z under let must report unobserved_dependency with fixed_cap, not integer_inequality_out_of_scope: {}",
+        out_m1_missing.stdout
+    );
+    Ok(())
+}

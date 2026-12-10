@@ -128,7 +128,7 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 #### `archsig status [--freshness]`
 * 旧 `check` + `digest` + `inspect` + `evidence --all` を 1 コマンドに統合。
 * 全入力ファイルの構文・型・参照・結論注入検査を実行し、宣言一覧・スナップショット一覧・未観測スロット一覧（`missing_slots`）・語彙 digest・`archsig.lock` との実ファイル鮮度照合結果（`fresh` / `line_shifted` / `stale_content` / `missing_file`）をまとめて返す。
-* 鮮度ずれが 1 件でもあれば `verdict: "refuted"`（exit `1`）、静的エラーがあれば exit `65`。
+* 鮮度ずれが 1 件でもあれば `verdict: "refuted"`（exit `1`）、IR 構築時の固定資源上限超過（`max_cech_simplices` 等）があれば `verdict: "undetermined"`（exit `2`）、静的エラーがあれば exit `65`。
 
 ---
 

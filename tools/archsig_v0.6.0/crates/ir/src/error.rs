@@ -1,5 +1,7 @@
 //! `archsig-ir` の構造化エラー型（終了コード規約対応）。
 
+use crate::codes::ResourceLimitInfo;
+use archsig_common::control::Signal;
 use archsig_lang::error::{LangError, LangExitKind};
 use std::fmt;
 
@@ -14,6 +16,8 @@ pub struct IrError {
     pub path: Option<String>,
     pub line: Option<u64>,
     pub col: Option<u64>,
+    pub interrupted: Option<Signal>,
+    pub resource_limit: Option<Box<ResourceLimitInfo>>,
 }
 
 impl IrError {
@@ -25,7 +29,43 @@ impl IrError {
             path: None,
             line: None,
             col: None,
+            interrupted: None,
+            resource_limit: None,
         }
+    }
+
+    pub fn interrupted(signal: Signal, message: impl Into<String>) -> Self {
+        Self {
+            exit: LangExitKind::Error,
+            code: format!("interrupted_{}", signal.wire().to_ascii_lowercase()),
+            message: message.into(),
+            path: None,
+            line: None,
+            col: None,
+            interrupted: Some(signal),
+            resource_limit: None,
+        }
+    }
+
+    pub fn resource_limit_exceeded(info: ResourceLimitInfo, message: impl Into<String>) -> Self {
+        Self {
+            exit: LangExitKind::Error,
+            code: "resource_limit_exceeded".to_owned(),
+            message: message.into(),
+            path: None,
+            line: None,
+            col: None,
+            interrupted: None,
+            resource_limit: Some(Box::new(info)),
+        }
+    }
+
+    pub fn interrupted_signal(&self) -> Option<Signal> {
+        self.interrupted
+    }
+
+    pub fn resource_limit_info(&self) -> Option<&ResourceLimitInfo> {
+        self.resource_limit.as_deref()
     }
 
     pub fn with_location(
@@ -116,6 +156,8 @@ impl From<LangError> for IrError {
             path: err.path.clone(),
             line: err.line.map(|l| l as u64),
             col: err.col.map(|c| c as u64),
+            interrupted: None,
+            resource_limit: None,
         }
     }
 }

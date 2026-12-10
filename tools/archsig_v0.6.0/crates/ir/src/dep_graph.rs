@@ -1,14 +1,22 @@
 //! 双方向精密 `DependencyGraph` と Čech 被覆（`VisibilityCover.cech_cover`）の構築（`computations.md §1, §2.6`）。
 
+use crate::codes::ResourceLimitInfo;
+use crate::error::{IrError, IrResult};
 use crate::model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
     DependencyGraph, FieldState, IrDeclKind, IrNode, IrView, ObjectModel, OperationSystem,
     VisibilityCover,
 };
 use crate::provenance::ProvenanceRef;
+use archsig_common::control::{Checkpoint, Control};
 use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Čech 被覆の単体総数（`edges.len() + faces.len()`）の既定上限。
+///
+/// 多数の重なり `expose` パッチによる $O(N^3)$ ヒープ爆発（OOM）を防止するための固定上限。
+pub const MAX_CECH_SIMPLICES: usize = 32_768;
 
 fn resolved_type_qname(ty: &ResolvedType) -> Option<&str> {
     ty.target_qname()
@@ -561,15 +569,43 @@ fn decls_for_entity_type(inp: &DepGraphInputs<'_>, type_qname: &str) -> BTreeSet
 }
 
 /// `expose` パッチ群（未宣言時は `invariant` 支持集合）から Čech 被覆を構築する（`computations.md §1`）。
+///
+/// 既定上限 `MAX_CECH_SIMPLICES` の範囲内で構築し、超過時は `resource_limit_exceeded` エラーを返す。
+/// 協調中断が必要な呼び出し元は [`build_cech_cover_with_control`] を使用する。
 pub fn build_cech_cover(
     exposes: &BTreeMap<String, crate::model::IrExpose>,
     invariants: &BTreeMap<String, crate::model::IrInvariant>,
-) -> CechCover {
+) -> IrResult<CechCover> {
+    build_cech_cover_with_control(
+        exposes,
+        invariants,
+        MAX_CECH_SIMPLICES,
+        &Control::unlimited(),
+    )
+}
+
+/// `Control` チェックポイントと単体総数上限 `max_simplices` 付きで Čech 被覆を構築する（`computations.md §1`）。
+///
+/// `expose` 未宣言（`auto_generated = true`）時は、同一 `support_fields` を持つ `invariant` を
+/// 辞書順最小の代表パッチ `auto:{iq}` へ縮約してから単体を構成する。
+pub fn build_cech_cover_with_control(
+    exposes: &BTreeMap<String, crate::model::IrExpose>,
+    invariants: &BTreeMap<String, crate::model::IrInvariant>,
+    max_simplices: usize,
+    control: &Control,
+) -> IrResult<CechCover> {
+    control
+        .checkpoint(Checkpoint::FiniteIteration)
+        .map_err(|sig| IrError::interrupted(sig, "Cech cover construction interrupted"))?;
+
     let mut patches: BTreeMap<String, BTreeSet<(String, String)>> = BTreeMap::new();
     let auto_generated = exposes.is_empty();
     if auto_generated {
+        let mut seen_supports: BTreeSet<&BTreeSet<(String, String)>> = BTreeSet::new();
         for (iq, inv) in invariants {
-            patches.insert(format!("auto:{iq}"), inv.support_fields.clone());
+            if seen_supports.insert(&inv.support_fields) {
+                patches.insert(format!("auto:{iq}"), inv.support_fields.clone());
+            }
         }
     } else {
         for (eq, ex) in exposes {
@@ -578,40 +614,128 @@ pub fn build_cech_cover(
     }
 
     let names: Vec<String> = patches.keys().cloned().collect();
-    let mut edges = Vec::new();
-    let mut faces = Vec::new();
+    let mut field_to_patches: BTreeMap<&(String, String), Vec<usize>> = BTreeMap::new();
+    for (idx, name) in names.iter().enumerate() {
+        for field in &patches[name] {
+            field_to_patches.entry(field).or_default().push(idx);
+        }
+    }
 
-    for i in 0..names.len() {
-        for j in (i + 1)..names.len() {
-            let shared_ij: BTreeSet<(String, String)> = patches[&names[i]]
-                .intersection(&patches[&names[j]])
-                .cloned()
-                .collect();
-            if !shared_ij.is_empty() {
-                edges.push(CechSimplex {
-                    patches: vec![names[i].clone(), names[j].clone()],
-                    shared_fields: shared_ij.clone(),
-                });
-                for k in (j + 1)..names.len() {
-                    let shared_ijk: BTreeSet<(String, String)> = shared_ij
-                        .intersection(&patches[&names[k]])
-                        .cloned()
-                        .collect();
-                    if !shared_ijk.is_empty() {
-                        faces.push(CechSimplex {
-                            patches: vec![names[i].clone(), names[j].clone(), names[k].clone()],
-                            shared_fields: shared_ijk,
-                        });
+    let limit_hint = if auto_generated {
+        "declare explicit expose patches or simplify invariant field supports"
+    } else {
+        "reduce overlapping expose patches"
+    };
+
+    let mut adj: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); names.len()];
+    let mut unique_edge_count: usize = 0;
+    let mut ticks: usize = 0;
+    for patch_indices in field_to_patches.values() {
+        for (a_pos, &i) in patch_indices.iter().enumerate() {
+            for &j in &patch_indices[(a_pos + 1)..] {
+                if ticks.is_multiple_of(256) {
+                    control
+                        .checkpoint(Checkpoint::FiniteIteration)
+                        .map_err(|sig| {
+                            IrError::interrupted(sig, "Cech cover construction interrupted")
+                        })?;
+                }
+                ticks += 1;
+                if adj[i].insert(j) {
+                    unique_edge_count += 1;
+                    if unique_edge_count > max_simplices {
+                        return Err(IrError::resource_limit_exceeded(
+                            ResourceLimitInfo::new(
+                                "max_cech_simplices",
+                                max_simplices as u64,
+                                unique_edge_count as u64,
+                            ),
+                            format!(
+                                "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
+                            ),
+                        ));
                     }
                 }
             }
         }
     }
 
-    CechCover {
+    let mut edges = Vec::with_capacity(unique_edge_count);
+    let mut faces = Vec::new();
+    for i in 0..names.len() {
+        for &j in &adj[i] {
+            if ticks.is_multiple_of(256) {
+                control
+                    .checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(|sig| {
+                        IrError::interrupted(sig, "Cech cover construction interrupted")
+                    })?;
+            }
+            ticks += 1;
+            let shared_ij: BTreeSet<(String, String)> = patches[&names[i]]
+                .intersection(&patches[&names[j]])
+                .cloned()
+                .collect();
+            if shared_ij.is_empty() {
+                continue;
+            }
+            let total = edges.len() + faces.len() + 1;
+            if total > max_simplices {
+                return Err(IrError::resource_limit_exceeded(
+                    ResourceLimitInfo::new(
+                        "max_cech_simplices",
+                        max_simplices as u64,
+                        total as u64,
+                    ),
+                    format!(
+                        "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
+                    ),
+                ));
+            }
+            edges.push(CechSimplex {
+                patches: vec![names[i].clone(), names[j].clone()],
+                shared_fields: shared_ij.clone(),
+            });
+            for &k in adj[i].intersection(&adj[j]) {
+                if ticks.is_multiple_of(256) {
+                    control
+                        .checkpoint(Checkpoint::FiniteIteration)
+                        .map_err(|sig| {
+                            IrError::interrupted(sig, "Cech cover construction interrupted")
+                        })?;
+                }
+                ticks += 1;
+                let shared_ijk: BTreeSet<(String, String)> = shared_ij
+                    .intersection(&patches[&names[k]])
+                    .cloned()
+                    .collect();
+                if !shared_ijk.is_empty() {
+                    let total = edges.len() + faces.len() + 1;
+                    if total > max_simplices {
+                        return Err(IrError::resource_limit_exceeded(
+                            ResourceLimitInfo::new(
+                                "max_cech_simplices",
+                                max_simplices as u64,
+                                total as u64,
+                            ),
+                            format!(
+                                "Cech cover simplex count exceeds maximum ({max_simplices}); {limit_hint}"
+                            ),
+                        ));
+                    }
+                    faces.push(CechSimplex {
+                        patches: vec![names[i].clone(), names[j].clone(), names[k].clone()],
+                        shared_fields: shared_ijk,
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(CechCover {
         patches,
         edges,
         faces,
         auto_generated,
-    }
+    })
 }

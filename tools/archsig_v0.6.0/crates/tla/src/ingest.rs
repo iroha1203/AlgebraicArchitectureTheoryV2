@@ -502,10 +502,11 @@ fn run_tla_ingest_impl(
     // `.archmap` / `archsig.lock` をディスクへ反映する前に IR lowering を完了させて fail-closed を保つ。
     let post_ingest_ir = if let Some(post_bundle) = prepared.bundle().cloned() {
         let root_opt = prepared.root_dir().map(Path::to_path_buf);
-        Some(archsig_ir::lower_bundle_with_cache(
+        Some(archsig_ir::lower_bundle_with_control(
             &post_bundle,
             root_opt.as_deref(),
             prepared.source_cache_mut(),
+            control,
         )?)
     } else {
         None

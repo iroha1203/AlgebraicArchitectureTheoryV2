@@ -523,7 +523,7 @@ pub(crate) fn run_status(
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("status", sig), None, true));
     }
-    let ir = ctx.lower_ir()?;
+    let ir = ctx.lower_ir(control)?;
     let summary = ir.status_summary();
 
     let mut findings = Vec::new();

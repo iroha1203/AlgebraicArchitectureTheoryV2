@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `ObjectModel` | `.atoms` + `.archmap` (`snapshot`, `subject`, `arrow`) | スナップショット別の対象集合、フィールド状態（`Known(val, origin)` / `Missing`）、所有階層（`owned by`）、内部矢印（`from` / `to`）、各要素の `ProvenanceRef`（`file:line`＋ロック済み `byte_span`） |
 | `OperationSystem` | `.law` (`operation`) + `.archmap` (`trace`) | 名前付き状態遷移と分類（`UnguardedPolynomial` / `GuardedTransition` / `FiniteRelation` / `MultiSortLinear`）、有限語合成、型検査済みの観測入出力トレース表 |
-| `VisibilityCover` | `.law` (`expose`, `view`) | 公開射影（`reads`）、追加公開候補と費用（`optional_reads`）、観測費用（`observe_cost`）、複数 `expose` パッチから誘導される Čech 被覆（頂点・重なり辺・三重重なり面）と共有境界変数集合。`expose` 未宣言時は `invariant` の支持集合から標準被覆を自動生成 |
+| `VisibilityCover` | `.law` (`expose`, `view`) | 公開射影（`reads`）、追加公開候補と費用（`optional_reads`）、観測費用（`observe_cost`）、複数 `expose` パッチから誘導される Čech 被覆（頂点・重なり辺・三重重なり面）と共有境界変数集合。`expose` 未宣言時は同一 `support_fields` を持つ `invariant` を代表パッチへ縮約して標準被覆を自動生成（単体総数には固定上限 `max_cech_simplices = 32_768` を課し、超過時は `undetermined` / `resource_limit_exceeded`） |
 | `ConstraintSystem` | `.law` (`invariant`) | `required` / `optional` 別の制約、適用ガード `when`、将来要求パラメータ（追加スカラー引数）、式クラス分類（`Finite` / `AffineZ` / `AffineQ` / `AffineFp` / `RationalHalfspace` / `Polynomial` / `General`） |
 | `ChangeModel` | `.law` (`change`) | 変更対象フィールド、探索パラメータ、追加固定（`fix`）、更新式と個別費用（`allow`）、観測費用（`observe_cost`、整数剰余式 `rem` 含む）、目的評価条件（`goal` / `invertible`） |
 | `CorrespondenceModel` | `.law` (`correspondence`, `migration`) | サービス/版/担当/解像度間の比較写像（`map`）・順方向状態リフト（`lift`）・定義域（`domain`）・操作語翻訳（`translate`）・語検証（`check_word` / `lift_word`）・保存対象（`preserve`）・有限対称変換生成元（`symmetry` / `transition` / `allow_symmetry`）・段階移行の一時橋結合（`bridge`）・段階状態（`phase`）・遷移ステップ（`step`）・同時幅・橋予算・探索上限 |
@@ -133,8 +133,8 @@
 
 ## 4. SHIGURE 計算上限（50 項目）・協調中断・キャッシュの段階導入
 
-### 4.1 SHIGURE 計算上限（50 項目）
-既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。
+### 4.1 SHIGURE 計算上限（50 項目）および IR 固定上限
+既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。これとは別に、IR 構築・評価の安全弁として固定上限（`max_cech_simplices = 32_768`, `max_view_depth`, `max_eval_expr_depth`, `constraint_lowering_depth`）を設け、超過時は `undetermined`（`resource_limit_exceeded`）と `ask_human` 案内を返す。
 
 ### 4.2 協調中断（`Control`）
 全バックエンドの反復ループ（Gröbner・syzygy・SNF・Chevalley・Artin・DP・hitting set 等）は `Control` を検査し、`SIGINT`（exit `130`）・`SIGTERM`（exit `143`）・`--timeout`（exit `124`）時に途中破綻させず、確定済みの結果を保持して安全に終了する。
