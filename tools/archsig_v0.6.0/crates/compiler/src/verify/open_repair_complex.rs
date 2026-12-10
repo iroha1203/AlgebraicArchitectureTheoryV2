@@ -28,6 +28,15 @@ pub(crate) enum ComplexBuildOutcome {
     Inapplicable(String),
     UnsupportedRing(String),
     Interrupted(archsig_common::control::Signal, String),
+    Undetermined(Box<ComplexBuildUndet>),
+}
+
+pub(crate) struct ComplexBuildUndet {
+    pub(crate) code: archsig_ir::UndeterminedCode,
+    pub(crate) limit_info: Option<archsig_ir::ResourceLimitInfo>,
+    pub(crate) detail: String,
+    pub(crate) missing_slots: BTreeSet<SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -438,9 +447,21 @@ fn collect_invariant_faces(
                     .collect();
                 let next_len = acc.len().saturating_mul(candidates.len());
                 if next_len > ctx.ir.limits.max_enum_points {
-                    return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
-                        "subject tuple count {next_len} exceeds max_enum_points={}",
-                        ctx.ir.limits.max_enum_points
+                    return Ok(Some(ComplexBuildOutcome::Undetermined(Box::new(
+                        ComplexBuildUndet {
+                            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                            limit_info: Some(archsig_ir::ResourceLimitInfo::new(
+                                "max_enum_points",
+                                ctx.ir.limits.max_enum_points as u64,
+                                next_len as u64,
+                            )),
+                            detail: format!(
+                                "subject tuple count {next_len} exceeds max_enum_points={}",
+                                ctx.ir.limits.max_enum_points
+                            ),
+                            missing_slots: BTreeSet::new(),
+                            guarded_operations: Vec::new(),
+                        },
                     ))));
                 }
                 let mut next = Vec::with_capacity(next_len);
@@ -490,6 +511,23 @@ fn collect_invariant_faces(
                 Ok(v) => v,
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(Some(ComplexBuildOutcome::Interrupted(signal, detail)));
+                }
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    guarded_operations,
+                }) => {
+                    return Ok(Some(ComplexBuildOutcome::Undetermined(Box::new(
+                        ComplexBuildUndet {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots,
+                            guarded_operations,
+                        },
+                    ))));
                 }
                 Err(e) => return Err(eval_err_to_ir(e)),
             };

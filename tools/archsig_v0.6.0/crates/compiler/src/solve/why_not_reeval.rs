@@ -599,15 +599,50 @@ pub(super) fn check_invertibles_on_sample(
             }
             Ok(_) => {}
             Err(EvalError::Interrupted { signal, detail }) => return Err((signal, detail)),
-            Err(EvalError::Undetermined { code, detail, .. }) => {
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations,
+            }) => {
                 any_undet = true;
-                undet_findings.push(make_undetermined_finding(
-                    format!("f_whynot_invertible_undet_{idx}"),
-                    code,
-                    detail.clone(),
-                    detail,
-                    &[],
-                ));
+                let fid = format!("f_whynot_invertible_undet_{idx}");
+                let finding = if code == UndeterminedCode::ResourceLimitExceeded
+                    && let Some(info) = &limit_info
+                {
+                    crate::shigure_bridge::make_resource_limit_finding(
+                        fid,
+                        detail.clone(),
+                        detail,
+                        info,
+                    )
+                } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+                    let ops = if guarded_operations.is_empty() {
+                        crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                    } else {
+                        guarded_operations
+                    };
+                    crate::shigure_bridge::make_guarded_undetermined_finding(
+                        fid,
+                        detail.clone(),
+                        detail,
+                        ops,
+                        None,
+                    )
+                } else {
+                    let snap_ref = missing_slots
+                        .iter()
+                        .next()
+                        .map_or("", |k| k.snapshot.as_str());
+                    let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                        ctx.ir,
+                        snap_ref,
+                        &missing_slots,
+                    );
+                    make_undetermined_finding(fid, code, detail.clone(), detail, &mslots)
+                };
+                undet_findings.push(finding);
             }
             Err(err) => {
                 let err_msg = err.to_string();

@@ -69,6 +69,41 @@ where
         .collect()
 }
 
+/// `PolyLowerError` を `EvalError`（中断・資源上限・未観測・係数域・適用条件外）へ忠実に写像する。
+pub(crate) fn poly_lower_err_to_eval_err(
+    snap_id: Option<&str>,
+    err: crate::poly_lower::PolyLowerError,
+    fallback_code: UndeterminedCode,
+    context: &str,
+) -> EvalError {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            EvalError::resource_limit(info, detail)
+        }
+        PolyLowerError::Unobserved(slots) => {
+            let joined = slots.iter().cloned().collect::<Vec<_>>().join(", ");
+            EvalError::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail: format!("{context}: unobserved slot(s): {joined}"),
+                missing_slots: raw_slots_to_keys(snap_id, &slots),
+                guarded_operations: Vec::new(),
+            }
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => EvalError::undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            format!("{context}: {detail}"),
+        ),
+        PolyLowerError::NonPolynomial(detail)
+        | PolyLowerError::EqualityExpected(detail)
+        | PolyLowerError::Nonlinear(detail) => {
+            EvalError::undetermined(fallback_code, format!("{context}: {detail}"))
+        }
+    }
+}
+
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]
 pub struct CompileCtx<'a> {
@@ -1100,5 +1135,62 @@ mod tests {
             !other_detail.contains("\"missing_slots\""),
             "expected non-UnobservedDependency Finding.detail to omit missing_slots, got {other_detail}"
         );
+
+        let lim_err = poly_lower_err_to_eval_err(
+            Some("s1"),
+            crate::poly_lower::PolyLowerError::resource_limit(
+                ResourceLimitInfo::new("max_bigint_bits", 16, 32),
+                "overflow",
+            ),
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "test_ctx",
+        );
+        assert!(matches!(
+            lim_err,
+            EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(_),
+                ..
+            }
+        ));
+        let (cmp_env, _) = crate::compose::eval_err_to_compose_interrupted_or_ir(
+            &base_ctx,
+            "{\"test\":\"compose_undet\"}",
+            vec![BackendKind::Diagnostics],
+            WireJson::obj([("test", WireJson::Str("compose_undet".to_owned()))]),
+            lim_err,
+        )
+        .expect("EvalError::Undetermined must yield exit 2 compose envelope, not IrError");
+        assert_eq!(cmp_env.verdict, Verdict::Undetermined);
+        assert_eq!(cmp_env.exit_code, 2);
+
+        let unobs_err = poly_lower_err_to_eval_err(
+            Some("s1"),
+            crate::poly_lower::PolyLowerError::Unobserved(BTreeSet::from(["e1.m[a.b]".to_owned()])),
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "test_ctx",
+        );
+        assert!(matches!(
+            unobs_err,
+            EvalError::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                ref missing_slots,
+                ..
+            } if missing_slots.contains(&SlotKey::with_map_key("s1", "e1", "m", "a.b"))
+        ));
+
+        let ring_err = poly_lower_err_to_eval_err(
+            Some("s1"),
+            crate::poly_lower::PolyLowerError::UnsupportedCoeffDomain("bad ring".to_owned()),
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "test_ctx",
+        );
+        assert!(matches!(
+            ring_err,
+            EvalError::Undetermined {
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                ..
+            }
+        ));
     }
 }

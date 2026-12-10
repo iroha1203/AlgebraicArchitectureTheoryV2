@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum CompareAuxStatus {
     Clean,
     Refuted,
-    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Interrupted(archsig_common::control::Signal, String),
 }
 
@@ -62,8 +62,8 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
         ModularRunOutcome::Interrupted(sig, detail) => {
             return Ok(CompareAuxStatus::Interrupted(sig, detail));
         }
-        ModularRunOutcome::Undetermined(code, limit_info, detail) => {
-            return Ok(CompareAuxStatus::Undetermined(code, limit_info, detail));
+        ModularRunOutcome::Undetermined(payload) => {
+            return Ok(CompareAuxStatus::Undetermined(payload));
         }
         ModularRunOutcome::Done {
             reports_wire,
@@ -92,7 +92,15 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
             limit_info,
             detail,
         ) => {
-            return Ok(CompareAuxStatus::Undetermined(code, limit_info, detail));
+            return Ok(CompareAuxStatus::Undetermined(
+                crate::compose::ComposeUndetPayload::from_eval(
+                    code,
+                    limit_info,
+                    BTreeSet::new(),
+                    Vec::new(),
+                    detail,
+                ),
+            ));
         }
         crate::compose::spectral_diag::SpectralRunOutcome::Done {
             report_wire,
@@ -160,21 +168,36 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
             )
             .map(Some);
         }
-        CompareAuxStatus::Undetermined(code, limit_info, detail) => {
-            return crate::compose::finalize_compose_undet_with_limit(
+        CompareAuxStatus::Undetermined(payload) => {
+            let snap_ref = payload
+                .missing_slots
+                .iter()
+                .next()
+                .map(|k| k.snapshot.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| snap_opt.map(|s| s.id.as_str()))
+                .unwrap_or("");
+            let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                ctx.ir,
+                snap_ref,
+                &payload.missing_slots,
+            );
+            return crate::compose::finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
                     cache_key,
                     backends,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
+                    code: payload.code,
+                    detail: payload.detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
                 },
-                limit_info,
+                payload.limit_info,
+                mslots,
+                payload.guarded_operations,
             )
             .map(Some);
         }
@@ -236,7 +259,7 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
 enum ModularRunOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Done {
         reports_wire: WireJson,
         obstructed_findings: Vec<Finding>,
@@ -296,15 +319,25 @@ fn run_modular_domain_pair_checks(
                     code,
                     limit_info,
                     detail,
-                    ..
+                    missing_slots,
+                    guarded_operations,
                 }) => {
-                    return Ok(ModularRunOutcome::Undetermined(code, limit_info, detail));
+                    return Ok(ModularRunOutcome::Undetermined(
+                        crate::compose::ComposeUndetPayload::from_eval(
+                            code,
+                            limit_info,
+                            missing_slots,
+                            guarded_operations,
+                            detail,
+                        ),
+                    ));
                 }
                 Err(other) => {
                     return Ok(ModularRunOutcome::Undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        None,
-                        other.to_string(),
+                        crate::compose::ComposeUndetPayload::simple(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            other.to_string(),
+                        ),
                     ));
                 }
             }
@@ -425,9 +458,10 @@ fn run_single_domain_spec(
         Ok(Ok(rep)) => {
             if !rep.verified {
                 return Err(ModularRunOutcome::Undetermined(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    None,
-                    "modular domain transport independent verification failed".to_owned(),
+                    crate::compose::ComposeUndetPayload::simple(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        "modular domain transport independent verification failed".to_owned(),
+                    ),
                 ));
             }
             Ok(rep)
@@ -441,21 +475,30 @@ fn run_single_domain_spec(
             observed,
             detail,
         })) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ResourceLimitExceeded,
-            Some(ResourceLimitInfo::new(limit_name, limit, observed)),
-            detail,
+            crate::compose::ComposeUndetPayload::from_eval(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ),
         )),
         Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
             Err(ModularRunOutcome::Undetermined(
-                UndeterminedCode::UnobservedDependency,
-                None,
-                format!("unobserved dependency: {}", slots.join(", ")),
+                crate::compose::ComposeUndetPayload::from_eval(
+                    UndeterminedCode::UnobservedDependency,
+                    None,
+                    crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                    Vec::new(),
+                    format!("unobserved dependency: {}", slots.join(", ")),
+                ),
             ))
         }
         Ok(Err(other)) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            None,
-            other.to_string(),
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                other.to_string(),
+            ),
         )),
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(ModularRunOutcome::Interrupted(signal, detail))
@@ -464,12 +507,22 @@ fn run_single_domain_spec(
             code,
             limit_info,
             detail,
-            ..
-        }) => Err(ModularRunOutcome::Undetermined(code, limit_info, detail)),
+            missing_slots,
+            guarded_operations,
+        }) => Err(ModularRunOutcome::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+            ),
+        )),
         Err(other) => Err(ModularRunOutcome::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            None,
-            other.to_string(),
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                other.to_string(),
+            ),
         )),
     }
 }

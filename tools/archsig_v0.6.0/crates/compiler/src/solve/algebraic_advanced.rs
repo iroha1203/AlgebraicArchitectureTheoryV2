@@ -93,18 +93,13 @@ pub(crate) fn try_hensel_newton_solve(
             }
             Ok(Ok(_)) => {}
             Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(Some(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 )?));
             }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         }
 
         let hint_z = extract_baseline_hint_z(prob, dctx.var_order);
@@ -135,18 +130,13 @@ pub(crate) fn try_hensel_newton_solve(
             }
             Ok(Ok(_)) => return Ok(None),
             Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(Some(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 )?));
             }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         }
     }
 
@@ -179,16 +169,11 @@ pub(crate) fn try_hensel_newton_solve(
         }
         Ok(Ok(_)) => Ok(None),
         Ok(Err(e)) => Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-        Err(EvalError::Interrupted { signal, detail }) => Ok(Some(finalize_interrupted(
-            ctx,
-            "solve",
-            dctx.canon,
-            signal,
-            detail,
+        Err(e) => Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
+            dctx,
             vec![BackendKind::ShigureSolve],
-            dctx.inputs_doc.clone(),
+            e,
         )?)),
-        Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
     }
 }
 
@@ -267,18 +252,13 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
         Ok(Err(reason)) => {
             return finalize_solve_silence_reason(dctx, BackendKind::ShigureSolve, &reason);
         }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
+        Err(e) => {
+            return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                dctx,
                 vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
+                e,
             );
         }
-        Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
     };
 
     match res {

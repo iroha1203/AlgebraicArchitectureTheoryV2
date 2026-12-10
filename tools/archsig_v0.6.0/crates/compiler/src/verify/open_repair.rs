@@ -124,6 +124,26 @@ pub fn run_verify_open_repair(
                 WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
             );
         }
+        ComplexBuildOutcome::Undetermined(u) => {
+            return crate::shigure_bridge::handle_eval_error(
+                ctx,
+                crate::shigure_bridge::EvalErrorHandleArgs {
+                    command: "verify",
+                    canonical_args,
+                    cache_key,
+                    snap_id: Some(snap_id),
+                    backends_used: vec![BackendKind::OpenRepair],
+                    inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                },
+                archsig_eval::EvalError::Undetermined {
+                    code: u.code,
+                    limit_info: u.limit_info,
+                    detail: u.detail,
+                    missing_slots: u.missing_slots,
+                    guarded_operations: u.guarded_operations,
+                },
+            );
+        }
     };
 
     let spec = OpenRepairTaskSpec {

@@ -203,18 +203,13 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             {
                 Ok(Ok(r)) => r,
                 Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx,
-                        "solve",
-                        dctx.canon,
-                        signal,
-                        detail,
+                Err(e) => {
+                    return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                        dctx,
                         vec![BackendKind::Snf],
-                        dctx.inputs_doc.clone(),
+                        e,
                     );
                 }
-                Err(e) => return Err(eval_err_to_ir(e)),
             };
         match snf_res {
             AffineSolutionZ::Inconsistent {
@@ -364,18 +359,13 @@ fn solve_z_affine_snf(
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_z(&mat, &rhs, num_vars)) {
             Ok(Ok(r)) => r,
             Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::Snf, e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::Snf],
-                    dctx.inputs_doc.clone(),
+                    e,
                 );
             }
-            Err(e) => return Err(eval_err_to_ir(e)),
         };
 
     let mut extra_findings = Vec::new();
@@ -391,18 +381,13 @@ fn solve_z_affine_snf(
         }) {
             Ok(Ok(sol)) => sol,
             Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::Snf, BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 );
             }
-            Err(e) => return Err(eval_err_to_ir(e)),
         };
         match &q_sol {
             AffineSolutionQ::Consistent {
@@ -598,18 +583,13 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             solve_polynomial_system_q(&eqs_q, &[], dctx.var_order, &PointDomain::RationalPoints)
         }) {
             Ok(o) => o,
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return finalize_interrupted(
-                    ctx,
-                    "solve",
-                    dctx.canon,
-                    signal,
-                    detail,
+            Err(e) => {
+                return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                    dctx,
                     vec![BackendKind::ShigureSolve],
-                    dctx.inputs_doc.clone(),
+                    e,
                 );
             }
-            Err(e) => return Err(eval_err_to_ir(e)),
         };
         return match outcome {
             SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
@@ -678,19 +658,11 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 )
             }
             SystemPointOutcome::Undetermined(reason) => {
-                let (code, detail, acts) = map_silence_reason(&reason);
-                finalize_silence(SilenceArgs {
-                    ctx,
-                    change_qname: &prob.change_qname,
-                    canon: dctx.canon,
-                    cache_key: dctx.cache_key,
-                    backends: vec![BackendKind::ShigureSolve],
-                    code,
-                    limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
-                    detail,
-                    acts,
-                    inputs_doc: dctx.inputs_doc.clone(),
-                })
+                crate::solve::algebraic_finalize::finalize_solve_silence_reason(
+                    dctx,
+                    BackendKind::ShigureSolve,
+                    &reason,
+                )
             }
             _ => finalize_silence(SilenceArgs {
                 ctx,
@@ -724,18 +696,13 @@ fn solve_nonlinear_q_or_z(
     }) {
         Ok(Ok(r)) => r,
         Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
+        Err(e) => {
+            return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                dctx,
                 vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
+                e,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     if rab.is_empty_over_closure {

@@ -48,7 +48,40 @@ pub(crate) enum PartialSubjectPrep {
         signal: archsig_common::control::Signal,
         detail: String,
     },
+    Undetermined(Box<PartialPrepUndet>),
     Compiled(Box<PartialTaskSpec>),
+}
+
+pub(crate) struct PartialPrepUndet {
+    pub(crate) code: archsig_ir::UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
+    pub(crate) detail: String,
+    pub(crate) missing_slots: BTreeSet<SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
+}
+
+fn eval_err_to_partial_prep(err: archsig_eval::EvalError) -> Result<PartialSubjectPrep, String> {
+    match err {
+        archsig_eval::EvalError::Interrupted { signal, detail } => {
+            Ok(PartialSubjectPrep::Interrupted { signal, detail })
+        }
+        archsig_eval::EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        } => Ok(PartialSubjectPrep::Undetermined(Box::new(
+            PartialPrepUndet {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations,
+            },
+        ))),
+        other => Err(other.to_string()),
+    }
 }
 
 pub(crate) fn effective_field_state<'a>(
@@ -161,10 +194,7 @@ pub(crate) fn prepare_invariant_for_subject(
                 return Ok(PartialSubjectPrep::MissingInWhen { missing_slots });
             }
             Ok(_) => {}
-            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
-            }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return eval_err_to_partial_prep(e),
         }
     }
     if subject_bind.is_some() || inv.entity_params.is_empty() {
@@ -186,10 +216,7 @@ pub(crate) fn prepare_invariant_for_subject(
                 });
             }
             Ok(EvalVal::Unknown { .. } | EvalVal::Known(_) | EvalVal::LitInt(_)) => {}
-            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
-            }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return eval_err_to_partial_prep(e),
         }
     }
 
@@ -229,13 +256,14 @@ fn compile_subject_spec(
                     if let Some(EffectiveField::Missing { ty }) =
                         effective_field_state(snap_id, subj, fname, opts)
                     {
-                        let vals =
-                            match enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)) {
+                            let vals = match enumerate_domain_values(
+                                ctx.ir,
+                                snap_id,
+                                ty,
+                                Some(ctx.control),
+                            ) {
                                 Ok(v) => v,
-                                Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                                    return Ok(PartialSubjectPrep::Interrupted { signal, detail });
-                                }
-                                Err(e) => return Err(e.to_string()),
+                                Err(e) => return eval_err_to_partial_prep(e),
                             };
                         let sort_name = format!("{pname}_{fname}_sort");
                         let str_vals: Vec<String> = vals
@@ -370,7 +398,27 @@ fn compile_subject_spec(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = formula_to_poly_equations(&inv.body, &p_env).map_err(|e| e.message())?;
+            let polys = match formula_to_poly_equations(&inv.body, &p_env) {
+                Ok(p) => p,
+                Err(e) => {
+                    if !matches!(
+                        e,
+                        crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                            | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                            | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                    ) {
+                        return eval_err_to_partial_prep(
+                            crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                Some(snap_id),
+                                e,
+                                archsig_ir::UndeterminedCode::UnsupportedCompletionClass,
+                                &format!("invariant `{}`", inv.qname),
+                            ),
+                        );
+                    }
+                    return Err(e.message());
+                }
+            };
             let mut eval_equations = Vec::new();
             for (ei, p) in polys.iter().enumerate() {
                 let (coeffs, rhs) =

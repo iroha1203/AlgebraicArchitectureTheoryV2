@@ -280,6 +280,29 @@ pub fn run_solve_optimize(
                 inputs_doc,
             );
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            guarded_operations,
+        }) => {
+            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key: None,
+                ch,
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations,
+                acts,
+                inputs_doc,
+            });
+        }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 

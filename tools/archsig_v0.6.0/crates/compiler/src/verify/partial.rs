@@ -1,9 +1,9 @@
 //! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, finalize_compute_outcome,
+    finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir,
 };
 use crate::verify::partial_lower::{
     PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
@@ -318,27 +318,94 @@ pub fn run_verify_partial_with_jobs(
                             WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
                         );
                     }
+                    PartialSubjectPrep::Undetermined(u) => {
+                        acc.missing_all.extend(u.missing_slots.iter().cloned());
+                        if u.code == UndeterminedCode::UnobservedDependency
+                            && !u.missing_slots.is_empty()
+                            && u.limit_info.is_none()
+                        {
+                            acc.has_contingent = true;
+                        } else {
+                            let fid = format!("f_partial_undet_{}", acc.undet_findings.len() + 1);
+                            let mut locs = collect_subject_locations(
+                                ctx.ir,
+                                snap_id,
+                                inv,
+                                subj_bind.as_ref(),
+                            );
+                            if locs.is_empty() {
+                                locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            }
+                            let mut finding = if u.code == UndeterminedCode::ResourceLimitExceeded
+                                && let Some(info) = &u.limit_info
+                            {
+                                crate::shigure_bridge::make_resource_limit_finding(
+                                    fid,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    info,
+                                )
+                            } else if u.code
+                                == UndeterminedCode::GuardedOperationRequiresModelCheck
+                            {
+                                let ops = if u.guarded_operations.is_empty() {
+                                    crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                                } else {
+                                    u.guarded_operations
+                                };
+                                crate::shigure_bridge::make_guarded_undetermined_finding(
+                                    fid,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    ops,
+                                    Some(snap_id),
+                                )
+                            } else {
+                                let mslots = build_missing_slot_entries(ctx.ir, &u.missing_slots);
+                                crate::shigure_bridge::make_undetermined_finding(
+                                    fid,
+                                    u.code,
+                                    u.detail.clone(),
+                                    u.detail.clone(),
+                                    &mslots,
+                                )
+                            };
+                            finding.locations = locs;
+                            acc.applicability_all = false;
+                            acc.has_non_contingent = true;
+                            acc.undet_findings.push(finding);
+                            acc.next_actions.extend(
+                                crate::shigure_bridge::actions_for_undetermined(
+                                    u.code,
+                                    u.limit_info.as_ref(),
+                                    &u.detail,
+                                ),
+                            );
+                        }
+                    }
                     PartialSubjectPrep::Compiled(_) => {
                         let sh_res = solved_map.remove(&idx).unwrap_or_else(|| {
                             Err(EvalError::Ir("missing solved partial task".to_owned()))
                         });
                         let sh_out = match sh_res {
                             Ok(o) => o,
-                            Err(EvalError::Interrupted { signal, detail }) => {
-                                return finalize_interrupted(
+                            Err(e) => {
+                                return crate::shigure_bridge::handle_eval_error(
                                     ctx,
-                                    "verify",
-                                    canonical_args,
-                                    signal,
-                                    detail,
-                                    vec![BackendKind::Partial],
-                                    WireJson::obj([(
-                                        "snapshot",
-                                        WireJson::Str(snap_id.to_owned()),
-                                    )]),
+                                    crate::shigure_bridge::EvalErrorHandleArgs {
+                                        command: "verify",
+                                        canonical_args,
+                                        cache_key,
+                                        snap_id: Some(snap_id),
+                                        backends_used: vec![BackendKind::Partial],
+                                        inputs_doc: WireJson::obj([(
+                                            "snapshot",
+                                            WireJson::Str(snap_id.to_owned()),
+                                        )]),
+                                    },
+                                    e,
                                 );
                             }
-                            Err(e) => return Err(eval_err_to_ir(e)),
                         };
 
                         task_counter += 1;
@@ -415,6 +482,18 @@ pub fn run_verify_partial_with_jobs(
                                 }
                             }
                             ShVerdict::Undetermined(reason) => {
+                                let raw_slots =
+                                    crate::shigure_bridge::silence_reason_unobserved_slots(reason);
+                                let keys = crate::shigure_bridge::raw_slots_to_keys(
+                                    Some(snap_id),
+                                    raw_slots,
+                                );
+                                let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                                    ctx.ir,
+                                    snap_id,
+                                    &keys,
+                                );
+                                acc.missing_all.extend(keys);
                                 let (code, detail, acts) = map_silence_reason(reason);
                                 acc.applicability_all = false;
                                 acc.has_non_contingent = true;
@@ -428,18 +507,41 @@ pub fn run_verify_partial_with_jobs(
                                 if locs.is_empty() {
                                     locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
                                 }
-                                acc.undet_findings.push(Finding {
-                                    id: format!("f_partial_undet_{task_counter}"),
-                                    kind: FindingKind::UndeterminedReason,
-                                    severity: Severity::Blocking,
-                                    code: FindingCode::Undetermined(code),
-                                    title: detail,
-                                    detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                                        reason,
-                                        &[],
-                                    ),
-                                    locations: locs,
-                                });
+                                let mut finding = if code
+                                    == UndeterminedCode::GuardedOperationRequiresModelCheck
+                                {
+                                    let g_ops =
+                                        crate::shigure_bridge::silence_reason_guarded_operations(
+                                            reason,
+                                        );
+                                    let ops = if g_ops.is_empty() {
+                                        crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                                    } else {
+                                        g_ops.to_vec()
+                                    };
+                                    crate::shigure_bridge::make_guarded_undetermined_finding(
+                                        format!("f_partial_undet_{task_counter}"),
+                                        detail.clone(),
+                                        detail,
+                                        ops,
+                                        Some(snap_id),
+                                    )
+                                } else {
+                                    Finding {
+                                        id: format!("f_partial_undet_{task_counter}"),
+                                        kind: FindingKind::UndeterminedReason,
+                                        severity: Severity::Blocking,
+                                        code: FindingCode::Undetermined(code),
+                                        title: detail,
+                                        detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                                            reason,
+                                            &mslots,
+                                        ),
+                                        locations: locs.clone(),
+                                    }
+                                };
+                                finding.locations = locs;
+                                acc.undet_findings.push(finding);
                             }
                         }
                     }

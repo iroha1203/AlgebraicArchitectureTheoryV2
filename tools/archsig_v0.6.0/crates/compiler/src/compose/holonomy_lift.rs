@@ -267,6 +267,22 @@ pub(crate) fn check_compose_holonomy_symmetry(
                 limit_info, detail,
             ));
         }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            let snap_ref = missing_slots
+                .iter()
+                .next()
+                .map_or("", |k| k.snapshot.as_str());
+            return Ok(HolonomyCheckOutcome::Undetermined {
+                code,
+                detail,
+                missing_slots: slot_keys_to_missing_slots(ctx.ir, snap_ref, &missing_slots),
+            });
+        }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 

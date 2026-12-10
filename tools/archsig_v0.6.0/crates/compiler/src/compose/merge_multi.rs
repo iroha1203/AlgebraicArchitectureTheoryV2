@@ -437,7 +437,31 @@ pub fn run_merge_triple_lift_with_preloaded(
             };
             let eqs = match crate::poly_lower::formula_to_poly_equations(&inv.body, &env) {
                 Ok(v) => v,
-                Err(_) => {
+                Err(e) => {
+                    if !matches!(
+                        e,
+                        crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                            | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                            | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                    ) {
+                        return crate::shigure_bridge::handle_eval_error(
+                            ctx,
+                            crate::shigure_bridge::EvalErrorHandleArgs {
+                                command: "compose",
+                                canonical_args: canon,
+                                cache_key: None,
+                                snap_id: Some(&snap_id),
+                                backends_used: backends,
+                                inputs_doc,
+                            },
+                            crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                Some(&snap_id),
+                                e,
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                &format!("invariant `{}`", inv.qname),
+                            ),
+                        );
+                    }
                     return finalize_compose_undet(
                         ctx,
                         ComposeUndetArgs {
@@ -447,8 +471,9 @@ pub fn run_merge_triple_lift_with_preloaded(
                             scope_kind: ProofScopeKind::ExactAlgebraicModel,
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
                             detail: format!(
-                                "invariant `{}` is not an equality system for triple_lift",
-                                inv.qname
+                                "invariant `{}` lowering failed for triple_lift: {}",
+                                inv.qname,
+                                e.message()
                             ),
                             locations: Vec::new(),
                             next_actions: Vec::new(),
@@ -474,7 +499,7 @@ pub fn run_merge_triple_lift_with_preloaded(
             let b = base_point[vname].clone();
             let diff = match ov.get_override_key(slot_key) {
                 Some(archsig_ir::OverlayEntry::Missing) => {
-                    missing_override_keys.insert(archsig_eval::SlotKey::new(
+                    missing_override_keys.insert(archsig_eval::SlotKey::from_display_field(
                         &snap_id,
                         &slot_key.0,
                         &slot_key.1,

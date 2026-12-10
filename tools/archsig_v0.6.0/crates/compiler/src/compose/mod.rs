@@ -649,10 +649,16 @@ pub(crate) fn eval_err_to_compose_interrupted_or_ir(
     inputs_doc: WireJson,
     err: EvalError,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    match err {
-        EvalError::Interrupted { signal, detail } => {
-            finalize_interrupted(ctx, "compose", canon, signal, detail, backends, inputs_doc)
-        }
-        other => Err(eval_err_to_ir(other)),
-    }
+    crate::shigure_bridge::handle_eval_error(
+        ctx,
+        crate::shigure_bridge::EvalErrorHandleArgs {
+            command: "compose",
+            canonical_args: canon,
+            cache_key: None,
+            snap_id: None,
+            backends_used: backends,
+            inputs_doc,
+        },
+        err,
+    )
 }

@@ -40,6 +40,48 @@ pub(crate) enum MigrateCorrOutcome {
     Interrupted(Signal, String),
 }
 
+fn poly_lower_err_to_migrate_corr(
+    err: crate::poly_lower::PolyLowerError,
+    msg: String,
+) -> MigrateCorrOutcome {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => MigrateCorrOutcome::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::from_eval(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(info),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ))
+        }
+        PolyLowerError::Unobserved(slots) => {
+            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::from_eval(
+                UndeterminedCode::UnobservedDependency,
+                None,
+                crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                Vec::new(),
+                msg,
+            ))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(_) => {
+            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::simple(
+                UndeterminedCode::UnsupportedCoeffRing,
+                msg,
+            ))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => {
+            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                msg,
+            ))
+        }
+    }
+}
+
 pub(crate) fn run_transfer_and_path(
     ctx: &CompileCtx<'_>,
     req: &ComposeRequest,
@@ -164,14 +206,11 @@ pub(crate) fn run_transfer_and_path(
                             lift_map.insert(field.clone(), pe);
                         }
                         Err(e) => {
-                            return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                ComposeUndetPayload::simple(
-                                    UndeterminedCode::ApplicabilityConditionNotMet,
-                                    format!(
-                                        "correspondence `{}` lift `{field}` lowering failed: {}",
-                                        c.qname,
-                                        e.message()
-                                    ),
+                            return Ok(Some(poly_lower_err_to_migrate_corr(
+                                e,
+                                format!(
+                                    "correspondence `{}` lift `{field}` lowering failed",
+                                    c.qname
                                 ),
                             )));
                         }
@@ -191,14 +230,11 @@ pub(crate) fn run_transfer_and_path(
                             }
                         }
                         Err(e) => {
-                            return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                ComposeUndetPayload::simple(
-                                    UndeterminedCode::ApplicabilityConditionNotMet,
-                                    format!(
-                                        "correspondence `{}` domain clause lowering failed: {}",
-                                        c.qname,
-                                        e.message()
-                                    ),
+                            return Ok(Some(poly_lower_err_to_migrate_corr(
+                                e,
+                                format!(
+                                    "correspondence `{}` domain clause lowering failed",
+                                    c.qname
                                 ),
                             )));
                         }
@@ -290,14 +326,9 @@ pub(crate) fn run_transfer_and_path(
                             match expr_to_poly(a, &w_env, 0) {
                                 Ok(pe) => arg_exprs.push(pe),
                                 Err(e) => {
-                                    return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                        ComposeUndetPayload::simple(
-                                            UndeterminedCode::ApplicabilityConditionNotMet,
-                                            format!(
-                                                "check_word `{name}` arg lowering failed: {}",
-                                                e.message()
-                                            ),
-                                        ),
+                                    return Ok(Some(poly_lower_err_to_migrate_corr(
+                                        e,
+                                        format!("check_word `{name}` arg lowering failed"),
                                     )));
                                 }
                             }
@@ -337,14 +368,9 @@ pub(crate) fn run_transfer_and_path(
                             match expr_to_poly(a, &w_env, 0) {
                                 Ok(pe) => arg_exprs.push(pe),
                                 Err(e) => {
-                                    return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                        ComposeUndetPayload::simple(
-                                            UndeterminedCode::ApplicabilityConditionNotMet,
-                                            format!(
-                                                "lift_word `{name}` arg lowering failed: {}",
-                                                e.message()
-                                            ),
-                                        ),
+                                    return Ok(Some(poly_lower_err_to_migrate_corr(
+                                        e,
+                                        format!("lift_word `{name}` arg lowering failed"),
                                     )));
                                 }
                             }
@@ -406,13 +432,8 @@ pub(crate) fn run_transfer_and_path(
                 prov: prov.clone(),
             }) {
                 Ok(p) => p,
-                Err(msg) => {
-                    return Ok(Some(MigrateCorrOutcome::Undetermined(
-                        ComposeUndetPayload::simple(
-                            UndeterminedCode::ApplicabilityConditionNotMet,
-                            msg,
-                        ),
-                    )));
+                Err(outcome) => {
+                    return Ok(Some(*outcome));
                 }
             }
         };
@@ -429,13 +450,8 @@ pub(crate) fn run_transfer_and_path(
             prov: prov.clone(),
         }) {
             Ok(p) => p,
-            Err(msg) => {
-                return Ok(Some(MigrateCorrOutcome::Undetermined(
-                    ComposeUndetPayload::simple(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        msg,
-                    ),
-                )));
+            Err(outcome) => {
+                return Ok(Some(*outcome));
             }
         };
 
@@ -629,7 +645,13 @@ struct StagePresArgs<'a> {
     prov: Provenance,
 }
 
-fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
+fn stage_err_msg(msg: String) -> Box<MigrateCorrOutcome> {
+    Box::new(MigrateCorrOutcome::Undetermined(
+        ComposeUndetPayload::simple(UndeterminedCode::ApplicabilityConditionNotMet, msg),
+    ))
+}
+
+fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, Box<MigrateCorrOutcome>> {
     let StagePresArgs {
         ir,
         module_name,
@@ -657,7 +679,7 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
     // 実際の IrOperation の post_assigns / when_expr を多項式更新として低下
     let mut ops = Vec::with_capacity(op_names.len());
     for op_name in op_names {
-        let ir_op = resolve_operation_ir(ir, module_name, op_name)?;
+        let ir_op = resolve_operation_ir(ir, module_name, op_name).map_err(stage_err_msg)?;
         ops.push(lower_ir_operation(
             ir,
             ir_op,
@@ -672,32 +694,31 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
     let mut state_laws = Vec::new();
     for inv in preserved_invs {
         if !inv.scalar_params.is_empty() {
-            return Err(format!(
+            return Err(stage_err_msg(format!(
                 "preserve invariant `{}` with scalar parameters is not supported",
                 inv.qname
-            ));
+            )));
         }
         if inv.when_expr.is_some() {
-            return Err(format!(
+            return Err(stage_err_msg(format!(
                 "migrate does not support conditional `when` guard on preserved invariant `{}`",
                 inv.qname
-            ));
+            )));
         }
         if inv.entity_params.len() != 1 {
-            return Err(format!(
+            return Err(stage_err_msg(format!(
                 "preserve invariant `{}` must have 1 entity parameter",
                 inv.qname
-            ));
+            )));
         }
         let (ep, _) = &inv.entity_params[0];
         if inv.support_fields.iter().all(|(_, f)| coords.contains(f)) {
             let env = make_corr_env(ir, &inv.module, domain, ep, coords);
             let polys = formula_to_poly_equations(&inv.body, &env).map_err(|e| {
-                format!(
-                    "preserve invariant `{}` lowering failed: {}",
-                    inv.qname,
-                    e.message()
-                )
+                Box::new(poly_lower_err_to_migrate_corr(
+                    e,
+                    format!("preserve invariant `{}` lowering failed", inv.qname),
+                ))
             })?;
             for (ei, poly) in polys.into_iter().enumerate() {
                 state_laws.push(StateLaw {
@@ -747,7 +768,7 @@ fn lower_ir_operation(
     stage_coords: &BTreeSet<String>,
     id_updates: &BTreeMap<String, PolyExpr>,
     sref: Option<SourceRef>,
-) -> Result<OperationDecl, String> {
+) -> Result<OperationDecl, Box<MigrateCorrOutcome>> {
     let mut entity_params = BTreeSet::new();
     let mut field_vars = BTreeMap::new();
     let mut arg_vars = BTreeMap::new();
@@ -779,12 +800,13 @@ fn lower_ir_operation(
     for pa in &ir_op.post_assigns {
         if stage_coords.contains(&pa.field) {
             let pe = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
-                format!(
-                    "operation `{}` post-assign `{}` lowering failed: {}",
-                    ir_op.qname,
-                    pa.field,
-                    e.message()
-                )
+                Box::new(poly_lower_err_to_migrate_corr(
+                    e,
+                    format!(
+                        "operation `{}` post-assign `{}` lowering failed",
+                        ir_op.qname, pa.field
+                    ),
+                ))
             })?;
             updates.insert(pa.field.clone(), pe);
         }
@@ -793,11 +815,10 @@ fn lower_ir_operation(
     let mut domain_laws = Vec::new();
     if let Some(w) = &ir_op.when_expr {
         let polys = formula_to_poly_equations(w, &env).map_err(|e| {
-            format!(
-                "operation `{}` guard lowering failed: {}",
-                ir_op.qname,
-                e.message()
-            )
+            Box::new(poly_lower_err_to_migrate_corr(
+                e,
+                format!("operation `{}` guard lowering failed", ir_op.qname),
+            ))
         })?;
         for (wi, p) in polys.into_iter().enumerate() {
             domain_laws.push(StateLaw {

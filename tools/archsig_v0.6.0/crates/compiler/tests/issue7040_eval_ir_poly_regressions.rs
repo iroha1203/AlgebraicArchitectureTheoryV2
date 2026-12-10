@@ -1518,4 +1518,109 @@ archmap MMapObs using SMapObs {
         "expected custom observe_cost 7 for v2.e1.weights[e2], got {:?}",
         env_obs.candidates
     );
+
+    let (env_direct, _) = compile_and_run_plan_obs(
+        &ctx,
+        &PlanObsRequest {
+            mode: PlanObsMode::Needed,
+            from_handle: None,
+            snapshot: Some("v2".to_owned()),
+            targets: vec!["LMapObs.check_w".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    env_direct
+        .validate(true)
+        .expect("direct plan-obs envelope with missing_map_keys must validate");
+    assert!(
+        env_direct
+            .missing_slots
+            .iter()
+            .any(|ms| ms.snapshot == "v2"
+                && ms.subject == "e1"
+                && ms.field == "weights[e2]"
+                && ms.field_type == "Z"),
+        "expected direct plan-obs missing_slots to include weights[e2] with field_type Z, got {:?}",
+        env_direct.missing_slots
+    );
+    assert!(
+        env_direct
+            .candidates
+            .iter()
+            .any(|c| c.label == "v2.e1.weights[e2]" && c.cost.as_deref() == Some("7")),
+        "expected custom observe_cost 7 for direct plan-obs v2.e1.weights[e2], got {:?}",
+        env_direct.candidates
+    );
+}
+
+#[test]
+fn issue7060_open_repair_complex_enum_limit_and_partial_lower_preserve_codes() {
+    let schema = r#"
+schema SComplexLim version 1 {
+  entity E "e" {
+    x: Q "x";
+  }
+}
+"#;
+    let law = r#"
+law LComplexLim using SComplexLim {
+  expose ex(e: E) {
+    reads e.x;
+  }
+  invariant required pair_inv(a: E, b: E) {
+    a.x == b.x
+  }
+  change chg(e: E, dx: Q) {
+    allow e.x = e.x + dx;
+  }
+}
+"#;
+    let map = r#"
+archmap MComplexLim using SComplexLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E { x = 1; }
+    subject e2: E { x = 1; }
+    subject e3: E { x = 1; }
+    subject e4: E { x = 1; }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_enum_points = 4;
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (env, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            closed_scope: true,
+            exposes: vec!["LComplexLim.ex".to_owned()],
+            change: Some("LComplexLim.chg".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    env.validate(true)
+        .expect("closed-scope enum limit envelope must validate");
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(env.exit_code, 2);
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str()),
+        "expected ResourceLimitExceeded finding on open_repair_complex max_enum_points, got {:?}",
+        env.findings
+    );
+    assert!(
+        env.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::AdjustLimit { limit_name, current: 4, observed: 16, .. }
+                if limit_name == "max_enum_points"
+        )),
+        "expected NextAction::AdjustLimit for max_enum_points, got {:?}",
+        env.next_actions
+    );
 }

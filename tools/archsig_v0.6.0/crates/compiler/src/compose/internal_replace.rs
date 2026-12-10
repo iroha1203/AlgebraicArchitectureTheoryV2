@@ -797,11 +797,12 @@ fn build_strict_iso_from_corrs(
             let pe = match expr_to_poly(expr, &penv, 0) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(Err(EvalError::invalid(format!(
-                        "correspondence `{}` lift `{field}` lowering failed: {}",
-                        corr.qname,
-                        e.message()
-                    ))));
+                    return Ok(Err(crate::shigure_bridge::poly_lower_err_to_eval_err(
+                        penv.snapshot_id,
+                        e,
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        &format!("correspondence `{}` lift `{field}` lowering failed", corr.qname),
+                    )));
                 }
             };
             forward.insert(av.clone(), pe.clone());

@@ -49,6 +49,43 @@ pub(crate) enum MigrateProtoExec {
     Interrupted(Signal, String),
 }
 
+fn poly_lower_err_to_migrate_proto(
+    err: crate::poly_lower::PolyLowerError,
+    inapplicable_msg: String,
+) -> MigrateProtoExec {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => MigrateProtoExec::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => MigrateProtoExec::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                Some(info),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ),
+        ),
+        PolyLowerError::Unobserved(slots) => {
+            MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
+                archsig_ir::UndeterminedCode::UnobservedDependency,
+                None,
+                crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                Vec::new(),
+                inapplicable_msg,
+            ))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(_) => {
+            MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::simple(
+                archsig_ir::UndeterminedCode::UnsupportedCoeffRing,
+                inapplicable_msg,
+            ))
+        }
+        PolyLowerError::NonPolynomial(_)
+        | PolyLowerError::EqualityExpected(_)
+        | PolyLowerError::Nonlinear(_) => MigrateProtoExec::Inapplicable(inapplicable_msg),
+    }
+}
+
 struct ProtoPhaseInfo {
     id: String,
     when_expr: Option<TypedExpr>,
@@ -245,11 +282,13 @@ pub(crate) fn run_migrate_protocol(
             let polys = match formula_to_poly_equations(w, &env) {
                 Ok(p) => p,
                 Err(e) => {
-                    return Ok(MigrateProtoExec::Inapplicable(format!(
-                        "phase `{}` `when` clause requires polynomial equality for protocol lowering: {}",
-                        ph.id,
-                        e.message()
-                    )));
+                    return Ok(poly_lower_err_to_migrate_proto(
+                        e,
+                        format!(
+                            "phase `{}` `when` clause requires polynomial equality for protocol lowering",
+                            ph.id
+                        ),
+                    ));
                 }
             };
             for (li, poly) in polys.into_iter().enumerate() {
@@ -325,11 +364,13 @@ pub(crate) fn run_migrate_protocol(
                 let pe = match expr_to_poly(&pa.value, &env, 0) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "operation `{via_name}` post-assignment to `{}` is non-polynomial: {}",
-                            pa.field,
-                            e.message()
-                        )));
+                        return Ok(poly_lower_err_to_migrate_proto(
+                            e,
+                            format!(
+                                "operation `{via_name}` post-assignment to `{}` is non-polynomial",
+                                pa.field
+                            ),
+                        ));
                     }
                 };
                 updates.insert(coord_key.clone(), pe);
@@ -338,10 +379,12 @@ pub(crate) fn run_migrate_protocol(
                 let polys = match formula_to_poly_equations(w, &env) {
                     Ok(p) => p,
                     Err(e) => {
-                        return Ok(MigrateProtoExec::Inapplicable(format!(
-                            "operation `{via_name}` `when` guard requires polynomial equality: {}",
-                            e.message()
-                        )));
+                        return Ok(poly_lower_err_to_migrate_proto(
+                            e,
+                            format!(
+                                "operation `{via_name}` `when` guard requires polynomial equality"
+                            ),
+                        ));
                     }
                 };
                 for (wi, p) in polys.into_iter().enumerate() {

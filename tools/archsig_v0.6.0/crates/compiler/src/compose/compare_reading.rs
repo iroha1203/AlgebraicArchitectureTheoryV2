@@ -1062,25 +1062,28 @@ fn aggregate_compare_reading_outcomes(
         crate::compose::modular_domain::CompareAuxStatus::Refuted => {
             verdict = Verdict::Refuted;
         }
-        crate::compose::modular_domain::CompareAuxStatus::Undetermined(
-            code,
-            limit_info,
-            detail,
-        ) => {
-            return crate::compose::finalize_compose_undet_with_limit(
+        crate::compose::modular_domain::CompareAuxStatus::Undetermined(payload) => {
+            let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                ctx.ir,
+                args.snap_opt.map_or("", |s| s.id.as_str()),
+                &payload.missing_slots,
+            );
+            return crate::compose::finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
                     cache_key,
                     backends: args.backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code,
-                    detail,
+                    code: payload.code,
+                    detail: payload.detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
                     inputs_doc: args.inputs_doc,
                 },
-                limit_info,
+                payload.limit_info,
+                mslots,
+                payload.guarded_operations,
             );
         }
         crate::compose::modular_domain::CompareAuxStatus::Interrupted(sig, detail) => {

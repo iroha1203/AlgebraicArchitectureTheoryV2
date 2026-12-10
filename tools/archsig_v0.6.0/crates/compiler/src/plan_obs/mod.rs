@@ -327,13 +327,7 @@ fn run_plan_obs_from_handle(
         && let Some(snap_id) = &snap_from_handle
         && let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id)
     {
-        for (subj_id, subj) in &snap.subjects {
-            for (fname, fstate) in &subj.fields {
-                if matches!(fstate, FieldState::Missing { .. }) {
-                    slot_keys.insert(SlotKey::new(snap_id, subj_id, fname));
-                }
-            }
-        }
+        slot_keys = collect_snapshot_missing_slot_keys(snap_id, snap, &BTreeSet::new());
     }
 
     if !target_fields.is_empty() {
@@ -409,6 +403,37 @@ fn run_plan_obs_from_handle(
     )
 }
 
+fn collect_snapshot_missing_slot_keys(
+    snap_id: &str,
+    snap: &archsig_ir::model::IrSnapshot,
+    target_fields: &BTreeSet<(String, String)>,
+) -> BTreeSet<SlotKey> {
+    let mut slot_keys = BTreeSet::new();
+    let is_relevant = |subj: &archsig_ir::model::IrSubject, fname: &str| -> bool {
+        target_fields.is_empty()
+            || target_fields.iter().any(|(ent, fld)| {
+                fld == fname
+                    && (ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")))
+            })
+    };
+    for (subj_id, subj) in &snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            if matches!(fstate, FieldState::Missing { .. }) && is_relevant(subj, fname) {
+                slot_keys.insert(SlotKey::new(snap_id, subj_id, fname));
+            }
+        }
+        for (fname, mkeys) in &subj.missing_map_keys {
+            if !is_relevant(subj, fname) {
+                continue;
+            }
+            for mk in mkeys {
+                slot_keys.insert(SlotKey::with_map_key(snap_id, subj_id, fname, mk));
+            }
+        }
+    }
+    slot_keys
+}
+
 fn run_plan_obs_needed(
     ctx: &CompileCtx<'_>,
     snap_opt: Option<&str>,
@@ -423,23 +448,7 @@ fn run_plan_obs_needed(
 
     let target_fields = collect_needed_target_fields(ctx, &req.targets, req.change.as_deref())?;
 
-    let mut slot_keys = BTreeSet::new();
-    for (subj_id, subj) in &snap.subjects {
-        for (fname, fstate) in &subj.fields {
-            if !matches!(fstate, FieldState::Missing { .. }) {
-                continue;
-            }
-            let relevant = target_fields.is_empty()
-                || target_fields.iter().any(|(ent, fld)| {
-                    fld == fname
-                        && (ent == &subj.type_qname
-                            || subj.type_qname.ends_with(&format!(".{ent}")))
-                });
-            if relevant {
-                slot_keys.insert(SlotKey::new(&snap_id, subj_id, fname));
-            }
-        }
-    }
+    let slot_keys = collect_snapshot_missing_slot_keys(&snap_id, snap, &target_fields);
 
     let mut input_pairs = vec![("snapshot", WireJson::Str(snap_id.clone()))];
     if let Some(ch) = &req.change {

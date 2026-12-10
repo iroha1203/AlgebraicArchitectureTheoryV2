@@ -8,9 +8,9 @@ use crate::compose::{
     finalize_compose_undet, resolve_correspondence_ir,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    make_undetermined_finding, slot_keys_to_missing_slots,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, finalize_compute_outcome,
+    finalize_interrupted, finalize_undetermined_outcome, make_undetermined_finding,
+    slot_keys_to_missing_slots,
 };
 use archsig_eval::assemble::{AssembleStatus, AssembledSubject, assemble_snapshots};
 use archsig_eval::{
@@ -213,12 +213,11 @@ pub fn run_assemble(
                 &corrs,
                 ctx.control,
             ) {
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                Err(e) => {
+                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                        ctx, canon, backends, inputs_doc, e,
                     );
                 }
-                Err(e) => return Err(eval_err_to_ir(e)),
                 Ok(Some(NaturalityOutcome::Undetermined(code, detail))) => {
                     return finalize_compose_undet(
                         ctx,
@@ -287,12 +286,15 @@ pub fn run_assemble(
                 Some(ctx.control),
             ) {
                 Ok(out) => out,
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                Err(mut e) => {
+                    if let EvalError::Undetermined { missing_slots, .. } = &mut e {
+                        *missing_slots =
+                            map_assembled_missing(ctx.ir, &assembled_subjects, missing_slots);
+                    }
+                    return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                        ctx, canon, backends, inputs_doc, e,
                     );
                 }
-                Err(e) => return Err(eval_err_to_ir(e)),
             };
 
             let mut missing_keys: BTreeSet<SlotKey> = BTreeSet::new();
