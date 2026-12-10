@@ -84,6 +84,31 @@ impl CompareTargetErr {
     }
 }
 
+fn map_poly_lower_err_for_hankel(
+    err: crate::poly_lower::PolyLowerError,
+    prefix: &str,
+) -> CompareTargetErr {
+    match err {
+        crate::poly_lower::PolyLowerError::Cancelled { signal, detail } => {
+            CompareTargetErr::Interrupted { signal, detail }
+        }
+        crate::poly_lower::PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            CompareTargetErr::Undetermined(Box::new(CompareTargetUndet {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                limit_info: Some(info),
+                guarded_operations: Vec::new(),
+            }))
+        }
+        other => CompareTargetErr::undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{prefix}: {}", other.message()),
+        ),
+    }
+}
+
 fn lower_hankel_affine_row_guarded(
     ctx: &CompileCtx<'_>,
     poly: &PolyExpr,
@@ -95,10 +120,7 @@ fn lower_hankel_affine_row_guarded(
         poly_to_affine_row(poly, vars, domain)
     }) {
         Ok(Ok(pair)) => Ok(pair),
-        Ok(Err(e)) => Err(CompareTargetErr::undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("{nonlinear_prefix}: {}", e.message()),
-        )),
+        Ok(Err(e)) => Err(map_poly_lower_err_for_hankel(e, nonlinear_prefix)),
         Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
             Err(CompareTargetErr::Interrupted { signal, detail })
         }
@@ -442,13 +464,9 @@ pub(crate) fn build_law_module_realization(
                     ));
                 };
                 let poly = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
-                    CompareTargetErr::undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!(
-                            "non-polynomial op `{}` post-assign: {}",
-                            op.qname,
-                            e.message()
-                        ),
+                    map_poly_lower_err_for_hankel(
+                        e,
+                        &format!("non-polynomial op `{}` post-assign", op.qname),
                     )
                 })?;
                 let (coeffs, const_neg) = lower_hankel_affine_row_guarded(
@@ -673,13 +691,9 @@ fn build_law_output_matrix(
                     IrExposeClause::Reads(exprs) => {
                         for expr in exprs {
                             let poly = expr_to_poly(expr, &env, 0).map_err(|e| {
-                                CompareTargetErr::undetermined(
-                                    UndeterminedCode::ApplicabilityConditionNotMet,
-                                    format!(
-                                        "non-polynomial `reads` in expose `{}`: {}",
-                                        exp.qname,
-                                        e.message()
-                                    ),
+                                map_poly_lower_err_for_hankel(
+                                    e,
+                                    &format!("non-polynomial `reads` in expose `{}`", exp.qname),
                                 )
                             })?;
                             let (coeffs, const_neg) = lower_hankel_affine_row_guarded(

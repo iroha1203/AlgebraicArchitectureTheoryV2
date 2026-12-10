@@ -471,7 +471,25 @@ fn hensel_cert_wire(prime: Option<u64>, steps: usize) -> WireJson {
     ])
 }
 
-/// 1 変数以下・1 次以下の `PolyExpr` を有理数係数 `(var, coeff, offset)`（`coeff * var + offset`）へ正規化する（共有 DAG メモ化反復走査）。
+fn rat_within_bits(r: &Rat, max_bits: u64) -> bool {
+    r.num().bits() <= max_bits && r.den().bits() <= max_bits
+}
+
+fn checked_rat_mul_opt(a: &Rat, b: &Rat, max_bits: u64) -> Option<Rat> {
+    if a.is_zero() || b.is_zero() {
+        return Some(Rat::zero());
+    }
+    let guard = max_bits.saturating_mul(2);
+    if a.num().bits().saturating_add(b.num().bits()) > guard
+        || a.den().bits().saturating_add(b.den().bits()) > guard
+    {
+        return None;
+    }
+    let prod = a.clone() * b.clone();
+    rat_within_bits(&prod, max_bits).then_some(prod)
+}
+
+/// 1 変数以下・1 次以下の `PolyExpr` を有理数係数 `(var, coeff, offset)`（`coeff * var + offset`）へ正規化する（共有 DAG メモ化反復走査＋ビット長・中断ガード付き）。
 fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
     enum Frame<'a> {
         Visit(&'a PolyExpr),
@@ -482,14 +500,24 @@ fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
         Pow(u32),
     }
 
+    let max_bits = archsig_shigure::control::limit_get(|l| l.max_bigint_bits);
     let mut work = vec![Frame::Visit(expr)];
     let mut vals: Vec<(Option<String>, Rat, Rat)> = Vec::new();
     let mut memo: std::collections::HashMap<usize, (Option<String>, Rat, Rat)> =
         std::collections::HashMap::new();
     while let Some(frame) = work.pop() {
+        if archsig_shigure::control::is_cancelled().is_some() {
+            return None;
+        }
         match frame {
             Frame::Visit(node) => match node {
-                PolyExpr::Const(lit) => vals.push((None, Rat::zero(), lit.to_rat_non_fp()?)),
+                PolyExpr::Const(lit) => {
+                    let r = lit.to_rat_non_fp()?;
+                    if !rat_within_bits(&r, max_bits) {
+                        return None;
+                    }
+                    vals.push((None, Rat::zero(), r));
+                }
                 PolyExpr::ParamVar(v) => vals.push((Some(v.clone()), Rat::one(), Rat::zero())),
                 PolyExpr::Neg(inner) => {
                     let ptr = node as *const PolyExpr as usize;
@@ -572,6 +600,9 @@ fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
                 };
                 let a = a1 + a2;
                 let b = b1 + b2;
+                if !rat_within_bits(&a, max_bits) || !rat_within_bits(&b, max_bits) {
+                    return None;
+                }
                 vals.push((if a.is_zero() { None } else { v }, a, b));
             }
             Frame::Mul => {
@@ -579,13 +610,13 @@ fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
                 let (v1, a1, b1) = vals.pop()?;
                 match (v1, v2) {
                     (None, v) => {
-                        let a = b1.clone() * a2;
-                        let b = b1 * b2;
+                        let a = checked_rat_mul_opt(&b1, &a2, max_bits)?;
+                        let b = checked_rat_mul_opt(&b1, &b2, max_bits)?;
                         vals.push((if a.is_zero() { None } else { v }, a, b));
                     }
                     (v, None) => {
-                        let a = a1 * b2.clone();
-                        let b = b1 * b2;
+                        let a = checked_rat_mul_opt(&a1, &b2, max_bits)?;
+                        let b = checked_rat_mul_opt(&b1, &b2, max_bits)?;
                         vals.push((if a.is_zero() { None } else { v }, a, b));
                     }
                     (Some(_), Some(_)) => return None,
@@ -597,8 +628,19 @@ fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
                     return None;
                 }
                 let mut acc = Rat::one();
-                for _ in 0..exp {
-                    acc = acc * b.clone();
+                let mut cur = b;
+                let mut k = exp;
+                while k > 0 {
+                    if archsig_shigure::control::is_cancelled().is_some() {
+                        return None;
+                    }
+                    if k & 1 == 1 {
+                        acc = checked_rat_mul_opt(&acc, &cur, max_bits)?;
+                    }
+                    k >>= 1;
+                    if k > 0 {
+                        cur = checked_rat_mul_opt(&cur, &cur, max_bits)?;
+                    }
                 }
                 vals.push((None, Rat::zero(), acc));
             }
@@ -663,4 +705,23 @@ pub(crate) fn extract_baseline_hint_q(
         }
     }
     (!var_order.is_empty() && matched.into_iter().all(|m| m)).then_some(hint)
+}
+
+#[cfg(test)]
+mod issue7086_affine_q_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn eval_affine_q_form_bounds_cancelled_param_squaring_dag_without_oom() {
+        // c_0 = (p - p) + 2, c_k = c_{k-1} * c_{k-1} (25 steps) + p
+        let p = PolyExpr::param("p");
+        let zero_p = PolyExpr::diff(p.clone(), p.clone());
+        let mut cur = Arc::new(PolyExpr::sum(zero_p, PolyExpr::int(2)));
+        for _ in 0..25 {
+            cur = Arc::new(PolyExpr::Mul(Arc::clone(&cur), Arc::clone(&cur)));
+        }
+        let expr = PolyExpr::Add(cur, Arc::new(p));
+        assert!(eval_affine_q_form(&expr).is_none());
+    }
 }
