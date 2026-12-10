@@ -24,7 +24,8 @@ pub(crate) mod visibility_affine;
 pub(crate) use crate::poly_lower::polyexpr_to_affine_row;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, make_cache_key, make_resource_limit_finding,
+    finalize_compute_outcome, finalize_interrupted, make_cache_key,
+    make_guarded_undetermined_finding, make_resource_limit_finding, make_undetermined_finding,
     map_shigure_verdict, map_silence_reason, shigure_checks_to_ir, silence_reason_limit_info,
     silence_reason_to_finding_detail, slot_keys_to_missing_slots, try_load_cached_compute,
 };
@@ -34,9 +35,9 @@ use archsig_ir::model::{IrChange, IrCorrespondence, IrExpose, IrMigration};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole,
-    IrError, IrInvariant, IrRat, IrResult, NextAction, ProofScopeKind, ResourceLimitInfo,
-    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    WireJsonExt,
+    IrError, IrInvariant, IrRat, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr,
+    Verdict, WireJson, WireJsonExt,
 };
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
@@ -497,10 +498,56 @@ pub(crate) fn finalize_compose_undet(
     finalize_compose_undet_with_limit(ctx, args, None)
 }
 
+pub(crate) struct ComposeUndetPayload {
+    pub(crate) code: UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
+    pub(crate) missing_slots: BTreeSet<archsig_eval::SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
+    pub(crate) detail: String,
+}
+
+impl ComposeUndetPayload {
+    pub(crate) fn simple(code: UndeterminedCode, detail: String) -> Box<Self> {
+        Box::new(Self {
+            code,
+            limit_info: None,
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
+            detail,
+        })
+    }
+
+    pub(crate) fn from_eval(
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        missing_slots: BTreeSet<archsig_eval::SlotKey>,
+        guarded_operations: Vec<String>,
+        detail: String,
+    ) -> Box<Self> {
+        Box::new(Self {
+            code,
+            limit_info,
+            missing_slots,
+            guarded_operations,
+            detail,
+        })
+    }
+}
+
 pub(crate) fn finalize_compose_undet_with_limit(
     ctx: &CompileCtx<'_>,
     args: ComposeUndetArgs<'_>,
     limit_info: Option<ResourceLimitInfo>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_compose_undet_structured(ctx, args, limit_info, Vec::new(), Vec::new())
+}
+
+pub(crate) fn finalize_compose_undet_structured(
+    ctx: &CompileCtx<'_>,
+    args: ComposeUndetArgs<'_>,
+    limit_info: Option<ResourceLimitInfo>,
+    missing_slots: Vec<MissingSlot>,
+    guarded_operations: Vec<String>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut acts = args.next_actions;
     if acts.is_empty() {
@@ -515,13 +562,21 @@ pub(crate) fn finalize_compose_undet_with_limit(
             args.detail.clone(),
             info,
         )
+    } else if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_compose_undet",
+            args.detail.clone(),
+            args.detail.clone(),
+            guarded_operations,
+            None,
+        )
     } else {
-        crate::shigure_bridge::make_undetermined_finding(
+        make_undetermined_finding(
             "f_compose_undet",
             args.code,
             args.detail.clone(),
             args.detail.clone(),
-            &[],
+            &missing_slots,
         )
     };
     finding.locations = args.locations;
@@ -536,7 +591,7 @@ pub(crate) fn finalize_compose_undet_with_limit(
             summary: args.detail.clone(),
             findings: vec![finding],
             candidates: Vec::new(),
-            missing_slots: Vec::new(),
+            missing_slots,
             next_actions: acts,
             scope_kind: args.scope_kind,
             backends_used: args.backends,

@@ -14,7 +14,7 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr, format_ir_value};
 use archsig_ir::{
     BinaryOp, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation, TypedExpr,
-    TypedExprKind, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr,
+    TypedExprKind, TypedPattern, TypedPatternKind, UnaryOp, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
@@ -585,6 +585,65 @@ fn bool_typed_expr(b: bool) -> TypedExpr {
     }
 }
 
+fn negate_bool_expr(e: TypedExpr) -> TypedExpr {
+    match e.kind {
+        TypedExprKind::Bool(b) => bool_typed_expr(!b),
+        TypedExprKind::Unary {
+            op: UnaryOp::Not,
+            expr,
+        } => *expr,
+        TypedExprKind::Binary {
+            op: BinaryOp::Eq,
+            lhs,
+            rhs,
+        } => TypedExpr {
+            kind: TypedExprKind::Binary {
+                op: BinaryOp::NotEq,
+                lhs,
+                rhs,
+            },
+            ty: ResolvedType::Bool,
+        },
+        TypedExprKind::Binary {
+            op: BinaryOp::NotEq,
+            lhs,
+            rhs,
+        } => TypedExpr {
+            kind: TypedExprKind::Binary {
+                op: BinaryOp::Eq,
+                lhs,
+                rhs,
+            },
+            ty: ResolvedType::Bool,
+        },
+        other => TypedExpr {
+            kind: TypedExprKind::Unary {
+                op: UnaryOp::Not,
+                expr: Box::new(TypedExpr {
+                    kind: other,
+                    ty: e.ty,
+                }),
+            },
+            ty: ResolvedType::Bool,
+        },
+    }
+}
+
+fn eval_or_specialize_bool_side(
+    expr: &TypedExpr,
+    is_discrete: bool,
+    sctx: &BranchSpecCtx<'_>,
+    br: &DiscreteBranch,
+    local_env: &BTreeMap<String, EvalVal>,
+    depth: usize,
+) -> Result<TypedExpr, SolveLowerOutcome> {
+    if is_discrete {
+        eval_bool_guard(expr, sctx, br, local_env).map(bool_typed_expr)
+    } else {
+        specialize_expr_for_discrete(expr, sctx, br, local_env, depth + 1)
+    }
+}
+
 fn specialize_kleene_binary(
     op: BinaryOp,
     (lhs, rhs): (&TypedExpr, &TypedExpr),
@@ -597,89 +656,75 @@ fn specialize_kleene_binary(
     let spec = kleene_op_spec(op);
     let lhs_discrete = !expr_touches_mutable_or_search(lhs, scan_ctx);
     let rhs_discrete = !expr_touches_mutable_or_search(rhs, scan_ctx);
-    if lhs_discrete {
-        match eval_bool_guard(lhs, sctx, br, local_env) {
-            Ok(b) if b == spec.lhs_absorb => return Ok(bool_typed_expr(spec.lhs_short)),
-            Ok(_) => return specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1),
+    match eval_or_specialize_bool_side(lhs, lhs_discrete, sctx, br, local_env, depth) {
+        Ok(TypedExpr {
+            kind: TypedExprKind::Bool(b),
+            ..
+        }) => {
+            if b == spec.lhs_absorb {
+                Ok(bool_typed_expr(spec.lhs_short))
+            } else {
+                specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1)
+            }
+        }
+        Err(SolveLowerOutcome::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            mut missing_slots,
+            detail,
+            locations,
+            ..
+        }) => match eval_or_specialize_bool_side(rhs, rhs_discrete, sctx, br, local_env, depth) {
+            Ok(TypedExpr {
+                kind: TypedExprKind::Bool(rb),
+                ..
+            }) if rb == spec.rhs_absorb => Ok(bool_typed_expr(spec.rhs_short)),
+            Ok(_) => Err(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail,
+                missing_slots,
+                locations,
+            }),
             Err(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
-                mut missing_slots,
-                detail,
-                locations,
+                missing_slots: rhs_slots,
                 ..
             }) => {
-                if rhs_discrete {
-                    return match eval_bool_guard(rhs, sctx, br, local_env) {
-                        Ok(rb) if rb == spec.rhs_absorb => Ok(bool_typed_expr(spec.rhs_short)),
-                        Ok(_) => Err(SolveLowerOutcome::Undetermined {
-                            code: UndeterminedCode::UnobservedDependency,
-                            limit_info: None,
-                            detail,
-                            missing_slots,
-                            locations,
-                        }),
-                        Err(SolveLowerOutcome::Undetermined {
-                            code: UndeterminedCode::UnobservedDependency,
-                            missing_slots: rhs_slots,
-                            ..
-                        }) => {
-                            missing_slots.extend(rhs_slots);
-                            Err(SolveLowerOutcome::Undetermined {
-                                code: UndeterminedCode::UnobservedDependency,
-                                limit_info: None,
-                                detail,
-                                missing_slots,
-                                locations,
-                            })
-                        }
-                        Err(rhs_err) => Err(rhs_err),
-                    };
-                }
-                return Err(SolveLowerOutcome::Undetermined {
+                missing_slots.extend(rhs_slots);
+                Err(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
                     limit_info: None,
                     detail,
                     missing_slots,
                     locations,
-                });
+                })
             }
-            Err(e) => return Err(e),
-        }
-    }
-    if rhs_discrete {
-        let rb = eval_bool_guard(rhs, sctx, br, local_env)?;
-        if rb == spec.rhs_absorb {
-            return Ok(bool_typed_expr(spec.rhs_short));
-        }
-        let sl = specialize_expr_for_discrete(lhs, sctx, br, local_env, depth + 1)?;
-        if spec.rhs_nonabsorb_elides_op {
-            return Ok(sl);
-        }
-        return Ok(TypedExpr {
-            kind: TypedExprKind::Binary {
-                op,
-                lhs: Box::new(sl),
-                rhs: Box::new(bool_typed_expr(rb)),
-            },
-            ty: ResolvedType::Bool,
-        });
-    }
-    let sl = specialize_expr_for_discrete(lhs, sctx, br, local_env, depth + 1)?;
-    if matches!(sl.kind, TypedExprKind::Bool(b) if b == spec.lhs_absorb) {
-        return Ok(bool_typed_expr(spec.lhs_short));
-    }
-    let sr = specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1)?;
-    if matches!(sr.kind, TypedExprKind::Bool(b) if b == spec.rhs_absorb) {
-        return Ok(bool_typed_expr(spec.rhs_short));
-    }
-    Ok(TypedExpr {
-        kind: TypedExprKind::Binary {
-            op,
-            lhs: Box::new(sl),
-            rhs: Box::new(sr),
+            Err(rhs_err) => Err(rhs_err),
         },
-        ty: ResolvedType::Bool,
-    })
+        Err(e) => Err(e),
+        Ok(sl) => match eval_or_specialize_bool_side(rhs, rhs_discrete, sctx, br, local_env, depth)? {
+            TypedExpr {
+                kind: TypedExprKind::Bool(rb),
+                ..
+            } => {
+                if rb == spec.rhs_absorb {
+                    Ok(bool_typed_expr(spec.rhs_short))
+                } else if spec.rhs_nonabsorb_elides_op {
+                    Ok(sl)
+                } else {
+                    Ok(negate_bool_expr(sl))
+                }
+            }
+            sr => Ok(TypedExpr {
+                kind: TypedExprKind::Binary {
+                    op,
+                    lhs: Box::new(sl),
+                    rhs: Box::new(sr),
+                },
+                ty: ResolvedType::Bool,
+            }),
+        },
+    }
 }
 
 fn try_eval_raw(

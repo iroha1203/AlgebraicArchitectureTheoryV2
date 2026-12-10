@@ -237,6 +237,24 @@ pub fn silence_reason_limit_info(reason: &SilenceReason) -> Option<ResourceLimit
     }
 }
 
+/// SHIGURE の `SilenceReason` から未観測スロット一覧を抽出する。
+pub fn silence_reason_unobserved_slots(reason: &SilenceReason) -> &[String] {
+    match reason {
+        SilenceReason::UnobservedDependency { slots } => slots.as_slice(),
+        _ => &[],
+    }
+}
+
+/// SHIGURE の `SilenceReason` からガード付き操作一覧を抽出する。
+pub fn silence_reason_guarded_operations(reason: &SilenceReason) -> &[String] {
+    match reason {
+        SilenceReason::GuardedOperationRequiresModelCheck {
+            guarded_operations, ..
+        } => guarded_operations.as_slice(),
+        _ => &[],
+    }
+}
+
 /// 判定不能コードと構造化資源上限情報から回復アクション列を生成する。
 pub fn actions_for_undetermined(
     code: UndeterminedCode,

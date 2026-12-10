@@ -4,7 +4,8 @@ use crate::poly_lower::provenance_to_source_ref;
 pub use crate::shigure_silence::{
     actions_for_undetermined, default_next_actions_for_undetermined,
     make_guarded_undetermined_finding, make_resource_limit_finding, make_undetermined_finding,
-    map_silence_reason, silence_reason_limit_info,
+    map_silence_reason, silence_reason_guarded_operations, silence_reason_limit_info,
+    silence_reason_unobserved_slots,
 };
 pub(crate) use crate::shigure_silence::{
     build_adjust_limit_action, collect_ir_guarded_operations, missing_slot_labels,
@@ -35,13 +36,13 @@ use std::path::Path;
 
 pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b7";
 
-/// SHIGURE の生スロット表記（`"subject.field"` 等）を `SlotKey` 集合へ変換する。
+/// SHIGURE の生スロット表記（`"snap.subj.field"` / `"subj.field"` / `"field"`、`m[a.b]` 含む）を `SlotKey` 集合へ変換する。
 pub(crate) fn raw_slots_to_keys<I, S>(default_snap: Option<&str>, slots: I) -> BTreeSet<SlotKey>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    let snap = default_snap.unwrap_or("");
+    let fallback_snap = default_snap.unwrap_or("");
     slots
         .into_iter()
         .filter_map(|raw| {
@@ -49,7 +50,20 @@ where
             if s.is_empty() {
                 return None;
             }
-            let (subj, fld) = s.split_once('.').unwrap_or(("", s));
+            let head = s.split('[').next().unwrap_or(s);
+            let dot_count = head.chars().filter(|&c| c == '.').count();
+            let (snap, subj, fld) = if dot_count >= 2 {
+                let mut parts = s.splitn(3, '.');
+                match (parts.next(), parts.next(), parts.next()) {
+                    (Some(a), Some(b), Some(c)) => (a, b, c),
+                    _ => return None,
+                }
+            } else if dot_count == 1 {
+                let (subj, fld) = s.split_once('.')?;
+                (fallback_snap, subj, fld)
+            } else {
+                (fallback_snap, "", s)
+            };
             Some(SlotKey::new(snap, subj, fld))
         })
         .collect()

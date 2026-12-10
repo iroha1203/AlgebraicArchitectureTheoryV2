@@ -4,8 +4,10 @@ use crate::poly_lower::{PolyLowerError, detect_coeff_domain};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, handle_eval_err_or_undet,
-    make_resource_limit_finding, map_silence_reason, run_shigure_guarded, run_shigure_validated,
-    shigure_checks_to_ir, silence_reason_limit_info, slot_keys_to_missing_slots,
+    make_guarded_undetermined_finding, make_resource_limit_finding, map_silence_reason,
+    raw_slots_to_keys, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    silence_reason_guarded_operations, silence_reason_limit_info, silence_reason_unobserved_slots,
+    slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::future_req_lower::{FreqErrKind, FutureReqSpecArgs, build_future_req_spec};
@@ -58,6 +60,7 @@ pub fn run_solve_future_req(
                 freq_inv.qname
             ),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -101,6 +104,7 @@ pub fn run_solve_future_req(
                 ch.qname
             ),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -120,6 +124,7 @@ pub fn run_solve_future_req(
                 ch.qname
             ),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -204,6 +209,7 @@ pub fn run_solve_future_req(
                 limit_info: None,
                 detail: msg,
                 missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -219,6 +225,7 @@ pub fn run_solve_future_req(
                 limit_info: None,
                 detail: e.message(),
                 missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -239,6 +246,7 @@ pub fn run_solve_future_req(
                 "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}`"
             ),
             missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -296,6 +304,7 @@ pub fn run_solve_future_req(
                 limit_info,
                 detail,
                 missing_slots,
+                guarded_operations: Vec::new(),
                 acts,
                 inputs_doc,
             });
@@ -472,6 +481,9 @@ pub fn run_solve_future_req(
         ShVerdict::Undetermined(reason) => {
             let limit_info = silence_reason_limit_info(reason);
             let (code, detail, acts) = map_silence_reason(reason);
+            let missing_slots =
+                raw_slots_to_keys(Some(snap_id), silence_reason_unobserved_slots(reason));
+            let guarded_operations = silence_reason_guarded_operations(reason).to_vec();
             finalize_freq_undet(FreqUndetArgs {
                 ctx,
                 snap_id,
@@ -481,7 +493,8 @@ pub fn run_solve_future_req(
                 code,
                 limit_info,
                 detail,
-                missing_slots: BTreeSet::new(),
+                missing_slots,
+                guarded_operations,
                 acts,
                 inputs_doc,
             })
@@ -499,6 +512,7 @@ struct FreqUndetArgs<'a> {
     limit_info: Option<ResourceLimitInfo>,
     detail: String,
     missing_slots: BTreeSet<SlotKey>,
+    guarded_operations: Vec<String>,
     acts: Vec<NextAction>,
     inputs_doc: WireJson,
 }
@@ -514,6 +528,7 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
         limit_info,
         detail,
         missing_slots,
+        guarded_operations,
         acts,
         inputs_doc,
     } = args;
@@ -522,6 +537,14 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
         && let Some(info) = &limit_info
     {
         make_resource_limit_finding("f_freq_undet", detail.clone(), detail.clone(), info)
+    } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_freq_undet",
+            detail.clone(),
+            detail.clone(),
+            guarded_operations,
+            Some(snap_id),
+        )
     } else {
         Finding {
             id: "f_freq_undet".to_owned(),

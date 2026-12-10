@@ -23,8 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum MigrateTowerOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
-    ResourceLimitExceeded(Option<ResourceLimitInfo>, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Report {
         report: Box<TowerLim1Report>,
         finding: Option<Finding>,
@@ -69,38 +68,62 @@ pub(crate) fn check_migrate_correspondence_tower(
             limit,
             observed,
             detail,
-        })) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(
-            Some(ResourceLimitInfo::new(limit_name, limit, observed)),
-            detail,
+        })) => Ok(MigrateTowerOutcome::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            ),
         )),
+        Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
+            let keys = crate::shigure_bridge::raw_slots_to_keys(None, &slots);
+            Ok(MigrateTowerOutcome::Undetermined(
+                crate::compose::ComposeUndetPayload::from_eval(
+                    UndeterminedCode::UnobservedDependency,
+                    None,
+                    keys,
+                    Vec::new(),
+                    format!("unobserved slots in correspondence tower: {}", slots.join(", ")),
+                ),
+            ))
+        }
         Ok(Err(other)) => {
             let code = match other {
-                AlgebraError::UnobservedDependency { .. } => UndeterminedCode::UnobservedDependency,
                 AlgebraError::DomainMismatch { .. }
                 | AlgebraError::InvalidPrimeModulus { .. } => {
                     UndeterminedCode::UnsupportedCoeffRing
                 }
                 _ => UndeterminedCode::ApplicabilityConditionNotMet,
             };
-            Ok(MigrateTowerOutcome::Undetermined(code, other.to_string()))
+            Ok(MigrateTowerOutcome::Undetermined(
+                crate::compose::ComposeUndetPayload::simple(code, other.to_string()),
+            ))
         }
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(MigrateTowerOutcome::Interrupted(signal, detail))
         }
         Err(EvalError::Undetermined {
-            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+            code,
             limit_info,
             detail,
-            ..
-        }) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(
-            limit_info, detail,
+            missing_slots,
+            guarded_operations,
+        }) => Ok(MigrateTowerOutcome::Undetermined(
+            crate::compose::ComposeUndetPayload::from_eval(
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+            ),
         )),
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            Ok(MigrateTowerOutcome::Undetermined(code, detail))
-        }
         Err(other) => Ok(MigrateTowerOutcome::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            other.to_string(),
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                other.to_string(),
+            ),
         )),
     }
 }
@@ -214,19 +237,40 @@ fn fatal_tower_lower_err(err: PolyLowerError) -> Result<(), MigrateTowerOutcome>
             Err(MigrateTowerOutcome::Interrupted(signal, detail))
         }
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
-            Err(MigrateTowerOutcome::ResourceLimitExceeded(Some(info), detail))
+            Err(MigrateTowerOutcome::Undetermined(
+                crate::compose::ComposeUndetPayload::from_eval(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    Some(info),
+                    BTreeSet::new(),
+                    Vec::new(),
+                    detail,
+                ),
+            ))
         }
-        PolyLowerError::Unobserved(slots) => Err(MigrateTowerOutcome::Undetermined(
-            UndeterminedCode::UnobservedDependency,
-            format!(
+        PolyLowerError::Unobserved(slots) => {
+            let detail = format!(
                 "unobserved slot(s) in correspondence tower: {}",
-                slots.into_iter().collect::<Vec<_>>().join(", ")
-            ),
-        )),
-        PolyLowerError::UnsupportedCoeffDomain(msg) => Err(MigrateTowerOutcome::Undetermined(
-            UndeterminedCode::UnsupportedCoeffRing,
-            msg,
-        )),
+                slots.iter().cloned().collect::<Vec<_>>().join(", ")
+            );
+            let keys = crate::shigure_bridge::raw_slots_to_keys(None, &slots);
+            Err(MigrateTowerOutcome::Undetermined(
+                crate::compose::ComposeUndetPayload::from_eval(
+                    UndeterminedCode::UnobservedDependency,
+                    None,
+                    keys,
+                    Vec::new(),
+                    detail,
+                ),
+            ))
+        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => {
+            Err(MigrateTowerOutcome::Undetermined(
+                crate::compose::ComposeUndetPayload::simple(
+                    UndeterminedCode::UnsupportedCoeffRing,
+                    msg,
+                ),
+            ))
+        }
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_) => Ok(()),
@@ -287,8 +331,10 @@ fn extract_periodic_tower_from_corrs(
         Ok(d) => d,
         Err(msg) => {
             return Err(MigrateTowerOutcome::Undetermined(
-                UndeterminedCode::UnsupportedCoeffRing,
-                msg,
+                crate::compose::ComposeUndetPayload::simple(
+                    UndeterminedCode::UnsupportedCoeffRing,
+                    msg,
+                ),
             ));
         }
     };

@@ -1301,6 +1301,15 @@ law LKleene using SKleene {
   invariant required false_and_sym(e: E) {
     ((e.x == 99) and (e.b and (e.u1 == 0))) or (e.b or not e.b)
   }
+  invariant required sym_true_implies(e: E) {
+    (e.b or not e.b) implies (e.y == 0)
+  }
+  invariant required sym_false_implies_unobserved(e: E) {
+    (e.b and not e.b) implies (e.u1 == 0)
+  }
+  invariant required sym_implies_false(e: E) {
+    (not (e.y == 0)) implies false
+  }
   invariant required or_both_unobserved(e: E) {
     ((e.u1 == 0) or (e.u2 == 0)) and (e.b or not e.b)
   }
@@ -1327,7 +1336,13 @@ archmap MKleene using SKleene {
     let ctrl = Control::new(|_| None);
     let ctx = mk_ctx(&ir, &ctrl);
 
-    for ok_target in ["LKleene.imp_unknown_true", "LKleene.false_and_sym"] {
+    for ok_target in [
+        "LKleene.imp_unknown_true",
+        "LKleene.false_and_sym",
+        "LKleene.sym_true_implies",
+        "LKleene.sym_false_implies_unobserved",
+        "LKleene.sym_implies_false",
+    ] {
         let (env, _) = compile_and_run_solve(
             &ctx,
             &SolveRequest {

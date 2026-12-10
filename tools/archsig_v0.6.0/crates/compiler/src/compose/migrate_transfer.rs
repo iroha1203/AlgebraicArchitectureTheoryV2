@@ -1,6 +1,6 @@
 //! `compose --migrate` 用多段 `correspondence` 状態移送（`transfer`）および経路（`path`）構築。
 
-use crate::compose::{ComposeRequest, resolve_correspondence_ir};
+use crate::compose::{ComposeRequest, ComposeUndetPayload, resolve_correspondence_ir};
 use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
     formula_to_poly_equations,
@@ -12,8 +12,8 @@ use crate::shigure_bridge::{
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrInvariant, IrOperation, IrResult, ResourceLimitInfo,
-    TypedExpr, TypedExprKind, UndeterminedCode, UnifiedIr, visit_typed_expr,
+    IrCorrClause, IrCorrespondence, IrInvariant, IrOperation, IrResult, TypedExpr, TypedExprKind,
+    UndeterminedCode, UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -36,8 +36,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum MigrateCorrOutcome {
     Executed(Box<SolverOutcome>, Box<Option<SolverOutcome>>),
     Unbounded(String),
-    ResourceLimitExceeded(Option<ResourceLimitInfo>, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(Box<ComposeUndetPayload>),
     Interrupted(Signal, String),
 }
 
@@ -74,8 +73,7 @@ pub(crate) fn run_transfer_and_path(
         Ok(d) => d,
         Err(msg) => {
             return Ok(Some(MigrateCorrOutcome::Undetermined(
-                UndeterminedCode::UnsupportedCoeffRing,
-                msg,
+                ComposeUndetPayload::simple(UndeterminedCode::UnsupportedCoeffRing, msg),
             )));
         }
     };
@@ -167,11 +165,13 @@ pub(crate) fn run_transfer_and_path(
                         }
                         Err(e) => {
                             return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                UndeterminedCode::ApplicabilityConditionNotMet,
-                                format!(
-                                    "correspondence `{}` lift `{field}` lowering failed: {}",
-                                    c.qname,
-                                    e.message()
+                                ComposeUndetPayload::simple(
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    format!(
+                                        "correspondence `{}` lift `{field}` lowering failed: {}",
+                                        c.qname,
+                                        e.message()
+                                    ),
                                 ),
                             )));
                         }
@@ -192,11 +192,13 @@ pub(crate) fn run_transfer_and_path(
                         }
                         Err(e) => {
                             return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                UndeterminedCode::ApplicabilityConditionNotMet,
-                                format!(
-                                    "correspondence `{}` domain clause lowering failed: {}",
-                                    c.qname,
-                                    e.message()
+                                ComposeUndetPayload::simple(
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    format!(
+                                        "correspondence `{}` domain clause lowering failed: {}",
+                                        c.qname,
+                                        e.message()
+                                    ),
                                 ),
                             )));
                         }
@@ -207,10 +209,12 @@ pub(crate) fn run_transfer_and_path(
                         preserved_invs.push(inv);
                     } else {
                         return Ok(Some(MigrateCorrOutcome::Undetermined(
-                            UndeterminedCode::ApplicabilityConditionNotMet,
-                            format!(
-                                "correspondence `{}` preserve target `{tname}` is not a resolved invariant",
-                                c.qname
+                            ComposeUndetPayload::simple(
+                                UndeterminedCode::ApplicabilityConditionNotMet,
+                                format!(
+                                    "correspondence `{}` preserve target `{tname}` is not a resolved invariant",
+                                    c.qname
+                                ),
                             ),
                         )));
                     }
@@ -287,10 +291,12 @@ pub(crate) fn run_transfer_and_path(
                                 Ok(pe) => arg_exprs.push(pe),
                                 Err(e) => {
                                     return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                        UndeterminedCode::ApplicabilityConditionNotMet,
-                                        format!(
-                                            "check_word `{name}` arg lowering failed: {}",
-                                            e.message()
+                                        ComposeUndetPayload::simple(
+                                            UndeterminedCode::ApplicabilityConditionNotMet,
+                                            format!(
+                                                "check_word `{name}` arg lowering failed: {}",
+                                                e.message()
+                                            ),
                                         ),
                                     )));
                                 }
@@ -332,10 +338,12 @@ pub(crate) fn run_transfer_and_path(
                                 Ok(pe) => arg_exprs.push(pe),
                                 Err(e) => {
                                     return Ok(Some(MigrateCorrOutcome::Undetermined(
-                                        UndeterminedCode::ApplicabilityConditionNotMet,
-                                        format!(
-                                            "lift_word `{name}` arg lowering failed: {}",
-                                            e.message()
+                                        ComposeUndetPayload::simple(
+                                            UndeterminedCode::ApplicabilityConditionNotMet,
+                                            format!(
+                                                "lift_word `{name}` arg lowering failed: {}",
+                                                e.message()
+                                            ),
                                         ),
                                     )));
                                 }
@@ -400,8 +408,10 @@ pub(crate) fn run_transfer_and_path(
                 Ok(p) => p,
                 Err(msg) => {
                     return Ok(Some(MigrateCorrOutcome::Undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        msg,
+                        ComposeUndetPayload::simple(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            msg,
+                        ),
                     )));
                 }
             }
@@ -421,8 +431,10 @@ pub(crate) fn run_transfer_and_path(
             Ok(p) => p,
             Err(msg) => {
                 return Ok(Some(MigrateCorrOutcome::Undetermined(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    msg,
+                    ComposeUndetPayload::simple(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        msg,
+                    ),
                 )));
             }
         };
@@ -499,17 +511,21 @@ pub(crate) fn run_transfer_and_path(
                 return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
             }
             Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
+                code,
                 limit_info,
                 detail,
-                ..
+                missing_slots,
+                guarded_operations,
             }) => {
-                return Ok(Some(MigrateCorrOutcome::ResourceLimitExceeded(
-                    limit_info, detail,
+                return Ok(Some(MigrateCorrOutcome::Undetermined(
+                    ComposeUndetPayload::from_eval(
+                        code,
+                        limit_info,
+                        missing_slots,
+                        guarded_operations,
+                        detail,
+                    ),
                 )));
-            }
-            Err(EvalError::Undetermined { code, detail, .. }) => {
-                return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
@@ -573,17 +589,21 @@ pub(crate) fn run_transfer_and_path(
                 return Ok(Some(MigrateCorrOutcome::Interrupted(signal, detail)));
             }
             Err(EvalError::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
+                code,
                 limit_info,
                 detail,
-                ..
+                missing_slots,
+                guarded_operations,
             }) => {
-                return Ok(Some(MigrateCorrOutcome::ResourceLimitExceeded(
-                    limit_info, detail,
+                return Ok(Some(MigrateCorrOutcome::Undetermined(
+                    ComposeUndetPayload::from_eval(
+                        code,
+                        limit_info,
+                        missing_slots,
+                        guarded_operations,
+                        detail,
+                    ),
                 )));
-            }
-            Err(EvalError::Undetermined { code, detail, .. }) => {
-                return Ok(Some(MigrateCorrOutcome::Undetermined(code, detail)));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };

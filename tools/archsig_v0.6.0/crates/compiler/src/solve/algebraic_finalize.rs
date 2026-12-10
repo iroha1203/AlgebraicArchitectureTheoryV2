@@ -347,16 +347,29 @@ pub(crate) fn handle_alg_error(
                     detail: e.to_string(),
                 }
             });
-            let limit_info = match &reason {
-                SilenceReason::ResourceLimitExceeded {
-                    limit_name,
-                    limit,
-                    observed,
-                    ..
-                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
-                _ => None,
-            };
             let (code, detail, acts) = map_silence_reason(&reason);
+            let limit_info = crate::shigure_silence::silence_reason_limit_info(&reason);
+            let missing_slots = raw_slots_to_keys(
+                Some(&dctx.prob.snapshot_id),
+                crate::shigure_bridge::silence_reason_unobserved_slots(&reason),
+            );
+            let guarded_operations =
+                crate::shigure_bridge::silence_reason_guarded_operations(&reason).to_vec();
+            if code == UndeterminedCode::UnobservedDependency
+                || code == UndeterminedCode::GuardedOperationRequiresModelCheck
+            {
+                return finalize_eval_undetermined(
+                    dctx,
+                    vec![backend],
+                    EvalUndetArgs {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: &missing_slots,
+                        guarded_operations,
+                    },
+                );
+            }
             finalize_silence(SilenceArgs {
                 ctx: dctx.ctx,
                 change_qname: &dctx.prob.change_qname,
@@ -415,7 +428,7 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
         actions_for_undetermined(code, limit_info.as_ref(), &detail)
     };
     let mut extras = vec![("change", WireJson::Str(change_qname.to_owned()))];
-    if !mslots.is_empty() {
+    if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
         extras.push((
             "missing_slots",
             WireJson::Arr(
@@ -426,11 +439,41 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             ),
         ));
     }
+    if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        extras.push(("guarded_operations", WireJson::Arr(Vec::new())));
+    }
     if let Some(info) = &limit_info {
         extras.push(("limit_name", WireJson::Str(info.limit_name.clone())));
         extras.push(("limit", WireJson::Nat(info.limit)));
         extras.push(("observed", WireJson::Nat(info.observed)));
     }
+    let finding = if code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &limit_info
+    {
+        make_resource_limit_finding("f_sol_lower_undet", detail.clone(), detail.clone(), info)
+    } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_sol_lower_undet",
+            detail.clone(),
+            detail.clone(),
+            Vec::new(),
+            Some(snap_id),
+        )
+    } else {
+        Finding {
+            id: "f_sol_lower_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail.clone(),
+                &extras,
+            ),
+            locations,
+        }
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -439,18 +482,8 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             canonical_args: canon,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_sol_lower_undet".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: FindingCode::Undetermined(code),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
-                    code, detail, &extras,
-                ),
-                locations,
-            }],
+            summary: detail,
+            findings: vec![finding],
             candidates: Vec::new(),
             missing_slots: mslots,
             next_actions: acts,
@@ -1054,5 +1087,23 @@ mod tests {
             &[],
         );
         validate_finding_detail(&f_guarded).expect("guarded finding detail must pass schema");
+
+        let f_unobs = make_undetermined_finding(
+            "f_unobs",
+            UndeterminedCode::UnobservedDependency,
+            "unobserved slots required",
+            "unobserved slots required",
+            &[],
+        );
+        validate_finding_detail(&f_unobs).expect("unobserved finding detail must pass schema");
+
+        let parsed = raw_slots_to_keys(
+            Some("v_fallback"),
+            ["v1.e1.x", "e2.y", "e3.m[a.b]", "v2.e4.m[k1.k2]"],
+        );
+        assert!(parsed.contains(&SlotKey::new("v1", "e1", "x")));
+        assert!(parsed.contains(&SlotKey::new("v_fallback", "e2", "y")));
+        assert!(parsed.contains(&SlotKey::new("v_fallback", "e3", "m[a.b]")));
+        assert!(parsed.contains(&SlotKey::new("v2", "e4", "m[k1.k2]")));
     }
 }

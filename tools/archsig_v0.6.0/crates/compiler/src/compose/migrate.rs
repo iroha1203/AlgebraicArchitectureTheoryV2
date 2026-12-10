@@ -5,14 +5,16 @@ use crate::compose::migrate_reeval::{build_migration_candidates, reevaluate_migr
 use crate::compose::migrate_transfer::{MigrateCorrOutcome, run_transfer_and_path};
 use crate::compose::migrate_tree::build_auto_tree_groupoid;
 use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition, finalize_compose_undet,
-    resolve_migration,
+    ComposeRequest, ComposeUndetArgs, ComposeUndetPayload, cancelled_signal_from_condition,
+    finalize_compose_undet, finalize_compose_undet_structured, resolve_migration,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
     build_shigure_provenance, finalize_compute_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
-    map_silence_reason, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    map_silence_reason, raw_slots_to_keys, run_shigure_guarded, run_shigure_validated,
+    shigure_checks_to_ir, silence_reason_guarded_operations, silence_reason_limit_info,
+    silence_reason_unobserved_slots, slot_keys_to_missing_slots,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -244,23 +246,8 @@ pub fn run_migrate(
                 },
             );
         }
-        MigrateProtoExec::Undetermined(code, limit_info, detail) => {
-            let next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            return crate::compose::finalize_compose_undet_with_limit(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key: None,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions,
-                    inputs_doc,
-                },
-                limit_info,
-            );
+        MigrateProtoExec::Undetermined(payload) => {
+            return finalize_migrate_payload(ctx, req, canon, None, backends, inputs_doc, *payload);
         }
         MigrateProtoExec::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
@@ -463,39 +450,8 @@ pub fn run_migrate(
                 },
             );
         }
-        Some(MigrateCorrOutcome::ResourceLimitExceeded(limit_info, detail)) => {
-            return crate::compose::finalize_compose_undet_with_limit(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key: None,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-                limit_info,
-            );
-        }
-        Some(MigrateCorrOutcome::Undetermined(code, detail)) => {
-            let next_actions = actions_for_undetermined(code, None, &detail);
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key: None,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions,
-                    inputs_doc,
-                },
-            );
+        Some(MigrateCorrOutcome::Undetermined(payload)) => {
+            return finalize_migrate_payload(ctx, req, canon, None, backends, inputs_doc, *payload);
         }
         Some(MigrateCorrOutcome::Executed(t, p)) => (Some(*t), *p),
         None => (None, None),
@@ -537,14 +493,21 @@ pub fn run_migrate(
         }
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, mut acts) = map_silence_reason(reason);
-            let limit_info = crate::shigure_silence::silence_reason_limit_info(reason);
+            let limit_info = silence_reason_limit_info(reason);
+            let snap_id = req.snapshots.first().map(String::as_str).unwrap_or("");
+            let slot_keys = raw_slots_to_keys(
+                (!snap_id.is_empty()).then_some(snap_id),
+                silence_reason_unobserved_slots(reason),
+            );
+            let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &slot_keys);
+            let guarded_ops = silence_reason_guarded_operations(reason).to_vec();
             if acts.is_empty() && code == UndeterminedCode::UnboundedSearchOutOfScope {
                 acts.push(NextAction::RunCommand {
                     command: format!("archsig compose --migrate {} --max-steps 4", mig.qname),
                     reason: "specify bounded steps".to_owned(),
                 });
             }
-            return crate::compose::finalize_compose_undet_with_limit(
+            return finalize_compose_undet_structured(
                 ctx,
                 ComposeUndetArgs {
                     canon,
@@ -558,6 +521,8 @@ pub fn run_migrate(
                     inputs_doc,
                 },
                 limit_info,
+                mslots,
+                guarded_ops,
             );
         }
     }
@@ -709,46 +674,12 @@ pub fn run_migrate(
         crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
         }
-        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(
-            limit_info,
-            detail,
-        ) => {
+        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(payload) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
-            return crate::compose::finalize_compose_undet_with_limit(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-                limit_info,
-            );
-        }
-        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(code, detail) => {
-            if !backends.contains(&BackendKind::Diagnostics) {
-                backends.push(BackendKind::Diagnostics);
-            }
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code,
-                    detail,
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
+            return finalize_migrate_payload(
+                ctx, req, canon, cache_key, backends, inputs_doc, *payload,
             );
         }
         crate::compose::tower_lim1::MigrateTowerOutcome::Report { report, finding } => {
@@ -924,5 +855,40 @@ pub fn run_migrate(
             reevaluation_doc: reeval.doc,
             inputs_doc,
         },
+    )
+}
+
+fn finalize_migrate_payload(
+    ctx: &CompileCtx<'_>,
+    req: &ComposeRequest,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    backends: Vec<BackendKind>,
+    inputs_doc: WireJson,
+    payload: ComposeUndetPayload,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let next_actions =
+        actions_for_undetermined(payload.code, payload.limit_info.as_ref(), &payload.detail);
+    let mslots = slot_keys_to_missing_slots(
+        ctx.ir,
+        req.snapshots.first().map(String::as_str).unwrap_or(""),
+        &payload.missing_slots,
+    );
+    finalize_compose_undet_structured(
+        ctx,
+        ComposeUndetArgs {
+            canon,
+            cache_key,
+            backends,
+            scope_kind: ProofScopeKind::BoundedModelCheck,
+            code: payload.code,
+            detail: payload.detail,
+            locations: Vec::new(),
+            next_actions,
+            inputs_doc,
+        },
+        payload.limit_info,
+        mslots,
+        payload.guarded_operations,
     )
 }

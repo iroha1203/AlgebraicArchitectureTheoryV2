@@ -326,11 +326,11 @@ pub fn run_internal_replace(
     let strict_iso = match build_strict_iso_from_corrs(
         ctx,
         req,
+        snap_opt,
         &domain,
         &shared_type_fields,
         &leaked_type_fields,
-        &before_internal,
-        &after_internal,
+        (&before_internal, &after_internal),
     )? {
         Ok(s) => s,
         Err(EvalError::Invalid(detail)) => {
@@ -350,7 +350,18 @@ pub fn run_internal_replace(
             );
         }
         Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            return crate::shigure_bridge::handle_eval_error(
+                ctx,
+                crate::shigure_bridge::EvalErrorHandleArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    cache_key,
+                    snap_id: snap_opt.map(|s| s.id.as_str()),
+                    backends_used: backends,
+                    inputs_doc,
+                },
+                e,
+            );
         }
     };
 
@@ -514,9 +525,12 @@ fn finalize_lower_side_stop(
             missing_slots,
             detail,
         } => {
-            if let Some(sid) = snap_id
-                && !missing_slots.is_empty()
-            {
+            if !missing_slots.is_empty() {
+                let mslots = slot_keys_to_missing_slots(
+                    ctx.ir,
+                    snap_id.unwrap_or(""),
+                    &missing_slots,
+                );
                 finalize_undetermined_outcome(
                     ctx,
                     cache_key,
@@ -528,7 +542,7 @@ fn finalize_lower_side_stop(
                         backends_used: backends,
                         scope_kind: ProofScopeKind::ExactAlgebraicModel,
                         vacuously_true_empty_fiber: false,
-                        missing_slots: slot_keys_to_missing_slots(ctx.ir, sid, &missing_slots),
+                        missing_slots: mslots,
                         next_actions: Vec::new(),
                         inputs_doc,
                         limit_info,
@@ -655,14 +669,10 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, Lo
                 });
             }
             Err(PolyLowerError::Unobserved(raw)) => {
-                let mut missing_slots = BTreeSet::new();
-                if let Some(snap_id) = snap_opt.map(|s| s.id.as_str()) {
-                    for s in &raw {
-                        if let Some((sid, fld)) = s.split_once('.') {
-                            missing_slots.insert(SlotKey::new(snap_id, sid, fld));
-                        }
-                    }
-                }
+                let missing_slots = crate::shigure_bridge::raw_slots_to_keys(
+                    snap_opt.map(|s| s.id.as_str()),
+                    &raw,
+                );
                 return Err(LowerSideStop::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
                     limit_info: None,
@@ -715,11 +725,11 @@ fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
 fn build_strict_iso_from_corrs(
     ctx: &CompileCtx<'_>,
     req: &ComposeRequest,
+    snap_opt: Option<&IrSnapshot>,
     domain: &CoeffDomain,
     shared_type_fields: &BTreeSet<(String, String)>,
     leaked_type_fields: &BTreeSet<(String, String)>,
-    before_internal: &[String],
-    after_internal: &[String],
+    (before_internal, after_internal): (&[String], &[String]),
 ) -> IrResult<Result<Option<StrictIsoWitnessSpec>, EvalError>> {
     let ir = ctx.ir;
     if req.correspondences.is_empty() {
@@ -766,7 +776,7 @@ fn build_strict_iso_from_corrs(
     }
     let penv = PolyLowerEnv {
         ir,
-        snapshot_id: None,
+        snapshot_id: snap_opt.map(|s| s.id.as_str()),
         module_name: &corr.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
@@ -834,7 +844,10 @@ fn build_strict_iso_from_corrs(
                                 "unobserved slot(s) in correspondence lift: {}",
                                 slots.iter().cloned().collect::<Vec<_>>().join(", ")
                             );
-                            let keys = crate::shigure_bridge::raw_slots_to_keys(None, &slots);
+                            let keys = crate::shigure_bridge::raw_slots_to_keys(
+                                snap_opt.map(|s| s.id.as_str()),
+                                &slots,
+                            );
                             return Ok(Err(EvalError::undetermined_with_missing(
                                 UndeterminedCode::UnobservedDependency,
                                 msg,

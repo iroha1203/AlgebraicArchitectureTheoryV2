@@ -8,10 +8,7 @@ use crate::shigure_bridge::{
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
-use archsig_ir::{
-    IrMigration, IrMigrationClause, IrOperation, IrResult, ResourceLimitInfo, UndeterminedCode,
-    UnifiedIr,
-};
+use archsig_ir::{IrMigration, IrMigrationClause, IrOperation, IrResult, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::typed::{TypedExpr, TypedExprKind};
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
@@ -48,7 +45,7 @@ pub(crate) enum MigrateProtoExec {
     None,
     Ready(Box<MigrateProtocolOutcome>),
     Inapplicable(String),
-    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
+    Undetermined(Box<crate::compose::ComposeUndetPayload>),
     Interrupted(Signal, String),
 }
 
@@ -744,9 +741,16 @@ fn eval_path_spec(
             code,
             limit_info,
             detail,
-            ..
+            missing_slots,
+            guarded_operations,
         }) => Ok(Err(MigrateProtoExec::Undetermined(
-            code, limit_info, detail,
+            crate::compose::ComposeUndetPayload::from_eval(
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+            ),
         ))),
         Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
     }

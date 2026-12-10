@@ -768,6 +768,14 @@ fn finalize_finite_undetermined(
         && let Some(info) = &limit_info
     {
         make_resource_limit_finding("f_fin_undet", detail.clone(), detail.clone(), info)
+    } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        crate::shigure_bridge::make_guarded_undetermined_finding(
+            "f_fin_undet",
+            detail.clone(),
+            detail.clone(),
+            Vec::new(),
+            Some(snap_id),
+        )
     } else {
         Finding {
             id: "f_fin_undet".to_owned(),

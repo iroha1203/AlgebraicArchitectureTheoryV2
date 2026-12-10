@@ -456,6 +456,14 @@ pub fn compile_and_run_verify_with_jobs(
                                 ("observed", WireJson::Nat(info.observed)),
                             ],
                         )
+                    } else if *code
+                        == archsig_ir::UndeterminedCode::GuardedOperationRequiresModelCheck
+                    {
+                        archsig_ir::finding_detail::guarded_ops_detail(
+                            detail,
+                            Vec::new(),
+                            Some(&snap_id),
+                        )
                     } else {
                         archsig_ir::finding_detail::undetermined_detail_with_extras(
                             *code,
