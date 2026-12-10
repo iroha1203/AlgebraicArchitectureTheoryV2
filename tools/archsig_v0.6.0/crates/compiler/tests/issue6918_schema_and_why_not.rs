@@ -9,7 +9,10 @@ use archsig_compiler::{
     compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
     compile_and_run_triage, compile_and_run_verify,
 };
-use archsig_ir::{IrValue, Verdict, WireJson, validate_finding_detail};
+use archsig_ir::{
+    IrValue, NextAction, UndeterminedCode, Verdict, WireJson, resolve_exit_code,
+    validate_finding_detail,
+};
 use common::{TempDir, compile_inline, compile_multi};
 use std::path::Path;
 
@@ -728,4 +731,76 @@ law FineAffLaw using NlSch {
     .unwrap();
     assert_eq!(cmp_aff.verdict, Verdict::Refuted);
     assert_all_details_valid(&cmp_aff);
+}
+
+#[test]
+fn issue7072_why_not_multi_fp_goal_preserves_resource_limit_and_adjust_limit() {
+    let tmp = TempDir::new("whynot_fp_multi_limit");
+    let schema = r#"
+schema FpGoalSch version 1 {
+  entity Pt "pt" {
+    fval: Fp(5) "f";
+  }
+}
+"#;
+    let law = r#"
+law FpGoalLaw using FpGoalSch {
+  change set_fp(a: Pt, k: Fp(5)) {
+    allow a.fval = k * k;
+    goal k ^ 3 == 1 mod 5;
+  }
+}
+"#;
+    let map = r#"
+archmap FpGoalMap using FpGoalSch {
+  origin o1 observed via static_analysis @ "fp.rs:1";
+  snapshot s0 by o1 {
+    subject a1: Pt { fval = 1 mod 5; }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let why_req = SolveRequest {
+        change: "FpGoalLaw.set_fp".to_owned(),
+        snapshot: Some("s0".to_owned()),
+        mode: SolveMode::WhyNot {
+            assignments: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "fval".to_owned(),
+                value: Some(IrValue::Fp {
+                    value: 1.into(),
+                    modulus: 5u32.into(),
+                }),
+                raw_repr: "a1.fval=1 mod 5".to_owned(),
+            }],
+        },
+        ..SolveRequest::default()
+    };
+    let (ok_env, _) =
+        compile_and_run_solve(&make_ctx(&ir, Some(&tmp.path), &ctrl), &why_req).unwrap();
+    assert_eq!(ok_env.verdict, Verdict::Established);
+
+    ir.limits.max_bigint_bits = 2;
+    let (env, _) = compile_and_run_solve(&make_ctx(&ir, Some(&tmp.path), &ctrl), &why_req).unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(resolve_exit_code(env.verdict, env.interrupt_kind), Ok(2));
+    assert!(
+        env.findings.iter().any(|f| {
+            f.code == UndeterminedCode::ResourceLimitExceeded.as_str()
+                && matches!(
+                    wire_field(&f.detail, "limit_name"),
+                    Some(WireJson::Str(n)) if n == "max_bigint_bits"
+                )
+        }),
+        "expected resource_limit_exceeded finding with limit_name, got {:?}",
+        env.findings
+    );
+    assert!(
+        env.next_actions
+            .iter()
+            .any(|a| matches!(a, NextAction::AdjustLimit { limit_name, .. } if limit_name == "max_bigint_bits")),
+        "expected AdjustLimit next_action, got {:?}",
+        env.next_actions
+    );
 }

@@ -3,7 +3,7 @@
 use crate::compose::assemble_eval::AssembledSubject;
 use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_expr};
-use archsig_eval::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
+use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value, values_equal};
 use archsig_ir::{
     FieldState, IrCorrClause, IrCorrespondence, IrOperation, IrSnapshot, IrSubject, IrValue,
     SnapshotOverlay, UndeterminedCode, UnifiedIr,
@@ -12,7 +12,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum NaturalityOutcome {
     Refuted(String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
 }
 
 fn resolve_ir_op<'a>(ir: &'a UnifiedIr, module: &str, op_name: &str) -> Option<&'a IrOperation> {
@@ -26,31 +30,42 @@ fn resolve_ir_op<'a>(ir: &'a UnifiedIr, module: &str, op_name: &str) -> Option<&
     .map(|(_, op)| op)
 }
 
+enum OpSequenceOutcome {
+    Ready(SnapshotOverlay),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
+}
+
 fn eval_op_sequence(
     ir: &UnifiedIr,
     snap_id: &str,
     oid: &str,
     ops: &[&IrOperation],
     control: &archsig_common::control::Control,
-) -> Result<Result<SnapshotOverlay, (UndeterminedCode, String)>, EvalError> {
+) -> Result<OpSequenceOutcome, EvalError> {
     let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
-        return Ok(Err((
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("unknown snapshot `{snap_id}`"),
-        )));
+        return Ok(OpSequenceOutcome::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!("unknown snapshot `{snap_id}`"),
+            missing_slots: BTreeSet::new(),
+        });
     };
     let mut cur_ov = SnapshotOverlay::for_snapshot(snap_id);
     for op in ops {
         if op.params.len() != 1
             || crate::poly_lower::entity_or_arrow_qname(&op.params[0].1).is_none()
         {
-            return Ok(Err((
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
+            return Ok(OpSequenceOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
                     "operation `{}` has scalar parameters requiring symbolic naturality verification",
                     op.qname
                 ),
-            )));
+                missing_slots: BTreeSet::new(),
+            });
         }
         let ep = &op.params[0].0;
         let ectx = EvalCtx {
@@ -75,36 +90,37 @@ fn eval_op_sequence(
             match eval_expr(&ectx, w, &env, &mut tr, 0)? {
                 EvalVal::Known(IrValue::Bool(true)) => {}
                 EvalVal::Known(IrValue::Bool(false)) => continue,
-                EvalVal::Unknown { .. } => {
-                    return Ok(Err((
-                        UndeterminedCode::UnobservedDependency,
-                        format!("guard on `{}` observed missing slot", op.qname),
-                    )));
+                EvalVal::Unknown { missing_slots } => {
+                    return Ok(OpSequenceOutcome::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!("guard on `{}` observed missing slot", op.qname),
+                        missing_slots,
+                    });
                 }
                 _ => {}
             }
         }
         let mut next_ov = cur_ov.clone();
         for pa in &op.post_assigns {
-            let val = eval_expr(&ectx, &pa.value, &env, &mut tr, 0)?;
-            match val.into_ir_value() {
-                Some(v) => {
+            match eval_expr(&ectx, &pa.value, &env, &mut tr, 0)? {
+                EvalVal::Known(v) => {
                     next_ov.insert_known((oid.to_owned(), pa.field.clone()), v);
                 }
-                None => {
-                    return Ok(Err((
-                        UndeterminedCode::UnobservedDependency,
-                        format!(
+                EvalVal::Unknown { missing_slots } => {
+                    return Ok(OpSequenceOutcome::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
                             "post_assign on `{}.{}` observed missing slot",
                             op.qname, pa.field
                         ),
-                    )));
+                        missing_slots,
+                    });
                 }
             }
         }
         cur_ov = next_ov;
     }
-    Ok(Ok(cur_ov))
+    Ok(OpSequenceOutcome::Ready(cur_ov))
 }
 
 pub(crate) fn check_translate_naturality(
@@ -145,24 +161,26 @@ pub(crate) fn check_translate_naturality(
 
         for (from_op, to_ops) in translates {
             let Some(f_ir) = resolve_ir_op(ir, &c.module, from_op) else {
-                return Ok(Some(NaturalityOutcome::Undetermined(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!(
+                return Ok(Some(NaturalityOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
                         "correspondence `{}` translate references unknown operation `{from_op}`",
                         c.qname
                     ),
-                )));
+                    missing_slots: BTreeSet::new(),
+                }));
             };
             let mut t_irs = Vec::with_capacity(to_ops.len());
             for target in to_ops {
                 let Some(t_ir) = resolve_ir_op(ir, &c.module, target) else {
-                    return Ok(Some(NaturalityOutcome::Undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!(
+                    return Ok(Some(NaturalityOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!(
                             "correspondence `{}` translate targets unknown operation `{target}`",
                             c.qname
                         ),
-                    )));
+                        missing_slots: BTreeSet::new(),
+                    }));
                 };
                 t_irs.push(t_ir);
             }
@@ -211,15 +229,31 @@ pub(crate) fn check_translate_naturality(
                             continue;
                         }
                         let ov_l = match eval_op_sequence(ir, sl, ol, &[f_ir], control)? {
-                            Ok(o) => o,
-                            Err((code, msg)) => {
-                                return Ok(Some(NaturalityOutcome::Undetermined(code, msg)));
+                            OpSequenceOutcome::Ready(o) => o,
+                            OpSequenceOutcome::Undetermined {
+                                code,
+                                detail,
+                                missing_slots,
+                            } => {
+                                return Ok(Some(NaturalityOutcome::Undetermined {
+                                    code,
+                                    detail,
+                                    missing_slots,
+                                }));
                             }
                         };
                         let ov_r = match eval_op_sequence(ir, sr, or_id, &t_irs, control)? {
-                            Ok(o) => o,
-                            Err((code, msg)) => {
-                                return Ok(Some(NaturalityOutcome::Undetermined(code, msg)));
+                            OpSequenceOutcome::Ready(o) => o,
+                            OpSequenceOutcome::Undetermined {
+                                code,
+                                detail,
+                                missing_slots,
+                            } => {
+                                return Ok(Some(NaturalityOutcome::Undetermined {
+                                    code,
+                                    detail,
+                                    missing_slots,
+                                }));
                             }
                         };
                         let sl_snap = &ir.object_model.snapshots[sl];
@@ -261,12 +295,10 @@ pub(crate) fn check_translate_naturality(
                         let mut tr_l = EvalTrace::default();
                         let mut tr_r = EvalTrace::default();
                         for (lexpr, rexpr) in &map_clauses {
-                            let vl =
-                                eval_expr(&ectx_l, lexpr, &env_l, &mut tr_l, 0)?.into_ir_value();
-                            let vr =
-                                eval_expr(&ectx_r, rexpr, &env_r, &mut tr_r, 0)?.into_ir_value();
+                            let vl = eval_expr(&ectx_l, lexpr, &env_l, &mut tr_l, 0)?;
+                            let vr = eval_expr(&ectx_r, rexpr, &env_r, &mut tr_r, 0)?;
                             match (vl, vr) {
-                                (Some(a), Some(b)) => {
+                                (EvalVal::Known(a), EvalVal::Known(b)) => {
                                     if !values_equal(&a, &b) {
                                         return Ok(Some(NaturalityOutcome::Refuted(format!(
                                             "operation `{}` naturality mismatch against `[{}]` between `{sl}.{ol}` ({}) and `{sr}.{or_id}` ({})",
@@ -277,14 +309,22 @@ pub(crate) fn check_translate_naturality(
                                         ))));
                                     }
                                 }
-                                _ => {
-                                    return Ok(Some(NaturalityOutcome::Undetermined(
-                                        UndeterminedCode::UnobservedDependency,
-                                        format!(
+                                (left, right) => {
+                                    let mut missing_slots = BTreeSet::new();
+                                    if let EvalVal::Unknown { missing_slots: ms } = left {
+                                        missing_slots.extend(ms);
+                                    }
+                                    if let EvalVal::Unknown { missing_slots: ms } = right {
+                                        missing_slots.extend(ms);
+                                    }
+                                    return Ok(Some(NaturalityOutcome::Undetermined {
+                                        code: UndeterminedCode::UnobservedDependency,
+                                        detail: format!(
                                             "naturality check for `{}` observed missing slot",
                                             c.qname
                                         ),
-                                    )));
+                                        missing_slots,
+                                    }));
                                 }
                             }
                         }

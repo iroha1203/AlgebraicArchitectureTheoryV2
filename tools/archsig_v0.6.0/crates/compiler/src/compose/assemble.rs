@@ -6,7 +6,7 @@ use crate::compose::assemble_nat::{
 };
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, eval_err_to_compose_interrupted_or_ir,
-    finalize_compose_undet, resolve_correspondence_ir,
+    finalize_compose_undet, finalize_compose_undet_structured, resolve_correspondence_ir,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, finalize_compute_outcome,
@@ -221,8 +221,17 @@ pub fn run_assemble(
                         ctx, canon, backends, inputs_doc, e,
                     );
                 }
-                Ok(Some(NaturalityOutcome::Undetermined(code, detail))) => {
-                    return finalize_compose_undet(
+                Ok(Some(NaturalityOutcome::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                })) => {
+                    let ms = slot_keys_to_missing_slots(
+                        ctx.ir,
+                        snapshots.first().map_or("", String::as_str),
+                        &missing_slots,
+                    );
+                    return finalize_compose_undet_structured(
                         ctx,
                         ComposeUndetArgs {
                             canon,
@@ -235,6 +244,9 @@ pub fn run_assemble(
                             next_actions: Vec::new(),
                             inputs_doc,
                         },
+                        None,
+                        ms,
+                        Vec::new(),
                     );
                 }
                 Ok(Some(NaturalityOutcome::Refuted(op_conflict))) => {

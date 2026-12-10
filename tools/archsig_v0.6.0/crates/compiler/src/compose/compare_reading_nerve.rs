@@ -430,31 +430,37 @@ pub(crate) fn check_law_compatibility_and_readouts(
 
     // 粗/細それぞれの必須不変条件を統一座標（粗スロット名）に多項式低下し整合性を検証
     let mut var_order_vec = Vec::new();
+    let default_snap = snap_opt.map(|s| s.id.as_str());
     let lower_group = |invs: &[&IrInvariant],
                        vars_out: &mut Vec<String>|
-     -> Result<Vec<(String, PolyExpr)>, String> {
+     -> Result<Vec<(String, PolyExpr)>, LawComparisonOutcome> {
         let mut out = Vec::new();
         for inv in invs {
             if inv.when_expr.is_some() {
-                return Err(format!(
+                return Err(LawComparisonOutcome::Unsupported(format!(
                     "compare-reading does not support conditional `when` guard on invariant `{}`",
                     inv.qname
-                ));
+                )));
             }
             if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
-                return Err(format!(
+                return Err(LawComparisonOutcome::Unsupported(format!(
                     "compare-reading invariant `{}` must bind 1 entity param and 0 scalar params",
                     inv.qname
-                ));
+                )));
             }
             let (ep, ety) = &inv.entity_params[0];
-            let tq = entity_or_arrow_qname(ety)
-                .ok_or_else(|| format!("invariant `{}` has non-entity param `{ep}`", inv.qname))?;
-            let ent = ir
-                .object_model
-                .entities
-                .get(tq)
-                .ok_or_else(|| format!("unknown entity `{tq}` in invariant `{}`", inv.qname))?;
+            let tq = entity_or_arrow_qname(ety).ok_or_else(|| {
+                LawComparisonOutcome::Unsupported(format!(
+                    "invariant `{}` has non-entity param `{ep}`",
+                    inv.qname
+                ))
+            })?;
+            let ent = ir.object_model.entities.get(tq).ok_or_else(|| {
+                LawComparisonOutcome::Unsupported(format!(
+                    "unknown entity `{tq}` in invariant `{}`",
+                    inv.qname
+                ))
+            })?;
             let mut fvars = BTreeMap::new();
             for f in &ent.fields {
                 let full = format!("{tq}.{}", f.name);
@@ -476,9 +482,8 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = formula_to_poly_equations(&inv.body, &penv).map_err(|e| {
-                format!("invariant `{}` lowering failed: {}", inv.qname, e.message())
-            })?;
+            let polys = formula_to_poly_equations(&inv.body, &penv)
+                .map_err(|e| poly_lower_err_to_law_outcome(&inv.qname, default_snap, e))?;
             for pe in polys {
                 out.push((inv.name.clone(), pe));
             }
@@ -488,11 +493,11 @@ pub(crate) fn check_law_compatibility_and_readouts(
 
     let coarse_polys = match lower_group(coarse_invs, &mut var_order_vec) {
         Ok(v) => v,
-        Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+        Err(outcome) => return outcome,
     };
     let fine_polys = match lower_group(fine_invs, &mut var_order_vec) {
         Ok(v) => v,
-        Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+        Err(outcome) => return outcome,
     };
 
     if var_order_vec.is_empty() {
@@ -881,5 +886,111 @@ fn compare_nonlinear_field_outcome<C: FieldCoeff>(
             format!("nonlinear ideal equivalence check exceeded bounds or failed: {msg}"),
         )),
         Err(other) => Some(other),
+    }
+}
+
+fn poly_lower_err_to_law_outcome(
+    inv_qname: &str,
+    default_snap: Option<&str>,
+    err: crate::poly_lower::PolyLowerError,
+) -> LawComparisonOutcome {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => {
+            LawComparisonOutcome::Interrupted(signal, detail)
+        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => LawComparisonOutcome::Undet {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(info),
+            detail: format!("invariant `{inv_qname}` lowering failed: {detail}"),
+            slots: BTreeSet::new(),
+        },
+        PolyLowerError::UnsupportedCoeffDomain(msg) => LawComparisonOutcome::Undet {
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            limit_info: None,
+            detail: format!("invariant `{inv_qname}` lowering failed: {msg}"),
+            slots: BTreeSet::new(),
+        },
+        PolyLowerError::Unobserved(raw_slots) => {
+            let detail = format!(
+                "invariant `{inv_qname}` lowering failed: unobserved slot(s): {}",
+                raw_slots.iter().cloned().collect::<Vec<_>>().join(", ")
+            );
+            LawComparisonOutcome::Undet {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail,
+                slots: crate::shigure_bridge::raw_slots_to_keys(default_snap, &raw_slots),
+            }
+        }
+        other => LawComparisonOutcome::Unsupported(format!(
+            "invariant `{inv_qname}` lowering failed: {}",
+            other.message()
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::poly_lower::PolyLowerError;
+    use archsig_ir::ResourceLimitInfo;
+
+    #[test]
+    fn poly_lower_err_to_law_outcome_preserves_cancelled_limit_ring_and_unobserved() {
+        let cancel = poly_lower_err_to_law_outcome(
+            "L.i",
+            Some("s1"),
+            PolyLowerError::Cancelled {
+                signal: Signal::Timeout,
+                detail: "timed out".to_owned(),
+            },
+        );
+        assert!(matches!(
+            cancel,
+            LawComparisonOutcome::Interrupted(Signal::Timeout, ref d) if d == "timed out"
+        ));
+
+        let lim = poly_lower_err_to_law_outcome(
+            "L.i",
+            Some("s1"),
+            PolyLowerError::resource_limit(ResourceLimitInfo::new("max_eval_steps", 2, 3), "limit"),
+        );
+        assert!(matches!(
+            lim,
+            LawComparisonOutcome::Undet {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ref info),
+                ..
+            } if info.limit_name == "max_eval_steps" && info.limit == 2 && info.observed == 3
+        ));
+
+        let ring = poly_lower_err_to_law_outcome(
+            "L.i",
+            Some("s1"),
+            PolyLowerError::UnsupportedCoeffDomain("bad ring".to_owned()),
+        );
+        assert!(matches!(
+            ring,
+            LawComparisonOutcome::Undet {
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                limit_info: None,
+                ..
+            }
+        ));
+
+        let unobs = poly_lower_err_to_law_outcome(
+            "L.i",
+            Some("s1"),
+            PolyLowerError::Unobserved(BTreeSet::from(["e1.x".to_owned()])),
+        );
+        assert!(matches!(
+            unobs,
+            LawComparisonOutcome::Undet {
+                code: UndeterminedCode::UnobservedDependency,
+                ref slots,
+                ..
+            } if slots.contains(&SlotKey::from_display_field("s1", "e1", "x"))
+        ));
     }
 }
