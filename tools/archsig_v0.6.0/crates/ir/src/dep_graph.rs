@@ -12,7 +12,6 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 /// Čech 被覆の単体総数（`edges.len() + faces.len()`）の既定上限。
 ///
@@ -102,20 +101,8 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     let mut graph = DependencyGraph::default();
 
     // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ）
-    // `extends` 親と `Arc::ptr_eq` で同一の未変更継承 subject は親スナップショット経由で
-    // すでに Anchor -> Slot -> TypeField が接続されているため重複頂点生成を省略する。
     for (snap_id, snap) in &inp.object_model.snapshots {
-        let parent_snap = snap
-            .extends
-            .as_deref()
-            .and_then(|pid| inp.object_model.snapshots.get(pid));
         for (subj_id, subj) in &snap.subjects {
-            if let Some(parent) = parent_snap
-                && let Some(psubj) = parent.subjects.get(subj_id)
-                && Arc::ptr_eq(psubj, subj)
-            {
-                continue;
-            }
             for (fname, fstate) in &subj.fields {
                 let slot_node = IrNode::Slot {
                     snapshot: snap_id.clone(),

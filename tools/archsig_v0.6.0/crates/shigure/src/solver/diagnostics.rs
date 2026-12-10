@@ -83,19 +83,30 @@ fn combine_block_summaries(
     let mut h0_free = 0usize;
     let mut h1_free = 0usize;
     let mut h2_free = 0usize;
-    let mut raw_torsion: Vec<BigInt> = Vec::new();
+    let mut raw_h1_torsion: Vec<BigInt> = Vec::new();
+    let mut raw_h2_torsion: Vec<BigInt> = Vec::new();
     for b in block_sums {
         h0_free += b.h0_free_rank;
         h1_free += b.h1_free_rank;
         h2_free += b.h2_free_rank;
         for t in &b.h1_torsion {
             if let Ok(d) = t.parse::<BigInt>() {
-                raw_torsion.push(d);
+                raw_h1_torsion.push(d);
+            }
+        }
+        for t in &b.h2_torsion {
+            if let Ok(d) = t.parse::<BigInt>() {
+                raw_h2_torsion.push(d);
             }
         }
     }
-    let torsion_invs = if matches!(domain, CoeffDomain::Z) {
-        normalize_torsion_invariants(raw_torsion)
+    let h1_torsion_invs = if matches!(domain, CoeffDomain::Z) {
+        normalize_torsion_invariants(raw_h1_torsion)
+    } else {
+        Vec::new()
+    };
+    let h2_torsion_invs = if matches!(domain, CoeffDomain::Z) {
+        normalize_torsion_invariants(raw_h2_torsion)
     } else {
         Vec::new()
     };
@@ -103,9 +114,12 @@ fn combine_block_summaries(
     let h0_grp = CohomologyGroup::free(h0_free);
     let h1_grp = CohomologyGroup {
         free_rank: h1_free,
-        torsion_invariants: torsion_invs.clone(),
+        torsion_invariants: h1_torsion_invs.clone(),
     };
-    let h2_grp = CohomologyGroup::free(h2_free);
+    let h2_grp = CohomologyGroup {
+        free_rank: h2_free,
+        torsion_invariants: h2_torsion_invs.clone(),
+    };
     DiagCohomologySummary {
         d1_d0_zero_verified: true,
         h0_summary: h0_grp.display(&label),
@@ -113,8 +127,9 @@ fn combine_block_summaries(
         h2_summary: h2_grp.display(&label),
         h0_free_rank: h0_free,
         h1_free_rank: h1_free,
-        h1_torsion: torsion_invs.iter().map(ToString::to_string).collect(),
+        h1_torsion: h1_torsion_invs.iter().map(ToString::to_string).collect(),
         h2_free_rank: h2_free,
+        h2_torsion: h2_torsion_invs.iter().map(ToString::to_string).collect(),
     }
 }
 
@@ -163,6 +178,7 @@ pub(crate) struct DiagCohomologySummary {
     pub(crate) h1_free_rank: usize,
     pub(crate) h1_torsion: Vec<String>,
     pub(crate) h2_free_rank: usize,
+    pub(crate) h2_torsion: Vec<String>,
 }
 
 /// `CheckedDiagnosticsTask` を実行し、診断複体・係数変更・層別・合流・次元実現を返す。
@@ -884,6 +900,12 @@ pub(crate) fn evaluate_complex_over_domain(
                     .map(ToString::to_string)
                     .collect(),
                 h2_free_rank: coh.h2.free_rank,
+                h2_torsion: coh
+                    .h2
+                    .torsion_invariants
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect(),
             })
         }
         CoeffDomain::Q => {
@@ -926,6 +948,7 @@ fn evaluate_field_complex<C: FieldCoeff>(
         h1_free_rank: coh.h1_dim,
         h1_torsion: Vec::new(),
         h2_free_rank: coh.h2_dim,
+        h2_torsion: Vec::new(),
     })
 }
 
@@ -996,5 +1019,45 @@ fn diag_undetermined(
         restored: None,
         interaction: None,
         detail: SolverDetail::None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn combine_block_summaries_preserves_and_normalizes_h1_and_h2_torsion() {
+        // ブロック 1: H^1 = Z/2, H^2 = Z/2; ブロック 2: H^1 = Z/3, H^2 = Z/3 + Z
+        // 直和正規化: H^1 = Z/6, H^2 = Z + Z/6
+        let b1 = DiagCohomologySummary {
+            d1_d0_zero_verified: true,
+            h0_summary: "Z".to_owned(),
+            h1_summary: "Z/2".to_owned(),
+            h2_summary: "Z/2".to_owned(),
+            h0_free_rank: 1,
+            h1_free_rank: 0,
+            h1_torsion: vec!["2".to_owned()],
+            h2_free_rank: 0,
+            h2_torsion: vec!["2".to_owned()],
+        };
+        let b2 = DiagCohomologySummary {
+            d1_d0_zero_verified: true,
+            h0_summary: "Z".to_owned(),
+            h1_summary: "Z/3".to_owned(),
+            h2_summary: "Z + Z/3".to_owned(),
+            h0_free_rank: 1,
+            h1_free_rank: 0,
+            h1_torsion: vec!["3".to_owned()],
+            h2_free_rank: 1,
+            h2_torsion: vec!["3".to_owned()],
+        };
+        let combined = combine_block_summaries(&[b1, b2], &CoeffDomain::Z);
+        assert_eq!(combined.h0_free_rank, 2);
+        assert_eq!(combined.h1_torsion, vec!["6".to_owned()]);
+        assert_eq!(combined.h1_summary, "Z/6");
+        assert_eq!(combined.h2_free_rank, 1);
+        assert_eq!(combined.h2_torsion, vec!["6".to_owned()]);
+        assert_eq!(combined.h2_summary, "Z + Z/6");
     }
 }

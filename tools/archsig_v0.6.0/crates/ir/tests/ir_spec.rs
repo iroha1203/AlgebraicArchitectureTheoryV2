@@ -825,4 +825,17 @@ fn snapshot_extends_chain_shares_unchanged_subjects_via_arc_and_transports_self_
         ),
         other => panic!("expected transported self-ref in v_10, got {other:?}"),
     }
+    // 未変更継承 subject も DependencyGraph 上の子スナップショット Slot を保持し、
+    // diff --impact や子スナップショット上の candidate/interpretation から TypeField へ到達可能であること。
+    let cone = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("n.rs:1-1".to_owned())]);
+    assert!(
+        cone.contains(&IrNode::Slot {
+            snapshot: "v_10".to_owned(),
+            subject: "n_2".to_owned(),
+            field: "v".to_owned(),
+        }),
+        "inherited unchanged subject n_2 in v_10 must remain in invalidation_cone"
+    );
 }
