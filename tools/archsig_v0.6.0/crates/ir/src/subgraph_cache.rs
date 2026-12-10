@@ -5,12 +5,23 @@
 //! 破損・不一致・欠損時は常に `Ok(None)`（再計算フォールバック）を返し、
 //! `--no-cache` 実行時と stdout・`evidence.json` が 1 バイトの差異もなく一致することを保証する。
 
-use crate::error::{IrError, IrResult};
+use crate::error::{IrError, IrResult, fs_err_to_ir};
 use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
 use archsig_common::canonical::sha256_digest;
 use archsig_common::fs::{self as cfs, FsErrorKind};
-use archsig_lang::lock::{read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts};
 use std::path::{Path, PathBuf};
+
+fn read_no_symlink(path: &Path) -> IrResult<String> {
+    cfs::read_no_symlink(path).map_err(fs_err_to_ir)
+}
+
+fn reject_symlink_if_exists(path: &Path) -> IrResult<()> {
+    cfs::reject_symlink_if_exists(path).map_err(fs_err_to_ir)
+}
+
+fn write_atomic_no_symlink_opts(path: &Path, bytes: &[u8], no_fsync: bool) -> IrResult<()> {
+    cfs::write_atomic_no_symlink_opts(path, bytes, no_fsync).map_err(fs_err_to_ir)
+}
 
 /// 第 2 段 IR 部分グラフ単位決定論キャッシュのキー（`computations.md §4.3`）。
 #[derive(Clone, Debug, PartialEq, Eq)]

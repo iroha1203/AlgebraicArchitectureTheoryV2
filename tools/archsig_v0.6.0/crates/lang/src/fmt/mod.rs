@@ -10,9 +10,16 @@ pub mod workspace;
 use crate::ast::types::{FpLit, Param, PrimitiveType, RatOrIntLit, TypeExpr, TypeExprKind};
 use crate::check::value_type::normalize_rat;
 use crate::digest::escape_str;
+use crate::error::{LangError, LangResult};
+use crate::parser::{
+    archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
+    schema::parse_schema_file, workspace::parse_workspace_file,
+};
+use crate::span::SourceFile;
 use num_bigint::{BigInt, Sign};
 use num_integer::Integer;
 use std::fmt::Write;
+use std::path::Path;
 
 pub(crate) fn push_indent(out: &mut String, indent: usize) {
     for _ in 0..indent {
@@ -105,4 +112,27 @@ pub(crate) fn format_type_expr(ty: &TypeExpr) -> String {
         }
         TypeExprKind::Named(tr) => tr.joined(),
     }
+}
+
+/// 拡張子（`.workspace` / `.atoms` / `.law` / `.archmap` / `.lock`）から DSL 種別を判定して正規フォーマットする。
+pub fn format_dsl_by_ext(path: &Path, src_text: &str) -> LangResult<String> {
+    let src = SourceFile::new(0, path.display().to_string(), src_text.to_owned());
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let out = match ext {
+        "workspace" => workspace::format_workspace_file(&parse_workspace_file(&src)?),
+        "atoms" => schema::format_schema_file(&parse_schema_file(&src)?),
+        "law" => law::format_law_file(&parse_law_file(&src)?),
+        "archmap" => archmap::format_archmap_file(&parse_archmap_file(&src)?),
+        "lock" => lock::format_lock_file(&parse_lock_file(&src)?),
+        _ => {
+            return Err(LangError::usage(
+                "unsupported_fmt_extension",
+                format!(
+                    "cannot infer DSL format for `{}` (expected .workspace/.atoms/.law/.archmap/.lock)",
+                    path.display()
+                ),
+            ));
+        }
+    };
+    Ok(out)
 }

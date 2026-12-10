@@ -16,14 +16,14 @@ pub(crate) use archsig_eval::{
     EvalError, FieldObserveCosts, SlotKey, collect_field_observe_costs, slot_key_to_ir_type,
 };
 use archsig_ir::store::{
-    CommandCacheKey, StoredHandle, compute_handle_id, load_cached_response, load_evidence,
-    load_handle, save_cached_response, save_evidence_opts, save_handle_opts,
+    CommandCacheKey, compute_handle_id, load_cached_response, load_evidence, load_handle,
 };
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
-    InterruptKind, IrError, IrResult, MissingSlot, NextAction, ProofScope, ProofScopeKind,
-    RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResourceLimitInfo, ResponseEnvelope, SourceFreshness,
-    UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location, resolve_exit_code,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FinalizeOutcomeArgs, Finding,
+    FindingCode, InterruptKind, InterruptedOutcomeArgs, IrError, IrResult, MissingSlot, NextAction,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, SourceFreshness, StoredHandle,
+    UndeterminedCode, UnifiedIr, Verdict, WireJson, finalize_and_persist_outcome,
+    finalize_interrupted_outcome, provenance_to_location, save_handle_opts,
 };
 use archsig_shigure::control::run_with_context;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
@@ -387,8 +387,6 @@ pub fn finalize_compute_outcome(
     args: ComputeOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let handle = compute_outcome_handle(ctx, args.command, args.canonical_args);
-    let exit_code = resolve_exit_code(args.verdict, args.interrupt_kind)?;
-    let evidence_ref = format!(".archsig/evidence/{handle}.json");
     let raw_next_actions = if args.verdict == Verdict::Undetermined && args.next_actions.is_empty()
     {
         let inferred_code = args
@@ -433,70 +431,35 @@ pub fn finalize_compute_outcome(
     };
     let next_actions = resolve_next_actions_handles(args.command, &handle, raw_next_actions);
 
-    let envelope = ResponseEnvelope {
-        format: RESPONSE_FORMAT.to_owned(),
-        semantics: RESPONSE_SEMANTICS.to_owned(),
-        command: args.command.to_owned(),
+    finalize_and_persist_outcome(FinalizeOutcomeArgs {
+        handle,
+        display_command: args.command,
+        ir_digest: &ctx.ir.ir_digest,
+        ir: Some(ctx.ir),
+        state_dir: ctx.state_dir,
+        cache_key,
+        no_cache: ctx.no_cache,
+        no_fsync: ctx.no_fsync,
         verdict: args.verdict,
-        exit_code,
         interrupt_kind: args.interrupt_kind,
-        handle: Some(handle.clone()),
         summary: args.summary,
         findings: args.findings,
         candidates: args.candidates,
         missing_slots: args.missing_slots,
         next_actions,
-        proof_scope: Some(ProofScope {
-            scope_kind: args.scope_kind,
-            backends_used: args.backends_used,
-            source_freshness: ctx.source_freshness,
-            applicability_satisfied: args.applicability_satisfied,
-            bounded: args.bounded,
-            vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
-            reevaluation_verified: args.reevaluation_verified,
-            caveat: args.caveat,
-        }),
-        evidence_ref: Some(evidence_ref),
-        issues: Vec::new(),
-    };
-    envelope.validate(true)?;
-
-    let inputs_doc = archsig_ir::explain_facts::inject_observed_facts_for_envelope(
-        ctx.ir,
-        args.inputs_doc,
-        Some(&envelope),
-    );
-
-    let evidence = EvidenceDoc {
-        inputs: inputs_doc,
-        ir_digest: ctx.ir.ir_digest.clone(),
+        scope_kind: args.scope_kind,
+        backends_used: args.backends_used,
+        source_freshness: ctx.source_freshness,
+        applicability_satisfied: args.applicability_satisfied,
+        bounded: args.bounded,
+        vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
+        reevaluation_verified: args.reevaluation_verified,
+        caveat: args.caveat,
         applicability_checks: args.applicability_checks,
         certificates: args.certificates,
-        reevaluation: args.reevaluation_doc,
-    };
-
-    if let Some(sd) = ctx.state_dir
-        && args.verdict != Verdict::Interrupted
-    {
-        save_evidence_opts(sd, &handle, &evidence, ctx.no_fsync)?;
-        save_handle_opts(
-            sd,
-            &StoredHandle {
-                handle,
-                command: args.command.to_owned(),
-                ir_digest: ctx.ir.ir_digest.clone(),
-                envelope: envelope.clone(),
-            },
-            ctx.no_fsync,
-        )?;
-        if let Some(ck) = cache_key
-            && !ctx.no_cache
-        {
-            save_cached_response(sd, ck, &envelope)?;
-        }
-    }
-
-    Ok((envelope, evidence))
+        reevaluation_doc: args.reevaluation_doc,
+        inputs_doc: args.inputs_doc,
+    })
 }
 
 /// 協調中断（`SIGINT` / `SIGTERM` / `--timeout`）時の統一出力封筒を生成する（キャッシュ保存禁止）。
@@ -509,37 +472,20 @@ pub fn finalize_interrupted(
     backends_used: Vec<BackendKind>,
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let interrupt_kind = match signal {
-        archsig_common::control::Signal::Int => InterruptKind::Sigint,
-        archsig_common::control::Signal::Term => InterruptKind::Sigterm,
-        archsig_common::control::Signal::Timeout => InterruptKind::Timeout,
-    };
-    finalize_compute_outcome(
-        ctx,
-        None,
-        ComputeOutcomeArgs {
-            command,
-            canonical_args,
-            verdict: Verdict::Interrupted,
-            interrupt_kind: Some(interrupt_kind),
-            summary: detail,
-            findings: Vec::new(),
-            candidates: Vec::new(),
-            missing_slots: Vec::new(),
-            next_actions: Vec::new(),
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used,
-            applicability_satisfied: false,
-            bounded: false,
-            vacuously_true_empty_fiber: false,
-            reevaluation_verified: false,
-            caveat: "interrupted cooperatively before completion".to_owned(),
-            applicability_checks: Vec::new(),
-            certificates: BTreeMap::new(),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc,
-        },
-    )
+    let handle = compute_outcome_handle(ctx, command, canonical_args);
+    finalize_interrupted_outcome(InterruptedOutcomeArgs {
+        handle,
+        display_command: command,
+        ir_digest: &ctx.ir.ir_digest,
+        state_dir: ctx.state_dir,
+        no_fsync: ctx.no_fsync,
+        source_freshness: ctx.source_freshness,
+        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+        backends_used,
+        signal,
+        summary: detail,
+        inputs_doc,
+    })
 }
 
 /// `finalize_undetermined_outcome` への入力パラメータ。

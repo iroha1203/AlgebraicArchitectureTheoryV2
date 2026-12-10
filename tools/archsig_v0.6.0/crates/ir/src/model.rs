@@ -529,6 +529,55 @@ impl UnifiedIr {
         ]);
         archsig_common::canonical::sha256_digest(payload.to_canonical_json_line().as_bytes())
     }
+
+    pub fn collect_missing_slots(&self) -> Vec<crate::envelope::MissingSlot> {
+        let mut missing_slots = Vec::new();
+        for snap in self.object_model.snapshots.values() {
+            for subj in snap.subjects.values() {
+                for (fname, fstate) in &subj.fields {
+                    if let FieldState::Missing { ty } = fstate {
+                        missing_slots.push(crate::envelope::MissingSlot {
+                            snapshot: snap.id.clone(),
+                            subject: subj.id.clone(),
+                            field: fname.clone(),
+                            field_type: crate::typed::format_resolved_type(ty),
+                            suggested_locations: Vec::new(),
+                        });
+                    }
+                }
+            }
+        }
+        missing_slots
+    }
+
+    pub fn collect_law_declarations(&self) -> Vec<(IrDeclKind, String)> {
+        self.dependency_graph
+            .forward
+            .keys()
+            .filter_map(|node| match node {
+                IrNode::LawDecl { kind, qname } => Some((*kind, qname.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn status_summary(&self) -> IrStatusSummary {
+        IrStatusSummary {
+            ir_digest: self.ir_digest.clone(),
+            snapshots: self.object_model.snapshots.keys().cloned().collect(),
+            declarations: self.collect_law_declarations(),
+            missing_slots: self.collect_missing_slots(),
+        }
+    }
+}
+
+/// `archsig status` 向けの統合 IR 要約。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IrStatusSummary {
+    pub ir_digest: String,
+    pub snapshots: Vec<String>,
+    pub declarations: Vec<(IrDeclKind, String)>,
+    pub missing_slots: Vec<crate::envelope::MissingSlot>,
 }
 
 /// `OriginMode` / `OriginKind` を IR 診断で扱う際のヘルパ表示。

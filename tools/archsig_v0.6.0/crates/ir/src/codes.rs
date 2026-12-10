@@ -313,6 +313,16 @@ impl InterruptKind {
     }
 }
 
+impl From<archsig_common::control::Signal> for InterruptKind {
+    fn from(sig: archsig_common::control::Signal) -> Self {
+        match sig {
+            archsig_common::control::Signal::Int => Self::Sigint,
+            archsig_common::control::Signal::Term => Self::Sigterm,
+            archsig_common::control::Signal::Timeout => Self::Timeout,
+        }
+    }
+}
+
 /// `(verdict, interrupt_kind)` から規定の 10 種終了コードを決定する。
 pub fn resolve_exit_code(verdict: Verdict, interrupt_kind: Option<InterruptKind>) -> IrResult<u8> {
     match (verdict, interrupt_kind) {

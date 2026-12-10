@@ -1,4 +1,12 @@
-//! `archsig record` による型安全・原子的 `.archmap` 追記と `.archsig/write.lock` 排他制御（`inputs.md §4.3`）。
+//! `archsig record` による型安全・原子的 `.archmap` 追記と共通記録トランザクション（`inputs.md §4.3`）。
+
+pub mod tx;
+
+pub use tx::{
+    CommittedRecordTx, PreparedRecordTx, RecordOutcome, RecordTarget, RecordTransaction,
+    RecordTxOptions, RecordWarning, WorkspaceMapTarget, WriteLockGuard,
+    reject_symlink_rel_components,
+};
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, CompleteDecl, InterpretationDecl,
@@ -6,24 +14,11 @@ use crate::ast::archmap::{
     TraceEntry, UpdateDecl,
 };
 use crate::ast::types::TypeRef;
-use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
 use crate::error::{LangError, LangResult};
-use crate::fmt::archmap::format_archmap_file;
-use crate::lock::{
-    AnchorStatus, build_full_lock_with_cache, check_lock_with_root_opts,
-    compute_anchor_entry_cached, compute_schema_lock_entries, read_bounded_opt_no_symlink,
-    reject_symlink_if_exists, reject_symlink_rel, write_atomic_no_symlink_opts,
-    write_lock_atomic_opts,
-};
-use crate::parser::archmap::parse_archmap_file;
-use crate::parser::law::parse_law_file;
-use crate::parser::lock::parse_lock_file;
-use crate::parser::schema::parse_schema_file;
-use crate::parser::workspace::parse_workspace_file;
-use crate::source_cache::SourceFileCache;
-use crate::span::{SourceFile, Span};
-use archsig_common::fs::{self as cfs, FsErrorKind};
-use std::path::{Path, PathBuf};
+use crate::lock::anchor_label;
+use crate::span::Span;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub enum RecordAction {
@@ -86,43 +81,6 @@ pub struct RecordBatchRequest {
     pub max_file_bytes: Option<u64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordWarning {
-    pub path: String,
-    pub range_label: String,
-    pub status: AnchorStatus,
-    pub message: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordOutcome {
-    pub map_path: PathBuf,
-    pub warnings: Vec<RecordWarning>,
-}
-
-pub struct WriteLockGuard(#[allow(dead_code)] cfs::WriteLockGuard);
-
-impl WriteLockGuard {
-    pub fn acquire(root_dir: &Path) -> LangResult<Self> {
-        cfs::WriteLockGuard::acquire(root_dir)
-            .map(Self)
-            .map_err(|e| {
-                let err = match e.kind {
-                    FsErrorKind::SymlinkRejected => {
-                        LangError::invalid("symlink_forbidden", e.message)
-                    }
-                    FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", e.message),
-                    _ => LangError::error("io_write_failed", e.message),
-                };
-                if let Some(path) = e.path {
-                    err.with_path(path)
-                } else {
-                    err
-                }
-            })
-    }
-}
-
 /// ワークスペースの指定 `.archmap` に対して型検査済み・原子的に追記し、`archsig.lock` を安全更新する。
 pub fn record_fact(
     workspace_path: &Path,
@@ -152,115 +110,35 @@ pub fn record_batch_opts(
     root_override: Option<&Path>,
     no_fsync: bool,
 ) -> LangResult<RecordOutcome> {
-    let max_bytes = req.max_file_bytes;
-    let ws_dir = workspace_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let _guard = WriteLockGuard::acquire(ws_dir)?;
-    let ws_text = read_bounded_opt_no_symlink(workspace_path, max_bytes)?;
-    let ws_src = SourceFile::new(0, workspace_path.display().to_string(), ws_text);
-    let ws_ast = parse_workspace_file(&ws_src)?;
-    let root_dir = match root_override {
-        Some(r) => r.to_path_buf(),
-        None => resolve_ws_root(ws_dir, &ws_ast.root)?,
-    };
+    let mut tx = RecordTransaction::open(
+        RecordTarget::Workspace {
+            workspace_path,
+            map_target: WorkspaceMapTarget::Exact(Path::new(map_rel_path)),
+        },
+        RecordTxOptions {
+            root_override,
+            skip_lock: false,
+            no_fsync,
+            max_file_bytes: req.max_file_bytes,
+            limits_override: None,
+            build_pre_bundle: false,
+        },
+    )?;
 
-    let target_map_rel = normalize_rel_match(map_rel_path);
-    if !ws_ast
-        .maps
-        .iter()
-        .any(|m| normalize_rel_match(m) == target_map_rel)
-    {
-        return Err(LangError::invalid(
-            "unknown_archmap_path",
-            format!("map `{map_rel_path}` is not listed in `archsig.workspace`"),
-        ));
-    }
-
-    let mut files = vec![ws_src];
-    let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
-    for rel in &ws_ast.schemas {
-        let p = resolve_rel_path(ws_dir, rel)?;
-        reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(
-            files.len(),
-            p.display().to_string(),
-            read_bounded_opt_no_symlink(&p, max_bytes)?,
-        );
-        schema_asts.push(parse_schema_file(&src)?);
-        files.push(src);
-    }
-    let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
-    for rel in &ws_ast.laws {
-        let p = resolve_rel_path(ws_dir, rel)?;
-        reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(
-            files.len(),
-            p.display().to_string(),
-            read_bounded_opt_no_symlink(&p, max_bytes)?,
-        );
-        law_asts.push(parse_law_file(&src)?);
-        files.push(src);
-    }
-
-    let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
-    let mut target_idx = None;
-    for (idx, rel) in ws_ast.maps.iter().enumerate() {
-        let p = resolve_rel_path(ws_dir, rel)?;
-        reject_symlink_rel(ws_dir, rel)?;
-        let src = SourceFile::new(
-            files.len(),
-            p.display().to_string(),
-            read_bounded_opt_no_symlink(&p, max_bytes)?,
-        );
-        map_asts.push(parse_archmap_file(&src)?);
-        files.push(src);
-        if normalize_rel_match(rel) == target_map_rel {
-            target_idx = Some(idx);
-        }
-    }
-    let target_idx = target_idx.ok_or_else(|| {
-        LangError::invalid(
-            "unknown_map",
-            format!("map `{target_map_rel}` not found in workspace"),
-        )
-    })?;
-
-    let lock_path = ws_dir.join("archsig.lock");
-    let lock_ast = if lock_path.exists() {
-        let text = read_bounded_opt_no_symlink(&lock_path, max_bytes)?;
-        let src = SourceFile::new(files.len(), lock_path.display().to_string(), text);
-        let parsed = parse_lock_file(&src)?;
-        files.push(src);
-        Some(parsed)
-    } else {
-        None
-    };
-
-    let mut source_cache = SourceFileCache::for_limit(max_bytes);
-
-    // 新規アンカーの実ファイル・行範囲を先行検証。
-    // 再利用される既存 origin および既に別内容でロック済みのアンカーは新規追記対象から外して保護する。
     let mut action_anchors: Vec<SourceAnchor> = Vec::new();
     let mut new_anchors: Vec<SourceAnchor> = Vec::new();
-    let mut seen_new_anchor_keys: std::collections::BTreeSet<(String, String)> =
-        std::collections::BTreeSet::new();
+    let mut seen_new_anchor_keys: BTreeSet<(String, String)> = BTreeSet::new();
     let mut push_new_anchor = |anc: &SourceAnchor| {
-        let label = match (anc.line_start, anc.line_end) {
-            (Some(s), Some(e)) => format!("{s}-{e}"),
-            (Some(s), None) => format!("{s}-{s}"),
-            (None, _) => "file".to_owned(),
-        };
-        if seen_new_anchor_keys.insert((anc.path.clone(), label)) {
+        if seen_new_anchor_keys.insert((anc.path.clone(), anchor_label(anc))) {
             new_anchors.push(anc.clone());
         }
     };
+
     if let Some(orig) = &req.new_origin {
         let reused = req.reuse_origin_if_identical
-            && target_has_identical_origin(&map_asts[target_idx], req.module_name.as_deref(), orig);
+            && target_has_identical_origin(tx.target_map(), req.module_name.as_deref(), orig);
         if let Some(anc) = &orig.anchor {
-            let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
+            tx.validate_anchor(anc)?;
             if !reused {
                 push_new_anchor(anc);
             }
@@ -269,13 +147,10 @@ pub fn record_batch_opts(
     for act in &req.actions {
         collect_action_anchors(act, &mut action_anchors);
         if let RecordAction::AddOrigin(orig) = act {
-            let reused = target_has_identical_origin(
-                &map_asts[target_idx],
-                req.module_name.as_deref(),
-                orig,
-            );
+            let reused =
+                target_has_identical_origin(tx.target_map(), req.module_name.as_deref(), orig);
             if let Some(anc) = &orig.anchor {
-                let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
+                tx.validate_anchor(anc)?;
                 if !reused {
                     push_new_anchor(anc);
                 }
@@ -283,171 +158,17 @@ pub fn record_batch_opts(
         }
     }
     for anc in &action_anchors {
-        let _ = compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
+        tx.validate_anchor(anc)?;
         push_new_anchor(anc);
     }
-    let mut new_lock_entries = Vec::new();
-    for anc in &new_anchors {
-        let (fdig, fbytes, lentry) =
-            compute_anchor_entry_cached(&root_dir, anc, &mut source_cache)?;
-        let conflicts_locked = lock_ast.as_ref().is_some_and(|lf| {
-            lf.sources.iter().any(|s| {
-                s.path == anc.path
-                    && s.anchors.iter().any(|old| {
-                        old.range_label == lentry.range_label
-                            && old.excerpt_digest != lentry.excerpt_digest
-                    })
-            })
-        });
-        if !conflicts_locked {
-            new_lock_entries.push((anc.path.clone(), fdig, fbytes, lentry));
-        }
-    }
 
-    let mut existing_snap_subjects = collect_existing_snap_subjects(&map_asts);
-    // AST へ変更を適用し、フォーマット後の再パースで型・仕様検査を通す
-    apply_record_batch_to_file(&mut map_asts[target_idx], req, &mut existing_snap_subjects)?;
-    let formatted_map = format_archmap_file(&map_asts[target_idx]);
-    let target_map_path = resolve_rel_path(ws_dir, &ws_ast.maps[target_idx])?;
-    let reparsed_src = SourceFile::new(
-        files.len(),
-        target_map_path.display().to_string(),
-        formatted_map.clone(),
-    );
-    map_asts[target_idx] = parse_archmap_file(&reparsed_src)?;
-    files.push(reparsed_src);
+    let mut existing_snap_subjects = collect_existing_snap_subjects(tx.all_maps());
+    apply_record_batch_to_file(tx.target_map_mut(), req, &mut existing_snap_subjects)?;
 
-    let updated_bundle = check_bundle(
-        files,
-        &ws_ast,
-        &schema_asts,
-        &law_asts,
-        &map_asts,
-        lock_ast.clone(),
-    )?;
-
-    // 既存ロック済みアンカーのドリフト警告を収集（値は決して上書きしない）
-    let mut warnings = Vec::new();
-    if lock_ast.is_some() {
-        let rep = check_lock_with_root_opts(
-            &root_dir,
-            &updated_bundle,
-            crate::lock::LockCheckMode::Full,
-            &mut source_cache,
-        )?;
-        for entry in rep.anchors {
-            let is_newly_added = new_lock_entries
-                .iter()
-                .any(|(p, _, _, le)| p == &entry.path && le.range_label == entry.range_label);
-            if is_newly_added {
-                continue;
-            }
-            match &entry.status {
-                AnchorStatus::LineShifted {
-                    new_start_line,
-                    new_end_line,
-                    ..
-                } => warnings.push(RecordWarning {
-                    path: entry.path.clone(),
-                    range_label: entry.range_label.clone(),
-                    status: entry.status.clone(),
-                    message: format!(
-                        "existing anchor `{}:{}` shifted to `{new_start_line}-{new_end_line}`; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
-                        entry.path, entry.range_label
-                    ),
-                }),
-                AnchorStatus::StaleContent { .. } => {
-                    warnings.push(RecordWarning {
-                        path: entry.path.clone(),
-                        range_label: entry.range_label.clone(),
-                        status: entry.status.clone(),
-                        message: format!(
-                            "existing anchor `{}:{}` drifted ({}); locked digest preserved (run `archsig status` or `archsig lock --rehash --anchor {}:{}`)",
-                            entry.path,
-                            entry.range_label,
-                            entry.status.human_label(),
-                            entry.path,
-                            entry.range_label
-                        ),
-                    });
-                }
-                AnchorStatus::MissingFile => {
-                    warnings.push(RecordWarning {
-                        path: entry.path.clone(),
-                        range_label: entry.range_label.clone(),
-                        status: entry.status.clone(),
-                        message: format!(
-                            "existing anchor `{}:{}` drifted ({}); locked digest preserved (restore missing file or run `archsig status`)",
-                            entry.path,
-                            entry.range_label,
-                            entry.status.human_label()
-                        ),
-                    });
-                }
-                AnchorStatus::Fresh | AnchorStatus::Unlocked => {}
-            }
-        }
-    }
-
-    // `.archmap` と `archsig.lock` の更新内容をすべてメモリ上で構築・検証してから原子書込みする
-    let next_lock_opt = if !new_lock_entries.is_empty() || lock_ast.is_none() {
-        let mut next_lock = if let Some(mut existing) = lock_ast {
-            let computed_schemas = compute_schema_lock_entries(&updated_bundle.schemas);
-            for s in computed_schemas {
-                if !existing.schemas.iter().any(|es| es.name == s.name) {
-                    existing.schemas.push(s);
-                }
-            }
-            existing.schemas.sort_by(|a, b| a.name.cmp(&b.name));
-            for (path, fdig, fbytes, lentry) in new_lock_entries {
-                if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == path) {
-                    let already_exists = src_entry
-                        .anchors
-                        .iter()
-                        .any(|a| a.range_label == lentry.range_label);
-                    if !already_exists {
-                        src_entry.anchors.push(lentry);
-                        src_entry
-                            .anchors
-                            .sort_by(|a, b| a.range_label.cmp(&b.range_label));
-                        src_entry.digest = fdig;
-                        src_entry.bytes = fbytes;
-                    }
-                } else {
-                    existing.sources.push(crate::ast::lock::LockSourceEntry {
-                        path,
-                        digest: fdig,
-                        bytes: fbytes,
-                        anchors: vec![lentry],
-                        span: Span::new(0, 0, 0),
-                    });
-                    existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
-                }
-            }
-            existing
-        } else {
-            build_full_lock_with_cache(&root_dir, &updated_bundle, &mut source_cache)?
-        };
-        if next_lock.version == 0 {
-            next_lock.version = 1;
-        }
-        Some(next_lock)
-    } else {
-        None
-    };
-
-    reject_symlink_rel(ws_dir, &ws_ast.maps[target_idx])?;
-    if next_lock_opt.is_some() {
-        reject_symlink_if_exists(&lock_path)?;
-    }
-    write_atomic_no_symlink_opts(&target_map_path, formatted_map.as_bytes(), no_fsync)?;
-    if let Some(next_lock) = &next_lock_opt {
-        write_lock_atomic_opts(&lock_path, next_lock, no_fsync)?;
-    }
-
+    let committed = tx.prepare(&new_anchors)?.commit()?;
     Ok(RecordOutcome {
-        map_path: target_map_path,
-        warnings,
+        map_path: committed.map_path,
+        warnings: committed.warnings,
     })
 }
 
@@ -506,23 +227,18 @@ fn collect_action_anchors(act: &RecordAction, out: &mut Vec<SourceAnchor>) {
     }
 }
 
-type SnapshotSubjectEntry = Option<(crate::ast::types::TypeRef, Option<String>)>;
+type SnapshotSubjectEntry = Option<(TypeRef, Option<String>)>;
 
-type SnapshotSubjectIndex = std::collections::BTreeMap<
-    String,
-    (
-        Option<String>,
-        std::collections::BTreeMap<String, SnapshotSubjectEntry>,
-    ),
->;
+type SnapshotSubjectIndex =
+    BTreeMap<String, (Option<String>, BTreeMap<String, SnapshotSubjectEntry>)>;
 
 fn collect_existing_snap_subjects(map_asts: &[ArchMapFile]) -> SnapshotSubjectIndex {
-    let mut raw: SnapshotSubjectIndex = std::collections::BTreeMap::new();
+    let mut raw: SnapshotSubjectIndex = BTreeMap::new();
     for af in map_asts {
         for m in &af.modules {
             for it in &m.items {
                 if let ArchMapItem::Snapshot(s) = it {
-                    let mut subjs = std::collections::BTreeMap::new();
+                    let mut subjs = BTreeMap::new();
                     for si in &s.items {
                         match si {
                             SnapshotItem::Subject(sub) => {
@@ -549,7 +265,7 @@ fn find_inherited_subject(
     snap: &SnapshotDecl,
     subj_id: &str,
     existing_snaps: &SnapshotSubjectIndex,
-) -> Option<(crate::ast::types::TypeRef, Option<String>)> {
+) -> Option<(TypeRef, Option<String>)> {
     if let Some((_, own_subjs)) = existing_snaps.get(&snap.id)
         && matches!(own_subjs.get(subj_id), Some(None))
     {
@@ -573,7 +289,7 @@ fn find_inherited_subject(
     None
 }
 
-fn type_refs_compatible(a: &crate::ast::types::TypeRef, b: &crate::ast::types::TypeRef) -> bool {
+fn type_refs_compatible(a: &TypeRef, b: &TypeRef) -> bool {
     a.segments == b.segments || a.segments.last() == b.segments.last()
 }
 
@@ -647,7 +363,7 @@ fn apply_single_action(
             } else {
                 existing_snaps
                     .entry(snapshot_id.clone())
-                    .or_insert_with(|| (extends.clone(), std::collections::BTreeMap::new()));
+                    .or_insert_with(|| (extends.clone(), BTreeMap::new()));
                 module.items.push(ArchMapItem::Snapshot(SnapshotDecl {
                     doc_comments: Vec::new(),
                     id: snapshot_id,
@@ -769,7 +485,7 @@ fn apply_single_action(
             } else {
                 existing_snaps
                     .entry(snapshot_id.clone())
-                    .or_insert_with(|| (snap.extends.clone(), std::collections::BTreeMap::new()))
+                    .or_insert_with(|| (snap.extends.clone(), BTreeMap::new()))
                     .1
                     .insert(
                         subject.id.clone(),
@@ -795,7 +511,7 @@ fn apply_single_action(
                 snap.items.push(SnapshotItem::Remove(remove.clone()));
                 existing_snaps
                     .entry(snapshot_id)
-                    .or_insert_with(|| (extends, std::collections::BTreeMap::new()))
+                    .or_insert_with(|| (extends, BTreeMap::new()))
                     .1
                     .insert(subject.clone(), None);
             } else {
@@ -961,8 +677,4 @@ fn find_snapshot_mut<'a>(
                 format!("snapshot `{snapshot_id}` not found"),
             )
         })
-}
-
-fn normalize_rel_match(p: &str) -> String {
-    p.strip_prefix("./").unwrap_or(p).to_owned()
 }

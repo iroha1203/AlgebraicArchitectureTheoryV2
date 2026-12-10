@@ -2,10 +2,7 @@
 
 use crate::TlaOutOptions;
 use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
-use crate::ingest_map::{
-    AppendSnapshotCtx, LockDriftWarning, append_ingest_snapshot, finalize_workspace_ingest,
-    load_workspace_for_ingest,
-};
+use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot};
 use crate::mapping::{ParsedMapping, parse_mapping_bytes};
 use crate::render::{
     TlaInterruptedArgs, TlaOutcomeArgs, finalize_tla_interrupted, finalize_tla_outcome,
@@ -24,11 +21,12 @@ use archsig_ir::{
 };
 use archsig_lang::ast::archmap::{OriginKind, OriginMode, SourceAnchor};
 use archsig_lang::check::conclusion_injection::detect_conclusion_injection;
-use archsig_lang::fmt::archmap::format_archmap_file;
-use archsig_lang::lock::{write_atomic_no_symlink_opts, write_lock_atomic_opts};
-use archsig_lang::parser::archmap::parse_archmap_file;
-use archsig_lang::record::WriteLockGuard;
-use archsig_lang::span::{SourceFile, Span};
+use archsig_lang::lock::{LockCheckMode, check_lock_with_root_opts};
+use archsig_lang::record::{
+    RecordTarget, RecordTransaction, RecordTxOptions, RecordWarning, WorkspaceMapTarget,
+    reject_symlink_rel_components,
+};
+use archsig_lang::span::Span;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -50,33 +48,59 @@ pub struct TlaIngestRequest {
     pub source_freshness: SourceFreshness,
 }
 
+#[derive(Clone, Debug)]
+pub struct TlaIngestCliRequest<'a> {
+    pub cwd: &'a Path,
+    pub raw_map: Option<&'a Path>,
+    pub mapping_path: PathBuf,
+    pub tlc_log_path: PathBuf,
+    pub workspace_path: Option<PathBuf>,
+    pub root_dir: Option<PathBuf>,
+    pub state_dir: Option<PathBuf>,
+    pub snapshot_id: Option<String>,
+    pub record_entity: Option<String>,
+    pub record_subject: Option<String>,
+    pub out_opts: TlaOutOptions,
+    pub limits: BTreeMap<String, u64>,
+    pub no_root: bool,
+    pub max_file_bytes: u64,
+}
+
+fn canonical_ingest_args(
+    mapping_path: &Path,
+    tlc_log_path: &Path,
+    map_display: &Path,
+    snap_id: &str,
+    record_entity: Option<&str>,
+    record_subject: Option<&str>,
+) -> String {
+    WireJson::obj([
+        ("mapping", WireJson::Str(mapping_path.display().to_string())),
+        ("tlc_log", WireJson::Str(tlc_log_path.display().to_string())),
+        ("map", WireJson::Str(map_display.display().to_string())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        (
+            "record_entity",
+            record_entity.map_or(WireJson::Null, |e| WireJson::Str(e.to_owned())),
+        ),
+        (
+            "record_subject",
+            record_subject.map_or(WireJson::Null, |s| WireJson::Str(s.to_owned())),
+        ),
+    ])
+    .to_canonical_json_line()
+}
+
 impl TlaIngestRequest {
     pub fn canonical_args(&self, snap_id: &str) -> String {
-        WireJson::obj([
-            (
-                "mapping",
-                WireJson::Str(self.mapping_path.display().to_string()),
-            ),
-            (
-                "tlc_log",
-                WireJson::Str(self.tlc_log_path.display().to_string()),
-            ),
-            ("map", WireJson::Str(self.map_path.display().to_string())),
-            ("snapshot", WireJson::Str(snap_id.to_owned())),
-            (
-                "record_entity",
-                self.record_entity
-                    .as_ref()
-                    .map_or(WireJson::Null, |e| WireJson::Str(e.clone())),
-            ),
-            (
-                "record_subject",
-                self.record_subject
-                    .as_ref()
-                    .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
-            ),
-        ])
-        .to_canonical_json_line()
+        canonical_ingest_args(
+            &self.mapping_path,
+            &self.tlc_log_path,
+            &self.map_path,
+            snap_id,
+            self.record_entity.as_deref(),
+            self.record_subject.as_deref(),
+        )
     }
 }
 
@@ -90,8 +114,125 @@ fn read_bounded_input(path: &Path, max_bytes: u64) -> IrResult<Vec<u8>> {
     })
 }
 
+fn resolve_standalone_map_path(cwd: &Path, raw_map: Option<&Path>) -> IrResult<PathBuf> {
+    let Some(raw) = raw_map else {
+        return Err(IrError::usage(
+            "missing_map",
+            "`archsig tla ingest` requires `--map <PATH>`",
+        ));
+    };
+    if raw.is_absolute() {
+        cfs::reject_symlink_if_exists(raw).map_err(fs_err_to_ir)?;
+        return Ok(raw.to_path_buf());
+    }
+    let cand = cwd.join(raw);
+    if let Ok(meta) = std::fs::symlink_metadata(&cand)
+        && meta.file_type().is_symlink()
+    {
+        return Err(IrError::symlink_rejected(&cand.display().to_string()));
+    }
+    reject_symlink_rel_components(cwd, raw)?;
+    Ok(cand)
+}
+
 pub fn run_tla_ingest(
     req: &TlaIngestRequest,
+    control: &Control,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let params = IngestExecParams {
+        mapping_path: req.mapping_path.clone(),
+        tlc_log_path: req.tlc_log_path.clone(),
+        workspace_path: req.workspace_path.clone(),
+        root_dir: req.root_dir.clone(),
+        state_dir: req.state_dir.clone(),
+        snapshot_id: req.snapshot_id.clone(),
+        record_entity: req.record_entity.clone(),
+        record_subject: req.record_subject.clone(),
+        out_opts: req.out_opts,
+        limits: req.limits.clone(),
+        no_root: req.no_root,
+        max_file_bytes: req.max_file_bytes,
+    };
+    run_tla_ingest_impl(
+        &params,
+        IngestMapSource::Explicit(&req.map_path),
+        Some(req.source_freshness),
+        control,
+    )
+}
+
+/// CLI 向け単一ワークスペース読込版 `tla ingest` 入口（`archsig.workspace` 二重読込を回避）。
+pub fn run_tla_ingest_cli(
+    req: &TlaIngestCliRequest<'_>,
+    control: &Control,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let standalone_resolved = if req.workspace_path.is_none() {
+        Some(resolve_standalone_map_path(req.cwd, req.raw_map)?)
+    } else {
+        None
+    };
+    let params = IngestExecParams {
+        mapping_path: req.mapping_path.clone(),
+        tlc_log_path: req.tlc_log_path.clone(),
+        workspace_path: req.workspace_path.clone(),
+        root_dir: req.root_dir.clone(),
+        state_dir: req.state_dir.clone(),
+        snapshot_id: req.snapshot_id.clone(),
+        record_entity: req.record_entity.clone(),
+        record_subject: req.record_subject.clone(),
+        out_opts: req.out_opts,
+        limits: req.limits.clone(),
+        no_root: req.no_root,
+        max_file_bytes: req.max_file_bytes,
+    };
+    let map_source = match &standalone_resolved {
+        Some(p) => IngestMapSource::ExplicitPathBuf(p),
+        None => IngestMapSource::ResolveCli {
+            cwd: req.cwd,
+            raw_map: req.raw_map,
+        },
+    };
+    run_tla_ingest_impl(&params, map_source, None, control)
+}
+
+enum IngestMapSource<'a> {
+    Explicit(&'a Path),
+    ExplicitPathBuf(&'a PathBuf),
+    ResolveCli {
+        cwd: &'a Path,
+        raw_map: Option<&'a Path>,
+    },
+}
+
+impl<'a> IngestMapSource<'a> {
+    fn known_path(&self) -> Option<&Path> {
+        match self {
+            Self::Explicit(p) => Some(p),
+            Self::ExplicitPathBuf(p) => Some(p.as_path()),
+            Self::ResolveCli { raw_map, .. } => *raw_map,
+        }
+    }
+}
+
+struct IngestExecParams {
+    mapping_path: PathBuf,
+    tlc_log_path: PathBuf,
+    workspace_path: Option<PathBuf>,
+    root_dir: Option<PathBuf>,
+    state_dir: Option<PathBuf>,
+    snapshot_id: Option<String>,
+    record_entity: Option<String>,
+    record_subject: Option<String>,
+    out_opts: TlaOutOptions,
+    limits: BTreeMap<String, u64>,
+    no_root: bool,
+    max_file_bytes: u64,
+}
+
+fn run_tla_ingest_impl(
+    req: &IngestExecParams,
+    map_source: IngestMapSource<'_>,
+    override_freshness: Option<SourceFreshness>,
     control: &Control,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let max_bytes = if req.max_file_bytes == 0 {
@@ -101,19 +242,30 @@ pub fn run_tla_ingest(
     };
     let mapping_bytes = read_bounded_input(&req.mapping_path, max_bytes)?;
     let log_bytes = read_bounded_input(&req.tlc_log_path, max_bytes)?;
-    let map_bytes = read_bounded_input(&req.map_path, max_bytes)?;
-    let inputs_digest = sha256_digest(
-        &[
-            sha256_digest(&mapping_bytes),
-            sha256_digest(&log_bytes),
-            sha256_digest(&map_bytes),
-        ]
-        .join("|")
-        .into_bytes(),
-    );
+    let mut digest_parts = vec![sha256_digest(&mapping_bytes), sha256_digest(&log_bytes)];
+    if let Some(p) = match map_source {
+        IngestMapSource::Explicit(p) => Some(p),
+        IngestMapSource::ExplicitPathBuf(p) => Some(p.as_path()),
+        IngestMapSource::ResolveCli { .. } => None,
+    } {
+        let map_bytes = read_bounded_input(p, max_bytes)?;
+        digest_parts.push(sha256_digest(&map_bytes));
+    }
+    let inputs_digest = sha256_digest(&digest_parts.join("|").into_bytes());
     let limits_digest = sha256_digest(b"tla-ingest");
     let early_snap = req.snapshot_id.as_deref().unwrap_or("");
-    let early_canon = req.canonical_args(early_snap);
+    let early_map_ref = map_source
+        .known_path()
+        .unwrap_or_else(|| Path::new("archsig.workspace"));
+    let early_canon = canonical_ingest_args(
+        &req.mapping_path,
+        &req.tlc_log_path,
+        early_map_ref,
+        early_snap,
+        req.record_entity.as_deref(),
+        req.record_subject.as_deref(),
+    );
+    let early_freshness = override_freshness.unwrap_or(SourceFreshness::Unchecked);
     let early_inputs = WireJson::obj([
         (
             "mapping",
@@ -123,7 +275,7 @@ pub fn run_tla_ingest(
             "tlc_log",
             WireJson::Str(req.tlc_log_path.display().to_string()),
         ),
-        ("map", WireJson::Str(req.map_path.display().to_string())),
+        ("map", WireJson::Str(early_map_ref.display().to_string())),
     ]);
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return finalize_tla_interrupted(TlaInterruptedArgs {
@@ -134,7 +286,7 @@ pub fn run_tla_ingest(
             canonical_args: &early_canon,
             state_dir: req.state_dir.as_deref(),
             no_fsync: req.out_opts.no_fsync,
-            source_freshness: req.source_freshness,
+            source_freshness: early_freshness,
             signal: sig,
             inputs_doc: early_inputs,
         });
@@ -162,58 +314,103 @@ pub fn run_tla_ingest(
         .unwrap_or_else(|| format!("tla_{}", sanitize_id(&mapping.module)));
     validate_ingest_ids(&snap_id, req, &mapping, &parsed_log)?;
 
-    let lock_base = req
-        .workspace_path
-        .as_deref()
-        .and_then(|p| p.parent())
-        .or(req.root_dir.as_deref())
-        .or_else(|| req.map_path.parent())
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let _write_guard = WriteLockGuard::acquire(lock_base)?;
-
-    let map_text = String::from_utf8(map_bytes).map_err(|e| {
-        IrError::invalid(
-            "invalid_archmap",
-            format!("ArchMap must be valid UTF-8: {e}"),
-        )
-    })?;
-    let map_src = SourceFile::new(0, req.map_path.display().to_string(), map_text);
-    let mut map_ast = parse_archmap_file(&map_src)?;
-
-    let loaded_ws = match req.workspace_path.as_deref() {
-        Some(ws_path) => Some(load_workspace_for_ingest(
-            ws_path,
-            req.root_dir.as_deref(),
-            &req.map_path,
-            &map_ast,
-            &req.limits,
-            req.no_root,
-            max_bytes,
-        )?),
-        None => None,
+    let tx_opts = RecordTxOptions {
+        root_override: req.root_dir.as_deref(),
+        skip_lock: req.no_root,
+        no_fsync: req.out_opts.no_fsync,
+        max_file_bytes: Some(max_bytes),
+        limits_override: Some(&req.limits),
+        build_pre_bundle: true,
     };
-    let eff_root = loaded_ws
-        .as_ref()
-        .map(|w| w.root_dir.clone())
-        .or_else(|| req.root_dir.clone());
-    let ws_dir = req
-        .workspace_path
-        .as_deref()
-        .and_then(|p| p.parent())
-        .map(|p| {
-            if p.as_os_str().is_empty() {
-                Path::new(".")
-            } else {
-                p
-            }
-        });
-    let (log_rel_path, log_base) =
-        cfs::relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)
-            .map_err(fs_err_to_ir)?;
-    let (map_rel_path, _) =
-        cfs::relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)
-            .map_err(fs_err_to_ir)?;
+    let mut tx = match (&req.workspace_path, &map_source) {
+        (Some(ws_path), IngestMapSource::Explicit(p)) => RecordTransaction::open(
+            RecordTarget::Workspace {
+                workspace_path: ws_path,
+                map_target: WorkspaceMapTarget::Exact(p),
+            },
+            tx_opts,
+        )?,
+        (Some(ws_path), IngestMapSource::ExplicitPathBuf(p)) => RecordTransaction::open(
+            RecordTarget::Workspace {
+                workspace_path: ws_path,
+                map_target: WorkspaceMapTarget::Exact(p.as_path()),
+            },
+            tx_opts,
+        )?,
+        (Some(ws_path), IngestMapSource::ResolveCli { cwd, raw_map }) => RecordTransaction::open(
+            RecordTarget::Workspace {
+                workspace_path: ws_path,
+                map_target: WorkspaceMapTarget::ResolveCli {
+                    cwd,
+                    raw_map: *raw_map,
+                },
+            },
+            tx_opts,
+        )?,
+        (None, IngestMapSource::Explicit(p)) => RecordTransaction::open(
+            RecordTarget::Standalone {
+                map_path: p,
+                lock_base: req.root_dir.as_deref(),
+            },
+            tx_opts,
+        )?,
+        (None, IngestMapSource::ExplicitPathBuf(p)) => RecordTransaction::open(
+            RecordTarget::Standalone {
+                map_path: p.as_path(),
+                lock_base: req.root_dir.as_deref(),
+            },
+            tx_opts,
+        )?,
+        (None, IngestMapSource::ResolveCli { cwd, raw_map }) => {
+            let p = resolve_standalone_map_path(cwd, *raw_map)?;
+            RecordTransaction::open(
+                RecordTarget::Standalone {
+                    map_path: &p,
+                    lock_base: req.root_dir.as_deref(),
+                },
+                tx_opts,
+            )?
+        }
+    };
+
+    let eff_map_path = tx.map_path().to_path_buf();
+    let eff_root = tx.root_dir().map(Path::to_path_buf);
+    let ws_dir = tx.ws_dir().map(Path::to_path_buf);
+
+    let pre_freshness = if let Some(ov) = override_freshness {
+        ov
+    } else if req.no_root {
+        SourceFreshness::Unchecked
+    } else if let (Some(rd), Some(pre)) = (eff_root.as_deref(), tx.pre_bundle().cloned()) {
+        let rep = check_lock_with_root_opts(
+            rd,
+            &pre,
+            LockCheckMode::FastFreshness,
+            tx.source_cache_mut(),
+        )?;
+        if rep.has_drift_on_locked() {
+            SourceFreshness::Stale
+        } else if rep.is_all_fresh() {
+            SourceFreshness::Fresh
+        } else {
+            SourceFreshness::Unchecked
+        }
+    } else {
+        SourceFreshness::Unchecked
+    };
+
+    let (log_rel_path, log_base) = cfs::relative_slash_path_in_root_or_ws(
+        &req.tlc_log_path,
+        eff_root.as_deref(),
+        ws_dir.as_deref(),
+    )
+    .map_err(fs_err_to_ir)?;
+    let (map_rel_path, _) = cfs::relative_slash_path_in_root_or_ws(
+        &req.mapping_path,
+        eff_root.as_deref(),
+        ws_dir.as_deref(),
+    )
+    .map_err(fs_err_to_ir)?;
 
     let id_tag = sanitize_id(&snap_id);
     let orig_verdict_id = format!("o_tlc_run_{id_tag}");
@@ -270,30 +467,26 @@ pub fn run_tla_ingest(
         })
         .flatten();
 
-    let (ce_subject_id, rec_subject_id) = append_ingest_snapshot(
-        &mut map_ast,
-        AppendSnapshotCtx {
-            mapping: &mapping,
-            parsed_log: &parsed_log,
-            snap_id: &snap_id,
-            orig_verdict_id: &orig_verdict_id,
-            orig_trace_id: &orig_trace_id,
-            mode: origin_mode,
-            note: &note,
-            verdict_anc: verdict_anc.clone(),
-            trace_anc: trace_anc.clone(),
-            record_entity: req.record_entity.as_deref(),
-            record_subject: req.record_subject.as_deref(),
-            pre_bundle: loaded_ws.as_ref().map(|w| &w.pre_bundle),
-        },
-    )?;
-
-    let formatted_map = format_archmap_file(&map_ast);
-    let reparsed = parse_archmap_file(&SourceFile::new(
-        0,
-        req.map_path.display().to_string(),
-        formatted_map.clone(),
-    ))?;
+    let (ce_subject_id, rec_subject_id) = {
+        let pre_owned = tx.pre_bundle().cloned();
+        append_ingest_snapshot(
+            tx.target_map_mut(),
+            AppendSnapshotCtx {
+                mapping: &mapping,
+                parsed_log: &parsed_log,
+                snap_id: &snap_id,
+                orig_verdict_id: &orig_verdict_id,
+                orig_trace_id: &orig_trace_id,
+                mode: origin_mode,
+                note: &note,
+                verdict_anc: verdict_anc.clone(),
+                trace_anc: trace_anc.clone(),
+                record_entity: req.record_entity.as_deref(),
+                record_subject: req.record_subject.as_deref(),
+                pre_bundle: pre_owned.as_ref(),
+            },
+        )?
+    };
 
     let mut new_anchors = Vec::new();
     if let Some(a) = verdict_anc {
@@ -304,15 +497,28 @@ pub fn run_tla_ingest(
     {
         new_anchors.push(a);
     }
-    let prepared_opt = match loaded_ws {
-        Some(lw) => Some(finalize_workspace_ingest(
-            lw,
-            reparsed,
-            &new_anchors,
-            max_bytes,
-        )?),
-        None => None,
+
+    let mut prepared = tx.prepare(&new_anchors)?;
+    // `.archmap` / `archsig.lock` をディスクへ反映する前に IR lowering を完了させて fail-closed を保つ。
+    let post_ingest_ir = if let Some(post_bundle) = prepared.bundle().cloned() {
+        let root_opt = prepared.root_dir().map(Path::to_path_buf);
+        Some(archsig_ir::lower_bundle_with_cache(
+            &post_bundle,
+            root_opt.as_deref(),
+            prepared.source_cache_mut(),
+        )?)
+    } else {
+        None
     };
+
+    let canonical_args = canonical_ingest_args(
+        &req.mapping_path,
+        &req.tlc_log_path,
+        &eff_map_path,
+        &snap_id,
+        req.record_entity.as_deref(),
+        req.record_subject.as_deref(),
+    );
 
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return finalize_tla_interrupted(TlaInterruptedArgs {
@@ -320,28 +526,21 @@ pub fn run_tla_ingest(
             display_command: "tla ingest",
             ir_digest: &inputs_digest,
             limits_digest: &limits_digest,
-            canonical_args: &req.canonical_args(&snap_id),
+            canonical_args: &canonical_args,
             state_dir: req.state_dir.as_deref(),
             no_fsync: req.out_opts.no_fsync,
-            source_freshness: req.source_freshness,
+            source_freshness: pre_freshness,
             signal: sig,
             inputs_doc: early_inputs,
         });
     }
 
-    write_atomic_no_symlink_opts(
-        &req.map_path,
-        formatted_map.as_bytes(),
-        req.out_opts.no_fsync,
-    )?;
-    if let Some(prep) = &prepared_opt
-        && let Some((lock_path, next_lock)) = &prep.lock_update
-    {
-        write_lock_atomic_opts(lock_path, next_lock, req.out_opts.no_fsync)?;
-    }
+    let committed = prepared.commit()?;
 
     build_ingest_outcome(IngestOutcomeInput {
         req,
+        canonical_args: &canonical_args,
+        source_freshness: pre_freshness,
         mapping: &mapping,
         parsed_log: &parsed_log,
         log_text,
@@ -353,11 +552,8 @@ pub fn run_tla_ingest(
         orig_trace_id: &orig_trace_id,
         ce_subject_id,
         rec_subject_id,
-        post_ingest_ir: prepared_opt.as_ref().map(|p| &p.post_ingest_ir),
-        drift_warnings: prepared_opt
-            .as_ref()
-            .map(|p| p.drift_warnings.as_slice())
-            .unwrap_or(&[]),
+        post_ingest_ir: post_ingest_ir.as_ref(),
+        drift_warnings: &committed.warnings,
         inputs_digest: &inputs_digest,
         limits_digest: &limits_digest,
     })
@@ -365,7 +561,7 @@ pub fn run_tla_ingest(
 
 fn validate_ingest_ids(
     snap_id: &str,
-    req: &TlaIngestRequest,
+    req: &IngestExecParams,
     mapping: &ParsedMapping,
     parsed_log: &ParsedTlcLog,
 ) -> IrResult<()> {
@@ -452,7 +648,9 @@ fn make_log_anchor(log_text: &str, log_rel_path: &str, span: (usize, usize)) -> 
 }
 
 struct IngestOutcomeInput<'a> {
-    req: &'a TlaIngestRequest,
+    req: &'a IngestExecParams,
+    canonical_args: &'a str,
+    source_freshness: SourceFreshness,
     mapping: &'a ParsedMapping,
     parsed_log: &'a ParsedTlcLog,
     log_text: &'a str,
@@ -465,7 +663,7 @@ struct IngestOutcomeInput<'a> {
     ce_subject_id: Option<String>,
     rec_subject_id: Option<String>,
     post_ingest_ir: Option<&'a UnifiedIr>,
-    drift_warnings: &'a [LockDriftWarning],
+    drift_warnings: &'a [RecordWarning],
     inputs_digest: &'a str,
     limits_digest: &'a str,
 }
@@ -475,6 +673,8 @@ fn build_ingest_outcome(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let IngestOutcomeInput {
         req,
+        canonical_args,
+        source_freshness,
         mapping,
         parsed_log,
         log_text,
@@ -722,10 +922,10 @@ fn build_ingest_outcome(
         });
     }
     let effective_freshness =
-        if !drift_warnings.is_empty() && req.source_freshness == SourceFreshness::Fresh {
+        if !drift_warnings.is_empty() && source_freshness == SourceFreshness::Fresh {
             SourceFreshness::Stale
         } else {
-            req.source_freshness
+            source_freshness
         };
     let effective_ir_digest = post_ingest_ir
         .map(|ir| ir.ir_digest.as_str())
@@ -741,7 +941,7 @@ fn build_ingest_outcome(
         display_command: "tla ingest",
         ir_digest: effective_ir_digest,
         limits_digest: &effective_limits_digest,
-        canonical_args: &req.canonical_args(snap_id),
+        canonical_args,
         state_dir: req.state_dir.as_deref(),
         no_fsync: req.out_opts.no_fsync,
         source_freshness: effective_freshness,

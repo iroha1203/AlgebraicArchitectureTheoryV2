@@ -1,21 +1,16 @@
 //! 統一ワークスペース／単独ファイル読込・上限検査・symlink 拒否・`--locked`・IR ローワリング。
 
 use crate::args::GlobalOpts;
-use archsig_common::fs::{FsErrorKind, read_bounded_no_symlink};
+use archsig_common::fs::{read_bounded_no_symlink, reject_symlink_if_exists};
 use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache};
-use archsig_lang::ast::workspace::{LimitDecl, WorkspaceFile};
-use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
-use archsig_lang::lock::{
-    LockCheckMode, LockCheckReport, check_lock_with_root_opts, reject_symlink_if_exists,
-    reject_symlink_rel, verify_locked_report,
+use archsig_lang::check::{
+    CheckedBundle, WorkspaceLoadOptions, load_workspace_with_options, parse_adhoc_workspace,
 };
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
-    schema::parse_schema_file, workspace::parse_workspace_file,
+use archsig_lang::lock::{
+    LockCheckMode, LockCheckReport, check_lock_with_root_opts, verify_locked_report,
 };
 use archsig_lang::source_cache::SourceFileCache;
-use archsig_lang::span::{SourceFile, Span};
 use std::path::{Path, PathBuf};
 
 pub(crate) struct LoadedContext {
@@ -43,17 +38,7 @@ pub(crate) fn resolve_cli_path(cwd: &Path, raw: &Path) -> PathBuf {
 }
 
 pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String> {
-    let bytes = read_bounded_no_symlink(path, max_bytes).map_err(|e| match e.kind {
-        FsErrorKind::TooLarge => IrError::invalid(
-            "file_too_large",
-            format!(
-                "`{}` exceeds --max-file-bytes ({max_bytes})",
-                path.display()
-            ),
-        )
-        .with_path(path.display().to_string()),
-        _ => fs_err_to_ir(e),
-    })?;
+    let bytes = read_bounded_no_symlink(path, max_bytes).map_err(fs_err_to_ir)?;
     String::from_utf8(bytes).map_err(|e| {
         IrError::invalid(
             "invalid_utf8",
@@ -81,6 +66,14 @@ pub(crate) fn load_workspace_context(
     load_workspace_context_with_mode(global, cwd, stderr_buf, LockCheckMode::Full)
 }
 
+fn cli_override_paths(cwd: &Path, raw: &[PathBuf]) -> Option<Vec<PathBuf>> {
+    if raw.is_empty() {
+        None
+    } else {
+        Some(raw.iter().map(|p| resolve_cli_path(cwd, p)).collect())
+    }
+}
+
 pub(crate) fn load_workspace_context_with_mode(
     global: &GlobalOpts,
     cwd: &Path,
@@ -99,110 +92,41 @@ pub(crate) fn load_workspace_context_with_mode(
     let default_ws = cwd.join("archsig.workspace");
     let use_ws_file = if let Some(ws) = &global.workspace {
         Some(resolve_cli_path(cwd, ws))
-    } else if !explicit_inputs && default_ws.exists() {
-        Some(default_ws)
-    } else {
-        None
-    };
-
-    let mut files: Vec<SourceFile> = Vec::new();
-    let (ws_path, base_dir, mut ws_ast) = if let Some(wp) = use_ws_file {
-        let ws_dir = wp
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."))
-            .to_path_buf();
-        let ws_text = read_bounded_utf8(&wp, global.max_file_bytes)?;
-        let ws_src = SourceFile::new(0, wp.display().to_string(), ws_text);
-        let parsed = parse_workspace_file(&ws_src)?;
-        files.push(ws_src);
-        (Some(wp), ws_dir, parsed)
-    } else {
-        if !explicit_inputs {
-            return Err(IrError::invalid(
-                "missing_workspace",
-                "no `archsig.workspace` found and no `--schema`/`--law`/`--map` provided",
-            )
-            .with_path("archsig.workspace"));
-        }
-        let synth = WorkspaceFile {
-            doc_comments: Vec::new(),
-            name: "AdHoc".to_owned(),
-            root: ".".to_owned(),
-            schemas: Vec::new(),
-            laws: Vec::new(),
-            maps: Vec::new(),
-            default_snapshot: None,
-            limits: Vec::new(),
-            span: Span::new(0, 0, 0),
-        };
-        (None, cwd.to_path_buf(), synth)
-    };
-
-    // グローバル `--schema` / `--law` / `--map` 上書き
-    let schema_paths = resolve_input_list(cwd, &base_dir, &global.schemas, &ws_ast.schemas)?;
-    let law_paths = resolve_input_list(cwd, &base_dir, &global.laws, &ws_ast.laws)?;
-    let map_paths = resolve_input_list(cwd, &base_dir, &global.maps, &ws_ast.maps)?;
-
-    for (k, v) in &global.limits {
-        if let Some(existing) = ws_ast.limits.iter_mut().find(|l| l.key == *k) {
-            existing.value = *v;
+    } else if !explicit_inputs {
+        reject_symlink_if_exists(&default_ws).map_err(fs_err_to_ir)?;
+        if default_ws.exists() {
+            Some(default_ws)
         } else {
-            ws_ast.limits.push(LimitDecl {
-                key: k.clone(),
-                value: *v,
-                span: Span::new(0, 0, 0),
-            });
+            None
         }
-    }
-
-    let root_dir = match &global.root {
-        Some(r) => resolve_cli_path(cwd, r),
-        None => resolve_ws_root(&base_dir, &ws_ast.root)?,
-    };
-
-    let mut schema_asts = Vec::with_capacity(schema_paths.len());
-    for p in &schema_paths {
-        let text = read_bounded_utf8(p, global.max_file_bytes)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), text);
-        schema_asts.push(parse_schema_file(&src)?);
-        files.push(src);
-    }
-
-    let mut law_asts = Vec::with_capacity(law_paths.len());
-    for p in &law_paths {
-        let text = read_bounded_utf8(p, global.max_file_bytes)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), text);
-        law_asts.push(parse_law_file(&src)?);
-        files.push(src);
-    }
-
-    let mut map_asts = Vec::with_capacity(map_paths.len());
-    for p in &map_paths {
-        let text = read_bounded_utf8(p, global.max_file_bytes)?;
-        let src = SourceFile::new(files.len(), p.display().to_string(), text);
-        map_asts.push(parse_archmap_file(&src)?);
-        files.push(src);
-    }
-
-    let lock_path = base_dir.join("archsig.lock");
-    let lock_ast = if !global.no_root && lock_path.exists() {
-        let text = read_bounded_utf8(&lock_path, global.max_file_bytes)?;
-        let src = SourceFile::new(files.len(), lock_path.display().to_string(), text);
-        let parsed = parse_lock_file(&src)?;
-        files.push(src);
-        Some(parsed)
     } else {
         None
     };
 
-    let bundle = check_bundle(files, &ws_ast, &schema_asts, &law_asts, &map_asts, lock_ast)?;
+    let ws_opts = WorkspaceLoadOptions {
+        max_file_bytes: Some(global.max_file_bytes),
+        root_override: global.root.as_ref().map(|r| resolve_cli_path(cwd, r)),
+        load_lock: !global.no_root,
+        limits_override: global.limits.clone(),
+        schema_overrides: cli_override_paths(cwd, &global.schemas),
+        law_overrides: cli_override_paths(cwd, &global.laws),
+        map_overrides: cli_override_paths(cwd, &global.maps),
+    };
 
-    let mut source_cache = SourceFileCache::with_max_file_bytes(global.max_file_bytes);
+    let mut loaded = match use_ws_file {
+        Some(wp) => load_workspace_with_options(&wp, &ws_opts)?,
+        None => parse_adhoc_workspace(cwd, &ws_opts)?.check()?,
+    };
+
     let (lock_report, source_freshness) = if global.no_root {
         (None, SourceFreshness::Unchecked)
     } else {
-        let rep = check_lock_with_root_opts(&root_dir, &bundle, lock_mode, &mut source_cache)?;
+        let rep = check_lock_with_root_opts(
+            &loaded.root_dir,
+            &loaded.bundle,
+            lock_mode,
+            &mut loaded.source_cache,
+        )?;
         if global.locked {
             verify_locked_report(&rep)?;
         }
@@ -211,46 +135,35 @@ pub(crate) fn load_workspace_context_with_mode(
     };
 
     if global.verbose {
+        let schema_n = if global.schemas.is_empty() {
+            loaded.bundle.workspace.schemas.len()
+        } else {
+            global.schemas.len()
+        };
+        let law_n = if global.laws.is_empty() {
+            loaded.bundle.workspace.laws.len()
+        } else {
+            global.laws.len()
+        };
+        let map_n = if global.maps.is_empty() {
+            loaded.bundle.workspace.maps.len()
+        } else {
+            global.maps.len()
+        };
         stderr_buf.push_str(&format!(
-            "[archsig] loaded schemas={} laws={} maps={} freshness={}\n",
-            schema_paths.len(),
-            law_paths.len(),
-            map_paths.len(),
+            "[archsig] loaded schemas={schema_n} laws={law_n} maps={map_n} freshness={}\n",
             source_freshness.as_str()
         ));
     }
 
-    let state_dir = base_dir.join(".archsig");
+    let state_dir = loaded.ws_dir.join(".archsig");
     Ok(LoadedContext {
-        ws_path,
-        root_dir,
+        ws_path: loaded.ws_path,
+        root_dir: loaded.root_dir,
         state_dir,
-        bundle,
+        bundle: loaded.bundle,
         lock_report,
         source_freshness,
-        source_cache,
+        source_cache: loaded.source_cache,
     })
-}
-
-fn resolve_input_list(
-    cwd: &Path,
-    ws_dir: &Path,
-    cli_overrides: &[PathBuf],
-    ws_rels: &[String],
-) -> IrResult<Vec<PathBuf>> {
-    if !cli_overrides.is_empty() {
-        let mut out = Vec::with_capacity(cli_overrides.len());
-        for raw in cli_overrides {
-            let p = resolve_cli_path(cwd, raw);
-            reject_symlink_if_exists(&p)?;
-            out.push(p);
-        }
-        return Ok(out);
-    }
-    let mut out = Vec::with_capacity(ws_rels.len());
-    for rel in ws_rels {
-        reject_symlink_rel(ws_dir, rel)?;
-        out.push(resolve_rel_path(ws_dir, rel)?);
-    }
-    Ok(out)
 }

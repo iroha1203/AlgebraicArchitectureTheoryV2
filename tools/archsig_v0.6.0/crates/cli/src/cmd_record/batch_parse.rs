@@ -1,20 +1,22 @@
 //! `archsig record --batch` の JSON / JSONL パースおよび厳格スキーマ・モード排他検査ヘルパ。
 
-use crate::cmd_record::{
-    parse_complete_where_cli, parse_expr_str, parse_remove_cli, parse_set_field_value,
-    parse_source_anchor_cli, parse_type_ref_str, parse_value_expr_str, split_complete_where_target,
+use super::{
+    ParsedBranchSetEntry, parse_remove_cli, parse_set_field_value, parse_source_anchor_cli,
+    split_complete_where_target,
 };
 use archsig_ir::json_wire::parse_wire_json;
 use archsig_ir::{IrError, IrResult, WireJson, WireJsonExt, WireJsonObject};
-use archsig_lang::ast::archmap::{CompleteDecl, RemoveDecl, SourceAnchor, ValueExpr};
+use archsig_lang::ast::archmap::{BranchVal, CompleteDecl, RemoveDecl, SourceAnchor, ValueExpr};
+use archsig_lang::parser::{
+    parse_complete_where_str, parse_type_ref_str, parse_value_expr_str, parse_value_or_expr_str,
+};
 use archsig_lang::span::Span;
 
-pub(crate) struct ParsedSetEntry {
-    pub(crate) field: String,
-    pub(crate) value_raw: String,
-    pub(crate) value: ValueExpr,
-    pub(crate) by_origin: Option<String>,
-    pub(crate) anchor: Option<SourceAnchor>,
+pub(super) struct ParsedSetEntry {
+    pub(super) field: String,
+    pub(super) value: ValueExpr,
+    pub(super) by_origin: Option<String>,
+    pub(super) anchor: Option<SourceAnchor>,
 }
 
 const KNOWN_ITEM_KEYS: &[&str] = &[
@@ -47,7 +49,7 @@ const KNOWN_ITEM_KEYS: &[&str] = &[
     "removes",
 ];
 
-pub(crate) fn has_non_null_field(m: &WireJsonObject, key: &str) -> bool {
+pub(super) fn has_non_null_field(m: &WireJsonObject, key: &str) -> bool {
     !matches!(m.get(key), None | Some(WireJson::Null))
 }
 
@@ -63,7 +65,7 @@ fn check_allowed_keys(obj: &WireJsonObject, allowed: &[&str], context: &str) -> 
     Ok(())
 }
 
-pub(crate) fn validate_batch_item_keys_and_modes(
+pub(super) fn validate_batch_item_keys_and_modes(
     item: &WireJsonObject,
     item_no: usize,
 ) -> IrResult<()> {
@@ -151,7 +153,7 @@ pub(crate) fn validate_batch_item_keys_and_modes(
     Ok(())
 }
 
-pub(crate) fn parse_batch_items(raw: &str) -> IrResult<Vec<WireJsonObject>> {
+pub(super) fn parse_batch_items(raw: &str) -> IrResult<Vec<WireJsonObject>> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(Vec::new());
@@ -243,7 +245,7 @@ pub(crate) fn parse_batch_items(raw: &str) -> IrResult<Vec<WireJsonObject>> {
     Ok(out)
 }
 
-pub(crate) fn opt_str<'a>(
+pub(super) fn opt_str<'a>(
     m: &'a WireJsonObject,
     key: &str,
     item_no: usize,
@@ -258,7 +260,7 @@ pub(crate) fn opt_str<'a>(
     }
 }
 
-pub(crate) fn opt_bool(m: &WireJsonObject, key: &str, item_no: usize) -> IrResult<bool> {
+pub(super) fn opt_bool(m: &WireJsonObject, key: &str, item_no: usize) -> IrResult<bool> {
     match m.get(key) {
         None | Some(WireJson::Null) => Ok(false),
         Some(WireJson::Bool(b)) => Ok(*b),
@@ -269,7 +271,7 @@ pub(crate) fn opt_bool(m: &WireJsonObject, key: &str, item_no: usize) -> IrResul
     }
 }
 
-pub(crate) fn opt_str_list(
+pub(super) fn opt_str_list(
     m: &WireJsonObject,
     singular: &str,
     plural: &str,
@@ -302,26 +304,14 @@ pub(crate) fn opt_str_list(
     Ok(out)
 }
 
-fn parse_batch_value_or_expr(raw: &str, allow_expr: bool) -> IrResult<ValueExpr> {
-    match parse_value_expr_str(raw) {
-        Ok(v) => Ok(v),
-        Err(_) if allow_expr => {
-            let _ = parse_expr_str(raw)?;
-            Ok(ValueExpr {
-                kind: archsig_lang::ast::archmap::ValueExprKind::Missing,
-                span: Span::new(0, 0, 0),
-            })
-        }
-        Err(err) => Err(err),
-    }
-}
-
-pub(crate) fn parse_batch_sets(
+fn collect_set_entries<T>(
     m: &WireJsonObject,
     item_no: usize,
-    has_subject: bool,
-    allow_expr: bool,
-) -> IrResult<Vec<ParsedSetEntry>> {
+    parse_raw_arr_item: impl Fn(&str) -> IrResult<(String, T)>,
+    parse_obj_str: impl Fn(&str) -> IrResult<T>,
+    parse_other: impl Fn(&WireJson) -> IrResult<T>,
+    build: impl Fn(String, T, Option<String>, Option<SourceAnchor>) -> ParsedSetOrBranch<T>,
+) -> IrResult<Vec<ParsedSetOrBranch<T>>> {
     let Some(raw_set) = m.get("set") else {
         return Ok(Vec::new());
     };
@@ -336,32 +326,8 @@ pub(crate) fn parse_batch_sets(
                         format!("batch item #{item_no}: `set` array elements must be strings"),
                     ));
                 };
-                if has_subject {
-                    let (field, val) = parse_set_field_value(s)?;
-                    let (_, vraw) = s.split_once('=').unwrap_or(("", ""));
-                    out.push(ParsedSetEntry {
-                        field,
-                        value_raw: vraw.trim().to_owned(),
-                        value: val,
-                        by_origin: None,
-                        anchor: None,
-                    });
-                } else {
-                    let (lhs, rhs) = s.split_once('=').ok_or_else(|| {
-                        IrError::usage(
-                            "invalid_set",
-                            format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"),
-                        )
-                    })?;
-                    let rhs_trimmed = rhs.trim();
-                    out.push(ParsedSetEntry {
-                        field: lhs.trim().to_owned(),
-                        value_raw: rhs_trimmed.to_owned(),
-                        value: parse_batch_value_or_expr(rhs_trimmed, allow_expr)?,
-                        by_origin: None,
-                        anchor: None,
-                    });
-                }
+                let (field, val) = parse_raw_arr_item(s)?;
+                out.push(build(field, val, None, None));
             }
             Ok(out)
         }
@@ -370,14 +336,7 @@ pub(crate) fn parse_batch_sets(
             for (k, v) in obj {
                 match v {
                     WireJson::Str(vraw) => {
-                        let value = parse_batch_value_or_expr(vraw, allow_expr)?;
-                        out.push(ParsedSetEntry {
-                            field: k.clone(),
-                            value_raw: vraw.clone(),
-                            value,
-                            by_origin: None,
-                            anchor: None,
-                        });
+                        out.push(build(k.clone(), parse_obj_str(vraw)?, None, None));
                     }
                     WireJson::Obj(fobj) => {
                         check_allowed_keys(
@@ -388,32 +347,19 @@ pub(crate) fn parse_batch_sets(
                         let vraw = opt_str(fobj, "value", item_no)?.ok_or_else(|| {
                             IrError::invalid(
                                 "invalid_batch_item",
-                                format!("batch item #{item_no}: `set.{k}` object requires string `value`"),
+                                format!(
+                                    "batch item #{item_no}: `set.{k}` object requires string `value`"
+                                ),
                             )
                         })?;
                         let at = opt_str(fobj, "at", item_no)?
                             .map(parse_source_anchor_cli)
                             .transpose()?;
                         let by_o = opt_str(fobj, "origin", item_no)?.map(str::to_owned);
-                        let value = parse_batch_value_or_expr(vraw, allow_expr)?;
-                        out.push(ParsedSetEntry {
-                            field: k.clone(),
-                            value_raw: vraw.to_owned(),
-                            value,
-                            by_origin: by_o,
-                            anchor: at,
-                        });
+                        out.push(build(k.clone(), parse_obj_str(vraw)?, by_o, at));
                     }
                     other => {
-                        let vraw = other.to_canonical_json_line();
-                        let value = parse_value_expr_str(&vraw)?;
-                        out.push(ParsedSetEntry {
-                            field: k.clone(),
-                            value_raw: vraw,
-                            value,
-                            by_origin: None,
-                            anchor: None,
-                        });
+                        out.push(build(k.clone(), parse_other(other)?, None, None));
                     }
                 }
             }
@@ -426,7 +372,102 @@ pub(crate) fn parse_batch_sets(
     }
 }
 
-pub(crate) fn parse_batch_completes(
+struct ParsedSetOrBranch<T> {
+    field: String,
+    value: T,
+    by_origin: Option<String>,
+    anchor: Option<SourceAnchor>,
+}
+
+pub(super) fn parse_batch_sets(
+    m: &WireJsonObject,
+    item_no: usize,
+    has_subject: bool,
+) -> IrResult<Vec<ParsedSetEntry>> {
+    let entries = collect_set_entries(
+        m,
+        item_no,
+        |s| {
+            if has_subject {
+                parse_set_field_value(s)
+            } else {
+                let (lhs, rhs) = s.split_once('=').ok_or_else(|| {
+                    IrError::usage(
+                        "invalid_set",
+                        format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"),
+                    )
+                })?;
+                Ok((lhs.trim().to_owned(), parse_value_expr_str(rhs.trim())?))
+            }
+        },
+        |vraw| Ok(parse_value_expr_str(vraw.trim())?),
+        |other| Ok(parse_value_expr_str(&other.to_canonical_json_line())?),
+        |field, value, by_origin, anchor| ParsedSetOrBranch {
+            field,
+            value,
+            by_origin,
+            anchor,
+        },
+    )?;
+    Ok(entries
+        .into_iter()
+        .map(|e| ParsedSetEntry {
+            field: e.field,
+            value: e.value,
+            by_origin: e.by_origin,
+            anchor: e.anchor,
+        })
+        .collect())
+}
+
+pub(super) fn parse_batch_branch_sets(
+    m: &WireJsonObject,
+    item_no: usize,
+) -> IrResult<Vec<ParsedBranchSetEntry>> {
+    let entries = collect_set_entries(
+        m,
+        item_no,
+        |s| {
+            let (lhs, rhs) = s.split_once('=').ok_or_else(|| {
+                IrError::usage(
+                    "invalid_set",
+                    format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"),
+                )
+            })?;
+            Ok((lhs.trim().to_owned(), parse_value_or_expr_str(rhs.trim())?))
+        },
+        |vraw| Ok(parse_value_or_expr_str(vraw.trim())?),
+        |other| {
+            Ok(BranchVal::Value(parse_value_expr_str(
+                &other.to_canonical_json_line(),
+            )?))
+        },
+        |field, value, by_origin, anchor| ParsedSetOrBranch {
+            field,
+            value,
+            by_origin,
+            anchor,
+        },
+    )?;
+    let mut out = Vec::with_capacity(entries.len());
+    for e in entries {
+        let (subj, field) = e.field.split_once('.').ok_or_else(|| {
+            IrError::usage(
+                "invalid_set",
+                format!("batch item #{item_no}: interpretation set key must be `subject.field`"),
+            )
+        })?;
+        out.push(ParsedBranchSetEntry {
+            subject: subj.trim().to_owned(),
+            field: field.trim().to_owned(),
+            value: e.value,
+            anchor: e.anchor,
+        });
+    }
+    Ok(out)
+}
+
+pub(super) fn parse_batch_completes(
     m: &WireJsonObject,
     item_no: usize,
     default_origin: &str,
@@ -501,7 +542,7 @@ fn parse_batch_complete_str(
     let trimmed = raw.trim();
     let (ty_raw, filter_field, filter_subject) =
         if let Some((lhs, rhs)) = split_complete_where_target(trimmed) {
-            let (f, s) = parse_complete_where_cli(rhs)?;
+            let (f, s) = parse_complete_where_str(rhs)?;
             (lhs, Some(f), Some(s))
         } else {
             (trimmed, None, None)
@@ -536,7 +577,7 @@ fn parse_batch_complete_obj(
     })?;
     let (filter_field, filter_subject) = match opt_str(obj, "where", item_no)? {
         Some(w) => {
-            let (f, s) = parse_complete_where_cli(w)?;
+            let (f, s) = parse_complete_where_str(w)?;
             (Some(f), Some(s))
         }
         None => (None, None),
@@ -558,7 +599,7 @@ fn parse_batch_complete_obj(
     })
 }
 
-pub(crate) fn parse_batch_removes(
+pub(super) fn parse_batch_removes(
     m: &WireJsonObject,
     item_no: usize,
     origin_opt: Option<&str>,

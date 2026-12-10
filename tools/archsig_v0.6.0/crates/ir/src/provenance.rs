@@ -5,7 +5,6 @@ use crate::json_wire::{WireJson, WireJsonExt, req_field};
 use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::ast::lock::{LockAnchorEntry, LockFile};
 use archsig_lang::check::archmap::CheckedOrigin;
-use archsig_lang::lock::read_rel_no_symlink;
 use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::SourceFile;
 use std::path::Path;
@@ -185,14 +184,20 @@ pub fn resolve_provenance_with_anchor_cached(
                 Err(_) => None,
             }
         } else {
-            match read_rel_no_symlink(root, &anc.path) {
+            let rel_res: IrResult<String> = (|| {
+                let full = archsig_lang::check::resolve_rel_path(root, &anc.path)?;
+                archsig_common::fs::reject_symlink_rel(root, &anc.path)
+                    .map_err(crate::error::fs_err_to_ir)?;
+                archsig_common::fs::read_no_symlink(&full).map_err(crate::error::fs_err_to_ir)
+            })();
+            match rel_res {
                 Ok(text) => Some(std::sync::Arc::new(SourceFile::new(
                     0,
                     anc.path.clone(),
                     text,
                 ))),
-                Err(err) if err.code == "symlink_forbidden" || err.code == "input_too_large" => {
-                    return Err(err.into());
+                Err(err) if err.code == "symlink_rejected" || err.code == "input_too_large" => {
+                    return Err(err);
                 }
                 Err(_) => None,
             }
@@ -258,26 +263,13 @@ fn find_locked_anchor<'a>(
 }
 
 fn parse_origin_mode(s: &str) -> IrResult<OriginMode> {
-    match s {
-        "observed" => Ok(OriginMode::Observed),
-        "proposed" => Ok(OriginMode::Proposed),
-        "specification" => Ok(OriginMode::Specification),
-        _ => Err(crate::error::IrError::invalid(
-            "invalid_json",
-            format!("unknown origin_mode `{s}`"),
-        )),
-    }
+    OriginMode::parse(s).ok_or_else(|| {
+        crate::error::IrError::invalid("invalid_json", format!("unknown origin_mode `{s}`"))
+    })
 }
 
 fn parse_origin_kind(s: &str) -> IrResult<OriginKind> {
-    match s {
-        "static_analysis" => Ok(OriginKind::StaticAnalysis),
-        "runtime_observation" => Ok(OriginKind::RuntimeObservation),
-        "llm_candidate" => Ok(OriginKind::LlmCandidate),
-        "human_adopted" => Ok(OriginKind::HumanAdopted),
-        _ => Err(crate::error::IrError::invalid(
-            "invalid_json",
-            format!("unknown origin_kind `{s}`"),
-        )),
-    }
+    OriginKind::parse(s).ok_or_else(|| {
+        crate::error::IrError::invalid("invalid_json", format!("unknown origin_kind `{s}`"))
+    })
 }
