@@ -236,10 +236,8 @@ pub fn validate_multi_lift_task(
         }
     }
     if let Some(fr) = &spec.future_req {
-        let req_set = vctx.check_unique_non_empty(
-            fr.req_vars.iter().map(String::as_str),
-            "future_req req_var",
-        )?;
+        let req_set = vctx
+            .check_unique_non_empty(fr.req_vars.iter().map(String::as_str), "future_req req_var")?;
         let int_set = vctx.check_unique_non_empty(
             fr.internal_vars.iter().map(String::as_str),
             "future_req internal_var",
@@ -342,7 +340,10 @@ pub fn validate_multi_lift_task(
                     &all_vars,
                     &empty,
                     &empty,
-                    &format!("future_req.theory_comparison `{}` law `{}`", tc.name, l.name),
+                    &format!(
+                        "future_req.theory_comparison `{}` law `{}`",
+                        tc.name, l.name
+                    ),
                 )?;
             }
         }

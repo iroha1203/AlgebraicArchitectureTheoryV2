@@ -21,9 +21,8 @@ use crate::shigure_bridge::{
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
-    IrResult, IrSnapshot, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrResult,
+    IrSnapshot, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::atlas::{AtlasRefinementSpec, AtlasTaskSpec, validate_atlas_task};
 use archsig_shigure::ir::diagnostics::{
@@ -46,59 +45,64 @@ pub fn run_compare_reading(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::CompareReading {
+        coarse,
+        fine,
+        correspondences,
+        snapshots,
+        coeff_target,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected CompareReading compose mode",
+        ));
+    };
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("compare_reading".to_owned())),
         (
             "coarse",
-            req.coarse
+            coarse
                 .as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
         (
             "fine",
-            req.fine
-                .as_ref()
+            fine.as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
         (
             "correspondences",
-            WireJson::Arr(
-                req.correspondences
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(correspondences.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "coeff_target",
-            req.coeff_target
+            coeff_target
                 .as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
     ]);
 
-    let coarse_mod = req.coarse.as_deref().ok_or_else(|| {
+    let coarse_mod = coarse.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --compare-reading` requires `--coarse <LawModule>`",
         )
     })?;
-    let fine_mod = req.fine.as_deref().ok_or_else(|| {
+    let fine_mod = fine.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --compare-reading` requires `--fine <LawModule>`",
         )
     })?;
 
-    let snap_opt: Option<&IrSnapshot> = if req.snapshots.len() > 1 {
+    let snap_opt: Option<&IrSnapshot> = if snapshots.len() > 1 {
         return Err(IrError::usage(
             "invalid_flag",
             "`compose --compare-reading` accepts at most one `--snapshot`",
         ));
-    } else if req.snapshots.len() == 1 {
-        let sid =
-            resolve_target_snapshot(ctx.ir, Some(&req.snapshots[0])).map_err(eval_err_to_ir)?;
+    } else if snapshots.len() == 1 {
+        let sid = resolve_target_snapshot(ctx.ir, Some(&snapshots[0])).map_err(eval_err_to_ir)?;
         ctx.ir.object_model.snapshots.get(&sid)
     } else if ctx.ir.object_model.snapshots.len() == 1 {
         ctx.ir.object_model.snapshots.values().next()
@@ -112,13 +116,15 @@ pub fn run_compare_reading(
         if let Some(res) =
             crate::compose::modular_domain::try_run_standalone_compare_reading_diagnostics(
                 ctx,
-                canon,
-                cache_key,
-                coarse_mod,
-                fine_mod,
-                req.coeff_target.as_deref(),
-                snap_opt,
-                &inputs_doc,
+                &crate::compose::modular_domain::StandaloneCompareDiagArgs {
+                    canon,
+                    cache_key,
+                    coarse_mod,
+                    fine_mod,
+                    coeff_target: coeff_target.as_deref(),
+                    snap_opt,
+                    inputs_doc: &inputs_doc,
+                },
             )?
         {
             return Ok(res);
@@ -141,8 +147,8 @@ pub fn run_compare_reading(
         );
     }
 
-    let mut corrs = Vec::with_capacity(req.correspondences.len());
-    for c in &req.correspondences {
+    let mut corrs = Vec::with_capacity(correspondences.len());
+    for c in correspondences {
         corrs.push(resolve_correspondence_ir(ctx.ir, c)?);
     }
 
@@ -173,7 +179,7 @@ pub fn run_compare_reading(
             );
         }
     };
-    let target_domain = parse_coeff_target(req.coeff_target.as_deref(), CoeffDomain::Q)?;
+    let target_domain = parse_coeff_target(coeff_target.as_deref(), CoeffDomain::Q)?;
 
     let coarse_nerve = build_module_nerve(ctx.ir, coarse_mod, &coarse_invs, "coarse");
     let fine_nerve = build_module_nerve(ctx.ir, fine_mod, &fine_invs, "fine");
@@ -313,11 +319,8 @@ pub fn run_compare_reading(
                     &missing_slots,
                 )
             };
-            let next_actions = crate::shigure_bridge::actions_for_undetermined(
-                code,
-                limit_info.as_ref(),
-                &detail,
-            );
+            let next_actions =
+                crate::shigure_bridge::actions_for_undetermined(code, limit_info.as_ref(), &detail);
             return finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -420,7 +423,7 @@ pub fn run_compare_reading(
         &CompareDiagnosticsArgs {
             coarse_mod,
             fine_mod,
-            req,
+            compare_codomain_regeneration: coeff_target.is_some(),
             base_domain: &base_domain,
             target_domain: &target_domain,
             fine_nerve: &fine_nerve,
@@ -510,7 +513,7 @@ pub fn run_compare_reading(
 struct CompareDiagnosticsArgs<'a> {
     coarse_mod: &'a str,
     fine_mod: &'a str,
-    req: &'a ComposeRequest,
+    compare_codomain_regeneration: bool,
     base_domain: &'a CoeffDomain,
     target_domain: &'a CoeffDomain,
     fine_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
@@ -585,7 +588,7 @@ fn run_compare_diagnostics(
         },
         coeff_change: Some(CoeffChangeComparisonSpec {
             target_domain: args.target_domain.clone(),
-            compare_codomain_regeneration: args.req.coeff_target.is_some(),
+            compare_codomain_regeneration: args.compare_codomain_regeneration,
             explicit_z_complex,
         }),
         collisions,
@@ -1050,10 +1053,12 @@ fn aggregate_compare_reading_outcomes(
 
     match crate::compose::modular_domain::append_compare_reading_domain_and_spectral(
         ctx,
-        args.coarse_mod,
-        args.fine_mod,
-        args.target_domain,
-        args.snap_opt,
+        &crate::compose::modular_domain::CompareReadingAuxTarget {
+            coarse_mod: args.coarse_mod,
+            fine_mod: args.fine_mod,
+            target_domain: args.target_domain,
+            snap_opt: args.snap_opt,
+        },
         &mut args.backends_used,
         &mut certs,
         &mut findings,

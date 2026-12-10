@@ -1,27 +1,25 @@
 //! `solve --future-req` 用の IR 低下・比較理論・基点・方向解析ヘルパー。
 
-use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
-    scalar_from_typed_ir_value,
-};
+use crate::poly_lower::expr_to_poly;
 use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
 use crate::solve::SolveRequest;
-use crate::solve::lower::{EntityTupleError, resolve_entity_tuples};
+use crate::solve::lower::{EntityTupleError, SolveLowerOutcome, resolve_entity_tuples};
 use crate::solve::lower_expr::{
-    MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env, collect_poly_missing,
-    entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
+    ChangeConstraintLowerer, FixedViewLowerCall, FormulaTupleLowerCall, TupleEnvArgs,
+    WhenFilterPolicy, WhenFilterSpec, build_tuple_poly_env, collect_poly_missing,
+    entity_or_arrow_qname,
 };
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrChangeClause, IrError, IrInvariant, IrSnapshot, IrView,
-    ResourceLimitInfo, UndeterminedCode, UnifiedIr,
+    IrChange, IrChangeClause, IrError, IrInvariant, IrSnapshot, ResourceLimitInfo, UndeterminedCode,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::poly::{AlgebraError, Poly, try_affine_rows};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
+use archsig_shigure::algebra::scalar_lit::{PolyVarRef, map_poly_vars};
 use archsig_shigure::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec,
     MultiLiftTheoryCompSpec,
@@ -111,6 +109,30 @@ fn map_freq_tuples(
     }
 }
 
+fn solve_outcome_to_freq_err(e: SolveLowerOutcome) -> FreqErrKind {
+    match e {
+        SolveLowerOutcome::Interrupted { signal, detail } => {
+            FreqErrKind::Interrupted(signal, detail)
+        }
+        SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        } => FreqErrKind::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+        },
+        SolveLowerOutcome::Ready(_) => freq_undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "unexpected Ready outcome during future_req lowering".to_owned(),
+        ),
+    }
+}
+
 pub(crate) struct FutureReqSpecArgs<'a> {
     pub(crate) ctx: &'a CompileCtx<'a>,
     pub(crate) snap_id: &'a str,
@@ -126,16 +148,11 @@ pub(crate) struct FutureReqSpecArgs<'a> {
 }
 
 struct LowerInvCtx<'a> {
-    ir: &'a UnifiedIr,
     snap_id: &'a str,
-    snap: &'a IrSnapshot,
     arg_vars: &'a BTreeMap<String, PolyExpr>,
     slot_post_map: &'a BTreeMap<(String, String), PolyExpr>,
-    domain: &'a CoeffDomain,
     explicit_bindings: &'a BTreeMap<String, (String, String)>,
-    mutable_type_fields: &'a BTreeSet<(String, String)>,
-    all_search_vars: &'a [String],
-    control: &'a archsig_common::control::Control,
+    lowerer: &'a ChangeConstraintLowerer<'a>,
 }
 
 pub(crate) fn build_future_req_spec(
@@ -172,6 +189,17 @@ pub(crate) fn build_future_req_spec(
     let mut all_search_vars: Vec<String> = internal_vars.to_vec();
     all_search_vars.extend(req_vars.iter().cloned());
 
+    let lowerer = ChangeConstraintLowerer {
+        ir: ctx.ir,
+        snap_id,
+        snap,
+        domain,
+        control: ctx.control,
+        search_vars: &all_search_vars,
+        mutable_type_fields: &mutable_type_fields,
+        allow_inequalities: false,
+    };
+
     let (active_tuples, slot_post_map) = lower_change_allow_posts(&AllowPostsCtx {
         ctx,
         snap_id,
@@ -180,21 +208,15 @@ pub(crate) fn build_future_req_spec(
         arg_vars: &arg_vars,
         domain,
         explicit_bindings: &req.bindings,
-        mutable_type_fields: &mutable_type_fields,
-        all_search_vars: &all_search_vars,
+        lowerer: &lowerer,
     })?;
 
     let inv_ctx = LowerInvCtx {
-        ir: ctx.ir,
         snap_id,
-        snap,
         arg_vars: &arg_vars,
         slot_post_map: &slot_post_map,
-        domain,
         explicit_bindings: &req.bindings,
-        mutable_type_fields: &mutable_type_fields,
-        all_search_vars: &all_search_vars,
-        control: ctx.control,
+        lowerer: &lowerer,
     };
 
     let mut laws = Vec::new();
@@ -372,31 +394,14 @@ fn solve_base_point_candidates(
 }
 
 fn subst_zero_req_vars(p: &PolyExpr, req_vars: &[String], zero: &ScalarLit) -> PolyExpr {
-    match p {
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v)
-            if req_vars.iter().any(|r| r == v) =>
-        {
-            PolyExpr::Const(zero.clone())
+    archsig_shigure::algebra::map_poly_vars(p, |v| {
+        let name = v.name();
+        if req_vars.iter().any(|r| r == name) {
+            Some(PolyExpr::Const(zero.clone()))
+        } else {
+            Some(PolyExpr::ParamVar(name.to_owned()))
         }
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
-            PolyExpr::ParamVar(v.clone())
-        }
-        PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(subst_zero_req_vars(a, req_vars, zero))),
-        PolyExpr::Add(a, b) => PolyExpr::Add(
-            Box::new(subst_zero_req_vars(a, req_vars, zero)),
-            Box::new(subst_zero_req_vars(b, req_vars, zero)),
-        ),
-        PolyExpr::Sub(a, b) => PolyExpr::Sub(
-            Box::new(subst_zero_req_vars(a, req_vars, zero)),
-            Box::new(subst_zero_req_vars(b, req_vars, zero)),
-        ),
-        PolyExpr::Mul(a, b) => PolyExpr::Mul(
-            Box::new(subst_zero_req_vars(a, req_vars, zero)),
-            Box::new(subst_zero_req_vars(b, req_vars, zero)),
-        ),
-        PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(subst_zero_req_vars(a, req_vars, zero)), *e),
-        other => other.clone(),
-    }
+    })
 }
 
 struct AllowPostsCtx<'a> {
@@ -407,8 +412,7 @@ struct AllowPostsCtx<'a> {
     arg_vars: &'a BTreeMap<String, PolyExpr>,
     domain: &'a CoeffDomain,
     explicit_bindings: &'a BTreeMap<String, (String, String)>,
-    mutable_type_fields: &'a BTreeSet<(String, String)>,
-    all_search_vars: &'a [String],
+    lowerer: &'a ChangeConstraintLowerer<'a>,
 }
 
 type ActivePostsResult = (
@@ -421,7 +425,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         .ch
         .params
         .iter()
-        .filter(|(_, t)| crate::solve::lower_expr::entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
         .cloned()
         .collect();
     let tuples = map_freq_tuples(
@@ -444,104 +448,41 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         ));
     }
 
-    let mut active_tuples = Vec::new();
-    if let Some(wexpr) = &ac.ch.when_expr {
-        if expr_touches_mutable_or_search(
-            wexpr,
-            &MutableScanCtx {
-                ir: ac.ctx.ir,
+    let mut dummy_missing = BTreeSet::new();
+    let ch_owner = format!("change `{}`", ac.ch.qname);
+    let active_tuples = ac
+        .lowerer
+        .filter_when_tuples(
+            WhenFilterSpec {
+                owner_kind_and_name: &ch_owner,
                 module_name: &ac.ch.module,
-                using_schemas: &ac.snap.using_schemas,
                 entity_params: &ent_params,
-                search_vars: ac.all_search_vars,
-                mutable_type_fields: ac.mutable_type_fields,
+                when_expr: ac.ch.when_expr.as_ref(),
+                policy: WhenFilterPolicy {
+                    check_mutable_guard: true,
+                    fail_on_missing: true,
+                    require_non_empty: true,
+                },
             },
-        ) {
-            return Err(freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
-                    "change `{}` `when` guard references mutable or search variable",
-                    ac.ch.qname
-                ),
-            ));
-        }
-        let mut w_missing = BTreeSet::new();
-        for tup in tuples {
-            match eval_fixed_when(
-                ac.ctx.ir,
-                ac.snap_id,
-                &ac.ch.module,
-                ac.snap,
-                wexpr,
-                &tup,
-                ac.ctx.control,
-            ) {
-                WhenEvalResult::True => active_tuples.push(tup),
-                WhenEvalResult::False => {}
-                WhenEvalResult::Missing { slots, .. } => w_missing.extend(slots),
-                WhenEvalResult::Interrupted(sig, msg) => {
-                    return Err(FreqErrKind::Interrupted(sig, msg));
-                }
-                WhenEvalResult::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                } => {
-                    return Err(FreqErrKind::Undetermined {
-                        code,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        limit_info,
-                    });
-                }
-                WhenEvalResult::Invalid(msg) => {
-                    return Err(freq_undet(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        msg,
-                    ));
-                }
-            }
-        }
-        if !w_missing.is_empty() {
-            return Err(FreqErrKind::Undetermined {
-                code: UndeterminedCode::UnobservedDependency,
-                detail: format!(
-                    "change `{}` `when` guard depends on {} missing slot(s)",
-                    ac.ch.qname,
-                    w_missing.len()
-                ),
-                missing_slots: w_missing,
-                limit_info: None,
-            });
-        }
-        if active_tuples.is_empty() {
-            return Err(freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!(
-                    "change `{}` `when` guard false on all subjects",
-                    ac.ch.qname
-                ),
-            ));
-        }
-    } else {
-        active_tuples = tuples;
-    }
+            tuples,
+            &mut dummy_missing,
+        )
+        .map_err(solve_outcome_to_freq_err)?;
 
+    let empty_post = BTreeMap::new();
     let mut slot_post_map = BTreeMap::new();
     for tup in &active_tuples {
-        let mut field_vars = BTreeMap::new();
-        insert_tuple_field_polys(ac.snap, tup, ac.domain, None, &mut field_vars);
-        let pre_env = PolyLowerEnv {
+        let pre_env = build_tuple_poly_env(TupleEnvArgs {
             ir: ac.ctx.ir,
-            snapshot_id: Some(ac.snap_id),
+            snap_id: ac.snap_id,
             module_name: &ac.ch.module,
-            domain: ac.domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params: tup.keys().cloned().collect(),
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: ac.arg_vars.clone(),
-        };
+            snap: ac.snap,
+            domain: ac.domain,
+            tup,
+            arg_vars: ac.arg_vars,
+            post_overrides: &empty_post,
+            separate_pre_post: false,
+        });
         for cl in &ac.ch.clauses {
             if let IrChangeClause::Allow {
                 target,
@@ -598,38 +539,51 @@ fn lower_change_goals_into_laws(
     if ch.goal_exprs.is_empty() {
         return Ok(());
     }
+    let ch_ent_params: Vec<(String, ResolvedType)> = ch
+        .params
+        .iter()
+        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .cloned()
+        .collect();
+    let mut unused_ineqs = Vec::new();
     for (ti, tup) in active_tuples.iter().enumerate() {
-        let env = build_tuple_poly_env(TupleEnvArgs {
-            ir: inv_ctx.ir,
-            snap_id: inv_ctx.snap_id,
-            module_name: &ch.module,
-            snap: inv_ctx.snap,
-            domain: inv_ctx.domain,
-            tup,
-            arg_vars: inv_ctx.arg_vars,
-            post_overrides: inv_ctx.slot_post_map,
-            separate_pre_post: true,
-        });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
-            let polys = formula_to_poly_equations(gexpr, &env).map_err(|e| {
-                poly_lower_err_to_freq_err(inv_ctx.snap_id, e, "goal lowering")
-            })?;
-            for (ei, p) in polys.into_iter().enumerate() {
-                let mut missing = BTreeSet::new();
-                collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);
-                if !missing.is_empty() {
-                    return Err(FreqErrKind::Undetermined {
-                        code: UndeterminedCode::UnobservedDependency,
-                        detail: format!("goal depends on {} unobserved slot(s)", missing.len()),
-                        missing_slots: missing,
-                        limit_info: None,
-                    });
-                }
-                let lname = format!("{}__goal_{gi}_t{ti}_e{ei}", ch.qname);
+            let mut eqs = Vec::new();
+            let mut missing = BTreeSet::new();
+            let label = format!("{}__goal_{gi}_t{ti}", ch.qname);
+            if let Some(early) = inv_ctx.lowerer.lower_formula(
+                FormulaTupleLowerCall {
+                    module_name: &ch.module,
+                    entity_params: &ch_ent_params,
+                    expr: gexpr,
+                    locs: Vec::new(),
+                    label_prefix: &label,
+                    tup,
+                    arg_vars: inv_ctx.arg_vars,
+                    post_overrides: inv_ctx.slot_post_map,
+                    separate_pre_post: true,
+                },
+                None,
+                &mut eqs,
+                &mut unused_ineqs,
+                &mut missing,
+            ) {
+                return Err(solve_outcome_to_freq_err(early));
+            }
+            if !missing.is_empty() {
+                return Err(FreqErrKind::Undetermined {
+                    code: UndeterminedCode::UnobservedDependency,
+                    detail: format!("goal depends on {} unobserved slot(s)", missing.len()),
+                    missing_slots: missing,
+                    limit_info: None,
+                });
+            }
+            for (ei, c) in eqs.into_iter().enumerate() {
+                let lname = format!("{label}_e{ei}");
                 if seen.insert(lname.clone()) {
                     out_laws.push(MultiLiftLawSpec {
                         name: lname,
-                        poly: normalize_poly_arg_to_state(&p),
+                        poly: normalize_poly_arg_to_state(&c.poly),
                     });
                 }
             }
@@ -645,7 +599,7 @@ fn lower_fixed_views_into_laws(
     seen: &mut BTreeSet<String>,
 ) -> Result<(), FreqErrKind> {
     for decl in &ch.fixed_decls {
-        let Ok(vw) = resolve_view_decl(inv_ctx.ir, decl) else {
+        let Ok(vw) = resolve_view_decl(inv_ctx.lowerer.ir, decl) else {
             continue;
         };
         if vw
@@ -664,58 +618,29 @@ fn lower_fixed_views_into_laws(
         let tuples = map_freq_tuples(
             resolve_entity_tuples(
                 inv_ctx.snap_id,
-                inv_ctx.snap,
+                inv_ctx.lowerer.snap,
                 &vw.params,
                 &BTreeMap::new(),
-                inv_ctx.ir.limits.max_enum_points,
+                inv_ctx.lowerer.ir.limits.max_enum_points,
             ),
             &vw.qname,
         )?;
-        lower_one_fixed_view(inv_ctx, vw, &tuples, out_laws, seen)?;
-    }
-    Ok(())
-}
-
-fn lower_one_fixed_view(
-    inv_ctx: &LowerInvCtx<'_>,
-    vw: &IrView,
-    tuples: &[BTreeMap<String, String>],
-    out_laws: &mut Vec<MultiLiftLawSpec>,
-    seen: &mut BTreeSet<String>,
-) -> Result<(), FreqErrKind> {
-    let empty_post = BTreeMap::new();
-    for (ti, tup) in tuples.iter().enumerate() {
-        let pre_env = build_tuple_poly_env(TupleEnvArgs {
-            ir: inv_ctx.ir,
-            snap_id: inv_ctx.snap_id,
-            module_name: &vw.module,
-            snap: inv_ctx.snap,
-            domain: inv_ctx.domain,
-            tup,
-            arg_vars: inv_ctx.arg_vars,
-            post_overrides: &empty_post,
-            separate_pre_post: false,
-        });
-        let post_env = build_tuple_poly_env(TupleEnvArgs {
-            ir: inv_ctx.ir,
-            snap_id: inv_ctx.snap_id,
-            module_name: &vw.module,
-            snap: inv_ctx.snap,
-            domain: inv_ctx.domain,
-            tup,
-            arg_vars: inv_ctx.arg_vars,
-            post_overrides: inv_ctx.slot_post_map,
-            separate_pre_post: false,
-        });
-        let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
-            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
-        })?;
-        let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
-            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
-        })?;
-        let diff = PolyExpr::diff(p_post, p_pre);
+        let mut eqs = Vec::new();
         let mut missing = BTreeSet::new();
-        collect_poly_missing(inv_ctx.snap_id, &diff, &mut missing);
+        inv_ctx
+            .lowerer
+            .lower_fixed_view_diffs(
+                FixedViewLowerCall {
+                    view: vw,
+                    view_tuples: &tuples,
+                    arg_vars: inv_ctx.arg_vars,
+                    post_overrides: inv_ctx.slot_post_map,
+                },
+                None,
+                &mut eqs,
+                &mut missing,
+            )
+            .map_err(solve_outcome_to_freq_err)?;
         if !missing.is_empty() {
             return Err(FreqErrKind::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
@@ -728,12 +653,13 @@ fn lower_one_fixed_view(
                 limit_info: None,
             });
         }
-        let lname = format!("fix_view_{}_t{ti}", vw.qname);
-        if seen.insert(lname.clone()) {
-            out_laws.push(MultiLiftLawSpec {
-                name: lname,
-                poly: normalize_poly_arg_to_state(&diff),
-            });
+        for c in eqs {
+            if seen.insert(c.label.clone()) {
+                out_laws.push(MultiLiftLawSpec {
+                    name: c.label,
+                    poly: normalize_poly_arg_to_state(&c.poly),
+                });
+            }
         }
     }
     Ok(())
@@ -745,129 +671,79 @@ fn lower_inv_into_laws(
     out_laws: &mut Vec<MultiLiftLawSpec>,
     seen: &mut BTreeSet<String>,
 ) -> Result<(), FreqErrKind> {
-    let tuples = map_freq_tuples(
+    let raw_tuples = map_freq_tuples(
         resolve_entity_tuples(
             inv_ctx.snap_id,
-            inv_ctx.snap,
+            inv_ctx.lowerer.snap,
             &inv.entity_params,
             inv_ctx.explicit_bindings,
-            inv_ctx.ir.limits.max_enum_points,
+            inv_ctx.lowerer.ir.limits.max_enum_points,
         ),
         &inv.qname,
     )?;
-    for (ti, tup) in tuples.iter().enumerate() {
-        if let Some(wexpr) = &inv.when_expr {
-            if expr_touches_mutable_or_search(
-                wexpr,
-                &MutableScanCtx {
-                    ir: inv_ctx.ir,
-                    module_name: &inv.module,
-                    using_schemas: &inv_ctx.snap.using_schemas,
-                    entity_params: &inv.entity_params,
-                    search_vars: inv_ctx.all_search_vars,
-                    mutable_type_fields: inv_ctx.mutable_type_fields,
+    let mut dummy_missing = BTreeSet::new();
+    let inv_owner = format!("invariant `{}`", inv.qname);
+    let kept = inv_ctx
+        .lowerer
+        .filter_when_tuples(
+            WhenFilterSpec {
+                owner_kind_and_name: &inv_owner,
+                module_name: &inv.module,
+                entity_params: &inv.entity_params,
+                when_expr: inv.when_expr.as_ref(),
+                policy: WhenFilterPolicy {
+                    check_mutable_guard: true,
+                    fail_on_missing: true,
+                    require_non_empty: false,
                 },
-            ) {
-                return Err(freq_undet(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!(
-                        "invariant `{}` `when` guard references mutable or search variable",
-                        inv.qname
-                    ),
-                ));
-            }
-            match eval_fixed_when(
-                inv_ctx.ir,
-                inv_ctx.snap_id,
-                &inv.module,
-                inv_ctx.snap,
-                wexpr,
+            },
+            raw_tuples,
+            &mut dummy_missing,
+        )
+        .map_err(solve_outcome_to_freq_err)?;
+
+    let mut unused_ineqs = Vec::new();
+    for (ti, tup) in kept.iter().enumerate() {
+        let mut eqs = Vec::new();
+        let mut missing = BTreeSet::new();
+        let label = format!("{}_t{ti}", inv.qname);
+        if let Some(early) = inv_ctx.lowerer.lower_formula(
+            FormulaTupleLowerCall {
+                module_name: &inv.module,
+                entity_params: &inv.entity_params,
+                expr: &inv.body,
+                locs: Vec::new(),
+                label_prefix: &label,
                 tup,
-                inv_ctx.control,
-            ) {
-                WhenEvalResult::True => {}
-                WhenEvalResult::False => continue,
-                WhenEvalResult::Missing { slots, .. } => {
-                    return Err(FreqErrKind::Undetermined {
-                        code: UndeterminedCode::UnobservedDependency,
-                        detail: format!(
-                            "invariant `{}` `when` guard depends on {} unobserved slot(s)",
-                            inv.qname,
-                            slots.len()
-                        ),
-                        missing_slots: slots,
-                        limit_info: None,
-                    });
-                }
-                WhenEvalResult::Interrupted(sig, msg) => {
-                    return Err(FreqErrKind::Interrupted(sig, msg));
-                }
-                WhenEvalResult::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                } => {
-                    return Err(FreqErrKind::Undetermined {
-                        code,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        limit_info,
-                    });
-                }
-                WhenEvalResult::Invalid(msg) => {
-                    return Err(freq_undet(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        msg,
-                    ));
-                }
-            }
+                arg_vars: inv_ctx.arg_vars,
+                post_overrides: inv_ctx.slot_post_map,
+                separate_pre_post: false,
+            },
+            None,
+            &mut eqs,
+            &mut unused_ineqs,
+            &mut missing,
+        ) {
+            return Err(solve_outcome_to_freq_err(early));
         }
-        let mut field_vars = BTreeMap::new();
-        insert_tuple_field_polys(
-            inv_ctx.snap,
-            tup,
-            inv_ctx.domain,
-            Some(inv_ctx.slot_post_map),
-            &mut field_vars,
-        );
-        let env = PolyLowerEnv {
-            ir: inv_ctx.ir,
-            snapshot_id: Some(inv_ctx.snap_id),
-            module_name: &inv.module,
-            domain: inv_ctx.domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params: tup.keys().cloned().collect(),
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: inv_ctx.arg_vars.clone(),
-        };
-        let polys = formula_to_poly_equations(&inv.body, &env).map_err(|e| {
-            poly_lower_err_to_freq_err(
-                inv_ctx.snap_id,
-                e,
-                &format!("future_req invariant `{}`", inv.qname),
-            )
-        })?;
-        for (ei, p) in polys.into_iter().enumerate() {
-            let mut missing = BTreeSet::new();
-            collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);
-            if !missing.is_empty() {
-                return Err(FreqErrKind::Undetermined {
-                    code: UndeterminedCode::UnobservedDependency,
-                    detail: format!(
-                        "future_req invariant `{}` depends on {} missing slot(s)",
-                        inv.qname,
-                        missing.len()
-                    ),
-                    missing_slots: missing,
-                    limit_info: None,
-                });
-            }
-            let lname = format!("{}_t{ti}_e{ei}", inv.qname);
+        if !missing.is_empty() {
+            return Err(FreqErrKind::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "future_req invariant `{}` depends on {} missing slot(s)",
+                    inv.qname,
+                    missing.len()
+                ),
+                missing_slots: missing,
+                limit_info: None,
+            });
+        }
+        for (ei, c) in eqs.into_iter().enumerate() {
+            let lname = format!("{label}_e{ei}");
             if seen.insert(lname.clone()) {
                 out_laws.push(MultiLiftLawSpec {
                     name: lname,
-                    poly: normalize_poly_arg_to_state(&p),
+                    poly: normalize_poly_arg_to_state(&c.poly),
                 });
             }
         }
@@ -875,63 +751,10 @@ fn lower_inv_into_laws(
     Ok(())
 }
 
-fn insert_tuple_field_polys(
-    snap: &IrSnapshot,
-    tup: &BTreeMap<String, String>,
-    domain: &CoeffDomain,
-    slot_post_map: Option<&BTreeMap<(String, String), PolyExpr>>,
-    field_vars: &mut BTreeMap<(String, String), PolyExpr>,
-) {
-    for (pname, sid) in tup {
-        let Some(subj) = snap.subjects.get(sid) else {
-            continue;
-        };
-        for (fname, fstate) in &subj.fields {
-            if let Some(pm) = slot_post_map
-                && let Some(ov) = pm.get(&(sid.clone(), fname.clone()))
-            {
-                field_vars.insert((pname.clone(), fname.clone()), ov.clone());
-                continue;
-            }
-            match fstate {
-                FieldState::Known { value, ty, .. } => {
-                    if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
-                        field_vars.insert((pname.clone(), fname.clone()), PolyExpr::constant(lit));
-                    }
-                }
-                FieldState::Missing { .. } => {
-                    field_vars.insert(
-                        (pname.clone(), fname.clone()),
-                        PolyExpr::unobserved(
-                            format!("{sid}.{fname}"),
-                            Some(provenance_to_source_ref(&subj.provenance)),
-                        ),
-                    );
-                }
-            }
-        }
-    }
-}
-
 fn normalize_poly_arg_to_state(p: &PolyExpr) -> PolyExpr {
-    match p {
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
-            PolyExpr::StateVar(v.clone())
+    map_poly_vars(p, |v| match v {
+        PolyVarRef::Param(name) | PolyVarRef::Arg(name) | PolyVarRef::State(name) => {
+            Some(PolyExpr::StateVar(name.to_owned()))
         }
-        PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(normalize_poly_arg_to_state(a))),
-        PolyExpr::Add(a, b) => PolyExpr::Add(
-            Box::new(normalize_poly_arg_to_state(a)),
-            Box::new(normalize_poly_arg_to_state(b)),
-        ),
-        PolyExpr::Sub(a, b) => PolyExpr::Sub(
-            Box::new(normalize_poly_arg_to_state(a)),
-            Box::new(normalize_poly_arg_to_state(b)),
-        ),
-        PolyExpr::Mul(a, b) => PolyExpr::Mul(
-            Box::new(normalize_poly_arg_to_state(a)),
-            Box::new(normalize_poly_arg_to_state(b)),
-        ),
-        PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(normalize_poly_arg_to_state(a)), *e),
-        other => other.clone(),
-    }
+    })
 }

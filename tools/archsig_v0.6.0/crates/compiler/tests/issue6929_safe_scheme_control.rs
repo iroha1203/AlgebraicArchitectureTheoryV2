@@ -3,7 +3,7 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{VerifyRequest, compile_and_run_verify};
+use archsig_compiler::{VerifyMode, VerifyRequest, compile_and_run_verify};
 use archsig_ir::{BackendKind, NextAction, UndeterminedCode, UnifiedIr, Verdict};
 use common::compile_inline;
 
@@ -21,9 +21,11 @@ fn run_all_words(
         &VerifyRequest {
             snapshot: Some(snap.to_owned()),
             targets,
-            all_words: true,
-            entity: Some(entity.to_owned()),
-            dual_probe,
+            mode: VerifyMode::SafeScheme {
+                entity: Some(entity.to_owned()),
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe,
+            },
             ..VerifyRequest::default()
         },
     )

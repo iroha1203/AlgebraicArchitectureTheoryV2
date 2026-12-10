@@ -134,12 +134,13 @@ pub use open_repair::{
     SubdivisionWitnessSpec, validate_open_repair_task,
 };
 pub use partial::{
-    AffinePartialPresentation, AffineRestrictionSpec, BackgroundConstraint, CheckedPartialTask,
-    FiberCoverageCheckSpec, FinitePartialPresentation, OpenDomainSpec, OpenOpTable, OpenRelTable,
-    PartialArithOp, PartialEvalLawSpec, PartialFormula, PartialOpSignature, PartialPredSignature,
+    AffinePartialPresentation, AffineRestrictionSpec, BackgroundConstraint, CheckedOpenDomainTask,
+    CheckedPartialTask, CheckedQuantifierHierarchyTask, FiberCoverageCheckSpec,
+    FinitePartialPresentation, OpenDomainSpec, OpenOpTable, OpenRelTable, PartialArithOp,
+    PartialEvalLawSpec, PartialFormula, PartialOpSignature, PartialPredSignature,
     PartialRecordKind, PartialRecordSpec, PartialRepresentation, PartialSlotDecl, PartialTaskSpec,
     PartialTerm, PartialTruth, PartialValue, QuantifierCompletionSpec, QuantifierHierarchySpec,
-    validate_partial_task,
+    validate_open_domain_task, validate_partial_task, validate_quantifier_hierarchy_task,
 };
 pub use path::{
     CheckedPathTask, ModelEndpoint, OneStepRule, PathKind, PathQueryMode, PathSpec,

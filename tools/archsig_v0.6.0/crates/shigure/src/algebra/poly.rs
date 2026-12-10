@@ -999,10 +999,7 @@ mod try_affine_row_tests {
         };
         assert_eq!(
             aff.try_affine_row(2),
-            Some((
-                vec![BigInt::from(2), BigInt::from(-3)],
-                BigInt::from(-5),
-            ))
+            Some((vec![BigInt::from(2), BigInt::from(-3)], BigInt::from(-5),))
         );
         // Out-of-bounds variable index -> None
         assert_eq!(aff.try_affine_row(1), None);

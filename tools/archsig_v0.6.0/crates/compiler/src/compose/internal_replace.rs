@@ -11,9 +11,9 @@ use crate::poly_lower::{
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_interrupted, finalize_undetermined_outcome, handle_eval_err_or_undet,
-    run_shigure_guarded, run_shigure_validated, slot_keys_to_missing_slots,
+    CompileCtx, UndeterminedOutcomeArgs, eval_err_to_ir, finalize_interrupted,
+    finalize_undetermined_outcome, handle_eval_err_or_undet, run_shigure_guarded,
+    run_shigure_validated, slot_keys_to_missing_slots,
 };
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey};
@@ -42,49 +42,63 @@ pub fn run_internal_replace(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::InternalReplace {
+        exposes: req_exposes,
+        correspondences: _,
+        snapshots,
+        change,
+        before_law,
+        after_law,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected InternalReplace compose mode",
+        ));
+    };
     let backends = vec![BackendKind::OpenRepair];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("internal_replace".to_owned())),
         (
             "exposes",
-            WireJson::Arr(req.exposes.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(req_exposes.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "before_law",
-            req.before_law
+            before_law
                 .as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
         (
             "after_law",
-            req.after_law
+            after_law
                 .as_ref()
                 .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
         ),
     ]);
 
-    if req.exposes.is_empty() {
+    if req_exposes.is_empty() {
         return Err(IrError::usage(
             "missing_flag",
             "`compose --internal-replace` requires `--expose <ExposeDecl>`",
         ));
     }
-    let before_mod = req.before_law.as_deref().ok_or_else(|| {
+    let before_mod = before_law.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --internal-replace` requires `--before-law <LawModule>`",
         )
     })?;
-    let after_mod = req.after_law.as_deref().ok_or_else(|| {
+    let after_mod = after_law.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --internal-replace` requires `--after-law <LawModule>`",
         )
     })?;
 
-    let mut exposes = Vec::with_capacity(req.exposes.len());
+    let mut exposes = Vec::with_capacity(req_exposes.len());
     let mut shared_type_fields = BTreeSet::new();
-    for en in &req.exposes {
+    for en in req_exposes {
         let ex = resolve_expose(ctx.ir, en)?;
         shared_type_fields.extend(ex.reads_fields.iter().cloned());
         exposes.push(ex);
@@ -111,7 +125,7 @@ pub fn run_internal_replace(
         );
     }
 
-    let snap_opt = if let Some(explicit) = req.snapshots.first() {
+    let snap_opt = if let Some(explicit) = snapshots.first() {
         let sid = archsig_eval::verify_eval::resolve_target_snapshot(ctx.ir, Some(explicit))
             .map_err(eval_err_to_ir)?;
         ctx.ir.object_model.snapshots.get(&sid)
@@ -288,7 +302,7 @@ pub fn run_internal_replace(
         );
     }
 
-    let scopes = if let Some(ch_name) = &req.change {
+    let scopes = if let Some(ch_name) = change {
         let ch = resolve_change_ir(ctx.ir, ch_name)?;
         let mut allowed_b = Vec::new();
         let mut allowed_a = Vec::new();
@@ -543,11 +557,8 @@ fn finalize_lower_side_stop(
             detail,
         } => {
             if !missing_slots.is_empty() {
-                let mslots = slot_keys_to_missing_slots(
-                    ctx.ir,
-                    snap_id.unwrap_or(""),
-                    &missing_slots,
-                );
+                let mslots =
+                    slot_keys_to_missing_slots(ctx.ir, snap_id.unwrap_or(""), &missing_slots);
                 finalize_undetermined_outcome(
                     ctx,
                     cache_key,
@@ -686,10 +697,8 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, Lo
                 });
             }
             Err(PolyLowerError::Unobserved(raw)) => {
-                let missing_slots = crate::shigure_bridge::raw_slots_to_keys(
-                    snap_opt.map(|s| s.id.as_str()),
-                    &raw,
-                );
+                let missing_slots =
+                    crate::shigure_bridge::raw_slots_to_keys(snap_opt.map(|s| s.id.as_str()), &raw);
                 return Err(LowerSideStop::Undetermined {
                     code: UndeterminedCode::UnobservedDependency,
                     limit_info: None,
@@ -748,17 +757,26 @@ fn build_strict_iso_from_corrs(
     leaked_type_fields: &BTreeSet<(String, String)>,
     (before_internal, after_internal): (&[String], &[String]),
 ) -> IrResult<Result<Option<StrictIsoWitnessSpec>, EvalError>> {
+    let ComposeRequest::InternalReplace {
+        correspondences, ..
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected InternalReplace compose mode",
+        ));
+    };
     let ir = ctx.ir;
-    if req.correspondences.is_empty() {
+    if correspondences.is_empty() {
         return Ok(Ok(None));
     }
-    if req.correspondences.len() > 1 {
+    if correspondences.len() > 1 {
         return Err(IrError::usage(
             "conflicting_flags",
             "`compose --internal-replace` accepts at most one `--correspondence`",
         ));
     }
-    let corr = resolve_correspondence_ir(ir, &req.correspondences[0])?;
+    let corr = resolve_correspondence_ir(ir, &correspondences[0])?;
     let Some((lp_name, _)) = corr.left_params.first() else {
         return Ok(Ok(None));
     };
@@ -818,7 +836,10 @@ fn build_strict_iso_from_corrs(
                         penv.snapshot_id,
                         e,
                         UndeterminedCode::ApplicabilityConditionNotMet,
-                        &format!("correspondence `{}` lift `{field}` lowering failed", corr.qname),
+                        &format!(
+                            "correspondence `{}` lift `{field}` lowering failed",
+                            corr.qname
+                        ),
                     )));
                 }
             };

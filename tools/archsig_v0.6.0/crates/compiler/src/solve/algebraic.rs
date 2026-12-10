@@ -1,11 +1,12 @@
 //! 経路 2（`Z` SNF）・経路 3（`Q` 半空間 dispatch）・経路 4（多項式 / `Fp` / `Rabinowitsch`）。
 
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, finalize_interrupted, map_silence_reason, run_shigure_guarded,
+    CompileCtx, eval_err_to_ir, finalize_interrupted, run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_advanced::{
-    ZPolySlicePair, dispatch_fp_algebraic, try_hensel_newton_solve,
+    CascadeFinalizeCtx, dispatch_fp_algebraic, extract_baseline_hint_q, extract_baseline_hint_z,
+    finalize_system_cascade_outcome,
 };
 use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, LowerUndetArgs, RefutedDiagArgs,
@@ -16,25 +17,22 @@ use crate::solve::algebraic_finalize::{
 };
 use crate::solve::coalgebra_solve::solve_mixed_coalgebra;
 use crate::solve::lower::{SolveLowerOutcome, lower_solve_problem};
-use crate::solve::restore::{
-    bigint_slice_to_param_map, is_unit_scalar, rat_slice_to_param_map, sample_affine_points_q,
-    sample_affine_points_z,
-};
+use crate::solve::restore::{bigint_slice_to_param_map, sample_affine_points_z};
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange, IrError, IrResult,
     ResponseEnvelope, Severity, UndeterminedCode, WireJson,
 };
+use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::linear::{
-    AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
-    solve_polynomial_system_q,
+    AffineSolutionQ, AffineSolutionZ, solve_affine_q, solve_affine_z,
 };
 use archsig_shigure::algebra::poly::{Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::scalar::Rat;
-use archsig_shigure::algebra::{ExprBindings, rabinowitsch_solve};
-use archsig_shigure::ir::change::PointDomain;
-use archsig_shigure::ir::result::SilenceReason;
+use archsig_shigure::algebra::system_solve::{
+    SystemCascadeOptions, solve_q_system_cascade, solve_z_system_cascade,
+};
 use archsig_shigure::ir::term::CoeffDomain;
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
@@ -98,7 +96,7 @@ pub fn run_solve_algebraic(
     let var_order = VarOrder::new(prob.search_vars.clone())
         .map_err(|e| IrError::invalid("var_order", e.to_string()))?;
     let bindings = ExprBindings::params_only(&var_order);
-    let max_cands = req.max_candidates.unwrap_or(8);
+    let max_cands = req.max_candidates().unwrap_or(8);
     let dctx = DomainDispatchCtx {
         ctx,
         prob: &prob,
@@ -181,157 +179,44 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
     }
 
     let eqs_q: Vec<Poly<Rat>> = eqs_z.iter().map(lift_poly_z_to_q).collect();
-    let invs_q: Vec<Poly<Rat>> = invs_z.iter().map(lift_poly_z_to_q).collect();
-
-    if !invs_z.is_empty() && eqs_z.iter().all(Poly::is_affine) {
-        let Some((mat, rhs)) = try_affine_rows(&eqs_z, num_vars) else {
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: "non-affine polynomial rejected by Z SNF solver".to_owned(),
-                acts: Vec::new(),
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
-        };
-        let snf_res =
-            match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_z(&mat, &rhs, num_vars))
-            {
-                Ok(Ok(r)) => r,
-                Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-                Err(e) => {
-                    return crate::solve::ariadne_finalize::handle_diag_eval_error(
-                        dctx,
-                        vec![BackendKind::Snf],
-                        e,
-                    );
-                }
-            };
-        match snf_res {
-            AffineSolutionZ::Inconsistent {
-                row_certificate,
-                divisor,
-                rhs_value,
-                verified,
-            } => {
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "empty_witness".to_owned(),
-                    snf_empty_witness_json(
-                        &row_certificate,
-                        divisor.as_ref(),
-                        &rhs_value,
-                        verified,
-                    ),
-                );
-                return finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::Snf],
-                        eqs_q: &eqs_q,
-                        z_affine: Some((mat, rhs)),
-                        has_open_conditions: false,
-                        has_ineq: false,
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: integer SNF system has no Z solution before invertibility check",
-                            prob.change_qname
-                        ),
-                    },
-                );
-            }
-            AffineSolutionZ::Consistent {
-                particular,
-                kernel_basis,
-                ..
-            } if kernel_basis.is_empty() => {
-                let param_map = bigint_slice_to_param_map(dctx.var_order.vars(), &particular);
-                let mut all_units = true;
-                for inv_c in &prob.invertibles {
-                    match crate::solve::restore::eval_poly_expr_at_checked(
-                        &inv_c.poly,
-                        &param_map,
-                        &prob.domain,
-                        dctx.ctx.ir.limits.max_bigint_bits,
-                        dctx.ctx.control,
-                    ) {
-                        Ok(lit) if !is_unit_scalar(&lit, &CoeffDomain::Z) => {
-                            all_units = false;
-                            break;
-                        }
-                        Ok(_) => {}
-                        Err(e) => {
-                            return crate::solve::ariadne_finalize::handle_diag_eval_error(
-                                dctx,
-                                vec![BackendKind::Snf, BackendKind::ShigureSolve],
-                                e,
-                            );
-                        }
-                    }
-                }
-                if all_units {
-                    return finalize_candidates_established(
-                        dctx,
-                        EstablishedArgs {
-                            backends: vec![BackendKind::Snf, BackendKind::ShigureSolve],
-                            param_sets: vec![param_map],
-                            has_freedom: false,
-                            certs: BTreeMap::new(),
-                            findings: Vec::new(),
-                            summary: format!(
-                                "{}: unique Z unit solution verified",
-                                prob.change_qname
-                            ),
-                        },
-                    );
-                }
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "empty_witness".to_owned(),
-                    WireJson::obj([
-                        (
-                            "kind",
-                            WireJson::Str("unique_z_non_unit_invertible".to_owned()),
-                        ),
-                        (
-                            "candidate",
-                            WireJson::Obj(
-                                param_map
-                                    .iter()
-                                    .map(|(k, v)| (k.clone(), WireJson::Str(v.to_string())))
-                                    .collect(),
-                            ),
-                        ),
-                        ("verified", WireJson::Bool(true)),
-                    ]),
-                );
-                return finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::Snf, BackendKind::ShigureSolve],
-                        eqs_q: &eqs_q,
-                        z_affine: Some((mat, rhs)),
-                        has_open_conditions: true,
-                        has_ineq: false,
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: unique integer candidate violates Z unit (`+/-1`) invertibility",
-                            prob.change_qname
-                        ),
-                    },
-                );
-            }
-            AffineSolutionZ::Consistent { .. } => {}
+    let z_affine = if eqs_z.iter().all(Poly::is_affine) {
+        try_affine_rows(&eqs_z, num_vars)
+    } else {
+        None
+    };
+    let hint_z = extract_baseline_hint_z(prob, dctx.var_order);
+    let limits = ctx.ir.limits.clone();
+    let opts = SystemCascadeOptions {
+        max_candidates: dctx.max_cands,
+        max_enum_points: limits.max_enum_points,
+        max_fp_points: limits.max_fp_points,
+        baseline_hint_z: hint_z.as_deref(),
+        check_unique_z_invertibles: true,
+        ..SystemCascadeOptions::default()
+    };
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_z_system_cascade(&eqs_z, &invs_z, dctx.var_order, &opts, &limits)
+    }) {
+        Ok(Ok(o)) => o,
+        Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
+        Err(e) => {
+            return crate::solve::ariadne_finalize::handle_diag_eval_error(
+                dctx,
+                vec![BackendKind::ShigureSolve],
+                e,
+            );
         }
-    }
-
-    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, Some((&eqs_z, &invs_z)))
+    };
+    finalize_system_cascade_outcome(
+        dctx,
+        outcome,
+        CascadeFinalizeCtx {
+            eqs_q: &eqs_q,
+            z_affine,
+            has_open_conditions: false,
+            modulus: None,
+        },
+    )
 }
 
 fn solve_z_affine_snf(
@@ -370,7 +255,13 @@ fn solve_z_affine_snf(
 
     let mut extra_findings = Vec::new();
     let mut certs = BTreeMap::new();
-    if dctx.req.rational_relax {
+    if matches!(
+        dctx.req.mode,
+        crate::solve::SolveMode::Standard {
+            rational_relax: true,
+            ..
+        }
+    ) {
         let mat_q: Vec<Vec<Rat>> = mat
             .iter()
             .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
@@ -569,132 +460,32 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         return solve_q_halfspace(dctx, &eqs_q, &ineqs_q);
     }
 
-    if invs_q.is_empty() && eqs_q.iter().all(Poly::is_affine) {
-        if let Some((env, ev, _)) = crate::solve::ariadne_solve::try_ariadne_solve(
+    if invs_q.is_empty()
+        && eqs_q.iter().all(Poly::is_affine)
+        && let Some((env, ev, _)) = crate::solve::ariadne_solve::try_ariadne_solve(
             dctx,
             &eqs_q,
             &Rat::zero(),
             false,
             &eqs_q,
-        )? {
-            return Ok((env, ev));
-        }
-        let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_polynomial_system_q(&eqs_q, &[], dctx.var_order, &PointDomain::RationalPoints)
-        }) {
-            Ok(o) => o,
-            Err(e) => {
-                return crate::solve::ariadne_finalize::handle_diag_eval_error(
-                    dctx,
-                    vec![BackendKind::ShigureSolve],
-                    e,
-                );
-            }
-        };
-        return match outcome {
-            SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
-                particular,
-                kernel_basis,
-                verified,
-            }) => {
-                let pts = sample_affine_points_q(&particular, &kernel_basis, &[], dctx.max_cands);
-                let param_sets: Vec<_> = pts
-                    .iter()
-                    .map(|p| rat_slice_to_param_map(dctx.var_order.vars(), p))
-                    .collect();
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "affine_q".to_owned(),
-                    WireJson::obj([
-                        ("kernel_dim", WireJson::Nat(kernel_basis.len() as u64)),
-                        ("verified", WireJson::Bool(verified)),
-                    ]),
-                );
-                finalize_candidates_established(
-                    dctx,
-                    EstablishedArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        param_sets,
-                        has_freedom: !kernel_basis.is_empty(),
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!("{}: exact Q affine solution(s) found", prob.change_qname),
-                    },
-                )
-            }
-            SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent {
-                certificate,
-                verified,
-            }) => {
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "empty_witness".to_owned(),
-                    WireJson::obj([
-                        ("kind", WireJson::Str("rational_row_certificate".to_owned())),
-                        (
-                            "certificate",
-                            WireJson::Arr(
-                                certificate
-                                    .iter()
-                                    .map(|r| WireJson::Str(r.to_string()))
-                                    .collect(),
-                            ),
-                        ),
-                        ("verified", WireJson::Bool(verified)),
-                    ]),
-                );
-                finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        eqs_q: &eqs_q,
-                        z_affine: None,
-                        has_open_conditions: false,
-                        has_ineq: false,
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!("{}: no rational solution exists", prob.change_qname),
-                    },
-                )
-            }
-            SystemPointOutcome::Undetermined(reason) => {
-                crate::solve::algebraic_finalize::finalize_solve_silence_reason(
-                    dctx,
-                    BackendKind::ShigureSolve,
-                    &reason,
-                )
-            }
-            _ => finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: "unexpected outcome from affine Q solver".to_owned(),
-                acts: Vec::new(),
-                inputs_doc: dctx.inputs_doc.clone(),
-            }),
-        };
+        )?
+    {
+        return Ok((env, ev));
     }
 
-    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, None)
-}
-
-fn solve_nonlinear_q_or_z(
-    dctx: &DomainDispatchCtx<'_>,
-    eqs_q: &[Poly<Rat>],
-    invs_q: &[Poly<Rat>],
-    z_polys_opt: Option<ZPolySlicePair<'_>>,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let is_z_domain = z_polys_opt.is_some();
-    let ctx = dctx.ctx;
-    let prob = dctx.prob;
-    let rab = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        rabinowitsch_solve(eqs_q, invs_q, dctx.var_order)
+    let hint_q = extract_baseline_hint_q(prob, dctx.var_order);
+    let limits = ctx.ir.limits.clone();
+    let opts = SystemCascadeOptions {
+        max_candidates: dctx.max_cands,
+        max_enum_points: limits.max_enum_points,
+        max_fp_points: limits.max_fp_points,
+        baseline_hint_q: hint_q.as_deref(),
+        ..SystemCascadeOptions::default()
+    };
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_q_system_cascade(&eqs_q, &invs_q, dctx.var_order, &opts, &limits)
     }) {
-        Ok(Ok(r)) => r,
+        Ok(Ok(o)) => o,
         Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
         Err(e) => {
             return crate::solve::ariadne_finalize::handle_diag_eval_error(
@@ -704,109 +495,16 @@ fn solve_nonlinear_q_or_z(
             );
         }
     };
-
-    if rab.is_empty_over_closure {
-        let mut certs = BTreeMap::new();
-        if let Some(ew) = &rab.empty_witness {
-            certs.insert("empty_witness".to_owned(), ew.to_json());
-        }
-        return finalize_refuted_with_diagnosis(
-            dctx,
-            RefutedDiagArgs {
-                backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                eqs_q,
-                z_affine: None,
-                has_open_conditions: !invs_q.is_empty(),
-                has_ineq: false,
-                certs,
-                findings: Vec::new(),
-                summary: format!(
-                    "{}: system has empty Nullstellensatz locus (1 in ideal)",
-                    prob.change_qname
-                ),
-            },
-        );
-    }
-
-    let num_vars = dctx.var_order.len();
-    if !is_z_domain
-        && let Some((mat, rhs)) = try_affine_rows(&rab.parameter_equations, num_vars)
-    {
-        let q_sol =
-            match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, num_vars))
-            {
-                Ok(Ok(sol)) => sol,
-                Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return finalize_interrupted(
-                        ctx,
-                        "solve",
-                        dctx.canon,
-                        signal,
-                        detail,
-                        vec![BackendKind::ShigureSolve],
-                        dctx.inputs_doc.clone(),
-                    );
-                }
-                Err(e) => return Err(eval_err_to_ir(e)),
-            };
-        if let AffineSolutionQ::Consistent {
-            particular,
-            kernel_basis,
-            ..
-        } = q_sol
-        {
-            let pts = sample_affine_points_q(&particular, &kernel_basis, invs_q, dctx.max_cands);
-            if !pts.is_empty() {
-                let param_sets: Vec<_> = pts
-                    .iter()
-                    .map(|p| rat_slice_to_param_map(dctx.var_order.vars(), p))
-                    .collect();
-                return finalize_candidates_established(
-                    dctx,
-                    EstablishedArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        param_sets,
-                        has_freedom: !kernel_basis.is_empty(),
-                        certs: BTreeMap::new(),
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: Gröbner reduction produced constructive Q solution(s)",
-                            prob.change_qname
-                        ),
-                    },
-                );
-            }
-        }
-    }
-
-    if let Some(hensel_out) = try_hensel_newton_solve(dctx, eqs_q, invs_q, z_polys_opt)? {
-        return Ok(hensel_out);
-    }
-
-    let pd = if is_z_domain {
-        PointDomain::IntegerPoints
-    } else {
-        PointDomain::RationalPoints
-    };
-    let reason = SilenceReason::NonLinearRationalOrIntegerExistence {
-        point_domain: pd,
-        detail: "ideal is nonempty over algebraic closure, but Q/Z point existence for nonlinear system is out of scope"
-            .to_owned(),
-    };
-    let (code, detail, acts) = map_silence_reason(&reason);
-    finalize_silence(SilenceArgs {
-        ctx,
-        change_qname: &prob.change_qname,
-        canon: dctx.canon,
-        cache_key: dctx.cache_key,
-        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-        code,
-        limit_info: None,
-        detail,
-        acts,
-        inputs_doc: dctx.inputs_doc.clone(),
-    })
+    finalize_system_cascade_outcome(
+        dctx,
+        outcome,
+        CascadeFinalizeCtx {
+            eqs_q: &eqs_q,
+            z_affine: None,
+            has_open_conditions: !invs_q.is_empty(),
+            modulus: None,
+        },
+    )
 }
 
 fn dispatch_fp_domain(

@@ -1,13 +1,11 @@
 //! Stage B-4 `triage` 制約低下ヘルパ（Finding 4 対応）。
 
-use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
-    InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
-    subject_matches_inv,
+    InvSupportInfo, analyze_invariant_support, field_matches_support_set, subject_matches_inv,
 };
-use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, formula_to_poly_equations, poly_to_affine_row,
-    scalar_from_typed_ir_value,
+use crate::poly_lower::{PolyLowerError, scalar_from_typed_ir_value};
+use crate::revision_lowerer::{
+    AllowedTupleEvalSpec, MissingTuplePolicy, RevisionConstraintLowerer, RevisionStopInfo,
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::lower_fast::{
@@ -16,15 +14,12 @@ use crate::triage::lower_fast::{
 };
 use crate::triage::push_triage_non_scalar_violation;
 use archsig_common::control::Control;
-use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
-use archsig_ir::model::{FieldState, IrRat, IrSnapshot, IrSubject, IrValue};
-use archsig_ir::{Finding, IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
+use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
+use archsig_ir::{Finding, IrInvariant, IrRat, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate};
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_bigint::BigInt;
-use num_traits::Zero;
+use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct TriageLowerCtx<'a> {
@@ -38,6 +33,27 @@ pub(crate) struct TriageLowerCtx<'a> {
     pub covered_missing_coords: &'a BTreeSet<String>,
     pub control: &'a Control,
     pub dep_mode: crate::inv_support::DepAnalysisMode,
+}
+
+impl<'a> TriageLowerCtx<'a> {
+    fn revision_lowerer(&self) -> RevisionConstraintLowerer<'a> {
+        RevisionConstraintLowerer {
+            ir: self.ir,
+            domain: self.coeff_domain,
+            field_types: self.field_types,
+            dep_mode: self.dep_mode,
+            control: self.control,
+        }
+    }
+}
+
+fn map_rev_stop(s: RevisionStopInfo) -> TriageEvalUndetermined {
+    TriageEvalUndetermined {
+        code: s.code,
+        limit_info: s.limit_info,
+        missing_slots: s.missing_slots,
+        detail: s.detail,
+    }
 }
 
 pub(crate) struct TriageEvalUndetermined {
@@ -164,7 +180,6 @@ fn enumerate_allowed_tuples(
 ) -> archsig_eval::EvalResult<Result<AllowedTupleEnumResult, TriageEvalUndetermined>> {
     let related_set: BTreeSet<String> = related_coords.iter().map(|(c, _, _)| c.clone()).collect();
     let mut per_coord_vals: Vec<Vec<ScalarLit>> = Vec::with_capacity(related_coords.len());
-    let mut prod = 1usize;
     for (name, subj_id, fname) in related_coords {
         let vals: Vec<ScalarLit> = if pin_non_candidate_known
             && !is_coord_in_candidates(lc, subj_id, fname)
@@ -179,115 +194,46 @@ fn enumerate_allowed_tuples(
                 .map(|s| s.iter().cloned().collect())
                 .unwrap_or_default()
         };
-        prod = prod.saturating_mul(vals.len().max(1));
-        if prod > lc.ir.limits.max_enum_points {
-            return Ok(Err(TriageEvalUndetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                limit_info: Some(ResourceLimitInfo::new(
-                    "max_enum_points",
-                    lc.ir.limits.max_enum_points as u64,
-                    prod as u64,
-                )),
-                missing_slots: BTreeSet::new(),
-                detail: format!(
-                    "triage finite constraint enumeration exceeds max_enum_points ({})",
-                    lc.ir.limits.max_enum_points
-                ),
-            }));
-        }
         per_coord_vals.push(vals);
     }
 
-    let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
-    for vals in &per_coord_vals {
-        let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
-        for base in &tuples {
-            for v in vals {
-                let mut row = base.clone();
-                row.push(v.clone());
-                next.push(row);
-            }
+    let known_expandable_coords: BTreeSet<String> = lc.coord_domains.keys().cloned().collect();
+    let eval_spec = AllowedTupleEvalSpec {
+        snap_id: lc.snap_id,
+        inv,
+        base_overlay: None,
+        insert_as_opt: true,
+        bindings,
+        related_coords,
+        per_coord_vals: &per_coord_vals,
+        limit_label: "triage",
+        missing_policy: MissingTuplePolicy::KeepAndReportMissing {
+            known_expandable_coords,
+            related_coord_set: related_set.clone(),
+        },
+        suppress_other_undetermined: false,
+    };
+    let lowerer = lc.revision_lowerer();
+    match lowerer.eval_allowed_tuples(&eval_spec, missing_slots)? {
+        Ok(Some(res)) => {
+            let extra_coords = if res.expandable_missing.is_empty() {
+                Vec::new()
+            } else {
+                collect_expandable_missing_coords(lc, &res.expandable_missing, &related_set)
+            };
+            Ok(Ok(AllowedTupleEnumResult {
+                valid_tuples: res.valid_tuples,
+                hit_missing: res.hit_missing,
+                extra_coords,
+            }))
         }
-        tuples = next;
+        Ok(None) => Ok(Ok(AllowedTupleEnumResult {
+            valid_tuples: Vec::new(),
+            hit_missing: false,
+            extra_coords: Vec::new(),
+        })),
+        Err(stop) => Ok(Err(map_rev_stop(stop))),
     }
-
-    let mut valid_tuples = Vec::new();
-    let mut hit_missing = false;
-    for tup in tuples {
-        let mut overrides = BTreeMap::new();
-        for ((_, subj_id, fname), lit) in related_coords.iter().zip(&tup) {
-            let coord = format!("{subj_id}.{fname}");
-            let ty = lc
-                .field_types
-                .get(&coord)
-                .cloned()
-                .unwrap_or(ResolvedType::Z);
-            overrides.insert(
-                (subj_id.clone(), fname.clone()),
-                Some(scalar_to_ir_value(lit, &ty)?),
-            );
-        }
-        let mut overlay = SnapshotOverlay::for_snapshot(lc.snap_id);
-        for (k, v) in overrides {
-            overlay.insert_opt(k, v);
-        }
-        let opts = VerifyEvalOptions {
-            snapshot: Some(lc.snap_id.to_owned()),
-            targets: vec![inv.qname.clone()],
-            bindings: bindings.clone(),
-            overlay: Some(overlay),
-            excluded_subjects: None,
-        };
-        let outcomes = evaluate_invariants(lc.ir, &opts, Some(lc.control))?;
-        if let Some(first) = outcomes.first() {
-            match &first.status {
-                InvariantStatus::Established { .. } => valid_tuples.push(tup),
-                InvariantStatus::Refuted { .. } => {}
-                InvariantStatus::Undetermined {
-                    code,
-                    limit_info,
-                    missing_slots: ms,
-                    detail,
-                    ..
-                } => {
-                    if *code == UndeterminedCode::UnobservedDependency || !ms.is_empty() {
-                        let extras = collect_expandable_missing_coords(lc, ms, &related_set);
-                        if !extras.is_empty() {
-                            return Ok(Ok(AllowedTupleEnumResult {
-                                valid_tuples: Vec::new(),
-                                hit_missing: false,
-                                extra_coords: extras,
-                            }));
-                        }
-                        if ms.is_empty() {
-                            return Ok(Err(TriageEvalUndetermined {
-                                code: *code,
-                                limit_info: limit_info.clone(),
-                                missing_slots: BTreeSet::new(),
-                                detail: detail.clone(),
-                            }));
-                        }
-                        hit_missing = true;
-                        missing_slots.extend(ms.iter().cloned());
-                        valid_tuples.push(tup);
-                    } else {
-                        return Ok(Err(TriageEvalUndetermined {
-                            code: *code,
-                            limit_info: limit_info.clone(),
-                            missing_slots: ms.clone(),
-                            detail: detail.clone(),
-                        }));
-                    }
-                }
-            }
-        }
-    }
-
-    Ok(Ok(AllowedTupleEnumResult {
-        valid_tuples,
-        hit_missing,
-        extra_coords: Vec::new(),
-    }))
 }
 
 fn enumerate_with_expansion(
@@ -492,21 +438,19 @@ fn lower_single_triage_subject(
     subj: &IrSubject,
 ) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
     let mut sub_out = LoweredTriageConstraints::default();
-    let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
-        ir: lc.ir,
-        control: lc.control,
-        snap: lc.snap,
-        snap_id: lc.snap_id,
-        inv: env.inv,
-        root_id: subj_id,
-        info: env.inv_info,
-        overlay: None,
-        ref_graph: Some(env.ref_graph),
-        varying_coords: env.varying_coords,
-        coord_domains: lc.coord_domains,
-        field_types: lc.field_types,
-        dep_mode: lc.dep_mode,
-    })?;
+    let lowerer = lc.revision_lowerer();
+    let reachable_ids =
+        lowerer.collect_1param_reachable_ids(crate::revision_lowerer::Reachable1ParamQuery {
+            snap: lc.snap,
+            snap_id: lc.snap_id,
+            inv: env.inv,
+            root_id: subj_id,
+            info: env.inv_info,
+            overlay: None,
+            ref_graph: env.ref_graph,
+            varying_coords: env.varying_coords,
+            coord_domains: lc.coord_domains,
+        })?;
     let mut seen_coords = BTreeSet::new();
     let mut subj_related_coords = Vec::new();
     let mut subj_has_uncovered_missing = false;
@@ -779,9 +723,10 @@ fn triage_poly_lower_err(
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
             Err(EvalError::resource_limit(info, detail))
         }
-        PolyLowerError::UnsupportedCoeffDomain(msg) => {
-            Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
-        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => Err(EvalError::undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            msg,
+        )),
         PolyLowerError::Unobserved(raw) => {
             missing_slots.extend(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), raw));
             Ok(())
@@ -799,66 +744,40 @@ fn try_lower_homogeneous_linear_for_subject(
     inv_info: &InvSupportInfo,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Option<Vec<RevisionConstraintSpec>>> {
-    if lc.dep_mode == crate::inv_support::DepAnalysisMode::NaiveOracle
-        || inv.when_expr.is_some()
-        || inv.entity_params.len() != 1
-        || inv_info.has_quant
-        || inv_info
-            .support_fields
-            .iter()
-            .any(|(ent, _)| !entity_matches_qname(&subj.type_qname, ent))
-    {
-        return Ok(None);
-    }
-    let (param_name, _) = &inv.entity_params[0];
-    let mut field_vars = BTreeMap::new();
+    let mut field_to_var = Vec::new();
     let mut var_names = Vec::new();
     for fname in subj.fields.keys() {
         let coord = format!("{}.{fname}", subj.id);
         if lc.coord_domains.contains_key(&coord) {
-            field_vars.insert(
-                (param_name.clone(), fname.clone()),
-                PolyExpr::StateVar(coord.clone()),
-            );
+            field_to_var.push((fname.clone(), coord.clone()));
             var_names.push(coord);
         }
     }
-    let mut entity_params = BTreeSet::new();
-    entity_params.insert(param_name.clone());
-    let env = PolyLowerEnv {
-        ir: lc.ir,
-        snapshot_id: Some(lc.snap_id),
-        module_name: &inv.module,
-        domain: lc.coeff_domain.clone(),
-        var_polys: BTreeMap::new(),
-        entity_params,
-        field_vars,
-        post_field_vars: BTreeMap::new(),
-        arg_vars: BTreeMap::new(),
-    };
-    let eqs = match formula_to_poly_equations(&inv.body, &env) {
-        Ok(eqs) => eqs,
+    let lowerer = lc.revision_lowerer();
+    let rows = match lowerer.try_lower_1param_subject_affine_rows(
+        lc.snap_id,
+        inv,
+        inv_info,
+        subj,
+        &field_to_var,
+        &var_names,
+    ) {
+        Ok(Some(rows)) => rows,
+        Ok(None) => return Ok(None),
         Err(e) => {
             triage_poly_lower_err(lc.snap_id, e, missing_slots)?;
             return Ok(None);
         }
     };
-    let mut out = Vec::with_capacity(eqs.len());
-    for (idx, poly) in eqs.iter().enumerate() {
-        let (coeffs, rhs) = match poly_to_affine_row(poly, &var_names, lc.coeff_domain) {
-            Ok(pair) => pair,
-            Err(e) => {
-                triage_poly_lower_err(lc.snap_id, e, missing_slots)?;
-                return Ok(None);
-            }
-        };
-        if !scalar_is_zero(&rhs) {
+    let mut out = Vec::with_capacity(rows.len());
+    for (idx, (coeffs, rhs)) in rows.into_iter().enumerate() {
+        if !rhs.is_zero() {
             return Ok(None);
         }
         let mut terms = Vec::new();
         let mut support = Vec::new();
         for (c, v) in coeffs.into_iter().zip(&var_names) {
-            if !scalar_is_zero(&c) {
+            if !c.is_zero() {
                 terms.push((c, v.clone()));
                 support.push(v.clone());
             }
@@ -896,32 +815,6 @@ pub(crate) fn scalar_from_value_or_bool(
 
 pub(crate) fn ir_rat_to_cost_lit(rat: &IrRat, _domain: &CoeffDomain) -> Option<ScalarLit> {
     ScalarLit::rat(rat.num().clone(), rat.den().clone())
-}
-
-fn scalar_is_zero(lit: &ScalarLit) -> bool {
-    match lit {
-        ScalarLit::Z(n) => n.is_zero(),
-        ScalarLit::Q { num, .. } => num.is_zero(),
-        ScalarLit::Fp { value, .. } => value.is_zero(),
-    }
-}
-
-pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Result<IrValue, EvalError> {
-    match (lit, ty) {
-        (ScalarLit::Z(n), ResolvedType::Bool) => Ok(IrValue::Bool(!n.is_zero())),
-        (ScalarLit::Q { num, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!num.is_zero())),
-        (ScalarLit::Fp { value, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!value.is_zero())),
-        (ScalarLit::Z(n), _) => Ok(IrValue::Int(n.clone())),
-        (ScalarLit::Q { num, den }, _) => {
-            let r = IrRat::try_new(num.clone(), den.clone())
-                .ok_or_else(|| EvalError::Invalid("zero denominator in rational".to_owned()))?;
-            Ok(IrValue::Rat(r))
-        }
-        (ScalarLit::Fp { value, modulus }, _) => Ok(IrValue::Fp {
-            value: BigInt::from(value.clone()),
-            modulus: modulus.clone(),
-        }),
-    }
 }
 
 #[cfg(test)]

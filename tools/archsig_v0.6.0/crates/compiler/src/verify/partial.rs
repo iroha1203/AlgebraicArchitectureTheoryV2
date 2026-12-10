@@ -21,18 +21,31 @@ use archsig_shigure::ir::result::Verdict as ShVerdict;
 use archsig_shigure::solve_partial_task;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[allow(clippy::too_many_arguments)]
+pub struct PartialVerifyArgs<'a> {
+    pub snap_id: &'a str,
+    pub canonical_args: &'a str,
+    pub cache_key: Option<&'a CommandCacheKey>,
+    pub eval_outcomes: &'a [InvariantEvalOutcome],
+    pub opts: &'a VerifyEvalOptions,
+    pub non_missing_undet: &'a [Finding],
+    pub unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
+    pub jobs: usize,
+}
+
 pub fn run_verify_partial_with_jobs(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    eval_outcomes: &[InvariantEvalOutcome],
-    opts: &VerifyEvalOptions,
-    non_missing_undet: &[Finding],
-    unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
-    jobs: usize,
+    args: PartialVerifyArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let PartialVerifyArgs {
+        snap_id,
+        canonical_args,
+        cache_key,
+        eval_outcomes,
+        opts,
+        non_missing_undet,
+        unpreserved_open_refutation,
+        jobs,
+    } = args;
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
     let mut target_invs: Vec<&IrInvariant> = Vec::new();
     let mut all_target_invs: Vec<&IrInvariant> = Vec::new();
@@ -250,10 +263,7 @@ pub fn run_verify_partial_with_jobs(
                     &[
                         ("invariant", WireJson::Str(inv.qname.clone())),
                         ("target_kind", WireJson::Str("invariant".to_owned())),
-                        (
-                            "limit_name",
-                            WireJson::Str(limit_info.limit_name.clone()),
-                        ),
+                        ("limit_name", WireJson::Str(limit_info.limit_name.clone())),
                         ("limit", WireJson::Nat(limit_info.limit)),
                         ("observed", WireJson::Nat(limit_info.observed)),
                     ],
@@ -327,12 +337,8 @@ pub fn run_verify_partial_with_jobs(
                             acc.has_contingent = true;
                         } else {
                             let fid = format!("f_partial_undet_{}", acc.undet_findings.len() + 1);
-                            let mut locs = collect_subject_locations(
-                                ctx.ir,
-                                snap_id,
-                                inv,
-                                subj_bind.as_ref(),
-                            );
+                            let mut locs =
+                                collect_subject_locations(ctx.ir, snap_id, inv, subj_bind.as_ref());
                             if locs.is_empty() {
                                 locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
                             }
@@ -345,8 +351,7 @@ pub fn run_verify_partial_with_jobs(
                                     u.detail.clone(),
                                     info,
                                 )
-                            } else if u.code
-                                == UndeterminedCode::GuardedOperationRequiresModelCheck
+                            } else if u.code == UndeterminedCode::GuardedOperationRequiresModelCheck
                             {
                                 let ops = if u.guarded_operations.is_empty() {
                                     crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
@@ -489,9 +494,7 @@ pub fn run_verify_partial_with_jobs(
                                     raw_slots,
                                 );
                                 let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(
-                                    ctx.ir,
-                                    snap_id,
-                                    &keys,
+                                    ctx.ir, snap_id, &keys,
                                 );
                                 acc.missing_all.extend(keys);
                                 let (code, detail, acts) = map_silence_reason(reason);
@@ -533,10 +536,10 @@ pub fn run_verify_partial_with_jobs(
                                         severity: Severity::Blocking,
                                         code: FindingCode::Undetermined(code),
                                         title: detail,
-                                        detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                                            reason,
-                                            &mslots,
-                                        ),
+                                        detail:
+                                            crate::shigure_bridge::silence_reason_to_finding_detail(
+                                                reason, &mslots,
+                                            ),
                                         locations: locs.clone(),
                                     }
                                 };
@@ -654,7 +657,6 @@ impl PartialAgg {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn finalize_partial_result(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -729,16 +731,18 @@ fn finalize_partial_result(
                     }
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
-                        snap_id,
-                        canonical_args,
-                        cache_key,
-                        merged,
-                        certs,
-                        acc.checks,
-                        vec![BackendKind::Partial],
-                        missing_slot_entries,
-                        acc.undet_findings,
-                        acc.next_actions,
+                        crate::verify::open_domain::OpenDomainUndetArgs {
+                            snap_id,
+                            canonical_args,
+                            cache_key,
+                            open_report: merged,
+                            certificates: certs,
+                            extra_checks: acc.checks,
+                            backends_used: vec![BackendKind::Partial],
+                            missing_slots: missing_slot_entries,
+                            extra_findings: acc.undet_findings,
+                            extra_next_actions: acc.next_actions,
+                        },
                     );
                 }
                 crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
@@ -963,16 +967,20 @@ fn finalize_partial_result(
     if open_report.undetermined.is_some()
         || (open_report.has_type_wide_forall && !open_report.all_covered)
     {
-        return crate::verify::open_domain::finalize_open_domain_undetermined(
+        return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
             ctx,
-            snap_id,
-            canonical_args,
-            cache_key,
-            open_report,
-            certs,
-            acc.checks,
-            vec![BackendKind::Partial],
-            missing_slot_entries,
+            crate::verify::open_domain::OpenDomainUndetArgs {
+                snap_id,
+                canonical_args,
+                cache_key,
+                open_report,
+                certificates: certs,
+                extra_checks: acc.checks,
+                backends_used: vec![BackendKind::Partial],
+                missing_slots: missing_slot_entries,
+                extra_findings: Vec::new(),
+                extra_next_actions: Vec::new(),
+            },
         );
     }
     if open_report.has_any_forall {

@@ -181,7 +181,10 @@ fn validate_closed_impossibility(
             }
             for (r_idx, row) in mat.iter().enumerate() {
                 for (c_idx, cell) in row.iter().enumerate() {
-                    vctx.check_scalar(cell, &format!("edge `{}`.transport[{r_idx}][{c_idx}]", e.name))?;
+                    vctx.check_scalar(
+                        cell,
+                        &format!("edge `{}`.transport[{r_idx}][{c_idx}]", e.name),
+                    )?;
                 }
             }
         }
@@ -356,18 +359,10 @@ pub fn validate_open_repair_task(
             }
         }
         let empty = BTreeSet::new();
-        let before_all: BTreeSet<String> = shared
-            .iter()
-            .chain(&before)
-            .chain(&ext)
-            .cloned()
-            .collect();
-        let after_all: BTreeSet<String> = shared
-            .iter()
-            .chain(&after)
-            .chain(&ext)
-            .cloned()
-            .collect();
+        let before_all: BTreeSet<String> =
+            shared.iter().chain(&before).chain(&ext).cloned().collect();
+        let after_all: BTreeSet<String> =
+            shared.iter().chain(&after).chain(&ext).cloned().collect();
         let mut before_law_names = BTreeSet::new();
         for l in &ir.before_side.laws {
             require_non_empty(&l.name, "internal_replace.before_side.law.name")?;

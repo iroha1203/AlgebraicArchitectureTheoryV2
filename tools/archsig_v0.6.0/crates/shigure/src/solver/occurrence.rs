@@ -143,10 +143,8 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
                 coarsest_sound_classes: None,
                 attribute_realization: None,
             };
-            return runner.undetermined_with_detail(
-                silence,
-                SolverDetail::Occurrence(Box::new(detail)),
-            );
+            return runner
+                .undetermined_with_detail(silence, SolverDetail::Occurrence(Box::new(detail)));
         }
     };
 
@@ -205,10 +203,8 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
                     coarsest_sound_classes: None,
                     attribute_realization: None,
                 };
-                return runner.undetermined_with_detail(
-                    silence,
-                    SolverDetail::Occurrence(Box::new(detail)),
-                );
+                return runner
+                    .undetermined_with_detail(silence, SolverDetail::Occurrence(Box::new(detail)));
             }
         }
     } else {

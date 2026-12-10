@@ -6,7 +6,9 @@ use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::validate::ValidationError;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub use crate::ir::partial_validate::validate_partial_task;
+pub use crate::ir::partial_validate::{
+    validate_open_domain_task, validate_partial_task, validate_quantifier_hierarchy_task,
+};
 
 /// 値スロット付き部分提示の値（既知値・明示不在・名前付き未観測スロットを型で分離）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -352,6 +354,74 @@ impl CheckedPartialTask {
 
     pub fn undeclared_unobserved_slots(&self) -> &[String] {
         &self.undeclared_unobserved_slots
+    }
+}
+
+/// 検証済みの独立した開領域タスク仕様。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedOpenDomainTask {
+    name: String,
+    spec: OpenDomainSpec,
+    provenance: Provenance,
+}
+
+impl CheckedOpenDomainTask {
+    pub(super) fn from_validated(
+        name: String,
+        spec: OpenDomainSpec,
+        provenance: Provenance,
+    ) -> Self {
+        Self {
+            name,
+            spec,
+            provenance,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn spec(&self) -> &OpenDomainSpec {
+        &self.spec
+    }
+
+    pub fn provenance(&self) -> &Provenance {
+        &self.provenance
+    }
+}
+
+/// 検証済みの独立した量化 4 階層タスク仕様。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedQuantifierHierarchyTask {
+    name: String,
+    spec: QuantifierHierarchySpec,
+    provenance: Provenance,
+}
+
+impl CheckedQuantifierHierarchyTask {
+    pub(super) fn from_validated(
+        name: String,
+        spec: QuantifierHierarchySpec,
+        provenance: Provenance,
+    ) -> Self {
+        Self {
+            name,
+            spec,
+            provenance,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn spec(&self) -> &QuantifierHierarchySpec {
+        &self.spec
+    }
+
+    pub fn provenance(&self) -> &Provenance {
+        &self.provenance
     }
 }
 

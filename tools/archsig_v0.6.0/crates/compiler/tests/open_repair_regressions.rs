@@ -4,7 +4,8 @@ use crate::common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
-    PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs, compile_and_run_verify,
+    PlanObsMode, PlanObsRequest, VerifyMode, VerifyRequest, compile_and_run_plan_obs,
+    compile_and_run_verify,
 };
 use archsig_ir::{BackendKind, UndeterminedCode, UnifiedIr, Verdict};
 use common::compile_inline;
@@ -23,9 +24,10 @@ fn run_closed(
         &VerifyRequest {
             snapshot: Some(snap.to_owned()),
             targets: vec![target.to_owned()],
-            closed_scope: true,
-            exposes: vec![expose.to_owned()],
-            change: Some(change.to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec![expose.to_owned()],
+                change: Some(change.to_owned()),
+            },
             ..VerifyRequest::default()
         },
     )

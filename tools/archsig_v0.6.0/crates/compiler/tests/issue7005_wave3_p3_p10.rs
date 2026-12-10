@@ -10,7 +10,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, PlanObsMode, PlanObsRequest, compile_and_run_compose,
+    CompileCtx, ComposeRequest, PlanObsMode, PlanObsRequest, compile_and_run_compose,
     compile_and_run_plan_obs,
 };
 use archsig_eval::{EvalCtx, EvalTrace, EvalVal, eval_expr};
@@ -398,12 +398,12 @@ archmap M3Map using M3Sch {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let req = ComposeRequest {
-        mode: ComposeMode::Merge,
+    let req = ComposeRequest::Merge {
         handles: vec![h1, h2, h3],
-        change: Some("M3Law.amb".to_owned()),
+        exposes: Vec::new(),
+        correspondences: Vec::new(),
         snapshots: vec!["s0".to_owned()],
-        ..ComposeRequest::default()
+        change: Some("M3Law.amb".to_owned()),
     };
     let (env, _) = compile_and_run_compose(&ctx, &req).unwrap();
     let _ = std::fs::remove_dir_all(&tmp);

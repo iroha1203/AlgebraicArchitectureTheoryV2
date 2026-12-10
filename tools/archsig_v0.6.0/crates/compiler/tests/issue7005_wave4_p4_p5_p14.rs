@@ -10,7 +10,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, VerifyRequest, compile_and_run_compose,
+    CompileCtx, ComposeRequest, VerifyMode, VerifyRequest, ViolationLimit, compile_and_run_compose,
     compile_and_run_verify_with_jobs,
 };
 use archsig_ir::{
@@ -185,12 +185,10 @@ archmap FmMap using FmSch {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let req = ComposeRequest {
-        mode: ComposeMode::Visibility,
+    let req = ComposeRequest::Visibility {
         exposes: vec!["FmLaw.pub_a".to_owned(), "FmLaw.pub_b".to_owned()],
-        change: Some("FmLaw.ch".to_owned()),
         snapshots: vec!["s0".to_owned()],
-        ..ComposeRequest::default()
+        change: Some("FmLaw.ch".to_owned()),
     };
     let (env, _ev) = compile_and_run_compose(&ctx, &req).unwrap();
     assert!(env.validate(true).is_ok());
@@ -279,7 +277,9 @@ fn p14_verify_enumerates_50_by_default_supports_max_all_and_parallel_determinism
         &ctx70,
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
-            max_violations: Some(5),
+            mode: VerifyMode::Invariants {
+                violation_limit: Some(ViolationLimit::UpTo(5)),
+            },
             ..VerifyRequest::default()
         },
         1,
@@ -299,7 +299,9 @@ fn p14_verify_enumerates_50_by_default_supports_max_all_and_parallel_determinism
         &ctx70,
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
-            all_violations: true,
+            mode: VerifyMode::Invariants {
+                violation_limit: Some(ViolationLimit::All),
+            },
             ..VerifyRequest::default()
         },
         1,
@@ -333,7 +335,9 @@ fn p14_verify_enumerates_50_by_default_supports_max_all_and_parallel_determinism
     for all_flag in [false, true] {
         let req = VerifyRequest {
             snapshot: Some("s0".to_owned()),
-            all_violations: all_flag,
+            mode: VerifyMode::Invariants {
+                violation_limit: all_flag.then_some(archsig_compiler::ViolationLimit::All),
+            },
             ..VerifyRequest::default()
         };
         let (e1, ev1) = compile_and_run_verify_with_jobs(&ctx300, &req, 1).unwrap();
@@ -378,26 +382,16 @@ fn p14_verify_enumerates_50_by_default_supports_max_all_and_parallel_determinism
         assert_eq!(vv_dup.get("truncated"), Some(&WireJson::Bool(true)));
     }
 
-    // 4. 不正値・競合フラグは usage (exit 64) で拒否
+    // 4. 不正値（`max_violations = 0`）は usage (exit 64) で拒否
+    //    （`--max-violations` と `--all-violations` の同時指定は `ViolationLimit` により型レベルで表現不能、CLI 側は `issue7005_wave4_cli` で検証）
     assert!(
         compile_and_run_verify_with_jobs(
             &ctx70,
             &VerifyRequest {
                 snapshot: Some("s0".to_owned()),
-                max_violations: Some(0),
-                ..VerifyRequest::default()
-            },
-            1,
-        )
-        .is_err()
-    );
-    assert!(
-        compile_and_run_verify_with_jobs(
-            &ctx70,
-            &VerifyRequest {
-                snapshot: Some("s0".to_owned()),
-                max_violations: Some(5),
-                all_violations: true,
+                mode: VerifyMode::Invariants {
+                    violation_limit: Some(ViolationLimit::UpTo(0))
+                },
                 ..VerifyRequest::default()
             },
             1,

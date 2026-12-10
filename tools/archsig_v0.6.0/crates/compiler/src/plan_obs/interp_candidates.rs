@@ -434,7 +434,7 @@ pub(crate) fn extract_single_candidate_overrides(
             continue;
         };
         let ty = field_types.get(coord).cloned().unwrap_or(ResolvedType::Z);
-        let iv = crate::triage::scalar_to_ir_value(lit, &ty)?;
+        let iv = crate::poly_lower::scalar_to_ir_value(lit, &ty)?;
         out.insert((subj.to_owned(), fld.to_owned()), Some(iv));
     }
     Ok(out)

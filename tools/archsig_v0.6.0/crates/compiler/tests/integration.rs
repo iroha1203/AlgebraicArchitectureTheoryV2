@@ -29,6 +29,7 @@ mod issue7041_compiler_soundness_regressions;
 mod issue7043_ariadne_control;
 mod issue7044_cache_and_handle_regressions;
 mod issue7046_limits_diag_ariadne_regressions;
+mod issue7061_consolidation_and_lowering;
 mod open_repair_regressions;
 mod plan_obs_interp_and_diff_regressions;
 mod plan_obs_parametric_and_fibers_regressions;

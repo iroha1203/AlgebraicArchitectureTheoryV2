@@ -65,24 +65,15 @@ pub fn resolve_correspondence<'a>(
     ir: &'a UnifiedIr,
     target: &str,
 ) -> EvalResult<&'a IrCorrespondence> {
-    if let Some(c) = ir.correspondence_model.correspondences.get(target) {
-        return Ok(c);
-    }
-    let matches: Vec<&IrCorrespondence> = ir
-        .correspondence_model
-        .correspondences
-        .values()
-        .filter(|c| c.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(EvalError::usage(format!(
-            "unknown correspondence `{target}`"
-        ))),
-        _ => Err(EvalError::usage(format!(
-            "ambiguous correspondence `{target}`; use `Module.name`"
-        ))),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.correspondence_model.correspondences,
+        target,
+        "correspondence",
+        "correspondence",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, c)| c)
+    .map_err(|e| EvalError::usage(e.message))
 }
 
 /// 2 つ以上（3 担当以上含む）のスナップショットと複数 `correspondence` から全体モデルを組立てる。

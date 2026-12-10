@@ -128,7 +128,11 @@ pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
             n
         }
         Err(reason) => {
-            runner.check_failed("k1_supported_nerve_valid", MathClause::G142A1, reason.code());
+            runner.check_failed(
+                "k1_supported_nerve_valid",
+                MathClause::G142A1,
+                reason.code(),
+            );
             return runner.undetermined(reason);
         }
     };

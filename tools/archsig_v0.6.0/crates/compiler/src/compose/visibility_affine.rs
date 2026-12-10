@@ -6,8 +6,9 @@ use crate::poly_lower::{
     scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{eval_err_to_ir, run_shigure_guarded};
-use crate::solve::lower_expr::{WhenEvalResult, eval_fixed_when};
-use crate::solve::lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
+use crate::solve::lower_expr::{
+    MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
+};
 use archsig_common::control::{Control, Signal};
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, format_ir_value};
@@ -166,7 +167,8 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         ));
     }
 
-    let active_global_coords: Vec<String> = active_coords.iter().map(|(_, _, c)| c.clone()).collect();
+    let active_global_coords: Vec<String> =
+        active_coords.iter().map(|(_, _, c)| c.clone()).collect();
     let n = active_global_coords.len();
     let (var_order, bindings) = ExprBindings::from_slices(&active_global_coords, &[], &[])
         .map_err(|e| archsig_ir::IrError::invalid("visibility_bindings", e.to_string()))?;
@@ -272,13 +274,15 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                         limit_info,
                         detail,
                     } => {
-                        return Ok(if code == UndeterminedCode::ResourceLimitExceeded
-                            && let Some(info) = limit_info
-                        {
-                            AffineVisBuild::ResourceLimitExceeded(info, detail)
-                        } else {
-                            AffineVisBuild::Undetermined(code, detail)
-                        });
+                        return Ok(
+                            if code == UndeterminedCode::ResourceLimitExceeded
+                                && let Some(info) = limit_info
+                            {
+                                AffineVisBuild::ResourceLimitExceeded(info, detail)
+                            } else {
+                                AffineVisBuild::Undetermined(code, detail)
+                            },
+                        );
                     }
                     WhenEvalResult::Invalid(msg) => {
                         return Ok(AffineVisBuild::Undetermined(
@@ -719,13 +723,13 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
                     ),
                 );
             }
-            let (row, _) =
-                match try_affine_row_checked(ir, control, &snap.id, &pe, bindings, var_order, domain)
-                {
-                    Ok(Some(v)) => v,
-                    Ok(None) => return ExposeMatOutcome::Nonlinear,
-                    Err(early) => return ExposeMatOutcome::from_vis_build(early),
-                };
+            let (row, _) = match try_affine_row_checked(
+                ir, control, &snap.id, &pe, bindings, var_order, domain,
+            ) {
+                Ok(Some(v)) => v,
+                Ok(None) => return ExposeMatOutcome::Nonlinear,
+                Err(early) => return ExposeMatOutcome::from_vis_build(early),
+            };
             rows.push(row);
         }
     }
@@ -765,12 +769,13 @@ fn build_coupled_direction_matrix(
     for sp in &scalar_params {
         ext_coords.push(format!("__p_{sp}"));
     }
-    let (ext_order, ext_bindings) = ExprBindings::from_slices(&ext_coords, &[], &[]).map_err(|e| {
-        AffineVisBuild::Undetermined(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("invalid visibility direction bindings: {e}"),
-        )
-    })?;
+    let (ext_order, ext_bindings) =
+        ExprBindings::from_slices(&ext_coords, &[], &[]).map_err(|e| {
+            AffineVisBuild::Undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("invalid visibility direction bindings: {e}"),
+            )
+        })?;
 
     let mut dir_cols: Vec<Vec<ScalarLit>> =
         vec![vec![zero_lit_domain(domain); n]; scalar_params.len()];

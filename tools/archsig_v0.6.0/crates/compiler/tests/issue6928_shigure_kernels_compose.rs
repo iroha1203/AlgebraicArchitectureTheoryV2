@@ -4,7 +4,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    ComposeMode, ComposeRequest, VerifyRequest, compile_and_run_compose, compile_and_run_verify,
+    ComposeRequest, VerifyMode, VerifyRequest, compile_and_run_compose, compile_and_run_verify,
 };
 use archsig_ir::{UndeterminedCode, Verdict, WireJsonExt};
 use common::compile_inline;
@@ -84,11 +84,14 @@ archmap M using Svc {
     // 1. 等費用代替最適経路 (`multi_opt`: path_a1->path_end と path_a2->path_end) + groupoid_verified
     let (env_opt, ev_opt) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MigLaw.multi_opt".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate multi_opt");
@@ -110,11 +113,14 @@ archmap M using Svc {
     // 2. `unsafe_direct`: 稼働中直接切替違反を検知して Refuted
     let (env_bad, ev_bad) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MigLaw.unsafe_direct".to_owned()),
             max_steps: Some(1),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate unsafe_direct");
@@ -133,11 +139,14 @@ archmap M using Svc {
     // 3. `safe_drain`: 1 ステップ直接切替は拒否されつつ、2 ステップ経路が Established
     let (env_safe, ev_safe) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MigLaw.safe_drain".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate safe_drain");
@@ -191,11 +200,14 @@ law MixedMig using Svc {
 
     let (env_mixed, _) = compile_and_run_compose(
         &ctx_mm,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MixedMig.mixed".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate mixed");
@@ -223,11 +235,14 @@ law MixedMig using Svc {
     // 5. 中間フェーズ `when` 違反は検出されて Refuted
     let (env_mid, _) = compile_and_run_compose(
         &ctx_mm,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MixedMig.mid_violate".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate mid_violate");
@@ -236,11 +251,14 @@ law MixedMig using Svc {
     // 6. 非多項式不等式 `when` ガードはサイレント脱落させず Undetermined (`ApplicabilityConditionNotMet`)
     let (env_ineq, _) = compile_and_run_compose(
         &ctx_mm,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MixedMig.ineq_guard".to_owned()),
             max_steps: Some(1),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate ineq_guard");
@@ -313,12 +331,13 @@ archmap ClosedMap using Coupled {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["ClosedLaw.sum_ok".to_owned()],
-            closed_scope: true,
-            exposes: vec![
-                "ClosedLaw.patch_left".to_owned(),
-                "ClosedLaw.patch_right".to_owned(),
-            ],
-            change: Some("ClosedLaw.only_fixed".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec![
+                    "ClosedLaw.patch_left".to_owned(),
+                    "ClosedLaw.patch_right".to_owned(),
+                ],
+                change: Some("ClosedLaw.only_fixed".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     );
@@ -340,12 +359,13 @@ archmap ClosedMap using Coupled {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["ClosedAmbLaw.sum_ok".to_owned()],
-            closed_scope: true,
-            exposes: vec![
-                "ClosedAmbLaw.patch_left".to_owned(),
-                "ClosedAmbLaw.patch_right".to_owned(),
-            ],
-            change: Some("ClosedAmbLaw.only_fixed".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec![
+                    "ClosedAmbLaw.patch_left".to_owned(),
+                    "ClosedAmbLaw.patch_right".to_owned(),
+                ],
+                change: Some("ClosedAmbLaw.only_fixed".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     );
@@ -388,9 +408,10 @@ archmap MapZ using CoupledZ {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["ClosedZ.eq_z".to_owned()],
-            closed_scope: true,
-            exposes: vec!["ClosedZ.patch_left".to_owned()],
-            change: Some("ClosedZ.fix_z".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["ClosedZ.patch_left".to_owned()],
+                change: Some("ClosedZ.fix_z".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     );
@@ -423,9 +444,10 @@ archmap FinM using FinS {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["FinL.bool_inv".to_owned()],
-            closed_scope: true,
-            exposes: vec!["FinL.obs".to_owned()],
-            change: Some("FinL.chg_goal".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["FinL.obs".to_owned()],
+                change: Some("FinL.chg_goal".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     )
@@ -440,9 +462,10 @@ archmap FinM using FinS {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["FinL.q_ok".to_owned()],
-            closed_scope: true,
-            exposes: vec!["FinL.obs".to_owned()],
-            change: Some("FinL.chg_goal".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["FinL.obs".to_owned()],
+                change: Some("FinL.chg_goal".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     )
@@ -457,9 +480,10 @@ archmap FinM using FinS {
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
             targets: vec!["FinL.q_ok".to_owned(), "FinL.does_not_exist".to_owned()],
-            closed_scope: true,
-            exposes: vec!["FinL.obs".to_owned()],
-            change: Some("FinL.chg_goal".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["FinL.obs".to_owned()],
+                change: Some("FinL.chg_goal".to_owned()),
+            },
             ..VerifyRequest::default()
         },
     );

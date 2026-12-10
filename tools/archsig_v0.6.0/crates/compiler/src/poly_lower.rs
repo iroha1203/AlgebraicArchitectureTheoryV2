@@ -1,9 +1,11 @@
 //! 統一 IR 式・不変条件 → SHIGURE `PolyExpr` / `ScalarLit` / アフィン行変換器。
 
 use archsig_common::control::Signal;
+use archsig_eval::EvalError;
 use archsig_ir::{
-    BinaryOp, CoeffDomainStats, FieldState, IrValue, IrView, OriginKind, OriginMode, ProvenanceRef,
-    ResourceLimitInfo, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, collect_typed_coeff_stats,
+    BinaryOp, CoeffDomainStats, FieldState, IrRat, IrValue, IrView, OriginKind, OriginMode,
+    ProvenanceRef, ResourceLimitInfo, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr,
+    collect_typed_coeff_stats,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::{AlgebraError, Poly};
@@ -25,7 +27,10 @@ pub enum PolyLowerError {
     EqualityExpected(String),
     Nonlinear(String),
     Unobserved(BTreeSet<String>),
-    Cancelled { signal: Signal, detail: String },
+    Cancelled {
+        signal: Signal,
+        detail: String,
+    },
     ResourceLimitExceeded {
         info: ResourceLimitInfo,
         detail: String,
@@ -505,18 +510,20 @@ fn map_alg_err_to_poly_lower(err: AlgebraError) -> PolyLowerError {
         AlgebraError::UnobservedDependency { slots } => {
             PolyLowerError::Unobserved(slots.into_iter().collect())
         }
-        AlgebraError::DomainMismatch { expected, actual } => PolyLowerError::UnsupportedCoeffDomain(
-            format!("coefficient domain mismatch: expected {expected}, got {actual}"),
-        ),
+        AlgebraError::DomainMismatch { expected, actual } => {
+            PolyLowerError::UnsupportedCoeffDomain(format!(
+                "coefficient domain mismatch: expected {expected}, got {actual}"
+            ))
+        }
         AlgebraError::InvalidPrimeModulus { modulus } => {
             PolyLowerError::UnsupportedCoeffDomain(format!("invalid prime modulus Fp({modulus})"))
         }
         AlgebraError::UnknownVariable { name } => {
             PolyLowerError::NonPolynomial(format!("unknown variable `{name}`"))
         }
-        AlgebraError::ArityMismatch { expected, actual } => PolyLowerError::NonPolynomial(
-            format!("arity mismatch: expected {expected}, got {actual}"),
-        ),
+        AlgebraError::ArityMismatch { expected, actual } => PolyLowerError::NonPolynomial(format!(
+            "arity mismatch: expected {expected}, got {actual}"
+        )),
         AlgebraError::OutOfScope { detail } => PolyLowerError::NonPolynomial(detail),
     }
 }
@@ -544,9 +551,7 @@ pub(crate) fn polyexpr_to_affine_row(
     Ok(match domain {
         CoeffDomain::Q => {
             let p = Poly::from_expr_q(pe, bindings).map_err(map_alg_err_to_poly_lower)?;
-            affine_poly_lits(p, n, |r| {
-                ScalarLit::rat(r.num().clone(), r.den().clone())
-            })
+            affine_poly_lits(p, n, |r| ScalarLit::rat(r.num().clone(), r.den().clone()))
         }
         CoeffDomain::Z => {
             let p = Poly::from_expr_z(pe, bindings).map_err(map_alg_err_to_poly_lower)?;
@@ -769,6 +774,25 @@ fn eval_affine_poly_ring<C: RingCoeff>(
     }
 }
 
+/// `ScalarLit` を型 `ty`（`Bool` 非零判定含む）の `IrValue` へ変換する。
+pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Result<IrValue, EvalError> {
+    match (lit, ty) {
+        (ScalarLit::Z(n), ResolvedType::Bool) => Ok(IrValue::Bool(!n.is_zero())),
+        (ScalarLit::Q { num, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!num.is_zero())),
+        (ScalarLit::Fp { value, .. }, ResolvedType::Bool) => Ok(IrValue::Bool(!value.is_zero())),
+        (ScalarLit::Z(n), _) => Ok(IrValue::Int(n.clone())),
+        (ScalarLit::Q { num, den }, _) => {
+            let r = IrRat::try_new(num.clone(), den.clone())
+                .ok_or_else(|| EvalError::Invalid("zero denominator in rational".to_owned()))?;
+            Ok(IrValue::Rat(r))
+        }
+        (ScalarLit::Fp { value, modulus }, _) => Ok(IrValue::Fp {
+            value: BigInt::from(value.clone()),
+            modulus: modulus.clone(),
+        }),
+    }
+}
+
 #[cfg(test)]
 mod issue7040_tests {
     use super::*;
@@ -870,10 +894,7 @@ mod issue7040_tests {
         let vo_sh = VarOrder::new(vec![]).unwrap();
         let b_sh = ExprBindings::params_only(&vo_sh);
         let p_sh = Poly::from_expr_q(&lowered_sh, &b_sh).unwrap();
-        assert_eq!(
-            p_sh.try_affine_row(0).unwrap().1,
-            Rat::from_int(-12)
-        );
+        assert_eq!(p_sh.try_affine_row(0).unwrap().1, Rat::from_int(-12));
 
         let call_fixed = TypedExpr {
             kind: TypedExprKind::ViewCall {

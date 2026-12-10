@@ -11,8 +11,8 @@ use crate::compose::{
 };
 use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, finalize_interrupted,
-    handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
+    CompileCtx, eval_err_to_ir, finalize_interrupted, handle_eval_err_or_undet,
+    run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::{Checkpoint, Signal};
 use archsig_eval::EvalError;
@@ -44,39 +44,50 @@ pub fn run_visibility(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Visibility {
+        exposes: req_exposes,
+        snapshots,
+        change,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Visibility compose mode",
+        ));
+    };
     let backends = vec![BackendKind::Visibility];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("visibility".to_owned())),
         (
             "exposes",
-            WireJson::Arr(req.exposes.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(req_exposes.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "change",
-            req.change
+            change
                 .as_ref()
                 .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
         ),
     ]);
-    if req.exposes.is_empty() {
+    if req_exposes.is_empty() {
         return Err(IrError::usage(
             "missing_flag",
             "`compose --visibility` requires at least one `--expose <ExposeDecl>`",
         ));
     }
-    let ch_name = req.change.as_deref().ok_or_else(|| {
+    let ch_name = change.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --visibility` requires `--change <ChangeDecl>`",
         )
     })?;
     let ch = resolve_change_ir(ctx.ir, ch_name)?;
-    let snap_id = resolve_target_snapshot(ctx.ir, req.snapshots.first().map(String::as_str))
+    let snap_id = resolve_target_snapshot(ctx.ir, snapshots.first().map(String::as_str))
         .map_err(eval_err_to_ir)?;
     let snap = &ctx.ir.object_model.snapshots[&snap_id];
 
-    let mut exposes = Vec::with_capacity(req.exposes.len());
-    for en in &req.exposes {
+    let mut exposes = Vec::with_capacity(req_exposes.len());
+    for en in req_exposes {
         exposes.push(resolve_expose(ctx.ir, en)?);
     }
 
@@ -182,23 +193,7 @@ pub fn run_visibility(
             provenance: prov,
             nonlinear_out_of_scope: false,
             unobserved_slots,
-            finite_table: Some(VisibilityTableSpec {
-                coords: global_coords.clone(),
-                patches: vec![VisibilityTablePatchSpec {
-                    id: exposes[0].qname.clone(),
-                    coords: global_coords,
-                    rows: vec![VisibilityTableRowSpec {
-                        id: "r0".to_owned(),
-                        values: vec!["0".to_owned(); slot_coords.len()],
-                        eval: vec!["true".to_owned()],
-                        ok: true,
-                        pub_vals: vec!["0".to_owned()],
-                    }],
-                }],
-                supports: Vec::new(),
-                shared_readouts: Vec::new(),
-                candidates: Vec::new(),
-            }),
+            finite_table: None,
             affine: None,
         }
     } else if !is_numeric_only {

@@ -17,20 +17,14 @@ pub(crate) enum NaturalityOutcome {
 }
 
 fn resolve_ir_op<'a>(ir: &'a UnifiedIr, module: &str, op_name: &str) -> Option<&'a IrOperation> {
-    if let Some(op) = ir.operation_system.operations.get(op_name) {
-        return Some(op);
-    }
-    let qn = format!("{module}.{op_name}");
-    if let Some(op) = ir.operation_system.operations.get(&qn) {
-        return Some(op);
-    }
-    let matches: Vec<&IrOperation> = ir
-        .operation_system
-        .operations
-        .values()
-        .filter(|o| o.name == op_name)
-        .collect();
-    (matches.len() == 1).then(|| matches[0])
+    archsig_ir::resolve_named_decl_in_module(
+        &ir.operation_system.operations,
+        module,
+        op_name,
+        "operation",
+    )
+    .ok()
+    .map(|(_, op)| op)
 }
 
 fn eval_op_sequence(

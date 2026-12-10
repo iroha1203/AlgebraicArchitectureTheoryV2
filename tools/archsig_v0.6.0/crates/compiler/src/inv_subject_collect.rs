@@ -4,8 +4,8 @@ use crate::inv_support::{
     DepAnalysisMode, InvSupportInfo, QuantPruningSafety, entity_matches_qname,
     field_matches_support_set,
 };
+use crate::poly_lower::scalar_to_ir_value;
 use crate::snapshot_ref_graph::SnapshotRefGraph;
-use crate::triage::scalar_to_ir_value;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};

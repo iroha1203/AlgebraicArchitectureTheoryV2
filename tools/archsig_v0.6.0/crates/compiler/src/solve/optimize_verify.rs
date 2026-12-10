@@ -92,7 +92,8 @@ pub(crate) fn collect_optimize_queries(
     let mut covered_single_slots = BTreeSet::new();
     for (qi, (src, cost_rat, mod_name)) in raw_obs.into_iter().enumerate() {
         let (cost_num, cost_den) = cost_rat.into_parts();
-        let rat_cost = Rat::new(cost_num, cost_den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
+        let rat_cost =
+            Rat::new(cost_num, cost_den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
         let (body_expr, params, qkind_prefix) = match src {
             ObsQuerySource::Expr(e, ps) => (e, ps, "obs"),
             ObsQuerySource::View(vw) => (&vw.body, vw.params.clone(), "obs_view"),

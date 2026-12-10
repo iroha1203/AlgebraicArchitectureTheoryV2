@@ -30,25 +30,30 @@ pub fn run_assemble(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Assemble {
+        correspondences,
+        snapshots,
+        joins,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Assemble compose mode",
+        ));
+    };
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("assemble".to_owned())),
         (
             "snapshots",
-            WireJson::Arr(req.snapshots.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(snapshots.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "correspondences",
-            WireJson::Arr(
-                req.correspondences
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(correspondences.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "joins",
-            WireJson::Arr(req.joins.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(joins.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
     let backends = vec![
@@ -58,21 +63,21 @@ pub fn run_assemble(
         BackendKind::Diagnose,
     ];
 
-    if req.snapshots.len() < 2 {
+    if snapshots.len() < 2 {
         return Err(IrError::usage(
             "missing_flag",
             "`compose --assemble` requires at least 2 `--snapshots`",
         ));
     }
-    if req.correspondences.is_empty() && req.joins.is_empty() {
+    if correspondences.is_empty() && joins.is_empty() {
         return Err(IrError::usage(
             "missing_flag",
             "`compose --assemble` requires at least one `--correspondence` or `--join`",
         ));
     }
 
-    let mut join_pairs = Vec::with_capacity(req.joins.len());
-    for raw in &req.joins {
+    let mut join_pairs = Vec::with_capacity(joins.len());
+    for raw in joins {
         let Some((lhs, rhs)) = raw.split_once("==") else {
             return Err(IrError::usage(
                 "invalid_join",
@@ -90,15 +95,15 @@ pub fn run_assemble(
         join_pairs.push((l.to_owned(), r.to_owned()));
     }
 
-    let mut corrs = Vec::with_capacity(req.correspondences.len());
-    for c in &req.correspondences {
+    let mut corrs = Vec::with_capacity(correspondences.len());
+    for c in correspondences {
         corrs.push(resolve_correspondence_ir(ctx.ir, c)?);
     }
 
     let outcome = match assemble_snapshots(
         ctx.ir,
-        &req.snapshots,
-        &req.correspondences,
+        snapshots,
+        correspondences,
         &join_pairs,
         Some(ctx.control),
     ) {
@@ -208,7 +213,7 @@ pub fn run_assemble(
             // 操作自然性チェック: correspondence の translate が map 等式に対して実評価可換か検証
             match check_translate_naturality(
                 ctx.ir,
-                &req.snapshots,
+                snapshots,
                 &assembled_subjects,
                 &corrs,
                 ctx.control,
@@ -275,8 +280,7 @@ pub fn run_assemble(
                 Ok(None) => {}
             }
 
-            let (synth_ir, synth_snap) =
-                build_assembled_ir(ctx.ir, &req.snapshots, &assembled_subjects);
+            let (synth_ir, synth_snap) = build_assembled_ir(ctx.ir, snapshots, &assembled_subjects);
             let eval_out = match evaluate_invariants(
                 &synth_ir,
                 &VerifyEvalOptions {
@@ -308,7 +312,9 @@ pub fn run_assemble(
                             id: format!("f_asm_law_{}", refuted_findings.len()),
                             kind: FindingKind::Obstruction,
                             severity: Severity::Blocking,
-                            code: FindingCode::Domain(archsig_ir::DomainFindingCode::GlobalLawViolated),
+                            code: FindingCode::Domain(
+                                archsig_ir::DomainFindingCode::GlobalLawViolated,
+                            ),
                             title: format!("{}: {detail}", inv_out.qname),
                             detail: WireJson::obj([(
                                 "invariant",
@@ -393,11 +399,7 @@ pub fn run_assemble(
 
             if !missing_keys.is_empty() {
                 let has_explicit_missing = missing_keys.iter().any(|k| {
-                    let orig_sub = k
-                        .subject
-                        .split("#t")
-                        .next()
-                        .unwrap_or(k.subject.as_str());
+                    let orig_sub = k.subject.split("#t").next().unwrap_or(k.subject.as_str());
                     assembled_subjects
                         .get(orig_sub)
                         .and_then(|asub| {
@@ -437,7 +439,7 @@ pub fn run_assemble(
                     map_assembled_missing(ctx.ir, &assembled_subjects, &missing_keys);
                 let mslots = slot_keys_to_missing_slots(
                     ctx.ir,
-                    req.snapshots.first().map_or("", String::as_str),
+                    snapshots.first().map_or("", String::as_str),
                     &remapped_missing,
                 );
                 return finalize_compute_outcome(
@@ -520,8 +522,8 @@ pub fn run_assemble(
             let mut reeval_ok = true;
             match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
                 ctx,
-                &req.correspondences,
-                &req.snapshots,
+                correspondences,
+                snapshots,
             )? {
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
                 crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
@@ -608,7 +610,7 @@ pub fn run_assemble(
                 (
                     format!(
                         "holonomy or H^2 symmetry obstruction refuted global assembly across {} snapshot(s)",
-                        req.snapshots.len()
+                        snapshots.len()
                     ),
                     Vec::new(),
                     "holonomy or H^2 symmetry obstruction refuted global assembly".to_owned(),
@@ -617,7 +619,7 @@ pub fn run_assemble(
                 (
                     format!(
                         "assembled global model could not be verified across {} snapshot(s)",
-                        req.snapshots.len()
+                        snapshots.len()
                     ),
                     Vec::new(),
                     "independent verification failed or could not complete".to_owned(),
@@ -627,7 +629,7 @@ pub fn run_assemble(
                     format!(
                         "assembled {} equivalence class(es) across {} snapshot(s); {verified_count} global law(s) verified",
                         equivalence_classes.len(),
-                        req.snapshots.len()
+                        snapshots.len()
                     ),
                     vec![CandidateEntry {
                         index: 0,
@@ -635,7 +637,7 @@ pub fn run_assemble(
                         label: format!(
                             "{} merged object(s) across {} snapshots",
                             assembled_subjects.len(),
-                            req.snapshots.len()
+                            snapshots.len()
                         ),
                         cost: None,
                         payload: candidate_payload,
@@ -691,7 +693,10 @@ fn map_assembled_missing(
             for (sid, oid) in &asub.members {
                 if let Some(s) = ir.object_model.snapshots.get(sid)
                     && let Some(subj) = s.subjects.get(oid)
-                    && subj.fields.get(&key.field).is_some_and(FieldState::is_missing)
+                    && subj
+                        .fields
+                        .get(&key.field)
+                        .is_some_and(FieldState::is_missing)
                 {
                     out.insert(SlotKey {
                         snapshot: sid.clone(),

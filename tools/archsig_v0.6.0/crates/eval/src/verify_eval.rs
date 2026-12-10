@@ -116,44 +116,28 @@ pub fn resolve_target_snapshot<'a>(
 
 /// 対象 Law の短い名前または完全修飾名を IR 内の `IrInvariant` へ解決する。
 pub fn resolve_invariant<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'a IrInvariant> {
-    if let Some(inv) = ir.constraint_system.invariants.get(target) {
-        return Ok(inv);
-    }
-    let matches: Vec<&IrInvariant> = ir
-        .constraint_system
-        .invariants
-        .values()
-        .filter(|i| i.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(EvalError::usage(format!(
-            "unknown invariant target `{target}`"
-        ))),
-        _ => Err(EvalError::usage(format!(
-            "ambiguous invariant target `{target}`; use `Module.name`"
-        ))),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.constraint_system.invariants,
+        target,
+        "target",
+        "invariant target",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, inv)| inv)
+    .map_err(|e| EvalError::usage(e.message))
 }
 
 /// 対象 `view` を短い名前または完全修飾名から解決する。
 pub fn resolve_view_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'a IrView> {
-    if let Some(v) = ir.visibility_cover.views.get(target) {
-        return Ok(v);
-    }
-    let matches: Vec<&IrView> = ir
-        .visibility_cover
-        .views
-        .values()
-        .filter(|v| v.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(EvalError::usage(format!("unknown view target `{target}`"))),
-        _ => Err(EvalError::usage(format!(
-            "ambiguous view target `{target}`; use `Module.name`"
-        ))),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.visibility_cover.views,
+        target,
+        "target",
+        "view target",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, v)| v)
+    .map_err(|e| EvalError::usage(e.message))
 }
 
 /// `--eval <view>` を指定スナップショット＋`--bind` 下で評価する。

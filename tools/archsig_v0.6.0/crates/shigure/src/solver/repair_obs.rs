@@ -51,10 +51,7 @@ pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> SolverOutcome {
         };
 
         let conservation = if let Some(spec) = task.conservation() {
-            r.add_clauses([
-                MathClause::AatCh21Thm21Dot17,
-                MathClause::AatCh21Ex21Dot18,
-            ]);
+            r.add_clauses([MathClause::AatCh21Thm21Dot17, MathClause::AatCh21Ex21Dot18]);
             let res = solve_conservation(spec, &domain, r.checks_mut())?;
             if !res.complex_condition_verified
                 || res.scopes.iter().any(|s| {

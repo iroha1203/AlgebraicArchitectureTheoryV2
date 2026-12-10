@@ -11,14 +11,13 @@ use crate::shigure_bridge::{
     handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
-use crate::triage::resolve_named_decl;
 use archsig_ir::model::FieldState;
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
     IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation,
-    UndeterminedCode, Verdict, WireJson,
+    UndeterminedCode, Verdict, WireJson, resolve_named_decl,
 };
 use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::observation::{CheckedObservationTask, ObservationTaskSpec};
@@ -112,14 +111,16 @@ pub(crate) fn run_plan_obs_interpretation(
     let target_invs = resolve_interp_targets(ctx.ir, req)?;
     if target_invs.is_empty()
         && let Some(res) =
-            crate::compose::spectral_diag::try_run_standalone_interpretation_monodromy(
+            crate::plan_obs::spectral_monodromy::try_run_standalone_interpretation_monodromy(
                 ctx,
-                cache_key,
-                canonical_args,
-                interp_id,
-                interp,
-                snap,
-                &inputs_doc,
+                &crate::plan_obs::spectral_monodromy::StandaloneMonodromyArgs {
+                    cache_key,
+                    canonical_args,
+                    interp_id,
+                    interp,
+                    snap,
+                    inputs_doc: &inputs_doc,
+                },
             )?
     {
         return Ok(res);
@@ -629,10 +630,9 @@ pub(crate) fn run_plan_obs_interpretation(
                             });
                         }
                     } else {
-                        for key in crate::shigure_bridge::raw_slots_to_keys(
-                            Some(snap_id),
-                            [slot.as_str()],
-                        ) {
+                        for key in
+                            crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), [slot.as_str()])
+                        {
                             let fld = key.display_field();
                             if !key.subject.is_empty()
                                 && seen_rec_obs.insert((key.subject.clone(), fld.clone()))
@@ -810,7 +810,9 @@ pub(crate) fn run_plan_obs_interpretation(
                 id: format!("plan_obs.interp.refuted.{interp_id}"),
                 kind: FindingKind::Counterexample,
                 severity: Severity::Blocking,
-                code: FindingCode::Domain(archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::InterpretationRobustnessRefuted,
+                ),
                 title: format!(
                     "interpretation `{interp_id}` failed robustness or observation sufficiency"
                 ),
@@ -836,7 +838,7 @@ pub(crate) fn run_plan_obs_interpretation(
         }
     }
 
-    if let Err(err) = crate::compose::spectral_diag::append_interpretation_spectral_monodromy(
+    if let Err(err) = crate::plan_obs::spectral_monodromy::append_interpretation_spectral_monodromy(
         ctx,
         interp,
         snap,

@@ -4,10 +4,10 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
-    SolveRequest, TriageRequest, VerifyRequest, WhyNotAssignment, compile_and_run_compose,
-    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
-    compile_and_run_verify,
+    CompileCtx, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveMode,
+    SolveRequest, SolveRequestInput, TriageRequest, VerifyRequest, WhyNotAssignment,
+    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_triage, compile_and_run_verify,
 };
 use archsig_ir::{IrValue, Verdict, WireJson, validate_finding_detail};
 use common::{TempDir, compile_inline, compile_multi};
@@ -196,29 +196,31 @@ archmap FinMap using Fin {
         &SolveRequest {
             change: "FinLaw.repair_node".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![
-                WhyNotAssignment {
-                    subject: "n1".to_owned(),
-                    field: "pinned".to_owned(),
-                    value: Some(IrValue::Bool(false)),
-                    raw_repr: "n1.pinned=false".to_owned(),
-                },
-                WhyNotAssignment {
-                    subject: "n1".to_owned(),
-                    field: "tag".to_owned(),
-                    value: Some(IrValue::Int(4.into())),
-                    raw_repr: "n1.tag=4".to_owned(),
-                },
-                WhyNotAssignment {
-                    subject: "n1".to_owned(),
-                    field: "mode".to_owned(),
-                    value: Some(IrValue::Ctor {
-                        path: "Mode.D".to_owned(),
-                        args: Vec::new(),
-                    }),
-                    raw_repr: "n1.mode=Mode.D".to_owned(),
-                },
-            ],
+            mode: SolveMode::WhyNot {
+                assignments: vec![
+                    WhyNotAssignment {
+                        subject: "n1".to_owned(),
+                        field: "pinned".to_owned(),
+                        value: Some(IrValue::Bool(false)),
+                        raw_repr: "n1.pinned=false".to_owned(),
+                    },
+                    WhyNotAssignment {
+                        subject: "n1".to_owned(),
+                        field: "tag".to_owned(),
+                        value: Some(IrValue::Int(4.into())),
+                        raw_repr: "n1.tag=4".to_owned(),
+                    },
+                    WhyNotAssignment {
+                        subject: "n1".to_owned(),
+                        field: "mode".to_owned(),
+                        value: Some(IrValue::Ctor {
+                            path: "Mode.D".to_owned(),
+                            args: Vec::new(),
+                        }),
+                        raw_repr: "n1.mode=Mode.D".to_owned(),
+                    },
+                ],
+            },
             ..SolveRequest::default()
         },
     )
@@ -252,12 +254,14 @@ archmap FinMap using Fin {
         &SolveRequest {
             change: "FinLaw.repair_node".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "n1".to_owned(),
-                field: "score".to_owned(),
-                value: Some(IrValue::Int(10.into())),
-                raw_repr: "n1.score=10".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "n1".to_owned(),
+                    field: "score".to_owned(),
+                    value: Some(IrValue::Int(10.into())),
+                    raw_repr: "n1.score=10".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -273,24 +277,21 @@ archmap FinMap using Fin {
     }));
 
     // 3. `why-not` が競合フラグ（`diagnose=true`）と併用された場合は `usage` エラーを返す。
-    let err = compile_and_run_solve(
-        &ctx,
-        &SolveRequest {
-            change: "FinLaw.repair_node".to_owned(),
-            snapshot: Some("s0".to_owned()),
-            diagnose: true,
-            why_not: vec![WhyNotAssignment {
-                subject: "n1".to_owned(),
-                field: "mode".to_owned(),
-                value: Some(IrValue::Ctor {
-                    path: "Mode.B".to_owned(),
-                    args: Vec::new(),
-                }),
-                raw_repr: "n1.mode=Mode.B".to_owned(),
-            }],
-            ..SolveRequest::default()
-        },
-    )
+    let err = SolveRequest::try_from(SolveRequestInput {
+        change: "FinLaw.repair_node".to_owned(),
+        snapshot: Some("s0".to_owned()),
+        diagnose: true,
+        why_not: vec![WhyNotAssignment {
+            subject: "n1".to_owned(),
+            field: "mode".to_owned(),
+            value: Some(IrValue::Ctor {
+                path: "Mode.B".to_owned(),
+                args: Vec::new(),
+            }),
+            raw_repr: "n1.mode=Mode.B".to_owned(),
+        }],
+        ..SolveRequestInput::default()
+    })
     .unwrap_err();
     assert_eq!(err.code, "conflicting_flags");
 
@@ -303,15 +304,17 @@ archmap FinMap using Fin {
         &SolveRequest {
             change: "FinLaw.repair_node".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "n1".to_owned(),
-                field: "mode".to_owned(),
-                value: Some(IrValue::Ctor {
-                    path: "Mode.B".to_owned(),
-                    args: Vec::new(),
-                }),
-                raw_repr: "n1.mode=Mode.B".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "n1".to_owned(),
+                    field: "mode".to_owned(),
+                    value: Some(IrValue::Ctor {
+                        path: "Mode.B".to_owned(),
+                        args: Vec::new(),
+                    }),
+                    raw_repr: "n1.mode=Mode.B".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -385,12 +388,14 @@ archmap AlgMap using Alg {
         &SolveRequest {
             change: "AlgLaw.step_z".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(1.into())),
-                raw_repr: "a1.x=1".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(1.into())),
+                    raw_repr: "a1.x=1".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -416,12 +421,16 @@ archmap AlgMap using Alg {
         &SolveRequest {
             change: "AlgLaw.step_q".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new(0.into(), 1.into()).unwrap())),
-                raw_repr: "a1.qval=0".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "qval".to_owned(),
+                    value: Some(IrValue::Rat(
+                        archsig_ir::IrRat::try_new(0.into(), 1.into()).unwrap(),
+                    )),
+                    raw_repr: "a1.qval=0".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -435,15 +444,17 @@ archmap AlgMap using Alg {
         &SolveRequest {
             change: "FpLaw.step_fp".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "fval".to_owned(),
-                value: Some(IrValue::Fp {
-                    value: 2.into(),
-                    modulus: 5u32.into(),
-                }),
-                raw_repr: "a1.fval=2 mod 5".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "fval".to_owned(),
+                    value: Some(IrValue::Fp {
+                        value: 2.into(),
+                        modulus: 5u32.into(),
+                    }),
+                    raw_repr: "a1.fval=2 mod 5".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -467,12 +478,14 @@ archmap AlgMap using Alg {
         &SolveRequest {
             change: "AlgLaw.step_z".to_owned(),
             snapshot: Some("s_miss".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -513,12 +526,14 @@ law ExtraLaw using Alg {
         &SolveRequest {
             change: "ExtraLaw.z_inv".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -536,12 +551,14 @@ law ExtraLaw using Alg {
         &SolveRequest {
             change: "ExtraLaw.z_inv".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(1.into())),
-                raw_repr: "a1.x=1".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(1.into())),
+                    raw_repr: "a1.x=1".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -559,12 +576,16 @@ law ExtraLaw using Alg {
         &SolveRequest {
             change: "ExtraLaw.q_nl".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new((-1).into(), 1.into()).unwrap())),
-                raw_repr: "a1.qval=-1".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "qval".to_owned(),
+                    value: Some(IrValue::Rat(
+                        archsig_ir::IrRat::try_new((-1).into(), 1.into()).unwrap(),
+                    )),
+                    raw_repr: "a1.qval=-1".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -578,12 +599,14 @@ law ExtraLaw using Alg {
         &SolveRequest {
             change: "ExtraLaw.guarded_chg".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "y".to_owned(),
-                value: Some(IrValue::Int(99.into())),
-                raw_repr: "a1.y=99".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "y".to_owned(),
+                    value: Some(IrValue::Int(99.into())),
+                    raw_repr: "a1.y=99".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -608,12 +631,16 @@ law ExtraLaw using Alg {
         &SolveRequest {
             change: "ExtraLaw.q_inv".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "qval".to_owned(),
-                value: Some(IrValue::Rat(archsig_ir::IrRat::try_new(4.into(), 1.into()).unwrap())),
-                raw_repr: "a1.qval=4".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "qval".to_owned(),
+                    value: Some(IrValue::Rat(
+                        archsig_ir::IrRat::try_new(4.into(), 1.into()).unwrap(),
+                    )),
+                    raw_repr: "a1.qval=4".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -660,11 +687,12 @@ archmap NlMap using NlSch {
     let ctx_cmp = make_ctx(&ir_cmp, Some(&tmp.path), &ctrl);
     let (cmp_res, _) = compile_and_run_compose(
         &ctx_cmp,
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseLaw".to_owned()),
             fine: Some("FineLaw".to_owned()),
-            ..ComposeRequest::default()
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
+            coeff_target: None,
         },
     )
     .unwrap();
@@ -689,11 +717,12 @@ law FineAffLaw using NlSch {
     let ctx_cmp_aff = make_ctx(&ir_cmp_aff, Some(&tmp.path), &ctrl);
     let (cmp_aff, _) = compile_and_run_compose(
         &ctx_cmp_aff,
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseAffLaw".to_owned()),
             fine: Some("FineAffLaw".to_owned()),
-            ..ComposeRequest::default()
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
+            coeff_target: None,
         },
     )
     .unwrap();

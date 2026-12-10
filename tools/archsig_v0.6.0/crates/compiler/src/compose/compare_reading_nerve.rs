@@ -1,7 +1,8 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
 use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
-use archsig_common::control::Signal;
+use crate::shigure_bridge::run_shigure_guarded;
+use archsig_common::control::{Control, Signal};
 use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
@@ -9,9 +10,13 @@ use archsig_ir::{
     IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, ResourceLimitInfo,
     TypedExprKind, UndeterminedCode, UnifiedIr,
 };
-use archsig_shigure::algebra::ExprBindings;
-use archsig_shigure::algebra::poly::{Poly, try_affine_rows};
+use archsig_shigure::algebra::ideal_compare::{
+    AffineSpacePair, SpaceDiffKind, SpaceEquivOutcome, compare_affine_field_spaces,
+    compare_affine_z_spaces, compare_nonlinear_field_ideals, compare_nonlinear_z_sets_equivalent,
+};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder, try_affine_rows};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
+use archsig_shigure::algebra::{ExprBindings, FieldCoeff};
 use archsig_shigure::ir::atlas::GraphEdgeSpec;
 use archsig_shigure::ir::diagnostics::{
     ChartSupportSpec, NerveEdgeSpec, NerveFaceSpec, SupportedNerveSpec,
@@ -21,6 +26,7 @@ use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt::Display;
 
 pub(crate) struct ReadingGraphs {
     pub(crate) fine_verts: Vec<String>,
@@ -500,115 +506,113 @@ pub(crate) fn check_law_compatibility_and_readouts(
 
     let compat_err = match base_domain {
         CoeffDomain::Fp(p) => {
-            let (zero_fp, cp, fp) =
-                match crate::compose::compare_reading_ideal::run_nerve_guarded(ir, control, || {
-                    let z = FpElem::try_zero(p.clone())?;
-                    let cp: Vec<Poly<FpElem>> = coarse_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_fp(pe, &bindings, p))
-                        .collect::<Result<_, _>>()?;
-                    let fp: Vec<Poly<FpElem>> = fine_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_fp(pe, &bindings, p))
-                        .collect::<Result<_, _>>()?;
-                    Ok((z, cp, fp))
-                }) {
-                    Ok(v) => v,
-                    Err(outcome) => return outcome,
-                };
+            let (zero_fp, cp, fp) = match run_nerve_guarded(ir, control, || {
+                let z = FpElem::try_zero(p.clone())?;
+                let cp: Vec<Poly<FpElem>> = coarse_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_fp(pe, &bindings, p))
+                    .collect::<Result<_, _>>()?;
+                let fp: Vec<Poly<FpElem>> = fine_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_fp(pe, &bindings, p))
+                    .collect::<Result<_, _>>()?;
+                Ok((z, cp, fp))
+            }) {
+                Ok(v) => v,
+                Err(outcome) => return outcome,
+            };
             if let (Some((cm, cr)), Some((fm, fr))) =
                 (try_affine_rows(&cp, n), try_affine_rows(&fp, n))
             {
-                crate::compose::compare_reading_ideal::check_affine_field_compat(
-                    ir,
-                    control,
-                    &cm,
-                    &cr,
-                    &fm,
-                    &fr,
-                    n,
-                    &zero_fp,
-                    &var_order_vec,
-                )
+                let pair = AffineSpacePair {
+                    coarse_matrix: &cm,
+                    coarse_rhs: &cr,
+                    fine_matrix: &fm,
+                    fine_rhs: &fr,
+                    num_vars: n,
+                };
+                match run_nerve_guarded(ir, control, || {
+                    compare_affine_field_spaces(&pair, &zero_fp)
+                }) {
+                    Ok(out) => space_outcome_to_law_outcome(out, &var_order_vec, false),
+                    Err(outcome) => Some(outcome),
+                }
             } else {
-                crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
-                    ir, &cp, &fp, &var_order, &zero_fp, control,
-                )
+                compare_nonlinear_field_outcome(ir, &cp, &fp, &var_order, &zero_fp, control)
             }
         }
         CoeffDomain::Q => {
             let zero_q = Rat::from_int(BigInt::from(0));
-            let (cp, fp) =
-                match crate::compose::compare_reading_ideal::run_nerve_guarded(ir, control, || {
-                    let cp: Vec<Poly<Rat>> = coarse_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_q(pe, &bindings))
-                        .collect::<Result<_, _>>()?;
-                    let fp: Vec<Poly<Rat>> = fine_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_q(pe, &bindings))
-                        .collect::<Result<_, _>>()?;
-                    Ok((cp, fp))
-                }) {
-                    Ok(v) => v,
-                    Err(outcome) => return outcome,
-                };
+            let (cp, fp) = match run_nerve_guarded(ir, control, || {
+                let cp: Vec<Poly<Rat>> = coarse_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_q(pe, &bindings))
+                    .collect::<Result<_, _>>()?;
+                let fp: Vec<Poly<Rat>> = fine_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_q(pe, &bindings))
+                    .collect::<Result<_, _>>()?;
+                Ok((cp, fp))
+            }) {
+                Ok(v) => v,
+                Err(outcome) => return outcome,
+            };
             if let (Some((cm, cr)), Some((fm, fr))) =
                 (try_affine_rows(&cp, n), try_affine_rows(&fp, n))
             {
-                crate::compose::compare_reading_ideal::check_affine_field_compat(
-                    ir,
-                    control,
-                    &cm,
-                    &cr,
-                    &fm,
-                    &fr,
-                    n,
-                    &zero_q,
-                    &var_order_vec,
-                )
+                let pair = AffineSpacePair {
+                    coarse_matrix: &cm,
+                    coarse_rhs: &cr,
+                    fine_matrix: &fm,
+                    fine_rhs: &fr,
+                    num_vars: n,
+                };
+                match run_nerve_guarded(ir, control, || compare_affine_field_spaces(&pair, &zero_q))
+                {
+                    Ok(out) => space_outcome_to_law_outcome(out, &var_order_vec, false),
+                    Err(outcome) => Some(outcome),
+                }
             } else {
-                crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
-                    ir, &cp, &fp, &var_order, &zero_q, control,
-                )
+                compare_nonlinear_field_outcome(ir, &cp, &fp, &var_order, &zero_q, control)
             }
         }
         CoeffDomain::Z => {
             let _zero_z = BigInt::zero();
-            let (cz, fz) =
-                match crate::compose::compare_reading_ideal::run_nerve_guarded(ir, control, || {
-                    let cz: Vec<Poly<BigInt>> = coarse_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_z(pe, &bindings))
-                        .collect::<Result<_, _>>()?;
-                    let fz: Vec<Poly<BigInt>> = fine_polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_z(pe, &bindings))
-                        .collect::<Result<_, _>>()?;
-                    Ok((cz, fz))
-                }) {
-                    Ok(v) => v,
-                    Err(outcome) => return outcome,
-                };
+            let (cz, fz) = match run_nerve_guarded(ir, control, || {
+                let cz: Vec<Poly<BigInt>> = coarse_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_z(pe, &bindings))
+                    .collect::<Result<_, _>>()?;
+                let fz: Vec<Poly<BigInt>> = fine_polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_z(pe, &bindings))
+                    .collect::<Result<_, _>>()?;
+                Ok((cz, fz))
+            }) {
+                Ok(v) => v,
+                Err(outcome) => return outcome,
+            };
             if let (Some((cm, cr)), Some((fm, fr))) =
                 (try_affine_rows(&cz, n), try_affine_rows(&fz, n))
             {
-                crate::compose::compare_reading_ideal::check_affine_z_compat(
-                    ir,
-                    control,
-                    &cm,
-                    &cr,
-                    &fm,
-                    &fr,
-                    n,
-                    &var_order_vec,
-                )
+                let pair = AffineSpacePair {
+                    coarse_matrix: &cm,
+                    coarse_rhs: &cr,
+                    fine_matrix: &fm,
+                    fine_rhs: &fr,
+                    num_vars: n,
+                };
+                match run_nerve_guarded(ir, control, || compare_affine_z_spaces(&pair)) {
+                    Ok(out) => space_outcome_to_law_outcome(out, &var_order_vec, true),
+                    Err(outcome) => Some(outcome),
+                }
+            } else if compare_nonlinear_z_sets_equivalent(&cz, &fz) {
+                None
             } else {
-                crate::compose::compare_reading_ideal::compare_nonlinear_z_sets(
-                    &cz,
-                    &fz,
-                    crate::compose::compare_reading_ideal::canonical_poly_key_z,
-                )
+                Some(LawComparisonOutcome::Unsupported(
+                    "nonlinear integer polynomial ideal equivalence is outside decidable Z scope"
+                        .to_owned(),
+                ))
             }
         }
     };
@@ -770,5 +774,112 @@ pub(crate) fn lit_to_i64(s: &ScalarLit) -> i64 {
         ScalarLit::Z(n) => i64::try_from(n).unwrap_or(0),
         ScalarLit::Q { num, .. } => i64::try_from(num).unwrap_or(0),
         ScalarLit::Fp { value, .. } => i64::try_from(value).unwrap_or(0),
+    }
+}
+
+fn run_nerve_guarded<T>(
+    ir: &UnifiedIr,
+    control: &Control,
+    f: impl FnOnce() -> Result<T, AlgebraError>,
+) -> Result<T, LawComparisonOutcome> {
+    match run_shigure_guarded(ir, control, f) {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(AlgebraError::Cancelled { signal, detail }))
+        | Err(EvalError::Interrupted { signal, detail }) => {
+            Err(LawComparisonOutcome::Interrupted(signal, detail))
+        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name,
+            limit,
+            observed,
+            detail,
+        })) => Err(LawComparisonOutcome::Undet {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+            detail,
+            slots: BTreeSet::new(),
+        }),
+        Ok(Err(e)) => Err(LawComparisonOutcome::Unsupported(e.to_string())),
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Err(LawComparisonOutcome::Undet {
+            code,
+            limit_info,
+            detail,
+            slots: missing_slots,
+        }),
+        Err(e) => Err(LawComparisonOutcome::Unsupported(e.to_string())),
+    }
+}
+
+fn space_outcome_to_law_outcome<C: Display>(
+    out: SpaceEquivOutcome<C>,
+    var_order_vec: &[String],
+    is_z: bool,
+) -> Option<LawComparisonOutcome> {
+    let SpaceEquivOutcome::Differ { kind, witness } = out else {
+        return None;
+    };
+    let wit_map = witness
+        .map(|pt| {
+            var_order_vec
+                .iter()
+                .zip(&pt)
+                .map(|(vn, val)| (vn.clone(), val.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let detail = match (kind, is_z) {
+        (SpaceDiffKind::CoarseAndFineSpacesDiffer, true) => {
+            "coarse and fine Z-affine required invariant solution sets differ under correspondence reading"
+        }
+        (SpaceDiffKind::CoarseAndFineSpacesDiffer, false) => {
+            "coarse and fine required invariant solution spaces differ under correspondence reading"
+        }
+        (SpaceDiffKind::CoarseUnsatFineSat, true) => {
+            "coarse required invariants are unsatisfiable over Z while fine invariants are satisfiable"
+        }
+        (SpaceDiffKind::CoarseUnsatFineSat, false) => {
+            "coarse required invariants are unsatisfiable while fine invariants are satisfiable"
+        }
+        (SpaceDiffKind::CoarseSatFineUnsat, true) => {
+            "fine required invariants are unsatisfiable over Z while coarse invariants are satisfiable"
+        }
+        (SpaceDiffKind::CoarseSatFineUnsat, false) => {
+            "fine required invariants are unsatisfiable while coarse invariants are satisfiable"
+        }
+    }
+    .to_owned();
+    Some(LawComparisonOutcome::Incompatible {
+        detail,
+        witness: wit_map,
+    })
+}
+
+fn compare_nonlinear_field_outcome<C: FieldCoeff>(
+    ir: &UnifiedIr,
+    cp: &[Poly<C>],
+    fp: &[Poly<C>],
+    var_order: &VarOrder,
+    zero_coeff: &C,
+    control: &Control,
+) -> Option<LawComparisonOutcome> {
+    let limits = &ir.limits;
+    match run_nerve_guarded(ir, control, || {
+        compare_nonlinear_field_ideals(cp, fp, var_order, zero_coeff, limits)
+    }) {
+        Ok(true) => None,
+        Ok(false) => Some(LawComparisonOutcome::Unsupported(
+            "nonlinear field ideals are not mutually equivalent without an explicit witness"
+                .to_owned(),
+        )),
+        Err(LawComparisonOutcome::Unsupported(msg)) => Some(LawComparisonOutcome::Unsupported(
+            format!("nonlinear ideal equivalence check exceeded bounds or failed: {msg}"),
+        )),
+        Err(other) => Some(other),
     }
 }

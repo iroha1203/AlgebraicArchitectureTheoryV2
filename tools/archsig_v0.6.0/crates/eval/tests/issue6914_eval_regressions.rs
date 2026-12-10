@@ -488,7 +488,10 @@ law L using S {
     else {
         panic!("expected Established, got {:?}", out_full.status);
     };
-    assert_eq!(full_sols[0].total_cost, IrRat::try_new(2.into(), 3.into()).unwrap());
+    assert_eq!(
+        full_sols[0].total_cost,
+        IrRat::try_new(2.into(), 3.into()).unwrap()
+    );
 }
 
 #[test]

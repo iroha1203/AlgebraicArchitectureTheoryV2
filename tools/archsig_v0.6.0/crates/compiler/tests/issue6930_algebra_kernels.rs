@@ -4,7 +4,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
+    SolveMode, SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
 use archsig_ir::{UndeterminedCode, UnifiedIr, Verdict};
 use common::{TempDir, compile_inline};
@@ -23,7 +23,11 @@ fn run_solve(
         &SolveRequest {
             change: change.to_owned(),
             snapshot: Some(snap.to_owned()),
-            max_candidates: Some(8),
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                max_candidates: Some(8),
+            },
             ..SolveRequest::default()
         },
     )

@@ -245,7 +245,14 @@ impl TaskRunner {
         self.finish(Verdict::Undetermined(reason), detail)
     }
 
-    pub fn into_parts(self) -> (PointDomain, ShigureLimits, Vec<ApplicabilityCheck>, Provenance) {
+    pub fn into_parts(
+        self,
+    ) -> (
+        PointDomain,
+        ShigureLimits,
+        Vec<ApplicabilityCheck>,
+        Provenance,
+    ) {
         (
             self.point_domain,
             self.limits,
@@ -285,10 +292,11 @@ mod tests {
     use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
     use crate::ir::result::{SilenceReason, Verdict};
     use crate::ir::revision::{
-        RevisionCoordSpec, RevisionKind, RevisionSideSpec, RevisionTaskSpec,
-        validate_revision_task,
+        RevisionCoordSpec, RevisionKind, RevisionSideSpec, RevisionTaskSpec, validate_revision_task,
     };
-    use crate::ir::safe_scheme::{SafeSchemeLawSpec, SafeSchemeTaskSpec, validate_safe_scheme_task};
+    use crate::ir::safe_scheme::{
+        SafeSchemeLawSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
+    };
     use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
     use crate::ir::validate::ValidationError;
     use crate::limits::with_active_limits;

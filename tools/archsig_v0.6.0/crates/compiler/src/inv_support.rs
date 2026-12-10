@@ -8,10 +8,22 @@ use archsig_ir::typed_walk::{
 };
 use archsig_ir::{
     BinaryOp, IrExposeClause, IrInvariant, QuantKind, TypedExpr, TypedExprKind, TypedQuantDomain,
-    UnifiedIr,
+    UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// 式中から指定パラメータ `param` の直接フィールド参照を収集する。
+pub(crate) fn collect_direct_param_fields(expr: &TypedExpr, param: &str, out: &mut Vec<String>) {
+    visit_typed_expr(expr, &mut |node| {
+        if let TypedExprKind::FieldAccess { target, field, .. } = &node.kind
+            && let TypedExprKind::Var(v) = &target.kind
+            && v == param
+        {
+            out.push(field.clone());
+        }
+    });
+}
 
 fn expr_uses_var_non_positively(
     expr: &TypedExpr,

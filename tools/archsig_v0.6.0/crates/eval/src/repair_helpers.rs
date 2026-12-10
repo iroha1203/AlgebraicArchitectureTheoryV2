@@ -29,14 +29,45 @@ pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Opti
 }
 
 pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::try_new(
-        a.num() * b.den() + b.num() * a.den(),
-        a.den() * b.den(),
-    )
-    .expect("nonzero IrRat denominators")
+    IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
+        .expect("nonzero IrRat denominators")
 }
 
-pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;
+pub type WhenTuples = Vec<BTreeMap<String, IrValue>>;
+
+fn resolve_bound_subject_or_domain(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    pname: &str,
+    pty: &archsig_lang::check::schema::ResolvedType,
+    bindings: Option<&BTreeMap<String, (String, String)>>,
+    control: Option<&Control>,
+) -> EvalResult<Vec<IrValue>> {
+    if let Some((bsnap, bsubj)) = bindings.and_then(|b| b.get(pname))
+        && let Some(expected_tq) = type_qname(pty)
+    {
+        if bsnap != snap_id {
+            return Err(EvalError::usage(format!(
+                "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
+            )));
+        }
+        let snap = &ir.object_model.snapshots[snap_id];
+        let subj = snap.subjects.get(bsubj).ok_or_else(|| {
+            EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
+        })?;
+        if subj.type_qname != expected_tq {
+            return Err(EvalError::usage(format!(
+                "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
+                subj.type_qname
+            )));
+        }
+        return Ok(vec![IrValue::SubjectRef {
+            snapshot: bsnap.clone(),
+            subject: bsubj.clone(),
+        }]);
+    }
+    enumerate_domain_values(ir, snap_id, pty, control)
+}
 
 pub(crate) fn collect_change_entity_domains(
     ir: &UnifiedIr,
@@ -46,36 +77,15 @@ pub(crate) fn collect_change_entity_domains(
     control: Option<&Control>,
     context_label: &str,
 ) -> EvalResult<Vec<(String, Vec<IrValue>)>> {
-    let snap = &ir.object_model.snapshots[snap_id];
     let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points;
     let mut total = 1usize;
     for (pname, pty) in &ch.params {
-        let Some(expected_tq) = type_qname(pty) else {
+        if type_qname(pty).is_none() {
             continue;
-        };
-        let vals = if let Some((bsnap, bsubj)) = bindings.get(pname) {
-            if bsnap != snap_id {
-                return Err(EvalError::usage(format!(
-                    "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
-                )));
-            }
-            let subj = snap.subjects.get(bsubj).ok_or_else(|| {
-                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
-            })?;
-            if subj.type_qname != expected_tq {
-                return Err(EvalError::usage(format!(
-                    "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
-                    subj.type_qname
-                )));
-            }
-            vec![IrValue::SubjectRef {
-                snapshot: bsnap.clone(),
-                subject: bsubj.clone(),
-            }]
-        } else {
-            enumerate_domain_values(ir, snap_id, pty, control)?
-        };
+        }
+        let vals =
+            resolve_bound_subject_or_domain(ir, snap_id, pname, pty, Some(bindings), control)?;
         total = total.saturating_mul(vals.len());
         if total > max_pts {
             return Err(EvalError::resource_limit(
@@ -91,7 +101,7 @@ pub(crate) fn collect_change_entity_domains(
     Ok(domains)
 }
 
-pub(crate) fn collect_finite_entity_tuples(
+pub fn collect_finite_entity_tuples(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
@@ -119,7 +129,7 @@ pub(crate) fn collect_finite_entity_tuples(
     Ok(out)
 }
 
-pub(crate) fn evaluate_change_when(
+pub fn evaluate_change_when(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
@@ -372,6 +382,20 @@ pub fn collect_change_slot_info(
 pub fn check_fixed_views_and_goals_on_overlay(
     args: OverlayGoalCheckArgs<'_>,
 ) -> EvalResult<FiniteOverlayCheckOutcome> {
+    check_fixed_views_and_goals_inner(args, false)
+}
+
+/// 明示的な `--bind` を `fixed` 宣言のエンティティ引数にも適用してオーバーレイ上の固定ビュー・目標式を検査する。
+pub fn check_fixed_views_and_goals_with_bound_views(
+    args: OverlayGoalCheckArgs<'_>,
+) -> EvalResult<FiniteOverlayCheckOutcome> {
+    check_fixed_views_and_goals_inner(args, true)
+}
+
+fn check_fixed_views_and_goals_inner(
+    args: OverlayGoalCheckArgs<'_>,
+    filter_fixed_view_params: bool,
+) -> EvalResult<FiniteOverlayCheckOutcome> {
     let OverlayGoalCheckArgs {
         ir,
         snap_id,
@@ -382,7 +406,9 @@ pub fn check_fixed_views_and_goals_on_overlay(
         extra_scalar_env,
         control,
     } = args;
-    let (fixed_views, view_missing) = collect_fixed_views(ir, snap_id, ch, control)?;
+    let view_bindings = filter_fixed_view_params.then_some(bindings);
+    let (fixed_views, view_missing) =
+        collect_fixed_views_with_bindings(ir, snap_id, ch, view_bindings, control)?;
     if !view_missing.is_empty() {
         return Ok(FiniteOverlayCheckOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
@@ -534,6 +560,16 @@ pub(crate) fn collect_fixed_views<'a>(
     ch: &IrChange,
     control: Option<&Control>,
 ) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
+    collect_fixed_views_with_bindings(ir, snap_id, ch, None, control)
+}
+
+pub(crate) fn collect_fixed_views_with_bindings<'a>(
+    ir: &'a UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    bindings: Option<&BTreeMap<String, (String, String)>>,
+    control: Option<&Control>,
+) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
     let snap = &ir.object_model.snapshots[snap_id];
     let ctx = EvalCtx {
         ir,
@@ -554,8 +590,8 @@ pub(crate) fn collect_fixed_views<'a>(
         let mut param_domains = Vec::with_capacity(view.params.len());
         let mut total = 1usize;
         let max_pts = ir.limits.max_enum_points;
-        for (_, pty) in &view.params {
-            let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
+        for (pname, pty) in &view.params {
+            let vals = resolve_bound_subject_or_domain(ir, snap_id, pname, pty, bindings, control)?;
             total = total.saturating_mul(vals.len());
             if total > max_pts {
                 return Err(EvalError::resource_limit(

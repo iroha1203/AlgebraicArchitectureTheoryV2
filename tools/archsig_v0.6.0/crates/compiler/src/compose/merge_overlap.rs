@@ -6,8 +6,7 @@ use crate::compose::{
 };
 use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
-    CompileCtx, handle_eval_err_or_undet, run_shigure_guarded,
-    run_shigure_validated,
+    CompileCtx, handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::Checkpoint;
 use archsig_ir::model::IrExpose;
@@ -30,33 +29,38 @@ pub fn run_merge_nonabelian_overlap(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, archsig_ir::EvidenceDoc)> {
+    let ComposeRequest::Merge {
+        exposes: req_exposes,
+        correspondences,
+        ..
+    } = req
+    else {
+        return Err(archsig_ir::IrError::usage(
+            "invalid_mode",
+            "expected Merge compose mode",
+        ));
+    };
     let backends = vec![BackendKind::MultiLift];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("merge_nonabelian_overlap".to_owned())),
         (
             "exposes",
-            WireJson::Arr(req.exposes.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(req_exposes.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "correspondences",
-            WireJson::Arr(
-                req.correspondences
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(correspondences.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
-    if req.correspondences.is_empty() {
+    if correspondences.is_empty() {
         return Err(archsig_ir::IrError::usage(
             "missing_flag",
             "`compose --merge` on 3+ `--expose` patches requires `--correspondence`",
         ));
     }
 
-    let mut expose_decls = Vec::with_capacity(req.exposes.len());
-    for en in &req.exposes {
+    let mut expose_decls = Vec::with_capacity(req_exposes.len());
+    for en in req_exposes {
         expose_decls.push(resolve_expose(ctx.ir, en)?);
     }
     let patches: Vec<String> = expose_decls.iter().map(|e| e.qname.clone()).collect();
@@ -67,8 +71,8 @@ pub fn run_merge_nonabelian_overlap(
                 .is_disjoint(&expose_decls[j].reads_fields)
         })
     });
-    let mut corrs = Vec::with_capacity(req.correspondences.len());
-    for cn in &req.correspondences {
+    let mut corrs = Vec::with_capacity(correspondences.len());
+    for cn in correspondences {
         corrs.push(resolve_correspondence_ir(ctx.ir, cn)?);
     }
 
@@ -438,34 +442,33 @@ pub fn run_merge_nonabelian_overlap(
         future_req: None,
         unobserved_slots: Vec::new(),
     };
-    let checked = match run_shigure_validated(
-        ctx.ir,
-        ctx.control,
-        "nonabelian_overlap_validation",
-        || validate_multi_lift_task(spec),
-    ) {
-        Ok(c) => c,
-        Err(archsig_eval::EvalError::Invalid(detail)) => {
-            return finalize_compose_undet(
-                ctx,
-                ComposeUndetArgs {
-                    canon,
-                    cache_key,
-                    backends,
-                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    detail: format!("nonabelian_overlap task validation failed: {detail}"),
-                    locations: Vec::new(),
-                    next_actions: Vec::new(),
-                    inputs_doc,
-                },
-            );
-        }
-        Err(e) => {
-            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
-        }
-    };
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)) {
+    let checked =
+        match run_shigure_validated(ctx.ir, ctx.control, "nonabelian_overlap_validation", || {
+            validate_multi_lift_task(spec)
+        }) {
+            Ok(c) => c,
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("nonabelian_overlap task validation failed: {detail}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            }
+        };
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    {
         Ok(o) => o,
         Err(e) => {
             return crate::compose::eval_err_to_compose_interrupted_or_ir(
@@ -476,7 +479,7 @@ pub fn run_merge_nonabelian_overlap(
     let cand_payload = sh_out.to_json();
     let summary = format!(
         "nonabelian overlap descent across {} patch(es) (|G|={g_size}): {}",
-        req.exposes.len(),
+        req_exposes.len(),
         sh_out.verdict.wire()
     );
     let cands = if matches!(

@@ -3,7 +3,6 @@
 pub(crate) mod assemble;
 pub(crate) mod assemble_nat;
 pub(crate) mod compare_reading;
-pub(crate) mod compare_reading_ideal;
 pub(crate) mod compare_reading_nerve;
 pub(crate) mod holonomy_lift;
 pub(crate) mod internal_replace;
@@ -42,7 +41,7 @@ use archsig_ir::{
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigUint;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `archsig compose` の実行モード（6 モード）。
@@ -69,85 +68,261 @@ impl ComposeMode {
     }
 }
 
-/// `archsig compose` 実行要求。
+/// `archsig compose` 実行要求（排他 6 モード）。
 #[derive(Clone, Debug)]
-pub struct ComposeRequest {
-    pub mode: ComposeMode,
-    pub correspondences: Vec<String>,
-    pub snapshots: Vec<String>,
-    pub joins: Vec<String>,
-    pub handles: Vec<String>,
-    pub exposes: Vec<String>,
-    pub change: Option<String>,
-    pub before_law: Option<String>,
-    pub after_law: Option<String>,
-    pub migration: Option<String>,
-    pub max_steps: Option<u64>,
-    pub from_phase: Option<String>,
-    pub to_phase: Option<String>,
-    pub require_full_domain: bool,
-    pub coarse: Option<String>,
-    pub fine: Option<String>,
-    pub coeff_target: Option<String>,
+pub enum ComposeRequest {
+    Assemble {
+        correspondences: Vec<String>,
+        snapshots: Vec<String>,
+        joins: Vec<String>,
+    },
+    Merge {
+        handles: Vec<String>,
+        exposes: Vec<String>,
+        correspondences: Vec<String>,
+        snapshots: Vec<String>,
+        change: Option<String>,
+    },
+    Visibility {
+        exposes: Vec<String>,
+        snapshots: Vec<String>,
+        change: Option<String>,
+    },
+    InternalReplace {
+        exposes: Vec<String>,
+        correspondences: Vec<String>,
+        snapshots: Vec<String>,
+        change: Option<String>,
+        before_law: Option<String>,
+        after_law: Option<String>,
+    },
+    Migrate {
+        correspondences: Vec<String>,
+        snapshots: Vec<String>,
+        migration: Option<String>,
+        max_steps: Option<u64>,
+        from_phase: Option<String>,
+        to_phase: Option<String>,
+        require_full_domain: bool,
+    },
+    CompareReading {
+        coarse: Option<String>,
+        fine: Option<String>,
+        correspondences: Vec<String>,
+        snapshots: Vec<String>,
+        coeff_target: Option<String>,
+    },
 }
 
 impl Default for ComposeRequest {
     fn default() -> Self {
-        Self {
-            mode: ComposeMode::Assemble,
+        Self::Assemble {
             correspondences: Vec::new(),
             snapshots: Vec::new(),
             joins: Vec::new(),
-            handles: Vec::new(),
-            exposes: Vec::new(),
-            change: None,
-            before_law: None,
-            after_law: None,
-            migration: None,
-            max_steps: None,
-            from_phase: None,
-            to_phase: None,
-            require_full_domain: false,
-            coarse: None,
-            fine: None,
-            coeff_target: None,
         }
     }
 }
 
 impl ComposeRequest {
+    pub const fn mode(&self) -> ComposeMode {
+        match self {
+            Self::Assemble { .. } => ComposeMode::Assemble,
+            Self::Merge { .. } => ComposeMode::Merge,
+            Self::Visibility { .. } => ComposeMode::Visibility,
+            Self::InternalReplace { .. } => ComposeMode::InternalReplace,
+            Self::Migrate { .. } => ComposeMode::Migrate,
+            Self::CompareReading { .. } => ComposeMode::CompareReading,
+        }
+    }
+
     pub fn canonical_args(&self) -> String {
-        let opt_str = |v: &Option<String>| -> WireJson {
-            v.as_ref()
-                .map_or(WireJson::Null, |s| WireJson::Str(s.clone()))
+        let opt_str = |v: Option<&str>| -> WireJson {
+            v.map_or(WireJson::Null, |s| WireJson::Str(s.to_owned()))
         };
         let str_arr = |xs: &[String]| -> WireJson {
             WireJson::Arr(xs.iter().cloned().map(WireJson::Str).collect())
         };
+        let (
+            correspondences,
+            snapshots,
+            joins,
+            handles,
+            exposes,
+            change,
+            before_law,
+            after_law,
+            migration,
+            max_steps,
+            from_phase,
+            to_phase,
+            require_full_domain,
+            coarse,
+            fine,
+            coeff_target,
+        ) = match self {
+            Self::Assemble {
+                correspondences,
+                snapshots,
+                joins,
+            } => (
+                correspondences.as_slice(),
+                snapshots.as_slice(),
+                joins.as_slice(),
+                &[][..],
+                &[][..],
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+                None,
+                None,
+                None,
+            ),
+            Self::Merge {
+                handles,
+                exposes,
+                correspondences,
+                snapshots,
+                change,
+            } => (
+                correspondences.as_slice(),
+                snapshots.as_slice(),
+                &[][..],
+                handles.as_slice(),
+                exposes.as_slice(),
+                change.as_deref(),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+                None,
+                None,
+                None,
+            ),
+            Self::Visibility {
+                exposes,
+                snapshots,
+                change,
+            } => (
+                &[][..],
+                snapshots.as_slice(),
+                &[][..],
+                &[][..],
+                exposes.as_slice(),
+                change.as_deref(),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+                None,
+                None,
+                None,
+            ),
+            Self::InternalReplace {
+                exposes,
+                correspondences,
+                snapshots,
+                change,
+                before_law,
+                after_law,
+            } => (
+                correspondences.as_slice(),
+                snapshots.as_slice(),
+                &[][..],
+                &[][..],
+                exposes.as_slice(),
+                change.as_deref(),
+                before_law.as_deref(),
+                after_law.as_deref(),
+                None,
+                None,
+                None,
+                None,
+                false,
+                None,
+                None,
+                None,
+            ),
+            Self::Migrate {
+                correspondences,
+                snapshots,
+                migration,
+                max_steps,
+                from_phase,
+                to_phase,
+                require_full_domain,
+            } => (
+                correspondences.as_slice(),
+                snapshots.as_slice(),
+                &[][..],
+                &[][..],
+                &[][..],
+                None,
+                None,
+                None,
+                migration.as_deref(),
+                *max_steps,
+                from_phase.as_deref(),
+                to_phase.as_deref(),
+                *require_full_domain,
+                None,
+                None,
+                None,
+            ),
+            Self::CompareReading {
+                coarse,
+                fine,
+                correspondences,
+                snapshots,
+                coeff_target,
+            } => (
+                correspondences.as_slice(),
+                snapshots.as_slice(),
+                &[][..],
+                &[][..],
+                &[][..],
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+                coarse.as_deref(),
+                fine.as_deref(),
+                coeff_target.as_deref(),
+            ),
+        };
         WireJson::obj([
-            ("mode", WireJson::Str(self.mode.as_str().to_owned())),
-            ("correspondences", str_arr(&self.correspondences)),
-            ("snapshots", str_arr(&self.snapshots)),
-            ("joins", str_arr(&self.joins)),
-            ("handles", str_arr(&self.handles)),
-            ("exposes", str_arr(&self.exposes)),
-            ("change", opt_str(&self.change)),
-            ("before_law", opt_str(&self.before_law)),
-            ("after_law", opt_str(&self.after_law)),
-            ("migration", opt_str(&self.migration)),
-            (
-                "max_steps",
-                self.max_steps.map_or(WireJson::Null, WireJson::Nat),
-            ),
-            ("from_phase", opt_str(&self.from_phase)),
-            ("to_phase", opt_str(&self.to_phase)),
-            (
-                "require_full_domain",
-                WireJson::Bool(self.require_full_domain),
-            ),
-            ("coarse", opt_str(&self.coarse)),
-            ("fine", opt_str(&self.fine)),
-            ("coeff_target", opt_str(&self.coeff_target)),
+            ("mode", WireJson::Str(self.mode().as_str().to_owned())),
+            ("correspondences", str_arr(correspondences)),
+            ("snapshots", str_arr(snapshots)),
+            ("joins", str_arr(joins)),
+            ("handles", str_arr(handles)),
+            ("exposes", str_arr(exposes)),
+            ("change", opt_str(change)),
+            ("before_law", opt_str(before_law)),
+            ("after_law", opt_str(after_law)),
+            ("migration", opt_str(migration)),
+            ("max_steps", max_steps.map_or(WireJson::Null, WireJson::Nat)),
+            ("from_phase", opt_str(from_phase)),
+            ("to_phase", opt_str(to_phase)),
+            ("require_full_domain", WireJson::Bool(require_full_domain)),
+            ("coarse", opt_str(coarse)),
+            ("fine", opt_str(fine)),
+            ("coeff_target", opt_str(coeff_target)),
         ])
         .to_canonical_json_line()
     }
@@ -169,16 +344,17 @@ pub fn compile_and_run_compose(
             sig,
             "cancelled before compose".to_owned(),
             vec![],
-            WireJson::obj([("mode", WireJson::Str(req.mode.as_str().to_owned()))]),
+            WireJson::obj([("mode", WireJson::Str(req.mode().as_str().to_owned()))]),
         );
     }
 
     let canon = req.canonical_args();
     let cache_key = make_cache_key(ctx, "compose", &canon);
-    let preloaded_merge = if req.mode == ComposeMode::Merge && req.handles.len() >= 2 {
+    let preloaded_merge = if let ComposeRequest::Merge { handles, .. } = req
+        && handles.len() >= 2
+    {
         Some(crate::compose::merge::load_overlays_from_handles(
-            ctx,
-            &req.handles,
+            ctx, handles,
         )?)
     } else {
         None
@@ -187,7 +363,7 @@ pub fn compile_and_run_compose(
         return Ok(hit);
     }
 
-    match req.mode {
+    match req.mode() {
         ComposeMode::Assemble => {
             crate::compose::assemble::run_assemble(ctx, &canon, Some(&cache_key), req)
         }
@@ -225,49 +401,25 @@ pub(crate) fn rat_or_int_to_rat(r: &IrRat) -> Option<archsig_shigure::algebra::s
 }
 
 pub(crate) fn resolve_expose<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<&'a IrExpose> {
-    if let Some(ex) = ir.visibility_cover.exposes.get(target) {
-        return Ok(ex);
-    }
-    let matches: Vec<&IrExpose> = ir
-        .visibility_cover
-        .exposes
-        .values()
-        .filter(|e| e.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(IrError::usage(
-            "unknown_expose",
-            format!("unknown expose `{target}`"),
-        )),
-        _ => Err(IrError::usage(
-            "ambiguous_expose",
-            format!("ambiguous expose `{target}`; use `Module.name`"),
-        )),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.visibility_cover.exposes,
+        target,
+        "expose",
+        "expose",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, ex)| ex)
 }
 
 pub(crate) fn resolve_migration<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<&'a IrMigration> {
-    if let Some(mig) = ir.correspondence_model.migrations.get(target) {
-        return Ok(mig);
-    }
-    let matches: Vec<&IrMigration> = ir
-        .correspondence_model
-        .migrations
-        .values()
-        .filter(|m| m.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(IrError::usage(
-            "unknown_migration",
-            format!("unknown migration `{target}`"),
-        )),
-        _ => Err(IrError::usage(
-            "ambiguous_migration",
-            format!("ambiguous migration `{target}`; use `Module.name`"),
-        )),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.correspondence_model.migrations,
+        target,
+        "migration",
+        "migration",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, mig)| mig)
 }
 
 pub(crate) fn resolve_correspondence_ir<'a>(
@@ -615,31 +767,11 @@ pub(crate) fn extend_inv_params(
 }
 
 pub(crate) fn zero_lit_domain(domain: &CoeffDomain) -> ScalarLit {
-    match domain {
-        CoeffDomain::Z => ScalarLit::Z(BigInt::from(0)),
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::from(0),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => ScalarLit::Fp {
-            value: BigUint::from(0u8),
-            modulus: m.clone(),
-        },
-    }
+    ScalarLit::zero_for(domain).unwrap_or_else(|_| ScalarLit::int(0))
 }
 
 pub(crate) fn one_lit_domain(domain: &CoeffDomain) -> ScalarLit {
-    match domain {
-        CoeffDomain::Z => ScalarLit::Z(BigInt::from(1)),
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::from(1),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => ScalarLit::Fp {
-            value: BigUint::from(1u8),
-            modulus: m.clone(),
-        },
-    }
+    ScalarLit::one_for(domain).unwrap_or_else(|_| ScalarLit::int(1))
 }
 
 pub(crate) fn eval_err_to_compose_interrupted_or_ir(

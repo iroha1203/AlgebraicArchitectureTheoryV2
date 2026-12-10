@@ -55,16 +55,18 @@ fn poly_lower_err_to_migrate_proto(
 ) -> MigrateProtoExec {
     use crate::poly_lower::PolyLowerError;
     match err {
-        PolyLowerError::Cancelled { signal, detail } => MigrateProtoExec::Interrupted(signal, detail),
-        PolyLowerError::ResourceLimitExceeded { info, detail } => MigrateProtoExec::Undetermined(
-            crate::compose::ComposeUndetPayload::from_eval(
+        PolyLowerError::Cancelled { signal, detail } => {
+            MigrateProtoExec::Interrupted(signal, detail)
+        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => {
+            MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
                 archsig_ir::UndeterminedCode::ResourceLimitExceeded,
                 Some(info),
                 BTreeSet::new(),
                 Vec::new(),
                 detail,
-            ),
-        ),
+            ))
+        }
         PolyLowerError::Unobserved(slots) => {
             MigrateProtoExec::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
                 archsig_ir::UndeterminedCode::UnobservedDependency,
@@ -269,16 +271,16 @@ pub(crate) fn run_migrate_protocol(
     for ph in &phases {
         let mut laws = Vec::new();
         if let Some(w) = &ph.when_expr {
-            let env = make_proto_env(
-                ctx.ir,
-                &mig.module,
-                &domain,
-                &entity_params,
-                &coord_map,
-                &mig.params,
-                &entity_params,
-                &mig_param_by_type,
-            );
+            let env = make_proto_env(&ProtoEnvArgs {
+                ir: ctx.ir,
+                module_name: &mig.module,
+                domain: &domain,
+                entity_params: &entity_params,
+                coord_map: &coord_map,
+                own_params: &mig.params,
+                mig_entities: &entity_params,
+                unique_by_type: &mig_param_by_type,
+            });
             let polys = match formula_to_poly_equations(w, &env) {
                 Ok(p) => p,
                 Err(e) => {
@@ -341,16 +343,16 @@ pub(crate) fn run_migrate_protocol(
                 .map(|(n, _)| n.clone())
                 .collect();
             let op_param_tys = map_param_types(&op.params);
-            let env = make_proto_env(
-                ctx.ir,
-                &op.module,
-                &domain,
-                &op_entities,
-                &coord_map,
-                &op.params,
-                &entity_params,
-                &mig_param_by_type,
-            );
+            let env = make_proto_env(&ProtoEnvArgs {
+                ir: ctx.ir,
+                module_name: &op.module,
+                domain: &domain,
+                entity_params: &op_entities,
+                coord_map: &coord_map,
+                own_params: &op.params,
+                mig_entities: &entity_params,
+                unique_by_type: &mig_param_by_type,
+            });
             for pa in &op.post_assigns {
                 let op_ty = op_param_tys.get(pa.target.as_str()).copied();
                 let canonical_ep =
@@ -403,7 +405,8 @@ pub(crate) fn run_migrate_protocol(
             && let Some(mid_laws) = phase_laws_map.get(&st.to_phase)
         {
             for (mi, ml) in mid_laws.iter().enumerate() {
-                let pulled = substitute_state_poly(&ml.polynomial, &updates);
+                let pulled =
+                    archsig_shigure::algebra::subst_poly_state_vars(&ml.polynomial, &updates);
                 domain_laws.push(StateLaw {
                     name: format!("{}_mid_{}_{mi}", st.id, st.to_phase),
                     kind: LawKind::Semantic,
@@ -858,17 +861,28 @@ fn resolve_mig_param(
     param_name.to_owned()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn make_proto_env<'a>(
+struct ProtoEnvArgs<'a> {
     ir: &'a UnifiedIr,
     module_name: &'a str,
     domain: &'a CoeffDomain,
-    entity_params: &BTreeSet<String>,
-    coord_map: &BTreeMap<(String, String), String>,
-    own_params: &[(String, ResolvedType)],
-    mig_entities: &BTreeSet<String>,
-    unique_by_type: &BTreeMap<String, String>,
-) -> PolyLowerEnv<'a> {
+    entity_params: &'a BTreeSet<String>,
+    coord_map: &'a BTreeMap<(String, String), String>,
+    own_params: &'a [(String, ResolvedType)],
+    mig_entities: &'a BTreeSet<String>,
+    unique_by_type: &'a BTreeMap<String, String>,
+}
+
+fn make_proto_env<'a>(args: &ProtoEnvArgs<'a>) -> PolyLowerEnv<'a> {
+    let ProtoEnvArgs {
+        ir,
+        module_name,
+        domain,
+        entity_params,
+        coord_map,
+        own_params,
+        mig_entities,
+        unique_by_type,
+    } = *args;
     let own_tys = map_param_types(own_params);
     let mut field_vars = BTreeMap::new();
     for ep in entity_params {
@@ -901,34 +915,4 @@ fn collect_param_field_pairs(expr: &TypedExpr, out: &mut Vec<(String, String)>) 
             out.push((p.clone(), field.clone()));
         }
     });
-}
-
-fn substitute_state_poly(expr: &PolyExpr, state_map: &BTreeMap<String, PolyExpr>) -> PolyExpr {
-    match expr {
-        PolyExpr::Const(c) => PolyExpr::Const(c.clone()),
-        PolyExpr::StateVar(v) => state_map
-            .get(v)
-            .cloned()
-            .unwrap_or_else(|| PolyExpr::StateVar(v.clone())),
-        PolyExpr::ArgVar(v) => PolyExpr::ArgVar(v.clone()),
-        PolyExpr::ParamVar(v) => PolyExpr::ParamVar(v.clone()),
-        PolyExpr::Unobserved { slot, origin } => PolyExpr::Unobserved {
-            slot: slot.clone(),
-            origin: origin.clone(),
-        },
-        PolyExpr::Neg(a) => PolyExpr::negate(substitute_state_poly(a, state_map)),
-        PolyExpr::Add(a, b) => PolyExpr::sum(
-            substitute_state_poly(a, state_map),
-            substitute_state_poly(b, state_map),
-        ),
-        PolyExpr::Sub(a, b) => PolyExpr::diff(
-            substitute_state_poly(a, state_map),
-            substitute_state_poly(b, state_map),
-        ),
-        PolyExpr::Mul(a, b) => PolyExpr::prod(
-            substitute_state_poly(a, state_map),
-            substitute_state_poly(b, state_map),
-        ),
-        PolyExpr::Pow(a, e) => PolyExpr::pow(substitute_state_poly(a, state_map), *e),
-    }
 }

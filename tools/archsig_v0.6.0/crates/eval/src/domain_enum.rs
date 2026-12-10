@@ -88,6 +88,16 @@ pub fn enumerate_domain_values_filtered(
     enumerate_domain_values_depth(ir, snapshot_id, ty, control, excluded, 0)
 }
 
+/// 有限リスト列の直積を `max_pts` 上限と中断チェック付きで構築する。
+pub fn bounded_cartesian_product(
+    lists: &[Vec<IrValue>],
+    max_pts: usize,
+    ctx_label: &str,
+    control: Option<&Control>,
+) -> EvalResult<Vec<Vec<IrValue>>> {
+    bounded_product(lists, max_pts, 0, ctx_label, control)
+}
+
 fn bounded_product(
     lists: &[Vec<IrValue>],
     max_pts: usize,

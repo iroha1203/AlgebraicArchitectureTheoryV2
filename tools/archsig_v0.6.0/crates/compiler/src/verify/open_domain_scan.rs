@@ -39,33 +39,34 @@ pub(crate) fn collect_quantifiers_in_expr(
     positive: bool,
     out: &mut Vec<OpenQuantKind>,
 ) {
-    let mut visited_pol = BTreeSet::new();
-    let mut view_memo = BTreeMap::new();
-    let mut shadowed = BTreeSet::new();
-    collect_quantifiers_with_polarity(
-        ir,
-        snap,
-        inv,
-        expr,
-        ExprPolarity::from_bool(positive),
-        &mut shadowed,
-        &mut visited_pol,
-        &mut view_memo,
+    let sctx = ScanCtx { ir, snap, inv };
+    let mut state = ScanState {
+        shadowed: BTreeSet::new(),
+        visited_views: BTreeSet::new(),
+        view_memo: BTreeMap::new(),
         out,
-    );
+    };
+    collect_quantifiers_with_polarity(&sctx, expr, ExprPolarity::from_bool(positive), &mut state);
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ScanCtx<'a> {
+    ir: &'a UnifiedIr,
+    snap: &'a IrSnapshot,
+    inv: &'a IrInvariant,
+}
+
+struct ScanState<'a> {
+    shadowed: BTreeSet<String>,
+    visited_views: BTreeSet<(String, ExprPolarity)>,
+    view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
+    out: &'a mut Vec<OpenQuantKind>,
+}
+
 fn collect_quantifiers_with_polarity(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    inv: &IrInvariant,
+    sctx: &ScanCtx<'_>,
     expr: &TypedExpr,
     pol: ExprPolarity,
-    shadowed: &mut BTreeSet<String>,
-    visited_views: &mut BTreeSet<(String, ExprPolarity)>,
-    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
-    out: &mut Vec<OpenQuantKind>,
+    state: &mut ScanState<'_>,
 ) {
     match &expr.kind {
         TypedExprKind::Quant {
@@ -82,200 +83,115 @@ fn collect_quantifiers_with_polarity(
             if is_universal {
                 match domain {
                     TypedQuantDomain::Collection(col) => {
-                        collect_quantifiers_with_polarity(
-                            ir,
-                            snap,
-                            inv,
-                            col,
-                            ExprPolarity::Both,
-                            shadowed,
-                            visited_views,
-                            view_memo,
-                            out,
-                        );
+                        collect_quantifiers_with_polarity(sctx, col, ExprPolarity::Both, state);
                         if let TypedExprKind::OwnedAll { target_qname, .. } = &col.kind {
-                            out.push(OpenQuantKind::OwnedCollection {
+                            state.out.push(OpenQuantKind::OwnedCollection {
                                 target_qname: target_qname.clone(),
                             });
                         } else if let Some(type_qname) = entity_or_arrow_qname(var_ty) {
-                            out.push(OpenQuantKind::Collection {
+                            state.out.push(OpenQuantKind::Collection {
                                 elem_type_qname: type_qname,
                             });
                         }
                     }
                     TypedQuantDomain::Type(ty) => {
                         if let Some(type_qname) = entity_or_arrow_qname(ty) {
-                            let was_new = shadowed.insert(var.clone());
-                            let filter =
-                                extract_fiber_filter(snap, inv, var, *kind, body, shadowed);
+                            let was_new = state.shadowed.insert(var.clone());
+                            let filter = extract_fiber_filter(
+                                sctx.snap,
+                                sctx.inv,
+                                var,
+                                *kind,
+                                body,
+                                &state.shadowed,
+                            );
                             if was_new {
-                                shadowed.remove(var);
+                                state.shadowed.remove(var);
                             }
-                            out.push(OpenQuantKind::TypeWide { type_qname, filter });
+                            state
+                                .out
+                                .push(OpenQuantKind::TypeWide { type_qname, filter });
                         }
                     }
                 }
             } else if let TypedQuantDomain::Collection(col) = domain {
-                collect_quantifiers_with_polarity(
-                    ir,
-                    snap,
-                    inv,
-                    col,
-                    ExprPolarity::Both,
-                    shadowed,
-                    visited_views,
-                    view_memo,
-                    out,
-                );
+                collect_quantifiers_with_polarity(sctx, col, ExprPolarity::Both, state);
             }
-            let was_new = shadowed.insert(var.clone());
-            collect_quantifiers_with_polarity(
-                ir,
-                snap,
-                inv,
-                body,
-                pol,
-                shadowed,
-                visited_views,
-                view_memo,
-                out,
-            );
+            let was_new = state.shadowed.insert(var.clone());
+            collect_quantifiers_with_polarity(sctx, body, pol, state);
             if was_new {
-                shadowed.remove(var);
+                state.shadowed.remove(var);
             }
         }
         TypedExprKind::Let { name, value, body } => {
             let body_pols = collect_free_var_polarities_memo(
                 body,
-                &ir.visibility_cover.views,
+                &sctx.ir.visibility_cover.views,
                 PolarityMode::Logical,
-                view_memo,
+                &mut state.view_memo,
             );
             if let Some(&usage_pol) = body_pols.get(name) {
-                collect_quantifiers_with_polarity(
-                    ir,
-                    snap,
-                    inv,
-                    value,
-                    pol.compose(usage_pol),
-                    shadowed,
-                    visited_views,
-                    view_memo,
-                    out,
-                );
+                collect_quantifiers_with_polarity(sctx, value, pol.compose(usage_pol), state);
             }
-            let was_new = shadowed.insert(name.clone());
-            collect_quantifiers_with_polarity(
-                ir,
-                snap,
-                inv,
-                body,
-                pol,
-                shadowed,
-                visited_views,
-                view_memo,
-                out,
-            );
+            let was_new = state.shadowed.insert(name.clone());
+            collect_quantifiers_with_polarity(sctx, body, pol, state);
             if was_new {
-                shadowed.remove(name);
+                state.shadowed.remove(name);
             }
         }
         TypedExprKind::ViewCall { view_qname, args } => {
-            if let Some(view) = ir.visibility_cover.views.get(view_qname) {
-                let same_name_active = visited_views.iter().any(|(vq, _)| vq == view_qname);
+            if let Some(view) = sctx.ir.visibility_cover.views.get(view_qname) {
+                let same_name_active = state.visited_views.iter().any(|(vq, _)| vq == view_qname);
                 if same_name_active {
                     // 再帰呼出し中の実引数は安全側（両極性）で走査する。
                     for a in args {
-                        collect_quantifiers_with_polarity(
-                            ir,
-                            snap,
-                            inv,
-                            a,
-                            ExprPolarity::Both,
-                            shadowed,
-                            visited_views,
-                            view_memo,
-                            out,
-                        );
+                        collect_quantifiers_with_polarity(sctx, a, ExprPolarity::Both, state);
                     }
                 } else {
                     let memo_key = (view_qname.clone(), PolarityMode::Logical);
-                    let param_pols = if let Some(cached) = view_memo.get(&memo_key) {
+                    let param_pols = if let Some(cached) = state.view_memo.get(&memo_key) {
                         cached.clone()
                     } else {
                         let computed = collect_free_var_polarities_memo(
                             &view.body,
-                            &ir.visibility_cover.views,
+                            &sctx.ir.visibility_cover.views,
                             PolarityMode::Logical,
-                            view_memo,
+                            &mut state.view_memo,
                         );
-                        view_memo.insert(memo_key, computed.clone());
+                        state.view_memo.insert(memo_key, computed.clone());
                         computed
                     };
                     for (idx, a) in args.iter().enumerate() {
                         if let Some((pname, _)) = view.params.get(idx) {
                             if let Some(&p_pol) = param_pols.get(pname) {
                                 collect_quantifiers_with_polarity(
-                                    ir,
-                                    snap,
-                                    inv,
+                                    sctx,
                                     a,
                                     pol.compose(p_pol),
-                                    shadowed,
-                                    visited_views,
-                                    view_memo,
-                                    out,
+                                    state,
                                 );
                             }
                         } else {
-                            collect_quantifiers_with_polarity(
-                                ir,
-                                snap,
-                                inv,
-                                a,
-                                ExprPolarity::Both,
-                                shadowed,
-                                visited_views,
-                                view_memo,
-                                out,
-                            );
+                            collect_quantifiers_with_polarity(sctx, a, ExprPolarity::Both, state);
                         }
                     }
                 }
                 // 構造的自己再帰 view でも極性反転（例: Positive -> Negative）を落とさないよう
                 // `(view_qname, pol)` 単位で再入を制御する（ExprPolarity は 3 値のため有限停止）。
                 let view_key = (view_qname.clone(), pol);
-                if visited_views.insert(view_key.clone()) {
+                if state.visited_views.insert(view_key.clone()) {
                     let mut view_shadowed = BTreeSet::new();
                     for (pname, _) in &view.params {
                         view_shadowed.insert(pname.clone());
                     }
-                    collect_quantifiers_with_polarity(
-                        ir,
-                        snap,
-                        inv,
-                        &view.body,
-                        pol,
-                        &mut view_shadowed,
-                        visited_views,
-                        view_memo,
-                        out,
-                    );
-                    visited_views.remove(&view_key);
+                    let saved_shadowed = std::mem::replace(&mut state.shadowed, view_shadowed);
+                    collect_quantifiers_with_polarity(sctx, &view.body, pol, state);
+                    state.shadowed = saved_shadowed;
+                    state.visited_views.remove(&view_key);
                 }
             } else {
                 for a in args {
-                    collect_quantifiers_with_polarity(
-                        ir,
-                        snap,
-                        inv,
-                        a,
-                        ExprPolarity::Both,
-                        shadowed,
-                        visited_views,
-                        view_memo,
-                        out,
-                    );
+                    collect_quantifiers_with_polarity(sctx, a, ExprPolarity::Both, state);
                 }
             }
         }
@@ -283,23 +199,18 @@ fn collect_quantifiers_with_polarity(
             for_each_scoped_child(expr, &mut |child| {
                 let mut added = Vec::new();
                 for b in child.newly_bound {
-                    if shadowed.insert(b.clone()) {
+                    if state.shadowed.insert(b.clone()) {
                         added.push(b);
                     }
                 }
                 collect_quantifiers_with_polarity(
-                    ir,
-                    snap,
-                    inv,
+                    sctx,
                     child.expr,
                     pol.compose(child.rel_polarity),
-                    shadowed,
-                    visited_views,
-                    view_memo,
-                    out,
+                    state,
                 );
                 for b in added {
-                    shadowed.remove(&b);
+                    state.shadowed.remove(&b);
                 }
             });
         }

@@ -3,7 +3,7 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{SolveRequest, compile_and_run_solve};
+use archsig_compiler::{SolveMode, SolveRequest, compile_and_run_solve};
 use archsig_ir::{NextAction, UndeterminedCode, UnifiedIr, Verdict, resolve_exit_code};
 use common::{TempDir, compile_inline, compile_multi_schemas};
 use std::path::Path;
@@ -73,7 +73,10 @@ archmap R2F1Map using R2F1 {
         &SolveRequest {
             change: "R2F1Law.adj_x".to_owned(),
             snapshot: Some("s_miss_x".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -101,7 +104,10 @@ archmap R2F1Map using R2F1 {
         &SolveRequest {
             change: "R2F1Law.adj_from_z".to_owned(),
             snapshot: Some("s_miss_z".to_owned()),
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -128,7 +134,10 @@ archmap R2F1Map using R2F1 {
         &SolveRequest {
             change: "R2F1Law.adj_x".to_owned(),
             snapshot: Some("s_full".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
         &ctl,
@@ -275,7 +284,11 @@ archmap R2F6Map using R2F6 {
         &SolveRequest {
             change: "R2F6Law.c".to_owned(),
             snapshot: Some("s_empty".to_owned()),
-            future_req: Some("R2F6Law.fut".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "R2F6Law.fut".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -368,7 +381,11 @@ archmap R3F1Map using R3F1 {
         &SolveRequest {
             change: "R3F1Law.nudge".to_owned(),
             snapshot: Some("s1".to_owned()),
-            rational_relax: true,
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: true,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -382,7 +399,11 @@ archmap R3F1Map using R3F1 {
         &SolveRequest {
             change: "R3F1Law.nudge".to_owned(),
             snapshot: Some("s1".to_owned()),
-            rational_relax: true,
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: true,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
         &ctl,
@@ -695,7 +716,10 @@ archmap R4F2OptMap using R4F2Opt {
         &SolveRequest {
             change: "R4F2OptLaw.adj".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -744,7 +768,11 @@ archmap R4F2FrMap using R4F2Fr {
         &SolveRequest {
             change: "R4F2FrLaw.adj".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("R4F2FrLaw.fut".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "R4F2FrLaw.fut".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -768,7 +796,11 @@ archmap R4F2FrMap using R4F2Fr {
         &SolveRequest {
             change: "R4F2FrLaw.adj".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("R4F2FrLaw.fut".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "R4F2FrLaw.fut".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
         &ctl,

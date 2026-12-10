@@ -4,7 +4,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    ComposeMode, ComposeRequest, SolveRequest, compile_and_run_compose, compile_and_run_solve,
+    ComposeRequest, SolveRequest, compile_and_run_compose, compile_and_run_solve,
 };
 use archsig_ir::{
     NextAction, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt, resolve_exit_code,
@@ -100,11 +100,10 @@ archmap AsmMap using AsmSch {
     let (env_ok, ev_ok) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s_ord".to_owned(), "s_inv".to_owned(), "s_bil".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["AsmLaw.link_ab".to_owned(), "AsmLaw.link_bc".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: vec!["s_ord".to_owned(), "s_inv".to_owned(), "s_bil".to_owned()],
+            joins: Vec::new(),
         },
     );
     assert_eq!(env_ok.verdict, Verdict::Established);
@@ -119,11 +118,10 @@ archmap AsmMap using AsmSch {
     let (env_con, ev_con) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
+        &ComposeRequest::Assemble {
+            correspondences: Vec::new(),
             snapshots: vec!["s_ord".to_owned(), "s_bad_overlap".to_owned()],
             joins: vec!["Rec.key==Rec.key".to_owned()],
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env_con.verdict, Verdict::Refuted);
@@ -133,11 +131,10 @@ archmap AsmMap using AsmSch {
     let (env_law, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s_bad_law_a".to_owned(), "s_bad_law_b".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["AsmLaw.link_ab".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: vec!["s_bad_law_a".to_owned(), "s_bad_law_b".to_owned()],
+            joins: Vec::new(),
         },
     );
     assert_eq!(env_law.verdict, Verdict::Refuted);
@@ -146,11 +143,10 @@ archmap AsmMap using AsmSch {
     let (env_vis, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s_ord".to_owned(), "s_disjoint".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["AsmLaw.link_ab".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: vec!["s_ord".to_owned(), "s_disjoint".to_owned()],
+            joins: Vec::new(),
         },
     );
     assert_eq!(env_vis.verdict, Verdict::Undetermined);
@@ -173,11 +169,10 @@ archmap AsmMap using AsmSch {
     let (env_miss, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s_miss".to_owned(), "s_miss2".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["AsmLaw.link_ab".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: vec!["s_miss".to_owned(), "s_miss2".to_owned()],
+            joins: Vec::new(),
         },
     );
     assert_eq!(env_miss.verdict, Verdict::Undetermined);
@@ -238,11 +233,12 @@ archmap Merge2Map using Merge2 {
     let (env_conflict, _) = run_compose(
         &ir2,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
             handles: vec![h_a_z, h_b_z],
+            exposes: Vec::new(),
+            correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: None,
         },
     );
     assert_eq!(env_conflict.verdict, Verdict::Refuted);
@@ -267,11 +263,12 @@ law MergeOkLaw using Merge2 {
     let (env_merged, ev_merged) = run_compose(
         &ir_ok,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
             handles: vec![h_pa, h_pb],
+            exposes: Vec::new(),
+            correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: None,
         },
     );
     assert_eq!(env_merged.verdict, Verdict::Established);
@@ -324,12 +321,12 @@ archmap Merge3Map using Merge3 {
     let (env_tri, _) = run_compose(
         &ir3,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
             handles: vec![h1, h2, h3],
-            change: Some("Merge3Law.amb".to_owned()),
+            exposes: Vec::new(),
+            correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("Merge3Law.amb".to_owned()),
         },
     );
     assert_eq!(env_tri.verdict, Verdict::Refuted);
@@ -362,11 +359,12 @@ archmap MergeZMap using MergeZ {
     let (env_z_unsup, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
             handles: vec![hz1, hz2, hz3],
+            exposes: Vec::new(),
+            correspondences: Vec::new(),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: None,
         },
     );
     assert_eq!(env_z_unsup.verdict, Verdict::Undetermined);
@@ -425,8 +423,8 @@ archmap OvMap using OvSch {
     let (env_ov, ev_ov) = run_compose(
         &ir_ov,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
+            handles: Vec::new(),
             exposes: vec![
                 "OvLaw.p1".to_owned(),
                 "OvLaw.p2".to_owned(),
@@ -438,7 +436,7 @@ archmap OvMap using OvSch {
                 "OvLaw.link13".to_owned(),
             ],
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: None,
         },
     );
     assert_eq!(env_ov.verdict, Verdict::Established);
@@ -499,8 +497,8 @@ law OvBadLaw using OvSch {
     let (env_ov_bad, _) = run_compose(
         &ir_ov_bad,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
+            handles: Vec::new(),
             exposes: vec![
                 "OvBadLaw.p1".to_owned(),
                 "OvBadLaw.p2".to_owned(),
@@ -512,7 +510,7 @@ law OvBadLaw using OvSch {
                 "OvBadLaw.link13".to_owned(),
             ],
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: None,
         },
     );
     assert_eq!(env_ov_bad.verdict, Verdict::Refuted);
@@ -556,12 +554,10 @@ archmap VisFinMap using VisFin {
     let (env_fin, ev_fin) = run_compose(
         &ir_fin,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["VisFinLaw.pub_api".to_owned()],
-            change: Some("VisFinLaw.ch".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("VisFinLaw.ch".to_owned()),
         },
     );
     assert_eq!(env_fin.verdict, Verdict::Established);
@@ -574,12 +570,10 @@ archmap VisFinMap using VisFin {
     let (env_lim, _) = run_compose(
         &ir_fin_lim,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["VisFinLaw.pub_api".to_owned()],
-            change: Some("VisFinLaw.ch".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("VisFinLaw.ch".to_owned()),
         },
     );
     assert_eq!(env_lim.verdict, Verdict::Undetermined);
@@ -624,12 +618,10 @@ archmap VisAffMap using VisAff {
     let (env_aff, ev_aff) = run_compose(
         &ir_aff,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["VisAffLaw.pub_api".to_owned()],
-            change: Some("VisAffLaw.move".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("VisAffLaw.move".to_owned()),
         },
     );
     assert_eq!(env_aff.verdict, Verdict::Established);
@@ -652,12 +644,10 @@ law VisNlLaw using VisAff {
     let (env_nl, _) = run_compose(
         &ir_nl,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["VisNlLaw.pub_api".to_owned()],
-            change: Some("VisNlLaw.move".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("VisNlLaw.move".to_owned()),
         },
     );
     assert_eq!(env_nl.verdict, Verdict::Undetermined);

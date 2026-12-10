@@ -7,6 +7,7 @@ pub(crate) mod interp;
 pub(crate) mod interp_candidates;
 pub(crate) mod interp_lower;
 pub(crate) mod interp_scheme;
+pub(crate) mod spectral_monodromy;
 
 use crate::plan_obs::fibers::run_plan_obs_check_fibers;
 use crate::plan_obs::hankel::run_plan_obs_hankel;
@@ -15,13 +16,12 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
     finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
 };
-use crate::triage::resolve_named_decl;
 use archsig_eval::{SlotKey, plan_needed_observations, resolve_target_snapshot};
 use archsig_ir::model::FieldState;
 use archsig_ir::store::{HandleRef, LoadedHandle, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, IrError, IrResult, MissingSlot, NextAction,
-    ProofScopeKind, ResponseEnvelope, Verdict, WireJson, WireJsonExt,
+    ProofScopeKind, ResponseEnvelope, Verdict, WireJson, WireJsonExt, resolve_named_decl,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -51,7 +51,9 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             UndeterminedCode::GuardedOperationRequiresModelCheck,
             detail.clone(),
             vec![NextAction::RunTla {
-                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
+                command:
+                    "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents"
+                        .to_owned(),
                 reason: format!(
                     "guarded operation(s) [{}] require bounded TLA+ model checking",
                     guarded_operations.join(", ")
@@ -337,11 +339,9 @@ pub(crate) fn silence_reason_to_finding_detail(
         }
         SilenceReason::GuardedOperationRequiresModelCheck {
             guarded_operations, ..
-        } => archsig_ir::finding_detail::guarded_ops_detail(
-            detail,
-            guarded_operations.clone(),
-            None,
-        ),
+        } => {
+            archsig_ir::finding_detail::guarded_ops_detail(detail, guarded_operations.clone(), None)
+        }
         SilenceReason::ApplicabilityConditionNotMet { condition, .. } => {
             archsig_ir::finding_detail::undetermined_detail_with_extras(
                 code,
@@ -449,7 +449,8 @@ mod tests {
             observed: 42,
             detail: "basis computation exceeded custom step budget".to_owned(),
         };
-        let info = silence_reason_limit_info(&reason).expect("expected structured ResourceLimitInfo");
+        let info =
+            silence_reason_limit_info(&reason).expect("expected structured ResourceLimitInfo");
         assert_eq!(info.limit_name, "max_grobner_basis_steps");
         assert_eq!(info.limit, 12);
         assert_eq!(info.observed, 42);

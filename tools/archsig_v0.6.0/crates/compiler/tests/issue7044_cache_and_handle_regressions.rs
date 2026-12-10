@@ -4,7 +4,7 @@ use crate::common;
 
 use archsig_common::control::{Control, Signal};
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
+    CompileCtx, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveMode,
     SolveRequest, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_verify,
     run_ariadne_optimize_scope_with_stats,
@@ -159,10 +159,12 @@ fn handle_input_commands_do_not_bypass_load_handle_checked_on_cache_hit() {
     };
     assert!(compile_and_run_diff(&ctx, &diff_req).is_ok());
 
-    let merge_req = ComposeRequest {
-        mode: ComposeMode::Merge,
+    let merge_req = ComposeRequest::Merge {
         handles: vec![h_sa.clone(), h_sb.clone()],
-        ..ComposeRequest::default()
+        exposes: Vec::new(),
+        correspondences: Vec::new(),
+        snapshots: Vec::new(),
+        change: None,
     };
     assert!(compile_and_run_compose(&ctx, &merge_req).is_ok());
 
@@ -221,7 +223,10 @@ fn ariadne_cache_propagates_symlink_rejected_and_normalizes_merge_patch_id() {
     let req = SolveRequest {
         change: "L.fix_both".to_owned(),
         snapshot: Some("s1".to_owned()),
-        optimize: vec!["scope".to_owned()],
+        mode: SolveMode::Optimize {
+            axes: vec!["scope".to_owned()],
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let canon = req.canonical_args("s1", &ch.qname);

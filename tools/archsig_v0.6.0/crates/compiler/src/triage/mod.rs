@@ -23,15 +23,14 @@ use crate::triage::lower::{
     scalar_from_value_or_bool,
 };
 use archsig_eval::resolve_target_snapshot;
-use archsig_ir::WireJsonExt;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
 use archsig_ir::{
     BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingCode, FindingKind,
-    HumanGate,
-    InvariantRole, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef,
-    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    provenance_to_location,
+    HumanGate, InvariantRole, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind,
+    ProvenanceRef, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr,
+    Verdict, WireJson, provenance_to_location,
 };
+use archsig_ir::{WireJsonExt, resolve_named_decl};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, MultisourceTaskSpec, SourcePresentationSpec,
@@ -43,8 +42,6 @@ use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_multisource_task;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub(crate) use crate::triage::lower::scalar_to_ir_value;
 
 /// `archsig triage` 実行要求。
 #[derive(Clone, Debug, Default)]
@@ -131,32 +128,6 @@ pub(crate) fn push_triage_non_scalar_violation(
         detail: WireJson::obj([("invariant", WireJson::Str(inv.qname.clone()))]),
         locations: collect_triage_violation_locations(snap, inv, subj_opt),
     });
-}
-
-/// 名前または `.name` 接尾辞から一意の宣言を引く。
-pub(crate) fn resolve_named_decl<'a, T>(
-    map: &'a BTreeMap<String, T>,
-    key: &str,
-    kind: &str,
-) -> IrResult<(&'a String, &'a T)> {
-    if let Some((k, v)) = map.get_key_value(key) {
-        return Ok((k, v));
-    }
-    let matches: Vec<(&String, &T)> = map
-        .iter()
-        .filter(|(q, _)| q.ends_with(&format!(".{key}")))
-        .collect();
-    match matches.as_slice() {
-        [(k, v)] => Ok((*k, *v)),
-        [] => Err(IrError::usage(
-            format!("unknown_{kind}"),
-            format!("unknown {kind} `{key}`"),
-        )),
-        _ => Err(IrError::usage(
-            format!("ambiguous_{kind}"),
-            format!("ambiguous {kind} `{key}`"),
-        )),
-    }
 }
 
 /// `archsig triage` コンパイル＆実行エントリポイント。
@@ -441,8 +412,7 @@ fn run_triage_multisource(
 
     if let Some(stop) = lowered.stop {
         let slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &stop.missing_slots);
-        let actions =
-            actions_for_undetermined(stop.code, stop.limit_info.as_ref(), &stop.detail);
+        let actions = actions_for_undetermined(stop.code, stop.limit_info.as_ref(), &stop.detail);
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),

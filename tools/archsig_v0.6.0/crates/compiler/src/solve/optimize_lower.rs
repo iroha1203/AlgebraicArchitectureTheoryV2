@@ -1,23 +1,27 @@
 //! 経路 6 (`solve --optimize`) 用の統一 IR 記号低下（`D/B/b0/v0`・上書き単体・保存則）。
 
 use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
-    provenance_to_source_ref, scalar_from_typed_ir_value,
+    PolyLowerError, expr_to_poly, poly_to_affine_row, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
-use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
+use crate::solve::lower::{
+    EntityTupleError, LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome,
+    resolve_entity_tuples,
+};
 use crate::solve::lower_expr::{
-    MutableScanCtx, WhenEvalResult, collect_poly_missing, entity_or_arrow_qname, eval_fixed_when,
-    expr_touches_mutable_or_search,
+    ChangeConstraintLowerer, FixedViewLowerCall, FormulaTupleLowerCall, SymbolicSlotCollector,
+    TupleEnvArgs, WhenFilterPolicy, WhenFilterSpec, build_tuple_poly_env_with_collector,
+    collect_poly_missing, entity_or_arrow_qname,
 };
 use archsig_common::control::Signal;
 use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
     FieldState, IrChange, IrChangeClause, IrInvariant, IrSnapshot, IrView, ResourceLimitInfo,
-    UndeterminedCode, UnifiedIr,
+    UndeterminedCode,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::scalar_lit::subst_poly_params;
 use archsig_shigure::ir::provenance::SourceRef;
 use archsig_shigure::ir::repair_obs::{
     ConservationEdgeSpec, ConservationScopeSpec, ConservationSpec, IntegerQueryKind,
@@ -119,6 +123,31 @@ fn map_opt_poly_row_res(
     }
 }
 
+fn solve_outcome_to_opt_err(e: SolveLowerOutcome) -> OptimizeLowerErr {
+    match e {
+        SolveLowerOutcome::Interrupted { signal, detail } => {
+            OptimizeLowerErr::Interrupted { signal, detail }
+        }
+        SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        } => OptimizeLowerErr::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_info,
+        },
+        SolveLowerOutcome::Ready(_) => (
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "unexpected Ready outcome during optimize lowering".to_owned(),
+        )
+            .into(),
+    }
+}
+
 pub(crate) fn build_symbolic_optimize_model<F>(
     ctx: &CompileCtx<'_>,
     ch: &IrChange,
@@ -153,8 +182,7 @@ where
         })
         .collect();
 
-    let mut input_slots_set: BTreeSet<(String, String)> = BTreeSet::new();
-    let mut input_v0_map: BTreeMap<(String, String), ScalarLit> = BTreeMap::new();
+    let mut collector = SymbolicSlotCollector::default();
     let mut allow_missing: BTreeSet<SlotKey> = BTreeSet::new();
     for slot in &prob.allow_slots {
         let key = (slot.subject_id.clone(), slot.field_name.clone());
@@ -163,8 +191,7 @@ where
             && let Some(FieldState::Known { value, ty, .. }) = subj.fields.get(&slot.field_name)
             && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
         {
-            input_slots_set.insert(key.clone());
-            input_v0_map.insert(key, lit);
+            collector.register_slot(key, lit);
         } else {
             allow_missing.insert(SlotKey::new(
                 prob.snapshot_id.clone(),
@@ -193,6 +220,18 @@ where
         .map(|a| a.type_field.clone())
         .collect();
 
+    let lowerer = ChangeConstraintLowerer {
+        ir: ctx.ir,
+        snap_id: &prob.snapshot_id,
+        snap,
+        domain,
+        control: ctx.control,
+        search_vars: &prob.search_vars,
+        mutable_type_fields: &mutable_type_fields,
+        allow_inequalities: false,
+    };
+    let mut dummy_missing = BTreeSet::new();
+
     let active_invs: Vec<&IrInvariant> = prob
         .active_targets
         .iter()
@@ -210,88 +249,33 @@ where
             ),
             &inv.qname,
         )?;
-        let mut kept = Vec::new();
-        for tup in raw_tuples {
-            if let Some(wexpr) = &inv.when_expr {
-                if expr_touches_mutable_or_search(
-                    wexpr,
-                    &MutableScanCtx {
-                        ir: ctx.ir,
-                        module_name: &inv.module,
-                        using_schemas: &snap.using_schemas,
-                        entity_params: &inv.entity_params,
-                        search_vars: &prob.search_vars,
-                        mutable_type_fields: &mutable_type_fields,
+        let inv_owner = format!("invariant `{}`", inv.qname);
+        let kept = lowerer
+            .filter_when_tuples(
+                WhenFilterSpec {
+                    owner_kind_and_name: &inv_owner,
+                    module_name: &inv.module,
+                    entity_params: &inv.entity_params,
+                    when_expr: inv.when_expr.as_ref(),
+                    policy: WhenFilterPolicy {
+                        check_mutable_guard: true,
+                        fail_on_missing: true,
+                        require_non_empty: false,
                     },
-                ) {
-                    return Err((
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!(
-                            "invariant `{}` `when` guard references mutable variable",
-                            inv.qname
-                        ),
-                    )
-                        .into());
-                }
-                match eval_fixed_when(
-                    ctx.ir,
-                    &prob.snapshot_id,
-                    &inv.module,
-                    snap,
-                    wexpr,
-                    &tup,
-                    ctx.control,
-                ) {
-                    WhenEvalResult::True => {}
-                    WhenEvalResult::False => continue,
-                    WhenEvalResult::Missing { slots, .. } => {
-                        return Err(OptimizeLowerErr::Undetermined {
-                            code: UndeterminedCode::UnobservedDependency,
-                            detail: format!(
-                                "invariant `{}` `when` guard has missing slot",
-                                inv.qname
-                            ),
-                            missing_slots: slots,
-                            limit_info: None,
-                        });
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        return Err(OptimizeLowerErr::Interrupted { signal, detail });
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => {
-                        return Err(OptimizeLowerErr::Undetermined {
-                            code,
-                            detail,
-                            missing_slots: BTreeSet::new(),
-                            limit_info,
-                        });
-                    }
-                    WhenEvalResult::Invalid(m) => {
-                        return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
-                    }
-                }
-            }
-            collect_tuple_numeric_slots(
-                snap,
-                &tup,
-                domain,
-                &mut input_slots_set,
-                &mut input_v0_map,
-            );
-            kept.push(tup);
+                },
+                raw_tuples,
+                &mut dummy_missing,
+            )
+            .map_err(solve_outcome_to_opt_err)?;
+        for tup in &kept {
+            collector.register_tuple_known_slots(snap, tup, domain);
         }
         inv_tuples_list.push((inv, kept));
     }
 
     let mut fixed_view_tuples_list: Vec<(&IrView, Vec<BTreeMap<String, String>>)> = Vec::new();
     for decl in &ch.fixed_decls {
-        if resolve_view_decl(ctx.ir, decl).is_ok()
-            && let Ok(vw) = resolve_view_decl(ctx.ir, decl)
-        {
+        if let Ok(vw) = resolve_view_decl(ctx.ir, decl) {
             if vw
                 .params
                 .iter()
@@ -317,13 +301,7 @@ where
                 &vw.qname,
             )?;
             for tup in &vtuples {
-                collect_tuple_numeric_slots(
-                    snap,
-                    tup,
-                    domain,
-                    &mut input_slots_set,
-                    &mut input_v0_map,
-                );
+                collector.register_tuple_known_slots(snap, tup, domain);
             }
             fixed_view_tuples_list.push((vw, vtuples));
         }
@@ -345,78 +323,75 @@ where
         ),
         &ch.qname,
     )?;
-    let mut ch_tuples = Vec::new();
-    for tup in ch_raw_tuples {
-        if let Some(wexpr) = &ch.when_expr {
-            match eval_fixed_when(
-                ctx.ir,
-                &prob.snapshot_id,
-                &ch.module,
-                snap,
-                wexpr,
-                &tup,
-                ctx.control,
-            ) {
-                WhenEvalResult::True => {}
-                WhenEvalResult::False => continue,
-                WhenEvalResult::Missing { slots, .. } => {
-                    return Err(OptimizeLowerErr::Undetermined {
-                        code: UndeterminedCode::UnobservedDependency,
-                        detail: format!("change `{}` `when` guard has missing slot", ch.qname),
-                        missing_slots: slots,
-                        limit_info: None,
-                    });
-                }
-                WhenEvalResult::Interrupted(signal, detail) => {
-                    return Err(OptimizeLowerErr::Interrupted { signal, detail });
-                }
-                WhenEvalResult::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                } => {
-                    return Err(OptimizeLowerErr::Undetermined {
-                        code,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        limit_info,
-                    });
-                }
-                WhenEvalResult::Invalid(m) => {
-                    return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
-                }
-            }
-        }
-        collect_tuple_numeric_slots(snap, &tup, domain, &mut input_slots_set, &mut input_v0_map);
-        ch_tuples.push(tup);
+    let ch_owner = format!("change `{}`", ch.qname);
+    let ch_tuples = lowerer
+        .filter_when_tuples(
+            WhenFilterSpec {
+                owner_kind_and_name: &ch_owner,
+                module_name: &ch.module,
+                entity_params: &ent_params,
+                when_expr: ch.when_expr.as_ref(),
+                policy: WhenFilterPolicy {
+                    check_mutable_guard: false,
+                    fail_on_missing: true,
+                    require_non_empty: false,
+                },
+            },
+            ch_raw_tuples,
+            &mut dummy_missing,
+        )
+        .map_err(solve_outcome_to_opt_err)?;
+    for tup in &ch_tuples {
+        collector.register_tuple_known_slots(snap, tup, domain);
     }
 
-    let input_slots: Vec<(String, String)> = input_slots_set.into_iter().collect();
-    let n = input_slots.len();
-    let input_vars: Vec<String> = (0..n).map(|c| format!("__opt_in_{c}")).collect();
-    let input_idx_map: BTreeMap<(String, String), usize> = input_slots
-        .iter()
-        .enumerate()
-        .map(|(c, key)| (key.clone(), c))
-        .collect();
-    let v0_lits: Vec<ScalarLit> = input_slots
-        .iter()
-        .map(|k| input_v0_map.get(k).cloned().unwrap_or_else(|| zero.clone()))
-        .collect();
-
     let sym_ctx = SymLowerBase {
-        ir: ctx.ir,
         prob,
         snap,
         ch,
         ch_tuples: &ch_tuples,
         inv_tuples_list: &inv_tuples_list,
         fixed_view_tuples_list: &fixed_view_tuples_list,
-        input_idx_map: &input_idx_map,
-        input_vars: &input_vars,
+        lowerer: &lowerer,
     };
 
-    let sym_allow_posts = lower_sym_allow_posts(&sym_ctx)?;
+    let raw_sym_allow_posts = lower_sym_allow_posts(&sym_ctx, &mut collector)?;
+    let raw_zv_eqs =
+        lower_constraints_symbolic(&sym_ctx, &mut collector, &raw_sym_allow_posts, true)?;
+    let w_vars: Vec<String> = (0..k).map(|j| format!("__opt_slot_{j}")).collect();
+    let slot_post_overrides: BTreeMap<(String, String), PolyExpr> = prob
+        .allow_slots
+        .iter()
+        .enumerate()
+        .map(|(j, s)| {
+            (
+                (s.subject_id.clone(), s.field_name.clone()),
+                PolyExpr::param(&w_vars[j]),
+            )
+        })
+        .collect();
+    let raw_eqs_w =
+        lower_constraints_symbolic(&sym_ctx, &mut collector, &slot_post_overrides, false)?;
+
+    let finalized = collector.finalize();
+    let input_slots = finalized.input_slots;
+    let input_vars = finalized.input_vars;
+    let input_idx_map = finalized.input_idx_map;
+    let v0_lits = finalized.v0_lits;
+    let n = input_slots.len();
+
+    let sym_allow_posts: BTreeMap<(String, String), PolyExpr> = raw_sym_allow_posts
+        .into_iter()
+        .map(|(k_slot, p)| (k_slot, subst_poly_params(&p, &finalized.param_subst)))
+        .collect();
+    let zv_eqs: Vec<PolyExpr> = raw_zv_eqs
+        .iter()
+        .map(|p| subst_poly_params(p, &finalized.param_subst))
+        .collect();
+    let eqs_w: Vec<PolyExpr> = raw_eqs_w
+        .iter()
+        .map(|p| subst_poly_params(p, &finalized.param_subst))
+        .collect();
     let zv_vars: Vec<String> = prob
         .search_vars
         .iter()
@@ -479,7 +454,6 @@ where
         u_in_mat[j] = a_row[p_vars..].to_vec();
     }
 
-    let zv_eqs = lower_constraints_symbolic(&sym_ctx, &sym_allow_posts, true)?;
     let mut d_search = Vec::with_capacity(zv_eqs.len());
     let mut b_search = Vec::with_capacity(zv_eqs.len());
     let mut b0_search = Vec::with_capacity(zv_eqs.len());
@@ -499,19 +473,6 @@ where
         b0_search.push(rhs);
     }
 
-    let w_vars: Vec<String> = (0..k).map(|j| format!("__opt_slot_{j}")).collect();
-    let slot_post_overrides: BTreeMap<(String, String), PolyExpr> = prob
-        .allow_slots
-        .iter()
-        .enumerate()
-        .map(|(j, s)| {
-            (
-                (s.subject_id.clone(), s.field_name.clone()),
-                PolyExpr::param(&w_vars[j]),
-            )
-        })
-        .collect();
-    let eqs_w = lower_constraints_symbolic(&sym_ctx, &slot_post_overrides, false)?;
     let wv_vars: Vec<String> = w_vars
         .iter()
         .cloned()
@@ -793,56 +754,39 @@ fn map_opt_tuples(
 }
 
 struct SymLowerBase<'a> {
-    ir: &'a UnifiedIr,
     prob: &'a LoweredSolveProblem,
     snap: &'a IrSnapshot,
     ch: &'a IrChange,
     ch_tuples: &'a [BTreeMap<String, String>],
     inv_tuples_list: &'a [(&'a IrInvariant, Vec<BTreeMap<String, String>>)],
     fixed_view_tuples_list: &'a [(&'a IrView, Vec<BTreeMap<String, String>>)],
-    input_idx_map: &'a BTreeMap<(String, String), usize>,
-    input_vars: &'a [String],
-}
-
-fn collect_tuple_numeric_slots(
-    snap: &IrSnapshot,
-    tup: &BTreeMap<String, String>,
-    domain: &CoeffDomain,
-    slots_set: &mut BTreeSet<(String, String)>,
-    v0_map: &mut BTreeMap<(String, String), ScalarLit>,
-) {
-    for sid in tup.values() {
-        let Some(subj) = snap.subjects.get(sid) else {
-            continue;
-        };
-        for (fname, fstate) in &subj.fields {
-            if let FieldState::Known { value, ty, .. } = fstate
-                && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
-            {
-                let key = (sid.clone(), fname.clone());
-                slots_set.insert(key.clone());
-                v0_map.insert(key, lit);
-            }
-        }
-    }
+    lowerer: &'a ChangeConstraintLowerer<'a>,
 }
 
 fn lower_sym_allow_posts(
     base: &SymLowerBase<'_>,
+    collector: &mut SymbolicSlotCollector,
 ) -> Result<BTreeMap<(String, String), PolyExpr>, OptimizeLowerErr> {
     let mut arg_vars = BTreeMap::new();
     for sv in &base.prob.search_vars {
         arg_vars.insert(sv.clone(), PolyExpr::param(sv));
     }
+    let empty_post = BTreeMap::new();
     let mut slot_post_map = BTreeMap::new();
     for tup in base.ch_tuples {
-        let env = build_sym_poly_env(
-            base,
-            &base.ch.module,
-            tup,
-            &arg_vars,
-            &BTreeMap::new(),
-            false,
+        let env = build_tuple_poly_env_with_collector(
+            TupleEnvArgs {
+                ir: base.lowerer.ir,
+                snap_id: &base.prob.snapshot_id,
+                module_name: &base.ch.module,
+                snap: base.snap,
+                domain: &base.prob.domain,
+                tup,
+                arg_vars: &arg_vars,
+                post_overrides: &empty_post,
+                separate_pre_post: false,
+            },
+            Some(collector),
         );
         for cl in &base.ch.clauses {
             if let IrChangeClause::Allow {
@@ -886,6 +830,7 @@ fn lower_sym_allow_posts(
 
 fn lower_constraints_symbolic(
     base: &SymLowerBase<'_>,
+    collector: &mut SymbolicSlotCollector,
     post_overrides: &BTreeMap<(String, String), PolyExpr>,
     include_search_vars: bool,
 ) -> Result<Vec<PolyExpr>, OptimizeLowerErr> {
@@ -895,42 +840,78 @@ fn lower_constraints_symbolic(
             arg_vars.insert(sv.clone(), PolyExpr::param(sv));
         }
     }
-    let mut eqs = Vec::new();
-    for tup in base.ch_tuples {
-        if !base.ch.goal_exprs.is_empty() {
-            let env =
-                build_sym_poly_env(base, &base.ch.module, tup, &arg_vars, post_overrides, true);
-            for g in &base.ch.goal_exprs {
-                let ps = formula_to_poly_equations(g, &env)
-                    .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-                eqs.extend(ps);
+    let ch_ent_params: Vec<(String, ResolvedType)> = base
+        .ch
+        .params
+        .iter()
+        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .cloned()
+        .collect();
+    let mut eqs: Vec<LoweredConstraint> = Vec::new();
+    let mut unused_ineqs: Vec<LoweredConstraint> = Vec::new();
+    let mut missing = BTreeSet::new();
+    for (ti, tup) in base.ch_tuples.iter().enumerate() {
+        for (gi, gexpr) in base.ch.goal_exprs.iter().enumerate() {
+            let label = format!("opt_goal_{gi}_t{ti}");
+            if let Some(early) = base.lowerer.lower_formula(
+                FormulaTupleLowerCall {
+                    module_name: &base.ch.module,
+                    entity_params: &ch_ent_params,
+                    expr: gexpr,
+                    locs: Vec::new(),
+                    label_prefix: &label,
+                    tup,
+                    arg_vars: &arg_vars,
+                    post_overrides,
+                    separate_pre_post: true,
+                },
+                Some(collector),
+                &mut eqs,
+                &mut unused_ineqs,
+                &mut missing,
+            ) {
+                return Err(solve_outcome_to_opt_err(early));
             }
         }
     }
     for (inv, tuples) in base.inv_tuples_list {
-        for tup in tuples {
-            let env = build_sym_poly_env(base, &inv.module, tup, &arg_vars, post_overrides, false);
-            let ps = formula_to_poly_equations(&inv.body, &env)
-                .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-            eqs.extend(ps);
+        for (ti, tup) in tuples.iter().enumerate() {
+            let label = format!("opt_inv_{}_t{ti}", inv.qname);
+            if let Some(early) = base.lowerer.lower_formula(
+                FormulaTupleLowerCall {
+                    module_name: &inv.module,
+                    entity_params: &inv.entity_params,
+                    expr: &inv.body,
+                    locs: Vec::new(),
+                    label_prefix: &label,
+                    tup,
+                    arg_vars: &arg_vars,
+                    post_overrides,
+                    separate_pre_post: false,
+                },
+                Some(collector),
+                &mut eqs,
+                &mut unused_ineqs,
+                &mut missing,
+            ) {
+                return Err(solve_outcome_to_opt_err(early));
+            }
         }
     }
     for (vw, tuples) in base.fixed_view_tuples_list {
-        for tup in tuples {
-            let pre_env =
-                build_sym_poly_env(base, &vw.module, tup, &arg_vars, &BTreeMap::new(), false);
-            let post_env =
-                build_sym_poly_env(base, &vw.module, tup, &arg_vars, post_overrides, false);
-            let p_post = expr_to_poly(&vw.body, &post_env, 0)
-                .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-            let p_pre = expr_to_poly(&vw.body, &pre_env, 0)
-                .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-            eqs.push(PolyExpr::diff(p_post, p_pre));
-        }
-    }
-    let mut missing = BTreeSet::new();
-    for p in &eqs {
-        collect_poly_missing(&base.prob.snapshot_id, p, &mut missing);
+        base.lowerer
+            .lower_fixed_view_diffs(
+                FixedViewLowerCall {
+                    view: vw,
+                    view_tuples: tuples,
+                    arg_vars: &arg_vars,
+                    post_overrides,
+                },
+                Some(collector),
+                &mut eqs,
+                &mut missing,
+            )
+            .map_err(solve_outcome_to_opt_err)?;
     }
     if !missing.is_empty() {
         return Err(OptimizeLowerErr::Undetermined {
@@ -943,59 +924,5 @@ fn lower_constraints_symbolic(
             limit_info: None,
         });
     }
-    Ok(eqs)
-}
-
-fn build_sym_poly_env<'a>(
-    base: &'a SymLowerBase<'a>,
-    module_name: &'a str,
-    tup: &BTreeMap<String, String>,
-    arg_vars: &BTreeMap<String, PolyExpr>,
-    post_overrides: &BTreeMap<(String, String), PolyExpr>,
-    separate_pre_post: bool,
-) -> PolyLowerEnv<'a> {
-    let mut field_vars = BTreeMap::new();
-    let mut post_field_vars = BTreeMap::new();
-    for (pname, sid) in tup {
-        let Some(subj) = base.snap.subjects.get(sid) else {
-            continue;
-        };
-        for (fname, fstate) in &subj.fields {
-            let key = (sid.clone(), fname.clone());
-            let pre_pe = base
-                .input_idx_map
-                .get(&key)
-                .map(|&c| PolyExpr::param(&base.input_vars[c]))
-                .or_else(|| match fstate {
-                    FieldState::Missing { .. } => Some(PolyExpr::unobserved(
-                        format!("{sid}.{fname}"),
-                        Some(provenance_to_source_ref(&subj.provenance)),
-                    )),
-                    _ => None,
-                });
-            if let Some(ov) = post_overrides.get(&key) {
-                if separate_pre_post {
-                    if let Some(pre) = pre_pe {
-                        field_vars.insert((pname.clone(), fname.clone()), pre);
-                    }
-                    post_field_vars.insert((pname.clone(), fname.clone()), ov.clone());
-                } else {
-                    field_vars.insert((pname.clone(), fname.clone()), ov.clone());
-                }
-            } else if let Some(pre) = pre_pe {
-                field_vars.insert((pname.clone(), fname.clone()), pre);
-            }
-        }
-    }
-    PolyLowerEnv {
-        ir: base.ir,
-        snapshot_id: Some(&base.prob.snapshot_id),
-        module_name,
-        domain: base.prob.domain.clone(),
-        var_polys: BTreeMap::new(),
-        entity_params: tup.keys().cloned().collect(),
-        field_vars,
-        post_field_vars,
-        arg_vars: arg_vars.clone(),
-    }
+    Ok(eqs.into_iter().map(|c| c.poly).collect())
 }

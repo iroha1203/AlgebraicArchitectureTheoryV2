@@ -21,14 +21,13 @@ use archsig_ir::{
 };
 use archsig_shigure::ir::partial::{
     AffineRestrictionSpec, FiberCoverageCheckSpec, OpenDomainSpec, OpenOpTable, OpenRelTable,
-    PartialEvalLawSpec, PartialFormula, PartialRepresentation, PartialTaskSpec, PartialTerm,
-    validate_partial_task,
+    PartialEvalLawSpec, PartialFormula, PartialTerm, validate_open_domain_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
 use archsig_shigure::ir::result::occurrence_partial::OpenDomainResultDetail;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
-use archsig_shigure::solve_partial_task;
+use archsig_shigure::solve_open_domain_task;
 use std::collections::{BTreeMap, BTreeSet};
 
 const SCOPE_SORT: &str = "__Scope";
@@ -471,48 +470,36 @@ impl OpenDomainReport {
 }
 
 /// 開領域未網羅が判明したときに `Undetermined` (`UnobservedDependency`) 応答を確定する共通ヘルパ。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn finalize_open_domain_undetermined(
+pub(crate) struct OpenDomainUndetArgs<'a> {
+    pub(crate) snap_id: &'a str,
+    pub(crate) canonical_args: &'a str,
+    pub(crate) cache_key: Option<&'a CommandCacheKey>,
+    pub(crate) open_report: OpenDomainReport,
+    pub(crate) certificates: BTreeMap<String, WireJson>,
+    pub(crate) extra_checks: Vec<ApplicabilityCheck>,
+    pub(crate) backends_used: Vec<BackendKind>,
+    pub(crate) missing_slots: Vec<MissingSlot>,
+    pub(crate) extra_findings: Vec<Finding>,
+    pub(crate) extra_next_actions: Vec<NextAction>,
+}
+
+/// 他の未決 finding・推奨行動を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
+pub(crate) fn finalize_open_domain_undetermined_with_extra(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    open_report: OpenDomainReport,
-    certificates: BTreeMap<String, WireJson>,
-    extra_checks: Vec<ApplicabilityCheck>,
-    backends_used: Vec<BackendKind>,
-    missing_slots: Vec<MissingSlot>,
+    args: OpenDomainUndetArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    finalize_open_domain_undetermined_with_extra(
-        ctx,
+    let OpenDomainUndetArgs {
         snap_id,
         canonical_args,
         cache_key,
         open_report,
-        certificates,
-        extra_checks,
+        mut certificates,
+        mut extra_checks,
         backends_used,
         missing_slots,
-        Vec::new(),
-        Vec::new(),
-    )
-}
-
-/// 他の未決 finding・推奨行動を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn finalize_open_domain_undetermined_with_extra(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    open_report: OpenDomainReport,
-    mut certificates: BTreeMap<String, WireJson>,
-    mut extra_checks: Vec<ApplicabilityCheck>,
-    backends_used: Vec<BackendKind>,
-    missing_slots: Vec<MissingSlot>,
-    extra_findings: Vec<Finding>,
-    extra_next_actions: Vec<NextAction>,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+        extra_findings,
+        extra_next_actions,
+    } = args;
     if let Some((code, limit_info, detail)) = open_report.undetermined {
         let next_actions = actions_for_undetermined(code, limit_info.as_ref(), &detail);
         return finalize_undetermined_outcome(
@@ -686,32 +673,12 @@ fn execute_shigure_open_domain(
         |i| format!("{}#{task_suffix}", i.qname),
     );
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Thm18Dot16]);
-    let spec = PartialTaskSpec {
-        name,
-        representation: PartialRepresentation::FiniteTable(
-            archsig_shigure::ir::partial::FinitePartialPresentation {
-                sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
-                operations: Vec::new(),
-                relations: Vec::new(),
-                slots: Vec::new(),
-                background_constraints: Vec::new(),
-                records: Vec::new(),
-                max_completions: ctx.ir.limits.max_enum_points.max(1),
-            },
-        ),
-        eval_laws: Vec::new(),
-        quantifier_spec: None,
-        open_domain: Some(od),
-        provenance: prov,
-        undeclared_unobserved_slots: Vec::new(),
-    };
-
     let outcome =
         match run_shigure_validated(ctx.ir, ctx.control, "open_domain_validation_failed", || {
-            validate_partial_task(spec)
+            validate_open_domain_task(name, od, prov)
         })
         .and_then(|checked| {
-            run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked))
+            run_shigure_guarded(ctx.ir, ctx.control, || solve_open_domain_task(&checked))
         }) {
             Ok(o) => o,
             Err(EvalError::Interrupted { signal, detail }) => {

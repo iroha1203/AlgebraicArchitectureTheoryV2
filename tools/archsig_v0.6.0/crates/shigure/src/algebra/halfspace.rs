@@ -1,10 +1,9 @@
-//! 経路 3: `Q` 上の厳密有理線形等式＋閉半空間（`<=`, `>=`）ソルバ（Fourier–Motzkin + Farkas + IIS）。
+//! `Q` 上の厳密有理線形等式＋閉半空間（`<=`, `>=`）ソルバ（Fourier–Motzkin + Farkas + IIS）。
 
+use crate::algebra::poly::AlgebraError;
+use crate::algebra::scalar::Rat;
+use crate::{ShigureLimits, ShigureLimitsExt};
 use archsig_common::control::{Checkpoint, Control, Signal};
-use archsig_ir::{ResourceLimitInfo, UndeterminedCode};
-use archsig_shigure::algebra::poly::AlgebraError;
-use archsig_shigure::algebra::scalar::Rat;
-use archsig_shigure::{ShigureLimits, ShigureLimitsExt};
 use num_bigint::BigInt;
 use num_traits::Signed;
 use std::collections::BTreeMap;
@@ -51,15 +50,6 @@ pub enum HalfspaceOutcome {
     Infeasible {
         certificate: FarkasCertificate,
     },
-    Undetermined {
-        code: UndeterminedCode,
-        limit_info: Option<ResourceLimitInfo>,
-        detail: String,
-    },
-    Interrupted {
-        signal: Signal,
-        detail: String,
-    },
 }
 
 #[derive(Clone)]
@@ -70,6 +60,8 @@ struct FmRow {
     ineq_comb: Vec<Rat>,
 }
 
+/// `Q` 上の線形等式系＋不等式系（`<=`）を Fourier–Motzkin 消去で解き、
+/// 可行解（反復サンプル含む）または Farkas/IIS 反証証跡を返す。
 pub fn solve_rational_halfspace(
     num_vars: usize,
     eq_rows: &[HalfspaceConstraint],
@@ -77,12 +69,12 @@ pub fn solve_rational_halfspace(
     max_candidates: usize,
     limits: &ShigureLimits,
     control: &Control,
-) -> HalfspaceOutcome {
+) -> Result<HalfspaceOutcome, AlgebraError> {
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
-        return HalfspaceOutcome::Interrupted {
+        return Err(AlgebraError::Cancelled {
             signal: sig,
             detail: "halfspace solver cancelled".to_owned(),
-        };
+        });
     }
 
     let n_eq = eq_rows.len();
@@ -91,11 +83,10 @@ pub fn solve_rational_halfspace(
 
     for (i, c) in eq_rows.iter().enumerate() {
         if c.coeffs.len() != num_vars {
-            return HalfspaceOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: "halfspace equality variable arity mismatch".to_owned(),
-            };
+            return Err(AlgebraError::ArityMismatch {
+                expected: num_vars,
+                actual: c.coeffs.len(),
+            });
         }
         let mut eq_pos = vec![Rat::zero(); n_eq];
         eq_pos[i] = Rat::from_int(BigInt::from(1));
@@ -118,11 +109,10 @@ pub fn solve_rational_halfspace(
 
     for (j, c) in ineq_rows.iter().enumerate() {
         if c.coeffs.len() != num_vars {
-            return HalfspaceOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: "halfspace inequality variable arity mismatch".to_owned(),
-            };
+            return Err(AlgebraError::ArityMismatch {
+                expected: num_vars,
+                actual: c.coeffs.len(),
+            });
         }
         let mut ineq_pos = vec![Rat::zero(); n_ineq];
         ineq_pos[j] = Rat::from_int(BigInt::from(1));
@@ -139,17 +129,14 @@ pub fn solve_rational_halfspace(
 
     for var_idx in (0..num_vars).rev() {
         if let Err(sig) = control.checkpoint(Checkpoint::Work) {
-            return HalfspaceOutcome::Interrupted {
+            return Err(AlgebraError::Cancelled {
                 signal: sig,
                 detail: "halfspace Fourier-Motzkin step cancelled".to_owned(),
-            };
+            });
         }
-        rows = match deduplicate_rows(rows) {
-            Ok(r) => r,
-            Err(out) => return *out,
-        };
-        if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits) {
-            return infeas;
+        rows = deduplicate_rows(rows);
+        if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits)? {
+            return Ok(infeas);
         }
 
         let mut next_rows = Vec::new();
@@ -174,15 +161,12 @@ pub fn solve_rational_halfspace(
         for u in &uppers {
             for l in &lowers {
                 if let Err(sig) = control.checkpoint(Checkpoint::Work) {
-                    return HalfspaceOutcome::Interrupted {
+                    return Err(AlgebraError::Cancelled {
                         signal: sig,
                         detail: "halfspace pair elimination cancelled".to_owned(),
-                    };
+                    });
                 }
-                let combined = match combine_rows(u, l, limits) {
-                    Ok(r) => r,
-                    Err(out) => return *out,
-                };
+                let combined = combine_rows(u, l, limits)?;
                 if combined.coeffs.iter().all(|c| c.is_zero()) && combined.rhs.is_negative() {
                     return build_infeasible_outcome(
                         &combined, eq_rows, ineq_rows, control, limits,
@@ -191,18 +175,15 @@ pub fn solve_rational_halfspace(
                 if !combined.coeffs.iter().all(|c| c.is_zero()) {
                     next_rows.push(combined);
                     if next_rows.len() > max_fm_rows {
-                        return HalfspaceOutcome::Undetermined {
-                            code: UndeterminedCode::ResourceLimitExceeded,
-                            limit_info: Some(ResourceLimitInfo::new(
-                                "max_enum_points",
-                                max_fm_rows as u64,
-                                next_rows.len() as u64,
-                            )),
+                        return Err(AlgebraError::ResourceLimitExceeded {
+                            limit_name: "max_enum_points".to_owned(),
+                            limit: max_fm_rows as u64,
+                            observed: next_rows.len() as u64,
                             detail: format!(
                                 "Fourier-Motzkin intermediate row count {} exceeds max_enum_points={max_fm_rows}",
                                 next_rows.len()
                             ),
-                        };
+                        });
                     }
                 }
             }
@@ -210,23 +191,14 @@ pub fn solve_rational_halfspace(
         rows = next_rows;
     }
 
-    if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits) {
-        return infeas;
+    if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits)? {
+        return Ok(infeas);
     }
 
-    // Feasible: 後退代入で代表点集合を厳密構築
     let mut points = Vec::new();
-    let (first, has_freedom) = match back_substitute(&stage_rows, num_vars, ChoiceStrategy::Mid) {
-        Ok((pt, free)) => (pt, free),
-        Err(detail) => {
-            return HalfspaceOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail,
-            };
-        }
-    };
-    points.push(first.clone());
+    let (first, has_freedom) = back_substitute(&stage_rows, num_vars, ChoiceStrategy::Mid)
+        .map_err(|detail| AlgebraError::OutOfScope { detail })?;
+    points.push(first);
 
     if has_freedom && max_candidates > 1 {
         let strategies = [
@@ -246,7 +218,6 @@ pub fn solve_rational_halfspace(
                 points.push(cand);
             }
         }
-        // 各自由座標の単一摂動でも複数点を確保
         for k in 0..num_vars {
             if points.len() >= max_candidates {
                 break;
@@ -275,11 +246,11 @@ pub fn solve_rational_halfspace(
         .iter()
         .all(|p| verify_point_satisfies(p, eq_rows, ineq_rows));
 
-    HalfspaceOutcome::Feasible {
+    Ok(HalfspaceOutcome::Feasible {
         points,
         has_freedom,
         verified,
-    }
+    })
 }
 
 fn check_zero_rows(
@@ -288,18 +259,16 @@ fn check_zero_rows(
     ineq_rows: &[HalfspaceConstraint],
     control: &Control,
     limits: &ShigureLimits,
-) -> Option<HalfspaceOutcome> {
+) -> Result<Option<HalfspaceOutcome>, AlgebraError> {
     for r in rows {
         if r.coeffs.iter().all(|c| c.is_zero()) && r.rhs.is_negative() {
-            return Some(build_infeasible_outcome(
-                r, eq_rows, ineq_rows, control, limits,
-            ));
+            return build_infeasible_outcome(r, eq_rows, ineq_rows, control, limits).map(Some);
         }
     }
-    None
+    Ok(None)
 }
 
-fn deduplicate_rows(rows: Vec<FmRow>) -> Result<Vec<FmRow>, Box<HalfspaceOutcome>> {
+fn deduplicate_rows(rows: Vec<FmRow>) -> Vec<FmRow> {
     let mut best: BTreeMap<Vec<Rat>, FmRow> = BTreeMap::new();
     for r in rows {
         match best.get(&r.coeffs) {
@@ -309,7 +278,7 @@ fn deduplicate_rows(rows: Vec<FmRow>) -> Result<Vec<FmRow>, Box<HalfspaceOutcome
             }
         }
     }
-    Ok(best.into_values().collect())
+    best.into_values().collect()
 }
 
 fn normalize_row_by(row: &FmRow, divisor: &Rat) -> FmRow {
@@ -322,19 +291,15 @@ fn normalize_row_by(row: &FmRow, divisor: &Rat) -> FmRow {
     }
 }
 
-fn combine_rows(
-    u: &FmRow,
-    l: &FmRow,
-    limits: &ShigureLimits,
-) -> Result<FmRow, Box<HalfspaceOutcome>> {
+fn combine_rows(u: &FmRow, l: &FmRow, limits: &ShigureLimits) -> Result<FmRow, AlgebraError> {
     let mut coeffs = Vec::with_capacity(u.coeffs.len());
     for (a, b) in u.coeffs.iter().zip(&l.coeffs) {
         let sum = a + b;
-        check_rat_limit(&sum, limits)?;
+        limits.check_coeff(&sum, "rational_halfspace")?;
         coeffs.push(sum);
     }
     let rhs = &u.rhs + &l.rhs;
-    check_rat_limit(&rhs, limits)?;
+    limits.check_coeff(&rhs, "rational_halfspace")?;
     let eq_comb: Vec<Rat> = u
         .eq_comb
         .iter()
@@ -353,29 +318,6 @@ fn combine_rows(
         eq_comb,
         ineq_comb,
     })
-}
-
-fn check_rat_limit(r: &Rat, limits: &ShigureLimits) -> Result<(), Box<HalfspaceOutcome>> {
-    if let Err(err) = limits.check_coeff(r, "rational_halfspace") {
-        return Err(Box::new(match err {
-            AlgebraError::ResourceLimitExceeded {
-                limit_name,
-                limit,
-                observed,
-                detail,
-            } => HalfspaceOutcome::Undetermined {
-                code: UndeterminedCode::ResourceLimitExceeded,
-                limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
-                detail,
-            },
-            other => HalfspaceOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: other.to_string(),
-            },
-        }));
-    }
-    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -528,20 +470,18 @@ fn build_infeasible_outcome(
     ineq_rows: &[HalfspaceConstraint],
     control: &Control,
     limits: &ShigureLimits,
-) -> HalfspaceOutcome {
+) -> Result<HalfspaceOutcome, AlgebraError> {
     let mut cert = finalize_farkas_only(row, eq_rows, ineq_rows);
     if eq_rows.len() + ineq_rows.len() <= 32 {
-        match compute_simple_iis(eq_rows, ineq_rows, limits, control) {
-            Ok(iis) => cert.iis_labels = iis,
-            Err(sig) => {
-                return HalfspaceOutcome::Interrupted {
+        cert.iis_labels =
+            compute_simple_iis(eq_rows, ineq_rows, limits, control).map_err(|sig| {
+                AlgebraError::Cancelled {
                     signal: sig,
                     detail: "halfspace IIS extraction cancelled".to_owned(),
-                };
-            }
-        }
+                }
+            })?;
     }
-    HalfspaceOutcome::Infeasible { certificate: cert }
+    Ok(HalfspaceOutcome::Infeasible { certificate: cert })
 }
 
 fn finalize_farkas_only(
@@ -712,10 +652,7 @@ fn quick_infeasible(
     }
     for var_idx in (0..num_vars).rev() {
         control.checkpoint(Checkpoint::Work)?;
-        let Ok(deduped) = deduplicate_rows(rows) else {
-            return Ok(None);
-        };
-        rows = deduped;
+        rows = deduplicate_rows(rows);
         for r in &rows {
             if r.coeffs.iter().all(|c| c.is_zero()) && r.rhs.is_negative() {
                 return Ok(Some(true));
@@ -760,4 +697,84 @@ fn quick_infeasible(
         }
     }
     Ok(Some(false))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rat_vec(nums: &[i64]) -> Vec<Rat> {
+        nums.iter()
+            .map(|&n| Rat::from_int(BigInt::from(n)))
+            .collect()
+    }
+
+    #[test]
+    fn halfspace_feasible_and_infeasible_farkas_iis() {
+        let eq_rows = vec![HalfspaceConstraint {
+            label: "sum_eq".to_owned(),
+            coeffs: rat_vec(&[1, 1]),
+            rhs: Rat::from_int(BigInt::from(4)),
+        }];
+        let ineq_feas = vec![
+            HalfspaceConstraint {
+                label: "lb_x".to_owned(),
+                coeffs: rat_vec(&[-1, 0]),
+                rhs: Rat::from_int(BigInt::from(-1)),
+            },
+            HalfspaceConstraint {
+                label: "lb_y".to_owned(),
+                coeffs: rat_vec(&[0, -1]),
+                rhs: Rat::from_int(BigInt::from(-1)),
+            },
+        ];
+        match solve_rational_halfspace(
+            2,
+            &eq_rows,
+            &ineq_feas,
+            4,
+            &ShigureLimits::default(),
+            &Control::unlimited(),
+        )
+        .unwrap()
+        {
+            HalfspaceOutcome::Feasible {
+                points, verified, ..
+            } => {
+                assert!(verified);
+                assert!(!points.is_empty());
+            }
+            other => panic!("expected feasible, got {other:?}"),
+        }
+
+        let ineq_infeas = vec![
+            HalfspaceConstraint {
+                label: "lb_x".to_owned(),
+                coeffs: rat_vec(&[-1, 0]),
+                rhs: Rat::from_int(BigInt::from(-3)),
+            },
+            HalfspaceConstraint {
+                label: "ub_x".to_owned(),
+                coeffs: rat_vec(&[1, 0]),
+                rhs: Rat::from_int(BigInt::from(1)),
+            },
+        ];
+        match solve_rational_halfspace(
+            2,
+            &[],
+            &ineq_infeas,
+            4,
+            &ShigureLimits::default(),
+            &Control::unlimited(),
+        )
+        .unwrap()
+        {
+            HalfspaceOutcome::Infeasible { certificate } => {
+                assert!(certificate.verified);
+                assert!(certificate.rhs_sum.is_negative());
+                assert!(!certificate.iis_labels.is_empty());
+            }
+            other => panic!("expected infeasible, got {other:?}"),
+        }
+    }
 }

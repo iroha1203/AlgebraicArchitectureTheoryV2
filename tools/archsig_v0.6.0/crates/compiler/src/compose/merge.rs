@@ -45,25 +45,38 @@ pub(crate) fn run_merge_with_preloaded(
     req: &ComposeRequest,
     preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    if req.handles.len() >= 3 {
+    let ComposeRequest::Merge {
+        handles,
+        exposes,
+        correspondences,
+        snapshots: _,
+        change: _,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Merge compose mode",
+        ));
+    };
+    if handles.len() >= 3 {
         return crate::compose::merge_multi::run_merge_triple_lift_with_preloaded(
             ctx, canon, cache_key, req, preloaded,
         );
     }
-    if req.handles.is_empty() && req.exposes.len() >= 3 {
+    if handles.is_empty() && exposes.len() >= 3 {
         return crate::compose::merge_multi::run_merge_nonabelian_overlap(
             ctx, canon, cache_key, req,
         );
     }
-    if req.handles.is_empty()
-        && req.exposes.len() < 3
-        && crate::compose::holonomy_lift::has_symmetry_correspondences(ctx, &req.correspondences)?
+    if handles.is_empty()
+        && exposes.len() < 3
+        && crate::compose::holonomy_lift::has_symmetry_correspondences(ctx, correspondences)?
     {
         return crate::compose::holonomy_lift::run_compose_holonomy_symmetry(
             ctx, canon, cache_key, req,
         );
     }
-    if req.handles.len() != 2 {
+    if handles.len() != 2 {
         return Err(IrError::usage(
             "invalid_merge_args",
             "`compose --merge` requires 2 handles, 3+ handles, or 3+ `--expose` patches",
@@ -115,19 +128,28 @@ fn run_merge_two_diagram(
     req: &ComposeRequest,
     preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Merge {
+        handles, snapshots, ..
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Merge compose mode",
+        ));
+    };
     let mut backends = vec![BackendKind::Localize];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("merge_diagram".to_owned())),
         (
             "handles",
-            WireJson::Arr(req.handles.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
     let (mut overlays, auto_snap) = match preloaded {
         Some(v) => v,
-        None => load_overlays_from_handles(ctx, &req.handles)?,
+        None => load_overlays_from_handles(ctx, handles)?,
     };
-    let snap_id = if let Some(explicit) = req.snapshots.first() {
+    let snap_id = if let Some(explicit) = snapshots.first() {
         resolve_target_snapshot(ctx.ir, Some(explicit)).map_err(eval_err_to_ir)?
     } else {
         auto_snap

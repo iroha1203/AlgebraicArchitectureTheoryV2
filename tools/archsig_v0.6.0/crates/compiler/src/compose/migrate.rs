@@ -1,7 +1,9 @@
 //! `compose --migrate`（モード 5: 同時変更幅・最小橋・状態グラフ・自動木分解 `tree_groupoid`・`path`・多段 `transfer`）。
 
 use crate::compose::migrate_protocol::{MigrateProtoExec, run_migrate_protocol};
-use crate::compose::migrate_reeval::{build_migration_candidates, reevaluate_migration_outcome};
+use crate::compose::migrate_reeval::{
+    MigrateReevalArgs, build_migration_candidates, reevaluate_migration_outcome,
+};
 use crate::compose::migrate_transfer::{MigrateCorrOutcome, run_transfer_and_path};
 use crate::compose::migrate_tree::build_auto_tree_groupoid;
 use crate::compose::{
@@ -10,11 +12,11 @@ use crate::compose::{
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
-    finalize_compute_outcome, finalize_interrupted,
-    finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
-    map_silence_reason, raw_slots_to_keys, run_shigure_guarded, run_shigure_validated,
-    shigure_checks_to_ir, silence_reason_guarded_operations, silence_reason_limit_info,
-    silence_reason_unobserved_slots, slot_keys_to_missing_slots,
+    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
+    handle_eval_err_or_undet, map_shigure_verdict, map_silence_reason, raw_slots_to_keys,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    silence_reason_guarded_operations, silence_reason_limit_info, silence_reason_unobserved_slots,
+    slot_keys_to_missing_slots,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -40,8 +42,23 @@ pub fn run_migrate(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Migrate {
+        correspondences,
+        snapshots,
+        migration,
+        max_steps,
+        from_phase,
+        to_phase,
+        require_full_domain: _,
+    } = req
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Migrate compose mode",
+        ));
+    };
     let mut backends = vec![BackendKind::MigrationPlan, BackendKind::TreeGroupoid];
-    if !req.correspondences.is_empty() {
+    if !correspondences.is_empty() {
         backends.push(BackendKind::Path);
         backends.push(BackendKind::Transfer);
     }
@@ -49,23 +66,17 @@ pub fn run_migrate(
         ("mode", WireJson::Str("migrate".to_owned())),
         (
             "migration",
-            req.migration
+            migration
                 .as_ref()
                 .map_or(WireJson::Null, |m| WireJson::Str(m.clone())),
         ),
         (
             "correspondences",
-            WireJson::Arr(
-                req.correspondences
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(correspondences.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
 
-    let mig_name = req.migration.as_deref().ok_or_else(|| {
+    let mig_name = migration.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`compose --migrate <MigrationDecl>` requires a migration declaration name",
@@ -73,7 +84,7 @@ pub fn run_migrate(
     })?;
     let mig = resolve_migration(ctx.ir, mig_name)?;
 
-    let eff_max_steps = req.max_steps.or(mig.max_steps);
+    let eff_max_steps = (*max_steps).or(mig.max_steps);
     if eff_max_steps.is_none() {
         return finalize_compose_undet(
             ctx,
@@ -178,19 +189,15 @@ pub fn run_migrate(
 
     let (sg_start, sg_goal) = if phases.len() >= 2 {
         (
+            Some(from_phase.clone().unwrap_or_else(|| phases[0].0.clone())),
             Some(
-                req.from_phase
-                    .clone()
-                    .unwrap_or_else(|| phases[0].0.clone()),
-            ),
-            Some(
-                req.to_phase
+                to_phase
                     .clone()
                     .unwrap_or_else(|| phases[phases.len() - 1].0.clone()),
             ),
         )
     } else {
-        (req.from_phase.clone(), req.to_phase.clone())
+        (from_phase.clone(), to_phase.clone())
     };
 
     // 1a. 同時変更幅上限（`max_concurrent_changes`）を超えるステップ、およびそれらに `after` 依存する
@@ -247,7 +254,9 @@ pub fn run_migrate(
             );
         }
         MigrateProtoExec::Undetermined(payload) => {
-            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
+            return finalize_migrate_payload(
+                ctx, req, canon, cache_key, backends, inputs_doc, *payload,
+            );
         }
         MigrateProtoExec::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
@@ -411,33 +420,33 @@ pub fn run_migrate(
             provenance: prov,
             undeclared_unobserved_slots: Vec::new(),
         };
-        let checked_mp = match run_shigure_validated(
-            ctx.ir,
-            ctx.control,
-            "migration_plan_validation",
-            || validate_migration_plan_task(mp_spec),
-        ) {
-            Ok(c) => c,
-            Err(archsig_eval::EvalError::Invalid(detail)) => {
-                return finalize_compose_undet(
-                    ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends,
-                        scope_kind: ProofScopeKind::BoundedModelCheck,
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("migration_plan validation failed: {detail}"),
-                        locations: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
-                );
-            }
-            Err(e) => {
-                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
-            }
-        };
+        let checked_mp =
+            match run_shigure_validated(ctx.ir, ctx.control, "migration_plan_validation", || {
+                validate_migration_plan_task(mp_spec)
+            }) {
+                Ok(c) => c,
+                Err(archsig_eval::EvalError::Invalid(detail)) => {
+                    return finalize_compose_undet(
+                        ctx,
+                        ComposeUndetArgs {
+                            canon,
+                            cache_key,
+                            backends,
+                            scope_kind: ProofScopeKind::BoundedModelCheck,
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: format!("migration_plan validation failed: {detail}"),
+                            locations: Vec::new(),
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                    );
+                }
+                Err(e) => {
+                    return handle_eval_err_or_undet(
+                        ctx, "compose", canon, backends, inputs_doc, e,
+                    );
+                }
+            };
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_migration_plan_task(&checked_mp)
         }) {
@@ -476,7 +485,9 @@ pub fn run_migrate(
             );
         }
         Some(MigrateCorrOutcome::Undetermined(payload)) => {
-            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
+            return finalize_migrate_payload(
+                ctx, req, canon, cache_key, backends, inputs_doc, *payload,
+            );
         }
         Some(MigrateCorrOutcome::Executed(t, p)) => (Some(*t), *p),
         None => (None, None),
@@ -519,7 +530,7 @@ pub fn run_migrate(
         if let ShVerdict::Undetermined(reason) = &o.verdict {
             let (code, detail, mut acts) = map_silence_reason(reason);
             let limit_info = silence_reason_limit_info(reason);
-            let snap_id = req.snapshots.first().map(String::as_str).unwrap_or("");
+            let snap_id = snapshots.first().map(String::as_str).unwrap_or("");
             let slot_keys = raw_slots_to_keys(
                 (!snap_id.is_empty()).then_some(snap_id),
                 silence_reason_unobserved_slots(reason),
@@ -614,7 +625,9 @@ pub fn run_migrate(
                     id: "f_mig_protocol".to_owned(),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::MigrateProtocolRefuted),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::MigrateProtocolRefuted,
+                    ),
                     title: "migration protocol execution refuted within step bound".to_owned(),
                     detail: o.to_json(),
                     locations: Vec::new(),
@@ -681,7 +694,9 @@ pub fn run_migrate(
                 id: "f_mig_direct_switch".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity,
-                code: FindingCode::Domain(archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected),
+                code: FindingCode::Domain(
+                    archsig_ir::DomainFindingCode::ProtocolDirectSwitchRejected,
+                ),
                 title: "direct active-phase switch rejected by protocol execution check".to_owned(),
                 detail: archsig_ir::finding_detail::protocol_direct_switch_detail(
                     true,
@@ -693,8 +708,7 @@ pub fn run_migrate(
         }
     }
 
-    match crate::compose::tower_lim1::check_migrate_correspondence_tower(ctx, &req.correspondences)?
-    {
+    match crate::compose::tower_lim1::check_migrate_correspondence_tower(ctx, correspondences)? {
         crate::compose::tower_lim1::MigrateTowerOutcome::None => {}
         crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
@@ -739,8 +753,8 @@ pub fn run_migrate(
 
     match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
         ctx,
-        &req.correspondences,
-        &req.snapshots,
+        correspondences,
+        snapshots,
     )? {
         crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
         crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
@@ -819,18 +833,18 @@ pub fn run_migrate(
     };
 
     let requires_phase_path = (phases.len() >= 2 && has_directed_steps) || proto_res.is_some();
-    let reeval = reevaluate_migration_outcome(
+    let reeval = reevaluate_migration_outcome(&MigrateReevalArgs {
         mig,
-        sg_start.as_deref(),
-        sg_goal.as_deref(),
-        eff_max_steps.unwrap_or(0) as usize,
-        &cands,
-        &cand_paths,
-        mp_out.as_ref(),
-        proto_res.as_ref(),
-        verdict == Verdict::Established,
+        start_phase: sg_start.as_deref(),
+        end_phase: sg_goal.as_deref(),
+        eff_max_steps: eff_max_steps.unwrap_or(0) as usize,
+        candidates: &cands,
+        candidate_paths: &cand_paths,
+        mp_out: mp_out.as_ref(),
+        proto_res: proto_res.as_ref(),
+        established: verdict == Verdict::Established,
         requires_phase_path,
-    );
+    });
     if verdict == Verdict::Established && !reeval.verified {
         let detail = reeval
             .failure_detail
@@ -892,11 +906,17 @@ fn finalize_migrate_payload(
     inputs_doc: WireJson,
     payload: ComposeUndetPayload,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Migrate { snapshots, .. } = req else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected Migrate compose mode",
+        ));
+    };
     let next_actions =
         actions_for_undetermined(payload.code, payload.limit_info.as_ref(), &payload.detail);
     let mslots = slot_keys_to_missing_slots(
         ctx.ir,
-        req.snapshots.first().map(String::as_str).unwrap_or(""),
+        snapshots.first().map(String::as_str).unwrap_or(""),
         &payload.missing_slots,
     );
     let eff_cache_key = if payload.code == UndeterminedCode::ResourceLimitExceeded {

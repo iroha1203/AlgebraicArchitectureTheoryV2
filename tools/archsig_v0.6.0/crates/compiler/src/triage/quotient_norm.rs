@@ -1,7 +1,7 @@
 //! `triage --aliases` 用：ガード付き単項操作の全域化商区間（構成 9.19・定理 9.5/9.20）と
 //! 保存切断・冪等正規化・端点観測核 $K_Y$（定理 9.8/9.21/15.4/15.12）を統合評価する。
 
-use crate::inv_support::entity_matches_qname;
+use crate::inv_support::{collect_direct_param_fields, entity_matches_qname};
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, run_shigure_guarded, slot_keys_to_missing_slots,
@@ -12,8 +12,8 @@ use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value
 use archsig_ir::model::{FieldState, IrAliasCandidate, IrExpose, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::{
     CandidateEntry, Finding, FindingCode, FindingKind, IrExposeClause, IrResult, MissingSlot,
-    ResourceLimitInfo, Severity, SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location, visit_typed_expr,
+    ResourceLimitInfo, Severity, SourceLocation, TypedExpr, UndeterminedCode, Verdict, WireJson,
+    provenance_to_location,
 };
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::quotient_norm::{
@@ -228,7 +228,9 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     id: format!("triage.quotient.conflict.{sort}"),
                     kind: FindingKind::Obstruction,
                     severity: Severity::Blocking,
-                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::GuardedOpDomainConflict),
+                    code: FindingCode::Domain(
+                        archsig_ir::DomainFindingCode::GuardedOpDomainConflict,
+                    ),
                     title: format!(
                         "alias quotient conflict on `{sort}` between `{}` and `{}`",
                         conflict.lhs_state, conflict.rhs_state
@@ -495,22 +497,11 @@ fn determine_obs_spec<'a>(
     })
 }
 
-pub(crate) fn collect_direct_param_fields(expr: &TypedExpr, param: &str, out: &mut Vec<String>) {
-    visit_typed_expr(expr, &mut |node| {
-        if let TypedExprKind::FieldAccess { target, field, .. } = &node.kind
-            && let TypedExprKind::Var(v) = &target.kind
-            && v == param
-        {
-            out.push(field.clone());
-        }
-    });
-}
-
 fn collect_relevant_fields(ops: &[&IrOperation], obs_spec: &ObsSpec<'_>) -> BTreeSet<String> {
     let mut rel: BTreeSet<String> = obs_spec.direct_fields.iter().cloned().collect();
     for &(_, _, expr, p_name) in &obs_spec.compound_exprs {
         let mut refs = Vec::new();
-        collect_direct_param_fields(expr, p_name, &mut refs);
+        crate::inv_support::collect_direct_param_fields(expr, p_name, &mut refs);
         rel.extend(refs);
     }
     for op in ops {

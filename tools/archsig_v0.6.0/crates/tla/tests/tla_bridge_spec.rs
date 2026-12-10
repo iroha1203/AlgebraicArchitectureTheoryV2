@@ -5,7 +5,7 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
-    SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
+    SolveRequest, VerifyMode, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
 use archsig_ir::{
     EvidenceDoc, FindingKind, NextAction, ProofScopeKind, ResponseEnvelope, SourceFreshness,
@@ -113,8 +113,11 @@ fn use_case_8_verify_export_ingest_roundtrip_and_refutation() -> TRes {
         &VerifyRequest {
             snapshot: Some("v0".to_owned()),
             targets: vec!["SafeRules.safe_cap".to_owned()],
-            all_words: true,
-            entity: Some("S.Acct".to_owned()),
+            mode: VerifyMode::SafeScheme {
+                entity: Some("S.Acct".to_owned()),
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe: false,
+            },
             ..VerifyRequest::default()
         },
     )?;

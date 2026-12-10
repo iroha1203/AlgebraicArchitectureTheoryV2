@@ -14,17 +14,13 @@ use archsig_ir::{
     ApplicabilityCheck, IrError, IrInvariant, IrResult, IrValue, UnifiedIr, WireJson,
 };
 use archsig_shigure::ir::partial::{
-    FinitePartialPresentation, PartialRepresentation, PartialTaskSpec, QuantifierCompletionSpec,
-    QuantifierHierarchySpec, validate_partial_task,
+    QuantifierCompletionSpec, QuantifierHierarchySpec, validate_quantifier_hierarchy_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
 use archsig_shigure::ir::result::occurrence_partial::QuantifierHierarchyDetail;
-use archsig_shigure::solve_partial_task;
+use archsig_shigure::solve_quantifier_hierarchy_task;
 use std::collections::{BTreeMap, BTreeSet};
-
-const UNIT_SORT: &str = "__Unit";
-const UNIT_ELEM: &str = "__unit";
 
 #[derive(Clone, Debug)]
 pub(crate) struct QuantifierHierarchyReport {
@@ -391,26 +387,8 @@ fn execute_quantifier_spec(
     q_spec: QuantifierHierarchySpec,
 ) -> QuantifierSpecExec {
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Prop18Dot11]);
-    let spec = PartialTaskSpec {
-        name,
-        representation: PartialRepresentation::FiniteTable(FinitePartialPresentation {
-            sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
-            operations: Vec::new(),
-            relations: Vec::new(),
-            slots: Vec::new(),
-            background_constraints: Vec::new(),
-            records: Vec::new(),
-            max_completions: ctx.ir.limits.max_enum_points.max(1),
-        }),
-        eval_laws: Vec::new(),
-        quantifier_spec: Some(q_spec),
-        open_domain: None,
-        provenance: prov,
-        undeclared_unobserved_slots: Vec::new(),
-    };
-
     let checked = match run_shigure_validated(ctx.ir, ctx.control, "partial_quantifier", || {
-        validate_partial_task(spec)
+        validate_quantifier_hierarchy_task(name, q_spec, prov)
     }) {
         Ok(c) => c,
         Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
@@ -418,7 +396,9 @@ fn execute_quantifier_spec(
         }
         Err(_) => return QuantifierSpecExec::Unavailable,
     };
-    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(&checked)) {
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_quantifier_hierarchy_task(&checked)
+    }) {
         Ok(o) => o,
         Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
             return QuantifierSpecExec::Interrupted(signal, detail);

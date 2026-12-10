@@ -3,7 +3,7 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{SolveRequest, compile_and_run_solve};
+use archsig_compiler::{SolveMode, SolveRequest, compile_and_run_solve};
 use archsig_ir::{NextAction, UndeterminedCode, UnifiedIr, Verdict, WireJson, resolve_exit_code};
 use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
@@ -74,7 +74,10 @@ archmap R1F1Map using R1F1 {
             change: "R1F1Law.coupled".to_owned(),
             snapshot: Some("s1".to_owned()),
             targets: vec!["R1F1Law.pos".to_owned()],
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -115,7 +118,10 @@ archmap R1F1ZMap using R1F1Z {
         &SolveRequest {
             change: "R1F1ZLaw.nonunit_z".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -137,7 +143,10 @@ archmap R1F1ZMap using R1F1Z {
             change: "R1F1Law.fixed_view_change".to_owned(),
             snapshot: Some("s1".to_owned()),
             targets: vec!["R1F1Law.target_x".to_owned()],
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -173,7 +182,10 @@ archmap R1F1ZMap using R1F1Z {
             change: "R1F1Law.fixed_view_change".to_owned(),
             snapshot: Some("s1".to_owned()),
             targets: vec!["R1F1Law.target_x".to_owned()],
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -307,7 +319,10 @@ archmap R1F3Map using R1F3 {
         &SolveRequest {
             change: "R1F3Law.move_x".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -335,7 +350,11 @@ archmap R1F3Map using R1F3 {
         &SolveRequest {
             change: "R1F3Law.move_x".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("R1F3Law.fut".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "R1F3Law.fut".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -425,7 +444,11 @@ archmap R1F456Map using R1F456 {
             change: "R1F456Law.adj".to_owned(),
             snapshot: Some("s1".to_owned()),
             targets: vec!["R1F456Law.ok_a".to_owned()],
-            future_req: Some("R1F456Law.fut_a".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "R1F456Law.fut_a".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -458,7 +481,11 @@ archmap RefDiagMap using R1F456 {
         &SolveRequest {
             change: "RefDiagLaw.c".to_owned(),
             snapshot: Some("s1".to_owned()),
-            diagnose: true,
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
         &ctl,

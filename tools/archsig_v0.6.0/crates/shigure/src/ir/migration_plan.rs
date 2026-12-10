@@ -3,9 +3,7 @@
 use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::CoeffDomain;
-use crate::ir::validate::{
-    ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError,
-};
+use crate::ir::validate::{ProvenancePolicy, TaskHeader, ValidationCtx, ValidationError};
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 // ---- 1. 名前付き接続の移行幅・一時資源最適化（設定 E.3 / 定理 E.4 / 命題 E.7）----

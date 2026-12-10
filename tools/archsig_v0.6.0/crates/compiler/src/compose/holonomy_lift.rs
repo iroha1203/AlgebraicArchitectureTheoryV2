@@ -4,14 +4,13 @@
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir,
 };
-use crate::inv_support::entity_matches_qname;
-use crate::plan_obs::interp_lower::resolve_entity_type_name;
+use crate::inv_support::{collect_direct_param_fields, entity_matches_qname};
+use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     run_shigure_guarded, slot_keys_to_missing_slots, try_load_cached_compute,
 };
-use crate::triage::quotient_norm::collect_direct_param_fields;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value};
@@ -67,21 +66,26 @@ pub(crate) fn run_compose_holonomy_symmetry(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Merge {
+        correspondences,
+        snapshots,
+        ..
+    } = req
+    else {
+        return Err(archsig_ir::IrError::usage(
+            "invalid_mode",
+            "expected Merge compose mode",
+        ));
+    };
     let inputs_doc = WireJson::obj([
-        ("mode", WireJson::Str(req.mode.as_str().to_owned())),
+        ("mode", WireJson::Str(req.mode().as_str().to_owned())),
         (
             "snapshots",
-            WireJson::Arr(req.snapshots.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(snapshots.iter().cloned().map(WireJson::Str).collect()),
         ),
         (
             "correspondences",
-            WireJson::Arr(
-                req.correspondences
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(correspondences.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
     if let Some(ck) = cache_key
@@ -91,7 +95,7 @@ pub(crate) fn run_compose_holonomy_symmetry(
     }
 
     let backends = vec![BackendKind::Diagnostics];
-    match check_compose_holonomy_symmetry(ctx, &req.correspondences, &req.snapshots)? {
+    match check_compose_holonomy_symmetry(ctx, correspondences, snapshots)? {
         HolonomyCheckOutcome::None => finalize_compose_undet(
             ctx,
             ComposeUndetArgs {
@@ -512,7 +516,7 @@ fn extract_reversible_protocol_from_corrs(
     }
 
     let edge_ops: Vec<&IrOperation> = edge_names.iter().map(|n| op_map[n]).collect();
-    let Some(param_tq) = resolve_entity_type_name(&edge_ops[0].params[0].1) else {
+    let Some(param_tq) = entity_or_arrow_qname(&edge_ops[0].params[0].1) else {
         return Ok(Err(HolonomyCheckOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: "protocol operation must take an entity parameter".to_owned(),
@@ -520,7 +524,7 @@ fn extract_reversible_protocol_from_corrs(
         }));
     };
     for op in &edge_ops[1..] {
-        let same_ty = resolve_entity_type_name(&op.params[0].1)
+        let same_ty = entity_or_arrow_qname(&op.params[0].1)
             .is_some_and(|tq| entity_matches_qname(param_tq, tq));
         if !same_ty {
             return Ok(Err(HolonomyCheckOutcome::Undetermined {
@@ -830,23 +834,15 @@ fn resolve_unary_op<'a>(
     module: &str,
     name: &str,
 ) -> Option<&'a IrOperation> {
-    let exact = ctx.ir.operation_system.operations.get(name);
-    let mod_q = ctx
-        .ir
-        .operation_system
-        .operations
-        .get(&format!("{module}.{name}"));
-    let candidate = exact.or(mod_q).or_else(|| {
-        let mut ms = ctx
-            .ir
-            .operation_system
-            .operations
-            .values()
-            .filter(|o| o.name == name);
-        let first = ms.next()?;
-        ms.next().is_none().then_some(first)
-    })?;
-    (candidate.params.len() == 1 && resolve_entity_type_name(&candidate.params[0].1).is_some())
+    let candidate = archsig_ir::resolve_named_decl_in_module(
+        &ctx.ir.operation_system.operations,
+        module,
+        name,
+        "operation",
+    )
+    .ok()
+    .map(|(_, op)| op)?;
+    (candidate.params.len() == 1 && entity_or_arrow_qname(&candidate.params[0].1).is_some())
         .then_some(candidate)
 }
 

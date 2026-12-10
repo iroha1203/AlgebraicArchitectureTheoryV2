@@ -9,7 +9,6 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, finalize_compute_outcome,
     handle_eval_error, make_cache_key, try_load_cached_compute,
 };
-use crate::triage::resolve_named_decl;
 use archsig_eval::{
     InvariantEvalOutcome, InvariantStatus, SlotKey, SnapshotOverlay, VerifyEvalOptions,
     evaluate_invariants, extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
@@ -18,9 +17,9 @@ use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError,
-    IrResult, NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, Verdict, WireJson, WireJsonExt,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrResult,
+    NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation,
+    UndeterminedCode, Verdict, WireJson, WireJsonExt, resolve_named_decl,
 };
 use archsig_lang::lock::{AnchorStatus, LockCheckReport};
 use std::collections::{BTreeMap, BTreeSet};

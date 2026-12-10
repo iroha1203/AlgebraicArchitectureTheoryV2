@@ -1,9 +1,6 @@
 //! `solve --diagnose` の反復矢印連鎖に対する Mittag–Leffler / $\lim^1$ 大域整合診断（第13章 定理13.5・命題13.7）。
 
-use crate::compose::tower_lim1::{
-    is_neg_one_lit, is_one_lit, is_zero_lit, neg_lit_val, tower_report_to_finding,
-    zero_lit_for_domain,
-};
+use crate::compose::tower_lim1::tower_report_to_finding;
 use crate::poly_lower::poly_to_affine_row;
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use crate::solve::algebraic_finalize::algebra_err_to_eval_err;
@@ -149,7 +146,7 @@ fn extract_chain_tower_from_solve(
 
     let mut step_data = Vec::with_capacity(chain.len() - 1);
     let mut consumed_eqs = BTreeSet::new();
-    let zero_lit = zero_lit_for_domain(&prob.domain)?;
+    let zero_lit = ScalarLit::zero_for(&prob.domain).ok()?;
     for w in chain.windows(2) {
         let left_s = &w[0];
         let right_s = &w[1];
@@ -168,9 +165,9 @@ fn extract_chain_tower_from_solve(
         let mut pair_eqs = Vec::new();
         for (eq_idx, c) in prob.equalities.iter().enumerate() {
             let (row, rhs) = poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain).ok()?;
-            let touches_left = left_indices.iter().any(|&i| !is_zero_lit(&row[i]));
-            let touches_right = right_indices.iter().any(|&i| !is_zero_lit(&row[i]));
-            let outside = (0..n_total).any(|i| !allowed.contains(&i) && !is_zero_lit(&row[i]));
+            let touches_left = left_indices.iter().any(|&i| !row[i].is_zero());
+            let touches_right = right_indices.iter().any(|&i| !row[i].is_zero());
+            let outside = (0..n_total).any(|i| !allowed.contains(&i) && !row[i].is_zero());
             if touches_left && touches_right && !outside {
                 consumed_eqs.insert(eq_idx);
                 pair_eqs.push((row, rhs));
@@ -225,15 +222,15 @@ fn rows_to_step(
     let mut seen = vec![false; d];
     for (row, rhs) in pair_eqs {
         let left_nz: Vec<usize> = (0..d)
-            .filter(|&k| !is_zero_lit(&row[left_indices[k]]))
+            .filter(|&k| !row[left_indices[k]].is_zero())
             .collect();
         let [coord] = left_nz.as_slice() else {
             return None;
         };
         let coeff_l = &row[left_indices[*coord]];
-        let sign = if is_one_lit(coeff_l, domain) {
+        let sign = if coeff_l.is_one_in(domain) {
             1i8
-        } else if is_neg_one_lit(coeff_l, domain) {
+        } else if coeff_l.is_neg_one_in(domain) {
             -1i8
         } else {
             return None;
@@ -245,12 +242,12 @@ fn rows_to_step(
         forcing[*coord] = if sign == 1 {
             rhs.clone()
         } else {
-            neg_lit_val(rhs, domain)
+            rhs.neg_in(domain).ok()?
         };
         for j in 0..d {
             let cj = &row[right_indices[j]];
             matrix[*coord][j] = if sign == 1 {
-                neg_lit_val(cj, domain)
+                cj.neg_in(domain).ok()?
             } else {
                 cj.clone()
             };

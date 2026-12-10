@@ -754,7 +754,7 @@ pub fn validate_visibility_task(
     match (&spec.finite_table, &spec.affine) {
         (Some(ft), None) => validate_finite_table(ft, &format!("{ctx}.finite_table"))?,
         (None, Some(af)) => validate_affine(af, &spec.coeff_domain, &format!("{ctx}.affine"))?,
-        (None, None) if spec.nonlinear_out_of_scope => {}
+        (None, None) if spec.nonlinear_out_of_scope || !spec.unobserved_slots.is_empty() => {}
         _ => {
             return Err(conv_err(format!(
                 "{ctx}: must specify `finite_table`, `affine`, or `nonlinear_out_of_scope`"

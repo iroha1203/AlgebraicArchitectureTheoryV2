@@ -7,9 +7,8 @@ use crate::plan_obs::interp_candidates::{
 };
 use crate::poly_lower::{
     coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
+    scalar_to_ir_value,
 };
-use crate::triage::lower::scalar_to_ir_value;
-use crate::triage::resolve_named_decl;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::value_ops::EvalTrace;
@@ -17,6 +16,7 @@ use archsig_eval::{
     EvalError, EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
 };
 use archsig_ir::model::{FieldState, IrChange, IrInterpretation, IrSnapshot, IrValue};
+use archsig_ir::resolve_named_decl;
 use archsig_ir::{
     CheckedBranchVal, CoeffDomainStats, InvariantRole, IrChangeClause, IrInvariant, IrResult,
     ResourceLimitInfo, TypedExpr, UndeterminedCode, UnifiedIr,
@@ -230,14 +230,13 @@ pub(crate) fn build_interp_family_spec(
         .map(provenance_to_source_ref)
         .unwrap_or_else(|| provenance_to_source_ref(&inp.snap.provenance));
 
-    let zero = int_to_scalar(&BigInt::zero(), inp.domain).map_err(|e| {
-        InterpLowerStop::Undetermined {
+    let zero =
+        int_to_scalar(&BigInt::zero(), inp.domain).map_err(|e| InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnsupportedCoeffRing,
             limit_info: None,
             missing_slots: BTreeSet::new(),
             detail: e.message(),
-        }
-    })?;
+        })?;
     let has_scalar_change = inp.change.is_some_and(|ch| {
         ch.params.iter().any(|(_, ty)| {
             matches!(
@@ -426,14 +425,15 @@ pub(crate) fn build_interp_family_spec(
                 target_overrides.insert(k.clone(), v.clone());
             }
             let ok = check_branch_satisfies_targets(inp, target_overrides)?;
-            let ind = int_to_scalar(&BigInt::from(if ok { 0 } else { 1 }), inp.domain).map_err(
-                |e| InterpLowerStop::Undetermined {
-                    code: UndeterminedCode::UnsupportedCoeffRing,
-                    limit_info: None,
-                    missing_slots: BTreeSet::new(),
-                    detail: e.message(),
-                },
-            )?;
+            let ind =
+                int_to_scalar(&BigInt::from(if ok { 0 } else { 1 }), inp.domain).map_err(|e| {
+                    InterpLowerStop::Undetermined {
+                        code: UndeterminedCode::UnsupportedCoeffRing,
+                        limit_info: None,
+                        missing_slots: BTreeSet::new(),
+                        detail: e.message(),
+                    }
+                })?;
             assignments.insert("__target_ok".to_owned(), CoordValue::Observed(ind));
         }
         members.push(RealizationMember {

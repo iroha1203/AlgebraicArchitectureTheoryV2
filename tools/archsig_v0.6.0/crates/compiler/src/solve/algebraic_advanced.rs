@@ -5,7 +5,7 @@ use crate::shigure_bridge::{finalize_interrupted, run_shigure_guarded};
 use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, expand_fp_polys,
     finalize_candidates_established, finalize_eval_undetermined, finalize_refuted_with_diagnosis,
-    finalize_solve_silence_reason, handle_alg_error,
+    finalize_solve_silence_reason, handle_alg_error, snf_empty_witness_json,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use crate::solve::restore::{
@@ -16,12 +16,12 @@ use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult, IrValue,
     ResponseEnvelope, Severity, WireJson,
 };
-use archsig_shigure::algebra::fp_solve::{FpAlgebraicOutcome, solve_fp_algebraic};
-use archsig_shigure::algebra::hensel::{
-    try_hensel_newton_root_q, try_hensel_newton_root_z, try_prime_power_refutation_z,
-};
 use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::system_solve::{
+    FpSolveMode, SystemCascadeOptions, SystemCascadeOutcome, SystemEmptyWitness,
+    SystemQSuccessWitness, SystemZSuccessWitness, solve_fp_system_cascade,
+};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::{BigInt, BigUint};
 use num_traits::{One, Zero};
@@ -29,151 +29,340 @@ use std::collections::BTreeMap;
 
 type IrOut = IrResult<(ResponseEnvelope, EvidenceDoc)>;
 
-pub(crate) type ZPolySlicePair<'a> = (&'a [Poly<BigInt>], &'a [Poly<BigInt>]);
+pub(crate) struct CascadeFinalizeCtx<'a> {
+    pub eqs_q: &'a [Poly<Rat>],
+    pub z_affine: Option<(Vec<Vec<BigInt>>, Vec<BigInt>)>,
+    pub has_open_conditions: bool,
+    pub modulus: Option<&'a BigUint>,
+}
 
-/// 付録 C.9 補題 C.12：非線形 `Z` / `Q` に対して素数冪局所反証（整数専用）および Newton 持ち上げを試行する。
-pub(crate) fn try_hensel_newton_solve(
+/// 統一 3 係数域ソルバカスケードの結果を `ResponseEnvelope` / `EvidenceDoc` へ確定変換する。
+pub(crate) fn finalize_system_cascade_outcome(
     dctx: &DomainDispatchCtx<'_>,
-    eqs_q: &[Poly<Rat>],
-    invs_q: &[Poly<Rat>],
-    z_polys_opt: Option<ZPolySlicePair<'_>>,
-) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
-    let ctx = dctx.ctx;
+    outcome: SystemCascadeOutcome,
+    fctx: CascadeFinalizeCtx<'_>,
+) -> IrOut {
     let prob = dctx.prob;
-    let num_vars = dctx.var_order.len();
-    let limits = ctx.ir.limits.clone();
-
-    if let Some((eqs_z, invs_z)) = z_polys_opt {
-        match run_shigure_guarded(ctx.ir, ctx.control, || {
-            try_prime_power_refutation_z(eqs_z, invs_z, num_vars, &limits)
-        }) {
-            Ok(Ok(Some(obs))) if obs.verified => {
-                let obs_wire = WireJson::obj([
-                    ("kind", WireJson::Str("hensel_local_obstruction".to_owned())),
+    match outcome {
+        SystemCascadeOutcome::SolutionsZ {
+            points,
+            has_freedom,
+            witness,
+        } => {
+            let param_sets: Vec<_> = points
+                .iter()
+                .map(|p| bigint_slice_to_param_map(dctx.var_order.vars(), p))
+                .collect();
+            let (backends, certs, summary) = match witness {
+                SystemZSuccessWitness::AffineUniqueUnit => (
+                    vec![BackendKind::Snf, BackendKind::ShigureSolve],
+                    BTreeMap::new(),
+                    format!("{}: unique Z unit solution verified", prob.change_qname),
+                ),
+                SystemZSuccessWitness::AffineWithFreedom {
+                    kernel_dim,
+                    verified,
+                } => {
+                    let mut certs = BTreeMap::new();
+                    certs.insert(
+                        "affine_z".to_owned(),
+                        WireJson::obj([
+                            ("kernel_dim", WireJson::Nat(kernel_dim as u64)),
+                            ("verified", WireJson::Bool(verified)),
+                        ]),
+                    );
                     (
-                        "math_clause",
-                        WireJson::Str("aat:appendix_c:C.12".to_owned()),
-                    ),
-                    ("prime", WireJson::Nat(obs.prime)),
-                    ("exponent", WireJson::Nat(obs.exponent as u64)),
-                    ("modulus", WireJson::Str(obs.modulus.to_string())),
-                    ("nodes_explored", WireJson::Nat(obs.nodes_explored as u64)),
-                    ("verified", WireJson::Bool(true)),
-                ]);
-                let mut certs = BTreeMap::new();
-                certs.insert("empty_witness".to_owned(), obs_wire.clone());
-                let finding = Finding {
-                    id: "f_hensel_obstruction".to_owned(),
-                    kind: FindingKind::Obstruction,
-                    severity: Severity::Blocking,
-                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::HenselLocalObstruction),
-                    title: format!(
-                        "整数解は mod {}^{} (= {}) 上に局所解を持ちません",
-                        obs.prime, obs.exponent, obs.modulus
-                    ),
-                    detail: obs_wire,
-                    locations: Vec::new(),
-                };
-                return Ok(Some(finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        eqs_q,
-                        z_affine: None,
-                        has_open_conditions: !invs_q.is_empty(),
-                        has_ineq: false,
+                        vec![BackendKind::Snf, BackendKind::ShigureSolve],
                         certs,
-                        findings: vec![finding],
-                        summary: format!(
-                            "{}: no integer solution exists by mod {}^{} Hensel obstruction",
-                            prob.change_qname, obs.prime, obs.exponent
-                        ),
-                    },
-                )?));
-            }
-            Ok(Ok(_)) => {}
-            Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(e) => {
-                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
-                    dctx,
-                    vec![BackendKind::ShigureSolve],
-                    e,
-                )?));
-            }
-        }
-
-        let hint_z = extract_baseline_hint_z(prob, dctx.var_order);
-        match run_shigure_guarded(ctx.ir, ctx.control, || {
-            try_hensel_newton_root_z(eqs_z, invs_z, num_vars, hint_z.as_deref(), &limits)
-        }) {
-            Ok(Ok(Some(w))) if w.verified => {
-                let param_sets = vec![bigint_slice_to_param_map(dctx.var_order.vars(), &w.point)];
-                let mut certs = BTreeMap::new();
-                certs.insert(
-                    "hensel_newton_lift".to_owned(),
-                    hensel_cert_wire(w.prime, w.steps),
-                );
-                return Ok(Some(finalize_candidates_established(
-                    dctx,
-                    EstablishedArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        param_sets,
-                        has_freedom: false,
+                        format!("{}: Z SNF system solved", prob.change_qname),
+                    )
+                }
+                SystemZSuccessWitness::HenselLift { prime, steps } => {
+                    let mut certs = BTreeMap::new();
+                    certs.insert(
+                        "hensel_newton_lift".to_owned(),
+                        hensel_cert_wire(prime, steps),
+                    );
+                    (
+                        vec![BackendKind::ShigureSolve, BackendKind::Preservation],
                         certs,
-                        findings: Vec::new(),
-                        summary: format!(
+                        format!(
                             "{}: exact integer solution restored by Hensel-Newton lift",
                             prob.change_qname
                         ),
-                    },
-                )?));
-            }
-            Ok(Ok(_)) => return Ok(None),
-            Ok(Err(e)) => return Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-            Err(e) => {
-                return Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
-                    dctx,
-                    vec![BackendKind::ShigureSolve],
-                    e,
-                )?));
-            }
+                    )
+                }
+            };
+            finalize_candidates_established(
+                dctx,
+                EstablishedArgs {
+                    backends,
+                    param_sets,
+                    has_freedom,
+                    certs,
+                    findings: Vec::new(),
+                    summary,
+                },
+            )
         }
-    }
-
-    // Q ドメインでは絶対に Z 素数冪反証を行わない（4x^2 - 1 = 0 等で不健全になるため）。
-    let hint_q = extract_baseline_hint_q(prob, dctx.var_order);
-    match run_shigure_guarded(ctx.ir, ctx.control, || {
-        try_hensel_newton_root_q(eqs_q, invs_q, num_vars, hint_q.as_deref(), &limits)
-    }) {
-        Ok(Ok(Some(w))) if w.verified => {
-            let param_sets = vec![rat_slice_to_param_map(dctx.var_order.vars(), &w.point)];
-            let mut certs = BTreeMap::new();
-            certs.insert(
-                "hensel_newton_lift".to_owned(),
-                hensel_cert_wire(w.prime, w.steps),
-            );
-            Ok(Some(finalize_candidates_established(
+        SystemCascadeOutcome::SolutionsQ {
+            points,
+            has_freedom,
+            witness,
+        } => {
+            let param_sets: Vec<_> = points
+                .iter()
+                .map(|p| rat_slice_to_param_map(dctx.var_order.vars(), p))
+                .collect();
+            let (certs, summary) = match witness {
+                SystemQSuccessWitness::AffineQ {
+                    kernel_dim,
+                    verified,
+                } => {
+                    let mut certs = BTreeMap::new();
+                    certs.insert(
+                        "affine_q".to_owned(),
+                        WireJson::obj([
+                            ("kernel_dim", WireJson::Nat(kernel_dim as u64)),
+                            ("verified", WireJson::Bool(verified)),
+                        ]),
+                    );
+                    (
+                        certs,
+                        format!("{}: exact Q affine solution(s) found", prob.change_qname),
+                    )
+                }
+                SystemQSuccessWitness::RabinowitschAffineQ { .. } => (
+                    BTreeMap::new(),
+                    format!(
+                        "{}: Gröbner reduction produced constructive Q solution(s)",
+                        prob.change_qname
+                    ),
+                ),
+                SystemQSuccessWitness::HenselLift { prime, steps } => {
+                    let mut certs = BTreeMap::new();
+                    certs.insert(
+                        "hensel_newton_lift".to_owned(),
+                        hensel_cert_wire(prime, steps),
+                    );
+                    (
+                        certs,
+                        format!(
+                            "{}: exact rational solution restored by Hensel-Newton lift",
+                            prob.change_qname
+                        ),
+                    )
+                }
+            };
+            finalize_candidates_established(
                 dctx,
                 EstablishedArgs {
                     backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
                     param_sets,
-                    has_freedom: false,
+                    has_freedom,
+                    certs,
+                    findings: Vec::new(),
+                    summary,
+                },
+            )
+        }
+        SystemCascadeOutcome::SolutionsFp {
+            solutions,
+            has_freedom,
+            total_found,
+            ..
+        } => {
+            let mod_str = fctx.modulus.map_or_else(String::new, ToString::to_string);
+            let param_sets: Vec<_> = solutions
+                .iter()
+                .map(|vals| fp_elems_to_param_map(dctx.var_order.vars(), vals))
+                .collect();
+            let mut certs = BTreeMap::new();
+            certs.insert(
+                "fp_groebner".to_owned(),
+                WireJson::obj([
+                    ("modulus", WireJson::Str(mod_str.clone())),
+                    ("solutions_found", WireJson::Nat(total_found as u64)),
+                    ("verified", WireJson::Bool(true)),
+                ]),
+            );
+            finalize_candidates_established(
+                dctx,
+                EstablishedArgs {
+                    backends: vec![BackendKind::ShigureSolve],
+                    has_freedom,
+                    param_sets,
                     certs,
                     findings: Vec::new(),
                     summary: format!(
-                        "{}: exact rational solution restored by Hensel-Newton lift",
+                        "{}: Fp({mod_str}) algebraic solver found {total_found} solution(s)",
                         prob.change_qname
                     ),
                 },
-            )?))
+            )
         }
-        Ok(Ok(_)) => Ok(None),
-        Ok(Err(e)) => Ok(Some(handle_alg_error(dctx, BackendKind::ShigureSolve, e)?)),
-        Err(e) => Ok(Some(crate::solve::ariadne_finalize::handle_diag_eval_error(
-            dctx,
-            vec![BackendKind::ShigureSolve],
-            e,
-        )?)),
+        SystemCascadeOutcome::Inconsistent(empty) => {
+            let mut certs = BTreeMap::new();
+            let mut findings = Vec::new();
+            let mut has_open = fctx.has_open_conditions;
+            let mut backends = vec![BackendKind::ShigureSolve, BackendKind::Preservation];
+            let summary = match empty {
+                SystemEmptyWitness::Snf {
+                    row_certificate,
+                    divisor,
+                    rhs_value,
+                    verified,
+                } => {
+                    backends = vec![BackendKind::Snf];
+                    certs.insert(
+                        "empty_witness".to_owned(),
+                        snf_empty_witness_json(
+                            &row_certificate,
+                            divisor.as_ref(),
+                            &rhs_value,
+                            verified,
+                        ),
+                    );
+                    format!(
+                        "{}: integer SNF system has no Z solution before invertibility check",
+                        prob.change_qname
+                    )
+                }
+                SystemEmptyWitness::UniqueZNonUnit { candidate } => {
+                    backends = vec![BackendKind::Snf, BackendKind::ShigureSolve];
+                    has_open = true;
+                    let param_map = bigint_slice_to_param_map(dctx.var_order.vars(), &candidate);
+                    certs.insert(
+                        "empty_witness".to_owned(),
+                        WireJson::obj([
+                            (
+                                "kind",
+                                WireJson::Str("unique_z_non_unit_invertible".to_owned()),
+                            ),
+                            (
+                                "candidate",
+                                WireJson::Obj(
+                                    param_map
+                                        .iter()
+                                        .map(|(k, v)| (k.clone(), WireJson::Str(v.to_string())))
+                                        .collect(),
+                                ),
+                            ),
+                            ("verified", WireJson::Bool(true)),
+                        ]),
+                    );
+                    format!(
+                        "{}: unique integer candidate violates Z unit (`+/-1`) invertibility",
+                        prob.change_qname
+                    )
+                }
+                SystemEmptyWitness::AffineQ {
+                    certificate,
+                    verified,
+                } => {
+                    certs.insert(
+                        "empty_witness".to_owned(),
+                        WireJson::obj([
+                            ("kind", WireJson::Str("rational_row_certificate".to_owned())),
+                            (
+                                "certificate",
+                                WireJson::Arr(
+                                    certificate
+                                        .iter()
+                                        .map(|r| WireJson::Str(r.to_string()))
+                                        .collect(),
+                                ),
+                            ),
+                            ("verified", WireJson::Bool(verified)),
+                        ]),
+                    );
+                    format!("{}: no rational solution exists", prob.change_qname)
+                }
+                SystemEmptyWitness::Nullstellensatz { empty_witness } => {
+                    if let Some(ew) = &empty_witness {
+                        certs.insert("empty_witness".to_owned(), ew.to_json());
+                    }
+                    format!(
+                        "{}: system has empty Nullstellensatz locus (1 in ideal)",
+                        prob.change_qname
+                    )
+                }
+                SystemEmptyWitness::HenselObstruction(obs) => {
+                    let obs_wire = WireJson::obj([
+                        ("kind", WireJson::Str("hensel_local_obstruction".to_owned())),
+                        (
+                            "math_clause",
+                            WireJson::Str("aat:appendix_c:C.12".to_owned()),
+                        ),
+                        ("prime", WireJson::Nat(obs.prime)),
+                        ("exponent", WireJson::Nat(obs.exponent as u64)),
+                        ("modulus", WireJson::Str(obs.modulus.to_string())),
+                        ("nodes_explored", WireJson::Nat(obs.nodes_explored as u64)),
+                        ("verified", WireJson::Bool(true)),
+                    ]);
+                    certs.insert("empty_witness".to_owned(), obs_wire.clone());
+                    findings.push(Finding {
+                        id: "f_hensel_obstruction".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::HenselLocalObstruction,
+                        ),
+                        title: format!(
+                            "整数解は mod {}^{} (= {}) 上に局所解を持ちません",
+                            obs.prime, obs.exponent, obs.modulus
+                        ),
+                        detail: obs_wire,
+                        locations: Vec::new(),
+                    });
+                    format!(
+                        "{}: no integer solution exists by mod {}^{} Hensel obstruction",
+                        prob.change_qname, obs.prime, obs.exponent
+                    )
+                }
+                SystemEmptyWitness::FpEmpty { witness } => {
+                    backends = vec![BackendKind::ShigureSolve];
+                    let mod_str = fctx.modulus.map_or_else(String::new, ToString::to_string);
+                    let kind = if witness.is_some() {
+                        "fp_groebner"
+                    } else {
+                        "fp_algebraic_empty"
+                    };
+                    let mut fields = vec![
+                        ("kind", WireJson::Str(kind.to_owned())),
+                        ("modulus", WireJson::Str(mod_str.clone())),
+                        ("verified", WireJson::Bool(true)),
+                    ];
+                    if let Some(ew) = witness {
+                        fields.push(("witness", ew.to_json()));
+                    }
+                    certs.insert("empty_witness".to_owned(), WireJson::obj(fields));
+                    format!(
+                        "{}: Fp({mod_str}) algebraic locus is empty",
+                        prob.change_qname
+                    )
+                }
+                SystemEmptyWitness::Generic => {
+                    format!("{}: algebraic system has no solution", prob.change_qname)
+                }
+            };
+            finalize_refuted_with_diagnosis(
+                dctx,
+                RefutedDiagArgs {
+                    backends,
+                    eqs_q: fctx.eqs_q,
+                    z_affine: fctx.z_affine,
+                    has_open_conditions: has_open,
+                    has_ineq: false,
+                    certs,
+                    findings,
+                    summary,
+                },
+            )
+        }
+        SystemCascadeOutcome::Undetermined(reason) => {
+            finalize_solve_silence_reason(dctx, BackendKind::ShigureSolve, &reason)
+        }
     }
 }
 
@@ -238,20 +427,18 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
     }
 
     let limits = ctx.ir.limits.clone();
-    let res = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_fp_algebraic(
-            &eqs_fp,
-            &invs_fp,
-            dctx.var_order,
-            modulus,
-            dctx.max_cands,
-            &limits,
-        )
+    let opts = SystemCascadeOptions {
+        max_candidates: dctx.max_cands,
+        max_enum_points: limits.max_enum_points,
+        max_fp_points: limits.max_fp_points,
+        fp_mode: FpSolveMode::Algebraic,
+        ..SystemCascadeOptions::default()
+    };
+    let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_fp_system_cascade(&eqs_fp, &invs_fp, dctx.var_order, modulus, &opts, &limits)
     }) {
-        Ok(Ok(r)) => r,
-        Ok(Err(reason)) => {
-            return finalize_solve_silence_reason(dctx, BackendKind::ShigureSolve, &reason);
-        }
+        Ok(Ok(o)) => o,
+        Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
         Err(e) => {
             return crate::solve::ariadne_finalize::handle_diag_eval_error(
                 dctx,
@@ -260,73 +447,16 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
             );
         }
     };
-
-    match res {
-        FpAlgebraicOutcome::Empty { witness } => {
-            let mut certs = BTreeMap::new();
-            let kind = if witness.is_some() {
-                "fp_groebner"
-            } else {
-                "fp_algebraic_empty"
-            };
-            let mut fields = vec![
-                ("kind", WireJson::Str(kind.to_owned())),
-                ("modulus", WireJson::Str(modulus.to_string())),
-                ("verified", WireJson::Bool(true)),
-            ];
-            if let Some(ew) = witness {
-                fields.push(("witness", ew.to_json()));
-            }
-            certs.insert("empty_witness".to_owned(), WireJson::obj(fields));
-            finalize_refuted_with_diagnosis(
-                dctx,
-                RefutedDiagArgs {
-                    backends: vec![BackendKind::ShigureSolve],
-                    eqs_q: &[],
-                    z_affine: None,
-                    has_open_conditions: !invs_fp.is_empty(),
-                    has_ineq: false,
-                    certs,
-                    findings: Vec::new(),
-                    summary: format!(
-                        "{}: Fp({modulus}) algebraic locus is empty",
-                        prob.change_qname
-                    ),
-                },
-            )
-        }
-        FpAlgebraicOutcome::Solutions(sols) => {
-            let param_sets: Vec<_> = sols
-                .iter()
-                .take(dctx.max_cands)
-                .map(|vals| fp_elems_to_param_map(dctx.var_order.vars(), vals))
-                .collect();
-            let mut certs = BTreeMap::new();
-            certs.insert(
-                "fp_groebner".to_owned(),
-                WireJson::obj([
-                    ("modulus", WireJson::Str(modulus.to_string())),
-                    ("solutions_found", WireJson::Nat(sols.len() as u64)),
-                    ("verified", WireJson::Bool(true)),
-                ]),
-            );
-            finalize_candidates_established(
-                dctx,
-                EstablishedArgs {
-                    backends: vec![BackendKind::ShigureSolve],
-                    has_freedom: sols.len() > 1,
-                    param_sets,
-                    certs,
-                    findings: Vec::new(),
-                    summary: format!(
-                        "{}: Fp({modulus}) algebraic solver found {} solution(s)",
-                        prob.change_qname,
-                        sols.len()
-                    ),
-                },
-            )
-        }
-    }
+    finalize_system_cascade_outcome(
+        dctx,
+        outcome,
+        CascadeFinalizeCtx {
+            eqs_q: &[],
+            z_affine: None,
+            has_open_conditions: !invs_fp.is_empty(),
+            modulus: Some(modulus),
+        },
+    )
 }
 
 fn hensel_cert_wire(prime: Option<u64>, steps: usize) -> WireJson {
@@ -341,18 +471,10 @@ fn hensel_cert_wire(prime: Option<u64>, steps: usize) -> WireJson {
     ])
 }
 
-fn scalar_lit_to_rat(lit: &ScalarLit) -> Option<Rat> {
-    match lit {
-        ScalarLit::Z(n) => Some(Rat::from_int(n.clone())),
-        ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()),
-        ScalarLit::Fp { .. } => None,
-    }
-}
-
 /// 1 変数以下・1 次以下の `PolyExpr` を有理数係数 `(var, coeff, offset)`（`coeff * var + offset`）へ正規化する。
 fn eval_affine_q_form(expr: &PolyExpr) -> Option<(Option<String>, Rat, Rat)> {
     match expr {
-        PolyExpr::Const(lit) => Some((None, Rat::zero(), scalar_lit_to_rat(lit)?)),
+        PolyExpr::Const(lit) => Some((None, Rat::zero(), lit.to_rat_non_fp()?)),
         PolyExpr::ParamVar(v) => Some((Some(v.clone()), Rat::one(), Rat::zero())),
         PolyExpr::Neg(inner) => {
             let (v, a, b) = eval_affine_q_form(inner)?;
@@ -421,7 +543,7 @@ fn extract_univariate_affine_q(expr: &PolyExpr) -> Option<(String, Rat, Rat)> {
     (!a.is_zero()).then_some((v, a, b))
 }
 
-fn extract_baseline_hint_z(
+pub(crate) fn extract_baseline_hint_z(
     prob: &LoweredSolveProblem,
     var_order: &VarOrder,
 ) -> Option<Vec<BigInt>> {
@@ -447,7 +569,10 @@ fn extract_baseline_hint_z(
     (!var_order.is_empty() && matched.into_iter().all(|m| m)).then_some(hint)
 }
 
-fn extract_baseline_hint_q(prob: &LoweredSolveProblem, var_order: &VarOrder) -> Option<Vec<Rat>> {
+pub(crate) fn extract_baseline_hint_q(
+    prob: &LoweredSolveProblem,
+    var_order: &VarOrder,
+) -> Option<Vec<Rat>> {
     let mut hint = vec![Rat::zero(); var_order.len()];
     let mut matched = vec![false; var_order.len()];
     for slot in &prob.allow_slots {

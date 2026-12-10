@@ -12,20 +12,17 @@ use crate::solve::lower_expr::{
 };
 use crate::solve::restore::{
     bigint_slice_to_param_map, fp_elems_to_param_map, rat_slice_to_param_map,
-    sample_affine_points_q,
 };
 use crate::solve::why_not_alg::{AlgReachability, WhyNotAlgArgs};
 use archsig_eval::{EvalError, values_equal};
 use archsig_ir::{FieldState, IrValue, ResourceLimitInfo, UndeterminedCode};
-use archsig_shigure::algebra::linear::{
-    AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
-    solve_fp_enumeration, solve_polynomial_system_q,
+use archsig_shigure::algebra::ExprBindings;
+use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
+use archsig_shigure::algebra::system_solve::{
+    FpSolveMode, SystemCascadeOptions, SystemCascadeOutcome, solve_poly_expr_system_cascade,
 };
-use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder, try_affine_rows};
-use archsig_shigure::algebra::{ExprBindings, rabinowitsch_solve};
-use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::result::SilenceReason;
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) enum RawSystemResult {
@@ -54,12 +51,101 @@ pub(super) fn solve_eq_system(
     var_order: &VarOrder,
     bindings: &ExprBindings,
 ) -> RawSystemResult {
-    match &prob.domain {
-        CoeffDomain::Z => solve_z_raw(ctx, prob, eq_exprs, inv_exprs, var_order, bindings),
-        CoeffDomain::Q => solve_q_raw(ctx, prob, eq_exprs, inv_exprs, var_order, bindings),
-        CoeffDomain::Fp(modulus) => {
-            solve_fp_raw(ctx, eq_exprs, inv_exprs, var_order, bindings, modulus)
+    let limits = &ctx.ir.limits;
+    let opts = SystemCascadeOptions {
+        max_candidates: limits.max_fp_points,
+        max_enum_points: limits.max_enum_points,
+        max_fp_points: limits.max_fp_points,
+        fp_mode: FpSolveMode::FullEnumeration,
+        enable_hensel: false,
+        enable_prime_power_refutation_z: false,
+        baseline_hint_z: None,
+        baseline_hint_q: None,
+        check_unique_z_invertibles: false,
+        allow_q_affine_with_invs: true,
+    };
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_poly_expr_system_cascade(
+            &prob.domain,
+            eq_exprs,
+            inv_exprs,
+            var_order,
+            bindings,
+            &opts,
+            limits,
+        )
+    }) {
+        Ok(Ok(SystemCascadeOutcome::SolutionsZ {
+            points,
+            has_freedom,
+            ..
+        })) => {
+            let Some(pt) = points.first() else {
+                return RawSystemResult::Inconsistent;
+            };
+            RawSystemResult::Consistent {
+                sample: bigint_slice_to_param_map(var_order.vars(), pt),
+                is_unique: !has_freedom,
+                fp_solutions: None,
+            }
         }
+        Ok(Ok(SystemCascadeOutcome::SolutionsQ {
+            points,
+            has_freedom,
+            ..
+        })) => {
+            let Some(pt) = points.first() else {
+                return RawSystemResult::Inconsistent;
+            };
+            RawSystemResult::Consistent {
+                sample: rat_slice_to_param_map(var_order.vars(), pt),
+                is_unique: !has_freedom,
+                fp_solutions: None,
+            }
+        }
+        Ok(Ok(SystemCascadeOutcome::SolutionsFp { solutions, .. })) => {
+            if solutions.is_empty() {
+                return RawSystemResult::Inconsistent;
+            }
+            let sols: Vec<BTreeMap<String, ScalarLit>> = solutions
+                .iter()
+                .map(|s| fp_elems_to_param_map(var_order.vars(), s))
+                .collect();
+            let sample = sols[0].clone();
+            let is_unique = sols.len() == 1;
+            RawSystemResult::Consistent {
+                sample,
+                is_unique,
+                fp_solutions: Some(sols),
+            }
+        }
+        Ok(Ok(SystemCascadeOutcome::Inconsistent(_))) => RawSystemResult::Inconsistent,
+        Ok(Ok(SystemCascadeOutcome::Undetermined(reason))) => {
+            let limit_info = match &reason {
+                SilenceReason::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    ..
+                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
+                _ => None,
+            };
+            let (code, detail, _) = map_silence_reason(&reason);
+            RawSystemResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            }
+        }
+        Ok(Err(e)) => map_algebra_err_raw(e),
+        Err(EvalError::Interrupted { signal, detail }) => {
+            RawSystemResult::Interrupted { signal, detail }
+        }
+        Err(e) => RawSystemResult::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            detail: e.to_string(),
+        },
     }
 }
 
@@ -87,434 +173,6 @@ pub(super) fn map_algebra_err_raw(err: AlgebraError) -> RawSystemResult {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             limit_info: None,
             detail: other.to_string(),
-        },
-    }
-}
-
-fn solve_z_raw(
-    ctx: &CompileCtx<'_>,
-    prob: &LoweredSolveProblem,
-    eq_exprs: &[PolyExpr],
-    inv_exprs: &[PolyExpr],
-    var_order: &VarOrder,
-    bindings: &ExprBindings,
-) -> RawSystemResult {
-    let expanded = run_shigure_guarded(ctx.ir, ctx.control, || {
-        let eqs_z: Result<Vec<_>, _> = eq_exprs
-            .iter()
-            .map(|p| Poly::from_expr_z(p, bindings))
-            .collect();
-        let eqs_q: Result<Vec<_>, _> = eq_exprs
-            .iter()
-            .map(|p| Poly::from_expr_q(p, bindings))
-            .collect();
-        let invs_q: Result<Vec<_>, _> = inv_exprs
-            .iter()
-            .map(|p| Poly::from_expr_q(p, bindings))
-            .collect();
-        Ok::<_, AlgebraError>((eqs_z?, eqs_q?, invs_q?))
-    });
-    let (eqs_z, eqs_q, invs_q) = match expanded {
-        Ok(Ok(x)) => x,
-        Ok(Err(e)) => return map_algebra_err_raw(e),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return RawSystemResult::Interrupted { signal, detail };
-        }
-        Err(e) => {
-            return RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            };
-        }
-    };
-
-    if let Some((mat, rhs)) = try_affine_rows(&eqs_z, var_order.len()) {
-        match run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_affine_z(&mat, &rhs, var_order.len())
-        }) {
-            Ok(Ok(AffineSolutionZ::Consistent {
-                particular,
-                kernel_basis,
-                ..
-            })) => {
-                let sample = bigint_slice_to_param_map(var_order.vars(), &particular);
-                let is_unique = kernel_basis.is_empty();
-                if invs_q.is_empty() || is_unique {
-                    return RawSystemResult::Consistent {
-                        sample,
-                        is_unique,
-                        fp_solutions: None,
-                    };
-                }
-                match run_shigure_guarded(ctx.ir, ctx.control, || {
-                    rabinowitsch_solve(&eqs_q, &invs_q, var_order)
-                }) {
-                    Ok(Ok(rab)) if rab.is_empty_over_closure => RawSystemResult::Inconsistent,
-                    Ok(Err(e)) => map_algebra_err_raw(e),
-                    Err(EvalError::Interrupted { signal, detail }) => {
-                        RawSystemResult::Interrupted { signal, detail }
-                    }
-                    Ok(Ok(_)) => RawSystemResult::Undetermined {
-                        code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                        limit_info: None,
-                        detail: format!(
-                            "cannot decide Z reachability with `invertible` constraints and free parameters in `{}`",
-                            prob.change_qname
-                        ),
-                    },
-                    Err(e) => RawSystemResult::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: e.to_string(),
-                    },
-                }
-            }
-            Ok(Ok(AffineSolutionZ::Inconsistent { .. })) => RawSystemResult::Inconsistent,
-            Ok(Err(e)) => map_algebra_err_raw(e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                RawSystemResult::Interrupted { signal, detail }
-            }
-            Err(e) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            },
-        }
-    } else {
-        match run_shigure_guarded(ctx.ir, ctx.control, || {
-            rabinowitsch_solve(&eqs_q, &invs_q, var_order)
-        }) {
-            Ok(Ok(rab)) if rab.is_empty_over_closure => RawSystemResult::Inconsistent,
-            Ok(Ok(_)) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                limit_info: None,
-                detail: format!(
-                    "nonlinear Z reachability in `{}` is out of exact integer scope",
-                    prob.change_qname
-                ),
-            },
-            Ok(Err(e)) => map_algebra_err_raw(e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                RawSystemResult::Interrupted { signal, detail }
-            }
-            Err(e) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            },
-        }
-    }
-}
-
-fn solve_q_raw(
-    ctx: &CompileCtx<'_>,
-    prob: &LoweredSolveProblem,
-    eq_exprs: &[PolyExpr],
-    inv_exprs: &[PolyExpr],
-    var_order: &VarOrder,
-    bindings: &ExprBindings,
-) -> RawSystemResult {
-    let expanded = run_shigure_guarded(ctx.ir, ctx.control, || {
-        let eqs_q: Result<Vec<_>, _> = eq_exprs
-            .iter()
-            .map(|p| Poly::from_expr_q(p, bindings))
-            .collect();
-        let invs_q: Result<Vec<_>, _> = inv_exprs
-            .iter()
-            .map(|p| Poly::from_expr_q(p, bindings))
-            .collect();
-        Ok::<_, AlgebraError>((eqs_q?, invs_q?))
-    });
-    let (eqs_q, invs_q) = match expanded {
-        Ok(Ok(x)) => x,
-        Ok(Err(e)) => return map_algebra_err_raw(e),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return RawSystemResult::Interrupted { signal, detail };
-        }
-        Err(e) => {
-            return RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            };
-        }
-    };
-    let num_vars = var_order.len();
-    if let Some((mat, rhs)) = try_affine_rows(&eqs_q, num_vars) {
-        return match run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_affine_q(&mat, &rhs, num_vars)
-        }) {
-            Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => RawSystemResult::Inconsistent,
-            Ok(Ok(AffineSolutionQ::Consistent {
-                particular,
-                kernel_basis,
-                ..
-            })) => {
-                let is_unique = kernel_basis.is_empty();
-                if invs_q.is_empty() || is_unique {
-                    RawSystemResult::Consistent {
-                        sample: rat_slice_to_param_map(var_order.vars(), &particular),
-                        is_unique,
-                        fp_solutions: None,
-                    }
-                } else {
-                    let pts = sample_affine_points_q(
-                        &particular,
-                        &kernel_basis,
-                        &invs_q,
-                        ctx.ir.limits.max_enum_points,
-                    );
-                    if let Some(pt) = pts.first() {
-                        RawSystemResult::Consistent {
-                            sample: rat_slice_to_param_map(var_order.vars(), pt),
-                            is_unique: false,
-                            fp_solutions: None,
-                        }
-                    } else {
-                        match run_shigure_guarded(ctx.ir, ctx.control, || {
-                            rabinowitsch_solve(&eqs_q, &invs_q, var_order)
-                        }) {
-                            Ok(Ok(rab)) if rab.is_empty_over_closure => {
-                                RawSystemResult::Inconsistent
-                            }
-                            Ok(Err(e)) => map_algebra_err_raw(e),
-                            Err(EvalError::Interrupted { signal, detail }) => {
-                                RawSystemResult::Interrupted { signal, detail }
-                            }
-                            _ => RawSystemResult::Undetermined {
-                                code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                                limit_info: None,
-                                detail: format!(
-                                    "cannot find Q point satisfying `invertible` constraints in `{}`",
-                                    prob.change_qname
-                                ),
-                            },
-                        }
-                    }
-                }
-            }
-            Ok(Err(e)) => map_algebra_err_raw(e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                RawSystemResult::Interrupted { signal, detail }
-            }
-            Err(e) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            },
-        };
-    }
-
-    if !invs_q.is_empty() {
-        return match run_shigure_guarded(ctx.ir, ctx.control, || {
-            rabinowitsch_solve(&eqs_q, &invs_q, var_order)
-        }) {
-            Ok(Ok(rab)) if rab.is_empty_over_closure => RawSystemResult::Inconsistent,
-            Ok(Ok(rab)) => {
-                if let Some((mat, rhs)) = try_affine_rows(&rab.parameter_equations, num_vars) {
-                    match run_shigure_guarded(ctx.ir, ctx.control, || {
-                        solve_affine_q(&mat, &rhs, num_vars)
-                    }) {
-                        Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => RawSystemResult::Inconsistent,
-                        Ok(Ok(AffineSolutionQ::Consistent {
-                            particular,
-                            kernel_basis,
-                            ..
-                        })) => {
-                            let pts = sample_affine_points_q(
-                                &particular,
-                                &kernel_basis,
-                                &invs_q,
-                                ctx.ir.limits.max_enum_points,
-                            );
-                            if let Some(pt) = pts.first() {
-                                RawSystemResult::Consistent {
-                                    sample: rat_slice_to_param_map(var_order.vars(), pt),
-                                    is_unique: kernel_basis.is_empty(),
-                                    fp_solutions: None,
-                                }
-                            } else {
-                                RawSystemResult::Undetermined {
-                                    code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                                    limit_info: None,
-                                    detail: format!(
-                                        "cannot find Q point satisfying `invertible` constraints in `{}`",
-                                        prob.change_qname
-                                    ),
-                                }
-                            }
-                        }
-                        Ok(Err(e)) => map_algebra_err_raw(e),
-                        Err(EvalError::Interrupted { signal, detail }) => {
-                            RawSystemResult::Interrupted { signal, detail }
-                        }
-                        Err(e) => RawSystemResult::Undetermined {
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            limit_info: None,
-                            detail: e.to_string(),
-                        },
-                    }
-                } else {
-                    RawSystemResult::Undetermined {
-                        code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-                        limit_info: None,
-                        detail: format!(
-                            "nonlinear Q reachability in `{}` is out of rational point existence scope",
-                            prob.change_qname
-                        ),
-                    }
-                }
-            }
-            Ok(Err(e)) => map_algebra_err_raw(e),
-            Err(EvalError::Interrupted { signal, detail }) => {
-                RawSystemResult::Interrupted { signal, detail }
-            }
-            Err(e) => RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            },
-        };
-    }
-
-    match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_polynomial_system_q(&eqs_q, &invs_q, var_order, &PointDomain::RationalPoints)
-    }) {
-        Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
-            particular,
-            kernel_basis,
-            ..
-        })) => RawSystemResult::Consistent {
-            sample: rat_slice_to_param_map(var_order.vars(), &particular),
-            is_unique: kernel_basis.is_empty(),
-            fp_solutions: None,
-        },
-        Ok(
-            SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent { .. })
-            | SystemPointOutcome::Empty { .. },
-        ) => RawSystemResult::Inconsistent,
-        Ok(SystemPointOutcome::Undetermined(reason)) => {
-            let limit_info = match &reason {
-                SilenceReason::ResourceLimitExceeded {
-                    limit_name,
-                    limit,
-                    observed,
-                    ..
-                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
-                _ => None,
-            };
-            let (code, detail, _) = map_silence_reason(&reason);
-            RawSystemResult::Undetermined {
-                code,
-                limit_info,
-                detail,
-            }
-        }
-        Ok(
-            SystemPointOutcome::NonEmptyOverClosure { .. }
-            | SystemPointOutcome::AffineZ(_)
-            | SystemPointOutcome::FiniteField(_),
-        ) => RawSystemResult::Undetermined {
-            code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
-            limit_info: None,
-            detail: format!(
-                "nonlinear Q reachability in `{}` is out of rational point existence scope",
-                prob.change_qname
-            ),
-        },
-        Err(EvalError::Interrupted { signal, detail }) => {
-            RawSystemResult::Interrupted { signal, detail }
-        }
-        Err(e) => RawSystemResult::Undetermined {
-            code: UndeterminedCode::ApplicabilityConditionNotMet,
-            limit_info: None,
-            detail: e.to_string(),
-        },
-    }
-}
-
-fn solve_fp_raw(
-    ctx: &CompileCtx<'_>,
-    eq_exprs: &[PolyExpr],
-    inv_exprs: &[PolyExpr],
-    var_order: &VarOrder,
-    bindings: &ExprBindings,
-    modulus: &num_bigint::BigUint,
-) -> RawSystemResult {
-    let expanded = run_shigure_guarded(ctx.ir, ctx.control, || {
-        let eqs_fp: Result<Vec<_>, _> = eq_exprs
-            .iter()
-            .map(|p| Poly::from_expr_fp(p, bindings, modulus))
-            .collect();
-        let invs_fp: Result<Vec<_>, _> = inv_exprs
-            .iter()
-            .map(|p| Poly::from_expr_fp(p, bindings, modulus))
-            .collect();
-        Ok::<_, AlgebraError>((eqs_fp?, invs_fp?))
-    });
-    let (eqs_fp, invs_fp) = match expanded {
-        Ok(Ok(x)) => x,
-        Ok(Err(e)) => return map_algebra_err_raw(e),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return RawSystemResult::Interrupted { signal, detail };
-        }
-        Err(e) => {
-            return RawSystemResult::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: e.to_string(),
-            };
-        }
-    };
-    match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_fp_enumeration(
-            &eqs_fp,
-            &invs_fp,
-            var_order.len(),
-            modulus,
-            ctx.ir.limits.max_fp_points,
-        )
-    }) {
-        Ok(Ok(res)) if res.solutions.is_empty() => RawSystemResult::Inconsistent,
-        Ok(Ok(res)) => {
-            let sols: Vec<BTreeMap<String, ScalarLit>> = res
-                .solutions
-                .iter()
-                .map(|s| fp_elems_to_param_map(var_order.vars(), s))
-                .collect();
-            let sample = sols[0].clone();
-            let is_unique = sols.len() == 1;
-            RawSystemResult::Consistent {
-                sample,
-                is_unique,
-                fp_solutions: Some(sols),
-            }
-        }
-        Ok(Err(reason)) => {
-            let limit_info = match &reason {
-                SilenceReason::ResourceLimitExceeded {
-                    limit_name,
-                    limit,
-                    observed,
-                    ..
-                } => Some(ResourceLimitInfo::new(limit_name, *limit, *observed)),
-                _ => None,
-            };
-            let (code, detail, _) = map_silence_reason(&reason);
-            RawSystemResult::Undetermined {
-                code,
-                limit_info,
-                detail,
-            }
-        }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            RawSystemResult::Interrupted { signal, detail }
-        }
-        Err(e) => RawSystemResult::Undetermined {
-            code: UndeterminedCode::ApplicabilityConditionNotMet,
-            limit_info: None,
-            detail: e.to_string(),
         },
     }
 }
@@ -728,6 +386,8 @@ pub(super) fn build_overlay_goals_and_invertibles(
                         tup,
                         post_overrides: &post_overrides,
                         separate_pre_post: true,
+                        allow_inequalities: true,
+                        collector: None,
                         equalities: &mut equalities,
                         inequalities_le_zero: &mut inequalities_le_zero,
                         missing_acc: &mut missing_acc,

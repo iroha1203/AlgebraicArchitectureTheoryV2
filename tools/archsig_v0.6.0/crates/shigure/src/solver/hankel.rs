@@ -258,8 +258,11 @@ pub(super) fn table_block<'a>(
 pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome {
     let spec = task.spec();
     let domain = task.coeff_domain().clone();
-    let mut runner =
-        crate::solver::runner::TaskRunner::with_empty_clauses("hankel", domain.clone(), task.provenance());
+    let mut runner = crate::solver::runner::TaskRunner::with_empty_clauses(
+        "hankel",
+        domain.clone(),
+        task.provenance(),
+    );
     runner.add_clause(MathClause::AatCh23Setting23Dot7);
     if let Err(reason) = runner.check_cancelled() {
         return runner.undetermined(reason);

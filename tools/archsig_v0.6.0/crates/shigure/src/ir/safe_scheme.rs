@@ -124,7 +124,13 @@ pub fn validate_safe_scheme_task(
         if l.name.trim().is_empty() || !law_names.insert(l.name.as_str()) {
             return Err(err(format!("invalid or duplicate law `{}`", l.name)));
         }
-        vctx.check_poly(&l.poly, &var_set, &empty, &empty, &format!("law `{}`", l.name))?;
+        vctx.check_poly(
+            &l.poly,
+            &var_set,
+            &empty,
+            &empty,
+            &format!("law `{}`", l.name),
+        )?;
     }
     let mut op_names = BTreeSet::new();
     for op in &spec.operations {
@@ -215,9 +221,7 @@ pub fn validate_safe_scheme_task(
             }
             let mut arg_set = BTreeSet::new();
             for a in &tr.arg_vars {
-                if a.trim().is_empty()
-                    || var_set.contains(a.as_str())
-                    || !arg_set.insert(a.clone())
+                if a.trim().is_empty() || var_set.contains(a.as_str()) || !arg_set.insert(a.clone())
                 {
                     return Err(err(format!(
                         "invalid or colliding arg_var `{a}` in control transition `{}`",

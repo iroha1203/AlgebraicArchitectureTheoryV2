@@ -10,7 +10,7 @@ use crate::shigure_bridge::CompileCtx;
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_finalize::DomainDispatchCtx;
 use crate::solve::ariadne_cache::{
-    AriadneCacheError, AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached,
+    AriadneCacheCtx, AriadneCacheError, AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached,
     synthesize_merge_cached,
 };
 use crate::solve::ariadne_finalize::{
@@ -117,9 +117,17 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<Option<AriadneBenchRun>> {
-    if req.optimize.len() != 1 || req.optimize.first().map(String::as_str) != Some("scope") {
+    let crate::solve::SolveMode::Optimize {
+        axes,
+        max_candidates,
+    } = &req.mode
+    else {
+        return Ok(None);
+    };
+    if axes.len() != 1 || axes.first().map(String::as_str) != Some("scope") {
         return Ok(None);
     }
+    let max_cands = max_candidates.unwrap_or(8);
     if !prob.discrete_params.is_empty()
         || !prob.inequalities_le_zero.is_empty()
         || !prob.invertibles.is_empty()
@@ -138,7 +146,6 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
     let var_order = VarOrder::new(prob.search_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
     let bindings = archsig_shigure::algebra::ExprBindings::params_only(&var_order);
-    let max_cands = req.max_candidates.unwrap_or(8);
     let dctx = DomainDispatchCtx {
         ctx,
         prob,
@@ -537,18 +544,15 @@ fn run_cached_tree<C: AriadneCoeff>(
     limits: &archsig_shigure::limits::ShigureLimits,
     stats: &mut SubgraphCacheStats,
 ) -> Result<AriadneTreeResult<C>, AriadneCacheError> {
+    let ac = AriadneCacheCtx {
+        ctx,
+        var_names: &prep.var_names,
+        zero,
+        limits,
+    };
     let mut leaf_summaries = Vec::with_capacity(prep.patches.len());
     for (patch, (x_vars, z_vars)) in prep.patches.iter().zip(parts) {
-        leaf_summaries.push(eliminate_leaf_cached(
-            ctx,
-            patch,
-            x_vars,
-            z_vars,
-            &prep.var_names,
-            zero,
-            limits,
-            stats,
-        )?);
+        leaf_summaries.push(eliminate_leaf_cached(&ac, patch, x_vars, z_vars, stats)?);
     }
     let pub_lists: Vec<Vec<usize>> = leaf_summaries
         .iter()
@@ -556,16 +560,8 @@ fn run_cached_tree<C: AriadneCoeff>(
         .collect();
     let tree = build_ariadne_merge_tree(&pub_lists, candidate_set);
     let mut merge_summaries = Vec::new();
-    let (root_summary, depth) = eval_merge_cached(
-        ctx,
-        &tree,
-        &leaf_summaries,
-        &prep.var_names,
-        &mut merge_summaries,
-        zero,
-        limits,
-        stats,
-    )?;
+    let (root_summary, depth) =
+        eval_merge_cached(&ac, &tree, &leaf_summaries, &mut merge_summaries, stats)?;
     Ok(AriadneTreeResult {
         tree,
         leaf_summaries,
@@ -578,15 +574,11 @@ fn run_cached_tree<C: AriadneCoeff>(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn eval_merge_cached<C: AriadneCoeff>(
-    ctx: &CompileCtx<'_>,
+    ac: &AriadneCacheCtx<'_, C>,
     node: &AriadneMergeNode,
     leaves: &[AriadneLocalSummary<C>],
-    var_names: &[String],
     merge_out: &mut Vec<AriadneLocalSummary<C>>,
-    zero: &C,
-    limits: &archsig_shigure::limits::ShigureLimits,
     stats: &mut SubgraphCacheStats,
 ) -> Result<(AriadneLocalSummary<C>, usize), AriadneCacheError> {
     match node {
@@ -601,22 +593,12 @@ fn eval_merge_cached<C: AriadneCoeff>(
             let mut ch_sums = Vec::with_capacity(children.len());
             let mut max_d = 0usize;
             for ch in children {
-                let (s, d) =
-                    eval_merge_cached(ctx, ch, leaves, var_names, merge_out, zero, limits, stats)?;
+                let (s, d) = eval_merge_cached(ac, ch, leaves, merge_out, stats)?;
                 max_d = max_d.max(d);
                 ch_sums.push(s);
             }
-            let sum = synthesize_merge_cached(
-                ctx,
-                id,
-                &ch_sums,
-                eliminated_vars,
-                public_vars,
-                var_names,
-                zero,
-                limits,
-                stats,
-            )?;
+            let sum =
+                synthesize_merge_cached(ac, id, &ch_sums, eliminated_vars, public_vars, stats)?;
             merge_out.push(sum.clone());
             Ok((sum, max_d + 1))
         }

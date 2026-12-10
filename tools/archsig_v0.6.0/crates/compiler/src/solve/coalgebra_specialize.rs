@@ -324,6 +324,8 @@ pub(crate) fn lower_formula_across_branches(
             tup: args.tup,
             post_overrides: bmap,
             separate_pre_post: sctx.separate_pre_post,
+            allow_inequalities: true,
+            collector: None,
             equalities: &mut one_eq,
             inequalities_le_zero: &mut one_ineq,
             missing_acc,
@@ -705,28 +707,30 @@ fn specialize_kleene_binary(
             Err(rhs_err) => Err(rhs_err),
         },
         Err(e) => Err(e),
-        Ok(sl) => match eval_or_specialize_bool_side(rhs, rhs_discrete, sctx, br, local_env, depth)? {
-            TypedExpr {
-                kind: TypedExprKind::Bool(rb),
-                ..
-            } => {
-                if rb == spec.rhs_absorb {
-                    Ok(bool_typed_expr(spec.rhs_short))
-                } else if spec.rhs_nonabsorb_elides_op {
-                    Ok(sl)
-                } else {
-                    Ok(negate_bool_expr(sl))
+        Ok(sl) => {
+            match eval_or_specialize_bool_side(rhs, rhs_discrete, sctx, br, local_env, depth)? {
+                TypedExpr {
+                    kind: TypedExprKind::Bool(rb),
+                    ..
+                } => {
+                    if rb == spec.rhs_absorb {
+                        Ok(bool_typed_expr(spec.rhs_short))
+                    } else if spec.rhs_nonabsorb_elides_op {
+                        Ok(sl)
+                    } else {
+                        Ok(negate_bool_expr(sl))
+                    }
                 }
+                sr => Ok(TypedExpr {
+                    kind: TypedExprKind::Binary {
+                        op,
+                        lhs: Box::new(sl),
+                        rhs: Box::new(sr),
+                    },
+                    ty: ResolvedType::Bool,
+                }),
             }
-            sr => Ok(TypedExpr {
-                kind: TypedExprKind::Binary {
-                    op,
-                    lhs: Box::new(sl),
-                    rhs: Box::new(sr),
-                },
-                ty: ResolvedType::Bool,
-            }),
-        },
+        }
     }
 }
 

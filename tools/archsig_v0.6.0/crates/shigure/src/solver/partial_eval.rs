@@ -2,7 +2,10 @@
 //! （`shigure_partial`）。
 
 use crate::ir::change::PointDomain;
-use crate::ir::partial::{CheckedPartialTask, PartialRepresentation};
+use crate::ir::partial::{
+    CheckedOpenDomainTask, CheckedPartialTask, CheckedQuantifierHierarchyTask,
+    PartialRepresentation,
+};
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::occurrence_partial::PartialOutcomeDetail;
 use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
@@ -16,14 +19,18 @@ use crate::solver::runner::{TaskRunner, default_point_domain};
 pub fn solve_partial_task(task: &CheckedPartialTask) -> SolverOutcome {
     let provenance = with_ch18_clauses(task.provenance());
     let (coeff_domain, point_domain) = match task.representation() {
-        PartialRepresentation::Affine(aff) => {
-            (aff.coeff_domain.clone(), default_point_domain(&aff.coeff_domain))
-        }
+        PartialRepresentation::Affine(aff) => (
+            aff.coeff_domain.clone(),
+            default_point_domain(&aff.coeff_domain),
+        ),
         _ => (CoeffDomain::Z, PointDomain::RationalPoints),
     };
     let runner = TaskRunner::from_provenance("partial", coeff_domain, point_domain, provenance);
     runner.run(|r| {
-        r.require_observed(task.undeclared_unobserved_slots(), MathClause::AatCh18Def18Dot1)?;
+        r.require_observed(
+            task.undeclared_unobserved_slots(),
+            MathClause::AatCh18Def18Dot1,
+        )?;
 
         let comp = match task.representation() {
             PartialRepresentation::FiniteTable(fin) => {
@@ -91,6 +98,62 @@ pub fn solve_partial_task(task: &CheckedPartialTask) -> SolverOutcome {
         };
 
         Ok((verdict, SolverDetail::Partial(Box::new(detail))))
+    })
+}
+
+/// 単独検証済み `OpenDomainSpec` を直接評価する（ダミー `PartialTaskSpec` 不要）。
+pub fn solve_open_domain_task(task: &CheckedOpenDomainTask) -> SolverOutcome {
+    let provenance = with_ch18_clauses(task.provenance());
+    let runner = TaskRunner::from_provenance(
+        "partial",
+        CoeffDomain::Z,
+        PointDomain::RationalPoints,
+        provenance,
+    );
+    runner.run(|r| {
+        let open_domain = Some(analyze_open_domain(task.spec(), r.checks_mut())?);
+        let detail = PartialOutcomeDetail {
+            completion_consistent: true,
+            completion_count: None,
+            minimal_inconsistent_subsets: Vec::new(),
+            mus_verified: true,
+            law_evaluations: Vec::new(),
+            kleene_soundness_verified: true,
+            quantifier_hierarchy: None,
+            open_domain,
+        };
+        Ok((
+            Verdict::Established,
+            SolverDetail::Partial(Box::new(detail)),
+        ))
+    })
+}
+
+/// 単独検証済み `QuantifierHierarchySpec` を直接評価する（ダミー `PartialTaskSpec` 不要）。
+pub fn solve_quantifier_hierarchy_task(task: &CheckedQuantifierHierarchyTask) -> SolverOutcome {
+    let provenance = with_ch18_clauses(task.provenance());
+    let runner = TaskRunner::from_provenance(
+        "partial",
+        CoeffDomain::Z,
+        PointDomain::RationalPoints,
+        provenance,
+    );
+    runner.run(|r| {
+        let quantifier_hierarchy = Some(analyze_quantifier_hierarchy(task.spec(), r.checks_mut())?);
+        let detail = PartialOutcomeDetail {
+            completion_consistent: true,
+            completion_count: None,
+            minimal_inconsistent_subsets: Vec::new(),
+            mus_verified: true,
+            law_evaluations: Vec::new(),
+            kleene_soundness_verified: true,
+            quantifier_hierarchy,
+            open_domain: None,
+        };
+        Ok((
+            Verdict::Established,
+            SolverDetail::Partial(Box::new(detail)),
+        ))
     })
 }
 

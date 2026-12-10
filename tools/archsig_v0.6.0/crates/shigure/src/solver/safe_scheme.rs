@@ -20,7 +20,8 @@ pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
 pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let spec = task.spec();
-    let mut runner = TaskRunner::with_empty_clauses("safe_scheme", domain.clone(), task.provenance());
+    let mut runner =
+        TaskRunner::with_empty_clauses("safe_scheme", domain.clone(), task.provenance());
     runner.add_clauses([
         MathClause::AatCh24Set24Dot1,
         MathClause::AatCh24Lem24Dot2,

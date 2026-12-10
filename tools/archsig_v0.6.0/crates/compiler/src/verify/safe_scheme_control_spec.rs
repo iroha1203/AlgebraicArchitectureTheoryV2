@@ -4,7 +4,6 @@ use crate::verify::safe_scheme::type_qname;
 use crate::verify::safe_scheme_control_specialize::{
     collect_pattern_vars, inline_views_with_limit,
 };
-use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::format_ir_value;
 use archsig_ir::{
     BinaryOp, IrInvariant, IrOperation, IrValue, TypedExpr, TypedExprKind, TypedQuantDomain,
@@ -12,17 +11,6 @@ use archsig_ir::{
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
-
-#[derive(Clone, Debug)]
-pub(super) enum ControlEnumError {
-    LimitExceeded {
-        limit_name: &'static str,
-        limit: usize,
-        observed: usize,
-        detail: String,
-    },
-    Interrupted(Signal, String),
-}
 
 pub(super) enum StratifyOutcome {
     NotFiniteControl,
@@ -83,155 +71,6 @@ fn is_finite_control_type_rec(
         | ResolvedType::Entity(_)
         | ResolvedType::Arrow(_) => false,
     }
-}
-
-/// 有限制御型 `ty` の全値を上限 `limit` 以内で再帰列挙する。
-pub(super) fn enumerate_finite_control_values(
-    ir: &UnifiedIr,
-    ty: &ResolvedType,
-    limit: usize,
-    control: Option<&Control>,
-) -> Result<Vec<IrValue>, ControlEnumError> {
-    if let Some(ctl) = control {
-        ctl.checkpoint(Checkpoint::FiniteIteration).map_err(|sig| {
-            ControlEnumError::Interrupted(sig, "finite control enumeration cancelled".to_owned())
-        })?;
-    }
-    let cap = limit.max(1);
-    match ty {
-        ResolvedType::Unit => Ok(vec![IrValue::Unit]),
-        ResolvedType::Bool => Ok(vec![IrValue::Bool(false), IrValue::Bool(true)]),
-        ResolvedType::Data(dq) => {
-            let Some(dt) = ir.object_model.data_types.get(dq) else {
-                return Err(ControlEnumError::LimitExceeded {
-                    limit_name: "max_enum_points",
-                    limit: cap,
-                    observed: 0,
-                    detail: format!("unknown finite data type `{dq}`"),
-                });
-            };
-            let mut out = Vec::new();
-            for ctor in &dt.ctors {
-                if ctor.args.is_empty() {
-                    out.push(IrValue::Ctor {
-                        path: ctor.qname.clone(),
-                        args: Vec::new(),
-                    });
-                    if out.len() > cap {
-                        return Err(ControlEnumError::LimitExceeded {
-                            limit_name: "max_enum_points",
-                            limit: cap,
-                            observed: out.len(),
-                            detail: format!(
-                                "finite data `{dq}` values exceed max_enum_points ({cap})"
-                            ),
-                        });
-                    }
-                } else {
-                    let arg_vecs: Vec<Vec<IrValue>> = ctor
-                        .args
-                        .iter()
-                        .map(|a| enumerate_finite_control_values(ir, a, cap, control))
-                        .collect::<Result<Vec<_>, _>>()?;
-                    for prod in bounded_cartesian_product(&arg_vecs, cap, control)? {
-                        out.push(IrValue::Ctor {
-                            path: ctor.qname.clone(),
-                            args: prod,
-                        });
-                        if out.len() > cap {
-                            return Err(ControlEnumError::LimitExceeded {
-                                limit_name: "max_enum_points",
-                                limit: cap,
-                                observed: out.len(),
-                                detail: format!(
-                                    "finite data `{dq}` values exceed max_enum_points ({cap})"
-                                ),
-                            });
-                        }
-                    }
-                }
-            }
-            Ok(out)
-        }
-        ResolvedType::Option(inner) => {
-            let mut out = vec![IrValue::None];
-            for iv in enumerate_finite_control_values(ir, inner, cap, control)? {
-                out.push(IrValue::Some(Box::new(iv)));
-                if out.len() > cap {
-                    return Err(ControlEnumError::LimitExceeded {
-                        limit_name: "max_enum_points",
-                        limit: cap,
-                        observed: out.len(),
-                        detail: format!("Option<control> values exceed max_enum_points ({cap})"),
-                    });
-                }
-            }
-            Ok(out)
-        }
-        ResolvedType::Tuple(ts) => {
-            if ts.is_empty() {
-                return Ok(vec![IrValue::Tuple(Vec::new())]);
-            }
-            let item_vecs: Vec<Vec<IrValue>> = ts
-                .iter()
-                .map(|t| enumerate_finite_control_values(ir, t, cap, control))
-                .collect::<Result<Vec<_>, _>>()?;
-            let prods = bounded_cartesian_product(&item_vecs, cap, control)?;
-            Ok(prods.into_iter().map(IrValue::Tuple).collect())
-        }
-        other => Err(ControlEnumError::LimitExceeded {
-            limit_name: "max_enum_points",
-            limit: cap,
-            observed: 0,
-            detail: format!(
-                "non-finite control type `{}`",
-                archsig_lang::digest::format_resolved_type(other)
-            ),
-        }),
-    }
-}
-
-pub(super) fn bounded_cartesian_product(
-    axes: &[Vec<IrValue>],
-    limit: usize,
-    control: Option<&Control>,
-) -> Result<Vec<Vec<IrValue>>, ControlEnumError> {
-    let cap = limit.max(1);
-    let mut acc = vec![Vec::new()];
-    for axis in axes {
-        if let Some(ctl) = control {
-            ctl.checkpoint(Checkpoint::FiniteIteration).map_err(|sig| {
-                ControlEnumError::Interrupted(
-                    sig,
-                    "control product enumeration cancelled".to_owned(),
-                )
-            })?;
-        }
-        if axis.is_empty() {
-            return Ok(Vec::new());
-        }
-        let next_len = acc.len().saturating_mul(axis.len());
-        if next_len > cap {
-            return Err(ControlEnumError::LimitExceeded {
-                limit_name: "max_enum_points",
-                limit: cap,
-                observed: next_len,
-                detail: format!(
-                    "control location product size {next_len} exceeds max_enum_points ({cap})"
-                ),
-            });
-        }
-        let mut next = Vec::with_capacity(next_len);
-        for prefix in &acc {
-            for item in axis {
-                let mut row = prefix.clone();
-                row.push(item.clone());
-                next.push(row);
-            }
-        }
-        acc = next;
-    }
-    Ok(acc)
 }
 
 pub(super) fn format_control_location_id(

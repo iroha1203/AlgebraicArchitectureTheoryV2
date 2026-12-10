@@ -12,10 +12,8 @@ pub(crate) mod coalgebra_specialize;
 pub(crate) mod diagnose;
 pub(crate) mod future_req;
 pub(crate) mod future_req_lower;
-pub(crate) mod halfspace;
 pub(crate) mod lower;
 pub(crate) mod lower_expr;
-pub(crate) mod lower_scan;
 pub(crate) mod optimize;
 pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
@@ -62,9 +60,41 @@ pub struct WhyNotAssignment {
     pub raw_repr: String,
 }
 
-/// `archsig solve` 実行要求。
+/// `archsig solve` 実行モード（排他 4 モード）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SolveMode {
+    Standard {
+        diagnose: bool,
+        rational_relax: bool,
+        max_candidates: Option<usize>,
+    },
+    Optimize {
+        axes: Vec<String>,
+        max_candidates: Option<usize>,
+    },
+    FutureReq {
+        target: String,
+        req_dirs: BTreeMap<String, String>,
+        compare_laws: Vec<String>,
+    },
+    WhyNot {
+        assignments: Vec<WhyNotAssignment>,
+    },
+}
+
+impl Default for SolveMode {
+    fn default() -> Self {
+        Self::Standard {
+            diagnose: false,
+            rational_relax: false,
+            max_candidates: None,
+        }
+    }
+}
+
+/// フラットなフラグ群から [`SolveRequest`] への変換前入力（CLI や `TryFrom` 検証用）。
 #[derive(Clone, Debug, Default)]
-pub struct SolveRequest {
+pub struct SolveRequestInput {
     pub change: String,
     pub snapshot: Option<String>,
     pub targets: Vec<String>,
@@ -79,8 +109,167 @@ pub struct SolveRequest {
     pub why_not: Vec<WhyNotAssignment>,
 }
 
+/// `archsig solve` 実行要求。
+#[derive(Clone, Debug, Default)]
+pub struct SolveRequest {
+    pub change: String,
+    pub snapshot: Option<String>,
+    pub targets: Vec<String>,
+    pub bindings: BTreeMap<String, (String, String)>,
+    pub mode: SolveMode,
+}
+
+impl TryFrom<SolveRequestInput> for SolveRequest {
+    type Error = IrError;
+
+    fn try_from(input: SolveRequestInput) -> Result<Self, Self::Error> {
+        if !input.why_not.is_empty()
+            && (input.diagnose
+                || !input.optimize.is_empty()
+                || input.future_req.is_some()
+                || input.rational_relax
+                || input.max_candidates.is_some())
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
+            ));
+        }
+        if input.future_req.is_some()
+            && (input.diagnose
+                || !input.optimize.is_empty()
+                || input.rational_relax
+                || input.max_candidates.is_some())
+        {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "cannot combine `--future-req` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
+            ));
+        }
+        if !input.optimize.is_empty() && input.rational_relax {
+            return Err(IrError::usage(
+                "conflicting_flags",
+                "cannot combine `--optimize` and `--rational-relax`",
+            ));
+        }
+        if input.future_req.is_none()
+            && (!input.req_dirs.is_empty() || !input.compare_laws.is_empty())
+        {
+            return Err(IrError::usage(
+                "missing_flag",
+                "`--req-dir` and `--compare-law` require `--future-req`",
+            ));
+        }
+        let mode = if !input.why_not.is_empty() {
+            SolveMode::WhyNot {
+                assignments: input.why_not,
+            }
+        } else if let Some(target) = input.future_req {
+            SolveMode::FutureReq {
+                target,
+                req_dirs: input.req_dirs,
+                compare_laws: input.compare_laws,
+            }
+        } else if !input.optimize.is_empty() {
+            SolveMode::Optimize {
+                axes: input.optimize,
+                max_candidates: input.max_candidates,
+            }
+        } else {
+            SolveMode::Standard {
+                diagnose: input.diagnose,
+                rational_relax: input.rational_relax,
+                max_candidates: input.max_candidates,
+            }
+        };
+        let req = Self {
+            change: input.change,
+            snapshot: input.snapshot,
+            targets: input.targets,
+            bindings: input.bindings,
+            mode,
+        };
+        validate_solve_flags(&req)?;
+        Ok(req)
+    }
+}
+
 impl SolveRequest {
+    pub(crate) fn is_diagnose(&self) -> bool {
+        matches!(self.mode, SolveMode::Standard { diagnose: true, .. })
+    }
+
+    pub(crate) fn max_candidates(&self) -> Option<usize> {
+        match &self.mode {
+            SolveMode::Standard { max_candidates, .. }
+            | SolveMode::Optimize { max_candidates, .. } => *max_candidates,
+            SolveMode::FutureReq { .. } | SolveMode::WhyNot { .. } => None,
+        }
+    }
+
     pub fn canonical_args(&self, snap_id: &str, change_qname: &str) -> String {
+        let (
+            diagnose,
+            optimize,
+            future_req,
+            req_dirs,
+            compare_laws,
+            rational_relax,
+            max_candidates,
+            why_not,
+        ) = match &self.mode {
+            SolveMode::Standard {
+                diagnose,
+                rational_relax,
+                max_candidates,
+            } => (
+                *diagnose,
+                &[][..],
+                None,
+                None,
+                &[][..],
+                *rational_relax,
+                *max_candidates,
+                &[][..],
+            ),
+            SolveMode::Optimize {
+                axes,
+                max_candidates,
+            } => (
+                false,
+                axes.as_slice(),
+                None,
+                None,
+                &[][..],
+                false,
+                *max_candidates,
+                &[][..],
+            ),
+            SolveMode::FutureReq {
+                target,
+                req_dirs,
+                compare_laws,
+            } => (
+                false,
+                &[][..],
+                Some(target.as_str()),
+                Some(req_dirs),
+                compare_laws.as_slice(),
+                false,
+                None,
+                &[][..],
+            ),
+            SolveMode::WhyNot { assignments } => (
+                false,
+                &[][..],
+                None,
+                None,
+                &[][..],
+                false,
+                None,
+                assignments.as_slice(),
+            ),
+        };
         let mut pairs = vec![
             ("change", WireJson::Str(change_qname.to_owned())),
             ("snapshot", WireJson::Str(snap_id.to_owned())),
@@ -97,48 +286,40 @@ impl SolveRequest {
                         .collect(),
                 ),
             ),
-            ("diagnose", WireJson::Bool(self.diagnose)),
+            ("diagnose", WireJson::Bool(diagnose)),
             (
                 "optimize",
-                WireJson::Arr(self.optimize.iter().cloned().map(WireJson::Str).collect()),
+                WireJson::Arr(optimize.iter().cloned().map(WireJson::Str).collect()),
             ),
             (
                 "future_req",
-                self.future_req
-                    .as_ref()
-                    .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
+                future_req.map_or(WireJson::Null, |v| WireJson::Str(v.to_owned())),
             ),
             (
                 "req_dirs",
                 WireJson::Obj(
-                    self.req_dirs
-                        .iter()
+                    req_dirs
+                        .into_iter()
+                        .flatten()
                         .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
                         .collect(),
                 ),
             ),
             (
                 "compare_laws",
-                WireJson::Arr(
-                    self.compare_laws
-                        .iter()
-                        .cloned()
-                        .map(WireJson::Str)
-                        .collect(),
-                ),
+                WireJson::Arr(compare_laws.iter().cloned().map(WireJson::Str).collect()),
             ),
-            ("rational_relax", WireJson::Bool(self.rational_relax)),
+            ("rational_relax", WireJson::Bool(rational_relax)),
             (
                 "max_candidates",
-                self.max_candidates
-                    .map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
+                max_candidates.map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
             ),
         ];
-        if !self.why_not.is_empty() {
+        if !why_not.is_empty() {
             pairs.push((
                 "why_not",
                 WireJson::Arr(
-                    self.why_not
+                    why_not
                         .iter()
                         .map(|a| WireJson::Str(a.raw_repr.clone()))
                         .collect(),
@@ -165,14 +346,17 @@ pub fn compile_and_run_solve(
         return Ok(hit);
     }
 
-    if !req.why_not.is_empty() {
-        return why_not::run_solve_why_not(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
-    }
-    if req.future_req.is_some() {
-        return run_solve_future_req(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
-    }
-    if !req.optimize.is_empty() {
-        return run_solve_optimize(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    match &req.mode {
+        SolveMode::WhyNot { .. } => {
+            return why_not::run_solve_why_not(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+        }
+        SolveMode::FutureReq { .. } => {
+            return run_solve_future_req(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+        }
+        SolveMode::Optimize { .. } => {
+            return run_solve_optimize(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+        }
+        SolveMode::Standard { .. } => {}
     }
     if needs_algebraic_solver(ch) {
         return run_solve_algebraic(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
@@ -188,61 +372,42 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
             "`solve` requires `--change <name>`",
         ));
     }
-    if !req.why_not.is_empty()
-        && (req.diagnose
-            || !req.optimize.is_empty()
-            || req.future_req.is_some()
-            || req.rational_relax
-            || req.max_candidates.is_some())
-    {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
-        ));
-    }
-    if req.future_req.is_some()
-        && (req.diagnose
-            || !req.optimize.is_empty()
-            || req.rational_relax
-            || req.max_candidates.is_some())
-    {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "cannot combine `--future-req` with `--diagnose`, `--optimize`, `--rational-relax`, or `--max-candidates`",
-        ));
-    }
-    if !req.optimize.is_empty() && req.rational_relax {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "cannot combine `--optimize` and `--rational-relax`",
-        ));
-    }
-    if req.max_candidates == Some(0) {
+    if req.max_candidates() == Some(0) {
         return Err(IrError::usage(
             "invalid_flag_value",
             "`--max-candidates` must be >= 1",
         ));
     }
-    if req.future_req.is_none() && (!req.req_dirs.is_empty() || !req.compare_laws.is_empty()) {
+    if let SolveMode::Optimize { axes, .. } = &req.mode {
+        if axes.is_empty() {
+            return Err(IrError::usage(
+                "missing_flag",
+                "`--optimize` requires `scope` or `cost`",
+            ));
+        }
+        let mut seen_opt = std::collections::BTreeSet::new();
+        for kw in axes {
+            if kw != "scope" && kw != "cost" {
+                return Err(IrError::usage(
+                    "invalid_flag_value",
+                    format!("unsupported `--optimize` axis `{kw}`; expected `scope` or `cost`"),
+                ));
+            }
+            if !seen_opt.insert(kw.as_str()) {
+                return Err(IrError::usage(
+                    "invalid_flag_value",
+                    format!("duplicate `--optimize` axis `{kw}`"),
+                ));
+            }
+        }
+    }
+    if let SolveMode::WhyNot { assignments } = &req.mode
+        && assignments.is_empty()
+    {
         return Err(IrError::usage(
             "missing_flag",
-            "`--req-dir` and `--compare-law` require `--future-req`",
+            "`--why-not` requires at least one assignment",
         ));
-    }
-    let mut seen_opt = std::collections::BTreeSet::new();
-    for kw in &req.optimize {
-        if kw != "scope" && kw != "cost" {
-            return Err(IrError::usage(
-                "invalid_flag_value",
-                format!("unsupported `--optimize` axis `{kw}`; expected `scope` or `cost`"),
-            ));
-        }
-        if !seen_opt.insert(kw.as_str()) {
-            return Err(IrError::usage(
-                "invalid_flag_value",
-                format!("duplicate `--optimize` axis `{kw}`"),
-            ));
-        }
     }
     Ok(())
 }
@@ -325,7 +490,7 @@ fn run_finite_repair_path(
         &req.targets,
         &req.bindings,
         FiniteRepairOptions {
-            max_candidates: req.max_candidates,
+            max_candidates: req.max_candidates(),
         },
         Some(ctx.control),
     ) {
@@ -372,7 +537,7 @@ fn run_finite_repair_path(
             minimal_scopes,
             unique,
         } => {
-            let cap = req.max_candidates.unwrap_or(solutions.len());
+            let cap = req.max_candidates().unwrap_or(solutions.len());
             let candidates: Vec<CandidateEntry> = solutions
                 .iter()
                 .take(cap)
