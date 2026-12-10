@@ -1279,3 +1279,104 @@ archmap MCSpecLim using SCSpecLim {
         );
     }
 }
+
+#[test]
+fn issue7060_coalgebra_specialize_strong_kleene_and_unobserved_missing_slots() {
+    let schema = r#"
+schema SKleene version 1 {
+  entity E "e" {
+    x: Z "x";
+    u1: Z "u1";
+    u2: Z "u2";
+    y: Z "y";
+    b: Bool "b";
+  }
+}
+"#;
+    let law = r#"
+law LKleene using SKleene {
+  invariant required imp_unknown_true(e: E) {
+    ((e.u1 == 0) implies (e.x == 2)) and (e.b or not e.b)
+  }
+  invariant required false_and_sym(e: E) {
+    ((e.x == 99) and (e.b and (e.u1 == 0))) or (e.b or not e.b)
+  }
+  invariant required or_both_unobserved(e: E) {
+    ((e.u1 == 0) or (e.u2 == 0)) and (e.b or not e.b)
+  }
+  change chg(e: E, flag: Bool, dy: Z) {
+    allow e.b = flag;
+    allow e.y = e.y + dy;
+    goal e.y' == 0;
+  }
+}
+"#;
+    let map = r#"
+archmap MKleene using SKleene {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 2;
+      y = 0;
+      b = false;
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    for ok_target in ["LKleene.imp_unknown_true", "LKleene.false_and_sym"] {
+        let (env, _) = compile_and_run_solve(
+            &ctx,
+            &SolveRequest {
+                change: "LKleene.chg".to_owned(),
+                targets: vec![ok_target.to_owned()],
+                snapshot: Some("v1".to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        env.validate(true).expect("env valid");
+        assert_eq!(
+            env.verdict,
+            Verdict::Established,
+            "target={ok_target}: env={env:?}"
+        );
+    }
+
+    let (env_or, _) = compile_and_run_solve(
+        &ctx,
+        &SolveRequest {
+            change: "LKleene.chg".to_owned(),
+            targets: vec!["LKleene.or_both_unobserved".to_owned()],
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    env_or
+        .validate(true)
+        .expect("unobserved Or envelope must validate cleanly");
+    assert_eq!(env_or.verdict, Verdict::Undetermined);
+    assert_eq!(env_or.exit_code, 2);
+    assert!(
+        env_or
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str()),
+        "expected UnobservedDependency finding, got {:?}",
+        env_or.findings
+    );
+    let fields: Vec<&str> = env_or
+        .missing_slots
+        .iter()
+        .map(|s| s.field.as_str())
+        .collect();
+    assert!(
+        fields.contains(&"u1") && fields.contains(&"u2"),
+        "expected both u1 and u2 in missing_slots, got {:?}",
+        env_or.missing_slots
+    );
+}

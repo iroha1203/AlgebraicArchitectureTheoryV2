@@ -732,7 +732,7 @@ pub fn run_migrate(
                 limit_info,
             );
         }
-        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(detail) => {
+        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(code, detail) => {
             if !backends.contains(&BackendKind::Diagnostics) {
                 backends.push(BackendKind::Diagnostics);
             }
@@ -743,7 +743,7 @@ pub fn run_migrate(
                     cache_key,
                     backends,
                     scope_kind: ProofScopeKind::BoundedModelCheck,
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    code,
                     detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),

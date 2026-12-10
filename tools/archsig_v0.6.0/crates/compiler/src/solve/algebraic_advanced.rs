@@ -1,13 +1,11 @@
 //! `solve_algebraic` 高度カーネル統合（付録 C.9 補題 C.12 Hensel-Newton 持ち上げ/局所反証、`Fp`-Gröbner）。
 
 use crate::poly_lower::scalar_from_typed_ir_value;
-use crate::shigure_bridge::{
-    actions_for_undetermined, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-};
+use crate::shigure_bridge::{finalize_interrupted, map_silence_reason, run_shigure_guarded};
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs, expand_fp_polys,
-    finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
-    handle_alg_error,
+    DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, SilenceArgs,
+    expand_fp_polys, finalize_candidates_established, finalize_eval_undetermined,
+    finalize_refuted_with_diagnosis, finalize_silence, handle_alg_error,
 };
 use crate::solve::lower::LoweredSolveProblem;
 use crate::solve::restore::{
@@ -215,21 +213,20 @@ pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigU
             code,
             limit_info,
             detail,
-            ..
+            missing_slots,
+            guarded_operations,
         }) => {
-            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                limit_info,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
+            return finalize_eval_undetermined(
+                dctx,
+                vec![BackendKind::ShigureSolve],
+                EvalUndetArgs {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots: &missing_slots,
+                    guarded_operations,
+                },
+            );
         }
         Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
     };

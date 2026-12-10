@@ -174,6 +174,15 @@ impl SilenceReason {
                 observed,
                 detail,
             },
+            crate::algebra::poly::AlgebraError::UnobservedDependency { slots } => {
+                Self::UnobservedDependency { slots }
+            }
+            crate::algebra::poly::AlgebraError::InvalidPrimeModulus { modulus } => {
+                Self::UnsupportedCoeffRing {
+                    domain: crate::ir::term::CoeffDomain::Fp(modulus),
+                    detail: "invalid prime modulus Fp".to_owned(),
+                }
+            }
             other => fallback(other),
         }
     }
@@ -806,5 +815,53 @@ impl SolverOutcome {
             }
         }
         Json::Obj(obj)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::algebra::poly::AlgebraError;
+
+    #[test]
+    fn from_algebra_with_preserves_unobserved_and_coeff_ring_errors() {
+        let fallback = |e: AlgebraError| SilenceReason::ApplicabilityConditionNotMet {
+            condition: "fallback".to_owned(),
+            detail: e.to_string(),
+        };
+        assert_eq!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::UnobservedDependency {
+                    slots: vec!["e1.x".to_owned()],
+                },
+                fallback,
+            ),
+            SilenceReason::UnobservedDependency {
+                slots: vec!["e1.x".to_owned()],
+            }
+        );
+        assert!(matches!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::InvalidPrimeModulus {
+                    modulus: 4u32.into(),
+                },
+                fallback,
+            ),
+            SilenceReason::UnsupportedCoeffRing {
+                domain: CoeffDomain::Fp(m),
+                ..
+            } if m == 4u32.into()
+        ));
+        assert!(matches!(
+            SilenceReason::from_algebra_with(
+                AlgebraError::DomainMismatch {
+                    expected: "Q".to_owned(),
+                    actual: "Z".to_owned(),
+                },
+                fallback,
+            ),
+            SilenceReason::ApplicabilityConditionNotMet { condition, .. }
+                if condition == "fallback"
+        ));
     }
 }

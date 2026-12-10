@@ -1,8 +1,8 @@
 //! `solve --diagnose` 用：複数ルール族の非横断・退化交差 $\mathrm{Tor}_1^B(B/I_1, B/I_2) \cong (I_1 \cap I_2)/(I_1 I_2)$ 診断
 //! （AAT 第12章 §12.5 定理12.9・例12.10・付録C §C.3）。
 
-use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
-use crate::solve::algebraic_finalize::algebra_err_to_eval_err;
+use crate::shigure_bridge::{CompileCtx, raw_slots_to_keys, run_shigure_guarded};
+use crate::solve::algebraic_finalize::algebra_err_to_eval_err_in_snapshot;
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
 use archsig_eval::EvalError;
 use archsig_ir::{
@@ -55,7 +55,8 @@ pub(crate) fn append_derived_tor1_diagnostics(
 
     match &prob.domain {
         CoeffDomain::Z | CoeffDomain::Q => {
-            let group_polys = lower_group_polys_q(ctx, &capped, &prob.domain, &bindings)?;
+            let group_polys =
+                lower_group_polys_q(ctx, &prob.snapshot_id, &capped, &prob.domain, &bindings)?;
             if group_polys.len() < 2 {
                 return Ok(());
             }
@@ -63,7 +64,8 @@ pub(crate) fn append_derived_tor1_diagnostics(
                 for j in (i + 1)..group_polys.len() {
                     let (g1_name, p1, locs1) = &group_polys[i];
                     let (g2_name, p2, locs2) = &group_polys[j];
-                    let rep = run_tor1_pair(ctx, &var_order, p1, p2, Rat::zero())?;
+                    let rep =
+                        run_tor1_pair(ctx, &prob.snapshot_id, &var_order, p1, p2, Rat::zero())?;
                     record_tor1_pair(
                         g1_name,
                         g2_name,
@@ -86,10 +88,15 @@ pub(crate) fn append_derived_tor1_diagnostics(
                             format!("invalid prime modulus {p} for derived Tor1 diagnostic"),
                         ));
                     }
-                    Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
+                    Ok(Err(e)) => {
+                        return Err(algebra_err_to_eval_err_in_snapshot(
+                            Some(&prob.snapshot_id),
+                            e,
+                        ));
+                    }
                     Err(e) => return Err(e),
                 };
-            let group_polys = lower_group_polys_fp(ctx, &capped, p, &bindings)?;
+            let group_polys = lower_group_polys_fp(ctx, &prob.snapshot_id, &capped, p, &bindings)?;
             if group_polys.len() < 2 {
                 return Ok(());
             }
@@ -97,7 +104,14 @@ pub(crate) fn append_derived_tor1_diagnostics(
                 for j in (i + 1)..group_polys.len() {
                     let (g1_name, p1, locs1) = &group_polys[i];
                     let (g2_name, p2, locs2) = &group_polys[j];
-                    let rep = run_tor1_pair(ctx, &var_order, p1, p2, zero_fp.clone())?;
+                    let rep = run_tor1_pair(
+                        ctx,
+                        &prob.snapshot_id,
+                        &var_order,
+                        p1,
+                        p2,
+                        zero_fp.clone(),
+                    )?;
                     record_tor1_pair(
                         g1_name,
                         g2_name,
@@ -149,6 +163,7 @@ fn partition_invariant_groups(
 
 fn lower_group_polys_q<'a>(
     ctx: &CompileCtx<'_>,
+    snap_id: &str,
     groups: &[(&'a str, &Vec<&LoweredConstraint>)],
     domain: &CoeffDomain,
     bindings: &ExprBindings,
@@ -165,11 +180,14 @@ fn lower_group_polys_q<'a>(
                     c.poly.clone()
                 };
                 let poly = Poly::from_expr_q(&pe, bindings).map_err(|e| match e {
-                    AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
-                        UndeterminedCode::UnobservedDependency,
-                        format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
-                    ),
-                    other => algebra_err_to_eval_err(other),
+                    AlgebraError::UnobservedDependency { slots } => {
+                        EvalError::undetermined_with_missing(
+                            UndeterminedCode::UnobservedDependency,
+                            format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
+                            raw_slots_to_keys(Some(snap_id), &slots),
+                        )
+                    }
+                    other => algebra_err_to_eval_err_in_snapshot(Some(snap_id), other),
                 })?;
                 polys.push(poly);
                 locs.extend(c.locations.iter().cloned());
@@ -186,6 +204,7 @@ fn lower_group_polys_q<'a>(
 
 fn lower_group_polys_fp<'a>(
     ctx: &CompileCtx<'_>,
+    snap_id: &str,
     groups: &[(&'a str, &Vec<&LoweredConstraint>)],
     p: &num_bigint::BigUint,
     bindings: &ExprBindings,
@@ -197,11 +216,14 @@ fn lower_group_polys_fp<'a>(
             let mut locs = Vec::new();
             for c in *cs {
                 let poly = Poly::from_expr_fp(&c.poly, bindings, p).map_err(|e| match e {
-                    AlgebraError::UnobservedDependency { slots } => EvalError::undetermined(
-                        UndeterminedCode::UnobservedDependency,
-                        format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
-                    ),
-                    other => algebra_err_to_eval_err(other),
+                    AlgebraError::UnobservedDependency { slots } => {
+                        EvalError::undetermined_with_missing(
+                            UndeterminedCode::UnobservedDependency,
+                            format!("unobserved slots in derived Tor1: {}", slots.join(", ")),
+                            raw_slots_to_keys(Some(snap_id), &slots),
+                        )
+                    }
+                    other => algebra_err_to_eval_err_in_snapshot(Some(snap_id), other),
                 })?;
                 polys.push(poly);
                 locs.extend(c.locations.iter().cloned());
@@ -239,6 +261,7 @@ fn lift_z_poly_to_q(expr: &PolyExpr) -> PolyExpr {
 
 fn run_tor1_pair<F: archsig_shigure::algebra::syzygy::FieldCoeff>(
     ctx: &CompileCtx<'_>,
+    snap_id: &str,
     vars: &VarOrder,
     i1_gens: &[Poly<F>],
     i2_gens: &[Poly<F>],
@@ -249,7 +272,7 @@ fn run_tor1_pair<F: archsig_shigure::algebra::syzygy::FieldCoeff>(
         analyze_derived_intersection_tor1(vars, i1_gens, i2_gens, zero_coeff.clone(), &limits)
     }) {
         Ok(Ok(r)) => r,
-        Ok(Err(e)) => return Err(algebra_err_to_eval_err(e)),
+        Ok(Err(e)) => return Err(algebra_err_to_eval_err_in_snapshot(Some(snap_id), e)),
         Err(e) => return Err(e),
     };
     if !rep.verified {

@@ -2,7 +2,9 @@
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, finalize_compute_outcome,
-    finalize_interrupted, make_resource_limit_finding, map_silence_reason, run_shigure_guarded,
+    finalize_interrupted, make_guarded_undetermined_finding, make_resource_limit_finding,
+    make_undetermined_finding, map_silence_reason, raw_slots_to_keys, run_shigure_guarded,
+    slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::diagnose::{DiagnoseInput, DiagnoseOutcome, diagnose_refuted};
@@ -117,36 +119,19 @@ pub(crate) fn finalize_candidates_established(
                 limit_info,
                 detail,
                 missing_slots,
-                ..
+                guarded_operations,
             }) => {
-                if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
-                    return finalize_lower_undetermined(LowerUndetArgs {
-                        ctx: dctx.ctx,
-                        snap_id: &dctx.prob.snapshot_id,
-                        canon: dctx.canon,
-                        cache_key: dctx.cache_key,
-                        change_qname: &dctx.prob.change_qname,
+                return finalize_eval_undetermined(
+                    dctx,
+                    backends,
+                    EvalUndetArgs {
                         code,
-                        limit_info: limit_info.clone(),
+                        limit_info,
                         detail,
                         missing_slots: &missing_slots,
-                        locations: Vec::new(),
-                        inputs_doc: dctx.inputs_doc.clone(),
-                    });
-                }
-                let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-                return finalize_silence(SilenceArgs {
-                    ctx: dctx.ctx,
-                    change_qname: &dctx.prob.change_qname,
-                    canon: dctx.canon,
-                    cache_key: dctx.cache_key,
-                    backends,
-                    code,
-                    limit_info,
-                    detail,
-                    acts,
-                    inputs_doc: dctx.inputs_doc.clone(),
-                });
+                        guarded_operations,
+                    },
+                );
             }
             Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
         };
@@ -341,6 +326,20 @@ pub(crate) fn handle_alg_error(
             vec![backend],
             dctx.inputs_doc.clone(),
         ),
+        AlgebraError::UnobservedDependency { slots } => {
+            let missing_slots = raw_slots_to_keys(Some(&dctx.prob.snapshot_id), &slots);
+            finalize_eval_undetermined(
+                dctx,
+                vec![backend],
+                EvalUndetArgs {
+                    code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
+                    detail: format!("unobserved slots: {}", slots.join(", ")),
+                    missing_slots: &missing_slots,
+                    guarded_operations: Vec::new(),
+                },
+            )
+        }
         other => {
             let reason = SilenceReason::from_algebra_with(other, |e| {
                 SilenceReason::ApplicabilityConditionNotMet {
@@ -470,6 +469,116 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
     )
 }
 
+pub(crate) struct EvalUndetArgs<'a> {
+    pub(crate) code: UndeterminedCode,
+    pub(crate) limit_info: Option<ResourceLimitInfo>,
+    pub(crate) detail: String,
+    pub(crate) missing_slots: &'a BTreeSet<SlotKey>,
+    pub(crate) guarded_operations: Vec<String>,
+}
+
+pub(crate) fn finalize_eval_undetermined(
+    dctx: &DomainDispatchCtx<'_>,
+    backends: Vec<BackendKind>,
+    args: EvalUndetArgs<'_>,
+) -> IrResultAlias {
+    let EvalUndetArgs {
+        code,
+        limit_info,
+        detail,
+        missing_slots,
+        guarded_operations,
+    } = args;
+    if code == UndeterminedCode::UnobservedDependency {
+        let mslots = slot_keys_to_missing_slots(dctx.ctx.ir, &dctx.prob.snapshot_id, missing_slots);
+        let acts = if mslots.is_empty() {
+            actions_for_undetermined(code, None, &detail)
+        } else {
+            vec![NextAction::RunCommand {
+                command: "archsig plan-obs --from <handle>".to_owned(),
+                reason: "missing slots must be observed before algebraic solving".to_owned(),
+            }]
+        };
+        let finding =
+            make_undetermined_finding("f_sol_undet", code, detail.clone(), detail.clone(), &mslots);
+        return finalize_compute_outcome(
+            dctx.ctx,
+            dctx.cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: dctx.canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: detail,
+                findings: vec![finding],
+                candidates: Vec::new(),
+                missing_slots: mslots,
+                next_actions: acts,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: backends,
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "unobserved slot dependencies prevent exact solving".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: dctx.inputs_doc.clone(),
+            },
+        );
+    }
+    if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        let acts = actions_for_undetermined(code, None, &detail);
+        let finding = make_guarded_undetermined_finding(
+            "f_sol_undet",
+            detail.clone(),
+            detail.clone(),
+            guarded_operations,
+            Some(&dctx.prob.snapshot_id),
+        );
+        return finalize_compute_outcome(
+            dctx.ctx,
+            dctx.cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: dctx.canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: detail,
+                findings: vec![finding],
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: acts,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: backends,
+                applicability_satisfied: false,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "guarded operations require bounded model check".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: dctx.inputs_doc.clone(),
+            },
+        );
+    }
+    let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
+    finalize_silence(SilenceArgs {
+        ctx: dctx.ctx,
+        change_qname: &dctx.prob.change_qname,
+        canon: dctx.canon,
+        cache_key: dctx.cache_key,
+        backends,
+        code,
+        limit_info,
+        detail,
+        acts,
+        inputs_doc: dctx.inputs_doc.clone(),
+    })
+}
+
 pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
     let SilenceArgs {
         ctx,
@@ -492,6 +601,28 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
         && let Some(info) = &limit_info
     {
         make_resource_limit_finding("f_sol_undet", detail.clone(), detail.clone(), info)
+    } else if code == UndeterminedCode::UnobservedDependency {
+        Finding {
+            id: "f_sol_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: FindingCode::Undetermined(code),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                detail.clone(),
+                Vec::new(),
+                &[("change", WireJson::Str(change_qname.to_owned()))],
+            ),
+            locations: Vec::new(),
+        }
+    } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        make_guarded_undetermined_finding(
+            "f_sol_undet",
+            detail.clone(),
+            detail.clone(),
+            Vec::new(),
+            None,
+        )
     } else {
         Finding {
             id: "f_sol_undet".to_owned(),
@@ -535,7 +666,10 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
     )
 }
 
-pub(crate) fn algebra_err_to_eval_err(err: AlgebraError) -> EvalError {
+pub(crate) fn algebra_err_to_eval_err_in_snapshot(
+    snap_id: Option<&str>,
+    err: AlgebraError,
+) -> EvalError {
     match err {
         AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
         AlgebraError::ResourceLimitExceeded {
@@ -547,11 +681,28 @@ pub(crate) fn algebra_err_to_eval_err(err: AlgebraError) -> EvalError {
             ResourceLimitInfo::new(limit_name, limit, observed),
             detail,
         ),
+        AlgebraError::UnobservedDependency { slots } => EvalError::undetermined_with_missing(
+            UndeterminedCode::UnobservedDependency,
+            format!("unobserved slots: {}", slots.join(", ")),
+            raw_slots_to_keys(snap_id, &slots),
+        ),
+        AlgebraError::DomainMismatch { expected, actual } => EvalError::undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            format!("coefficient domain mismatch: expected {expected}, got {actual}"),
+        ),
+        AlgebraError::InvalidPrimeModulus { modulus } => EvalError::undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            format!("invalid prime modulus Fp({modulus})"),
+        ),
         other => EvalError::undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
             other.to_string(),
         ),
     }
+}
+
+pub(crate) fn algebra_err_to_eval_err(err: AlgebraError) -> EvalError {
+    algebra_err_to_eval_err_in_snapshot(None, err)
 }
 
 pub(crate) fn lift_poly_z_to_q(poly: &Poly<BigInt>) -> Poly<Rat> {
@@ -609,7 +760,7 @@ pub(crate) fn expand_z_polys(
         }
         Ok::<_, AlgebraError>((eqs, invs))
     })?
-    .map_err(algebra_err_to_eval_err)
+    .map_err(|e| algebra_err_to_eval_err_in_snapshot(Some(&prob.snapshot_id), e))
 }
 
 pub(crate) fn expand_q_polys(
@@ -632,7 +783,7 @@ pub(crate) fn expand_q_polys(
         }
         Ok::<_, AlgebraError>((eqs, ineqs, invs))
     })?
-    .map_err(algebra_err_to_eval_err)
+    .map_err(|e| algebra_err_to_eval_err_in_snapshot(Some(&prob.snapshot_id), e))
 }
 
 pub(crate) fn expand_fp_polys(
@@ -652,7 +803,7 @@ pub(crate) fn expand_fp_polys(
         }
         Ok::<_, AlgebraError>((eqs, invs))
     })?
-    .map_err(algebra_err_to_eval_err)
+    .map_err(|e| algebra_err_to_eval_err_in_snapshot(Some(&prob.snapshot_id), e))
 }
 
 pub(crate) fn solve_q_halfspace(
@@ -859,5 +1010,49 @@ pub(crate) fn solve_q_halfspace(
                 },
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_ir::finding_detail::validate_finding_detail;
+
+    #[test]
+    fn algebra_err_and_guarded_unobserved_findings_validate_cleanly() {
+        let ev_unobs = algebra_err_to_eval_err_in_snapshot(
+            Some("v1"),
+            AlgebraError::UnobservedDependency {
+                slots: vec!["e1.x".to_owned()],
+            },
+        );
+        assert!(matches!(
+            ev_unobs,
+            EvalError::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                ref missing_slots,
+                ..
+            } if missing_slots.contains(&SlotKey::new("v1", "e1", "x"))
+        ));
+
+        let ev_mod = algebra_err_to_eval_err(AlgebraError::InvalidPrimeModulus {
+            modulus: 4u32.into(),
+        });
+        assert!(matches!(
+            ev_mod,
+            EvalError::Undetermined {
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                ..
+            }
+        ));
+
+        let f_guarded = make_undetermined_finding(
+            "f_guarded",
+            UndeterminedCode::GuardedOperationRequiresModelCheck,
+            "guarded ops required",
+            "guarded ops required",
+            &[],
+        );
+        validate_finding_detail(&f_guarded).expect("guarded finding detail must pass schema");
     }
 }

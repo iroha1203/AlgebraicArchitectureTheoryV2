@@ -8,7 +8,7 @@ use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_eval::EvalError;
 use archsig_ir::{
     CoeffDomainStats, Finding, FindingCode, FindingKind, IrCorrClause, IrCorrespondence, IrResult,
-    ResourceLimitInfo, Severity, WireJson,
+    ResourceLimitInfo, Severity, UndeterminedCode, WireJson,
 };
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
@@ -24,7 +24,7 @@ pub(crate) enum MigrateTowerOutcome {
     None,
     Interrupted(archsig_common::control::Signal, String),
     ResourceLimitExceeded(Option<ResourceLimitInfo>, String),
-    Undetermined(String),
+    Undetermined(UndeterminedCode, String),
     Report {
         report: Box<TowerLim1Report>,
         finding: Option<Finding>,
@@ -73,7 +73,17 @@ pub(crate) fn check_migrate_correspondence_tower(
             Some(ResourceLimitInfo::new(limit_name, limit, observed)),
             detail,
         )),
-        Ok(Err(other)) => Ok(MigrateTowerOutcome::Undetermined(other.to_string())),
+        Ok(Err(other)) => {
+            let code = match other {
+                AlgebraError::UnobservedDependency { .. } => UndeterminedCode::UnobservedDependency,
+                AlgebraError::DomainMismatch { .. }
+                | AlgebraError::InvalidPrimeModulus { .. } => {
+                    UndeterminedCode::UnsupportedCoeffRing
+                }
+                _ => UndeterminedCode::ApplicabilityConditionNotMet,
+            };
+            Ok(MigrateTowerOutcome::Undetermined(code, other.to_string()))
+        }
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(MigrateTowerOutcome::Interrupted(signal, detail))
         }
@@ -85,10 +95,13 @@ pub(crate) fn check_migrate_correspondence_tower(
         }) => Ok(MigrateTowerOutcome::ResourceLimitExceeded(
             limit_info, detail,
         )),
-        Err(EvalError::Undetermined { detail, .. }) => {
-            Ok(MigrateTowerOutcome::Undetermined(detail))
+        Err(EvalError::Undetermined { code, detail, .. }) => {
+            Ok(MigrateTowerOutcome::Undetermined(code, detail))
         }
-        Err(other) => Ok(MigrateTowerOutcome::Undetermined(other.to_string())),
+        Err(other) => Ok(MigrateTowerOutcome::Undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            other.to_string(),
+        )),
     }
 }
 
@@ -203,9 +216,17 @@ fn fatal_tower_lower_err(err: PolyLowerError) -> Result<(), MigrateTowerOutcome>
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
             Err(MigrateTowerOutcome::ResourceLimitExceeded(Some(info), detail))
         }
-        PolyLowerError::Unobserved(_) | PolyLowerError::UnsupportedCoeffDomain(_) => {
-            Err(MigrateTowerOutcome::Undetermined(err.message()))
-        }
+        PolyLowerError::Unobserved(slots) => Err(MigrateTowerOutcome::Undetermined(
+            UndeterminedCode::UnobservedDependency,
+            format!(
+                "unobserved slot(s) in correspondence tower: {}",
+                slots.into_iter().collect::<Vec<_>>().join(", ")
+            ),
+        )),
+        PolyLowerError::UnsupportedCoeffDomain(msg) => Err(MigrateTowerOutcome::Undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            msg,
+        )),
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_) => Ok(()),
@@ -264,7 +285,12 @@ fn extract_periodic_tower_from_corrs(
     };
     let domain = match coeff_domain_from_stats(&stats, "correspondence_tower") {
         Ok(d) => d,
-        Err(msg) => return Err(MigrateTowerOutcome::Undetermined(msg)),
+        Err(msg) => {
+            return Err(MigrateTowerOutcome::Undetermined(
+                UndeterminedCode::UnsupportedCoeffRing,
+                msg,
+            ));
+        }
     };
 
     let mut steps = Vec::with_capacity(corrs.len());

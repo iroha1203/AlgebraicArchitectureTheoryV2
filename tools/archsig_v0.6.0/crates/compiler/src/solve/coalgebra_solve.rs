@@ -2,12 +2,13 @@
 
 use crate::shigure_bridge::{
     CompileCtx, actions_for_undetermined, finalize_interrupted, map_silence_reason,
-    run_shigure_guarded,
+    raw_slots_to_keys, run_shigure_guarded,
 };
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs, algebra_err_to_eval_err,
-    expand_fp_polys, expand_q_polys, expand_z_polys, finalize_candidates_established,
-    finalize_refuted_with_diagnosis, finalize_silence, handle_alg_error, lift_poly_z_to_q,
+    DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, SilenceArgs,
+    algebra_err_to_eval_err_in_snapshot, expand_fp_polys, expand_q_polys, expand_z_polys,
+    finalize_candidates_established, finalize_eval_undetermined, finalize_refuted_with_diagnosis,
+    finalize_silence, handle_alg_error, lift_poly_z_to_q,
 };
 use crate::solve::coalgebra_lower::{DiscreteParamMeta, zero_lit_for};
 use crate::solve::halfspace::{HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace};
@@ -16,7 +17,7 @@ use crate::solve::restore::{
     bigint_slice_to_param_map, fp_elems_to_param_map, rat_slice_to_param_map,
     sample_affine_points_q,
 };
-use archsig_eval::EvalError;
+use archsig_eval::{EvalError, SlotKey};
 use archsig_ir::{
     BackendKind, EvidenceDoc, IrResult, ResourceLimitInfo, ResponseEnvelope, UndeterminedCode,
     WireJson,
@@ -43,7 +44,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 type IrOut = IrResult<(ResponseEnvelope, EvidenceDoc)>;
 
-fn alg_err_to_branch_stop(err: AlgebraError) -> Option<BranchOutcome> {
+fn alg_err_to_branch_stop(snap_id: &str, err: AlgebraError) -> Option<BranchOutcome> {
     match err {
         AlgebraError::Cancelled { signal, detail } => Some(BranchOutcome::Interrupted(signal, detail)),
         AlgebraError::ResourceLimitExceeded {
@@ -55,31 +56,43 @@ fn alg_err_to_branch_stop(err: AlgebraError) -> Option<BranchOutcome> {
             code: UndeterminedCode::ResourceLimitExceeded,
             limit_info: Some(ResourceLimitInfo::new(limit_name, limit, observed)),
             detail,
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::UnobservedDependency { slots } => Some(BranchOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             limit_info: None,
             detail: format!("unobserved slots: {}", slots.join(", ")),
+            missing_slots: raw_slots_to_keys(Some(snap_id), &slots),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::DomainMismatch { expected, actual } => Some(BranchOutcome::Undetermined {
             code: UndeterminedCode::UnsupportedCoeffRing,
             limit_info: None,
             detail: format!("coefficient domain mismatch: expected {expected}, got {actual}"),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::InvalidPrimeModulus { modulus } => Some(BranchOutcome::Undetermined {
             code: UndeterminedCode::UnsupportedCoeffRing,
             limit_info: None,
             detail: format!("invalid prime modulus Fp({modulus})"),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::UnknownVariable { name } => Some(BranchOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             limit_info: None,
             detail: format!("unknown variable `{name}`"),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::ArityMismatch { expected, actual } => Some(BranchOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             limit_info: None,
             detail: format!("arity mismatch: expected {expected}, got {actual}"),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         }),
         AlgebraError::OutOfScope { .. } => None,
     }
@@ -92,11 +105,14 @@ fn eval_err_to_branch_stop(err: EvalError) -> IrResult<BranchOutcome> {
             code,
             limit_info,
             detail,
-            ..
+            missing_slots,
+            guarded_operations,
         } => Ok(BranchOutcome::Undetermined {
             code,
             limit_info,
             detail,
+            missing_slots,
+            guarded_operations,
         }),
         other => Err(crate::shigure_bridge::eval_err_to_ir(other)),
     }
@@ -137,7 +153,7 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     let num_bindings = ExprBindings::params_only(&num_order);
 
     let mut collected_params: Vec<BTreeMap<String, ScalarLit>> = Vec::new();
-    let mut first_undet: Option<(UndeterminedCode, Option<ResourceLimitInfo>, String)> = None;
+    let mut first_undet = None;
     let mut has_freedom = false;
 
     for (ind_lits, subst_map) in &combos {
@@ -170,9 +186,17 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
                 code,
                 limit_info,
                 detail,
+                missing_slots,
+                guarded_operations,
             }) => {
                 if first_undet.is_none() {
-                    first_undet = Some((code, limit_info, detail));
+                    first_undet = Some((
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots,
+                        guarded_operations,
+                    ));
                 }
             }
             Ok(BranchOutcome::Interrupted(signal, detail)) => {
@@ -220,20 +244,18 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
         );
     }
 
-    if let Some((code, limit_info, detail)) = first_undet {
-        let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-        return finalize_silence(SilenceArgs {
-            ctx,
-            change_qname: &prob.change_qname,
-            canon: dctx.canon,
-            cache_key: dctx.cache_key,
-            backends: vec![BackendKind::ShigureSolve],
-            code,
-            limit_info,
-            detail,
-            acts,
-            inputs_doc: dctx.inputs_doc.clone(),
-        });
+    if let Some((code, limit_info, detail, missing_slots, guarded_operations)) = first_undet {
+        return finalize_eval_undetermined(
+            dctx,
+            vec![BackendKind::ShigureSolve],
+            EvalUndetArgs {
+                code,
+                limit_info,
+                detail,
+                missing_slots: &missing_slots,
+                guarded_operations,
+            },
+        );
     }
 
     if truncated {
@@ -310,22 +332,19 @@ fn handle_global_empty_eval_err(
             code,
             limit_info,
             detail,
-            ..
-        } => {
-            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &dctx.prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
+            missing_slots,
+            guarded_operations,
+        } => finalize_eval_undetermined(
+            dctx,
+            vec![BackendKind::ShigureSolve],
+            EvalUndetArgs {
                 code,
                 limit_info,
                 detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            })
-        }
+                missing_slots: &missing_slots,
+                guarded_operations,
+            },
+        ),
         other => Err(crate::shigure_bridge::eval_err_to_ir(other)),
     }
 }
@@ -511,6 +530,8 @@ enum BranchOutcome {
         code: UndeterminedCode,
         limit_info: Option<ResourceLimitInfo>,
         detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+        guarded_operations: Vec<String>,
     },
     Interrupted(archsig_common::control::Signal, String),
 }
@@ -651,20 +672,7 @@ fn eval_zero_var_branch(
                     BranchOutcome::Refuted
                 })
             }
-            Err(EvalError::Interrupted { signal, detail }) => {
-                Ok(BranchOutcome::Interrupted(signal, detail))
-            }
-            Err(EvalError::Undetermined {
-                code,
-                limit_info,
-                detail,
-                ..
-            }) => Ok(BranchOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-            }),
-            Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
+            Err(e) => eval_err_to_branch_stop(e),
         },
         CoeffDomain::Q => match expand_q_polys(ctx, sub_prob, bindings) {
             Ok((eqs, ineqs, invs)) => {
@@ -681,20 +689,7 @@ fn eval_zero_var_branch(
                     BranchOutcome::Refuted
                 })
             }
-            Err(EvalError::Interrupted { signal, detail }) => {
-                Ok(BranchOutcome::Interrupted(signal, detail))
-            }
-            Err(EvalError::Undetermined {
-                code,
-                limit_info,
-                detail,
-                ..
-            }) => Ok(BranchOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-            }),
-            Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
+            Err(e) => eval_err_to_branch_stop(e),
         },
         CoeffDomain::Fp(m) => match expand_fp_polys(ctx, sub_prob, bindings, m) {
             Ok((eqs, invs)) => {
@@ -709,20 +704,7 @@ fn eval_zero_var_branch(
                     BranchOutcome::Refuted
                 })
             }
-            Err(EvalError::Interrupted { signal, detail }) => {
-                Ok(BranchOutcome::Interrupted(signal, detail))
-            }
-            Err(EvalError::Undetermined {
-                code,
-                limit_info,
-                detail,
-                ..
-            }) => Ok(BranchOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-            }),
-            Err(e) => Err(crate::shigure_bridge::eval_err_to_ir(e)),
+            Err(e) => eval_err_to_branch_stop(e),
         },
     }
 }
@@ -745,22 +727,7 @@ fn solve_numeric_branch(
         CoeffDomain::Fp(m) => {
             let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, sub_prob, bindings, m) {
                 Ok(p) => p,
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return Ok(BranchOutcome::Interrupted(signal, detail));
-                }
-                Err(EvalError::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                    ..
-                }) => {
-                    return Ok(BranchOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    });
-                }
-                Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+                Err(e) => return eval_err_to_branch_stop(e),
             };
             match run_shigure_guarded(ctx.ir, ctx.control, || {
                 solve_fp_algebraic(&eqs_fp, &invs_fp, var_order, m, dctx.max_cands, &limits)
@@ -776,10 +743,25 @@ fn solve_numeric_branch(
                 }),
                 Ok(Err(reason)) => {
                     let (code, detail, _) = map_silence_reason(&reason);
+                    let missing_slots = match &reason {
+                        archsig_shigure::ir::result::SilenceReason::UnobservedDependency {
+                            slots,
+                        } => raw_slots_to_keys(Some(&sub_prob.snapshot_id), slots),
+                        _ => BTreeSet::new(),
+                    };
+                    let guarded_operations = match &reason {
+                        archsig_shigure::ir::result::SilenceReason::GuardedOperationRequiresModelCheck {
+                            guarded_operations,
+                            ..
+                        } => guarded_operations.clone(),
+                        _ => Vec::new(),
+                    };
                     Ok(BranchOutcome::Undetermined {
                         code,
                         limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
                         detail,
+                        missing_slots,
+                        guarded_operations,
                     })
                 }
                 Err(EvalError::Interrupted { signal, detail }) => {
@@ -804,26 +786,13 @@ fn solve_numeric_branch_z(
             code: UndeterminedCode::IntegerInequalityOutOfScope,
             limit_info: None,
             detail: "integer inequality repair is out of Z SNF scope".to_owned(),
+            missing_slots: BTreeSet::new(),
+            guarded_operations: Vec::new(),
         });
     }
     let (eqs_z, invs_z) = match expand_z_polys(ctx, sub_prob, bindings) {
         Ok(p) => p,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
-        }
-        Err(EvalError::Undetermined {
-            code,
-            limit_info,
-            detail,
-            ..
-        }) => {
-            return Ok(BranchOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-            });
-        }
-        Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+        Err(e) => return eval_err_to_branch_stop(e),
     };
     if eqs_z.iter().all(Poly::is_affine)
         && let Some((mat, rhs)) = try_affine_rows(&eqs_z, num_vars)
@@ -851,31 +820,12 @@ fn solve_numeric_branch_z(
             }
             Ok(Ok(_)) => {}
             Ok(Err(e)) => {
-                return Ok(match algebra_err_to_eval_err(e) {
-                    EvalError::Interrupted { signal, detail } => {
-                        BranchOutcome::Interrupted(signal, detail)
-                    }
-                    EvalError::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        ..
-                    } => BranchOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    },
-                    other => BranchOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: other.to_string(),
-                    },
-                });
+                return eval_err_to_branch_stop(algebra_err_to_eval_err_in_snapshot(
+                    Some(&sub_prob.snapshot_id),
+                    e,
+                ));
             }
-            Err(EvalError::Interrupted { signal, detail }) => {
-                return Ok(BranchOutcome::Interrupted(signal, detail));
-            }
-            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+            Err(e) => return eval_err_to_branch_stop(e),
         }
     }
     let eqs_q: Vec<_> = eqs_z.iter().map(lift_poly_z_to_q).collect();
@@ -886,7 +836,7 @@ fn solve_numeric_branch_z(
         Ok(Ok(rab)) if rab.is_empty_over_closure => return Ok(BranchOutcome::Refuted),
         Ok(Ok(_)) => {}
         Ok(Err(e)) => {
-            if let Some(stop) = alg_err_to_branch_stop(e) {
+            if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                 return Ok(stop);
             }
         }
@@ -898,7 +848,7 @@ fn solve_numeric_branch_z(
         Ok(Ok(Some(obs))) if obs.verified => return Ok(BranchOutcome::Refuted),
         Ok(Ok(_)) => {}
         Ok(Err(e)) => {
-            if let Some(stop) = alg_err_to_branch_stop(e) {
+            if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                 return Ok(stop);
             }
         }
@@ -915,7 +865,7 @@ fn solve_numeric_branch_z(
         }
         Ok(Ok(_)) => {}
         Ok(Err(e)) => {
-            if let Some(stop) = alg_err_to_branch_stop(e) {
+            if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                 return Ok(stop);
             }
         }
@@ -925,6 +875,8 @@ fn solve_numeric_branch_z(
         code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
         limit_info: None,
         detail: "nonlinear integer branch outside Z decidable scope".to_owned(),
+        missing_slots: BTreeSet::new(),
+        guarded_operations: Vec::new(),
     })
 }
 
@@ -939,22 +891,7 @@ fn solve_numeric_branch_q(
     let num_vars = var_order.len();
     let (eqs_q, ineqs_q, invs_q) = match expand_q_polys(ctx, sub_prob, bindings) {
         Ok(p) => p,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return Ok(BranchOutcome::Interrupted(signal, detail));
-        }
-        Err(EvalError::Undetermined {
-            code,
-            limit_info,
-            detail,
-            ..
-        }) => {
-            return Ok(BranchOutcome::Undetermined {
-                code,
-                limit_info,
-                detail,
-            });
-        }
-        Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+        Err(e) => return eval_err_to_branch_stop(e),
     };
     if !ineqs_q.is_empty() {
         if !invs_q.is_empty()
@@ -966,6 +903,8 @@ fn solve_numeric_branch_q(
                 limit_info: None,
                 detail: "nonlinear or open inequalities outside rational halfspace branch"
                     .to_owned(),
+                missing_slots: BTreeSet::new(),
+                guarded_operations: Vec::new(),
             });
         }
         let mut eq_rows = Vec::with_capacity(eqs_q.len());
@@ -975,6 +914,8 @@ fn solve_numeric_branch_q(
                     code: UndeterminedCode::ApplicabilityConditionNotMet,
                     limit_info: None,
                     detail: "non-affine equality rejected by rational halfspace branch".to_owned(),
+                    missing_slots: BTreeSet::new(),
+                    guarded_operations: Vec::new(),
                 });
             };
             eq_rows.push(HalfspaceConstraint {
@@ -991,6 +932,8 @@ fn solve_numeric_branch_q(
                     limit_info: None,
                     detail: "non-affine inequality rejected by rational halfspace branch"
                         .to_owned(),
+                    missing_slots: BTreeSet::new(),
+                    guarded_operations: Vec::new(),
                 });
             };
             ineq_rows.push(HalfspaceConstraint {
@@ -1028,6 +971,8 @@ fn solve_numeric_branch_q(
                     code,
                     limit_info,
                     detail,
+                    missing_slots: BTreeSet::new(),
+                    guarded_operations: Vec::new(),
                 },
                 HalfspaceOutcome::Interrupted { signal, detail } => {
                     BranchOutcome::Interrupted(signal, detail)
@@ -1058,10 +1003,25 @@ fn solve_numeric_branch_q(
             }
             Ok(SystemPointOutcome::Undetermined(reason)) => {
                 let (code, detail, _) = map_silence_reason(&reason);
+                let missing_slots = match &reason {
+                    archsig_shigure::ir::result::SilenceReason::UnobservedDependency { slots } => {
+                        raw_slots_to_keys(Some(&sub_prob.snapshot_id), slots)
+                    }
+                    _ => BTreeSet::new(),
+                };
+                let guarded_operations = match &reason {
+                    archsig_shigure::ir::result::SilenceReason::GuardedOperationRequiresModelCheck {
+                        guarded_operations,
+                        ..
+                    } => guarded_operations.clone(),
+                    _ => Vec::new(),
+                };
                 return Ok(BranchOutcome::Undetermined {
                     code,
                     limit_info: crate::shigure_silence::silence_reason_limit_info(&reason),
                     detail,
+                    missing_slots,
+                    guarded_operations,
                 });
             }
             Ok(_) => {}
@@ -1102,7 +1062,7 @@ fn solve_numeric_branch_q(
                     }
                     Ok(Ok(_)) => {}
                     Ok(Err(e)) => {
-                        if let Some(stop) = alg_err_to_branch_stop(e) {
+                        if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                             return Ok(stop);
                         }
                     }
@@ -1111,7 +1071,7 @@ fn solve_numeric_branch_q(
             }
         }
         Ok(Err(e)) => {
-            if let Some(stop) = alg_err_to_branch_stop(e) {
+            if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                 return Ok(stop);
             }
         }
@@ -1128,7 +1088,7 @@ fn solve_numeric_branch_q(
         }
         Ok(Ok(_)) => {}
         Ok(Err(e)) => {
-            if let Some(stop) = alg_err_to_branch_stop(e) {
+            if let Some(stop) = alg_err_to_branch_stop(&sub_prob.snapshot_id, e) {
                 return Ok(stop);
             }
         }
@@ -1138,5 +1098,7 @@ fn solve_numeric_branch_q(
         code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
         limit_info: None,
         detail: "nonlinear rational branch outside decidable scope".to_owned(),
+        missing_slots: BTreeSet::new(),
+        guarded_operations: Vec::new(),
     })
 }

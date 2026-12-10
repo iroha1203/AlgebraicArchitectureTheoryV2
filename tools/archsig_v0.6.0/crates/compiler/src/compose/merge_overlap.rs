@@ -232,7 +232,7 @@ pub fn run_merge_nonabelian_overlap(
             ] {
                 if !perm_to_idx.contains_key(&prod) {
                     if perms.len() >= max_group {
-                        return finalize_compose_undet(
+                        return crate::compose::finalize_compose_undet_with_limit(
                             ctx,
                             ComposeUndetArgs {
                                 canon,
@@ -247,6 +247,11 @@ pub fn run_merge_nonabelian_overlap(
                                 next_actions: Vec::new(),
                                 inputs_doc,
                             },
+                            Some(archsig_ir::ResourceLimitInfo::new(
+                                "max_nonabelian_group_search",
+                                max_group as u64,
+                                perms.len() as u64,
+                            )),
                         );
                     }
                     let new_idx = perms.len();

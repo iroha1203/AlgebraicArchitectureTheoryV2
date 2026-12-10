@@ -378,6 +378,9 @@ pub fn make_undetermined_finding(
                 &[],
             )
         }
+        UndeterminedCode::GuardedOperationRequiresModelCheck => {
+            archsig_ir::finding_detail::guarded_ops_detail(d, Vec::new(), None)
+        }
         _ => archsig_ir::finding_detail::undetermined_detail(code, d),
     };
     Finding {

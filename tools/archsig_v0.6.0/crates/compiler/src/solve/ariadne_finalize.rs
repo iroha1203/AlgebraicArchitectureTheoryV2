@@ -4,9 +4,9 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
 };
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs,
-    finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
-    handle_alg_error,
+    DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, SilenceArgs,
+    finalize_candidates_established, finalize_eval_undetermined, finalize_refuted_with_diagnosis,
+    finalize_silence, handle_alg_error,
 };
 use crate::solve::ariadne_cache::{AriadneCacheError, AriadneCoeff};
 use crate::solve::ariadne_solve::{EdgeVarShift, PreparedAriadne};
@@ -462,19 +462,19 @@ pub(crate) fn handle_diag_eval_error(
             code,
             limit_info,
             detail,
-            ..
-        } => finalize_silence(SilenceArgs {
-            ctx: dctx.ctx,
-            change_qname: &dctx.prob.change_qname,
-            canon: dctx.canon,
-            cache_key: dctx.cache_key,
+            missing_slots,
+            guarded_operations,
+        } => finalize_eval_undetermined(
+            dctx,
             backends,
-            code,
-            limit_info,
-            detail,
-            acts: Vec::new(),
-            inputs_doc: dctx.inputs_doc.clone(),
-        }),
+            EvalUndetArgs {
+                code,
+                limit_info,
+                detail,
+                missing_slots: &missing_slots,
+                guarded_operations,
+            },
+        ),
         other => Err(eval_err_to_ir(other)),
     }
 }

@@ -35,6 +35,26 @@ use std::path::Path;
 
 pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b7";
 
+/// SHIGURE の生スロット表記（`"subject.field"` 等）を `SlotKey` 集合へ変換する。
+pub(crate) fn raw_slots_to_keys<I, S>(default_snap: Option<&str>, slots: I) -> BTreeSet<SlotKey>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let snap = default_snap.unwrap_or("");
+    slots
+        .into_iter()
+        .filter_map(|raw| {
+            let s = raw.as_ref().trim();
+            if s.is_empty() {
+                return None;
+            }
+            let (subj, fld) = s.split_once('.').unwrap_or(("", s));
+            Some(SlotKey::new(snap, subj, fld))
+        })
+        .collect()
+}
+
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]
 pub struct CompileCtx<'a> {

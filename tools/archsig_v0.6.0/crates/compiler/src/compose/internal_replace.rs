@@ -830,12 +830,15 @@ fn build_strict_iso_from_corrs(
                             )));
                         }
                         Ok(Err(PolyLowerError::Unobserved(slots))) => {
-                            return Ok(Err(EvalError::undetermined(
+                            let msg = format!(
+                                "unobserved slot(s) in correspondence lift: {}",
+                                slots.iter().cloned().collect::<Vec<_>>().join(", ")
+                            );
+                            let keys = crate::shigure_bridge::raw_slots_to_keys(None, &slots);
+                            return Ok(Err(EvalError::undetermined_with_missing(
                                 UndeterminedCode::UnobservedDependency,
-                                format!(
-                                    "unobserved slot(s) in correspondence lift: {}",
-                                    slots.into_iter().collect::<Vec<_>>().join(", ")
-                                ),
+                                msg,
+                                keys,
                             )));
                         }
                         Ok(Err(_)) => None,

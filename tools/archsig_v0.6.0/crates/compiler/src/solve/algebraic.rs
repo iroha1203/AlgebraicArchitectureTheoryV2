@@ -1,18 +1,18 @@
 //! 経路 2（`Z` SNF）・経路 3（`Q` 半空間 dispatch）・経路 4（多項式 / `Fp` / `Rabinowitsch`）。
 
 use crate::shigure_bridge::{
-    CompileCtx, actions_for_undetermined, eval_err_to_ir, finalize_interrupted, map_silence_reason,
-    run_shigure_guarded,
+    CompileCtx, eval_err_to_ir, finalize_interrupted, map_silence_reason, run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
 use crate::solve::algebraic_advanced::{
     ZPolySlicePair, dispatch_fp_algebraic, try_hensel_newton_solve,
 };
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, LowerUndetArgs, RefutedDiagArgs, SilenceArgs,
-    expand_q_polys, expand_z_polys, finalize_candidates_established, finalize_lower_undetermined,
-    finalize_refuted_with_diagnosis, finalize_silence, handle_alg_error, lift_poly_z_to_q,
-    snf_empty_witness_json, solve_q_halfspace,
+    DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, LowerUndetArgs, RefutedDiagArgs,
+    SilenceArgs, expand_q_polys, expand_z_polys, finalize_candidates_established,
+    finalize_eval_undetermined, finalize_lower_undetermined, finalize_refuted_with_diagnosis,
+    finalize_silence, handle_alg_error, lift_poly_z_to_q, snf_empty_witness_json,
+    solve_q_halfspace,
 };
 use crate::solve::coalgebra_solve::solve_mixed_coalgebra;
 use crate::solve::lower::{SolveLowerOutcome, lower_solve_problem};
@@ -142,21 +142,20 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             code,
             limit_info,
             detail,
-            ..
+            missing_slots,
+            guarded_operations,
         }) => {
-            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::Snf],
-                code,
-                limit_info,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
+            return finalize_eval_undetermined(
+                dctx,
+                vec![BackendKind::Snf],
+                EvalUndetArgs {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots: &missing_slots,
+                    guarded_operations,
+                },
+            );
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
@@ -546,21 +545,20 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             code,
             limit_info,
             detail,
-            ..
+            missing_slots,
+            guarded_operations,
         }) => {
-            let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                limit_info,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
+            return finalize_eval_undetermined(
+                dctx,
+                vec![BackendKind::ShigureSolve],
+                EvalUndetArgs {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots: &missing_slots,
+                    guarded_operations,
+                },
+            );
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
