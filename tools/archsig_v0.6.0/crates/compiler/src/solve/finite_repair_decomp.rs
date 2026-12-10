@@ -753,7 +753,11 @@ pub(crate) fn solve_decomposed_finite_repair(
         ));
     }
 
-    verified_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
+    verified_solutions.sort_by(|a, b| {
+        a.total_cost
+            .cmp_math(&b.total_cost)
+            .then_with(|| a.assignments.cmp(&b.assignments))
+    });
     let mut minimal_scopes = compute_minimal_scopes(&verified_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();

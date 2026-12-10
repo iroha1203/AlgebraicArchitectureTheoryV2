@@ -239,18 +239,20 @@ pub fn evaluate_invariants_with_limit(
         out
     };
 
+    let jobs = jobs.max(1);
     let mut results = Vec::with_capacity(selected.len());
     for inv in selected {
-        let status = evaluate_single_invariant(
+        let sctx = SingleInvariantCtx {
             ir,
-            &snap_id,
-            &snap.using_schemas,
+            snap_id: &snap_id,
+            using_schemas: &snap.using_schemas,
             inv,
             opts,
             control,
-            jobs.max(1),
+            jobs,
             limit,
-        )?;
+        };
+        let status = evaluate_single_invariant(&sctx)?;
         results.push(InvariantEvalOutcome {
             qname: inv.qname.clone(),
             role: inv.role,
@@ -260,17 +262,28 @@ pub fn evaluate_invariants_with_limit(
     Ok(results)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn evaluate_single_invariant(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    using_schemas: &[String],
-    inv: &IrInvariant,
-    opts: &VerifyEvalOptions,
-    control: Option<&Control>,
+struct SingleInvariantCtx<'a> {
+    ir: &'a UnifiedIr,
+    snap_id: &'a str,
+    using_schemas: &'a [String],
+    inv: &'a IrInvariant,
+    opts: &'a VerifyEvalOptions,
+    control: Option<&'a Control>,
     jobs: usize,
     limit: ViolationLimit,
-) -> EvalResult<InvariantStatus> {
+}
+
+fn evaluate_single_invariant(sctx: &SingleInvariantCtx<'_>) -> EvalResult<InvariantStatus> {
+    let SingleInvariantCtx {
+        ir,
+        snap_id,
+        using_schemas,
+        inv,
+        opts,
+        control,
+        jobs,
+        limit,
+    } = *sctx;
     if !inv.scalar_params.is_empty() {
         return Ok(InvariantStatus::Undetermined {
             code: UndeterminedCode::FiniteEnumerationOutOfScope,
@@ -345,18 +358,7 @@ fn evaluate_single_invariant(
         && !has_probe
         && !param_domains.is_empty()
     {
-        return evaluate_single_invariant_parallel(
-            ir,
-            snap_id,
-            using_schemas,
-            inv,
-            opts,
-            control,
-            &param_domains,
-            total_tuples,
-            jobs,
-            limit,
-        );
+        return evaluate_single_invariant_parallel(sctx, &param_domains, total_tuples);
     }
 
     let ctx = EvalCtx {
@@ -394,7 +396,7 @@ fn evaluate_single_invariant(
     let refuted = rstate.refuted;
     let total_violations = rstate.total_violations;
 
-    finalize_single_invariant_status(
+    finalize_single_invariant_status(FinalizeInvariantInput {
         inv,
         refuted,
         total_violations,
@@ -403,7 +405,7 @@ fn evaluate_single_invariant(
         missing_acc,
         unknown_locs,
         undet_acc,
-    )
+    })
 }
 
 fn build_violation_record(
@@ -433,9 +435,8 @@ fn build_violation_record(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn finalize_single_invariant_status(
-    inv: &IrInvariant,
+struct FinalizeInvariantInput<'a> {
+    inv: &'a IrInvariant,
     refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
     total_violations: usize,
     checked: usize,
@@ -443,7 +444,21 @@ fn finalize_single_invariant_status(
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
     undet_acc: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
+}
+
+fn finalize_single_invariant_status(
+    input: FinalizeInvariantInput<'_>,
 ) -> EvalResult<InvariantStatus> {
+    let FinalizeInvariantInput {
+        inv,
+        refuted,
+        total_violations,
+        checked,
+        not_applicable,
+        missing_acc,
+        unknown_locs,
+        undet_acc,
+    } = input;
     if !refuted.is_empty() {
         let violations: Vec<ViolationRecord> = refuted
             .into_iter()
@@ -509,19 +524,21 @@ struct ParallelTupleChunkResult {
     interrupted: Option<EvalError>,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn evaluate_single_invariant_parallel(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    using_schemas: &[String],
-    inv: &IrInvariant,
-    opts: &VerifyEvalOptions,
-    control: Option<&Control>,
+    sctx: &SingleInvariantCtx<'_>,
     param_domains: &[(String, Vec<IrValue>)],
     total_tuples: usize,
-    jobs: usize,
-    limit: ViolationLimit,
 ) -> EvalResult<InvariantStatus> {
+    let SingleInvariantCtx {
+        ir,
+        snap_id,
+        using_schemas,
+        inv,
+        opts,
+        control,
+        jobs,
+        limit,
+    } = *sctx;
     const CHUNK_SIZE: usize = 64;
     let next_chunk = AtomicUsize::new(0);
     let earliest_refuted = AtomicUsize::new(usize::MAX);
@@ -694,16 +711,16 @@ fn evaluate_single_invariant_parallel(
     } else {
         total_violations
     };
-    finalize_single_invariant_status(
+    finalize_single_invariant_status(FinalizeInvariantInput {
         inv,
-        kept,
-        eff_total,
+        refuted: kept,
+        total_violations: eff_total,
         checked,
         not_applicable,
         missing_acc,
         unknown_locs,
-        first_undet.map(|(_, c, d, m)| (c, d, m)),
-    )
+        undet_acc: first_undet.map(|(_, c, d, m)| (c, d, m)),
+    })
 }
 
 struct TupleEvalAcc<'a> {

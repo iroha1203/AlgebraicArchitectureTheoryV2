@@ -195,7 +195,7 @@ pub fn save_handle_opts(
     let store_dir = state_dir.join("store");
     ensure_dir_no_symlink(&store_dir)?;
     let path = store_dir.join(format!("{}.json", stored.handle));
-    let content = stored.to_wire_json().to_pretty_json();
+    let content = stored.to_wire_json().try_to_pretty_json()?;
     write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
@@ -273,7 +273,7 @@ pub fn save_evidence_opts(
     let ev_dir = state_dir.join("evidence");
     ensure_dir_no_symlink(&ev_dir)?;
     let path = ev_dir.join(format!("{handle}.json"));
-    let content = doc.to_pretty_json();
+    let content = doc.try_to_pretty_json()?;
     write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
@@ -335,7 +335,8 @@ pub fn save_cached_response(
         ("ir_digest", WireJson::Str(key.ir_digest.clone())),
         ("envelope", envelope.to_wire_json()),
     ]);
-    write_atomic_no_symlink_opts(&path, doc.to_canonical_json_line().as_bytes(), true)?;
+    let line = doc.try_to_canonical_json_line()?;
+    write_atomic_no_symlink_opts(&path, line.as_bytes(), true)?;
     Ok(path)
 }
 

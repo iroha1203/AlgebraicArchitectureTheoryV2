@@ -201,6 +201,7 @@ pub(super) fn apply_assigns(
 }
 
 pub(super) struct VctxBase<'a> {
+    pub(crate) snapshot_id: &'a str,
     pub(crate) using_schemas: &'a [String],
     pub(crate) catalog: &'a CheckedSchemaCatalog,
     pub(crate) cross_refs: &'a SnapshotCrossRefs<'a>,
@@ -215,6 +216,7 @@ impl<'a> VctxBase<'a> {
         expected_owner_subject: Option<&'b str>,
     ) -> ValueTypeCtx<'b> {
         ValueTypeCtx {
+            snapshot_id: Some(self.snapshot_id),
             using_schemas: self.using_schemas,
             catalog: self.catalog,
             snapshot_subjects,
@@ -496,6 +498,7 @@ pub(super) fn materialize_snapshot(
 
     let empty_branch_params = HashMap::new();
     let vbase = VctxBase {
+        snapshot_id: &decl.id,
         using_schemas,
         catalog,
         cross_refs,
@@ -865,6 +868,62 @@ mod tests {
                 (expected_a, CheckedValue::Int(BigInt::from(1))),
                 (s_mid, CheckedValue::Int(BigInt::from(2))),
             ])
+        );
+    }
+
+    #[test]
+    fn bare_ident_subject_ref_normalizes_and_transports_while_branch_param_stays_ident() {
+        let schema_src = r#"
+schema S version 1 {
+  entity Node "n" { v: Z "v"; }
+  arrow Edge owned by n: Node "e" { from: Node; to: Node; }
+}
+"#;
+        let law_src = "law L using S {}\n";
+        let map_src = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "a.rs:1";
+  snapshot s1 by o {
+    subject n1: Node { v = 1; }
+    subject n2: Node { v = 2; }
+    subject e1: Edge owned by n1 { from = n1; to = n2; }
+  }
+  snapshot s2 extends s1 by o {}
+  interpretation it on s1 {
+    branch b(p: Ref<Node>) by o {
+      e1.from = p;
+    }
+  }
+}
+"#;
+        let bundle = crate::test_support::check_inline(schema_src, law_src, map_src);
+
+        let s1_from = bundle.archmap.snapshots["s1"].subjects["e1"].fields["from"]
+            .value
+            .as_ref();
+        assert_eq!(
+            s1_from,
+            Some(&CheckedValue::SubjectRef {
+                snapshot: "s1".to_owned(),
+                subject: "n1".to_owned(),
+            })
+        );
+        let s2_from = bundle.archmap.snapshots["s2"].subjects["e1"].fields["from"]
+            .value
+            .as_ref();
+        assert_eq!(
+            s2_from,
+            Some(&CheckedValue::SubjectRef {
+                snapshot: "s2".to_owned(),
+                subject: "n1".to_owned(),
+            })
+        );
+        let br_val = &bundle.archmap.interpretations["it"].branches[0].assigns[0].2;
+        assert_eq!(
+            br_val,
+            &crate::check::archmap::CheckedBranchVal::Value(Some(CheckedValue::Ident(
+                "p".to_owned()
+            )))
         );
     }
 }

@@ -86,8 +86,8 @@ fn format_envelope_stdout(
         map.insert("evidence".to_owned(), ev.to_wire_json());
     }
     let stdout = match global.format {
-        OutputFormat::Json => format!("{}\n", wire.to_canonical_json_line()),
-        OutputFormat::Pretty => wire.to_pretty_json(),
+        OutputFormat::Json => format!("{}\n", wire.try_to_canonical_json_line()?),
+        OutputFormat::Pretty => wire.try_to_pretty_json()?,
         OutputFormat::Human => format!("{}\n", render_human(env, None)),
     };
     Ok(stdout)
@@ -102,14 +102,14 @@ fn publish_response_bundle(
 ) -> IrResult<()> {
     let resolved_out = crate::loader::resolve_cli_path(cwd, out_dir);
     reject_symlink_if_exists(&resolved_out).map_err(fs_err_to_ir)?;
-    let resp_json = env.to_wire_json().to_pretty_json();
+    let resp_json = env.to_wire_json().try_to_pretty_json()?;
     let opts = OutDirOptions {
         create_parents: global.create_parents,
         overwrite: global.overwrite,
         no_fsync: global.no_fsync,
     };
     if let Some(ev) = evidence {
-        let ev_json = ev.to_pretty_json();
+        let ev_json = ev.try_to_pretty_json()?;
         publish_output_dir(
             &resolved_out,
             &[

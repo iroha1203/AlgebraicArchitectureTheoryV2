@@ -138,6 +138,7 @@ pub(crate) fn check_interpretation(
             None
         };
         let base_vctx = ValueTypeCtx {
+            snapshot_id: Some(&it.on_snapshot),
             using_schemas,
             catalog,
             snapshot_subjects: &snap_subject_types,
@@ -291,6 +292,7 @@ pub(crate) fn check_trace(
     let empty_params = HashMap::new();
     let empty_subj_owners = BTreeMap::new();
     let vctx = ValueTypeCtx {
+        snapshot_id: None,
         using_schemas,
         catalog,
         snapshot_subjects: &empty_subjects,

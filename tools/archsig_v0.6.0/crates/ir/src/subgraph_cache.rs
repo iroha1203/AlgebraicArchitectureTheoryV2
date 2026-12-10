@@ -68,7 +68,8 @@ pub fn save_subgraph_cache(
         ("solver_version", WireJson::Str(key.solver_version.clone())),
         ("payload", payload.clone()),
     ]);
-    write_atomic_no_symlink_opts(&path, doc.to_canonical_json_line().as_bytes(), true)?;
+    let line = doc.try_to_canonical_json_line()?;
+    write_atomic_no_symlink_opts(&path, line.as_bytes(), true)?;
     Ok(path)
 }
 

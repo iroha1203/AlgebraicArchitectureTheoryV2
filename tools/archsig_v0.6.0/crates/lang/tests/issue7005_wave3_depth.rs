@@ -191,6 +191,7 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
     let owners_map = BTreeMap::new();
     let all_owners = HashMap::new();
     let vctx = ValueTypeCtx {
+        snapshot_id: None,
         using_schemas: &using_schemas,
         catalog: &catalog,
         snapshot_subjects: &snap_subjs,

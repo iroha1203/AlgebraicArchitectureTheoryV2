@@ -16,6 +16,7 @@ use num_traits::Zero;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub struct ValueTypeCtx<'a> {
+    pub snapshot_id: Option<&'a str>,
     pub using_schemas: &'a [String],
     pub catalog: &'a CheckedSchemaCatalog,
     /// 現スナップショット内 subject_id -> 完全修飾型名（Entity / Arrow）
@@ -282,7 +283,14 @@ fn check_value_expr_depth_inner(
                 ));
             };
             check_subject_ref_compat(name, subj_type, None, exp, val.span, ctx, files)?;
-            Ok(Some(CheckedValue::Ident(name.clone())))
+            if let Some(snap_id) = ctx.snapshot_id {
+                Ok(Some(CheckedValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: name.clone(),
+                }))
+            } else {
+                Ok(Some(CheckedValue::Ident(name.clone())))
+            }
         }
         (ValueExprKind::SnapRef { snapshot, subject }, exp) => {
             let Some(subj_type) = ctx
@@ -810,6 +818,7 @@ mod tests {
         let empty_owners = BTreeMap::new();
         let empty_all_owners = HashMap::new();
         let ctx = ValueTypeCtx {
+            snapshot_id: None,
             using_schemas: &[],
             catalog: &catalog,
             snapshot_subjects: &empty_subs,

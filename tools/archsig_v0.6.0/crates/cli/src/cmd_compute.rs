@@ -283,6 +283,7 @@ fn typecheck_why_not_assignments(
     }
     let empty_branch_params = HashMap::new();
     let vctx = ValueTypeCtx {
+        snapshot_id: Some(&snap_id),
         using_schemas: &snap.using_schemas,
         catalog,
         snapshot_subjects: &snapshot_subjects,
