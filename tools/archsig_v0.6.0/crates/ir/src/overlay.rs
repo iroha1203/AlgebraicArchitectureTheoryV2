@@ -397,7 +397,9 @@ pub fn encode_ir_value(val: &IrValue) -> WireJson {
                 WireJson::Arr(args.iter().map(encode_ir_value).collect()),
             ),
         ]),
-        IrValue::Fn { params, body_repr } => WireJson::obj([
+        IrValue::Fn {
+            params, body_repr, ..
+        } => WireJson::obj([
             ("kind", WireJson::Str("fn".into())),
             (
                 "params",
@@ -588,7 +590,11 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
                 .and_then(|x| x.as_str("body").ok())
                 .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Fn body"))?
                 .to_owned();
-            Ok(IrValue::Fn { params, body_repr })
+            Ok(IrValue::Fn {
+                params,
+                body_repr,
+                body: None,
+            })
         }
         other => Err(IrError::invalid(
             "invalid_handle",

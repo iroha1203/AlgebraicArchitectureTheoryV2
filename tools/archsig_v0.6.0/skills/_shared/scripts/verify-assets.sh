@@ -524,4 +524,46 @@ run_expect "det_jobs4" 1 "$ws_det" "$cli" verify --snapshot v2 --jobs 4 --no-cac
 assert_files_equal "parallel_determinism_j1_j4" "$work/det_jobs1.stdout" "$work/det_jobs4.stdout"
 pass_case "determinism_jobs"
 
+# Extract and smoke-test the 4 Unified DSL blocks in _shared/references/inputs-and-dsl.md
+ws_ref="$work/ref-inputs-and-dsl"
+mkdir -p "$ws_ref/schemas" "$ws_ref/laws" "$ws_ref/maps" "$ws_ref/src"
+printf 'fn d1() {}\nfn d2() {}\nfn d3() {}\nfn d4() {}\nfn d5() {}\n' >"$ws_ref/src/domain.rs"
+printf 'fn a1() {}\nfn a2() {}\nfn a3() {}\nfn a4() {}\nfn a5() {}\n' >"$ws_ref/src/api.rs"
+awk -v outdir="$ws_ref" '
+    BEGIN { in_blk = 0; idx = 0 }
+    /^```archsig[ \t]*$/ {
+        in_blk = 1
+        idx++
+        if (idx == 1) target = outdir "/archsig.workspace"
+        else if (idx == 2) target = outdir "/schemas/layered.atoms"
+        else if (idx == 3) target = outdir "/laws/layered.law"
+        else if (idx == 4) target = outdir "/maps/layered.archmap"
+        else target = ""
+        if (target != "") printf "" > target
+        next
+    }
+    /^```[ \t]*$/ && in_blk {
+        if (target != "") close(target)
+        in_blk = 0
+        next
+    }
+    in_blk && target != "" {
+        print >> target
+    }
+    END {
+        if (idx != 4) exit 1
+    }
+' "$shared_dir/references/inputs-and-dsl.md"
+run_expect "ref_dsl_fmt_check" 0 "$ws_ref" "$cli" fmt --check
+run_expect "ref_dsl_status" 0 "$ws_ref" "$cli" status
+run_expect "ref_dsl_verify_v1" 0 "$ws_ref" "$cli" verify --snapshot v1
+run_expect "ref_dsl_verify_v2" 0 "$ws_ref" "$cli" verify --snapshot v2
+run_expect "ref_dsl_solve" 0 "$ws_ref" "$cli" solve --change ArchitectureRules.reroute --snapshot v1
+run_expect "ref_dsl_migrate" 0 "$ws_ref" "$cli" compose --migrate ArchitectureRules.rollout --snapshot v1
+if grep -q -- '--max-length' "$shared_dir/references/cli-workflow.md"; then
+    echo "FAIL [ref_cli_workflow]: nonexistent --max-length flag found in cli-workflow.md" >&2
+    exit 1
+fi
+pass_case "ref_inputs_and_dsl_smoke"
+
 echo "ALL CHECKS PASSED ($pass_count cases)"

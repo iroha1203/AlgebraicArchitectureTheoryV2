@@ -968,7 +968,9 @@ pub(crate) fn format_ir_value(val: &IrValue) -> String {
             let ss: Vec<String> = args.iter().map(format_ir_value).collect();
             format!("{path}({})", ss.join(","))
         }
-        IrValue::Fn { params, body_repr } => {
+        IrValue::Fn {
+            params, body_repr, ..
+        } => {
             format!("fn({})=>{body_repr}", params.join(","))
         }
     }

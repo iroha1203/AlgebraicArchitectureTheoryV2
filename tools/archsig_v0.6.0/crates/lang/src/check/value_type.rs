@@ -429,6 +429,7 @@ fn check_value_expr_depth_inner(
             Ok(Some(CheckedValue::Fn {
                 params: params.iter().map(|p| p.name.clone()).collect(),
                 body_repr: crate::fmt::expr::format_expr(body),
+                body: Some(crate::typed::CheckedFnBody(Box::new(body_typed))),
             }))
         }
         _ => Err(span_err(
@@ -639,6 +640,7 @@ fn normalize_untyped_value_expr_inner(
         ValueExprKind::Fn { params, body } => Ok(Some(CheckedValue::Fn {
             params: params.iter().map(|p| p.name.clone()).collect(),
             body_repr: crate::fmt::expr::format_expr(body),
+            body: None,
         })),
     }
 }

@@ -86,6 +86,17 @@ pub fn is_int_literal(expr: &Expr) -> bool {
     }
 }
 
+pub(crate) fn types_ref_compatible(a: &ResolvedType, b: &ResolvedType) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a, b) {
+        // 異なる所有者に属する `Owned<E, o1>` と `Owned<E, o2>` の混同は引き続き禁止する。
+        (ResolvedType::Owned { .. }, ResolvedType::Owned { .. }) => false,
+        _ => a.target_qname().is_some() && a.target_qname() == b.target_qname(),
+    }
+}
+
 pub fn check_expr(
     expr: &Expr,
     expected: Option<&ResolvedType>,

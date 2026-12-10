@@ -696,6 +696,8 @@ pub fn format_ir_value(val: &IrValue) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        IrValue::Fn { params, body_repr } => format!("fn({}) => {body_repr}", params.join(", ")),
+        IrValue::Fn {
+            params, body_repr, ..
+        } => format!("fn({}) => {body_repr}", params.join(", ")),
     }
 }

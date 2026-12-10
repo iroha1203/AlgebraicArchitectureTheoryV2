@@ -286,7 +286,7 @@ pub(crate) fn run_migrate_protocol(
                     return Ok(poly_lower_err_to_migrate_proto(
                         e,
                         format!(
-                            "phase `{}` `when` clause requires polynomial equality for protocol lowering",
+                            "phase `{}` `when` clause requires polynomial equality over Z/Q/Fp(p) for protocol lowering (finite `data` enum or `Bool` guards are not directly polynomial; encode phase state as a numeric field or omit the enum guard)",
                             ph.id
                         ),
                     ));

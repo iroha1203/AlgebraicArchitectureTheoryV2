@@ -29,9 +29,16 @@ impl EvalDepthGuard {
     fn enter() -> EvalResult<Self> {
         let cur = EVAL_EXPR_DEPTH.with(|c| c.get());
         if cur >= MAX_EVAL_EXPR_DEPTH {
-            return Err(EvalError::invalid(format!(
-                "expression evaluation nesting depth exceeds maximum ({MAX_EVAL_EXPR_DEPTH})"
-            )));
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_eval_expr_depth",
+                    MAX_EVAL_EXPR_DEPTH as u64,
+                    cur as u64,
+                ),
+                format!(
+                    "expression evaluation nesting depth exceeds maximum ({MAX_EVAL_EXPR_DEPTH})"
+                ),
+            ));
         }
         EVAL_EXPR_DEPTH.with(|c| c.set(cur + 1));
         Ok(Self)
@@ -236,9 +243,66 @@ fn eval_expr_mut_inner(
                 args: ir_args,
             }))
         }
-        TypedExprKind::FnCall { .. } => Err(EvalError::invalid(
-            "unsupported fn call target in evaluator",
-        )),
+        TypedExprKind::FnCall { callee, args } => {
+            let fn_val = eval_expr_mut(ctx, callee, env, trace, depth)?;
+            let mut missing = BTreeSet::new();
+            let mut eval_args = Vec::with_capacity(args.len());
+            for a in args {
+                match eval_expr_mut(ctx, a, env, trace, depth)? {
+                    EvalVal::Known(v) => eval_args.push(EvalVal::Known(v)),
+                    EvalVal::Unknown { missing_slots } => {
+                        missing.extend(missing_slots);
+                    }
+                }
+            }
+            match fn_val {
+                EvalVal::Unknown { missing_slots } => {
+                    missing.extend(missing_slots);
+                    Ok(EvalVal::Unknown {
+                        missing_slots: missing,
+                    })
+                }
+                EvalVal::Known(IrValue::Fn {
+                    params,
+                    body: Some(body_expr),
+                    ..
+                }) => {
+                    if !missing.is_empty() {
+                        return Ok(EvalVal::Unknown {
+                            missing_slots: missing,
+                        });
+                    }
+                    if depth >= MAX_VIEW_DEPTH {
+                        return Err(EvalError::resource_limit(
+                            archsig_ir::ResourceLimitInfo::new(
+                                "max_view_depth",
+                                MAX_VIEW_DEPTH as u64,
+                                depth as u64,
+                            ),
+                            format!(
+                                "function call recursion depth exceeds maximum ({MAX_VIEW_DEPTH})"
+                            ),
+                        ));
+                    }
+                    if params.len() != eval_args.len() {
+                        return Err(EvalError::invalid(format!(
+                            "fn expects {} args, got {}",
+                            params.len(),
+                            eval_args.len()
+                        )));
+                    }
+                    let mut fn_env = BTreeMap::new();
+                    for (pname, aval) in params.iter().zip(eval_args.into_iter()) {
+                        fn_env.insert(pname.clone(), aval);
+                    }
+                    eval_expr_mut(ctx, &body_expr.0, &mut fn_env, trace, depth + 1)
+                }
+                EvalVal::Known(IrValue::Fn { body: None, .. }) => Err(EvalError::invalid(
+                    "fn literal is missing its typed body in evaluator",
+                )),
+                EvalVal::Known(_) => Err(EvalError::invalid("fn call target is not a function")),
+            }
+        }
         TypedExprKind::Tuple(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::Tuple),
         TypedExprKind::ListLit(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::List),
         TypedExprKind::SetLit(xs) => eval_seq(ctx, xs, env, trace, depth, |mut ys| {
@@ -581,10 +645,17 @@ pub fn eval_view_call(
     depth: usize,
 ) -> EvalResult<EvalVal> {
     if depth >= MAX_VIEW_DEPTH {
-        return Err(EvalError::invalid(format!(
-            "view recursion limit exceeded at `{}`",
-            view.qname
-        )));
+        return Err(EvalError::resource_limit(
+            archsig_ir::ResourceLimitInfo::new(
+                "max_view_depth",
+                MAX_VIEW_DEPTH as u64,
+                depth as u64,
+            ),
+            format!(
+                "view recursion limit exceeded ({MAX_VIEW_DEPTH}) at `{}`",
+                view.qname
+            ),
+        ));
     }
     if view.params.len() != args.len() {
         return Err(EvalError::invalid(format!(
@@ -803,7 +874,6 @@ fn eval_if(
                         missing_slots.extend(ms);
                         Ok((None, EvalTrace::default()))
                     }
-                    Err(EvalError::Invalid(_)) => Ok((None, EvalTrace::default())),
                     Err(e) => Err(e),
                 }
             };

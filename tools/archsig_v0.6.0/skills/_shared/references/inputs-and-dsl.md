@@ -84,6 +84,10 @@ law ArchitectureRules using Layered {
     m.limit' = m.limit + delta;
   }
 
+  operation bump_version(s: System) {
+    s.version' = s.version + 1;
+  }
+
   change reroute(s: System, d: Owned<Dependency, s>, target: Owned<Module, s>) {
     fix d.from;
     allow d.to = target cost 1;
@@ -101,7 +105,7 @@ law ArchitectureRules using Layered {
     max_steps 2;
     phase p0;
     phase p1;
-    step decouple from p0 to p1 via ArchitectureRules.bump_limit changes [s.version] cost 1 width 1;
+    step decouple from p0 to p1 via ArchitectureRules.bump_version changes [s.version] cost 1 width 1;
   }
 }
 ```
@@ -140,7 +144,8 @@ archmap LayeredObs using Layered {
     }
 
     complete Dependency by sa_deps @ "src/domain.rs:1-4";
-    complete Module where layer == m_domain by sa_deps @ "src/domain.rs:1-4";
+
+    complete Module by sa_deps @ "src/domain.rs:1-4";
 
     candidate m_domain.limit = 1 by llm_hint;
   }
