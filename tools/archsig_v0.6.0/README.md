@@ -26,7 +26,7 @@ For full walkthroughs, use cases, and command references, see the [English Manua
 - **Language- and framework-agnostic**: By intentionally omitting built-in language parsers and separating observation (existing static analyzers + LLM reading) from the computation core, ArchSig achieves freedom beyond language- or framework-specific boundaries. Multi-language repositories (TypeScript, Python, Go, Rust, etc.) and cross-microservice systems can be verified consistently under the same schemas (**Atom definitions**) and Laws.
 - **Fast single-binary Rust CLI with cross-compilation support**: Runs fast as a standalone Rust binary with no external runtime (no Python, Node, or Java required), and cross-compiles cleanly for Linux, macOS, Windows, CI pipelines, and AI agent environments.
 - **Expressive Law DSL—model whatever you can write**: The Unified DSL (`*.atoms`, `*.law`, `*.archmap`) provides exact numeric types (`Z`, `Q`, `Fp`), algebraic data types, sets and maps, references and ownership, quantifiers, and conditionals across 7 Law primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`). Rather than being limited to a fixed rule catalog, you can encode any property expressible in the DSL.
-- **LLM-assisted code reading captures semantics beyond static analysis**: Through the bundled ArchSig SKILL suite (`archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-observe`, and `archsig-help`), an AI agent records code usage context, business intent, and implicit assumptions as `llm_candidate` observations. Mechanically confirmed facts (`static_analysis`) and semantic observations can be cross-checked while keeping fact status and acquisition method strictly separated.
+- **LLM-assisted code reading captures semantics beyond static analysis**: Through the bundled ArchSig SKILL suite (`archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, `archsig-observe`, and `archsig-help`), an AI agent records code usage context, business intent, and implicit assumptions as `llm_candidate` observations. Mechanically confirmed facts (`static_analysis`) and semantic observations can be cross-checked while keeping fact status and acquisition method strictly separated.
 - **SHIGURE solver engine grounded in AAT (Algebraic Architecture Theory)**: Consistency checks, repair search, and multi-change composition are computed rigorously by **SHIGURE**, ArchSig's built-in algebraic and constraint solver engine based on AAT—not left to LLM guesswork—with inspectable audit evidence (`evidence`) and no silent approximations.
 - **Source code as the Single Source of Truth (SSOT) to prevent model-code drift**: Source code is the SSOT for the current implementation. Observed facts carry exact file line ranges, `archsig.lock` automatically tracks file hashes and freshness, and post-edit impact analysis and re-observation keep the model synchronized with code—preventing the drift common in standalone formal methods.
 
@@ -58,6 +58,7 @@ For real repositories, the fastest path is to load the bundled ArchSig SKILLs (k
 - **Check code against specs, PRDs, or coding rules**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
 - **Check a PR or local diff against an existing workspace**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
 - **Explore repairs, design options, or staged migrations**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
+- **Visualize how code implements Laws in a standalone HTML (Layer 1 code + Layer 2+ geometry)**: [archsig-visualize](skills/archsig-visualize/SKILL.md)
 - **All-in-one (cross-cutting tasks, large modeling, TLA+, all 16 commands)**: [archsig-observe](skills/archsig-observe/SKILL.md)
 
 See [Manual Chapter 3 (Bundled SKILLs)](manual/en/03-bundled-skill.md).
@@ -188,6 +189,7 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — Spec / PRD / coding-rule compliance check
 - [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / local diff compliance and impact check (existing workspace required)
 - [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — Repair, design alternative, and staged migration exploration
+- [archsig-visualize](skills/archsig-visualize/SKILL.md) — Interactive standalone HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
 - [archsig-observe](skills/archsig-observe/SKILL.md) — All-in-one integrated SKILL (all 16 commands, TLA+ bridge, large modeling)
 - [archsig-help](skills/archsig-help/SKILL.md) — Read-only advisor for SKILL selection, DSL/CLI usage, and troubleshooting
 - Shared foundation: `skills/_shared/` (shared references, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-10 and negatives; no Python or `jq` required)

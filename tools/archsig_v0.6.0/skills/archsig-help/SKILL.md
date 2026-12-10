@@ -33,6 +33,7 @@ Load only the documents relevant to the user's question:
 - [archsig-spec-check](../archsig-spec-check/SKILL.md): Audit code against specs, PRDs, architecture conventions, or coding rules
 - [archsig-diff-check](../archsig-diff-check/SKILL.md): Check PR or local diffs against an **already initialized** workspace
 - [archsig-design-explore](../archsig-design-explore/SKILL.md): Explore repair candidates, Pareto scopes, future-requirement resilience, internal replacements, and staged migrations
+- [archsig-visualize](../archsig-visualize/SKILL.md): Scout a workspace and source code, interview the user, and generate a standalone interactive HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
 - [archsig-observe](../archsig-observe/SKILL.md): All-in-one integrated SKILL for cross-cutting tasks, large initial modeling, TLA+, multi-service assembly, and trace realization
 
 ### Bundled Manuals (Optional—Check If Present)
@@ -45,6 +46,7 @@ When installed inside an ArchSig release bundle or repository, check whether `"$
 | "Check if our repo follows this spec / PRD / coding guideline" | **`$archsig-spec-check`** | Builds or reuses `.atoms`/`.law`, runs `verify`, `plan-obs`, `triage` |
 | "Check if my PR / local diff breaks existing rules" | **`$archsig-diff-check`** | Requires existing workspace + initial laws (if none, start with `$archsig-spec-check` first) |
 | "Find the smallest fix / compare design options / plan a migration" | **`$archsig-design-explore`** | Runs `solve` (`--optimize`, `--future-req`, `--diagnose`, `--why-not`) and `compose` |
+| "Visualize how the code implements our Laws / reduce cognitive debt with an HTML diagram" | **`$archsig-visualize`** | Read-only scout + 2-3 user questions -> standalone HTML pairing Layer 1 code structure with Layer 2+ deformed geometry |
 | "Model from scratch across services / run TLA+ bridge / restore FSM from traces / combine multiple tasks" | **`$archsig-observe`** | Integrated all-in-one SKILL covering all 16 commands |
 | "Can ArchSig do X? / Explain this error or DSL syntax" | **`$archsig-help`** | Stay here; answer read-only |
 

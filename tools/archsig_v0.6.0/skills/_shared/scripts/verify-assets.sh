@@ -475,9 +475,9 @@ run_expect "neg_usage_conflict_64" 64 "$ws_n7" "$cli" lock --relocate --anchor "
 assert_contains "neg_usage_conflict_64" 'conflicting_flags'
 pass_case "neg_usage_64"
 
-# Pure POSIX awk Markdown relative-link verification across all 5 SKILLs and _shared/references/*.md
+# Pure POSIX awk Markdown relative-link verification across all 6 SKILLs, skill references, and _shared/references/*.md
 link_err=0
-skill_names="archsig-observe archsig-spec-check archsig-diff-check archsig-design-explore archsig-help"
+skill_names="archsig-observe archsig-spec-check archsig-diff-check archsig-design-explore archsig-visualize archsig-help"
 md_files=""
 for sname in $skill_names; do
     if [ ! -f "$skills_dir/$sname/SKILL.md" ]; then
@@ -489,6 +489,11 @@ for sname in $skill_names; do
     if [ ! -f "$skills_dir/$sname/agents/openai.yaml" ]; then
         echo "FAIL [skill_layout]: missing $skills_dir/$sname/agents/openai.yaml" >&2
         link_err=1
+    fi
+    if [ -d "$skills_dir/$sname/references" ]; then
+        for ref_md in "$skills_dir/$sname/references"/*.md; do
+            [ -f "$ref_md" ] && md_files="$md_files $ref_md"
+        done
     fi
 done
 for md in $md_files "$shared_dir"/references/*.md; do
