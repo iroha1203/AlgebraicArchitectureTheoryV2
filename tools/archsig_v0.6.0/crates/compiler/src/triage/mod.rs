@@ -154,6 +154,17 @@ pub fn compile_and_run_triage_with_dep_mode(
     jobs: usize,
     dep_mode: DepAnalysisMode,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_triage_with_dep_mode_inner(ctx, req, jobs, dep_mode)
+    })
+}
+
+fn compile_and_run_triage_with_dep_mode_inner(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    jobs: usize,
+    dep_mode: DepAnalysisMode,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let eff_ctx = CompileCtx {
         no_cache: ctx.no_cache || dep_mode == DepAnalysisMode::NaiveOracle,
         ..*ctx

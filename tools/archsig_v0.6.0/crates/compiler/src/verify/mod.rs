@@ -217,6 +217,16 @@ pub fn compile_and_run_verify_with_jobs(
     req: &VerifyRequest,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_verify_with_jobs_inner(ctx, req, jobs)
+    })
+}
+
+fn compile_and_run_verify_with_jobs_inner(
+    ctx: &CompileCtx<'_>,
+    req: &VerifyRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let overlay = if let Some(raw_href) = &req.on_handle {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(

@@ -15,10 +15,317 @@ use archsig_shigure::ir::provenance::{OriginKind as ShOriginKind, SourceRef};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_traits::Zero;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use num_traits::{One, Zero};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const MAX_VIEW_INLINE_DEPTH: usize = 64;
+const MAX_POLY_LOWER_STEPS: usize = 200_000;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct ViewCallCacheKey {
+    ir_ptr: usize,
+    snapshot_id: Option<String>,
+    domain: CoeffDomain,
+    view_qname: String,
+    field_vars: Vec<((String, String), PolyExpr)>,
+    post_field_vars: Vec<((String, String), PolyExpr)>,
+    var_polys: Vec<(String, PolyExpr)>,
+}
+
+#[derive(Default)]
+struct PolyLowerSession {
+    depth: usize,
+    steps: usize,
+    view_cache: HashMap<ViewCallCacheKey, PolyExpr>,
+}
+
+thread_local! {
+    static POLY_LOWER_SESSION: RefCell<PolyLowerSession> = RefCell::new(PolyLowerSession::default());
+}
+
+struct PolyLowerGuard;
+
+impl PolyLowerGuard {
+    fn enter() -> Self {
+        POLY_LOWER_SESSION.with(|s| {
+            let mut st = s.borrow_mut();
+            if st.depth == 0 {
+                st.steps = 0;
+                st.view_cache.clear();
+            }
+            st.depth += 1;
+        });
+        Self
+    }
+}
+
+impl Drop for PolyLowerGuard {
+    fn drop(&mut self) {
+        POLY_LOWER_SESSION.with(|s| {
+            let mut st = s.borrow_mut();
+            st.depth = st.depth.saturating_sub(1);
+            if st.depth == 0 {
+                st.steps = 0;
+                st.view_cache.clear();
+            }
+        });
+    }
+}
+
+fn tick_poly_lower_step(context: &str) -> Result<(), PolyLowerError> {
+    if let Some(signal) = archsig_shigure::control::is_cancelled() {
+        return Err(PolyLowerError::Cancelled {
+            signal,
+            detail: format!("{context} interrupted ({})", signal.wire()),
+        });
+    }
+    let observed = POLY_LOWER_SESSION.with(|s| {
+        let mut st = s.borrow_mut();
+        st.steps = st.steps.saturating_add(1);
+        st.steps
+    });
+    if observed > MAX_POLY_LOWER_STEPS {
+        return Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new(
+                "max_poly_lower_steps",
+                MAX_POLY_LOWER_STEPS as u64,
+                observed as u64,
+            ),
+            format!(
+                "{context}: polynomial lowering step count {observed} exceeds limit ({MAX_POLY_LOWER_STEPS})"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn active_max_bigint_bits() -> u64 {
+    archsig_shigure::control::limit_get(|l| l.max_bigint_bits)
+}
+
+fn check_bigint_bits(value: &BigInt, context: &str) -> Result<(), PolyLowerError> {
+    let max_bits = active_max_bigint_bits();
+    let bits = value.bits();
+    if bits > max_bits {
+        return Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
+            format!("{context}: BigInt bit length {bits} exceeds limit ({max_bits})"),
+        ));
+    }
+    Ok(())
+}
+
+fn check_scalar_lit_bits(lit: &ScalarLit, context: &str) -> Result<(), PolyLowerError> {
+    match lit {
+        ScalarLit::Z(n) => check_bigint_bits(n, context),
+        ScalarLit::Q { num, den } => {
+            check_bigint_bits(num, context)?;
+            check_bigint_bits(den, context)
+        }
+        ScalarLit::Fp { value, modulus } => {
+            let max_bits = active_max_bigint_bits();
+            let bits = value.bits().max(modulus.bits());
+            if bits > max_bits {
+                return Err(PolyLowerError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
+                    format!("{context}: Fp bit length {bits} exceeds limit ({max_bits})"),
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+
+/// `Z` 乗算の事前ビット長検査（非零なら `bits(a * b) >= bits(a) + bits(b) - 1`）。
+fn check_z_mul_bits_pre(a: &BigInt, b: &BigInt, context: &str) -> Result<(), PolyLowerError> {
+    if a.is_zero() || b.is_zero() {
+        return Ok(());
+    }
+    let max_bits = active_max_bigint_bits();
+    let lower_bound = a.bits().saturating_add(b.bits()).saturating_sub(1);
+    if lower_bound > max_bits {
+        return Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, lower_bound),
+            format!(
+                "{context}: BigInt multiplication estimated bit length {lower_bound} exceeds limit ({max_bits})"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// `Q` 中間乗算の事前ビット長検査（約分による縮退を許容するため `2 * max_bits` を中間ガードとする）。
+fn check_q_intermediate_mul_bits_pre(
+    a: &BigInt,
+    b: &BigInt,
+    context: &str,
+) -> Result<(), PolyLowerError> {
+    if a.is_zero() || b.is_zero() {
+        return Ok(());
+    }
+    let max_bits = active_max_bigint_bits();
+    let guard = max_bits.saturating_mul(2);
+    let est = a.bits().saturating_add(b.bits());
+    if est > guard {
+        return Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, est),
+            format!(
+                "{context}: rational intermediate product estimated bit length {est} exceeds limit ({max_bits})"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn fold_neg_const(lit: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
+    let res = match lit {
+        ScalarLit::Z(n) => ScalarLit::Z(-n),
+        ScalarLit::Q { num, den } => ScalarLit::Q {
+            num: -num,
+            den: den.clone(),
+        },
+        ScalarLit::Fp { value, modulus } => {
+            let neg = -BigInt::from(value.clone());
+            ScalarLit::fp(neg, modulus.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("invalid Fp modulus".to_owned())
+            })?
+        }
+    };
+    check_scalar_lit_bits(&res, "poly_lower const neg")?;
+    Ok(res)
+}
+
+fn fold_add_sub_const(
+    a: &ScalarLit,
+    b: &ScalarLit,
+    is_sub: bool,
+) -> Result<ScalarLit, PolyLowerError> {
+    let ctx = if is_sub {
+        "poly_lower const sub"
+    } else {
+        "poly_lower const add"
+    };
+    let res = match (a, b) {
+        (ScalarLit::Z(x), ScalarLit::Z(y)) => {
+            let v = if is_sub { x - y } else { x + y };
+            ScalarLit::Z(v)
+        }
+        (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
+            check_q_intermediate_mul_bits_pre(n1, d2, ctx)?;
+            check_q_intermediate_mul_bits_pre(n2, d1, ctx)?;
+            check_q_intermediate_mul_bits_pre(d1, d2, ctx)?;
+            let lhs = n1 * d2;
+            let rhs = n2 * d1;
+            let num = if is_sub { lhs - rhs } else { lhs + rhs };
+            let den = d1 * d2;
+            ScalarLit::rat(num, den).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("zero denominator".to_owned())
+            })?
+        }
+        (
+            ScalarLit::Fp {
+                value: v1,
+                modulus: m1,
+            },
+            ScalarLit::Fp {
+                value: v2,
+                modulus: m2,
+            },
+        ) if m1 == m2 => {
+            let x = BigInt::from(v1.clone());
+            let y = BigInt::from(v2.clone());
+            let v = if is_sub { x - y } else { x + y };
+            ScalarLit::fp(v, m1.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("invalid Fp modulus".to_owned())
+            })?
+        }
+        _ => {
+            return Err(PolyLowerError::UnsupportedCoeffDomain(format!(
+                "coefficient domain mismatch in constant folding: `{a}` vs `{b}`"
+            )));
+        }
+    };
+    check_scalar_lit_bits(&res, ctx)?;
+    Ok(res)
+}
+
+fn fold_mul_const(a: &ScalarLit, b: &ScalarLit) -> Result<ScalarLit, PolyLowerError> {
+    let ctx = "poly_lower const mul";
+    let res = match (a, b) {
+        (ScalarLit::Z(x), ScalarLit::Z(y)) => {
+            check_z_mul_bits_pre(x, y, ctx)?;
+            ScalarLit::Z(x * y)
+        }
+        (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
+            check_q_intermediate_mul_bits_pre(n1, n2, ctx)?;
+            check_q_intermediate_mul_bits_pre(d1, d2, ctx)?;
+            ScalarLit::rat(n1 * n2, d1 * d2).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("zero denominator".to_owned())
+            })?
+        }
+        (
+            ScalarLit::Fp {
+                value: v1,
+                modulus: m1,
+            },
+            ScalarLit::Fp {
+                value: v2,
+                modulus: m2,
+            },
+        ) if m1 == m2 => {
+            check_scalar_lit_bits(a, ctx)?;
+            check_scalar_lit_bits(b, ctx)?;
+            let prod = BigInt::from(v1 * v2);
+            ScalarLit::fp(prod, m1.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("invalid Fp modulus".to_owned())
+            })?
+        }
+        _ => {
+            return Err(PolyLowerError::UnsupportedCoeffDomain(format!(
+                "coefficient domain mismatch in constant folding: `{a}` vs `{b}`"
+            )));
+        }
+    };
+    check_scalar_lit_bits(&res, ctx)?;
+    Ok(res)
+}
+
+fn fold_pow_const(base: &ScalarLit, exp: u32) -> Result<ScalarLit, PolyLowerError> {
+    let one = match base {
+        ScalarLit::Z(_) => ScalarLit::Z(BigInt::one()),
+        ScalarLit::Q { .. } => ScalarLit::Q {
+            num: BigInt::one(),
+            den: BigInt::one(),
+        },
+        ScalarLit::Fp { modulus, .. } => {
+            ScalarLit::fp(BigInt::one(), modulus.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("invalid Fp modulus".to_owned())
+            })?
+        }
+    };
+    if exp == 0 {
+        return Ok(one);
+    }
+    if exp == 1 {
+        check_scalar_lit_bits(base, "poly_lower const pow")?;
+        return Ok(base.clone());
+    }
+    let mut acc = one;
+    let mut cur = base.clone();
+    let mut k = exp;
+    while k > 0 {
+        tick_poly_lower_step("poly_lower const pow")?;
+        if k & 1 == 1 {
+            acc = fold_mul_const(&acc, &cur)?;
+        }
+        k >>= 1;
+        if k > 0 {
+            cur = fold_mul_const(&cur, &cur)?;
+        }
+    }
+    Ok(acc)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PolyLowerError {
@@ -171,21 +478,28 @@ pub fn scalar_from_typed_ir_value(
     }
 }
 
-/// `PolyExpr` 内で参照されている全状態変数名（`PolyExpr::StateVar(v)`）を収集する。
+/// `PolyExpr` 内で参照されている全状態変数名（`PolyExpr::StateVar(v)`）を収集する（共有 DAG 上で O(|V|) 反復走査）。
 pub fn collect_poly_state_vars(poly: &PolyExpr, out: &mut BTreeSet<String>) {
-    match poly {
-        PolyExpr::StateVar(v) => {
-            out.insert(v.clone());
+    let mut stack = vec![poly];
+    let mut seen: HashSet<usize> = HashSet::new();
+    while let Some(node) = stack.pop() {
+        if !seen.insert(node as *const PolyExpr as usize) {
+            continue;
         }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_state_vars(a, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_poly_state_vars(a, out);
-            collect_poly_state_vars(b, out);
+        match node {
+            PolyExpr::StateVar(v) => {
+                out.insert(v.clone());
+            }
+            PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => stack.push(a),
+            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+                stack.push(b);
+                stack.push(a);
+            }
+            PolyExpr::Const(_)
+            | PolyExpr::ArgVar(_)
+            | PolyExpr::ParamVar(_)
+            | PolyExpr::Unobserved { .. } => {}
         }
-        PolyExpr::Const(_)
-        | PolyExpr::ArgVar(_)
-        | PolyExpr::ParamVar(_)
-        | PolyExpr::Unobserved { .. } => {}
     }
 }
 
@@ -194,6 +508,7 @@ pub fn formula_to_poly_equations(
     expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
 ) -> Result<Vec<PolyExpr>, PolyLowerError> {
+    let _guard = PolyLowerGuard::enter();
     formula_to_poly_equations_depth(expr, env, 0)
 }
 
@@ -202,6 +517,7 @@ fn formula_to_poly_equations_depth(
     env: &PolyLowerEnv<'_>,
     depth: usize,
 ) -> Result<Vec<PolyExpr>, PolyLowerError> {
+    tick_poly_lower_step("formula_to_poly_equations")?;
     if depth >= MAX_VIEW_INLINE_DEPTH {
         return Err(PolyLowerError::NonPolynomial(
             "view expansion depth exceeded".to_owned(),
@@ -269,13 +585,27 @@ pub fn expr_to_poly(
     env: &PolyLowerEnv<'_>,
     depth: usize,
 ) -> Result<PolyExpr, PolyLowerError> {
+    let _guard = PolyLowerGuard::enter();
+    expr_to_poly_inner(expr, env, depth)
+}
+
+fn expr_to_poly_inner(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    depth: usize,
+) -> Result<PolyExpr, PolyLowerError> {
+    tick_poly_lower_step("expr_to_poly")?;
     if depth >= MAX_VIEW_INLINE_DEPTH {
         return Err(PolyLowerError::NonPolynomial(
             "view expansion depth exceeded".to_owned(),
         ));
     }
     match &expr.kind {
-        TypedExprKind::Int(n) => Ok(PolyExpr::constant(int_to_scalar(n, &env.domain)?)),
+        TypedExprKind::Int(n) => {
+            let lit = int_to_scalar(n, &env.domain)?;
+            check_scalar_lit_bits(&lit, "expr_to_poly int")?;
+            Ok(PolyExpr::constant(lit))
+        }
         TypedExprKind::Rat { num, den } => {
             if !matches!(env.domain, CoeffDomain::Q) {
                 return Err(PolyLowerError::UnsupportedCoeffDomain(format!(
@@ -283,9 +613,10 @@ pub fn expr_to_poly(
                     env.domain
                 )));
             }
-            ScalarLit::rat(num.clone(), den.clone())
-                .map(PolyExpr::constant)
-                .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero denominator".into()))
+            let lit = ScalarLit::rat(num.clone(), den.clone())
+                .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero denominator".into()))?;
+            check_scalar_lit_bits(&lit, "expr_to_poly rat")?;
+            Ok(PolyExpr::constant(lit))
         }
         TypedExprKind::Fp { value, modulus } => {
             if env.domain != CoeffDomain::Fp(modulus.clone()) {
@@ -294,9 +625,11 @@ pub fn expr_to_poly(
                     modulus, env.domain
                 )));
             }
-            ScalarLit::fp(value.clone(), modulus.clone())
-                .map(PolyExpr::constant)
-                .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("invalid Fp literal".into()))
+            let lit = ScalarLit::fp(value.clone(), modulus.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain("invalid Fp literal".into())
+            })?;
+            check_scalar_lit_bits(&lit, "expr_to_poly fp")?;
+            Ok(PolyExpr::constant(lit))
         }
         TypedExprKind::Var(name) => {
             if let Some(p) = env.var_polys.get(name) {
@@ -347,27 +680,54 @@ pub fn expr_to_poly(
         TypedExprKind::Unary {
             op: UnaryOp::Neg,
             expr: inner,
-        } => Ok(PolyExpr::negate(expr_to_poly(inner, env, depth)?)),
+        } => {
+            let ip = expr_to_poly_inner(inner, env, depth)?;
+            if let PolyExpr::Const(ref c) = ip {
+                Ok(PolyExpr::constant(fold_neg_const(c)?))
+            } else {
+                Ok(PolyExpr::negate(ip))
+            }
+        }
         TypedExprKind::Pow { base, exp } => {
-            Ok(PolyExpr::pow(expr_to_poly(base, env, depth)?, *exp))
+            let bp = expr_to_poly_inner(base, env, depth)?;
+            if let PolyExpr::Const(ref c) = bp {
+                Ok(PolyExpr::constant(fold_pow_const(c, *exp)?))
+            } else {
+                Ok(PolyExpr::pow(bp, *exp))
+            }
         }
         TypedExprKind::Binary { op, lhs, rhs } => {
-            let lp = expr_to_poly(lhs, env, depth)?;
-            let rp = expr_to_poly(rhs, env, depth)?;
+            let lp = expr_to_poly_inner(lhs, env, depth)?;
+            let rp = expr_to_poly_inner(rhs, env, depth)?;
             match op {
-                BinaryOp::Add => Ok(PolyExpr::sum(lp, rp)),
-                BinaryOp::Sub => Ok(PolyExpr::diff(lp, rp)),
-                BinaryOp::Mul => Ok(PolyExpr::prod(lp, rp)),
+                BinaryOp::Add => match (&lp, &rp) {
+                    (PolyExpr::Const(a), PolyExpr::Const(b)) => {
+                        Ok(PolyExpr::constant(fold_add_sub_const(a, b, false)?))
+                    }
+                    _ => Ok(PolyExpr::sum(lp, rp)),
+                },
+                BinaryOp::Sub => match (&lp, &rp) {
+                    (PolyExpr::Const(a), PolyExpr::Const(b)) => {
+                        Ok(PolyExpr::constant(fold_add_sub_const(a, b, true)?))
+                    }
+                    _ => Ok(PolyExpr::diff(lp, rp)),
+                },
+                BinaryOp::Mul => match (&lp, &rp) {
+                    (PolyExpr::Const(a), PolyExpr::Const(b)) => {
+                        Ok(PolyExpr::constant(fold_mul_const(a, b)?))
+                    }
+                    _ => Ok(PolyExpr::prod(lp, rp)),
+                },
                 _ => Err(PolyLowerError::NonPolynomial(format!(
                     "operator `{op:?}` is not a polynomial ring operator"
                 ))),
             }
         }
         TypedExprKind::Let { name, value, body } => {
-            let vp = expr_to_poly(value, env, depth)?;
+            let vp = expr_to_poly_inner(value, env, depth)?;
             let mut next = env.clone();
             next.var_polys.insert(name.clone(), vp);
-            expr_to_poly(body, &next, depth)
+            expr_to_poly_inner(body, &next, depth)
         }
         _ => Err(PolyLowerError::NonPolynomial(
             "non-polynomial expression construct".to_owned(),
@@ -478,7 +838,35 @@ fn inline_view_typed_call(
     depth: usize,
 ) -> Result<PolyExpr, PolyLowerError> {
     let sub = build_view_sub_env(v, args, env, depth)?;
-    expr_to_poly(&v.body, &sub, depth + 1)
+    let key = ViewCallCacheKey {
+        ir_ptr: env.ir as *const UnifiedIr as usize,
+        snapshot_id: env.snapshot_id.map(str::to_owned),
+        domain: env.domain.clone(),
+        view_qname: v.qname.clone(),
+        field_vars: sub
+            .field_vars
+            .iter()
+            .map(|(k, val)| (k.clone(), val.clone()))
+            .collect(),
+        post_field_vars: sub
+            .post_field_vars
+            .iter()
+            .map(|(k, val)| (k.clone(), val.clone()))
+            .collect(),
+        var_polys: sub
+            .var_polys
+            .iter()
+            .map(|(k, val)| (k.clone(), val.clone()))
+            .collect(),
+    };
+    if let Some(cached) = POLY_LOWER_SESSION.with(|s| s.borrow().view_cache.get(&key).cloned()) {
+        return Ok(cached);
+    }
+    let lowered = expr_to_poly_inner(&v.body, &sub, depth + 1)?;
+    POLY_LOWER_SESSION.with(|s| {
+        s.borrow_mut().view_cache.insert(key, lowered.clone());
+    });
+    Ok(lowered)
 }
 
 fn map_alg_err_to_poly_lower(err: AlgebraError) -> PolyLowerError {
@@ -558,6 +946,7 @@ pub fn poly_to_affine_row(
     var_names: &[String],
     domain: &CoeffDomain,
 ) -> Result<(Vec<ScalarLit>, ScalarLit), PolyLowerError> {
+    let _guard = PolyLowerGuard::enter();
     let mut unobserved = BTreeSet::new();
     poly.collect_unobserved(&mut unobserved);
     if !unobserved.is_empty() {
@@ -568,6 +957,8 @@ pub fn poly_to_affine_row(
             poly,
             var_names,
             &BigInt::zero(),
+            false,
+            false,
             |s| match s {
                 ScalarLit::Z(n) => Ok(n.clone()),
                 _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
@@ -580,6 +971,8 @@ pub fn poly_to_affine_row(
             poly,
             var_names,
             &Rat::zero(),
+            false,
+            true,
             |s| match s {
                 ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()).ok_or_else(|| {
                     PolyLowerError::UnsupportedCoeffDomain("zero denominator".into())
@@ -613,6 +1006,8 @@ pub fn poly_to_affine_row(
                 poly,
                 var_names,
                 &zero_fp,
+                true,
+                false,
                 |s| match s {
                     ScalarLit::Fp { value, modulus } if modulus == m => {
                         Ok(zero_fp.with_same_modulus(BigInt::from(value.clone())))
@@ -634,10 +1029,12 @@ fn eval_affine_to_lits<C: RingCoeff>(
     poly: &PolyExpr,
     var_names: &[String],
     zero: &C,
+    is_fp: bool,
+    is_q: bool,
     lit_to_c: impl Fn(&ScalarLit) -> Result<C, PolyLowerError>,
     c_to_lit: impl Fn(&C) -> Result<ScalarLit, PolyLowerError>,
 ) -> Result<(Vec<ScalarLit>, ScalarLit), PolyLowerError> {
-    let affine = eval_affine_poly_ring(poly, var_names, zero, &lit_to_c)?;
+    let affine = eval_affine_poly_ring(poly, var_names, zero, is_fp, is_q, &lit_to_c)?;
     let row = affine
         .coeffs
         .iter()
@@ -653,111 +1050,300 @@ struct RingAffForm<C> {
     constant: C,
 }
 
+fn check_ring_coeff_bits<C: RingCoeff>(c: &C, context: &str) -> Result<(), PolyLowerError> {
+    let max_bits = active_max_bigint_bits();
+    let bits = c.coeff_max_bits();
+    if bits > max_bits {
+        return Err(PolyLowerError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
+            format!("{context}: scalar bit length {bits} exceeds limit ({max_bits})"),
+        ));
+    }
+    Ok(())
+}
+
+fn checked_ring_mul<C: RingCoeff>(
+    a: &C,
+    b: &C,
+    is_fp: bool,
+    is_q: bool,
+    context: &str,
+) -> Result<C, PolyLowerError> {
+    if !is_fp && !a.coeff_is_zero() && !b.coeff_is_zero() {
+        let max_bits = active_max_bigint_bits();
+        let ab = a.coeff_max_bits();
+        let bb = b.coeff_max_bits();
+        if is_q {
+            let est = ab.saturating_add(bb);
+            if est > max_bits.saturating_mul(2) {
+                return Err(PolyLowerError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bits, est),
+                    format!(
+                        "{context}: rational multiplication estimated bit length {est} exceeds limit ({max_bits})"
+                    ),
+                ));
+            }
+        } else {
+            let lower_bound = ab.saturating_add(bb).saturating_sub(1);
+            if lower_bound > max_bits {
+                return Err(PolyLowerError::resource_limit(
+                    ResourceLimitInfo::new("max_bigint_bits", max_bits, lower_bound),
+                    format!(
+                        "{context}: BigInt multiplication estimated bit length {lower_bound} exceeds limit ({max_bits})"
+                    ),
+                ));
+            }
+        }
+    }
+    let res = a.mul_ref(b);
+    check_ring_coeff_bits(&res, context)?;
+    Ok(res)
+}
+
 fn eval_affine_poly_ring<C: RingCoeff>(
     poly: &PolyExpr,
     var_names: &[String],
     zero: &C,
+    is_fp: bool,
+    is_q: bool,
     lit_to_c: &impl Fn(&ScalarLit) -> Result<C, PolyLowerError>,
 ) -> Result<RingAffForm<C>, PolyLowerError> {
+    enum AffFrame<'a> {
+        Visit(&'a PolyExpr),
+        Memoize(usize),
+        Neg,
+        Add,
+        Sub,
+        Mul,
+        Pow(u32),
+    }
+
     let nvars = var_names.len();
-    match poly {
-        PolyExpr::Const(s) => Ok(RingAffForm {
-            coeffs: vec![zero.zero_like(); nvars],
-            constant: lit_to_c(s)?,
-        }),
-        PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
-            let idx = var_names.iter().position(|n| n == v).ok_or_else(|| {
-                PolyLowerError::NonPolynomial(format!("undeclared linear variable `{v}`"))
-            })?;
-            let mut coeffs = vec![zero.zero_like(); nvars];
-            coeffs[idx] = zero.one_like();
-            Ok(RingAffForm {
-                coeffs,
-                constant: zero.zero_like(),
-            })
-        }
-        PolyExpr::Neg(inner) => {
-            let f = eval_affine_poly_ring(inner, var_names, zero, lit_to_c)?;
-            Ok(RingAffForm {
-                coeffs: f.coeffs.iter().map(RingCoeff::neg_ref).collect(),
-                constant: f.constant.neg_ref(),
-            })
-        }
-        PolyExpr::Add(a, b) => {
-            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
-            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
-            Ok(RingAffForm {
-                coeffs: fa
-                    .coeffs
-                    .iter()
-                    .zip(fb.coeffs.iter())
-                    .map(|(x, y)| x.add_ref(y))
-                    .collect(),
-                constant: fa.constant.add_ref(&fb.constant),
-            })
-        }
-        PolyExpr::Sub(a, b) => {
-            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
-            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
-            Ok(RingAffForm {
-                coeffs: fa
-                    .coeffs
-                    .iter()
-                    .zip(fb.coeffs.iter())
-                    .map(|(x, y)| x.sub_ref(y))
-                    .collect(),
-                constant: fa.constant.sub_ref(&fb.constant),
-            })
-        }
-        PolyExpr::Mul(a, b) => {
-            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
-            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
-            if fa.coeffs.iter().all(RingCoeff::coeff_is_zero) {
-                Ok(RingAffForm {
-                    coeffs: fb.coeffs.iter().map(|c| fa.constant.mul_ref(c)).collect(),
-                    constant: fa.constant.mul_ref(&fb.constant),
-                })
-            } else if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
-                Ok(RingAffForm {
-                    coeffs: fa.coeffs.iter().map(|c| c.mul_ref(&fb.constant)).collect(),
-                    constant: fa.constant.mul_ref(&fb.constant),
-                })
-            } else {
-                Err(PolyLowerError::Nonlinear(
-                    "nonlinear variable product in affine extraction".to_owned(),
-                ))
-            }
-        }
-        PolyExpr::Pow(base, exp) => {
-            if *exp == 0 {
-                Ok(RingAffForm {
-                    coeffs: vec![zero.zero_like(); nvars],
-                    constant: zero.one_like(),
-                })
-            } else if *exp == 1 {
-                eval_affine_poly_ring(base, var_names, zero, lit_to_c)
-            } else {
-                let fb = eval_affine_poly_ring(base, var_names, zero, lit_to_c)?;
-                if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
-                    let mut c = zero.one_like();
-                    for _ in 0..*exp {
-                        c = c.mul_ref(&fb.constant);
+    let mut work = vec![AffFrame::Visit(poly)];
+    let mut vals: Vec<RingAffForm<C>> = Vec::new();
+    let mut memo: HashMap<usize, RingAffForm<C>> = HashMap::new();
+
+    while let Some(frame) = work.pop() {
+        match frame {
+            AffFrame::Visit(node) => {
+                tick_poly_lower_step("eval_affine_poly_ring")?;
+                match node {
+                    PolyExpr::Const(s) => {
+                        let c = lit_to_c(s)?;
+                        check_ring_coeff_bits(&c, "eval_affine_poly_ring const")?;
+                        vals.push(RingAffForm {
+                            coeffs: vec![zero.zero_like(); nvars],
+                            constant: c,
+                        });
                     }
-                    Ok(RingAffForm {
-                        coeffs: vec![zero.zero_like(); nvars],
-                        constant: c,
-                    })
+                    PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
+                        let idx = var_names.iter().position(|n| n == v).ok_or_else(|| {
+                            PolyLowerError::NonPolynomial(format!(
+                                "undeclared linear variable `{v}`"
+                            ))
+                        })?;
+                        let mut coeffs = vec![zero.zero_like(); nvars];
+                        coeffs[idx] = zero.one_like();
+                        vals.push(RingAffForm {
+                            coeffs,
+                            constant: zero.zero_like(),
+                        });
+                    }
+                    PolyExpr::Unobserved { slot, .. } => {
+                        return Err(PolyLowerError::Unobserved(BTreeSet::from([slot.clone()])));
+                    }
+                    PolyExpr::Neg(inner) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(AffFrame::Memoize(ptr));
+                            work.push(AffFrame::Neg);
+                            work.push(AffFrame::Visit(inner));
+                        }
+                    }
+                    PolyExpr::Add(a, b) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(AffFrame::Memoize(ptr));
+                            work.push(AffFrame::Add);
+                            work.push(AffFrame::Visit(b));
+                            work.push(AffFrame::Visit(a));
+                        }
+                    }
+                    PolyExpr::Sub(a, b) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(AffFrame::Memoize(ptr));
+                            work.push(AffFrame::Sub);
+                            work.push(AffFrame::Visit(b));
+                            work.push(AffFrame::Visit(a));
+                        }
+                    }
+                    PolyExpr::Mul(a, b) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(AffFrame::Memoize(ptr));
+                            work.push(AffFrame::Mul);
+                            work.push(AffFrame::Visit(b));
+                            work.push(AffFrame::Visit(a));
+                        }
+                    }
+                    PolyExpr::Pow(base, exp) => {
+                        if *exp == 0 {
+                            vals.push(RingAffForm {
+                                coeffs: vec![zero.zero_like(); nvars],
+                                constant: zero.one_like(),
+                            });
+                        } else if *exp == 1 {
+                            work.push(AffFrame::Visit(base));
+                        } else {
+                            let ptr = node as *const PolyExpr as usize;
+                            if let Some(cached) = memo.get(&ptr) {
+                                vals.push(cached.clone());
+                            } else {
+                                work.push(AffFrame::Memoize(ptr));
+                                work.push(AffFrame::Pow(*exp));
+                                work.push(AffFrame::Visit(base));
+                            }
+                        }
+                    }
+                }
+            }
+            AffFrame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
+            }
+            AffFrame::Neg => {
+                let f = vals.pop().expect("affine neg");
+                vals.push(RingAffForm {
+                    coeffs: f.coeffs.iter().map(RingCoeff::neg_ref).collect(),
+                    constant: f.constant.neg_ref(),
+                });
+            }
+            AffFrame::Add => {
+                let fb = vals.pop().expect("affine add rhs");
+                let fa = vals.pop().expect("affine add lhs");
+                let mut coeffs = Vec::with_capacity(nvars);
+                for (x, y) in fa.coeffs.iter().zip(fb.coeffs.iter()) {
+                    let s = x.add_ref(y);
+                    check_ring_coeff_bits(&s, "eval_affine_poly_ring add")?;
+                    coeffs.push(s);
+                }
+                let constant = fa.constant.add_ref(&fb.constant);
+                check_ring_coeff_bits(&constant, "eval_affine_poly_ring add")?;
+                vals.push(RingAffForm { coeffs, constant });
+            }
+            AffFrame::Sub => {
+                let fb = vals.pop().expect("affine sub rhs");
+                let fa = vals.pop().expect("affine sub lhs");
+                let mut coeffs = Vec::with_capacity(nvars);
+                for (x, y) in fa.coeffs.iter().zip(fb.coeffs.iter()) {
+                    let s = x.sub_ref(y);
+                    check_ring_coeff_bits(&s, "eval_affine_poly_ring sub")?;
+                    coeffs.push(s);
+                }
+                let constant = fa.constant.sub_ref(&fb.constant);
+                check_ring_coeff_bits(&constant, "eval_affine_poly_ring sub")?;
+                vals.push(RingAffForm { coeffs, constant });
+            }
+            AffFrame::Mul => {
+                let fb = vals.pop().expect("affine mul rhs");
+                let fa = vals.pop().expect("affine mul lhs");
+                if fa.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                    let mut coeffs = Vec::with_capacity(nvars);
+                    for c in &fb.coeffs {
+                        coeffs.push(checked_ring_mul(
+                            &fa.constant,
+                            c,
+                            is_fp,
+                            is_q,
+                            "eval_affine_poly_ring mul",
+                        )?);
+                    }
+                    let constant = checked_ring_mul(
+                        &fa.constant,
+                        &fb.constant,
+                        is_fp,
+                        is_q,
+                        "eval_affine_poly_ring mul",
+                    )?;
+                    vals.push(RingAffForm { coeffs, constant });
+                } else if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                    let mut coeffs = Vec::with_capacity(nvars);
+                    for c in &fa.coeffs {
+                        coeffs.push(checked_ring_mul(
+                            c,
+                            &fb.constant,
+                            is_fp,
+                            is_q,
+                            "eval_affine_poly_ring mul",
+                        )?);
+                    }
+                    let constant = checked_ring_mul(
+                        &fa.constant,
+                        &fb.constant,
+                        is_fp,
+                        is_q,
+                        "eval_affine_poly_ring mul",
+                    )?;
+                    vals.push(RingAffForm { coeffs, constant });
                 } else {
-                    Err(PolyLowerError::Nonlinear(
+                    return Err(PolyLowerError::Nonlinear(
+                        "nonlinear variable product in affine extraction".to_owned(),
+                    ));
+                }
+            }
+            AffFrame::Pow(exp) => {
+                let fb = vals.pop().expect("affine pow");
+                if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                    let mut acc = zero.one_like();
+                    let mut base = fb.constant;
+                    let mut k = exp;
+                    while k > 0 {
+                        tick_poly_lower_step("eval_affine_poly_ring pow")?;
+                        if k & 1 == 1 {
+                            acc = checked_ring_mul(
+                                &acc,
+                                &base,
+                                is_fp,
+                                is_q,
+                                "eval_affine_poly_ring pow",
+                            )?;
+                        }
+                        k >>= 1;
+                        if k > 0 {
+                            base = checked_ring_mul(
+                                &base,
+                                &base,
+                                is_fp,
+                                is_q,
+                                "eval_affine_poly_ring pow",
+                            )?;
+                        }
+                    }
+                    vals.push(RingAffForm {
+                        coeffs: vec![zero.zero_like(); nvars],
+                        constant: acc,
+                    });
+                } else {
+                    return Err(PolyLowerError::Nonlinear(
                         "nonlinear power in affine extraction".to_owned(),
-                    ))
+                    ));
                 }
             }
         }
-        PolyExpr::Unobserved { slot, .. } => {
-            Err(PolyLowerError::Unobserved(BTreeSet::from([slot.clone()])))
-        }
     }
+
+    vals.pop()
+        .ok_or_else(|| PolyLowerError::NonPolynomial("empty affine evaluation".to_owned()))
 }
 
 /// `ScalarLit` を型 `ty`（`Bool` 非零判定含む）の `IrValue` へ変換する。
@@ -1011,5 +1597,149 @@ mod issue7040_tests {
             }
             other => panic!("expected Undetermined outcome, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn issue7086_constant_squaring_hits_max_bigint_bits_without_oom() {
+        let schema = "schema S version 1 {\n  entity E \"e\" {\n    x: Z \"x\";\n  }\n}\n";
+        let mut let_chain_2 = String::from("let a_0 = 2 in ");
+        for k in 1..=24 {
+            let_chain_2.push_str(&format!(
+                "let a_{k} = a_{prev} * a_{prev} in ",
+                prev = k - 1
+            ));
+        }
+        let_chain_2.push_str("a_24 == e.x");
+        let law =
+            format!("law L using S {{\n  invariant required big_c(e: E) {{ {let_chain_2} }}\n}}\n");
+        let map = "archmap M using S {\n  origin o0 observed via static_analysis @ \"src/a.rs:1\";\n  snapshot v1 by o0 {\n    subject e1: E { x = 1; }\n  }\n}\n";
+        let ir = build_ir(schema, &law, map);
+        let inv = &ir.constraint_system.invariants["L.big_c"];
+        let env = PolyLowerEnv {
+            ir: &ir,
+            snapshot_id: Some("v1"),
+            domain: CoeffDomain::Z,
+            var_polys: BTreeMap::new(),
+            entity_params: BTreeSet::from(["e".to_owned()]),
+            field_vars: BTreeMap::from([(("e".to_owned(), "x".to_owned()), PolyExpr::state("x"))]),
+            post_field_vars: BTreeMap::new(),
+            arg_vars: BTreeMap::new(),
+        };
+        let err = formula_to_poly_equations(&inv.body, &env).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                PolyLowerError::ResourceLimitExceeded { ref info, .. }
+                    if info.limit_name == "max_bigint_bits"
+            ),
+            "expected max_bigint_bits, got {err:?}"
+        );
+
+        let mut let_chain_65536 = String::from("let a_0 = 65536 in ");
+        for k in 1..=24 {
+            let_chain_65536.push_str(&format!(
+                "let a_{k} = a_{prev} * a_{prev} in ",
+                prev = k - 1
+            ));
+        }
+        let_chain_65536.push_str("a_24 == e.x");
+        let law2 = format!(
+            "law L using S {{\n  invariant required big_c2(e: E) {{ {let_chain_65536} }}\n}}\n"
+        );
+        let ir2 = build_ir(schema, &law2, map);
+        let inv2 = &ir2.constraint_system.invariants["L.big_c2"];
+        let env2 = PolyLowerEnv { ir: &ir2, ..env };
+        let err2 = formula_to_poly_equations(&inv2.body, &env2).unwrap_err();
+        assert!(
+            matches!(
+                err2,
+                PolyLowerError::ResourceLimitExceeded { ref info, .. }
+                    if info.limit_name == "max_bigint_bits"
+            ),
+            "expected max_bigint_bits, got {err2:?}"
+        );
+    }
+
+    #[test]
+    fn issue7086_diamond_view_dag_and_control_cancellation() {
+        let schema = "schema S version 1 {\n  entity E \"e\" {\n    x: Z \"x\";\n  }\n}\n";
+        let mut views = String::from("  view v_0(e: E): Z = e.x;\n");
+        for k in 1..=25 {
+            views.push_str(&format!(
+                "  view v_{k}(e: E): Z = v_{prev}(e) + v_{prev}(e);\n",
+                prev = k - 1
+            ));
+        }
+        let law = format!(
+            "law L using S {{\n{views}  invariant required inv(e: E) {{ v_25(e) == 0 }}\n}}\n"
+        );
+        let map = "archmap M using S {\n  origin o0 observed via static_analysis @ \"src/a.rs:1\";\n  snapshot v1 by o0 {\n    subject e1: E { x = 0; }\n  }\n}\n";
+        let ir = build_ir(schema, &law, map);
+        let inv = &ir.constraint_system.invariants["L.inv"];
+        let env = PolyLowerEnv {
+            ir: &ir,
+            snapshot_id: Some("v1"),
+            domain: CoeffDomain::Z,
+            var_polys: BTreeMap::new(),
+            entity_params: BTreeSet::from(["e".to_owned()]),
+            field_vars: BTreeMap::from([(("e".to_owned(), "x".to_owned()), PolyExpr::state("x"))]),
+            post_field_vars: BTreeMap::new(),
+            arg_vars: BTreeMap::new(),
+        };
+        let eqs = formula_to_poly_equations(&inv.body, &env).unwrap();
+        assert_eq!(eqs.len(), 1);
+        let (row, rhs) = poly_to_affine_row(&eqs[0], &["x".to_owned()], &CoeffDomain::Z).unwrap();
+        assert_eq!(row, vec![ScalarLit::int(1i64 << 25)]);
+        assert_eq!(rhs, ScalarLit::int(0));
+
+        // Control cancellation (Timeout / SIGINT / SIGTERM) must interrupt lowering immediately
+        for (sig, flag) in [
+            (Signal::Timeout, archsig_common::control::TIMEOUT_FLAG),
+            (Signal::Int, 2),
+            (Signal::Term, 15),
+        ] {
+            let stopped = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(flag));
+            let ctrl = archsig_common::control::Control::from_signal_flag(stopped, 2, 15);
+            let res = archsig_shigure::control::run_with_context(&ir.limits, &ctrl, || {
+                formula_to_poly_equations(&inv.body, &env)
+            });
+            assert!(
+                matches!(res, Err(PolyLowerError::Cancelled { signal, .. }) if signal == sig),
+                "expected Cancelled({sig:?}), got {res:?}"
+            );
+        }
+
+        // Verify command entrypoints propagate Control cancellation with canonical exit codes (124 / 130 / 143)
+        for (sig, flag, expected_exit) in [
+            (Signal::Timeout, archsig_common::control::TIMEOUT_FLAG, 124),
+            (Signal::Int, 2, 130),
+            (Signal::Term, 15, 143),
+        ] {
+            let stopped = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(flag));
+            let ctrl = archsig_common::control::Control::from_signal_flag(stopped, 2, 15);
+            let ctx = crate::shigure_bridge::CompileCtx {
+                ir: &ir,
+                control: &ctrl,
+                state_dir: None,
+                no_cache: true,
+                no_fsync: true,
+                source_freshness: archsig_ir::SourceFreshness::Fresh,
+            };
+            let req = crate::compose::ComposeRequest::Visibility {
+                snapshots: vec!["v1".to_owned()],
+                exposes: Vec::new(),
+                change: None,
+            };
+            let (env_resp, _) = crate::compose::compile_and_run_compose(&ctx, &req).unwrap();
+            assert_eq!(env_resp.exit_code, expected_exit, "signal={sig:?}");
+        }
+
+        // Fixed limit `max_poly_lower_steps` must map to AskHuman (not AdjustLimit)
+        let action = crate::shigure_silence::build_adjust_limit_action(
+            "max_poly_lower_steps",
+            MAX_POLY_LOWER_STEPS as u64,
+            (MAX_POLY_LOWER_STEPS + 1) as u64,
+        );
+        assert!(matches!(action, archsig_ir::NextAction::AskHuman { .. }));
     }
 }

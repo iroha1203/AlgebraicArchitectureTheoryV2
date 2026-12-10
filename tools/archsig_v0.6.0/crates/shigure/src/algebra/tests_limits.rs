@@ -334,7 +334,7 @@ fn poly_expr_expand_substitute_q_linear_and_z_syzygy_enforce_limits() {
         ..Default::default()
     };
     let expr = PolyExpr::Pow(
-        Box::new(PolyExpr::state("x") + PolyExpr::state("y") + PolyExpr::int(1)),
+        std::sync::Arc::new(PolyExpr::state("x") + PolyExpr::state("y") + PolyExpr::int(1)),
         3,
     );
     let expand_err = with_active_limits(&strict_terms, || Poly::from_expr_q(&expr, &bindings))

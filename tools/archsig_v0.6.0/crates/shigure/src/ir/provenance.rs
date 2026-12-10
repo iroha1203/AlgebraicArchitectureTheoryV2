@@ -38,7 +38,7 @@ impl OriginKind {
 }
 
 /// 元の Atom 定義・Law・ArchMap の位置への由来参照。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SourceRef {
     pub origin_id: String,
     pub kind: OriginKind,

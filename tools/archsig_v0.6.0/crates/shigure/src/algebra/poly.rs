@@ -584,7 +584,15 @@ impl<C: RingCoeff> Poly<C> {
         }
         let mut out = Self::zero(self.num_vars, self.zero_coeff.clone());
         let mut mul_steps = 0usize;
-        for (m1, c1) in &self.terms {
+        // 先頭・末尾の単項式を交互に掛けることで、項数が max_poly_terms を超過する積を早期検出する。
+        let mut outer = self.terms.iter();
+        let mut take_front = true;
+        while let Some((m1, c1)) = if take_front {
+            outer.next()
+        } else {
+            outer.next_back()
+        } {
+            take_front = !take_front;
             for (m2, c2) in &other.terms {
                 if mul_steps & 31 == 0 {
                     crate::control::check_cancelled(context)?;
@@ -595,11 +603,24 @@ impl<C: RingCoeff> Poly<C> {
                 })?;
                 let prod = c1.mul_ref(c2);
                 limits.check_coeff(&prod, context)?;
-                out.add_term(mono.clone(), prod);
-                if let Some(updated) = out.terms.get(&mono) {
-                    limits.check_coeff(updated, context)?;
+                if prod.coeff_is_zero() {
+                    continue;
                 }
-                limits.check_poly_terms(out.terms.len(), context)?;
+                match out.terms.entry(mono) {
+                    std::collections::btree_map::Entry::Vacant(v) => {
+                        v.insert(prod);
+                        limits.check_poly_terms(out.terms.len(), context)?;
+                    }
+                    std::collections::btree_map::Entry::Occupied(mut o) => {
+                        let sum = o.get().add_ref(&prod);
+                        if sum.coeff_is_zero() {
+                            o.remove();
+                        } else {
+                            limits.check_coeff(&sum, context)?;
+                            *o.get_mut() = sum;
+                        }
+                    }
+                }
             }
         }
         Ok(out)
@@ -637,7 +658,17 @@ impl<C: RingCoeff> Poly<C> {
     /// 単項式指数のオーバーフロー・係数ビット長・多項式項数上限を検査しながら冪乗する。
     pub fn checked_pow_bounded(
         &self,
-        mut exp: u32,
+        exp: u32,
+        limits: &crate::limits::ShigureLimits,
+        context: &str,
+    ) -> Result<Self, AlgebraError> {
+        self.checked_pow_bounded_u64(u64::from(exp), limits, context)
+    }
+
+    /// `u64` 指数に対する上限付き冪乗（標数 0 の 2 項式および同符号多項式では項数下界 `exp + 1` を事前検査）。
+    pub fn checked_pow_bounded_u64(
+        &self,
+        mut exp: u64,
         limits: &crate::limits::ShigureLimits,
         context: &str,
     ) -> Result<Self, AlgebraError> {
@@ -648,6 +679,28 @@ impl<C: RingCoeff> Poly<C> {
             return Ok(Self::zero(self.num_vars, self.zero_coeff.clone()));
         }
         limits.check_poly(self, context)?;
+        if self.zero_coeff.is_char_zero() && self.terms.len() >= 2 {
+            // 標数 0 では (a*m1 + b*m2)^n の項数は二項定理より厳密に n + 1。
+            // また全係数が同符号の多項式 f では最小〜最大単項式鎖が相殺されないため項数は n + 1 以上。
+            let exact_or_lower_bound = self.terms.len() == 2 || {
+                let mut signs = self.terms.values().map(RingCoeff::coeff_sign_nonzero);
+                matches!(signs.next(), Some(Some(s0)) if signs.all(|s| s == Some(s0)))
+            };
+            if exact_or_lower_bound {
+                let min_terms = exp.saturating_add(1);
+                if min_terms > limits.max_poly_terms as u64 {
+                    return Err(AlgebraError::ResourceLimitExceeded {
+                        limit_name: "max_poly_terms".to_owned(),
+                        limit: limits.max_poly_terms as u64,
+                        observed: min_terms,
+                        detail: format!(
+                            "{context}: polynomial power term count {min_terms} exceeds limit ({})",
+                            limits.max_poly_terms
+                        ),
+                    });
+                }
+            }
+        }
         let mut result = Self::one(self.num_vars, self.zero_coeff.clone());
         let mut base = self.clone();
         while exp > 0 {

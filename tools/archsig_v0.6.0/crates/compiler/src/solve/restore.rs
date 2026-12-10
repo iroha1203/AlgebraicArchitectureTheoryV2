@@ -555,7 +555,10 @@ mod tests {
 
     #[test]
     fn eval_poly_expr_at_checked_bounds_large_pow_and_cancellation() {
-        let pow_expr = PolyExpr::Pow(Box::new(PolyExpr::Const(ScalarLit::int(2))), 1_000_000);
+        let pow_expr = PolyExpr::Pow(
+            std::sync::Arc::new(PolyExpr::Const(ScalarLit::int(2))),
+            1_000_000,
+        );
         let err = eval_poly_expr_at_checked(
             &pow_expr,
             &BTreeMap::new(),

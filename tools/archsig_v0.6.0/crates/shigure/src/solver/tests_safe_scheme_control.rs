@@ -47,7 +47,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                     id: "Settled".into(),
                     laws: vec![SafeSchemeLawSpec {
                         name: "balanced".into(),
-                        poly: PolyExpr::Sub(Box::new(pv("total")), Box::new(pv("paid"))),
+                        poly: PolyExpr::Sub(
+                            std::sync::Arc::new(pv("total")),
+                            std::sync::Arc::new(pv("paid")),
+                        ),
                     }],
                 },
             ],
@@ -60,7 +63,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                     updates: BTreeMap::from([
                         (
                             "total".into(),
-                            PolyExpr::Add(Box::new(pv("total")), Box::new(one.clone())),
+                            PolyExpr::Add(
+                                std::sync::Arc::new(pv("total")),
+                                std::sync::Arc::new(one.clone()),
+                            ),
                         ),
                         ("paid".into(), pv("paid")),
                     ]),
@@ -148,7 +154,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                     updates: BTreeMap::from([
                         (
                             "x".into(),
-                            PolyExpr::Add(Box::new(pv("x")), Box::new(one.clone())),
+                            PolyExpr::Add(
+                                std::sync::Arc::new(pv("x")),
+                                std::sync::Arc::new(one.clone()),
+                            ),
                         ),
                         ("y".into(), pv("y")),
                     ]),
@@ -162,7 +171,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                         ("x".into(), pv("x")),
                         (
                             "y".into(),
-                            PolyExpr::Add(Box::new(pv("y")), Box::new(one.clone())),
+                            PolyExpr::Add(
+                                std::sync::Arc::new(pv("y")),
+                                std::sync::Arc::new(one.clone()),
+                            ),
                         ),
                     ]),
                 },
@@ -215,7 +227,10 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             id: "Active".into(),
             laws: vec![SafeSchemeLawSpec {
                 name: "inv".into(),
-                poly: PolyExpr::Sub(Box::new(pv("bal")), Box::new(pv("tot"))),
+                poly: PolyExpr::Sub(
+                    std::sync::Arc::new(pv("bal")),
+                    std::sync::Arc::new(pv("tot")),
+                ),
             }],
         }],
         control_transitions: vec![SafeSchemeControlTransitionSpec {
@@ -226,11 +241,11 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             updates: BTreeMap::from([
                 (
                     "bal".into(),
-                    PolyExpr::Add(Box::new(pv("bal")), Box::new(pa("u"))),
+                    PolyExpr::Add(std::sync::Arc::new(pv("bal")), std::sync::Arc::new(pa("u"))),
                 ),
                 (
                     "tot".into(),
-                    PolyExpr::Add(Box::new(pv("tot")), Box::new(pa("u"))),
+                    PolyExpr::Add(std::sync::Arc::new(pv("tot")), std::sync::Arc::new(pa("u"))),
                 ),
             ]),
         }],
@@ -270,7 +285,7 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             arg_vars: vec!["u".into()],
             updates: BTreeMap::from([(
                 "x".into(),
-                PolyExpr::Add(Box::new(pv("x")), Box::new(pa("u"))),
+                PolyExpr::Add(std::sync::Arc::new(pv("x")), std::sync::Arc::new(pa("u"))),
             )]),
         }],
         initial_states: vec![SafeSchemeInitialStateSpec {
@@ -306,7 +321,7 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
                 id: "Done".into(),
                 laws: vec![SafeSchemeLawSpec {
                     name: "sq".into(),
-                    poly: PolyExpr::Pow(Box::new(pv("x")), 2),
+                    poly: PolyExpr::Pow(std::sync::Arc::new(pv("x")), 2),
                 }],
             },
         ],
@@ -318,8 +333,8 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             updates: BTreeMap::from([(
                 "x".into(),
                 PolyExpr::Add(
-                    Box::new(PolyExpr::Pow(Box::new(pv("x")), 2)),
-                    Box::new(pv("x")),
+                    std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pv("x")), 2)),
+                    std::sync::Arc::new(pv("x")),
                 ),
             )]),
         }],
@@ -416,10 +431,10 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             updates: BTreeMap::from([(
                 "x".into(),
                 PolyExpr::Add(
-                    Box::new(pv("x")),
-                    Box::new(PolyExpr::Add(
-                        Box::new(PolyExpr::Pow(Box::new(pa("u")), 2)),
-                        Box::new(pa("u")),
+                    std::sync::Arc::new(pv("x")),
+                    std::sync::Arc::new(PolyExpr::Add(
+                        std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pa("u")), 2)),
+                        std::sync::Arc::new(pa("u")),
                     )),
                 ),
             )]),
@@ -466,10 +481,10 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             updates: BTreeMap::from([(
                 "x".into(),
                 PolyExpr::Add(
-                    Box::new(pv("x")),
-                    Box::new(PolyExpr::Sub(
-                        Box::new(PolyExpr::Pow(Box::new(pa("u")), 2)),
-                        Box::new(pa("u")),
+                    std::sync::Arc::new(pv("x")),
+                    std::sync::Arc::new(PolyExpr::Sub(
+                        std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pa("u")), 2)),
+                        std::sync::Arc::new(pa("u")),
                     )),
                 ),
             )]),
@@ -518,22 +533,22 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             updates: BTreeMap::from([(
                 "x".into(),
                 PolyExpr::Add(
-                    Box::new(pv("x")),
-                    Box::new(PolyExpr::Add(
-                        Box::new(PolyExpr::Mul(
-                            Box::new(PolyExpr::Sub(
-                                Box::new(PolyExpr::Const(lit_for(
+                    std::sync::Arc::new(pv("x")),
+                    std::sync::Arc::new(PolyExpr::Add(
+                        std::sync::Arc::new(PolyExpr::Mul(
+                            std::sync::Arc::new(PolyExpr::Sub(
+                                std::sync::Arc::new(PolyExpr::Const(lit_for(
                                     &CoeffDomain::Fp(BigUint::from(2u32)),
                                     1,
                                 ))),
-                                Box::new(pa("u")),
+                                std::sync::Arc::new(pa("u")),
                             )),
-                            Box::new(PolyExpr::Add(
-                                Box::new(PolyExpr::Pow(Box::new(pa("v")), 2)),
-                                Box::new(pa("v")),
+                            std::sync::Arc::new(PolyExpr::Add(
+                                std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pa("v")), 2)),
+                                std::sync::Arc::new(pa("v")),
                             )),
                         )),
-                        Box::new(pa("u")),
+                        std::sync::Arc::new(pa("u")),
                     )),
                 ),
             )]),

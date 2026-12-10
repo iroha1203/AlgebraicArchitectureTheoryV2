@@ -229,7 +229,7 @@ pub(crate) fn build_discrete_branches(
                 nb.weight = if d_idx == 0 {
                     ind_p
                 } else {
-                    PolyExpr::Mul(Box::new(nb.weight), Box::new(ind_p))
+                    PolyExpr::prod(nb.weight, ind_p)
                 };
                 next.push(nb);
             }
@@ -350,10 +350,10 @@ pub(crate) fn linearize_branch_polys_weighted(
     }
     let mut acc: Option<PolyExpr> = None;
     for (br, poly) in branches.iter().zip(branch_polys) {
-        let term = PolyExpr::Mul(Box::new(br.weight.clone()), Box::new(poly.clone()));
+        let term = PolyExpr::prod(br.weight.clone(), poly.clone());
         acc = Some(match acc {
             None => term,
-            Some(prev) => PolyExpr::Add(Box::new(prev), Box::new(term)),
+            Some(prev) => PolyExpr::sum(prev, term),
         });
     }
     acc.unwrap_or_else(|| PolyExpr::Const(zero_lit))

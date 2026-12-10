@@ -164,23 +164,32 @@ fn issue6930_fp_groebner_large_prime_cantor_zassenhaus_and_quotient() {
         ExprBindings::from_slices(&["y1".into(), "y2".into()], &[], &["c".into()]).unwrap();
     let g_a = Poly::from_expr_fp(
         &PolyExpr::Sub(
-            Box::new(sv("y1")),
-            Box::new(PolyExpr::Mul(Box::new(pv("c")), Box::new(sv("y2")))),
+            std::sync::Arc::new(sv("y1")),
+            std::sync::Arc::new(PolyExpr::Mul(
+                std::sync::Arc::new(pv("c")),
+                std::sync::Arc::new(sv("y2")),
+            )),
         ),
         &sp_bind,
         &p5,
     )
     .unwrap();
     let g_b = Poly::from_expr_fp(
-        &PolyExpr::Sub(Box::new(sv("y1")), Box::new(PolyExpr::pow(sv("y2"), 2))),
+        &PolyExpr::Sub(
+            std::sync::Arc::new(sv("y1")),
+            std::sync::Arc::new(PolyExpr::pow(sv("y2"), 2)),
+        ),
         &sp_bind,
         &p5,
     )
     .unwrap();
     let tgt_ok = Poly::from_expr_fp(
         &PolyExpr::Sub(
-            Box::new(PolyExpr::Mul(Box::new(pv("c")), Box::new(sv("y2")))),
-            Box::new(PolyExpr::pow(sv("y2"), 2)),
+            std::sync::Arc::new(PolyExpr::Mul(
+                std::sync::Arc::new(pv("c")),
+                std::sync::Arc::new(sv("y2")),
+            )),
+            std::sync::Arc::new(PolyExpr::pow(sv("y2"), 2)),
         ),
         &sp_bind,
         &p5,

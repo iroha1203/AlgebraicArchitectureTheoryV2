@@ -238,17 +238,11 @@ fn lift_z_poly_to_q(expr: &PolyExpr) -> PolyExpr {
             num: n.clone(),
             den: BigInt::from(1u8),
         }),
-        PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(lift_z_poly_to_q(a))),
-        PolyExpr::Add(a, b) => {
-            PolyExpr::Add(Box::new(lift_z_poly_to_q(a)), Box::new(lift_z_poly_to_q(b)))
-        }
-        PolyExpr::Sub(a, b) => {
-            PolyExpr::Sub(Box::new(lift_z_poly_to_q(a)), Box::new(lift_z_poly_to_q(b)))
-        }
-        PolyExpr::Mul(a, b) => {
-            PolyExpr::Mul(Box::new(lift_z_poly_to_q(a)), Box::new(lift_z_poly_to_q(b)))
-        }
-        PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(lift_z_poly_to_q(a)), *e),
+        PolyExpr::Neg(a) => PolyExpr::negate(lift_z_poly_to_q(a)),
+        PolyExpr::Add(a, b) => PolyExpr::sum(lift_z_poly_to_q(a), lift_z_poly_to_q(b)),
+        PolyExpr::Sub(a, b) => PolyExpr::diff(lift_z_poly_to_q(a), lift_z_poly_to_q(b)),
+        PolyExpr::Mul(a, b) => PolyExpr::prod(lift_z_poly_to_q(a), lift_z_poly_to_q(b)),
+        PolyExpr::Pow(a, e) => PolyExpr::pow(lift_z_poly_to_q(a), *e),
         other => other.clone(),
     }
 }

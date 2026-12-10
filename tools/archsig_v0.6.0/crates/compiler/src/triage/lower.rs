@@ -593,30 +593,37 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                         let out_ref = &results_buf;
                         scope.spawn(move || {
                             let worker_ctrl = worker_shared.into_control();
-                            let worker_lc = TriageLowerCtx {
-                                ir: ir_ref,
-                                snap_id: snap_id_ref,
-                                snap: snap_ref,
-                                selected_invs: selected_invs_ref,
-                                coeff_domain: coeff_domain_ref,
-                                coord_domains: coord_domains_ref,
-                                field_types: field_types_ref,
-                                covered_missing_coords: covered_ref,
-                                control: &worker_ctrl,
-                                dep_mode: dep_mode_val,
-                            };
-                            loop {
-                                let idx =
-                                    next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                let Some(&(subj_id, subj)) = subjs_ref.get(idx) else {
-                                    break;
-                                };
-                                let res =
-                                    lower_single_triage_subject(&worker_lc, env_ref, subj_id, subj);
-                                if let Ok(mut slot) = out_ref[idx].lock() {
-                                    *slot = Some(res);
-                                }
-                            }
+                            archsig_shigure::control::run_with_context(
+                                &ir_ref.limits,
+                                &worker_ctrl,
+                                || {
+                                    let worker_lc = TriageLowerCtx {
+                                        ir: ir_ref,
+                                        snap_id: snap_id_ref,
+                                        snap: snap_ref,
+                                        selected_invs: selected_invs_ref,
+                                        coeff_domain: coeff_domain_ref,
+                                        coord_domains: coord_domains_ref,
+                                        field_types: field_types_ref,
+                                        covered_missing_coords: covered_ref,
+                                        control: &worker_ctrl,
+                                        dep_mode: dep_mode_val,
+                                    };
+                                    loop {
+                                        let idx = next_ref
+                                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                        let Some(&(subj_id, subj)) = subjs_ref.get(idx) else {
+                                            break;
+                                        };
+                                        let res = lower_single_triage_subject(
+                                            &worker_lc, env_ref, subj_id, subj,
+                                        );
+                                        if let Ok(mut slot) = out_ref[idx].lock() {
+                                            *slot = Some(res);
+                                        }
+                                    }
+                                },
+                            );
                         });
                     }
                 });

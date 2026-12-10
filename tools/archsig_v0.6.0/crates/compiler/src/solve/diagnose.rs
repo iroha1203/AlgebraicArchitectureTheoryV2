@@ -611,20 +611,20 @@ fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
         PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
             PolyExpr::StateVar(v.clone())
         }
-        PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(lift_poly_expr_domain(a, target))),
-        PolyExpr::Add(a, b) => PolyExpr::Add(
-            Box::new(lift_poly_expr_domain(a, target)),
-            Box::new(lift_poly_expr_domain(b, target)),
+        PolyExpr::Neg(a) => PolyExpr::negate(lift_poly_expr_domain(a, target)),
+        PolyExpr::Add(a, b) => PolyExpr::sum(
+            lift_poly_expr_domain(a, target),
+            lift_poly_expr_domain(b, target),
         ),
-        PolyExpr::Sub(a, b) => PolyExpr::Sub(
-            Box::new(lift_poly_expr_domain(a, target)),
-            Box::new(lift_poly_expr_domain(b, target)),
+        PolyExpr::Sub(a, b) => PolyExpr::diff(
+            lift_poly_expr_domain(a, target),
+            lift_poly_expr_domain(b, target),
         ),
-        PolyExpr::Mul(a, b) => PolyExpr::Mul(
-            Box::new(lift_poly_expr_domain(a, target)),
-            Box::new(lift_poly_expr_domain(b, target)),
+        PolyExpr::Mul(a, b) => PolyExpr::prod(
+            lift_poly_expr_domain(a, target),
+            lift_poly_expr_domain(b, target),
         ),
-        PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(lift_poly_expr_domain(a, target)), *e),
+        PolyExpr::Pow(a, e) => PolyExpr::pow(lift_poly_expr_domain(a, target), *e),
         other => other.clone(),
     }
 }
