@@ -334,6 +334,15 @@ pub fn compile_and_run_compose(
     ctx: &CompileCtx<'_>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_compose_inner(ctx, req)
+    })
+}
+
+fn compile_and_run_compose_inner(
+    ctx: &CompileCtx<'_>,
+    req: &ComposeRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     if let Err(sig) = ctx
         .control
         .checkpoint(archsig_common::control::Checkpoint::Work)

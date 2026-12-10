@@ -55,17 +55,17 @@ pub(crate) fn cz(n: i64) -> PolyExpr {
 }
 
 pub(crate) fn add(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Add(Box::new(a), Box::new(b))
+    PolyExpr::sum(a, b)
 }
 
 pub(crate) fn sub(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Sub(Box::new(a), Box::new(b))
+    PolyExpr::diff(a, b)
 }
 
 pub(crate) fn mul(a: PolyExpr, b: PolyExpr) -> PolyExpr {
-    PolyExpr::Mul(Box::new(a), Box::new(b))
+    PolyExpr::prod(a, b)
 }
 
 pub(crate) fn pow(a: PolyExpr, e: u32) -> PolyExpr {
-    PolyExpr::Pow(Box::new(a), e)
+    PolyExpr::pow(a, e)
 }

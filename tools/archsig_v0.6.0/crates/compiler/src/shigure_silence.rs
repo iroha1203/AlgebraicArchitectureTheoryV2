@@ -28,7 +28,7 @@ pub(crate) fn build_adjust_limit_action(
     }
     if matches!(
         limit_name,
-        "max_cech_simplices" | "max_eval_steps" | "max_expand_rounds"
+        "max_cech_simplices" | "max_eval_steps" | "max_expand_rounds" | "max_poly_lower_steps"
     ) {
         let guidance = match limit_name {
             "max_cech_simplices" => {
@@ -37,6 +37,7 @@ pub(crate) fn build_adjust_limit_action(
             "max_eval_steps" => {
                 "simplify expression complexity or reduce non-memoizable recursive/Fn evaluation volume"
             }
+            "max_poly_lower_steps" => "simplify polynomial constraint or view nesting complexity",
             _ => "reduce constraint complexity or split the workspace scope",
         };
         return NextAction::AskHuman {

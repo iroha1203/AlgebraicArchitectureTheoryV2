@@ -370,7 +370,7 @@ fn lift_h4_and_h10_relative_cone_two_context_cech_and_finish_snap_recovery() {
             ],
             raw_read_diff: Some(RawReadComparisonSpec {
                 label: "raw_read_diff".into(),
-                expr: PolyExpr::Neg(Box::new(mul(sv("mu"), sv("delta")))),
+                expr: PolyExpr::Neg(std::sync::Arc::new(mul(sv("mu"), sv("delta")))),
                 negated: true,
             }),
         }),
@@ -989,7 +989,7 @@ mod extra {
     }
 
     fn neg(a: PolyExpr) -> PolyExpr {
-        PolyExpr::Neg(Box::new(a))
+        PolyExpr::Neg(std::sync::Arc::new(a))
     }
 
     fn np(name: &str, expr: PolyExpr) -> NamedPoly {
@@ -1328,7 +1328,10 @@ mod extra {
             ring_params: vec![],
             laws: vec![np(
                 "sum_law",
-                sub(sv("T"), PolyExpr::Add(Box::new(sv("X")), Box::new(sv("Y")))),
+                sub(
+                    sv("T"),
+                    PolyExpr::Add(std::sync::Arc::new(sv("X")), std::sync::Arc::new(sv("Y"))),
+                ),
             )],
             extension: SquareZeroSpec::TruncatedPoly {
                 var_name: "eps".into(),
@@ -1572,7 +1575,10 @@ mod extra {
             ring_params: vec![],
             laws: vec![np(
                 "sum_law",
-                sub(sv("T"), PolyExpr::Add(Box::new(sv("X")), Box::new(sv("Y")))),
+                sub(
+                    sv("T"),
+                    PolyExpr::Add(std::sync::Arc::new(sv("X")), std::sync::Arc::new(sv("Y"))),
+                ),
             )],
             extension: SquareZeroSpec::TruncatedPoly {
                 var_name: "eps".into(),

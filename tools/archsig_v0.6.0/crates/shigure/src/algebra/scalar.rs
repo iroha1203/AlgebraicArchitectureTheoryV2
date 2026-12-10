@@ -44,6 +44,14 @@ pub trait RingCoeff: Clone + Eq + fmt::Debug + fmt::Display {
     }
     /// 係数の多倍長整数表現における最大ビット長を返す。
     fn coeff_max_bits(&self) -> u64;
+    /// 係数環が標数 0（`Z` / `Q`）かを返す（`Fp` は `false`）。
+    fn is_char_zero(&self) -> bool {
+        false
+    }
+    /// 順序付き標数 0 環における非零係数の符号（`Some(1)` / `Some(-1)`）。零または順序なし環は `None`。
+    fn coeff_sign_nonzero(&self) -> Option<i8> {
+        None
+    }
     /// 係数を `ScalarLit` へ lossless 変換する。
     fn to_scalar_lit(&self) -> ScalarLit;
     /// `self` と同じ係数環に属すると見なして `ScalarLit` を係数へ変換する（整数リテラルは当該環へ埋込む）。
@@ -94,6 +102,20 @@ impl RingCoeff for BigInt {
 
     fn coeff_max_bits(&self) -> u64 {
         self.bits()
+    }
+
+    fn is_char_zero(&self) -> bool {
+        true
+    }
+
+    fn coeff_sign_nonzero(&self) -> Option<i8> {
+        if self.is_positive() {
+            Some(1)
+        } else if self.is_negative() {
+            Some(-1)
+        } else {
+            None
+        }
     }
 
     fn to_scalar_lit(&self) -> ScalarLit {
@@ -394,6 +416,20 @@ impl Div for &Rat {
 impl RingCoeff for Rat {
     fn coeff_is_zero(&self) -> bool {
         Rat::is_zero(self)
+    }
+
+    fn is_char_zero(&self) -> bool {
+        true
+    }
+
+    fn coeff_sign_nonzero(&self) -> Option<i8> {
+        if self.num().is_positive() {
+            Some(1)
+        } else if self.num().is_negative() {
+            Some(-1)
+        } else {
+            None
+        }
     }
 
     fn coeff_is_one(&self) -> bool {

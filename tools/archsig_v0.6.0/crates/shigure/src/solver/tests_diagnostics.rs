@@ -449,16 +449,16 @@ fn d1_general_locally_closed_dimension_realization() {
                 NamedPoly {
                     name: "g2".into(),
                     expr: PolyExpr::Sub(
-                        Box::new(PolyExpr::StateVar("y".into())),
-                        Box::new(q_const(1)),
+                        std::sync::Arc::new(PolyExpr::StateVar("y".into())),
+                        std::sync::Arc::new(q_const(1)),
                     ),
                     provenance: None,
                 },
                 NamedPoly {
                     name: "g3".into(),
                     expr: PolyExpr::Add(
-                        Box::new(PolyExpr::StateVar("x".into())),
-                        Box::new(PolyExpr::StateVar("z".into())),
+                        std::sync::Arc::new(PolyExpr::StateVar("x".into())),
+                        std::sync::Arc::new(PolyExpr::StateVar("z".into())),
                     ),
                     provenance: None,
                 },
@@ -854,13 +854,13 @@ fn fp_base_stratification_r_point_and_fail_closed_boundaries() {
             base_relations: vec![NamedPoly {
                 name: "curve".into(),
                 expr: PolyExpr::Sub(
-                    Box::new(PolyExpr::Mul(
-                        Box::new(PolyExpr::StateVar("lambda".into())),
-                        Box::new(PolyExpr::StateVar("mu".into())),
+                    std::sync::Arc::new(PolyExpr::Mul(
+                        std::sync::Arc::new(PolyExpr::StateVar("lambda".into())),
+                        std::sync::Arc::new(PolyExpr::StateVar("mu".into())),
                     )),
-                    Box::new(PolyExpr::Mul(
-                        Box::new(PolyExpr::StateVar("lambda".into())),
-                        Box::new(PolyExpr::StateVar("lambda".into())),
+                    std::sync::Arc::new(PolyExpr::Mul(
+                        std::sync::Arc::new(PolyExpr::StateVar("lambda".into())),
+                        std::sync::Arc::new(PolyExpr::StateVar("lambda".into())),
                     )),
                 ),
                 provenance: None,

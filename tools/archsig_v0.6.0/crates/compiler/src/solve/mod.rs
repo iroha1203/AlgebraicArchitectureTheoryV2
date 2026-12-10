@@ -338,6 +338,15 @@ pub fn compile_and_run_solve(
     ctx: &CompileCtx<'_>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_solve_inner(ctx, req)
+    })
+}
+
+fn compile_and_run_solve_inner(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     validate_solve_flags(req)?;
     let snap_id =
         resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;

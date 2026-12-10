@@ -7,7 +7,7 @@ use crate::ir::term::{PolyExpr, ScalarLit};
 use crate::limits::ShigureLimitsExt;
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 /// 多項式環計算で発生し得るエラー。
@@ -253,6 +253,61 @@ where
     expand_expr_with_limits(expr, bindings, zero, lit_to_coeff, &limits)
 }
 
+/// 2 つの `PolyExpr` が同一ポインタまたは直下の子 `Arc` ポインタまで完全一致するかを O(1) で判定する。
+fn same_expr_shallow(a: &PolyExpr, b: &PolyExpr) -> bool {
+    if std::ptr::eq(a, b) {
+        return true;
+    }
+    match (a, b) {
+        (PolyExpr::Neg(x), PolyExpr::Neg(y)) => std::sync::Arc::ptr_eq(x, y),
+        (PolyExpr::Add(x1, x2), PolyExpr::Add(y1, y2))
+        | (PolyExpr::Sub(x1, x2), PolyExpr::Sub(y1, y2))
+        | (PolyExpr::Mul(x1, x2), PolyExpr::Mul(y1, y2)) => {
+            std::sync::Arc::ptr_eq(x1, y1) && std::sync::Arc::ptr_eq(x2, y2)
+        }
+        (PolyExpr::Pow(x, e1), PolyExpr::Pow(y, e2)) => e1 == e2 && std::sync::Arc::ptr_eq(x, y),
+        (PolyExpr::Const(x), PolyExpr::Const(y)) => x == y,
+        (PolyExpr::StateVar(x), PolyExpr::StateVar(y))
+        | (PolyExpr::ArgVar(x), PolyExpr::ArgVar(y))
+        | (PolyExpr::ParamVar(x), PolyExpr::ParamVar(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// `Mul(a, a)`（共有二乗）および `Pow(e, k)` の連鎖を `(base, total_exp)` へ畳む。
+/// `u64` 乗算がオーバーフローする段で打ち切り、`node == cur^{exp}` の厳密等式を常に維持する。
+fn extract_power_chain(node: &PolyExpr) -> Option<(&PolyExpr, u64)> {
+    let mut cur = node;
+    let mut exp: u64 = 1;
+    let mut matched = false;
+    loop {
+        match cur {
+            PolyExpr::Mul(a, b) if same_expr_shallow(a, b) => {
+                let Some(next) = exp.checked_mul(2) else {
+                    break;
+                };
+                exp = next;
+                cur = a;
+                matched = true;
+            }
+            PolyExpr::Pow(e, k) if *k >= 1 => {
+                let Some(next) = exp.checked_mul(u64::from(*k)) else {
+                    break;
+                };
+                exp = next;
+                cur = e;
+                matched = true;
+            }
+            _ => break,
+        }
+    }
+    if matched && exp >= 2 {
+        Some((cur, exp))
+    } else {
+        None
+    }
+}
+
 fn expand_expr_with_limits<C, F>(
     expr: &PolyExpr,
     bindings: &ExprBindings,
@@ -264,83 +319,167 @@ where
     C: RingCoeff,
     F: Fn(&ScalarLit) -> Result<C, AlgebraError>,
 {
-    crate::control::check_cancelled("poly_expr_expand")?;
+    enum ExpandFrame<'a> {
+        Visit(&'a PolyExpr),
+        Memoize(usize),
+        Neg,
+        Add,
+        Sub,
+        Mul,
+        Pow(u64),
+    }
+
     let n = bindings.num_vars();
-    match expr {
-        PolyExpr::Const(lit) => {
-            let c = lit_to_coeff(lit)?;
-            limits.check_coeff(&c, "poly_expr const")?;
-            Ok(Poly::constant(n, c))
-        }
-        PolyExpr::StateVar(v) => {
-            let idx = bindings
-                .state_index(v)
-                .ok_or_else(|| AlgebraError::UnknownVariable {
-                    name: format!("state:{v}"),
-                })?;
-            Ok(Poly::var(n, idx, zero.clone()))
-        }
-        PolyExpr::ArgVar(v) => {
-            let idx = bindings
-                .arg_index(v)
-                .ok_or_else(|| AlgebraError::UnknownVariable {
-                    name: format!("arg:{v}"),
-                })?;
-            Ok(Poly::var(n, idx, zero.clone()))
-        }
-        PolyExpr::ParamVar(v) => {
-            let idx = bindings
-                .param_index(v)
-                .ok_or_else(|| AlgebraError::UnknownVariable {
-                    name: format!("param:{v}"),
-                })?;
-            Ok(Poly::var(n, idx, zero.clone()))
-        }
-        PolyExpr::Unobserved { slot, .. } => Err(AlgebraError::UnobservedDependency {
-            slots: vec![slot.clone()],
-        }),
-        PolyExpr::Neg(e) => {
-            let p = expand_expr_with_limits(e, bindings, zero, lit_to_coeff, limits)?.neg();
-            limits.check_poly(&p, "poly_expr neg")?;
-            Ok(p)
-        }
-        PolyExpr::Add(..) | PolyExpr::Sub(..) => {
-            let mut rest = Vec::new();
-            let mut cur = expr;
-            loop {
-                match cur {
+    let mut work = vec![ExpandFrame::Visit(expr)];
+    let mut vals: Vec<Poly<C>> = Vec::new();
+    let mut memo: HashMap<usize, Poly<C>> = HashMap::new();
+
+    while let Some(frame) = work.pop() {
+        match frame {
+            ExpandFrame::Visit(node) => {
+                crate::control::check_cancelled("poly_expr_expand")?;
+                match node {
+                    PolyExpr::Const(lit) => {
+                        let c = lit_to_coeff(lit)?;
+                        limits.check_coeff(&c, "poly_expr const")?;
+                        vals.push(Poly::constant(n, c));
+                    }
+                    PolyExpr::StateVar(v) => {
+                        let idx = bindings.state_index(v).ok_or_else(|| {
+                            AlgebraError::UnknownVariable {
+                                name: format!("state:{v}"),
+                            }
+                        })?;
+                        vals.push(Poly::var(n, idx, zero.clone()));
+                    }
+                    PolyExpr::ArgVar(v) => {
+                        let idx =
+                            bindings
+                                .arg_index(v)
+                                .ok_or_else(|| AlgebraError::UnknownVariable {
+                                    name: format!("arg:{v}"),
+                                })?;
+                        vals.push(Poly::var(n, idx, zero.clone()));
+                    }
+                    PolyExpr::ParamVar(v) => {
+                        let idx = bindings.param_index(v).ok_or_else(|| {
+                            AlgebraError::UnknownVariable {
+                                name: format!("param:{v}"),
+                            }
+                        })?;
+                        vals.push(Poly::var(n, idx, zero.clone()));
+                    }
+                    PolyExpr::Unobserved { slot, .. } => {
+                        return Err(AlgebraError::UnobservedDependency {
+                            slots: vec![slot.clone()],
+                        });
+                    }
+                    PolyExpr::Neg(e) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Neg);
+                            work.push(ExpandFrame::Visit(e));
+                        }
+                    }
                     PolyExpr::Add(a, b) => {
-                        rest.push((b.as_ref(), false));
-                        cur = a;
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Add);
+                            work.push(ExpandFrame::Visit(b));
+                            work.push(ExpandFrame::Visit(a));
+                        }
                     }
                     PolyExpr::Sub(a, b) => {
-                        rest.push((b.as_ref(), true));
-                        cur = a;
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Sub);
+                            work.push(ExpandFrame::Visit(b));
+                            work.push(ExpandFrame::Visit(a));
+                        }
                     }
-                    _ => break,
+                    PolyExpr::Mul(a, b) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else if let Some((base, total_exp)) = extract_power_chain(node) {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Pow(total_exp));
+                            work.push(ExpandFrame::Visit(base));
+                        } else {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Mul);
+                            work.push(ExpandFrame::Visit(b));
+                            work.push(ExpandFrame::Visit(a));
+                        }
+                    }
+                    PolyExpr::Pow(e, exp) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else if let Some((base, total_exp)) = extract_power_chain(node) {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Pow(total_exp));
+                            work.push(ExpandFrame::Visit(base));
+                        } else {
+                            work.push(ExpandFrame::Memoize(ptr));
+                            work.push(ExpandFrame::Pow(u64::from(*exp)));
+                            work.push(ExpandFrame::Visit(e));
+                        }
+                    }
                 }
             }
-            let mut acc = expand_expr_with_limits(cur, bindings, zero, lit_to_coeff, limits)?;
-            for (rhs_expr, is_sub) in rest.into_iter().rev() {
-                crate::control::check_cancelled("poly_expr_add_sub")?;
-                let rhs = expand_expr_with_limits(rhs_expr, bindings, zero, lit_to_coeff, limits)?;
-                acc = if is_sub {
-                    acc.checked_sub_bounded(&rhs, limits, "poly_expr sub")?
-                } else {
-                    acc.checked_add_bounded(&rhs, limits, "poly_expr add")?
-                };
+            ExpandFrame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
             }
-            Ok(acc)
+            ExpandFrame::Neg => {
+                let p = vals.pop().expect("expand neg").neg();
+                limits.check_poly(&p, "poly_expr neg")?;
+                vals.push(p);
+            }
+            ExpandFrame::Add => {
+                crate::control::check_cancelled("poly_expr_add_sub")?;
+                let rhs = vals.pop().expect("expand add rhs");
+                let lhs = vals.pop().expect("expand add lhs");
+                let p = lhs.checked_add_bounded(&rhs, limits, "poly_expr add")?;
+                vals.push(p);
+            }
+            ExpandFrame::Sub => {
+                crate::control::check_cancelled("poly_expr_add_sub")?;
+                let rhs = vals.pop().expect("expand sub rhs");
+                let lhs = vals.pop().expect("expand sub lhs");
+                let p = lhs.checked_sub_bounded(&rhs, limits, "poly_expr sub")?;
+                vals.push(p);
+            }
+            ExpandFrame::Mul => {
+                crate::control::check_cancelled("poly_expr_mul")?;
+                let rhs = vals.pop().expect("expand mul rhs");
+                let lhs = vals.pop().expect("expand mul lhs");
+                let p = lhs.checked_mul_bounded(&rhs, limits, "poly_expr mul")?;
+                vals.push(p);
+            }
+            ExpandFrame::Pow(exp) => {
+                crate::control::check_cancelled("poly_expr_pow")?;
+                let base = vals.pop().expect("expand pow");
+                let p = base.checked_pow_bounded_u64(exp, limits, "poly_expr pow")?;
+                vals.push(p);
+            }
         }
-        PolyExpr::Mul(a, b) => expand_expr_with_limits(a, bindings, zero, lit_to_coeff, limits)?
-            .checked_mul_bounded(
-                &expand_expr_with_limits(b, bindings, zero, lit_to_coeff, limits)?,
-                limits,
-                "poly_expr mul",
-            ),
-        PolyExpr::Pow(e, exp) => expand_expr_with_limits(e, bindings, zero, lit_to_coeff, limits)?
-            .checked_pow_bounded(*exp, limits, "poly_expr pow"),
     }
+
+    vals.pop().ok_or_else(|| AlgebraError::OutOfScope {
+        detail: "empty polynomial expression expansion".to_owned(),
+    })
 }
 
 fn check_unobserved(expr: &PolyExpr) -> Result<(), AlgebraError> {
@@ -424,5 +563,79 @@ impl Poly<FpElem> {
                 actual: other.domain().to_string(),
             }),
         })
+    }
+}
+
+#[cfg(test)]
+mod issue7086_expand_tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    #[test]
+    fn repeated_squaring_symbolic_dag_hits_max_poly_terms_fast() {
+        // p_0 = x + 1, p_k = p_{k-1} * p_{k-1} (17 steps => degree 131072 > max_poly_terms 16384)
+        let mut cur = Arc::new(PolyExpr::sum(PolyExpr::state("x"), PolyExpr::int(1)));
+        for _ in 0..17 {
+            cur = Arc::new(PolyExpr::Mul(Arc::clone(&cur), Arc::clone(&cur)));
+        }
+        let expr = (*cur).clone();
+        let (order, bindings) = ExprBindings::from_slices(&["x".to_owned()], &[], &[]).unwrap();
+        assert_eq!(order.len(), 1);
+        let start = Instant::now();
+        let err = Poly::<BigInt>::from_expr_z(&expr, &bindings).unwrap_err();
+        let elapsed = start.elapsed();
+        assert!(
+            matches!(
+                err,
+                AlgebraError::ResourceLimitExceeded {
+                    ref limit_name,
+                    ..
+                } if limit_name == "max_poly_terms"
+            ),
+            "expected max_poly_terms, got {err:?}"
+        );
+        assert!(
+            elapsed.as_millis() < 2_000,
+            "memoized DAG expansion took too long: {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn power_chain_over_64_squarings_and_fp_frobenius_stay_exact() {
+        // (-1)^(2^64) = +1 (must NOT saturate exponent to odd u64::MAX and return -1)
+        let mut neg_one = Arc::new(PolyExpr::int(-1));
+        for _ in 0..64 {
+            neg_one = Arc::new(PolyExpr::Mul(Arc::clone(&neg_one), Arc::clone(&neg_one)));
+        }
+        let (_, b0) = ExprBindings::from_slices(&[], &[], &[]).unwrap();
+        let p_z = Poly::<BigInt>::from_expr_z(&neg_one, &b0).unwrap();
+        assert_eq!(p_z.constant_value(), BigInt::from(1));
+
+        // In Fp(5): 2^(2^64) == 2^(2^64 mod 4) == 2^0 == 1 (mod 5)
+        let mod5 = BigUint::from(5u32);
+        let mut two_fp = Arc::new(PolyExpr::Const(
+            ScalarLit::fp(BigInt::from(2), mod5.clone()).unwrap(),
+        ));
+        for _ in 0..64 {
+            two_fp = Arc::new(PolyExpr::Mul(Arc::clone(&two_fp), Arc::clone(&two_fp)));
+        }
+        let p_fp5 = Poly::<FpElem>::from_expr_fp(&two_fp, &b0, &mod5).unwrap();
+        assert_eq!(*p_fp5.constant_value().value(), BigUint::from(1u32));
+
+        // In Fp(2): (x + 1)^(2^15) = x^32768 + 1 has only 2 terms (< max_poly_terms = 16384)
+        let mod2 = BigUint::from(2u32);
+        let one_fp2 = PolyExpr::Const(ScalarLit::fp(BigInt::from(1), mod2.clone()).unwrap());
+        let mut binom_fp2 = Arc::new(PolyExpr::sum(PolyExpr::state("x"), one_fp2));
+        for _ in 0..15 {
+            binom_fp2 = Arc::new(PolyExpr::Mul(
+                Arc::clone(&binom_fp2),
+                Arc::clone(&binom_fp2),
+            ));
+        }
+        let (_, bx) = ExprBindings::from_slices(&["x".to_owned()], &[], &[]).unwrap();
+        let p_fp2 = Poly::<FpElem>::from_expr_fp(&binom_fp2, &bx, &mod2).unwrap();
+        assert_eq!(p_fp2.terms().len(), 2);
+        assert_eq!(p_fp2.total_degree(), 32768);
     }
 }

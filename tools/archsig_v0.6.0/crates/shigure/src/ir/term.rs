@@ -5,8 +5,10 @@ use archsig_common::canonical::Json;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, OnceLock};
 
 /// SHIGURE IR が扱う基礎係数域（Z / Q / F_p）。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -134,11 +136,13 @@ impl fmt::Display for ScalarLit {
     }
 }
 
-/// 状態座標・操作引数・探索パラメータ上の型付き多項式 / affine 構文木（G-140 P0.1）。
+/// 状態座標・操作引数・探索パラメータ上の型付き多項式 / affine 構文 DAG（G-140 P0.1）。
 ///
 /// 未観測値（`Unobserved`）を既知の零定数と型レベルで分離し、
-/// 深い平坦和でもスタックを枯渇させないよう `Clone`・`PartialEq`・`Display`・`Drop` を反復実装する。
-#[derive(Debug, Eq)]
+/// 子ノードを `Arc<PolyExpr>` で共有することで `Clone` を O(1) に保つ。
+/// 深い鎖やダイヤモンド DAG でもスタックを枯渇させないよう
+/// `PartialEq`・`Hash`・`Display`・`Drop` および各種走査を反復＋メモ化実装する。
+#[derive(Clone, Debug, Eq)]
 pub enum PolyExpr {
     Const(ScalarLit),
     /// 現在の phase に属する状態座標変数。
@@ -152,11 +156,11 @@ pub enum PolyExpr {
         slot: String,
         origin: Option<SourceRef>,
     },
-    Neg(Box<PolyExpr>),
-    Add(Box<PolyExpr>, Box<PolyExpr>),
-    Sub(Box<PolyExpr>, Box<PolyExpr>),
-    Mul(Box<PolyExpr>, Box<PolyExpr>),
-    Pow(Box<PolyExpr>, u32),
+    Neg(Arc<PolyExpr>),
+    Add(Arc<PolyExpr>, Arc<PolyExpr>),
+    Sub(Arc<PolyExpr>, Arc<PolyExpr>),
+    Mul(Arc<PolyExpr>, Arc<PolyExpr>),
+    Pow(Arc<PolyExpr>, u32),
 }
 
 impl PolyExpr {
@@ -192,29 +196,33 @@ impl PolyExpr {
     }
 
     pub fn negate(expr: PolyExpr) -> Self {
-        PolyExpr::Neg(Box::new(expr))
+        PolyExpr::Neg(Arc::new(expr))
     }
 
     pub fn sum(lhs: PolyExpr, rhs: PolyExpr) -> Self {
-        PolyExpr::Add(Box::new(lhs), Box::new(rhs))
+        PolyExpr::Add(Arc::new(lhs), Arc::new(rhs))
     }
 
     pub fn diff(lhs: PolyExpr, rhs: PolyExpr) -> Self {
-        PolyExpr::Sub(Box::new(lhs), Box::new(rhs))
+        PolyExpr::Sub(Arc::new(lhs), Arc::new(rhs))
     }
 
     pub fn prod(lhs: PolyExpr, rhs: PolyExpr) -> Self {
-        PolyExpr::Mul(Box::new(lhs), Box::new(rhs))
+        PolyExpr::Mul(Arc::new(lhs), Arc::new(rhs))
     }
 
     pub fn pow(base: PolyExpr, exp: u32) -> Self {
-        PolyExpr::Pow(Box::new(base), exp)
+        PolyExpr::Pow(Arc::new(base), exp)
     }
 
-    /// 式中に現れる未観測 slot 名をすべて収集する（深い木でもスタック安全な反復走査）。
+    /// 式中に現れる未観測 slot 名をすべて収集する（共有 DAG 上で O(|V|) 反復走査）。
     pub fn collect_unobserved(&self, out: &mut BTreeSet<String>) {
         let mut stack = vec![self];
+        let mut seen: HashSet<usize> = HashSet::new();
         while let Some(node) = stack.pop() {
+            if !seen.insert(node as *const PolyExpr as usize) {
+                continue;
+            }
             match node {
                 PolyExpr::Unobserved { slot, .. } => {
                     out.insert(slot.clone());
@@ -232,7 +240,7 @@ impl PolyExpr {
         }
     }
 
-    /// 式中の状態変数・引数変数・パラメータ変数の集合を収集する（反復走査）。
+    /// 式中の状態変数・引数変数・パラメータ変数の集合を収集する（共有 DAG 上で O(|V|) 反復走査）。
     pub fn collect_vars(
         &self,
         states: &mut BTreeSet<String>,
@@ -240,7 +248,11 @@ impl PolyExpr {
         params: &mut BTreeSet<String>,
     ) {
         let mut stack = vec![self];
+        let mut seen: HashSet<usize> = HashSet::new();
         while let Some(node) = stack.pop() {
+            if !seen.insert(node as *const PolyExpr as usize) {
+                continue;
+            }
             match node {
                 PolyExpr::StateVar(v) => {
                     states.insert(v.clone());
@@ -261,10 +273,14 @@ impl PolyExpr {
         }
     }
 
-    /// 式中のパラメータ変数（`ParamVar`）のみを収集する（反復走査）。
+    /// 式中のパラメータ変数（`ParamVar`）のみを収集する（共有 DAG 上で O(|V|) 反復走査）。
     pub fn collect_params(&self, params: &mut BTreeSet<String>) {
         let mut stack = vec![self];
+        let mut seen: HashSet<usize> = HashSet::new();
         while let Some(node) = stack.pop() {
+            if !seen.insert(node as *const PolyExpr as usize) {
+                continue;
+            }
             match node {
                 PolyExpr::ParamVar(v) => {
                     params.insert(v.clone());
@@ -282,41 +298,73 @@ impl PolyExpr {
         }
     }
 
-    /// 式が状態座標と操作引数について持つ最大次数を返す（パラメータ係数は次数 0、反復走査）。
+    /// 式が状態座標と操作引数について持つ最大次数を返す（パラメータ係数は次数 0、共有 DAG メモ化反復走査）。
     /// 未観測値（`Unobserved`）を含む式は次数未確定として `None` を返す。
     ///
     /// G-140 P0.1 の型付き affine term の適用条件検査に用いる。
     pub fn max_state_arg_degree(&self) -> Option<u32> {
         enum DegFrame<'a> {
             Visit(&'a PolyExpr),
+            Memoize(usize),
             Max2,
             Add2,
             MulConst(u32),
         }
         let mut work = vec![DegFrame::Visit(self)];
         let mut vals: Vec<u32> = Vec::new();
+        let mut memo: HashMap<usize, u32> = HashMap::new();
         while let Some(frame) = work.pop() {
             match frame {
                 DegFrame::Visit(node) => match node {
                     PolyExpr::Unobserved { .. } => return None,
                     PolyExpr::Const(_) | PolyExpr::ParamVar(_) => vals.push(0),
                     PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) => vals.push(1),
-                    PolyExpr::Neg(e) => work.push(DegFrame::Visit(e)),
+                    PolyExpr::Neg(e) => {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(&d) = memo.get(&ptr) {
+                            vals.push(d);
+                        } else {
+                            work.push(DegFrame::Memoize(ptr));
+                            work.push(DegFrame::Visit(e));
+                        }
+                    }
                     PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => {
-                        work.push(DegFrame::Max2);
-                        work.push(DegFrame::Visit(b));
-                        work.push(DegFrame::Visit(a));
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(&d) = memo.get(&ptr) {
+                            vals.push(d);
+                        } else {
+                            work.push(DegFrame::Memoize(ptr));
+                            work.push(DegFrame::Max2);
+                            work.push(DegFrame::Visit(b));
+                            work.push(DegFrame::Visit(a));
+                        }
                     }
                     PolyExpr::Mul(a, b) => {
-                        work.push(DegFrame::Add2);
-                        work.push(DegFrame::Visit(b));
-                        work.push(DegFrame::Visit(a));
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(&d) = memo.get(&ptr) {
+                            vals.push(d);
+                        } else {
+                            work.push(DegFrame::Memoize(ptr));
+                            work.push(DegFrame::Add2);
+                            work.push(DegFrame::Visit(b));
+                            work.push(DegFrame::Visit(a));
+                        }
                     }
                     PolyExpr::Pow(e, exp) => {
-                        work.push(DegFrame::MulConst(*exp));
-                        work.push(DegFrame::Visit(e));
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(&d) = memo.get(&ptr) {
+                            vals.push(d);
+                        } else {
+                            work.push(DegFrame::Memoize(ptr));
+                            work.push(DegFrame::MulConst(*exp));
+                            work.push(DegFrame::Visit(e));
+                        }
                     }
                 },
+                DegFrame::Memoize(ptr) => {
+                    let d = *vals.last()?;
+                    memo.insert(ptr, d);
+                }
                 DegFrame::Max2 => {
                     let b = vals.pop()?;
                     let a = vals.pop()?;
@@ -371,25 +419,31 @@ impl std::ops::Mul for PolyExpr {
     }
 }
 
+fn dummy_leaf_arc() -> Arc<PolyExpr> {
+    static DUMMY: OnceLock<Arc<PolyExpr>> = OnceLock::new();
+    Arc::clone(DUMMY.get_or_init(|| Arc::new(PolyExpr::Const(ScalarLit::Z(BigInt::from(0))))))
+}
+
 impl Drop for PolyExpr {
     fn drop(&mut self) {
-        let mut stack = Vec::new();
+        let mut stack: Vec<Arc<PolyExpr>> = Vec::new();
         take_poly_expr_children(self, &mut stack);
-        while let Some(mut node) = stack.pop() {
-            take_poly_expr_children(&mut node, &mut stack);
+        while let Some(arc) = stack.pop() {
+            if let Ok(mut node) = Arc::try_unwrap(arc) {
+                take_poly_expr_children(&mut node, &mut stack);
+            }
         }
     }
 }
 
-fn take_poly_expr_children(expr: &mut PolyExpr, stack: &mut Vec<PolyExpr>) {
-    let zero = || PolyExpr::Const(ScalarLit::Z(BigInt::from(0)));
+fn take_poly_expr_children(expr: &mut PolyExpr, stack: &mut Vec<Arc<PolyExpr>>) {
     match expr {
         PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => {
-            stack.push(std::mem::replace(&mut **a, zero()));
+            stack.push(std::mem::replace(a, dummy_leaf_arc()));
         }
         PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            stack.push(std::mem::replace(&mut **a, zero()));
-            stack.push(std::mem::replace(&mut **b, zero()));
+            stack.push(std::mem::replace(a, dummy_leaf_arc()));
+            stack.push(std::mem::replace(b, dummy_leaf_arc()));
         }
         PolyExpr::Const(_)
         | PolyExpr::StateVar(_)
@@ -399,86 +453,16 @@ fn take_poly_expr_children(expr: &mut PolyExpr, stack: &mut Vec<PolyExpr>) {
     }
 }
 
-impl Clone for PolyExpr {
-    fn clone(&self) -> Self {
-        enum CloneFrame<'a> {
-            Visit(&'a PolyExpr),
-            Neg,
-            Add,
-            Sub,
-            Mul,
-            Pow(u32),
-        }
-        let mut work = vec![CloneFrame::Visit(self)];
-        let mut out: Vec<PolyExpr> = Vec::new();
-        while let Some(frame) = work.pop() {
-            match frame {
-                CloneFrame::Visit(node) => match node {
-                    PolyExpr::Const(c) => out.push(PolyExpr::Const(c.clone())),
-                    PolyExpr::StateVar(v) => out.push(PolyExpr::StateVar(v.clone())),
-                    PolyExpr::ArgVar(v) => out.push(PolyExpr::ArgVar(v.clone())),
-                    PolyExpr::ParamVar(v) => out.push(PolyExpr::ParamVar(v.clone())),
-                    PolyExpr::Unobserved { slot, origin } => out.push(PolyExpr::Unobserved {
-                        slot: slot.clone(),
-                        origin: origin.clone(),
-                    }),
-                    PolyExpr::Neg(a) => {
-                        work.push(CloneFrame::Neg);
-                        work.push(CloneFrame::Visit(a));
-                    }
-                    PolyExpr::Add(a, b) => {
-                        work.push(CloneFrame::Add);
-                        work.push(CloneFrame::Visit(b));
-                        work.push(CloneFrame::Visit(a));
-                    }
-                    PolyExpr::Sub(a, b) => {
-                        work.push(CloneFrame::Sub);
-                        work.push(CloneFrame::Visit(b));
-                        work.push(CloneFrame::Visit(a));
-                    }
-                    PolyExpr::Mul(a, b) => {
-                        work.push(CloneFrame::Mul);
-                        work.push(CloneFrame::Visit(b));
-                        work.push(CloneFrame::Visit(a));
-                    }
-                    PolyExpr::Pow(a, e) => {
-                        work.push(CloneFrame::Pow(*e));
-                        work.push(CloneFrame::Visit(a));
-                    }
-                },
-                CloneFrame::Neg => {
-                    let a = out.pop().expect("clone neg");
-                    out.push(PolyExpr::Neg(Box::new(a)));
-                }
-                CloneFrame::Add => {
-                    let b = out.pop().expect("clone add rhs");
-                    let a = out.pop().expect("clone add lhs");
-                    out.push(PolyExpr::Add(Box::new(a), Box::new(b)));
-                }
-                CloneFrame::Sub => {
-                    let b = out.pop().expect("clone sub rhs");
-                    let a = out.pop().expect("clone sub lhs");
-                    out.push(PolyExpr::Sub(Box::new(a), Box::new(b)));
-                }
-                CloneFrame::Mul => {
-                    let b = out.pop().expect("clone mul rhs");
-                    let a = out.pop().expect("clone mul lhs");
-                    out.push(PolyExpr::Mul(Box::new(a), Box::new(b)));
-                }
-                CloneFrame::Pow(e) => {
-                    let a = out.pop().expect("clone pow");
-                    out.push(PolyExpr::Pow(Box::new(a), e));
-                }
-            }
-        }
-        out.pop().expect("cloned PolyExpr root")
-    }
-}
-
 impl PartialEq for PolyExpr {
     fn eq(&self, other: &Self) -> bool {
         let mut stack = vec![(self, other)];
+        let mut seen: HashSet<(usize, usize)> = HashSet::new();
         while let Some((lhs, rhs)) = stack.pop() {
+            let lp = lhs as *const PolyExpr as usize;
+            let rp = rhs as *const PolyExpr as usize;
+            if lp == rp || !seen.insert((lp, rp)) {
+                continue;
+            }
             match (lhs, rhs) {
                 (PolyExpr::Const(a), PolyExpr::Const(b)) => {
                     if a != b {
@@ -523,6 +507,124 @@ impl PartialEq for PolyExpr {
             }
         }
         true
+    }
+}
+
+/// 共有 DAG 上で O(|V|) の構造的ハッシュをボトムアップ計算する（`PartialEq` の同値条件と完全一致）。
+impl Hash for PolyExpr {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        use std::collections::hash_map::DefaultHasher;
+
+        enum HashFrame<'a> {
+            Visit(&'a PolyExpr),
+            CombineUnary { ptr: usize, tag: u8 },
+            CombineBinary { ptr: usize, tag: u8 },
+            CombinePow { ptr: usize, exp: u32 },
+        }
+
+        let mut work = vec![HashFrame::Visit(self)];
+        let mut vals: Vec<u64> = Vec::new();
+        let mut memo: HashMap<usize, u64> = HashMap::new();
+
+        while let Some(frame) = work.pop() {
+            match frame {
+                HashFrame::Visit(node) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(&h) = memo.get(&ptr) {
+                        vals.push(h);
+                        continue;
+                    }
+                    match node {
+                        PolyExpr::Const(c) => {
+                            let mut h = DefaultHasher::new();
+                            0u8.hash(&mut h);
+                            c.hash(&mut h);
+                            vals.push(h.finish());
+                        }
+                        PolyExpr::StateVar(v) => {
+                            let mut h = DefaultHasher::new();
+                            1u8.hash(&mut h);
+                            v.hash(&mut h);
+                            vals.push(h.finish());
+                        }
+                        PolyExpr::ArgVar(v) => {
+                            let mut h = DefaultHasher::new();
+                            2u8.hash(&mut h);
+                            v.hash(&mut h);
+                            vals.push(h.finish());
+                        }
+                        PolyExpr::ParamVar(v) => {
+                            let mut h = DefaultHasher::new();
+                            3u8.hash(&mut h);
+                            v.hash(&mut h);
+                            vals.push(h.finish());
+                        }
+                        PolyExpr::Unobserved { slot, origin } => {
+                            let mut h = DefaultHasher::new();
+                            4u8.hash(&mut h);
+                            slot.hash(&mut h);
+                            origin.hash(&mut h);
+                            vals.push(h.finish());
+                        }
+                        PolyExpr::Neg(a) => {
+                            work.push(HashFrame::CombineUnary { ptr, tag: 5 });
+                            work.push(HashFrame::Visit(a));
+                        }
+                        PolyExpr::Add(a, b) => {
+                            work.push(HashFrame::CombineBinary { ptr, tag: 6 });
+                            work.push(HashFrame::Visit(b));
+                            work.push(HashFrame::Visit(a));
+                        }
+                        PolyExpr::Sub(a, b) => {
+                            work.push(HashFrame::CombineBinary { ptr, tag: 7 });
+                            work.push(HashFrame::Visit(b));
+                            work.push(HashFrame::Visit(a));
+                        }
+                        PolyExpr::Mul(a, b) => {
+                            work.push(HashFrame::CombineBinary { ptr, tag: 8 });
+                            work.push(HashFrame::Visit(b));
+                            work.push(HashFrame::Visit(a));
+                        }
+                        PolyExpr::Pow(a, exp) => {
+                            work.push(HashFrame::CombinePow { ptr, exp: *exp });
+                            work.push(HashFrame::Visit(a));
+                        }
+                    }
+                }
+                HashFrame::CombineUnary { ptr, tag } => {
+                    let a = vals.pop().expect("hash unary");
+                    let mut h = DefaultHasher::new();
+                    tag.hash(&mut h);
+                    a.hash(&mut h);
+                    let res = h.finish();
+                    memo.insert(ptr, res);
+                    vals.push(res);
+                }
+                HashFrame::CombineBinary { ptr, tag } => {
+                    let b = vals.pop().expect("hash binary rhs");
+                    let a = vals.pop().expect("hash binary lhs");
+                    let mut h = DefaultHasher::new();
+                    tag.hash(&mut h);
+                    a.hash(&mut h);
+                    b.hash(&mut h);
+                    let res = h.finish();
+                    memo.insert(ptr, res);
+                    vals.push(res);
+                }
+                HashFrame::CombinePow { ptr, exp } => {
+                    let a = vals.pop().expect("hash pow");
+                    let mut h = DefaultHasher::new();
+                    9u8.hash(&mut h);
+                    a.hash(&mut h);
+                    exp.hash(&mut h);
+                    let res = h.finish();
+                    memo.insert(ptr, res);
+                    vals.push(res);
+                }
+            }
+        }
+        let root_hash = vals.pop().expect("root hash");
+        root_hash.hash(state);
     }
 }
 
@@ -579,5 +681,60 @@ impl fmt::Display for PolyExpr {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod issue7086_dag_tests {
+    use super::*;
+    use std::collections::hash_map::DefaultHasher;
+
+    #[test]
+    fn deep_diamond_dag_drop_eq_hash_and_traversals_are_stack_safe_and_linear() {
+        let mut cur = Arc::new(PolyExpr::state("x"));
+        for _ in 0..100_000 {
+            cur = Arc::new(PolyExpr::Add(Arc::clone(&cur), Arc::clone(&cur)));
+        }
+        let expr = PolyExpr::Add(Arc::clone(&cur), Arc::clone(&cur));
+        let cloned = expr.clone();
+        assert_eq!(expr, cloned);
+
+        let mut h1 = DefaultHasher::new();
+        expr.hash(&mut h1);
+        let mut h2 = DefaultHasher::new();
+        cloned.hash(&mut h2);
+        assert_eq!(h1.finish(), h2.finish());
+
+        let mut states = BTreeSet::new();
+        let mut args = BTreeSet::new();
+        let mut params = BTreeSet::new();
+        expr.collect_vars(&mut states, &mut args, &mut params);
+        assert_eq!(states, BTreeSet::from(["x".to_owned()]));
+        assert!(args.is_empty());
+        assert!(params.is_empty());
+
+        let mut unobs = BTreeSet::new();
+        expr.collect_unobserved(&mut unobs);
+        assert!(unobs.is_empty());
+
+        assert_eq!(expr.max_state_arg_degree(), Some(1));
+
+        drop(cloned);
+        drop(expr);
+        drop(cur);
+    }
+
+    #[test]
+    fn hash_contract_matches_structural_equality_regardless_of_sharing() {
+        let shared = Arc::new(PolyExpr::state("x"));
+        let dag = PolyExpr::Add(Arc::clone(&shared), Arc::clone(&shared));
+        let tree = PolyExpr::sum(PolyExpr::state("x"), PolyExpr::state("x"));
+        assert_eq!(dag, tree);
+
+        let mut h_dag = DefaultHasher::new();
+        dag.hash(&mut h_dag);
+        let mut h_tree = DefaultHasher::new();
+        tree.hash(&mut h_tree);
+        assert_eq!(h_dag.finish(), h_tree.finish());
     }
 }

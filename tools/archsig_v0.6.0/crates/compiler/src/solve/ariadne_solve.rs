@@ -609,16 +609,11 @@ fn collect_param_vars_in_poly(
     pe: &archsig_shigure::ir::term::PolyExpr,
     out: &mut BTreeSet<String>,
 ) {
-    use archsig_shigure::ir::term::PolyExpr;
-    match pe {
-        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
-            out.insert(v.clone());
-        }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_param_vars_in_poly(a, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_param_vars_in_poly(a, out);
-            collect_param_vars_in_poly(b, out);
-        }
-    }
+    let mut states = BTreeSet::new();
+    let mut args = BTreeSet::new();
+    let mut params = BTreeSet::new();
+    pe.collect_vars(&mut states, &mut args, &mut params);
+    out.extend(states);
+    out.extend(args);
+    out.extend(params);
 }

@@ -40,7 +40,7 @@ fn lift_task_validation_checks_dims_vars_and_provenance() {
         ring_params: vec![],
         laws: vec![NamedPoly {
             name: "t_sq".into(),
-            expr: PolyExpr::Pow(Box::new(PolyExpr::StateVar("t".into())), 2),
+            expr: PolyExpr::Pow(std::sync::Arc::new(PolyExpr::StateVar("t".into())), 2),
             provenance: None,
         }],
         extension: SquareZeroSpec::TruncatedPoly {
@@ -99,11 +99,11 @@ fn artin_task_validation_enforces_acyclic_aux_and_f6_composite_stage() {
         aux_defs: vec![
             AuxiliaryDefSpec {
                 name: "y1".into(),
-                expr: PolyExpr::Pow(Box::new(PolyExpr::StateVar("t".into())), 2),
+                expr: PolyExpr::Pow(std::sync::Arc::new(PolyExpr::StateVar("t".into())), 2),
             },
             AuxiliaryDefSpec {
                 name: "y2".into(),
-                expr: PolyExpr::Pow(Box::new(PolyExpr::StateVar("y1".into())), 2),
+                expr: PolyExpr::Pow(std::sync::Arc::new(PolyExpr::StateVar("y1".into())), 2),
             },
         ],
         extra_laws: vec![NamedPoly {
@@ -119,8 +119,8 @@ fn artin_task_validation_enforces_acyclic_aux_and_f6_composite_stage() {
             aux_defs: vec![AuxiliaryDefSpec {
                 name: "z1".into(),
                 expr: PolyExpr::Mul(
-                    Box::new(PolyExpr::StateVar("y1".into())),
-                    Box::new(PolyExpr::StateVar("t".into())),
+                    std::sync::Arc::new(PolyExpr::StateVar("y1".into())),
+                    std::sync::Arc::new(PolyExpr::StateVar("t".into())),
                 ),
             }],
             extra_laws: vec![NamedPoly {
@@ -285,16 +285,16 @@ fn atlas_task_validation_enforces_simple_graph_nerve_map_and_general_extended_la
                 (
                     "B".into(),
                     PolyExpr::Add(
-                        Box::new(PolyExpr::StateVar("B".into())),
-                        Box::new(PolyExpr::Add(
-                            Box::new(PolyExpr::StateVar("B".into())),
-                            Box::new(PolyExpr::StateVar("C".into())),
+                        std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                        std::sync::Arc::new(PolyExpr::Add(
+                            std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("C".into())),
                         )),
                     ),
                 ),
                 (
                     "C".into(),
-                    PolyExpr::Neg(Box::new(PolyExpr::StateVar("B".into()))),
+                    PolyExpr::Neg(std::sync::Arc::new(PolyExpr::StateVar("B".into()))),
                 ),
             ],
             atomic_ops: vec![AtomicOpCompareSpec {
@@ -304,8 +304,8 @@ fn atlas_task_validation_enforces_simple_graph_nerve_map_and_general_extended_la
                     (
                         "B".into(),
                         PolyExpr::Add(
-                            Box::new(PolyExpr::StateVar("B".into())),
-                            Box::new(PolyExpr::ArgVar("u".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                            std::sync::Arc::new(PolyExpr::ArgVar("u".into())),
                         ),
                     ),
                     ("C".into(), PolyExpr::StateVar("C".into())),
@@ -314,18 +314,18 @@ fn atlas_task_validation_enforces_simple_graph_nerve_map_and_general_extended_la
                     (
                         "B".into(),
                         PolyExpr::Add(
-                            Box::new(PolyExpr::StateVar("B".into())),
-                            Box::new(PolyExpr::Mul(
-                                Box::new(PolyExpr::Const(ScalarLit::Z(BigInt::from(2)))),
-                                Box::new(PolyExpr::ArgVar("u".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                            std::sync::Arc::new(PolyExpr::Mul(
+                                std::sync::Arc::new(PolyExpr::Const(ScalarLit::Z(BigInt::from(2)))),
+                                std::sync::Arc::new(PolyExpr::ArgVar("u".into())),
                             )),
                         ),
                     ),
                     (
                         "C".into(),
                         PolyExpr::Sub(
-                            Box::new(PolyExpr::StateVar("C".into())),
-                            Box::new(PolyExpr::ArgVar("u".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("C".into())),
+                            std::sync::Arc::new(PolyExpr::ArgVar("u".into())),
                         ),
                     ),
                 ],
@@ -336,8 +336,8 @@ fn atlas_task_validation_enforces_simple_graph_nerve_map_and_general_extended_la
                     (
                         "B".into(),
                         PolyExpr::Add(
-                            Box::new(PolyExpr::StateVar("B".into())),
-                            Box::new(PolyExpr::StateVar("C".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("C".into())),
                         ),
                     ),
                     ("C".into(), PolyExpr::Const(ScalarLit::Z(BigInt::from(0)))),
@@ -346,8 +346,8 @@ fn atlas_task_validation_enforces_simple_graph_nerve_map_and_general_extended_la
                     (
                         "B".into(),
                         PolyExpr::Add(
-                            Box::new(PolyExpr::StateVar("B".into())),
-                            Box::new(PolyExpr::StateVar("C".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("B".into())),
+                            std::sync::Arc::new(PolyExpr::StateVar("C".into())),
                         ),
                     ),
                     ("C".into(), PolyExpr::Const(ScalarLit::Z(BigInt::from(0)))),

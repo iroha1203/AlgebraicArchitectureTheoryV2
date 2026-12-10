@@ -52,20 +52,17 @@ pub fn build_idempotent_constraints_polyexpr(
     let mut eqs = Vec::with_capacity(vars.len() + (vars.len() * vars.len()) / 2 + 1);
     let mut sum_expr = PolyExpr::param(&vars[0]);
     for v in &vars[1..] {
-        sum_expr = PolyExpr::Add(Box::new(sum_expr), Box::new(PolyExpr::param(v)));
+        sum_expr = PolyExpr::sum(sum_expr, PolyExpr::param(v));
     }
-    eqs.push(PolyExpr::Sub(Box::new(sum_expr), Box::new(one)));
+    eqs.push(PolyExpr::diff(sum_expr, one));
     for (i, vi) in vars.iter().enumerate() {
         let pi = PolyExpr::param(vi);
-        eqs.push(PolyExpr::Sub(
-            Box::new(PolyExpr::Mul(Box::new(pi.clone()), Box::new(pi.clone()))),
-            Box::new(pi.clone()),
+        eqs.push(PolyExpr::diff(
+            PolyExpr::prod(pi.clone(), pi.clone()),
+            pi.clone(),
         ));
         for vj in &vars[(i + 1)..] {
-            eqs.push(PolyExpr::Mul(
-                Box::new(pi.clone()),
-                Box::new(PolyExpr::param(vj)),
-            ));
+            eqs.push(PolyExpr::prod(pi.clone(), PolyExpr::param(vj)));
         }
     }
     eqs
@@ -109,10 +106,10 @@ pub fn linearize_branch_polyexpr(
 ) -> PolyExpr {
     let mut acc: Option<PolyExpr> = None;
     for (ind, br) in indicators.iter().zip(branch_polys) {
-        let term = PolyExpr::Mul(Box::new(PolyExpr::param(ind)), Box::new(br.clone()));
+        let term = PolyExpr::prod(PolyExpr::param(ind), br.clone());
         acc = Some(match acc {
             None => term,
-            Some(prev) => PolyExpr::Add(Box::new(prev), Box::new(term)),
+            Some(prev) => PolyExpr::sum(prev, term),
         });
     }
     acc.unwrap_or_else(|| PolyExpr::Const(zero_lit.clone()))

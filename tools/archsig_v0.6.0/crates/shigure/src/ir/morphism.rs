@@ -175,6 +175,7 @@ pub(crate) fn substitute_poly_expr_iter(
 ) -> PolyExpr {
     enum Frame<'a> {
         Visit(&'a PolyExpr),
+        Memoize(usize),
         Neg,
         Add,
         Sub,
@@ -183,6 +184,7 @@ pub(crate) fn substitute_poly_expr_iter(
     }
     let mut work = vec![Frame::Visit(expr)];
     let mut out: Vec<PolyExpr> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, PolyExpr> = std::collections::HashMap::new();
     while let Some(frame) = work.pop() {
         match frame {
             Frame::Visit(node) => match node {
@@ -210,29 +212,64 @@ pub(crate) fn substitute_poly_expr_iter(
                     origin: origin.clone(),
                 }),
                 PolyExpr::Neg(a) => {
-                    work.push(Frame::Neg);
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        out.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Neg);
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Add(a, b) => {
-                    work.push(Frame::Add);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        out.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Add);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Sub(a, b) => {
-                    work.push(Frame::Sub);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        out.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Sub);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Mul(a, b) => {
-                    work.push(Frame::Mul);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        out.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Mul);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Pow(a, e) => {
-                    work.push(Frame::Pow(*e));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        out.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Pow(*e));
+                        work.push(Frame::Visit(a));
+                    }
                 }
             },
+            Frame::Memoize(ptr) => {
+                if let Some(top) = out.last() {
+                    memo.insert(ptr, top.clone());
+                }
+            }
             Frame::Neg => {
                 let a = out.pop().expect("sub neg");
                 out.push(PolyExpr::negate(a));

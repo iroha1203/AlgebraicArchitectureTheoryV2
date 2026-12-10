@@ -432,8 +432,8 @@ fn w3_eight_point_refinement_c0_to_c6_eval_condition_and_f7() {
             forgotten_var: "t".into(),
             eval_expr: PolyExpr::StateVar("t".into()),
             condition_eq: PolyExpr::Sub(
-                Box::new(PolyExpr::StateVar("t".into())),
-                Box::new(c_lit(&dom, 1)),
+                std::sync::Arc::new(PolyExpr::StateVar("t".into())),
+                std::sync::Arc::new(c_lit(&dom, 1)),
             ),
             sample_values: vec![c_lit(&dom, 0), c_lit(&dom, 1)],
         });
@@ -718,16 +718,19 @@ fn h12_atomic_ops_commute_but_extended_protocol_and_runtime_arg_fail() {
     let q = CoeffDomain::Q;
     let var = |s: &str| PolyExpr::StateVar(s.into());
     let arg = |s: &str| PolyExpr::ArgVar(s.into());
-    let add = |a: PolyExpr, b: PolyExpr| PolyExpr::Add(Box::new(a), Box::new(b));
-    let sub = |a: PolyExpr, b: PolyExpr| PolyExpr::Sub(Box::new(a), Box::new(b));
-    let mul = |a: PolyExpr, b: PolyExpr| PolyExpr::Mul(Box::new(a), Box::new(b));
+    let add =
+        |a: PolyExpr, b: PolyExpr| PolyExpr::Add(std::sync::Arc::new(a), std::sync::Arc::new(b));
+    let sub =
+        |a: PolyExpr, b: PolyExpr| PolyExpr::Sub(std::sync::Arc::new(a), std::sync::Arc::new(b));
+    let mul =
+        |a: PolyExpr, b: PolyExpr| PolyExpr::Mul(std::sync::Arc::new(a), std::sync::Arc::new(b));
 
     // g_1(B, C) = (2B + C, -B)
     let ext = ExtendedLanguageCheckSpec {
         state_vars: vec!["B".into(), "C".into()],
         adapter_map: vec![
             ("B".into(), add(mul(c_lit(&q, 2), var("B")), var("C"))),
-            ("C".into(), PolyExpr::Neg(Box::new(var("B")))),
+            ("C".into(), PolyExpr::Neg(std::sync::Arc::new(var("B")))),
         ],
         atomic_ops: vec![
             // apply_u: before (B + u, C), after (B + 2u, C - u)

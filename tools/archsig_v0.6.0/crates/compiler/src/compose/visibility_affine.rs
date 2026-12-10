@@ -79,23 +79,12 @@ fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> A
 }
 
 fn collect_poly_unobserved_slots(pe: &PolyExpr, snap_id: &str, out: &mut BTreeSet<SlotKey>) {
-    match pe {
-        PolyExpr::Unobserved { slot, .. } => {
-            out.extend(crate::shigure_bridge::raw_slots_to_keys(
-                Some(snap_id),
-                [slot.as_str()],
-            ));
-        }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_unobserved_slots(a, snap_id, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_poly_unobserved_slots(a, snap_id, out);
-            collect_poly_unobserved_slots(b, snap_id, out);
-        }
-        PolyExpr::Const(_)
-        | PolyExpr::ParamVar(_)
-        | PolyExpr::ArgVar(_)
-        | PolyExpr::StateVar(_) => {}
-    }
+    let mut raw = BTreeSet::new();
+    pe.collect_unobserved(&mut raw);
+    out.extend(crate::shigure_bridge::raw_slots_to_keys(
+        Some(snap_id),
+        raw.iter().map(String::as_str),
+    ));
 }
 
 pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<AffineVisBuild> {

@@ -784,13 +784,39 @@ fn evaluate_algebraic_reachability(
                         ),
                         locations: Vec::new(),
                     });
-                    check_overlay_only_invertibles(
+                    if let Err(err) = check_overlay_only_invertibles(
                         wctx,
                         &prob,
                         inputs,
                         when_tuples,
                         &mut state.violation_findings,
-                    );
+                    ) {
+                        match err {
+                            crate::poly_lower::PolyLowerError::Cancelled { signal, detail } => {
+                                return StageStep::done(wctx.interrupted(
+                                    state.backends.clone(),
+                                    signal,
+                                    detail,
+                                ));
+                            }
+                            crate::poly_lower::PolyLowerError::ResourceLimitExceeded {
+                                info,
+                                detail,
+                            } => {
+                                state.alg_undetermined = true;
+                                let f = build_whynot_undet_finding(
+                                    &mut state.next_actions,
+                                    "f_whynot_inv_limit",
+                                    UndeterminedCode::ResourceLimitExceeded,
+                                    Some(&info),
+                                    detail,
+                                    &[],
+                                );
+                                state.undet_findings.push(f);
+                            }
+                            _ => {}
+                        }
+                    }
                 }
                 AlgReachability::Undetermined {
                     code,
@@ -873,9 +899,9 @@ fn check_overlay_only_invertibles(
     inputs: &NormalizedWhyNotInputs,
     when_tuples: Option<&[BTreeMap<String, IrValue>]>,
     violation_findings: &mut Vec<Finding>,
-) {
+) -> Result<(), crate::poly_lower::PolyLowerError> {
     if wctx.ch.invertible_exprs.is_empty() {
-        return;
+        return Ok(());
     }
     let tuples: Vec<BTreeMap<String, String>> = match when_tuples {
         Some(ts) => ts
@@ -905,7 +931,7 @@ fn check_overlay_only_invertibles(
                 wctx.ctx.ir.limits.max_enum_points,
             ) {
                 Ok(t) => t,
-                Err(_) => return,
+                Err(_) => return Ok(()),
             }
         }
     };
@@ -950,8 +976,13 @@ fn check_overlay_only_invertibles(
             separate_pre_post: true,
         });
         for (ii, iexpr) in wctx.ch.invertible_exprs.iter().enumerate() {
-            let Ok(poly) = expr_to_poly(iexpr, &env, 0) else {
-                continue;
+            let poly = match expr_to_poly(iexpr, &env, 0) {
+                Ok(p) => p,
+                Err(e @ crate::poly_lower::PolyLowerError::Cancelled { .. })
+                | Err(e @ crate::poly_lower::PolyLowerError::ResourceLimitExceeded { .. }) => {
+                    return Err(e);
+                }
+                Err(_) => continue,
             };
             if let Ok(val) = eval_poly_expr_at_checked(
                 &poly,
@@ -983,6 +1014,7 @@ fn check_overlay_only_invertibles(
             }
         }
     }
+    Ok(())
 }
 
 fn evaluate_fixed_views_and_goals(

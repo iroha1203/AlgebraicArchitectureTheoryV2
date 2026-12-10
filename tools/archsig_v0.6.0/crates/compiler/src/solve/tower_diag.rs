@@ -175,8 +175,15 @@ fn extract_chain_tower_from_solve(
             let row_res = run_shigure_guarded(ctx.ir, ctx.control, || {
                 poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain)
             })?;
-            let Ok((row, rhs)) = row_res else {
-                return Ok(None);
+            let (row, rhs) = match row_res {
+                Ok(pair) => pair,
+                Err(crate::poly_lower::PolyLowerError::Cancelled { signal, detail }) => {
+                    return Err(archsig_eval::EvalError::interrupted(signal, detail));
+                }
+                Err(crate::poly_lower::PolyLowerError::ResourceLimitExceeded { info, detail }) => {
+                    return Err(archsig_eval::EvalError::resource_limit(info, detail));
+                }
+                Err(_) => return Ok(None),
             };
             let touches_left = left_indices.iter().any(|&i| !row[i].is_zero());
             let touches_right = right_indices.iter().any(|&i| !row[i].is_zero());

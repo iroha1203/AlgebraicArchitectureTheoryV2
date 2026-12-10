@@ -136,6 +136,15 @@ pub fn compile_and_run_plan_obs(
     ctx: &CompileCtx<'_>,
     req: &PlanObsRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_plan_obs_inner(ctx, req)
+    })
+}
+
+fn compile_and_run_plan_obs_inner(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     for t in &req.targets {
         resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
     }

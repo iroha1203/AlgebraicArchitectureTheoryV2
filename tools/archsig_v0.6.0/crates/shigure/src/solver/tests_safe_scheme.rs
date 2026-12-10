@@ -38,17 +38,20 @@ fn ch24_ex24_5_affine_stabilizes_at_word_len_1_across_q_z_fp5() {
             updates: BTreeMap::from([(
                 "x".into(),
                 PolyExpr::Sub(
-                    Box::new(PolyExpr::Mul(
-                        Box::new(PolyExpr::Const(lit(2))),
-                        Box::new(pv("x")),
+                    std::sync::Arc::new(PolyExpr::Mul(
+                        std::sync::Arc::new(PolyExpr::Const(lit(2))),
+                        std::sync::Arc::new(pv("x")),
                     )),
-                    Box::new(PolyExpr::Const(lit(1))),
+                    std::sync::Arc::new(PolyExpr::Const(lit(1))),
                 ),
             )]),
         };
         let law_fix = SafeSchemeLawSpec {
             name: "l1".into(),
-            poly: PolyExpr::Sub(Box::new(pv("x")), Box::new(PolyExpr::Const(lit(1)))),
+            poly: PolyExpr::Sub(
+                std::sync::Arc::new(pv("x")),
+                std::sync::Arc::new(PolyExpr::Const(lit(1))),
+            ),
         };
         let out = run_task(SafeSchemeTaskSpec {
             name: "Ex245".into(),
@@ -115,7 +118,10 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
                 updates: BTreeMap::from([
                     (
                         "x".into(),
-                        PolyExpr::Sub(Box::new(pv("y")), Box::new(PolyExpr::Const(c_q(1)))),
+                        PolyExpr::Sub(
+                            std::sync::Arc::new(pv("y")),
+                            std::sync::Arc::new(PolyExpr::Const(c_q(1))),
+                        ),
                     ),
                     ("y".into(), pv("y")),
                 ]),
@@ -127,7 +133,10 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
                     ("x".into(), pv("x")),
                     (
                         "y".into(),
-                        PolyExpr::Add(Box::new(pv("x")), Box::new(PolyExpr::Const(c_q(2)))),
+                        PolyExpr::Add(
+                            std::sync::Arc::new(pv("x")),
+                            std::sync::Arc::new(PolyExpr::Const(c_q(2))),
+                        ),
                     ),
                 ]),
             },
@@ -170,7 +179,7 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
             guard: None,
             updates: BTreeMap::from([(
                 "x".into(),
-                PolyExpr::Add(Box::new(pv("x")), Box::new(c_z(1))),
+                PolyExpr::Add(std::sync::Arc::new(pv("x")), std::sync::Arc::new(c_z(1))),
             )]),
         }],
         control_locations: vec![],
@@ -207,7 +216,7 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
             vars: vec!["x".into()],
             laws: vec![SafeSchemeLawSpec {
                 name: "sq".into(),
-                poly: PolyExpr::Pow(Box::new(pv("x")), 2),
+                poly: PolyExpr::Pow(std::sync::Arc::new(pv("x")), 2),
             }],
             operations: vec![SafeSchemeOpSpec {
                 name: "nl".into(),
@@ -215,8 +224,8 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
                 updates: BTreeMap::from([(
                     "x".into(),
                     PolyExpr::Add(
-                        Box::new(PolyExpr::Pow(Box::new(pv("x")), 2)),
-                        Box::new(pv("x")),
+                        std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pv("x")), 2)),
+                        std::sync::Arc::new(pv("x")),
                     ),
                 )]),
             }],
@@ -347,7 +356,7 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
         laws: vec![
             SafeSchemeLawSpec {
                 name: "l1".into(),
-                poly: PolyExpr::Mul(Box::new(c_z(2)), Box::new(pv("x"))),
+                poly: PolyExpr::Mul(std::sync::Arc::new(c_z(2)), std::sync::Arc::new(pv("x"))),
             },
             SafeSchemeLawSpec {
                 name: "l2".into(),
@@ -362,8 +371,8 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
                 (
                     "y".into(),
                     PolyExpr::Add(
-                        Box::new(pv("x")),
-                        Box::new(PolyExpr::Pow(Box::new(pv("y")), 2)),
+                        std::sync::Arc::new(pv("x")),
+                        std::sync::Arc::new(PolyExpr::Pow(std::sync::Arc::new(pv("y")), 2)),
                     ),
                 ),
             ]),
