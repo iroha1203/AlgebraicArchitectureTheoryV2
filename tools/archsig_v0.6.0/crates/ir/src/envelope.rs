@@ -602,7 +602,16 @@ impl ResponseEnvelope {
             )));
         }
 
-        let expect_compute_fields = is_compute_command && self.verdict.is_compute_outcome();
+        let is_precompute_resource_limit = self.verdict == Verdict::Undetermined
+            && self.handle.is_none()
+            && self.evidence_ref.is_none()
+            && self.proof_scope.is_none()
+            && self.findings.iter().any(|f| {
+                f.code == FindingCode::Undetermined(UndeterminedCode::ResourceLimitExceeded)
+            });
+        let expect_compute_fields = is_compute_command
+            && self.verdict.is_compute_outcome()
+            && !is_precompute_resource_limit;
         let is_show_or_explain = matches!(self.command.as_str(), "show" | "explain")
             && self.verdict == Verdict::Established;
         if expect_compute_fields {

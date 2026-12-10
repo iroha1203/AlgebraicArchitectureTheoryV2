@@ -83,7 +83,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`、ならびに IR 構築段階の固定資源上限超過による `undetermined` / `resource_limit_exceeded`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。

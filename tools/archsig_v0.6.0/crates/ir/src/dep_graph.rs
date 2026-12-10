@@ -570,7 +570,7 @@ fn decls_for_entity_type(inp: &DepGraphInputs<'_>, type_qname: &str) -> BTreeSet
 
 /// `expose` パッチ群（未宣言時は `invariant` 支持集合）から Čech 被覆を構築する（`computations.md §1`）。
 ///
-/// 既定上限 `MAX_CECH_SIMPLICES` の範囲内で構築し、超過時は上限到達時点までの被覆を返す。
+/// 既定上限 `MAX_CECH_SIMPLICES` の範囲内で構築し、超過時は空の被覆を返す。
 /// 厳格な上限エラーおよび協調中断が必要な呼び出し元は [`build_cech_cover_with_control`] を使用する。
 pub fn build_cech_cover(
     exposes: &BTreeMap<String, crate::model::IrExpose>,

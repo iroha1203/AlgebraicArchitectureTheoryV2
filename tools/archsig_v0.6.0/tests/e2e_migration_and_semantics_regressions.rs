@@ -1219,6 +1219,17 @@ fn issue_7081_qa_wave3_regressions() -> Result<(), Box<dyn std::error::Error>> {
         "fixed max_cech_simplices guard must not suggest unknown --limit flag: {}",
         out_limit.stdout
     );
+    // Compute command (`verify`) on 65 overlapping exposes must also exit 2 and pass ResponseEnvelope::validate(true)
+    let out_limit_verify = run_cli_in(&ws_s1_exp.root, &["verify", "--no-root", "--no-cache"]);
+    assert_eq!(
+        out_limit_verify.exit_code, 2,
+        "verify on 65 overlapping exposes must exit 2: {}",
+        out_limit_verify.stdout
+    );
+    let parsed_verify_env = archsig_ir::ResponseEnvelope::from_wire_json(
+        &archsig_ir::parse_wire_json(out_limit_verify.stdout.as_bytes())?,
+    )?;
+    parsed_verify_env.validate(true)?;
     let out_timeout = run_cli_in(
         &ws_s1_exp.root,
         &["status", "--timeout", "1ms", "--no-root"],
@@ -1562,6 +1573,121 @@ law L using S {
             .contains("integer_inequality_out_of_scope"),
         "expected integer_inequality_out_of_scope: {}",
         out_m1_mut.stdout
+    );
+
+    // Review Finding 2 regressions: view param shadowing scalar name & entity param rebinding
+    let ws_m1_view = TempWs::new("i7081_m1_view_scope")?;
+    let law_m1_view_shadow = r#"
+law L using S {
+  view check_pos(s: Z): Bool = s >= 0;
+  invariant required v_shadow(s: State) {
+    check_pos(s.fixed_cap)
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    ws_m1_view.setup_ws(schema_m1, law_m1_view_shadow, map_m1)?;
+    let out_m1_view_shadow = run_cli_in(
+        &ws_m1_view.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_view_shadow.exit_code, 0,
+        "view scalar param shadowing outer entity param must evaluate cleanly: {}",
+        out_m1_view_shadow.stdout
+    );
+
+    let ws_m1_view_rebind = TempWs::new("i7081_m1_view_rebind")?;
+    let law_m1_view_rebind = r#"
+law L using S {
+  view check_cap(s: State): Bool = s.fixed_cap >= 0;
+  invariant required v_rebind(s: State, s2: State) {
+    check_cap(s2)
+  }
+  invariant required target_eq(s: State) {
+    s.x == 10
+  }
+  change step_x(s: State, d: Z) {
+    fix s.fixed_cap;
+    allow s.x = s.x + d;
+  }
+}
+"#;
+    let map_m1_two = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State { fixed_cap = 50; x = 4; }
+    subject s2: State { fixed_cap = -5; x = 4; }
+  }
+}
+"#;
+    ws_m1_view_rebind.setup_ws(schema_m1, law_m1_view_rebind, map_m1_two)?;
+    let out_m1_view_rebind = run_cli_in(
+        &ws_m1_view_rebind.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_view_rebind.exit_code, 1,
+        "view entity param rebinding must evaluate s2 (-5 < 0) and refute (exit 1), not misread s1: {}",
+        out_m1_view_rebind.stdout
+    );
+
+    // Review Finding 4 regression: missing fixed Z field under let -> unobserved_dependency with missing_slots
+    let ws_m1_missing = TempWs::new("i7081_m1_missing_let")?;
+    let map_m1_missing = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State { fixed_cap = missing; x = 4; }
+  }
+}
+"#;
+    ws_m1_missing.setup_ws(schema_m1, law_m1_ok, map_m1_missing)?;
+    let out_m1_missing = run_cli_in(
+        &ws_m1_missing.root,
+        &[
+            "solve",
+            "--change",
+            "L.step_x",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1_missing.exit_code, 2,
+        "missing fixed Z under let must exit 2: {}",
+        out_m1_missing.stdout
+    );
+    assert!(
+        out_m1_missing.stdout.contains("unobserved_dependency")
+            && out_m1_missing.stdout.contains("fixed_cap"),
+        "missing fixed Z under let must report unobserved_dependency with fixed_cap, not integer_inequality_out_of_scope: {}",
+        out_m1_missing.stdout
     );
     Ok(())
 }

@@ -418,7 +418,38 @@ pub(crate) fn lower_constraint_formula(
                 });
             };
             match build_view_sub_env(view, args, env, depth) {
-                Ok(sub) => lower_constraint_formula(&view.body, &sub, acc, control, depth + 1),
+                Ok(sub) => {
+                    let mut view_tup = BTreeMap::new();
+                    for ((vp, vty), arg) in view.params.iter().zip(args.iter()) {
+                        if vty.target_qname().is_some()
+                            && let TypedExprKind::Var(orig) = &arg.kind
+                            && let Some(sid) = acc.tup.get(orig)
+                        {
+                            view_tup.insert(vp.clone(), sid.clone());
+                        }
+                    }
+                    let mut view_acc = FormulaLowerAcc {
+                        ir: acc.ir,
+                        snap_id: acc.snap_id,
+                        snap: acc.snap,
+                        module_name: acc.module_name,
+                        domain: acc.domain,
+                        label_prefix: acc.label_prefix,
+                        locs: acc.locs.clone(),
+                        entity_params: &view.params,
+                        search_vars: acc.search_vars,
+                        mutable_type_fields: acc.mutable_type_fields,
+                        tup: &view_tup,
+                        post_overrides: acc.post_overrides,
+                        separate_pre_post: acc.separate_pre_post,
+                        allow_inequalities: acc.allow_inequalities,
+                        collector: acc.collector.as_deref_mut(),
+                        equalities: acc.equalities,
+                        inequalities_le_zero: acc.inequalities_le_zero,
+                        missing_acc: acc.missing_acc,
+                    };
+                    lower_constraint_formula(&view.body, &sub, &mut view_acc, control, depth + 1)
+                }
                 Err(e) => Some(poly_err_to_solve_outcome(
                     &e,
                     Some(acc.snap_id),
@@ -1114,6 +1145,32 @@ fn collect_free_vars(
     ok
 }
 
+/// 変更対象変数・探索パラメータを一切含まず、かつ 1 つ以上の `Unobserved` スロットを含む場合に限り
+/// `true` を返して未観測スロット名を収集する。
+fn poly_expr_unobserved_only(
+    poly: &PolyExpr,
+    depth: usize,
+    out: &mut BTreeSet<String>,
+) -> Option<bool> {
+    if depth > 64 {
+        return None;
+    }
+    match poly {
+        PolyExpr::Const(_) => Some(false),
+        PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::ParamVar(_) => None,
+        PolyExpr::Unobserved { slot, .. } => {
+            out.insert(slot.clone());
+            Some(true)
+        }
+        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => poly_expr_unobserved_only(a, depth + 1, out),
+        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+            let ha = poly_expr_unobserved_only(a, depth + 1, out)?;
+            let hb = poly_expr_unobserved_only(b, depth + 1, out)?;
+            Some(ha || hb)
+        }
+    }
+}
+
 fn collect_fixed_eval_bindings(
     expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
@@ -1141,13 +1198,26 @@ fn collect_fixed_eval_bindings(
     }
     let mut extra_env = BTreeMap::new();
     for (vname, vty) in free {
+        // 内側の `let` / `forall` / `view` 仮引数束縛（`env.var_polys`）を外側 `acc.tup` より優先する。
+        if let Some(poly) = env.var_polys.get(&vname) {
+            if let Some(lit) = poly_expr_to_const_scalar(poly, 0) {
+                let ir_val = scalar_lit_to_ir_value(&lit, &vty)?;
+                extra_env.insert(vname, EvalVal::Known(ir_val));
+                continue;
+            }
+            let mut raw_missing = BTreeSet::new();
+            if poly_expr_unobserved_only(poly, 0, &mut raw_missing) == Some(true) {
+                let missing_slots =
+                    crate::shigure_bridge::raw_slots_to_keys(Some(acc.snap_id), &raw_missing);
+                extra_env.insert(vname, EvalVal::Unknown { missing_slots });
+                continue;
+            }
+            return None;
+        }
         if acc.tup.contains_key(&vname) {
             continue;
         }
-        let poly = env.var_polys.get(&vname)?;
-        let lit = poly_expr_to_const_scalar(poly, 0)?;
-        let ir_val = scalar_lit_to_ir_value(&lit, &vty)?;
-        extra_env.insert(vname, EvalVal::Known(ir_val));
+        return None;
     }
     Some(extra_env)
 }
