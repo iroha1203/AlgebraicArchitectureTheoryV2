@@ -4,7 +4,7 @@
 use crate::compose::compare_reading_nerve::{
     LawComparisonOutcome, ReadingGraphs, build_complex_spec, build_module_nerve,
     build_nerve_graph_edges, build_reading_graphs_and_maps, check_law_compatibility_and_readouts,
-    const_expr, is_graph_connected, lit_to_i64,
+    const_expr, is_graph_connected, try_lit_to_i64,
 };
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition,
@@ -160,7 +160,7 @@ pub fn run_compare_reading(
     let mut dom_params = Vec::new();
     extend_inv_params(&fine_invs, &mut dom_params);
     extend_inv_params(&coarse_invs, &mut dom_params);
-    let base_domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir, fine_mod) {
+    let base_domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir) {
         Ok(d) => d,
         Err(e) => {
             return finalize_compose_undet(
@@ -476,6 +476,7 @@ pub fn run_compare_reading(
         &CompareIntObsArgs {
             coarse_mod,
             fine_mod,
+            base_domain: &base_domain,
             coarse_nerve: &coarse_nerve,
             fine_nerve: &fine_nerve,
             reading_pairs: &reading_pairs,
@@ -532,28 +533,58 @@ type CompareResult<T> = Result<T, Box<IrResult<(ResponseEnvelope, EvidenceDoc)>>
 fn run_compare_diagnostics(
     ctx: &CompileCtx<'_>,
     canon: &str,
-    _cache_key: Option<&CommandCacheKey>,
+    cache_key: Option<&CommandCacheKey>,
     args: &CompareDiagnosticsArgs<'_>,
 ) -> CompareResult<SolverOutcome> {
     let all_sources: Vec<String> = args.reading_pairs.iter().map(|(s, _)| s.clone()).collect();
-    let explicit_z_complex = matches!(args.base_domain, CoeffDomain::Z).then(|| {
+    let explicit_z_complex = if matches!(args.base_domain, CoeffDomain::Z) {
         let dim1 = *args.fine_complex.dims.get(1).unwrap_or(&0);
-        ExplicitZComplexSpec {
+        let d0 = args
+            .fine_complex
+            .diffs
+            .get(&0)
+            .map(|rows| {
+                rows.iter()
+                    .map(|r| {
+                        r.iter()
+                            .map(|s| {
+                                try_lit_to_i64(s).ok_or_else(|| {
+                                    format!(
+                                        "non-integer or i64-overflowing entry `{s}` in fine complex d0 over Z"
+                                    )
+                                })
+                            })
+                            .collect::<Result<Vec<i64>, String>>()
+                    })
+                    .collect::<Result<Vec<Vec<i64>>, String>>()
+            })
+            .transpose()
+            .map_err(|detail| {
+                Box::new(finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends: args.backends_used.to_vec(),
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc: args.inputs_doc.clone(),
+                    },
+                ))
+            })?
+            .unwrap_or_default();
+        Some(ExplicitZComplexSpec {
             dim0: args.fine_complex.dims[0],
             dim1,
-            d0: args
-                .fine_complex
-                .diffs
-                .get(&0)
-                .map(|rows| {
-                    rows.iter()
-                        .map(|r| r.iter().map(lit_to_i64).collect())
-                        .collect()
-                })
-                .unwrap_or_default(),
+            d0,
             designated_cocycle: (dim1 > 0).then(|| vec![0; dim1]),
-        }
-    });
+        })
+    } else {
+        None
+    };
 
     let collisions = if all_sources.len() >= 2 && args.coarse_sources.len() < all_sources.len() {
         let fine_part: Vec<Vec<String>> = all_sources.iter().map(|s| vec![s.clone()]).collect();
@@ -690,15 +721,31 @@ fn run_compare_atlas(
         .collect();
 
     let can_build_refinement = use_coarse_graph && all_sources.len() == args.reading_pairs.len();
+    let zero_const = const_expr(args.base_domain, 0).map_err(|detail| {
+        Box::new(finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends: args.backends_used.to_vec(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                detail,
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: args.inputs_doc.clone(),
+            },
+        ))
+    })?;
     let atlas_spec = AtlasTaskSpec {
         name: format!("atlas:{}_vs_{}", args.coarse_mod, args.fine_mod),
         coeff_domain: args.base_domain.clone(),
         vertices: base_verts.clone(),
         edges: base_edges.clone(),
-        mu: const_expr(args.base_domain, 0),
+        mu: zero_const.clone(),
         base_lambdas: base_verts
             .iter()
-            .map(|v| (v.clone(), const_expr(args.base_domain, 0)))
+            .map(|v| (v.clone(), zero_const.clone()))
             .collect(),
         allowed_vertices: base_verts,
         allowed_edges: base_edges.iter().map(|e| e.name.clone()).collect(),
@@ -768,6 +815,7 @@ fn run_compare_atlas(
 struct CompareIntObsArgs<'a> {
     coarse_mod: &'a str,
     fine_mod: &'a str,
+    base_domain: &'a CoeffDomain,
     coarse_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
     fine_nerve: &'a archsig_shigure::ir::diagnostics::SupportedNerveSpec,
     reading_pairs: &'a [(String, String)],
@@ -849,7 +897,19 @@ fn run_compare_int_obs(
             let d_fine = args.fine_complex.diffs.get(&0);
             let d_coarse = args.coarse_complex.diffs.get(&0);
             let commutes = match (d_fine, d_coarse) {
-                (Some(df), Some(dc)) => chain_map_commutes_0(&refl_mat0, &refl_mat1, df, dc),
+                (Some(df), Some(dc)) => run_shigure_guarded(ctx.ir, ctx.control, || {
+                    chain_map_commutes_0(&refl_mat0, &refl_mat1, df, dc, args.base_domain)
+                })
+                .map_err(|e| {
+                    Box::new(handle_eval_err_or_undet(
+                        ctx,
+                        "compose",
+                        canon,
+                        args.backends_used.to_vec(),
+                        args.inputs_doc.clone(),
+                        e,
+                    ))
+                })?,
                 _ => false,
             };
             let zr = commutes.then(|| IntObsZeroReflectionSpec {
@@ -1172,43 +1232,123 @@ fn aggregate_compare_reading_outcomes(
     )
 }
 
-fn chain_map_commutes_0(
+fn chain_map_commutes_0_in_ring<C: archsig_shigure::algebra::scalar::RingCoeff>(
     f0: &[Vec<ScalarLit>],
     f1: &[Vec<ScalarLit>],
     d_fine: &[Vec<ScalarLit>],
     d_coarse: &[Vec<ScalarLit>],
-) -> bool {
+    domain: &CoeffDomain,
+    zero: &C,
+) -> Option<bool> {
     let dim1_c = f1.len();
     let dim0_f = f0.first().map_or(0, Vec::len);
     let dim1_f = d_fine.len();
     let dim0_c = f0.len();
     if d_coarse.len() != dim1_c {
-        return false;
+        return Some(false);
     }
+    let cell = |mat: &[Vec<ScalarLit>], r: usize, c: usize| -> Option<C> {
+        match mat.get(r).and_then(|row| row.get(c)) {
+            Some(lit) => C::from_scalar_lit_in_domain(lit, domain).ok(),
+            None => Some(zero.zero_like()),
+        }
+    };
     for r in 0..dim1_c {
         for c in 0..dim0_f {
-            let mut lhs: i128 = 0;
+            let mut lhs = zero.zero_like();
             for k in 0..dim1_f {
-                let a = f1.get(r).and_then(|row| row.get(k)).map_or(0, lit_to_i64) as i128;
-                let b = d_fine
-                    .get(k)
-                    .and_then(|row| row.get(c))
-                    .map_or(0, lit_to_i64) as i128;
-                lhs += a * b;
+                let a = cell(f1, r, k)?;
+                let b = cell(d_fine, k, c)?;
+                lhs = lhs.add_ref(&a.mul_ref(&b));
             }
-            let mut rhs: i128 = 0;
+            let mut rhs = zero.zero_like();
             for k in 0..dim0_c {
-                let a = d_coarse
-                    .get(r)
-                    .and_then(|row| row.get(k))
-                    .map_or(0, lit_to_i64) as i128;
-                let b = f0.get(k).and_then(|row| row.get(c)).map_or(0, lit_to_i64) as i128;
-                rhs += a * b;
+                let a = cell(d_coarse, r, k)?;
+                let b = cell(f0, k, c)?;
+                rhs = rhs.add_ref(&a.mul_ref(&b));
             }
             if lhs != rhs {
-                return false;
+                return Some(false);
             }
         }
     }
-    true
+    Some(true)
+}
+
+fn chain_map_commutes_0(
+    f0: &[Vec<ScalarLit>],
+    f1: &[Vec<ScalarLit>],
+    d_fine: &[Vec<ScalarLit>],
+    d_coarse: &[Vec<ScalarLit>],
+    domain: &CoeffDomain,
+) -> bool {
+    use archsig_shigure::algebra::scalar::{FpElem, Rat};
+    use num_bigint::BigInt;
+    match domain {
+        CoeffDomain::Z => {
+            chain_map_commutes_0_in_ring(f0, f1, d_fine, d_coarse, domain, &BigInt::from(0))
+        }
+        CoeffDomain::Q => chain_map_commutes_0_in_ring(
+            f0,
+            f1,
+            d_fine,
+            d_coarse,
+            domain,
+            &Rat::from_int(BigInt::from(0)),
+        ),
+        CoeffDomain::Fp(p) => FpElem::try_zero(p.clone())
+            .ok()
+            .and_then(|zero| chain_map_commutes_0_in_ring(f0, f1, d_fine, d_coarse, domain, &zero)),
+    }
+    .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use num_bigint::{BigInt, BigUint};
+
+    fn rat(n: i64, d: i64) -> ScalarLit {
+        ScalarLit::Q {
+            num: BigInt::from(n),
+            den: BigInt::from(d),
+        }
+    }
+
+    fn fp(v: i64, p: u32) -> ScalarLit {
+        ScalarLit::fp(BigInt::from(v), BigUint::from(p)).expect("valid prime")
+    }
+
+    #[test]
+    fn chain_map_commutes_0_exact_q_and_fp_arithmetic() {
+        // f1 * d_fine == d_coarse * f0 over Q with non-unit denominators:
+        // f0 = [[1]], f1 = [[2]], d_fine = [[1/2]], d_coarse = [[1]] -> 2*(1/2) == 1*1
+        let f0 = vec![vec![ScalarLit::int(1)]];
+        let f1 = vec![vec![ScalarLit::int(2)]];
+        let df_q = vec![vec![rat(1, 2)]];
+        let dc_q = vec![vec![ScalarLit::int(1)]];
+        assert!(chain_map_commutes_0(
+            &f0,
+            &f1,
+            &df_q,
+            &dc_q,
+            &CoeffDomain::Q
+        ));
+
+        // Distinguishes 1/2 from 1/3 (unlike integer num-only coercion)
+        let df_q_diff = vec![vec![rat(1, 3)]];
+        assert!(!chain_map_commutes_0(
+            &f0,
+            &f1,
+            &df_q_diff,
+            &dc_q,
+            &CoeffDomain::Q
+        ));
+
+        // Over Fp(5): f1=[[2]], d_fine=[[3]] => 2*3 = 6 ≡ 1 (mod 5) == d_coarse*f0
+        let fp5 = CoeffDomain::Fp(BigUint::from(5u32));
+        let df_fp = vec![vec![fp(3, 5)]];
+        let dc_fp = vec![vec![fp(1, 5)]];
+        assert!(chain_map_commutes_0(&f0, &f1, &df_fp, &dc_fp, &fp5));
+    }
 }

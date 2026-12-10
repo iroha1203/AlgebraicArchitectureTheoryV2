@@ -225,7 +225,7 @@ pub fn run_verify_open_repair(
                 };
                 for inv in &invs {
                     for (_, pty) in &inv.entity_params {
-                        if let Some(tq) = crate::verify::open_repair_complex::param_type_qname(pty)
+                        if let Some(tq) = pty.target_qname()
                             && let Some(ids) = snap.subjects_by_type.get(tq)
                         {
                             for sid in ids {
@@ -676,7 +676,7 @@ fn infer_open_repair_domain(
         }
         exprs.push(&inv.body);
     }
-    detect_coeff_domain(&exprs, &params, ir, &ch.module).map_err(|e| e.message())
+    detect_coeff_domain(&exprs, &params, ir).map_err(|e| e.message())
 }
 
 fn resolve_expose<'a>(ir: &'a UnifiedIr, name: &str) -> IrResult<&'a IrExpose> {

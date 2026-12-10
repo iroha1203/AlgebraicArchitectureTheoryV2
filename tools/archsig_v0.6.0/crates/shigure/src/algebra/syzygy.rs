@@ -2,15 +2,18 @@
 //! 形式偏微分 Jacobian 計算（G-141 E2・E8・H2–H3）。
 
 use crate::algebra::MonomialOrder;
+use crate::algebra::groebner_field::{
+    TrackedBasisOpts, TrackedPolyField, compute_tracked_basis_field_with_pair_limit,
+    divide_poly_tracked_field,
+};
 use crate::algebra::linear::{AffineSolutionZ, solve_affine_z_with_limits};
-use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
+use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::limits::ShigureLimits;
 use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Zero};
-use std::collections::BTreeSet;
 
 /// Schreyer / Buchberger S-pair 計算の既定安全上限。
 pub use crate::limits::DEFAULT_MAX_SYZYGY_PAIRS;
@@ -99,11 +102,7 @@ pub fn jacobian_polys<C: RingCoeff>(
     Ok(mat)
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct FieldTracked<C: FieldCoeff> {
-    pub(crate) poly: Poly<C>,
-    pub(crate) cofactors: Vec<Poly<C>>,
-}
+pub(crate) type FieldTracked<C> = TrackedPolyField<C>;
 
 /// 体 `K`（`Q` または `F_p`）上の原始多項式族 `F = (f_1, ..., f_r)` の全 syzygy 生成族を
 /// Gröbner 基底と Schreyer の定理により厳密計算する（G-141 E2）。
@@ -551,215 +550,18 @@ pub(crate) fn compute_tracked_gb<C: FieldCoeff>(
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<Vec<FieldTracked<C>>, AlgebraError> {
-    let max_pairs = limits.max_syzygy_pairs;
-    let r = originals.len();
-    let zero_p = Poly::zero(n, zero_c.clone());
-    let one_p = Poly::one(n, zero_c.clone());
-
-    let mut basis: Vec<FieldTracked<C>> = Vec::new();
-    let mut basis_lms: Vec<Monomial> = Vec::new();
-    for (i, f) in originals.iter().enumerate() {
-        if f.is_zero() {
-            continue;
-        }
-        let mut cofactors = vec![zero_p.clone(); r];
-        cofactors[i] = one_p.clone();
-        let tracked = make_monic_field(
-            FieldTracked {
-                poly: f.clone(),
-                cofactors,
-            },
-            order,
-            limits,
-        )?;
-        let Some((lm, _)) = tracked.poly.leading_term(order) else {
-            continue;
-        };
-        let lm = lm.clone();
-        if lm.is_one() {
-            return Ok(vec![tracked]);
-        }
-        basis.push(tracked);
-        basis_lms.push(lm);
-    }
-
-    let mut pairs: Vec<(usize, usize, u64)> = Vec::new();
-    for i in 0..basis.len() {
-        for j in (i + 1)..basis.len() {
-            pairs.push((i, j, basis_lms[i].lcm(&basis_lms[j]).total_degree()));
-        }
-    }
-    let mut handled: BTreeSet<(usize, usize)> = BTreeSet::new();
-    let mut processed = 0usize;
-
-    while let Some((i, j)) = pop_min_pair(&mut pairs) {
-        crate::control::check_cancelled("syzygy")?;
-        processed += 1;
-        if processed > max_pairs {
-            return Err(AlgebraError::ResourceLimitExceeded {
-                limit_name: "max_syzygy_pairs".to_owned(),
-                limit: max_pairs as u64,
-                observed: processed as u64,
-                detail: format!("Groebner syzygy computation exceeded pair limit ({max_pairs})"),
-            });
-        }
-        let key = if i < j { (i, j) } else { (j, i) };
-        let lm_i = &basis_lms[i];
-        let lm_j = &basis_lms[j];
-        if lm_i.gcd_is_one(lm_j) {
-            handled.insert(key);
-            continue;
-        }
-        let lcm_ij = lm_i.lcm(lm_j);
-        if chain_criterion(&basis_lms, i, j, &lcm_ij, &handled) {
-            handled.insert(key);
-            continue;
-        }
-        let s_poly = s_polynomial_field(&basis[i], &basis[j], order, limits)?;
-        let reduced = reduce_tracked_field(&s_poly, &basis, zero_c, order, limits)?;
-        handled.insert(key);
-        if !reduced.poly.is_zero() {
-            let monic = make_monic_field(reduced, order, limits)?;
-            let Some((new_lm, _)) = monic.poly.leading_term(order) else {
-                continue;
-            };
-            let new_lm = new_lm.clone();
-            let is_unit = new_lm.is_one();
-            let new_idx = basis.len();
-            for (prev, prev_lm) in basis_lms.iter().enumerate() {
-                pairs.push((prev, new_idx, prev_lm.lcm(&new_lm).total_degree()));
-            }
-            basis.push(monic);
-            basis_lms.push(new_lm);
-            if is_unit {
-                let unit = basis.pop().expect("unit polynomial pushed");
-                return Ok(vec![unit]);
-            }
-        }
-    }
-    Ok(basis)
-}
-
-fn make_monic_field<C: FieldCoeff>(
-    mut tracked: FieldTracked<C>,
-    order: MonomialOrder,
-    limits: &ShigureLimits,
-) -> Result<FieldTracked<C>, AlgebraError> {
-    let Some((_, lc)) = tracked.poly.leading_term(order) else {
-        return Ok(tracked);
-    };
-    if lc.coeff_is_one() {
-        return Ok(tracked);
-    }
-    let inv = lc.coeff_inv().expect("leading coefficient is nonzero");
-    tracked.poly = tracked.poly.scale(&inv);
-    limits.check_poly(&tracked.poly, "syzygy_make_monic")?;
-    for c in &mut tracked.cofactors {
-        *c = c.scale(&inv);
-        limits.check_poly(c, "syzygy_make_monic_cofactor")?;
-    }
-    Ok(tracked)
-}
-
-fn s_polynomial_field<C: FieldCoeff>(
-    a: &FieldTracked<C>,
-    b: &FieldTracked<C>,
-    order: MonomialOrder,
-    limits: &ShigureLimits,
-) -> Result<FieldTracked<C>, AlgebraError> {
-    let (lm_a, lc_a) = a
-        .poly
-        .leading_term(order)
-        .expect("nonzero tracked polynomial");
-    let (lm_b, lc_b) = b
-        .poly
-        .leading_term(order)
-        .expect("nonzero tracked polynomial");
-    let lcm = lm_a.lcm(lm_b);
-    let m_a = lcm.div_exact(lm_a).expect("lcm divisible");
-    let m_b = lcm.div_exact(lm_b).expect("lcm divisible");
-    let inv_a = lc_a.coeff_inv().expect("nonzero coeff");
-    let inv_b = lc_b.coeff_inv().expect("nonzero coeff");
-
-    let poly = a
-        .poly
-        .checked_mul_term(&m_a, &inv_a)?
-        .sub(&b.poly.checked_mul_term(&m_b, &inv_b)?);
-    limits.check_poly(&poly, "syzygy_s_poly")?;
-    let mut cofactors = Vec::with_capacity(a.cofactors.len());
-    for (ci, (ca, cb)) in a.cofactors.iter().zip(&b.cofactors).enumerate() {
-        if ci & 15 == 0 {
-            crate::control::check_cancelled("syzygy_s_poly")?;
-        }
-        let left = ca.checked_mul_term(&m_a, &inv_a)?;
-        let right = cb.checked_mul_term(&m_b, &inv_b)?;
-        let diff = left.sub(&right);
-        limits.check_poly(&diff, "syzygy_s_poly_cofactor")?;
-        cofactors.push(diff);
-    }
-    Ok(FieldTracked { poly, cofactors })
-}
-
-fn reduce_tracked_field<C: FieldCoeff>(
-    target: &FieldTracked<C>,
-    basis: &[FieldTracked<C>],
-    zero_c: &C,
-    order: MonomialOrder,
-    limits: &ShigureLimits,
-) -> Result<FieldTracked<C>, AlgebraError> {
-    let n = target.poly.num_vars();
-    let mut p = target.poly.clone();
-    let mut cofactors = target.cofactors.clone();
-    let mut rem = Poly::zero(n, zero_c.clone());
-    let mut steps = 0usize;
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
-        if steps & 31 == 0 {
-            crate::control::check_cancelled("syzygy_reduce")?;
-        }
-        steps += 1;
-        let lm_p = lm_p.clone();
-        let lc_p = lc_p.clone();
-        let mut divided = false;
-        for g in basis {
-            if let Some((lm_g, lc_g)) = g.poly.leading_term(order)
-                && let Some(q_mono) = lm_p.div_exact(lm_g)
-            {
-                let inv_g = lc_g.coeff_inv().expect("divisor leading coeff nonzero");
-                let q_coeff = lc_p.mul_ref(&inv_g);
-                limits.check_coeff(&q_coeff, "syzygy_reduce_quotient")?;
-                p.checked_sub_mul_term_assign_bounded(
-                    &g.poly,
-                    &q_mono,
-                    &q_coeff,
-                    limits,
-                    "syzygy_reduce",
-                )?;
-                for (acc, gc) in cofactors.iter_mut().zip(&g.cofactors) {
-                    if !gc.is_zero() {
-                        acc.checked_sub_mul_term_assign_bounded(
-                            gc,
-                            &q_mono,
-                            &q_coeff,
-                            limits,
-                            "syzygy_reduce_cofactor",
-                        )?;
-                    }
-                }
-                divided = true;
-                break;
-            }
-        }
-        if !divided {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "syzygy_reduce_rem")?;
-        }
-    }
-
-    Ok(FieldTracked {
-        poly: rem,
-        cofactors,
-    })
+    compute_tracked_basis_field_with_pair_limit(
+        originals,
+        n,
+        zero_c,
+        order,
+        limits,
+        TrackedBasisOpts {
+            max_pairs: limits.max_syzygy_pairs,
+            limit_name: "max_syzygy_pairs",
+            cancel_ctx: "syzygy",
+        },
+    )
 }
 
 pub(crate) fn divide_field<C: FieldCoeff>(
@@ -769,47 +571,7 @@ pub(crate) fn divide_field<C: FieldCoeff>(
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<(Poly<C>, Vec<Poly<C>>), AlgebraError> {
-    let n = target.num_vars();
-    let mut p = target.clone();
-    let mut rem = Poly::zero(n, zero_c.clone());
-    let mut quotients = vec![Poly::zero(n, zero_c.clone()); basis.len()];
-    let mut steps = 0usize;
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
-        if steps & 31 == 0 {
-            crate::control::check_cancelled("syzygy_divide")?;
-        }
-        steps += 1;
-        let lm_p = lm_p.clone();
-        let lc_p = lc_p.clone();
-        let mut divided = false;
-        for (idx, g) in basis.iter().enumerate() {
-            if let Some((lm_g, lc_g)) = g.poly.leading_term(order)
-                && let Some(q_mono) = lm_p.div_exact(lm_g)
-            {
-                let inv_g = lc_g.coeff_inv().expect("divisor leading coeff nonzero");
-                let q_coeff = lc_p.mul_ref(&inv_g);
-                limits.check_coeff(&q_coeff, "syzygy_divide_quotient")?;
-                p.checked_sub_mul_term_assign_bounded(
-                    &g.poly,
-                    &q_mono,
-                    &q_coeff,
-                    limits,
-                    "syzygy_divide",
-                )?;
-                quotients[idx].add_term(q_mono, q_coeff);
-                limits.check_poly(&quotients[idx], "syzygy_divide_quotients")?;
-                divided = true;
-                break;
-            }
-        }
-        if !divided {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "syzygy_divide_rem")?;
-        }
-    }
-
-    Ok((rem, quotients))
+    divide_poly_tracked_field(target, basis, zero_c, order, limits)
 }
 
 /// 体 `K`（`Q` または `F_p`）上の多項式 `target` が `gens` の生成する ideal に属するか判定し、
@@ -898,42 +660,4 @@ pub fn ideal_membership_field_with_limits<C: FieldCoeff>(
         });
     }
     Ok(Some(cofactors))
-}
-
-fn pop_min_pair(pairs: &mut Vec<(usize, usize, u64)>) -> Option<(usize, usize)> {
-    if pairs.is_empty() {
-        return None;
-    }
-    let mut best_pos = 0usize;
-    let mut best_deg = pairs[0].2;
-    for (pos, &(_, _, deg)) in pairs.iter().enumerate().skip(1) {
-        if deg < best_deg {
-            best_deg = deg;
-            best_pos = pos;
-        }
-    }
-    let (i, j, _) = pairs.swap_remove(best_pos);
-    Some((i, j))
-}
-
-fn chain_criterion(
-    basis_lms: &[Monomial],
-    i: usize,
-    j: usize,
-    lcm_ij: &Monomial,
-    handled: &BTreeSet<(usize, usize)>,
-) -> bool {
-    for (k, lm_k) in basis_lms.iter().enumerate() {
-        if k == i || k == j {
-            continue;
-        }
-        if lm_k.divides(lcm_ij) {
-            let p_ik = if i < k { (i, k) } else { (k, i) };
-            let p_jk = if j < k { (j, k) } else { (k, j) };
-            if handled.contains(&p_ik) && handled.contains(&p_jk) {
-                return true;
-            }
-        }
-    }
-    false
 }

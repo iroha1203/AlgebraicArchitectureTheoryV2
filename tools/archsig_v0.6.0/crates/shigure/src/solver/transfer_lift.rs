@@ -1,39 +1,39 @@
 //! 旧側操作語の有限長 lift 探索と多項式引数合成（G-140 G2）。
 
 use crate::algebra::{ExprBindings, VarOrder};
-use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::morphism::StateMorphism;
 use crate::ir::presentation::{CoordValue, OperationDecl, Presentation};
 use crate::ir::result::morphism_flow::{OldWordLiftResult, WordPreservationCheck};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use crate::ir::transfer::{OldWordLiftSpec, TransferStepSpec, WordStepExpr};
-use crate::solver::common_solve::ParamWitness;
+use crate::ir::transfer::{OldWordLiftSpec, WordStepExpr};
 use crate::solver::common_solve::solve_obligations_and_evals;
 use crate::solver::preservation::{
     PreservationObligation, map_algebra_silence, substitute_poly_expr,
 };
 use crate::solver::transfer::step_domain_env;
 use crate::solver::transfer_words::{
-    check_word_steps_impl, format_word_steps, substitute_word_step,
+    TransferWordCtx, check_word_steps_impl, format_word_steps, substitute_word_step,
 };
 use std::collections::BTreeMap;
 
 /// 旧側操作語 `v` を移送後にも実行できる新語 `w`（`tau(w) = v` かつ `D_w` 非空）を独立探索する。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn search_old_word_lift(
+    ctx: &TransferWordCtx<'_>,
     owl: &OldWordLiftSpec,
-    restored_steps: &[TransferStepSpec],
-    composed_h: &StateMorphism,
-    composed_lift: &BTreeMap<String, PolyExpr>,
-    d0k_laws: &[PolyExpr],
     param_subst: &BTreeMap<String, PolyExpr>,
-    free_vars: &VarOrder,
-    witness: &ParamWitness,
-    eval_conds: &[&EvalCondition],
-    coeff_domain: &CoeffDomain,
-    point_domain: &PointDomain,
 ) -> Result<OldWordLiftResult, SilenceReason> {
+    let TransferWordCtx {
+        restored_steps,
+        composed_h,
+        composed_lift: _,
+        d0k_laws,
+        free_vars,
+        witness: _,
+        eval_conds: _,
+        coeff_domain,
+        point_domain: _,
+    } = *ctx;
     let max_len = owl.max_length.expect("checked finite max_length");
     let x0_pres = &restored_steps[0].comparison.before;
     let xk_pres = &restored_steps.last().expect("last").comparison.after;
@@ -108,22 +108,7 @@ pub(crate) fn search_old_word_lift(
 
     let mut first_undetermined: Option<SilenceReason> = None;
     for sk in skeletons {
-        match try_solve_skeleton_lift(
-            &sk,
-            &target_steps,
-            &owl.args,
-            &d0_sv,
-            &base_dw_laws,
-            restored_steps,
-            composed_h,
-            composed_lift,
-            d0k_laws,
-            free_vars,
-            witness,
-            eval_conds,
-            coeff_domain,
-            point_domain,
-        ) {
+        match try_solve_skeleton_lift(ctx, &sk, &target_steps, &owl.args, &d0_sv, &base_dw_laws) {
             Ok(Some((lifted_steps, wcheck))) => {
                 let lifted_disp =
                     format_word_steps(&lifted_steps, &bind_v, &order_v, coeff_domain)?;
@@ -176,7 +161,7 @@ fn enumerate_matching_skeletons<'a>(
 ) -> Result<Vec<Vec<&'a OperationDecl>>, SilenceReason> {
     let mut out = Vec::new();
     let mut frontier_count = 0usize;
-    let max_skeletons = crate::limits::active_limits().max_word_lift_skeletons;
+    let max_skeletons = crate::control::limit_get(|l| l.max_word_lift_skeletons);
     let mut stack: Vec<(&str, usize, Vec<&'a OperationDecl>)> = vec![(start_phase, 0, Vec::new())];
     while let Some((cur_ph, matched, seq)) = stack.pop() {
         if matched == target_ops.len() {
@@ -328,7 +313,7 @@ fn build_lift_basis(
     let mut basis = vec![one_lit.clone()];
     let mut achieved = 0u64;
     let mut truncated_limit = None;
-    let max_terms = crate::limits::active_limits().max_lift_basis_terms;
+    let max_terms = crate::control::limit_get(|l| l.max_lift_basis_terms);
     let max_deg = target_deg.clamp(1, 4) as usize;
     for deg in 1..=max_deg {
         if vars.is_empty() {
@@ -388,23 +373,29 @@ fn domain_int_lit(coeff_domain: &CoeffDomain, n: i64) -> PolyExpr {
     }
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+type SkeletonLiftMatch = (Vec<WordStepExpr>, WordPreservationCheck);
+type StepArgTemplate = Vec<(String, Vec<(String, PolyExpr)>)>;
+type VerifiedLiftCandidate = (Vec<WordStepExpr>, WordPreservationCheck, Option<String>);
+
 fn try_solve_skeleton_lift(
+    ctx: &TransferWordCtx<'_>,
     skeleton: &[&OperationDecl],
     target_steps: &[WordStepExpr],
     word_args: &[String],
     d0_sv: &[String],
     base_dw_laws: &[PolyExpr],
-    restored_steps: &[TransferStepSpec],
-    composed_h: &StateMorphism,
-    composed_lift: &BTreeMap<String, PolyExpr>,
-    d0k_laws: &[PolyExpr],
-    free_vars: &VarOrder,
-    witness: &ParamWitness,
-    eval_conds: &[&EvalCondition],
-    coeff_domain: &CoeffDomain,
-    point_domain: &PointDomain,
-) -> Result<Option<(Vec<WordStepExpr>, WordPreservationCheck)>, SilenceReason> {
+) -> Result<Option<SkeletonLiftMatch>, SilenceReason> {
+    let TransferWordCtx {
+        restored_steps: _,
+        composed_h,
+        composed_lift,
+        d0k_laws: _,
+        free_vars,
+        witness: _,
+        eval_conds,
+        coeff_domain,
+        point_domain,
+    } = *ctx;
     if !free_vars.is_empty() {
         return Err(SilenceReason::ApplicabilityConditionNotMet {
             condition: "ground_transfer_required_for_word_lift".to_owned(),
@@ -427,8 +418,7 @@ fn try_solve_skeleton_lift(
     let effective_target = if no_state_args { 0 } else { max_target_deg };
 
     let mut coeff_names = Vec::new();
-    let mut step_arg_templates: Vec<Vec<(String, Vec<(String, PolyExpr)>)>> =
-        Vec::with_capacity(skeleton.len());
+    let mut step_arg_templates: Vec<StepArgTemplate> = Vec::with_capacity(skeleton.len());
     let mut c_idx = 0usize;
     let mut skeleton_linear = true;
 
@@ -554,10 +544,8 @@ fn try_solve_skeleton_lift(
         Verdict::Established => solve.witness.expect("witness"),
     };
 
-    let build_and_verify = |cand_subst: &BTreeMap<String, PolyExpr>| -> Result<
-        Option<(Vec<WordStepExpr>, WordPreservationCheck, Option<String>)>,
-        SilenceReason,
-    > {
+    let build_and_verify =
+        |cand_subst: &BTreeMap<String, PolyExpr>| -> Result<Option<VerifiedLiftCandidate>, SilenceReason> {
         let mut candidate_steps = Vec::with_capacity(skeleton.len());
         for (op, tpl) in skeleton.iter().zip(&step_arg_templates) {
             let mut arg_exprs = Vec::with_capacity(tpl.len());
@@ -576,20 +564,7 @@ fn try_solve_skeleton_lift(
                 arg_exprs,
             });
         }
-        let check = check_word_steps_impl(
-            "__lift_candidate",
-            word_args,
-            &candidate_steps,
-            restored_steps,
-            composed_h,
-            composed_lift,
-            d0k_laws,
-            free_vars,
-            witness,
-            eval_conds,
-            coeff_domain,
-            point_domain,
-        )?;
+        let check = check_word_steps_impl(ctx, "__lift_candidate", word_args, &candidate_steps)?;
         if check.domain_nonempty && check.state_commutativity_matched && check.observation_preserved
         {
             Ok(Some((candidate_steps, check, None)))

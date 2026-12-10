@@ -10,31 +10,26 @@
 //! - `interaction`: 座標面支持による相互作用参加変数数 r と極小不成立部分族（G-141 F10–F12）
 
 pub mod ariadne;
-pub mod ariadne_dual;
 pub mod artin;
 pub mod artin_quotient;
 pub mod coalgebra;
 pub mod cochain;
 pub mod congruence;
 pub mod constructible;
-pub mod constructible_image;
 pub mod derived_tor1;
 pub mod fp_solve;
-pub(crate) mod fp_univariate;
 pub mod groebner;
 pub mod groebner_field;
-mod groebner_ops;
 pub mod groebner_z;
 pub mod halfspace;
 pub mod hensel;
 pub mod hitting_set;
 pub mod holonomy_h2;
-mod holonomy_h2_abelian;
 pub mod ideal_compare;
 pub mod interaction;
 pub mod linear;
+pub mod matrix;
 pub mod modular_domain_tor;
-mod normalization_section;
 pub mod partition;
 pub mod poly;
 pub mod poly_expr;
@@ -43,13 +38,10 @@ pub mod quotient_norm;
 pub mod scalar;
 pub mod scalar_lit;
 pub mod snf;
-pub(crate) mod snf_inv;
 pub mod spectral_monodromy;
-mod spectral_monodromy_poly;
 pub mod system_solve;
 pub mod syzygy;
 pub mod tower_lim1;
-mod tower_lim1_z;
 
 #[cfg(test)]
 mod tests;
@@ -71,14 +63,12 @@ mod tests_phase4;
 mod tests_phase5;
 
 pub use ariadne::{
-    AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
-    build_ariadne_merge_tree, eliminate_local_patch, partition_patch_vars,
+    AriadneDualClassification, AriadneDualObstruction, AriadneLocalSummary, AriadneMergeNode,
+    AriadnePatchInput, AriadneScopeSolution, AriadneTreeResult, ScopeFeasibility,
+    align_root_system, build_ariadne_merge_tree, compute_dual_minimal_scopes,
+    eliminate_local_patch, evaluate_scope_feasibility, partition_patch_vars,
     recover_global_kernel_basis, recover_global_solution, synthesize_ariadne_with_tree,
     synthesize_merge_children, verify_ariadne_global_solution,
-};
-pub use ariadne_dual::{
-    AriadneDualClassification, AriadneDualObstruction, AriadneScopeSolution, ScopeFeasibility,
-    align_root_system, compute_dual_minimal_scopes, evaluate_scope_feasibility,
 };
 pub use artin::{
     AffineSolutionField, DEFAULT_MAX_ARTIN_DIM, FiniteAlgebra, LocalArtinQuotient, RrefResult,
@@ -95,9 +85,9 @@ pub use cochain::{
     InducedCohomologyMapField, InducedDegreeMap, IntegerCohomology, SmithFormZ, mat_mul, mat_vec,
     smith_normal_form_z,
 };
-pub use constructible::{ConstructibleSet, DEFAULT_MAX_CONSTRUCTIBLE_STRATA, LocallyClosedStratum};
-pub use constructible_image::{
-    DEFAULT_MAX_IMAGE_BRANCHES, DEFAULT_MAX_IMAGE_Y_PAIRS, project_constructible_set,
+pub use constructible::{
+    ConstructibleSet, DEFAULT_MAX_CONSTRUCTIBLE_STRATA, DEFAULT_MAX_IMAGE_BRANCHES,
+    DEFAULT_MAX_IMAGE_Y_PAIRS, LocallyClosedStratum, project_constructible_set,
     project_stratum_image,
 };
 

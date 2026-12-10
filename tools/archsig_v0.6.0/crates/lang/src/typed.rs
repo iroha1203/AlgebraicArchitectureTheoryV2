@@ -65,6 +65,13 @@ impl CheckedRat {
         Some(Self { num, den })
     }
 
+    pub fn checked_add(&self, other: &Self) -> Option<Self> {
+        Self::try_new(
+            &self.num * &other.den + &other.num * &self.den,
+            &self.den * &other.den,
+        )
+    }
+
     pub fn to_display_string(&self) -> String {
         if self.den == BigInt::from(1u8) {
             self.num.to_string()

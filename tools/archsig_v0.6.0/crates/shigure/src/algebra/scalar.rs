@@ -44,6 +44,19 @@ pub trait RingCoeff: Clone + Eq + fmt::Debug + fmt::Display {
     }
     /// 係数の多倍長整数表現における最大ビット長を返す。
     fn coeff_max_bits(&self) -> u64;
+    /// 係数を `ScalarLit` へ lossless 変換する。
+    fn to_scalar_lit(&self) -> ScalarLit;
+    /// `self` と同じ係数環に属すると見なして `ScalarLit` を係数へ変換する（整数リテラルは当該環へ埋込む）。
+    fn cast_scalar_lit(&self, lit: &ScalarLit) -> Result<Self, AlgebraError>;
+    /// 既約分母 `1` の有理整数表現（`Q { num, den: 1 }`）も `Z` として許容する変換。
+    fn cast_scalar_lit_integral(&self, lit: &ScalarLit) -> Result<Self, AlgebraError> {
+        self.cast_scalar_lit(lit)
+    }
+    /// 指定された `CoeffDomain` に従い `ScalarLit` を `Self` 型へ変換する。
+    fn from_scalar_lit_in_domain(
+        lit: &ScalarLit,
+        domain: &crate::ir::term::CoeffDomain,
+    ) -> Result<Self, AlgebraError>;
 }
 
 impl RingCoeff for BigInt {
@@ -81,6 +94,44 @@ impl RingCoeff for BigInt {
 
     fn coeff_max_bits(&self) -> u64 {
         self.bits()
+    }
+
+    fn to_scalar_lit(&self) -> ScalarLit {
+        ScalarLit::Z(self.clone())
+    }
+
+    fn cast_scalar_lit(&self, lit: &ScalarLit) -> Result<Self, AlgebraError> {
+        match lit {
+            ScalarLit::Z(n) => Ok(n.clone()),
+            _ => Err(AlgebraError::DomainMismatch {
+                expected: "Z".to_owned(),
+                actual: format!("{lit:?}"),
+            }),
+        }
+    }
+
+    fn cast_scalar_lit_integral(&self, lit: &ScalarLit) -> Result<Self, AlgebraError> {
+        match lit {
+            ScalarLit::Z(n) => Ok(n.clone()),
+            ScalarLit::Q { num, den } if den.is_one() => Ok(num.clone()),
+            _ => Err(AlgebraError::DomainMismatch {
+                expected: "Z".to_owned(),
+                actual: format!("{lit:?}"),
+            }),
+        }
+    }
+
+    fn from_scalar_lit_in_domain(
+        lit: &ScalarLit,
+        domain: &crate::ir::term::CoeffDomain,
+    ) -> Result<Self, AlgebraError> {
+        match domain {
+            crate::ir::term::CoeffDomain::Z => BigInt::zero().cast_scalar_lit(lit),
+            other => Err(AlgebraError::DomainMismatch {
+                expected: "Z".to_owned(),
+                actual: format!("{other:?}"),
+            }),
+        }
     }
 }
 
@@ -376,6 +427,38 @@ impl RingCoeff for Rat {
     fn coeff_max_bits(&self) -> u64 {
         self.num.bits().max(self.den.bits())
     }
+
+    fn to_scalar_lit(&self) -> ScalarLit {
+        Rat::to_scalar_lit(self)
+    }
+
+    fn cast_scalar_lit(&self, lit: &ScalarLit) -> Result<Self, AlgebraError> {
+        match lit {
+            ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
+            ScalarLit::Q { num, den } => {
+                Rat::new(num.clone(), den.clone()).ok_or_else(|| AlgebraError::OutOfScope {
+                    detail: "zero denominator in rational literal".to_owned(),
+                })
+            }
+            ScalarLit::Fp { .. } => Err(AlgebraError::DomainMismatch {
+                expected: "Q".to_owned(),
+                actual: format!("{lit:?}"),
+            }),
+        }
+    }
+
+    fn from_scalar_lit_in_domain(
+        lit: &ScalarLit,
+        domain: &crate::ir::term::CoeffDomain,
+    ) -> Result<Self, AlgebraError> {
+        match domain {
+            crate::ir::term::CoeffDomain::Q => Rat::zero().cast_scalar_lit(lit),
+            other => Err(AlgebraError::DomainMismatch {
+                expected: "Q".to_owned(),
+                actual: format!("{other:?}"),
+            }),
+        }
+    }
 }
 
 impl fmt::Display for Rat {
@@ -569,6 +652,42 @@ impl RingCoeff for FpElem {
 
     fn coeff_max_bits(&self) -> u64 {
         self.value.bits().max(self.modulus.bits())
+    }
+
+    fn to_scalar_lit(&self) -> ScalarLit {
+        ScalarLit::Fp {
+            value: self.value.clone(),
+            modulus: self.modulus.clone(),
+        }
+    }
+
+    fn cast_scalar_lit(&self, lit: &ScalarLit) -> Result<Self, AlgebraError> {
+        match lit {
+            ScalarLit::Z(n) => Ok(self.with_same_modulus(n.clone())),
+            ScalarLit::Fp { value, modulus } if modulus == &self.modulus => {
+                Ok(self.with_same_modulus(BigInt::from(value.clone())))
+            }
+            other => Err(AlgebraError::DomainMismatch {
+                expected: format!("Fp({})", self.modulus),
+                actual: format!("{other:?}"),
+            }),
+        }
+    }
+
+    fn from_scalar_lit_in_domain(
+        lit: &ScalarLit,
+        domain: &crate::ir::term::CoeffDomain,
+    ) -> Result<Self, AlgebraError> {
+        match domain {
+            crate::ir::term::CoeffDomain::Fp(p) => {
+                let zero = Self::try_new(BigInt::zero(), p.clone())?;
+                zero.cast_scalar_lit(lit)
+            }
+            other => Err(AlgebraError::DomainMismatch {
+                expected: "Fp(p)".to_owned(),
+                actual: format!("{other:?}"),
+            }),
+        }
     }
 }
 

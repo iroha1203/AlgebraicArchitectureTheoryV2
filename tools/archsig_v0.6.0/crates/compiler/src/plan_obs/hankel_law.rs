@@ -84,6 +84,44 @@ impl CompareTargetErr {
     }
 }
 
+fn lower_hankel_affine_row_guarded(
+    ctx: &CompileCtx<'_>,
+    poly: &PolyExpr,
+    vars: &[String],
+    domain: &CoeffDomain,
+    nonlinear_prefix: &str,
+) -> Result<(Vec<ScalarLit>, ScalarLit), CompareTargetErr> {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
+        poly_to_affine_row(poly, vars, domain)
+    }) {
+        Ok(Ok(pair)) => Ok(pair),
+        Ok(Err(e)) => Err(CompareTargetErr::undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{nonlinear_prefix}: {}", e.message()),
+        )),
+        Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+            Err(CompareTargetErr::Interrupted { signal, detail })
+        }
+        Err(archsig_eval::EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            guarded_operations,
+            ..
+        }) => Err(CompareTargetErr::Undetermined(Box::new(
+            CompareTargetUndet {
+                code,
+                detail,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                limit_info,
+                guarded_operations,
+            },
+        ))),
+        Err(e) => Err(CompareTargetErr::Fatal(eval_err_to_ir(e))),
+    }
+}
+
 pub(crate) struct CompareTargetArgs<'a> {
     pub cmp_id: &'a str,
     pub sorts: &'a [HankelSortSpec],
@@ -372,7 +410,6 @@ pub(crate) fn build_law_module_realization(
             let env = PolyLowerEnv {
                 ir: ctx.ir,
                 snapshot_id: None,
-                module_name: &op.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: ep,
@@ -414,13 +451,13 @@ pub(crate) fn build_law_module_realization(
                         ),
                     )
                 })?;
-                let (coeffs, const_neg) = poly_to_affine_row(&poly, &state_fields, domain)
-                    .map_err(|e| {
-                        CompareTargetErr::undetermined(
-                            UndeterminedCode::ApplicabilityConditionNotMet,
-                            format!("non-linear op `{}` post-assign: {}", op.qname, e.message()),
-                        )
-                    })?;
+                let (coeffs, const_neg) = lower_hankel_affine_row_guarded(
+                    ctx,
+                    &poly,
+                    &state_fields,
+                    domain,
+                    &format!("non-linear op `{}` post-assign", op.qname),
+                )?;
                 if const_neg != zero {
                     return Err(CompareTargetErr::undetermined(
                         UndeterminedCode::ApplicabilityConditionNotMet,
@@ -624,7 +661,6 @@ fn build_law_output_matrix(
             let env = PolyLowerEnv {
                 ir: ctx.ir,
                 snapshot_id: None,
-                module_name: &exp.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: ep,
@@ -646,17 +682,13 @@ fn build_law_output_matrix(
                                     ),
                                 )
                             })?;
-                            let (coeffs, const_neg) =
-                                poly_to_affine_row(&poly, state_fields, domain).map_err(|e| {
-                                    CompareTargetErr::undetermined(
-                                        UndeterminedCode::ApplicabilityConditionNotMet,
-                                        format!(
-                                            "non-linear `reads` in expose `{}`: {}",
-                                            exp.qname,
-                                            e.message()
-                                        ),
-                                    )
-                                })?;
+                            let (coeffs, const_neg) = lower_hankel_affine_row_guarded(
+                                ctx,
+                                &poly,
+                                state_fields,
+                                domain,
+                                &format!("non-linear `reads` in expose `{}`", exp.qname),
+                            )?;
                             if const_neg != *zero {
                                 return Err(CompareTargetErr::undetermined(
                                     UndeterminedCode::ApplicabilityConditionNotMet,

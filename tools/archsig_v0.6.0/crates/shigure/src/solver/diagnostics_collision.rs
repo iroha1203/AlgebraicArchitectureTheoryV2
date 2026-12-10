@@ -689,7 +689,7 @@ pub(crate) fn compute_dimension_realization(
 ) -> Result<DimensionRealizationResult, SilenceReason> {
     let r = dr.vanishing_polys.len();
     let n = std::cmp::max(3, r + 1);
-    let max_vertices = crate::limits::active_limits().max_dim_realization_vertices;
+    let max_vertices = crate::control::limit_get(|l| l.max_dim_realization_vertices);
     if n > max_vertices {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_dim_realization_vertices".to_owned(),

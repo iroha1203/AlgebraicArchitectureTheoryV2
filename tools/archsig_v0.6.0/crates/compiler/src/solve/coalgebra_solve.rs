@@ -603,7 +603,6 @@ fn substitute_branch_problem(
         domain: prob.domain.clone(),
         search_vars: numeric_vars.to_vec(),
         discrete_params: Vec::new(),
-        entity_bindings: prob.entity_bindings.clone(),
         explicit_bindings: prob.explicit_bindings.clone(),
         active_targets: prob.active_targets.clone(),
         allow_slots: Vec::new(),

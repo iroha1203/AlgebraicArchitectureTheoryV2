@@ -6,7 +6,7 @@ use crate::solve::finite_repair::{
 };
 use crate::solve::finite_repair_decomp_graph::{build_slot_components, invariant_support_types};
 use crate::solve::finite_repair_helpers::{
-    FixedViewBaseline, add_rat, check_fixed_views_preserved, overlay_with_base, type_qname,
+    FixedViewBaseline, check_fixed_views_preserved, overlay_with_base,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{
@@ -97,7 +97,7 @@ fn evaluate_component_candidate(
         }
         if inv.entity_params.len() == 1 {
             let (pname, pty) = &inv.entity_params[0];
-            let Some(tq) = type_qname(pty) else {
+            let Some(tq) = pty.target_qname() else {
                 continue;
             };
             let roots: Vec<String> = if let Some((bsnap, bsubj)) = args.bindings.get(pname) {
@@ -108,7 +108,7 @@ fn evaluate_component_candidate(
                 }
             } else {
                 snap.subjects_by_type
-                    .get(&tq)
+                    .get(tq)
                     .map(|ids| {
                         ids.iter()
                             .filter(|id| comp_subjects.contains(*id))
@@ -207,13 +207,13 @@ fn evaluate_component_candidate(
             .ch
             .params
             .iter()
-            .filter_map(|(pname, pty)| type_qname(pty).map(|tq| (pname, tq)))
+            .filter_map(|(pname, pty)| pty.target_qname().map(|tq| (pname, tq)))
             .collect();
         if ch_entity_params.len() == 1 && local_when.is_none() {
             let (pname, tq) = &ch_entity_params[0];
             let roots: Vec<String> = snap
                 .subjects_by_type
-                .get(tq)
+                .get(*tq)
                 .map(|ids| {
                     ids.iter()
                         .filter(|id| comp_subjects.contains(*id))
@@ -352,7 +352,7 @@ fn enumerate_component(
             ov.insert_known(k.clone(), val.clone());
             if *chg {
                 changed_count += 1;
-                cost = add_rat(&cost, c);
+                cost = cost.checked_add(c).expect("nonzero IrRat denominators");
             }
         }
         match evaluate_component_candidate(cctx.target, Some(&ov))? {
@@ -465,7 +465,7 @@ pub(crate) fn solve_decomposed_finite_repair(
         let (_, quant_types) = &inv_support[inv_idx];
         if inv.entity_params.len() == 1 && quant_types.is_disjoint(&mutable_types) {
             let (pname, pty) = &inv.entity_params[0];
-            let Some(tq) = type_qname(pty) else {
+            let Some(tq) = pty.target_qname() else {
                 continue;
             };
             let iso_roots: Vec<String> = if let Some((bsnap, bsubj)) = args.bindings.get(pname) {
@@ -476,7 +476,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                 }
             } else {
                 snap.subjects_by_type
-                    .get(&tq)
+                    .get(tq)
                     .map(|ids| {
                         ids.iter()
                             .filter(|id| !all_comp_subjects.contains(*id))
@@ -660,12 +660,14 @@ pub(crate) fn solve_decomposed_finite_repair(
     } else {
         let k = unhealthy_comp_sols.len();
         let init_idx = vec![0usize; k];
-        let init_cost = init_idx
-            .iter()
-            .enumerate()
-            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
-                add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
-            });
+        let init_cost =
+            init_idx
+                .iter()
+                .enumerate()
+                .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
+                    acc.checked_add(&unhealthy_comp_sols[i][j].cost)
+                        .expect("nonzero IrRat denominators")
+                });
         let mut heap: BinaryHeap<Reverse<(IrRat, Vec<usize>)>> = BinaryHeap::new();
         let mut seen_idx: BTreeSet<Vec<usize>> = BTreeSet::new();
         seen_idx.insert(init_idx.clone());
@@ -686,12 +688,13 @@ pub(crate) fn solve_decomposed_finite_repair(
                     let mut nxt = cur.clone();
                     nxt[pos] += 1;
                     if seen_idx.insert(nxt.clone()) {
-                        let nxt_cost = nxt
-                            .iter()
-                            .enumerate()
-                            .fold(IrRat::from_int(0.into()), |acc, (i, &j)| {
-                                add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
-                            });
+                        let nxt_cost = nxt.iter().enumerate().fold(
+                            IrRat::from_int(0.into()),
+                            |acc, (i, &j)| {
+                                acc.checked_add(&unhealthy_comp_sols[i][j].cost)
+                                    .expect("nonzero IrRat denominators")
+                            },
+                        );
                         heap.push(Reverse((nxt_cost, nxt)));
                     }
                 }
@@ -787,7 +790,9 @@ fn build_merged_candidate(
             assignments.insert(k.clone(), val.clone());
             if *chg {
                 changed_scope.insert(k.clone());
-                total_cost = add_rat(&total_cost, c);
+                total_cost = total_cost
+                    .checked_add(c)
+                    .expect("nonzero IrRat denominators");
             }
         }
     }

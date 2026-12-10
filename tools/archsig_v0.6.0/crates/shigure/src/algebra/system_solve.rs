@@ -194,14 +194,6 @@ pub fn sample_affine_points_z(
     samples
 }
 
-fn lift_poly_z_to_q(p: &Poly<BigInt>) -> Poly<Rat> {
-    let mut out = Poly::zero(p.num_vars(), Rat::zero());
-    for (m, c) in p.terms() {
-        out.add_term(m.clone(), Rat::from_int(c.clone()));
-    }
-    out
-}
-
 /// `Z` 上の連立等式・可逆制約を SNF → Rabinowitsch → 素数冪反証 → Hensel-Newton 順で解く。
 pub fn solve_z_system_cascade(
     eqs_z: &[Poly<BigInt>],
@@ -283,8 +275,8 @@ pub fn solve_z_system_cascade(
         }
     }
 
-    let eqs_q: Vec<Poly<Rat>> = eqs_z.iter().map(lift_poly_z_to_q).collect();
-    let invs_q: Vec<Poly<Rat>> = invs_z.iter().map(lift_poly_z_to_q).collect();
+    let eqs_q: Vec<Poly<Rat>> = eqs_z.iter().map(Poly::to_rat_poly).collect();
+    let invs_q: Vec<Poly<Rat>> = invs_z.iter().map(Poly::to_rat_poly).collect();
     let rab = rabinowitsch_solve(&eqs_q, &invs_q, var_order)?;
     if rab.is_empty_over_closure {
         return Ok(SystemCascadeOutcome::Inconsistent(

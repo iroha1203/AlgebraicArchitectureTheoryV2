@@ -6,7 +6,9 @@ use crate::ir::morphism::{MorphismDirection, StateMorphism, identity_state_morph
 use crate::ir::path::{CheckedPathTask, OneStepRule, PathQueryMode};
 use crate::ir::presentation::Presentation;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::morphism_flow::{PathOutcomeKind, RejectedPathCandidate, RestoredPath};
+use crate::ir::result::morphism_flow::{
+    PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
+};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_format::{
@@ -58,13 +60,15 @@ pub(crate) fn solve_fixed_change_path(
                 checks,
                 provenance,
                 vec![],
-                PathOutcomeKind::FixedProtocolChangePath,
-                spec.direction,
-                mode_wire,
-                spec.length,
-                None,
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::FixedProtocolChangePath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: spec.length,
+                    protocol_preservation_verified: None,
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 map_algebra_silence(e),
             );
         }
@@ -82,13 +86,15 @@ pub(crate) fn solve_fixed_change_path(
                         checks,
                         provenance,
                         vec![],
-                        PathOutcomeKind::FixedProtocolChangePath,
-                        spec.direction,
-                        mode_wire,
-                        spec.length,
-                        None,
-                        vec![],
-                        vec![],
+                        PathOutcomeDetail {
+                            path_kind: PathOutcomeKind::FixedProtocolChangePath,
+                            direction: spec.direction,
+                            query_mode: mode_wire,
+                            length: spec.length,
+                            protocol_preservation_verified: None,
+                            valid_paths: vec![],
+                            rejected_candidates: vec![],
+                        },
                         reason,
                     );
                 }
@@ -118,13 +124,15 @@ pub(crate) fn solve_fixed_change_path(
                 checks,
                 provenance,
                 vec![],
-                PathOutcomeKind::FixedProtocolChangePath,
-                spec.direction,
-                mode_wire,
-                spec.length,
-                None,
-                valid_paths,
-                rejected_candidates,
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::FixedProtocolChangePath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: spec.length,
+                    protocol_preservation_verified: None,
+                    valid_paths,
+                    rejected_candidates,
+                },
                 SilenceReason::cancelled(
                     sig,
                     format!("fixed path evaluation interrupted ({})", sig.wire()),
@@ -151,13 +159,15 @@ pub(crate) fn solve_fixed_change_path(
                     checks,
                     provenance,
                     vec![],
-                    PathOutcomeKind::FixedProtocolChangePath,
-                    spec.direction,
-                    mode_wire,
-                    spec.length,
-                    None,
-                    valid_paths,
-                    rejected_candidates,
+                    PathOutcomeDetail {
+                        path_kind: PathOutcomeKind::FixedProtocolChangePath,
+                        direction: spec.direction,
+                        query_mode: mode_wire,
+                        length: spec.length,
+                        protocol_preservation_verified: None,
+                        valid_paths,
+                        rejected_candidates,
+                    },
                     reason,
                 );
             }
@@ -176,12 +186,15 @@ pub(crate) fn solve_fixed_change_path(
             provenance,
             last_residuals,
             None,
-            PathOutcomeKind::FixedProtocolChangePath,
-            spec.direction,
-            mode_wire,
-            spec.length,
-            None,
-            rejected_candidates,
+            PathOutcomeDetail {
+                path_kind: PathOutcomeKind::FixedProtocolChangePath,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: spec.length,
+                protocol_preservation_verified: None,
+                valid_paths: vec![],
+                rejected_candidates,
+            },
         );
     }
 
@@ -195,13 +208,15 @@ pub(crate) fn solve_fixed_change_path(
         checks,
         provenance,
         last_residuals,
-        PathOutcomeKind::FixedProtocolChangePath,
-        spec.direction,
-        mode_wire,
-        spec.length,
-        None,
-        valid_paths,
-        rejected_candidates,
+        PathOutcomeDetail {
+            path_kind: PathOutcomeKind::FixedProtocolChangePath,
+            direction: spec.direction,
+            query_mode: mode_wire,
+            length: spec.length,
+            protocol_preservation_verified: None,
+            valid_paths,
+            rejected_candidates,
+        },
     )
 }
 
@@ -289,17 +304,19 @@ fn evaluate_fixed_candidate(
             free_init_vars,
         );
         return finalize_fixed_path_solve(
-            task,
-            seq,
-            &seq_names,
-            &node_vertices,
-            &node_pres,
-            &step_morphs,
-            &state_history,
-            &extra_eqs,
-            &eval_conds_owned,
-            free_init_vars,
-            point_domain,
+            FixedPathSolveInput {
+                task,
+                seq,
+                seq_names: &seq_names,
+                node_vertices: &node_vertices,
+                node_pres: &node_pres,
+                step_morphs: &step_morphs,
+                state_history: &state_history,
+                extra_eqs: &extra_eqs,
+                eval_conds_owned: &eval_conds_owned,
+                free_init_vars,
+                point_domain,
+            },
             res,
         );
     }
@@ -421,36 +438,54 @@ fn evaluate_fixed_candidate(
     }
 
     finalize_fixed_path_solve(
-        task,
-        seq,
-        &seq_names,
-        &node_vertices,
-        &node_pres,
-        &step_morphs,
-        &state_history,
-        &extra_eqs,
-        &eval_conds_owned,
-        free_init_vars,
-        point_domain,
+        FixedPathSolveInput {
+            task,
+            seq,
+            seq_names: &seq_names,
+            node_vertices: &node_vertices,
+            node_pres: &node_pres,
+            step_morphs: &step_morphs,
+            state_history: &state_history,
+            extra_eqs: &extra_eqs,
+            eval_conds_owned: &eval_conds_owned,
+            free_init_vars,
+            point_domain,
+        },
         last_res.expect("non-empty path solved"),
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+struct FixedPathSolveInput<'a> {
+    task: &'a CheckedPathTask,
+    seq: &'a [&'a OneStepRule],
+    seq_names: &'a [String],
+    node_vertices: &'a [String],
+    node_pres: &'a [Presentation],
+    step_morphs: &'a [StateMorphism],
+    state_history: &'a [BTreeMap<String, PolyExpr>],
+    extra_eqs: &'a [PolyExpr],
+    eval_conds_owned: &'a [EvalCondition],
+    free_init_vars: &'a VarOrder,
+    point_domain: &'a crate::ir::change::PointDomain,
+}
+
 fn finalize_fixed_path_solve(
-    task: &CheckedPathTask,
-    seq: &[&OneStepRule],
-    seq_names: &[String],
-    node_vertices: &[String],
-    node_pres: &[Presentation],
-    step_morphs: &[StateMorphism],
-    state_history: &[BTreeMap<String, PolyExpr>],
-    extra_eqs: &[PolyExpr],
-    eval_conds_owned: &[EvalCondition],
-    free_init_vars: &VarOrder,
-    point_domain: &crate::ir::change::PointDomain,
+    input: FixedPathSolveInput<'_>,
     solve_res: SystemSolveOutcome,
 ) -> Result<CandidateEval, SilenceReason> {
+    let FixedPathSolveInput {
+        task,
+        seq,
+        seq_names,
+        node_vertices,
+        node_pres,
+        step_morphs,
+        state_history,
+        extra_eqs,
+        eval_conds_owned,
+        free_init_vars,
+        point_domain,
+    } = input;
     let spec = task.spec();
     let coeff_domain = &spec.change_spec.coeff_domain;
     let empty = BTreeMap::new();
@@ -615,18 +650,18 @@ fn finalize_fixed_path_solve(
     }
 
     let composite_is_one_step = if matches!(spec.query_mode, PathQueryMode::Concatenate { .. }) {
-        Some(is_reproducible_in_one_step(
+        Some(is_reproducible_in_one_step(OneStepReproInput {
             spec,
-            &restored_states[0],
-            restored_states.last().expect("end"),
-            &restored_pres[0],
-            restored_pres.last().expect("end"),
-            &composed_m,
-            &witness,
+            state_0: &restored_states[0],
+            state_end: restored_states.last().expect("end"),
+            pres_0: &restored_pres[0],
+            pres_end: restored_pres.last().expect("end"),
+            composed_m: &composed_m,
+            witness: &witness,
             point_domain,
-            &re_extra,
-            &re_eval_refs,
-        )?)
+            path_extra_eqs: &re_extra,
+            path_eval_refs: &re_eval_refs,
+        })?)
     } else {
         None
     };
@@ -654,19 +689,32 @@ fn finalize_fixed_path_solve(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn is_reproducible_in_one_step(
-    spec: &crate::ir::path::PathSpec,
-    state_0: &BTreeMap<String, PolyExpr>,
-    state_end: &BTreeMap<String, PolyExpr>,
-    pres_0: &Presentation,
-    pres_end: &Presentation,
-    composed_m: &StateMorphism,
-    witness: &ParamWitness,
-    point_domain: &crate::ir::change::PointDomain,
-    path_extra_eqs: &[PolyExpr],
-    path_eval_refs: &[&EvalCondition],
-) -> Result<bool, SilenceReason> {
+struct OneStepReproInput<'a> {
+    spec: &'a crate::ir::path::PathSpec,
+    state_0: &'a BTreeMap<String, PolyExpr>,
+    state_end: &'a BTreeMap<String, PolyExpr>,
+    pres_0: &'a Presentation,
+    pres_end: &'a Presentation,
+    composed_m: &'a StateMorphism,
+    witness: &'a ParamWitness,
+    point_domain: &'a crate::ir::change::PointDomain,
+    path_extra_eqs: &'a [PolyExpr],
+    path_eval_refs: &'a [&'a EvalCondition],
+}
+
+fn is_reproducible_in_one_step(input: OneStepReproInput<'_>) -> Result<bool, SilenceReason> {
+    let OneStepReproInput {
+        spec,
+        state_0,
+        state_end,
+        pres_0,
+        pres_end,
+        composed_m,
+        witness,
+        point_domain,
+        path_extra_eqs,
+        path_eval_refs,
+    } = input;
     let start = spec.start.as_ref().expect("start");
     let end = spec.end.as_ref().expect("end");
     let empty = BTreeMap::new();
@@ -850,7 +898,7 @@ fn enumerate_rule_paths<'a>(
         return Ok(if start == end { vec![vec![]] } else { vec![] });
     }
     let mut results = Vec::new();
-    let max_candidates = crate::limits::active_limits().max_path_candidates;
+    let max_candidates = crate::control::limit_get(|l| l.max_path_candidates);
     let mut stack: Vec<(String, Vec<&'a OneStepRule>)> = vec![(start.to_owned(), Vec::new())];
     while let Some((cur, seq)) = stack.pop() {
         if seq.len() == target_len {

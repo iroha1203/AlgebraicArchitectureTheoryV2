@@ -1,17 +1,16 @@
 //! 型付きクロスエンティティ不変条件サポート解析および `expose` サポート収集。
 
-use crate::poly_lower::entity_or_arrow_qname;
 use archsig_ir::model::{IrExpose, IrSubject};
 use archsig_ir::typed_walk::{
-    ExprPolarity, PolarityMode, collect_free_var_polarities_memo, collect_pattern_bound_names,
-    expr_has_free_var_in, for_each_scoped_child,
+    ExprPolarity, PolarityMode, collect_free_var_polarities_memo, collect_let_bound_polarities,
+    collect_pattern_bound_names, expr_has_free_var_in, for_each_scoped_child,
 };
 use archsig_ir::{
     BinaryOp, IrExposeClause, IrInvariant, QuantKind, TypedExpr, TypedExprKind, TypedQuantDomain,
     UnifiedIr, visit_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// 式中から指定パラメータ `param` の直接フィールド参照を収集する。
 pub(crate) fn collect_direct_param_fields(expr: &TypedExpr, param: &str, out: &mut Vec<String>) {
@@ -23,25 +22,6 @@ pub(crate) fn collect_direct_param_fields(expr: &TypedExpr, param: &str, out: &m
             out.push(field.clone());
         }
     });
-}
-
-fn expr_uses_var_non_positively(
-    expr: &TypedExpr,
-    target_var: &str,
-    positive: bool,
-    ir: &UnifiedIr,
-    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
-) -> bool {
-    let pols = collect_free_var_polarities_memo(
-        expr,
-        &ir.visibility_cover.views,
-        PolarityMode::StrictPositiveForall,
-        view_memo,
-    );
-    match pols.get(target_var) {
-        None => false,
-        Some(p) => !positive || !p.is_strictly_positive(),
-    }
 }
 
 fn collect_resolved_type_entities(ty: &ResolvedType, out: &mut BTreeSet<String>) {
@@ -133,7 +113,9 @@ pub(crate) fn entity_matches_qname(subj_tq: &str, target_ent: &str) -> bool {
 
 pub(crate) fn subject_matches_inv(subj: &IrSubject, inv: &IrInvariant) -> bool {
     if inv.entity_params.len() == 1 {
-        return entity_or_arrow_qname(&inv.entity_params[0].1)
+        return inv.entity_params[0]
+            .1
+            .target_qname()
             .is_some_and(|param_tq| entity_matches_qname(&subj.type_qname, param_tq));
     }
     inv.support_fields
@@ -166,6 +148,8 @@ struct SupportWalkState<'a> {
     expansion_steps: usize,
     view_stack: Vec<String>,
     view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
+    let_pols: HashMap<usize, Option<ExprPolarity>>,
+    let_pols_views: HashSet<String>,
 }
 
 const MAX_SUPPORT_VIEW_EXPANSIONS: usize = 1024;
@@ -198,7 +182,9 @@ impl<'a> SupportWalkState<'a> {
             }
             TypedExprKind::OwnedAll { owner, .. } => {
                 if let Some(rtq) = self.root_tq
-                    && entity_or_arrow_qname(&owner.ty)
+                    && owner
+                        .ty
+                        .target_qname()
                         .is_some_and(|otq| entity_matches_qname(otq, rtq))
                 {
                     let is_direct_root = matches!(
@@ -212,22 +198,34 @@ impl<'a> SupportWalkState<'a> {
                 self.walk(owner, false, in_guard_cond, direct_roots);
             }
             TypedExprKind::ViewCall { view_qname, args } => {
-                for (idx, a) in args.iter().enumerate() {
-                    let arg_pos = if positive
-                        && !self.view_stack.iter().any(|s| s == view_qname)
-                        && let Some(view) = self.ir.visibility_cover.views.get(view_qname)
-                        && let Some((pname, _)) = view.params.get(idx)
-                    {
-                        !expr_uses_var_non_positively(
+                let arg_positions: Vec<bool> = if positive
+                    && !self.view_stack.iter().any(|s| s == view_qname)
+                    && let Some(view) = self.ir.visibility_cover.views.get(view_qname)
+                {
+                    let memo_key = (view_qname.clone(), PolarityMode::StrictPositiveForall);
+                    if !self.view_memo.contains_key(&memo_key) {
+                        let computed = collect_free_var_polarities_memo(
                             &view.body,
-                            pname,
-                            positive,
-                            self.ir,
+                            &self.ir.visibility_cover.views,
+                            PolarityMode::StrictPositiveForall,
                             &mut self.view_memo,
-                        )
-                    } else {
-                        false
-                    };
+                        );
+                        self.view_memo.insert(memo_key.clone(), computed);
+                    }
+                    let param_pols = &self.view_memo[&memo_key];
+                    (0..args.len())
+                        .map(|idx| {
+                            view.params.get(idx).is_some_and(|(pname, _)| {
+                                param_pols
+                                    .get(pname)
+                                    .is_none_or(|p| p.is_strictly_positive())
+                            })
+                        })
+                        .collect()
+                } else {
+                    vec![false; args.len()]
+                };
+                for (a, arg_pos) in args.iter().zip(arg_positions) {
                     self.walk(a, arg_pos, in_guard_cond, direct_roots);
                 }
                 if self.view_stack.iter().any(|s| s == view_qname) {
@@ -240,6 +238,15 @@ impl<'a> SupportWalkState<'a> {
                 }
                 self.expansion_steps += 1;
                 if let Some(view) = self.ir.visibility_cover.views.get(view_qname) {
+                    if self.let_pols_views.insert(view_qname.clone()) {
+                        let view_lets = collect_let_bound_polarities(
+                            &view.body,
+                            &self.ir.visibility_cover.views,
+                            PolarityMode::StrictPositiveForall,
+                            &mut self.view_memo,
+                        );
+                        self.let_pols.extend(view_lets);
+                    }
                     let mut child_roots = BTreeSet::new();
                     for ((pname, _), arg) in view.params.iter().zip(args.iter()) {
                         if let TypedExprKind::Var(av) = &arg.kind
@@ -286,14 +293,12 @@ impl<'a> SupportWalkState<'a> {
                 self.walk(rhs, positive, in_guard_cond, direct_roots);
             }
             TypedExprKind::Let { name, value, body } => {
-                let val_pos = positive
-                    && !expr_uses_var_non_positively(
-                        body,
-                        name,
-                        positive,
-                        self.ir,
-                        &mut self.view_memo,
-                    );
+                let name_pol = self
+                    .let_pols
+                    .get(&(expr as *const TypedExpr as usize))
+                    .copied()
+                    .flatten();
+                let val_pos = positive && name_pol.is_none_or(|p| p.is_strictly_positive());
                 self.walk(value, val_pos, in_guard_cond, direct_roots);
                 let mut child_roots = direct_roots.clone();
                 if let TypedExprKind::Var(v) = &value.kind
@@ -379,13 +384,9 @@ impl<'a> SupportWalkState<'a> {
     }
 }
 
-pub(crate) fn analyze_invariant_support(
-    ir: &UnifiedIr,
-    _using_schemas: &[String],
-    inv: &IrInvariant,
-) -> InvSupportInfo {
+pub(crate) fn analyze_invariant_support(ir: &UnifiedIr, inv: &IrInvariant) -> InvSupportInfo {
     let root_tq = (inv.entity_params.len() == 1)
-        .then(|| entity_or_arrow_qname(&inv.entity_params[0].1))
+        .then(|| inv.entity_params[0].1.target_qname())
         .flatten();
     let mut direct_roots = BTreeSet::new();
     if inv.entity_params.len() == 1 {
@@ -406,9 +407,23 @@ pub(crate) fn analyze_invariant_support(
         expansion_steps: 0,
         view_stack: Vec::new(),
         view_memo: BTreeMap::new(),
+        let_pols: HashMap::new(),
+        let_pols_views: HashSet::new(),
     };
+    state.let_pols.extend(collect_let_bound_polarities(
+        &inv.body,
+        &ir.visibility_cover.views,
+        PolarityMode::StrictPositiveForall,
+        &mut state.view_memo,
+    ));
     state.walk(&inv.body, true, false, &direct_roots);
     if let Some(w) = &inv.when_expr {
+        state.let_pols.extend(collect_let_bound_polarities(
+            w,
+            &ir.visibility_cover.views,
+            PolarityMode::StrictPositiveForall,
+            &mut state.view_memo,
+        ));
         let w_guard = expr_has_free_var_in(w, &direct_roots);
         state.walk(w, false, w_guard, &direct_roots);
     }
@@ -431,11 +446,7 @@ pub(crate) fn analyze_invariant_support(
     }
 }
 
-pub(crate) fn analyze_expose_support(
-    ir: &UnifiedIr,
-    _using_schemas: &[String],
-    exp: &IrExpose,
-) -> BTreeSet<(String, String)> {
+pub(crate) fn analyze_expose_support(ir: &UnifiedIr, exp: &IrExpose) -> BTreeSet<(String, String)> {
     let mut state = SupportWalkState {
         ir,
         root_tq: None,
@@ -451,20 +462,40 @@ pub(crate) fn analyze_expose_support(
         expansion_steps: 0,
         view_stack: Vec::new(),
         view_memo: BTreeMap::new(),
+        let_pols: HashMap::new(),
+        let_pols_views: HashSet::new(),
     };
     let empty_roots = BTreeSet::new();
     if let Some(w) = &exp.when_expr {
+        state.let_pols.extend(collect_let_bound_polarities(
+            w,
+            &ir.visibility_cover.views,
+            PolarityMode::StrictPositiveForall,
+            &mut state.view_memo,
+        ));
         state.walk(w, false, true, &empty_roots);
     }
     for clause in &exp.clauses {
         match clause {
             IrExposeClause::Reads(exprs) => {
                 for e in exprs {
+                    state.let_pols.extend(collect_let_bound_polarities(
+                        e,
+                        &ir.visibility_cover.views,
+                        PolarityMode::StrictPositiveForall,
+                        &mut state.view_memo,
+                    ));
                     state.walk(e, false, false, &empty_roots);
                 }
             }
             IrExposeClause::OptionalReads { expr, .. }
             | IrExposeClause::ObserveCost { expr, .. } => {
+                state.let_pols.extend(collect_let_bound_polarities(
+                    expr,
+                    &ir.visibility_cover.views,
+                    PolarityMode::StrictPositiveForall,
+                    &mut state.view_memo,
+                ));
                 state.walk(expr, false, false, &empty_roots);
             }
         }
@@ -526,8 +557,7 @@ archmap M using S {
         .unwrap();
         let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
         let inv = &ir.constraint_system.invariants["L.ex_coll_forall"];
-        let using = ["S".to_owned()];
-        let info = analyze_invariant_support(&ir, &using, inv);
+        let info = analyze_invariant_support(&ir, inv);
         assert_eq!(
             info.quant_pruning_safety,
             QuantPruningSafety::FullQuantDomain

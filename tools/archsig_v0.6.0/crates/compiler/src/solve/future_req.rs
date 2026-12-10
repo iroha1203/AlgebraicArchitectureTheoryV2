@@ -204,7 +204,7 @@ pub fn run_solve_future_req(
         }
     }
 
-    let domain = match detect_coeff_domain(&dom_exprs, &dom_params, ctx.ir, &freq_inv.module) {
+    let domain = match detect_coeff_domain(&dom_exprs, &dom_params, ctx.ir) {
         Ok(d) => d,
         Err(PolyLowerError::UnsupportedCoeffDomain(msg)) => {
             return finalize_freq_undet(FreqUndetArgs {

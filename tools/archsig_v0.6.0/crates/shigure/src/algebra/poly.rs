@@ -471,9 +471,11 @@ impl<C: RingCoeff> Poly<C> {
             let term_c = if negate_other { c.neg_ref() } else { c.clone() };
             limits.check_coeff(&term_c, context)?;
             out.add_term(m.clone(), term_c);
+            if let Some(updated) = out.terms.get(m) {
+                limits.check_coeff(updated, context)?;
+            }
             limits.check_poly_terms(out.terms.len(), context)?;
         }
-        limits.check_poly(&out, context)?;
         Ok(out)
     }
 
@@ -593,11 +595,13 @@ impl<C: RingCoeff> Poly<C> {
                 })?;
                 let prod = c1.mul_ref(c2);
                 limits.check_coeff(&prod, context)?;
-                out.add_term(mono, prod);
+                out.add_term(mono.clone(), prod);
+                if let Some(updated) = out.terms.get(&mono) {
+                    limits.check_coeff(updated, context)?;
+                }
                 limits.check_poly_terms(out.terms.len(), context)?;
             }
         }
-        limits.check_poly(&out, context)?;
         Ok(out)
     }
 
@@ -787,7 +791,7 @@ impl<C: RingCoeff> Poly<C> {
     /// 変数へのスカラー代入による評価（上限・協調中断検査付き）。
     pub fn eval_at(&self, values: &[C]) -> Result<C, AlgebraError> {
         self.check_arity(values.len())?;
-        let limits = crate::limits::active_limits();
+        let limits = crate::control::active_limits_rc();
         for v in values {
             self.check_ring(v)?;
             limits.check_coeff(v, "poly_eval_at")?;
@@ -1038,5 +1042,199 @@ mod try_affine_row_tests {
             c3.try_affine_row(3),
             Some((vec![BigInt::from(0); 3], BigInt::from(-7)))
         );
+    }
+}
+
+impl Poly<num_bigint::BigInt> {
+    /// $\mathbb{Z}[x]$ 多項式を自然に $\mathbb{Q}[x]$ へ埋め込む。
+    pub fn to_rat_poly(&self) -> Poly<crate::algebra::scalar::Rat> {
+        let mut out = Poly::zero(self.num_vars, crate::algebra::scalar::Rat::zero());
+        for (m, c) in &self.terms {
+            out.add_term(m.clone(), crate::algebra::scalar::Rat::from_int(c.clone()));
+        }
+        out
+    }
+}
+
+#[derive(Clone, Eq, PartialEq)]
+struct GrevlexMono(Monomial);
+
+impl Ord for GrevlexMono {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.cmp_order(&other.0, MonomialOrder::Grevlex)
+    }
+}
+
+impl PartialOrd for GrevlexMono {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+trait MonoKey: Ord {
+    fn from_mono(m: Monomial) -> Self;
+    fn as_mono(&self) -> &Monomial;
+    fn into_mono(self) -> Monomial;
+}
+
+impl MonoKey for Monomial {
+    fn from_mono(m: Monomial) -> Self {
+        m
+    }
+    fn as_mono(&self) -> &Monomial {
+        self
+    }
+    fn into_mono(self) -> Monomial {
+        self
+    }
+}
+
+impl MonoKey for GrevlexMono {
+    fn from_mono(m: Monomial) -> Self {
+        Self(m)
+    }
+    fn as_mono(&self) -> &Monomial {
+        &self.0
+    }
+    fn into_mono(self) -> Monomial {
+        self.0
+    }
+}
+
+enum ReducibleTerms<C> {
+    Lex(BTreeMap<Monomial, C>),
+    Grevlex(BTreeMap<GrevlexMono, C>),
+}
+
+/// 簡約ループ中に $O(\log T)$ で最大項（Lex / Grevlex）を取り出せる一時作業用多項式表現。
+pub(crate) struct ReduciblePoly<C: RingCoeff> {
+    num_vars: usize,
+    zero_coeff: C,
+    terms: ReducibleTerms<C>,
+}
+
+fn sub_mul_map_bounded<K: MonoKey, C: RingCoeff>(
+    map: &mut BTreeMap<K, C>,
+    other: &Poly<C>,
+    mono: &Monomial,
+    scalar: &C,
+    limits: &crate::limits::ShigureLimits,
+    context: &str,
+) -> Result<(), AlgebraError> {
+    if scalar.coeff_is_zero() || other.is_zero() {
+        return Ok(());
+    }
+    limits.check_poly_terms(map.len(), context)?;
+    let mut updates: Vec<(K, Option<C>)> = Vec::with_capacity(other.terms().len());
+    let mut predicted_terms = map.len();
+    for (m, c) in other.terms() {
+        let prod = c.mul_ref(scalar).neg_ref();
+        if !prod.coeff_is_zero() {
+            let shifted = m
+                .checked_mul(mono)
+                .ok_or_else(|| AlgebraError::OutOfScope {
+                    detail: "monomial exponent addition overflowed u32".to_owned(),
+                })?;
+            let key = K::from_mono(shifted);
+            if let Some(existing) = map.get(&key) {
+                let combined = existing.add_ref(&prod);
+                if combined.coeff_is_zero() {
+                    predicted_terms = predicted_terms.saturating_sub(1);
+                    updates.push((key, None));
+                } else {
+                    limits.check_coeff(&combined, context)?;
+                    updates.push((key, Some(combined)));
+                }
+            } else {
+                limits.check_coeff(&prod, context)?;
+                predicted_terms += 1;
+                limits.check_poly_terms(predicted_terms, context)?;
+                updates.push((key, Some(prod)));
+            }
+        }
+    }
+    for (key, next) in updates {
+        match next {
+            None => {
+                map.remove(&key);
+            }
+            Some(val) => {
+                map.insert(key, val);
+            }
+        }
+    }
+    Ok(())
+}
+
+impl<C: RingCoeff> ReduciblePoly<C> {
+    pub(crate) fn from_poly(p: &Poly<C>, order: MonomialOrder) -> Self {
+        let terms = match order {
+            MonomialOrder::Lex => ReducibleTerms::Lex(p.terms.clone()),
+            MonomialOrder::Grevlex => ReducibleTerms::Grevlex(
+                p.terms
+                    .iter()
+                    .map(|(m, c)| (GrevlexMono(m.clone()), c.clone()))
+                    .collect(),
+            ),
+        };
+        Self {
+            num_vars: p.num_vars,
+            zero_coeff: p.zero_coeff.clone(),
+            terms,
+        }
+    }
+
+    pub(crate) fn peek_leading_term(&self) -> Option<(&Monomial, &C)> {
+        match &self.terms {
+            ReducibleTerms::Lex(m) => m.last_key_value(),
+            ReducibleTerms::Grevlex(m) => m.last_key_value().map(|(k, c)| (k.as_mono(), c)),
+        }
+    }
+
+    pub(crate) fn pop_leading_term(&mut self) -> Option<(Monomial, C)> {
+        match &mut self.terms {
+            ReducibleTerms::Lex(m) => m.pop_last(),
+            ReducibleTerms::Grevlex(m) => m.pop_last().map(|(k, c)| (k.into_mono(), c)),
+        }
+    }
+
+    pub(crate) fn sub_mul_term_bounded(
+        &mut self,
+        other: &Poly<C>,
+        mono: &Monomial,
+        scalar: &C,
+        limits: &crate::limits::ShigureLimits,
+        context: &str,
+    ) -> Result<(), AlgebraError> {
+        if self.num_vars != other.num_vars {
+            return Err(AlgebraError::ArityMismatch {
+                expected: self.num_vars,
+                actual: other.num_vars,
+            });
+        }
+        if self.num_vars != mono.num_vars() {
+            return Err(AlgebraError::ArityMismatch {
+                expected: self.num_vars,
+                actual: mono.num_vars(),
+            });
+        }
+        if !self.zero_coeff.same_ring(&other.zero_coeff) {
+            return Err(AlgebraError::DomainMismatch {
+                expected: format!("{:?}", self.zero_coeff),
+                actual: format!("{:?}", other.zero_coeff),
+            });
+        }
+        if !self.zero_coeff.same_ring(scalar) {
+            return Err(AlgebraError::DomainMismatch {
+                expected: format!("{:?}", self.zero_coeff),
+                actual: format!("{scalar:?}"),
+            });
+        }
+        match &mut self.terms {
+            ReducibleTerms::Lex(m) => sub_mul_map_bounded(m, other, mono, scalar, limits, context),
+            ReducibleTerms::Grevlex(m) => {
+                sub_mul_map_bounded(m, other, mono, scalar, limits, context)
+            }
+        }
     }
 }

@@ -404,8 +404,8 @@ fn compute_base_change_from_z(
             })
         }
         CoeffDomain::Q => {
-            let obs_rels_q: Vec<Poly<Rat>> = obs_rels.iter().map(poly_z_to_q).collect();
-            let extra_q: Vec<Poly<Rat>> = eliminated.iter().map(poly_z_to_q).collect();
+            let obs_rels_q: Vec<Poly<Rat>> = obs_rels.iter().map(Poly::to_rat_poly).collect();
+            let extra_q: Vec<Poly<Rat>> = eliminated.iter().map(Poly::to_rat_poly).collect();
             let base_q: Vec<Rat> = base_pt.iter().map(|v| Rat::from_int(v.clone())).collect();
             let det_q = detect_order_field(
                 obs_order,
@@ -645,14 +645,6 @@ fn exact_sublattice_quotient_z(
         .filter(|d| *d > BigInt::one())
         .collect();
     Ok((free_rank, torsions))
-}
-
-fn poly_z_to_q(poly: &Poly<BigInt>) -> Poly<Rat> {
-    let mut out = Poly::zero(poly.num_vars(), Rat::zero());
-    for (m, c) in poly.terms() {
-        out.add_term(m.clone(), Rat::from_int(c.clone()));
-    }
-    out
 }
 
 fn poly_z_to_fp(poly: &Poly<BigInt>, p: &BigUint) -> Poly<FpElem> {

@@ -175,7 +175,7 @@ pub(super) fn apply_assigns(
                 format!("unknown subject `{}`", ctx.subj_id),
             ));
         };
-        if matches!(a.value.kind, ValueExprKind::Missing) {
+        if checked_val.is_none() {
             subj.fields.remove(&a.field);
         } else {
             subj.fields.insert(

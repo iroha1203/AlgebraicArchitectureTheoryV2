@@ -2,8 +2,7 @@
 
 use crate::compose::{ComposeRequest, ComposeUndetPayload, resolve_correspondence_ir};
 use crate::poly_lower::{
-    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
-    formula_to_poly_equations,
+    PolyLowerEnv, detect_coeff_domain, expr_to_poly, formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, run_shigure_guarded, run_shigure_validated,
@@ -268,7 +267,7 @@ pub(crate) fn run_transfer_and_path(
                         .map(|op| {
                             op.params
                                 .iter()
-                                .filter(|(_, ty)| entity_or_arrow_qname(ty).is_none())
+                                .filter(|(_, ty)| ty.target_qname().is_none())
                                 .map(|(pn, _)| pn.clone())
                                 .collect()
                         })
@@ -286,7 +285,7 @@ pub(crate) fn run_transfer_and_path(
                                         let b_scalar: Vec<&str> = bop
                                             .params
                                             .iter()
-                                            .filter(|(_, ty)| entity_or_arrow_qname(ty).is_none())
+                                            .filter(|(_, ty)| ty.target_qname().is_none())
                                             .map(|(pn, _)| pn.as_str())
                                             .collect();
                                         b_scalar
@@ -781,7 +780,7 @@ fn lower_ir_operation(
     let mut arg_vars = BTreeMap::new();
     let mut op_args = Vec::new();
     for (pn, ty) in &ir_op.params {
-        if entity_or_arrow_qname(ty).is_some() {
+        if ty.target_qname().is_some() {
             entity_params.insert(pn.clone());
             for c in stage_coords {
                 field_vars.insert((pn.clone(), c.clone()), PolyExpr::state(c));
@@ -794,7 +793,6 @@ fn lower_ir_operation(
     let env = PolyLowerEnv {
         ir,
         snapshot_id: None,
-        module_name: &ir_op.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params,
@@ -903,8 +901,7 @@ fn infer_corr_domain(ir: &UnifiedIr, corrs: &[&IrCorrespondence]) -> Result<Coef
     if exprs.is_empty() {
         return Ok(CoeffDomain::Q);
     }
-    let mod_name = corrs.first().map_or("", |c| c.module.as_str());
-    detect_coeff_domain(&exprs, &params, ir, mod_name).map_err(|e| e.message())
+    detect_coeff_domain(&exprs, &params, ir).map_err(|e| e.message())
 }
 
 fn extract_field(e: &TypedExpr) -> Option<String> {
@@ -931,7 +928,7 @@ fn word_scalar_args(corr: &IrCorrespondence, wparams: &[(String, ResolvedType)])
         .filter(|(name, ty)| {
             !corr.left_params.iter().any(|(lp, _)| lp == name)
                 && !corr.right_params.iter().any(|(rp, _)| rp == name)
-                && entity_or_arrow_qname(ty).is_none()
+                && ty.target_qname().is_none()
         })
         .map(|(name, _)| name.clone())
         .collect()
@@ -947,7 +944,7 @@ fn is_entity_arg_expr(
             || corr.right_params.iter().any(|(p, _)| p == v)
             || wparams
                 .iter()
-                .any(|(p, ty)| p == v && entity_or_arrow_qname(ty).is_some());
+                .any(|(p, ty)| p == v && ty.target_qname().is_some());
     }
     false
 }
@@ -959,7 +956,7 @@ fn collect_param_fields(
 ) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     if let Some((_, ty)) = param
-        && let Some(tname) = entity_or_arrow_qname(ty)
+        && let Some(tname) = ty.target_qname()
         && let Some(ent) = ir.object_model.entities.get(tname)
     {
         for fdecl in &ent.fields {
@@ -974,7 +971,7 @@ fn collect_param_fields(
 
 fn make_corr_env<'a>(
     ir: &'a UnifiedIr,
-    module_name: &'a str,
+    _module_name: &'a str,
     domain: &CoeffDomain,
     param_name: &str,
     fields: &BTreeSet<String>,
@@ -986,7 +983,6 @@ fn make_corr_env<'a>(
     PolyLowerEnv {
         ir,
         snapshot_id: None,
-        module_name,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: BTreeSet::from([param_name.to_owned()]),

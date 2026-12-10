@@ -316,16 +316,31 @@ fn interp_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), Inter
     }
 }
 
+pub(crate) struct TargetEqLowerArgs<'a> {
+    pub ir: &'a UnifiedIr,
+    pub snap_id: &'a str,
+    pub snap: &'a IrSnapshot,
+    pub domain: &'a CoeffDomain,
+    pub target_invs: &'a [&'a IrInvariant],
+    pub branch_coords: &'a BTreeSet<String>,
+    pub allowed_change_coords: &'a BTreeSet<String>,
+    pub control: &'a archsig_common::control::Control,
+}
+
 /// すべてのターゲット不変条件・全該当 subject を記号等式へ完全に低下できたときのみ `Some` を返す。
 pub(crate) fn try_lower_target_equations_with_change(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    snap: &IrSnapshot,
-    domain: &CoeffDomain,
-    target_invs: &[&IrInvariant],
-    branch_coords: &BTreeSet<String>,
-    allowed_change_coords: &BTreeSet<String>,
+    args: TargetEqLowerArgs<'_>,
 ) -> Result<Option<Vec<NamedPoly>>, InterpLowerStop> {
+    let TargetEqLowerArgs {
+        ir,
+        snap_id,
+        snap,
+        domain,
+        target_invs,
+        branch_coords,
+        allowed_change_coords,
+        control,
+    } = args;
     if target_invs.is_empty() {
         return Ok(Some(Vec::new()));
     }
@@ -381,7 +396,6 @@ pub(crate) fn try_lower_target_equations_with_change(
             let env = PolyLowerEnv {
                 ir,
                 snapshot_id: Some(snap_id),
-                module_name: &inv.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params,
@@ -400,9 +414,34 @@ pub(crate) fn try_lower_target_equations_with_change(
                 return Ok(None);
             }
             for (idx, p) in polys.into_iter().enumerate() {
-                if let Err(e) = poly_to_affine_row(&p, &allowed_vars, domain) {
-                    interp_poly_lower_err(snap_id, e)?;
-                    return Ok(None);
+                match crate::shigure_bridge::run_shigure_guarded(ir, control, || {
+                    poly_to_affine_row(&p, &allowed_vars, domain)
+                }) {
+                    Ok(Ok(_)) => {}
+                    Ok(Err(e)) => {
+                        interp_poly_lower_err(snap_id, e)?;
+                        return Ok(None);
+                    }
+                    Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                        return Err(InterpLowerStop::Interrupted(
+                            archsig_eval::EvalError::interrupted(signal, detail),
+                        ));
+                    }
+                    Err(archsig_eval::EvalError::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots,
+                        ..
+                    }) => {
+                        return Err(InterpLowerStop::Undetermined {
+                            code,
+                            limit_info,
+                            missing_slots,
+                            detail,
+                        });
+                    }
+                    Err(e) => return Err(InterpLowerStop::Interrupted(e)),
                 }
                 out.push(NamedPoly::new(
                     format!("{}:{}:{idx}", inv.qname, subj.id),
@@ -508,7 +547,6 @@ pub(crate) fn build_candidate_observations(
             let env = PolyLowerEnv {
                 ir,
                 snapshot_id: None,
-                module_name: &view.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: ep,

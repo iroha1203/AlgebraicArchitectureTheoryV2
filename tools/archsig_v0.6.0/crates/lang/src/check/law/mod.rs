@@ -293,9 +293,11 @@ fn check_single_law_module(
                 let (fq, params, ret_ty) = view_sigs.remove(&v.name).expect("registered in pass 1");
                 let cv = check_view_decl(
                     v,
-                    fq.clone(),
-                    params,
-                    ret_ty,
+                    CheckedViewHeader {
+                        fq: fq.clone(),
+                        params,
+                        ret_ty,
+                    },
                     &m.name,
                     &m.using_schemas,
                     schemas,
@@ -546,18 +548,22 @@ pub(super) fn check_bool_expr(
     Ok(typed)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn check_view_decl(
-    v: &ViewDecl,
+struct CheckedViewHeader {
     fq: String,
     params: Vec<CheckedParam>,
     ret_ty: ResolvedType,
+}
+
+fn check_view_decl(
+    v: &ViewDecl,
+    header: CheckedViewHeader,
     mod_name: &str,
     using_schemas: &[String],
     schemas: &CheckedSchemaCatalog,
     scope: &ModuleScope,
     files: &[SourceFile],
 ) -> LangResult<CheckedView> {
+    let CheckedViewHeader { fq, params, ret_ty } = header;
     let observe_cost = v
         .observe_cost
         .as_ref()

@@ -644,7 +644,7 @@ fn enumerate_fixed_arg_combos(
     arg_sorts: &[String],
     hole_idx: usize,
 ) -> Result<FixedArgCombos, AlgebraError> {
-    let max_tuples = crate::limits::active_limits().max_subset_steps;
+    let max_tuples = crate::control::limit_get(|l| l.max_subset_steps);
     let mut prefix_combos: Vec<Vec<String>> = vec![vec![]];
     for s in &arg_sorts[..hole_idx] {
         crate::control::check_cancelled("partition_fixed_arg_combos")?;
@@ -715,7 +715,7 @@ pub fn enumerate_set_partitions(
     }
 
     let n = sorted.len();
-    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let max_steps = crate::control::limit_get(|l| l.max_subset_steps);
     let mut steps = 0usize;
     let mut result = Vec::new();
     let mut blocks: Vec<Vec<String>> = Vec::new();

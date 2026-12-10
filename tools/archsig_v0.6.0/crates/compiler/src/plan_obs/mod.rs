@@ -393,13 +393,15 @@ fn run_plan_obs_from_handle(
     }
     finalize_needed_outcome(
         ctx,
-        cache_key,
-        canonical_args,
-        req.from_handle.as_deref(),
-        req,
-        effective_change.as_deref(),
-        &outcome,
-        WireJson::obj(final_inputs),
+        NeededOutcomeArgs {
+            cache_key,
+            canonical_args,
+            from_handle: req.from_handle.as_deref(),
+            req,
+            effective_change: effective_change.as_deref(),
+            outcome: &outcome,
+            inputs_doc: WireJson::obj(final_inputs),
+        },
     )
 }
 
@@ -481,27 +483,41 @@ fn run_plan_obs_needed(
 
     finalize_needed_outcome(
         ctx,
-        cache_key,
-        canonical_args,
-        None,
-        req,
-        req.change.as_deref(),
-        &outcome,
-        WireJson::obj(input_pairs),
+        NeededOutcomeArgs {
+            cache_key,
+            canonical_args,
+            from_handle: None,
+            req,
+            effective_change: req.change.as_deref(),
+            outcome: &outcome,
+            inputs_doc: WireJson::obj(input_pairs),
+        },
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+struct NeededOutcomeArgs<'a> {
+    cache_key: &'a archsig_ir::store::CommandCacheKey,
+    canonical_args: &'a str,
+    from_handle: Option<&'a str>,
+    req: &'a PlanObsRequest,
+    effective_change: Option<&'a str>,
+    outcome: &'a archsig_eval::observe::NeededObsOutcome,
+    inputs_doc: WireJson,
+}
+
 fn finalize_needed_outcome(
     ctx: &CompileCtx<'_>,
-    cache_key: &archsig_ir::store::CommandCacheKey,
-    canonical_args: &str,
-    from_handle: Option<&str>,
-    req: &PlanObsRequest,
-    effective_change: Option<&str>,
-    outcome: &archsig_eval::observe::NeededObsOutcome,
-    inputs_doc: WireJson,
+    args: NeededOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let NeededOutcomeArgs {
+        cache_key,
+        canonical_args,
+        from_handle,
+        req,
+        effective_change,
+        outcome,
+        inputs_doc,
+    } = args;
     let missing_slots: Vec<MissingSlot> = outcome
         .missing_slots
         .iter()

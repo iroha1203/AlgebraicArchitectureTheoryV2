@@ -8,23 +8,12 @@ use archsig_ir::{
     FieldState, IrCorrClause, IrCorrespondence, IrValue, ProvenanceRef, SourceLocation,
     UndeterminedCode, UnifiedIr, provenance_to_location,
 };
-use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn type_qname_matches(actual: &str, pattern: &str) -> bool {
     actual == pattern
         || actual.rsplit('.').next() == Some(pattern)
         || actual.ends_with(&format!(".{pattern}"))
-}
-
-fn param_entity_qname(ty: &ResolvedType) -> Option<&str> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Arrow(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. } => Some(q.as_str()),
-        _ => None,
-    }
 }
 
 /// 統合された全体モデルの等価クラスとフィールド状態。
@@ -254,8 +243,8 @@ fn apply_correspondence_maps(
     let (Some((lp, lp_ty)), Some((rp, rp_ty))) = (left_param, right_param) else {
         return Ok(());
     };
-    let left_tq = param_entity_qname(lp_ty);
-    let right_tq = param_entity_qname(rp_ty);
+    let left_tq = lp_ty.target_qname();
+    let right_tq = rp_ty.target_qname();
     let mut left_vals: Vec<(String, Vec<IrValue>)> = Vec::new();
     let mut right_vals: Vec<(String, Vec<IrValue>)> = Vec::new();
 
@@ -264,8 +253,6 @@ fn apply_correspondence_maps(
         snapshot_id: s1,
         overlay: None,
         post_overlay: None,
-        module_name: &corr.module,
-        using_schemas: &snap1.using_schemas,
         control,
         excluded_subjects: None,
     };
@@ -274,8 +261,6 @@ fn apply_correspondence_maps(
         snapshot_id: s2,
         overlay: None,
         post_overlay: None,
-        module_name: &corr.module,
-        using_schemas: &snap2.using_schemas,
         control,
         excluded_subjects: None,
     };

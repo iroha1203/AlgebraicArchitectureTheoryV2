@@ -236,6 +236,25 @@ struct WhyNotState {
 type EarlyReturn = (ResponseEnvelope, EvidenceDoc);
 type BoxedEarlyReturn = Box<IrResult<EarlyReturn>>;
 
+impl WhyNotCtx<'_> {
+    fn interrupted(
+        &self,
+        backends: Vec<BackendKind>,
+        signal: archsig_common::control::Signal,
+        detail: String,
+    ) -> IrResult<EarlyReturn> {
+        finalize_interrupted(
+            self.ctx,
+            "solve",
+            self.canon,
+            signal,
+            detail,
+            backends,
+            self.inputs_doc.clone(),
+        )
+    }
+}
+
 enum StageStep {
     Continue,
     Done(BoxedEarlyReturn),
@@ -446,15 +465,7 @@ fn collect_slot_info_and_check_fix_allow(
             None
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return StageStep::done(finalize_interrupted(
-                ctx,
-                "solve",
-                wctx.canon,
-                signal,
-                detail,
-                state.backends.clone(),
-                wctx.inputs_doc.clone(),
-            ));
+            return StageStep::done(wctx.interrupted(state.backends.clone(), signal, detail));
         }
         Err(EvalError::Undetermined {
             code,
@@ -465,16 +476,14 @@ fn collect_slot_info_and_check_fix_allow(
         }) => {
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            let f = if code == UndeterminedCode::ResourceLimitExceeded
-                && let Some(info) = &limit_info
-            {
-                state
-                    .next_actions
-                    .extend(actions_for_undetermined(code, Some(info), &detail));
-                make_resource_limit_finding("f_whynot_slot_undet", detail.clone(), detail, info)
-            } else {
-                make_undetermined_finding("f_whynot_slot_undet", code, detail.clone(), detail, &ms)
-            };
+            let f = build_whynot_undet_finding(
+                &mut state.next_actions,
+                "f_whynot_slot_undet",
+                code,
+                limit_info.as_ref(),
+                detail,
+                &ms,
+            );
             state.undet_findings.push(f);
             None
         }
@@ -781,63 +790,28 @@ fn evaluate_algebraic_reachability(
                     let missing_set: BTreeSet<SlotKey> = missing_slots.iter().cloned().collect();
                     state.missing_all.extend(missing_set.iter().cloned());
                     let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_set);
-                    let f = if code == UndeterminedCode::ResourceLimitExceeded {
-                        state.next_actions.extend(actions_for_undetermined(
-                            code,
-                            limit_info.as_ref(),
-                            &detail,
-                        ));
-                        if let Some(info) = &limit_info {
-                            make_resource_limit_finding(
-                                "f_whynot_alg_undet",
-                                detail.clone(),
-                                detail,
-                                info,
-                            )
-                        } else {
-                            make_undetermined_finding(
-                                "f_whynot_alg_undet",
-                                code,
-                                detail.clone(),
-                                detail,
-                                &ms,
-                            )
-                        }
-                    } else {
-                        make_undetermined_finding(
-                            "f_whynot_alg_undet",
-                            code,
-                            detail.clone(),
-                            detail,
-                            &ms,
-                        )
-                    };
+                    let f = build_whynot_undet_finding(
+                        &mut state.next_actions,
+                        "f_whynot_alg_undet",
+                        code,
+                        limit_info.as_ref(),
+                        detail,
+                        &ms,
+                    );
                     state.undet_findings.push(f);
                 }
                 AlgReachability::Interrupted { signal, detail } => {
-                    return StageStep::done(finalize_interrupted(
-                        ctx,
-                        "solve",
-                        wctx.canon,
+                    return StageStep::done(wctx.interrupted(
+                        state.backends.clone(),
                         signal,
                         detail,
-                        state.backends.clone(),
-                        wctx.inputs_doc.clone(),
                     ));
                 }
             }
             state.lowered_prob = Some(*prob);
         }
         Ok(SolveLowerOutcome::Interrupted { signal, detail }) => {
-            return StageStep::done(finalize_interrupted(
-                ctx,
-                "solve",
-                wctx.canon,
-                signal,
-                detail,
-                state.backends.clone(),
-                wctx.inputs_doc.clone(),
-            ));
+            return StageStep::done(wctx.interrupted(state.backends.clone(), signal, detail));
         }
         Ok(SolveLowerOutcome::Undetermined {
             code,
@@ -849,27 +823,14 @@ fn evaluate_algebraic_reachability(
             state.alg_undetermined = true;
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            let f = if code == UndeterminedCode::ResourceLimitExceeded
-                && let Some(info) = &limit_info
-            {
-                state
-                    .next_actions
-                    .extend(actions_for_undetermined(code, Some(info), &detail));
-                make_resource_limit_finding(
-                    "f_whynot_alg_lower_undet",
-                    detail.clone(),
-                    detail,
-                    info,
-                )
-            } else {
-                make_undetermined_finding(
-                    "f_whynot_alg_lower_undet",
-                    code,
-                    detail.clone(),
-                    detail,
-                    &ms,
-                )
-            };
+            let f = build_whynot_undet_finding(
+                &mut state.next_actions,
+                "f_whynot_alg_lower_undet",
+                code,
+                limit_info.as_ref(),
+                detail,
+                &ms,
+            );
             state.undet_findings.push(f);
         }
         Err(e) => return StageStep::done(Err(e)),
@@ -946,15 +907,7 @@ fn evaluate_fixed_views_and_goals(
                 state.undet_findings.push(f);
             }
             Ok(FpMultiGoalOutcome::Interrupted { signal, detail }) => {
-                return StageStep::done(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    wctx.canon,
-                    signal,
-                    detail,
-                    state.backends.clone(),
-                    wctx.inputs_doc.clone(),
-                ));
+                return StageStep::done(wctx.interrupted(state.backends.clone(), signal, detail));
             }
             Ok(FpMultiGoalOutcome::AllFailed {
                 failed_views,
@@ -1094,15 +1047,7 @@ fn evaluate_fixed_views_and_goals(
                 ));
             }
             Err(EvalError::Interrupted { signal, detail }) => {
-                return StageStep::done(finalize_interrupted(
-                    ctx,
-                    "solve",
-                    wctx.canon,
-                    signal,
-                    detail,
-                    state.backends.clone(),
-                    wctx.inputs_doc.clone(),
-                ));
+                return StageStep::done(wctx.interrupted(state.backends.clone(), signal, detail));
             }
             Err(EvalError::Undetermined {
                 code,
@@ -1114,27 +1059,14 @@ fn evaluate_fixed_views_and_goals(
                 goal_undetermined = true;
                 state.missing_all.extend(missing_slots.iter().cloned());
                 let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-                let f = if code == UndeterminedCode::ResourceLimitExceeded
-                    && let Some(info) = &limit_info
-                {
-                    state
-                        .next_actions
-                        .extend(actions_for_undetermined(code, Some(info), &detail));
-                    make_resource_limit_finding(
-                        "f_whynot_goal_eval_undet",
-                        detail.clone(),
-                        detail,
-                        info,
-                    )
-                } else {
-                    make_undetermined_finding(
-                        "f_whynot_goal_eval_undet",
-                        code,
-                        detail.clone(),
-                        detail,
-                        &ms,
-                    )
-                };
+                let f = build_whynot_undet_finding(
+                    &mut state.next_actions,
+                    "f_whynot_goal_eval_undet",
+                    code,
+                    limit_info.as_ref(),
+                    detail,
+                    &ms,
+                );
                 state.undet_findings.push(f);
             }
             Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
@@ -1218,29 +1150,14 @@ fn evaluate_required_invariants(
                         inv_undetermined = true;
                         state.missing_all.extend(missing_slots.iter().cloned());
                         let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, missing_slots);
-                        let mut f = if *code == UndeterminedCode::ResourceLimitExceeded
-                            && let Some(info) = limit_info
-                        {
-                            state.next_actions.extend(actions_for_undetermined(
-                                *code,
-                                Some(info),
-                                detail,
-                            ));
-                            make_resource_limit_finding(
-                                format!("f_whynot_inv_undet_{idx}"),
-                                detail.clone(),
-                                detail.clone(),
-                                info,
-                            )
-                        } else {
-                            make_undetermined_finding(
-                                format!("f_whynot_inv_undet_{idx}"),
-                                *code,
-                                detail.clone(),
-                                detail.clone(),
-                                &ms,
-                            )
-                        };
+                        let mut f = build_whynot_undet_finding(
+                            &mut state.next_actions,
+                            format!("f_whynot_inv_undet_{idx}"),
+                            *code,
+                            limit_info.as_ref(),
+                            detail.clone(),
+                            &ms,
+                        );
                         if f.locations.is_empty() {
                             f.locations = locations.clone();
                         }
@@ -1250,15 +1167,7 @@ fn evaluate_required_invariants(
             }
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return StageStep::done(finalize_interrupted(
-                ctx,
-                "solve",
-                wctx.canon,
-                signal,
-                detail,
-                state.backends.clone(),
-                wctx.inputs_doc.clone(),
-            ));
+            return StageStep::done(wctx.interrupted(state.backends.clone(), signal, detail));
         }
         Err(EvalError::Undetermined {
             code,
@@ -1270,22 +1179,14 @@ fn evaluate_required_invariants(
             inv_undetermined = true;
             state.missing_all.extend(missing_slots.iter().cloned());
             let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-            let f = if code == UndeterminedCode::ResourceLimitExceeded
-                && let Some(info) = &limit_info
-            {
-                state
-                    .next_actions
-                    .extend(actions_for_undetermined(code, Some(info), &detail));
-                make_resource_limit_finding("f_whynot_inv_eval_undet", detail.clone(), detail, info)
-            } else {
-                make_undetermined_finding(
-                    "f_whynot_inv_eval_undet",
-                    code,
-                    detail.clone(),
-                    detail,
-                    &ms,
-                )
-            };
+            let f = build_whynot_undet_finding(
+                &mut state.next_actions,
+                "f_whynot_inv_eval_undet",
+                code,
+                limit_info.as_ref(),
+                detail,
+                &ms,
+            );
             state.undet_findings.push(f);
         }
         Err(e) => return StageStep::done(Err(eval_err_to_ir(e))),
@@ -1396,15 +1297,7 @@ fn resolve_verdict_and_independent_reeval(
                 ]),
             ),
             ReevalOutcome::Interrupted { signal, detail } => {
-                return finalize_interrupted(
-                    ctx,
-                    "solve",
-                    wctx.canon,
-                    signal,
-                    detail,
-                    state.backends,
-                    wctx.inputs_doc.clone(),
-                );
+                return wctx.interrupted(state.backends, signal, detail);
             }
             ReevalOutcome::Undetermined {
                 code,

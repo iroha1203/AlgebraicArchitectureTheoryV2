@@ -66,8 +66,6 @@ impl PolyLowerError {
 pub struct PolyLowerEnv<'a> {
     pub ir: &'a UnifiedIr,
     pub snapshot_id: Option<&'a str>,
-    #[allow(dead_code)]
-    pub module_name: &'a str,
     pub domain: CoeffDomain,
     /// ローカル変数（ビュー仮引数・let 束縛・エンティティ名等）の式置換
     pub var_polys: BTreeMap<String, PolyExpr>,
@@ -129,7 +127,6 @@ pub fn detect_coeff_domain(
     exprs: &[&TypedExpr],
     params: &[(String, ResolvedType)],
     ir: &UnifiedIr,
-    _module_name: &str,
 ) -> Result<CoeffDomain, PolyLowerError> {
     let mut stats = CoeffDomainStats::default();
     for (_, ty) in params {
@@ -146,16 +143,6 @@ pub fn detect_coeff_domain(
     }
     coeff_domain_from_stats(&stats, "polynomial task")
         .map_err(PolyLowerError::UnsupportedCoeffDomain)
-}
-
-pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => Some(q.as_str()),
-        _ => None,
-    }
 }
 
 /// スキーマ型 `field_ty` と計算係数環 `domain` の双方を検証した上で `IrValue` を `ScalarLit` へ変換する。
@@ -428,7 +415,6 @@ pub(crate) fn build_view_sub_env<'a>(
     let mut sub = PolyLowerEnv {
         ir: env.ir,
         snapshot_id: env.snapshot_id,
-        module_name: &v.module,
         domain: env.domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: BTreeSet::new(),
@@ -437,7 +423,7 @@ pub(crate) fn build_view_sub_env<'a>(
         arg_vars: BTreeMap::new(),
     };
     for ((pname, pty), arg_expr) in v.params.iter().zip(args.iter()) {
-        if entity_or_arrow_qname(pty).is_some() {
+        if pty.target_qname().is_some() {
             let TypedExprKind::Var(caller_name) = &arg_expr.kind else {
                 return Err(PolyLowerError::NonPolynomial(format!(
                     "view `{}` entity/arrow parameter `{pname}` requires variable argument",
@@ -829,7 +815,6 @@ mod issue7040_tests {
         let env = PolyLowerEnv {
             ir: &ir,
             snapshot_id: Some("v1"),
-            module_name: "L",
             domain: CoeffDomain::Q,
             var_polys: BTreeMap::from([("x".to_owned(), PolyExpr::param("outer_x"))]),
             entity_params: BTreeSet::new(),

@@ -1,7 +1,6 @@
 //! 第24章 問題 24.8：有限制御区分多項式操作の多項式引き戻し展開・初期状態／双対プローブ評価・引数抽出。
 
-use super::safe_scheme::map_algebra_err;
-use super::safe_scheme_eval::eval_dual_poly;
+use super::safe_scheme::{eval_dual_poly, map_algebra_err};
 use super::safe_scheme_field::{scalar_lit_to_fp, scalar_lit_to_rat};
 use super::safe_scheme_z::scalar_lit_to_z;
 use crate::algebra::MonomialOrder;
@@ -237,18 +236,31 @@ pub(super) fn pullback_across_transition<C: RingCoeff>(
     Ok((pulled, slices))
 }
 
+/// `verify_control_closure_identity` への入力束。
+pub(super) struct ControlClosureIdentityInput<'a, C: RingCoeff> {
+    pub(super) gen_idx: usize,
+    pub(super) gen_poly: &'a Poly<C>,
+    pub(super) pulled_ext: &'a Poly<C>,
+    pub(super) slices_with_cofactors: &'a [(Vec<u32>, Vec<Poly<C>>)],
+    pub(super) basis_gens: &'a [Poly<C>],
+    pub(super) state_vars: &'a VarOrder,
+    pub(super) limits: &'a ShigureLimits,
+}
+
 /// 各 $\gamma$ に得られた $R[x]$ 上の補因子族 $a_{\gamma, j}(x)$ を $p_j(x, u_e) = \sum_\gamma a_{\gamma, j}(x) u_e^\gamma$ へ再統合し、検算済み `SafeSchemeClosureIdentity` を構成する。
-#[allow(clippy::too_many_arguments)]
 pub(super) fn verify_control_closure_identity<C: RingCoeff>(
     tr: &CompiledControlTransition<C>,
-    gen_idx: usize,
-    gen_poly: &Poly<C>,
-    pulled_ext: &Poly<C>,
-    slices_with_cofactors: &[(Vec<u32>, Vec<Poly<C>>)],
-    basis_gens: &[Poly<C>],
-    state_vars: &VarOrder,
-    limits: &ShigureLimits,
+    input: ControlClosureIdentityInput<'_, C>,
 ) -> Result<SafeSchemeClosureIdentity, SilenceReason> {
+    let ControlClosureIdentityInput {
+        gen_idx,
+        gen_poly,
+        pulled_ext,
+        slices_with_cofactors,
+        basis_gens,
+        state_vars,
+        limits,
+    } = input;
     let state_n = state_vars.len();
     let k = tr.arg_vars.len();
     let zero_c = gen_poly.zero_coeff().clone();
@@ -348,61 +360,57 @@ fn peel_nonzero_witness<C: RingCoeff, D: ControlDomainOps<C>>(
         .saturating_mul(total_args.max(1));
     let mut acc = Vec::with_capacity(total_args);
     peel_witness_rec(
+        &PeelWitnessCtx {
+            total_args,
+            dom,
+            limits,
+        },
         0,
-        total_args,
         &poly_c,
         poly_e.as_ref(),
-        dom,
-        limits,
         &mut eval_budget,
         &mut acc,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
-    v_idx: usize,
+struct PeelWitnessCtx<'a, D> {
     total_args: usize,
+    dom: &'a D,
+    limits: &'a ShigureLimits,
+}
+
+fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
+    ctx: &PeelWitnessCtx<'_, D>,
+    v_idx: usize,
     poly_c: &Poly<C>,
     poly_e: Option<&Poly<C>>,
-    dom: &D,
-    limits: &ShigureLimits,
     eval_budget: &mut usize,
     acc: &mut Vec<C>,
 ) -> Result<Option<Vec<C>>, SilenceReason> {
-    if v_idx == total_args {
+    if v_idx == ctx.total_args {
         let nonzero = !poly_c.is_zero() || poly_e.is_some_and(|e| !e.is_zero());
         return Ok(nonzero.then(|| acc.clone()));
     }
     let deg =
         max_degree_of_var(poly_c, v_idx).max(poly_e.map_or(0, |pe| max_degree_of_var(pe, v_idx)));
     if deg == 0 {
-        acc.push(dom.zero_coeff());
-        let res = peel_witness_rec(
-            v_idx + 1,
-            total_args,
-            poly_c,
-            poly_e,
-            dom,
-            limits,
-            eval_budget,
-            acc,
-        );
+        acc.push(ctx.dom.zero_coeff());
+        let res = peel_witness_rec(ctx, v_idx + 1, poly_c, poly_e, eval_budget, acc);
         acc.pop();
         return res;
     }
 
-    let cand_set = dom.peel_candidates(deg, limits.max_enum_points);
+    let cand_set = ctx.dom.peel_candidates(deg, ctx.limits.max_enum_points);
     let mut pending_limit_err: Option<SilenceReason> = None;
     for cand in cand_set.values {
         if *eval_budget == 0 {
             return Err(SilenceReason::ResourceLimitExceeded {
                 limit_name: "max_enum_points".to_owned(),
-                limit: limits.max_enum_points as u64,
-                observed: limits.max_enum_points.saturating_add(1) as u64,
+                limit: ctx.limits.max_enum_points as u64,
+                observed: ctx.limits.max_enum_points.saturating_add(1) as u64,
                 detail: format!(
                     "counterexample argument witness search exceeded backtracking probe budget derived from max_enum_points ({})",
-                    limits.max_enum_points
+                    ctx.limits.max_enum_points
                 ),
             });
         }
@@ -410,13 +418,13 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
 
         let bind = BTreeMap::from([(v_idx, cand.clone())]);
         let next_c = poly_c.try_partial_eval(&bind).map_err(map_algebra_err)?;
-        limits
+        ctx.limits
             .check_poly(&next_c, "safe_scheme_control_peel")
             .map_err(map_algebra_err)?;
         let next_e = match poly_e {
             Some(pe) => {
                 let ne = pe.try_partial_eval(&bind).map_err(map_algebra_err)?;
-                limits
+                ctx.limits
                     .check_poly(&ne, "safe_scheme_control_peel_eps")
                     .map_err(map_algebra_err)?;
                 Some(ne)
@@ -427,16 +435,7 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
             continue;
         }
         acc.push(cand);
-        let sub = peel_witness_rec(
-            v_idx + 1,
-            total_args,
-            &next_c,
-            next_e.as_ref(),
-            dom,
-            limits,
-            eval_budget,
-            acc,
-        );
+        let sub = peel_witness_rec(ctx, v_idx + 1, &next_c, next_e.as_ref(), eval_budget, acc);
         acc.pop();
         match sub {
             Ok(Some(found)) => return Ok(Some(found)),
@@ -455,12 +454,12 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
     if cand_set.truncated_by_limit {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_enum_points".to_owned(),
-            limit: limits.max_enum_points as u64,
+            limit: ctx.limits.max_enum_points as u64,
             observed: deg.saturating_add(1),
             detail: format!(
                 "counterexample argument witness search requires up to {} points, truncated by max_enum_points ({})",
                 deg.saturating_add(1),
-                limits.max_enum_points
+                ctx.limits.max_enum_points
             ),
         });
     }
@@ -468,7 +467,6 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
 }
 
 /// 有限制御付きの通常初期状態評価・最短反例パス／引数抽出・順方向再評価検算。
-#[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate_control_initial_states<C: RingCoeff, D: ControlDomainOps<C>>(
     spec: &SafeSchemeTaskSpec,
     loc_index: &BTreeMap<String, usize>,
@@ -684,7 +682,6 @@ fn eval_dual_poly_symbolic<C: RingCoeff>(
 }
 
 /// 有限制御付きの双対数接プローブ評価。
-#[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate_control_dual_states<C: RingCoeff, D: ControlDomainOps<C>>(
     spec: &SafeSchemeTaskSpec,
     loc_index: &BTreeMap<String, usize>,

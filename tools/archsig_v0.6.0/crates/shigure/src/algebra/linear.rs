@@ -5,7 +5,7 @@ use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
 use crate::algebra::groebner::rabinowitsch_solve;
 use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat};
-use crate::algebra::snf_inv::{
+use crate::algebra::snf::{
     col_add_mul_opt, col_sub_opt, negate_col_opt, row_add_mul_opt, split_pair_mut, swap_cols,
 };
 use crate::ir::change::PointDomain;
@@ -373,7 +373,7 @@ pub fn solve_affine_z_with_limits(
     })
 }
 
-fn identity_z(n: usize) -> Vec<Vec<BigInt>> {
+pub(crate) fn identity_z(n: usize) -> Vec<Vec<BigInt>> {
     (0..n)
         .map(|i| {
             let mut row = vec![BigInt::zero(); n];

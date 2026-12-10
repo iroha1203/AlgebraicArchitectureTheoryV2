@@ -406,30 +406,36 @@ impl<C> MaskEval<C> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct AffineMaskCtx<'a, C: AffineScalar, B: AffineBackend<C>> {
+    af: &'a VisibilityAffineSpec,
+    empty_flags: &'a [bool],
+    local_affines: Option<&'a [LocalAffineSolution<C>]>,
+    layout: &'a AffineLayout<'a>,
+    h_mat: &'a [Vec<C>],
+    zero: &'a C,
+    backend: &'a B,
+}
+
 fn eval_affine_mask<C: AffineScalar, B: AffineBackend<C>>(
-    af: &VisibilityAffineSpec,
+    ctx: &AffineMaskCtx<'_, C, B>,
     active: &[bool],
-    empty_flags: &[bool],
-    local_affines: Option<&[LocalAffineSolution<C>]>,
-    layout: &AffineLayout<'_>,
-    h_mat: &[Vec<C>],
-    zero: &C,
-    backend: &B,
 ) -> Result<MaskEval<C>, SilenceReason> {
-    let mut patches = Vec::with_capacity(af.patches.len());
+    let mut patches = Vec::with_capacity(ctx.af.patches.len());
     let mut vis_cxs = Vec::new();
-    for (p_idx, patch) in af.patches.iter().enumerate() {
-        let r_mat = build_patch_r_mat(af, p_idx, active, zero);
-        let (res, diff) = backend.eval_patch_visibility(patch, &r_mat, empty_flags[p_idx], zero)?;
+    for (p_idx, patch) in ctx.af.patches.iter().enumerate() {
+        let r_mat = build_patch_r_mat(ctx.af, p_idx, active, ctx.zero);
+        let (res, diff) =
+            ctx.backend
+                .eval_patch_visibility(patch, &r_mat, ctx.empty_flags[p_idx], ctx.zero)?;
         if let (Some(cx), Some(dvec)) = (res.visibility_counterexample.clone(), diff) {
             vis_cxs.push((p_idx, dvec, cx));
         }
         patches.push(res);
     }
-    let false_match = if let Some(locs) = local_affines {
-        let s_mat = build_s_matrix(af, layout, active, zero);
-        backend.eval_shared_matching(af, locs, h_mat, &s_mat, layout, zero)?
+    let false_match = if let Some(locs) = ctx.local_affines {
+        let s_mat = build_s_matrix(ctx.af, ctx.layout, active, ctx.zero);
+        ctx.backend
+            .eval_shared_matching(ctx.af, locs, ctx.h_mat, &s_mat, ctx.layout, ctx.zero)?
     } else {
         None
     };
@@ -571,17 +577,17 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
         clauses.push(MathClause::AatCh20Prop20Dot26);
     }
 
-    let empty_mask = vec![false; af.candidates.len()];
-    let init_eval = eval_affine_mask(
+    let mask_ctx = AffineMaskCtx {
         af,
-        &empty_mask,
-        &empty_flags,
+        empty_flags: &empty_flags,
         local_affines,
-        &layout,
-        &h_mat,
+        layout: &layout,
+        h_mat: &h_mat,
         zero,
         backend,
-    )?;
+    };
+    let empty_mask = vec![false; af.candidates.len()];
+    let init_eval = eval_affine_mask(&mask_ctx, &empty_mask)?;
     let initial_locally_visible = init_eval.vis_cxs.is_empty();
     let initial_shared_faithful = init_eval.false_match.is_none();
     let false_match_cx = init_eval.false_match.as_ref().map(|(cx, _)| cx.clone());
@@ -620,16 +626,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
 
     // Step A: 全候補投入で成立するかを先に判定（例 20.27 の不存在判定）。
     let full_mask = vec![true; af.candidates.len()];
-    let full_eval = eval_affine_mask(
-        af,
-        &full_mask,
-        &empty_flags,
-        local_affines,
-        &layout,
-        &h_mat,
-        zero,
-        backend,
-    )?;
+    let full_eval = eval_affine_mask(&mask_ctx, &full_mask)?;
     if !full_eval.is_ok() {
         clauses.push(MathClause::AatCh20Ex20Dot27);
         let unresolved = if let Some((_, _, cx)) = full_eval.vis_cxs.into_iter().next() {
@@ -756,16 +753,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
             for cid in subset {
                 mask[cand_pos[cid.as_str()]] = true;
             }
-            let ev = eval_affine_mask(
-                af,
-                &mask,
-                &empty_flags,
-                local_affines,
-                &layout,
-                &h_mat,
-                zero,
-                backend,
-            )?;
+            let ev = eval_affine_mask(&mask_ctx, &mask)?;
             if let Some((p_idx, dvec, _)) = ev.vis_cxs.into_iter().next() {
                 hyperedges.push(separating_for_vis(af, p_idx, &dvec, &mask, zero));
                 added_edge = true;
@@ -794,16 +782,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
         for cid in subset {
             mask[cand_pos[cid.as_str()]] = true;
         }
-        let ev = eval_affine_mask(
-            af,
-            &mask,
-            &empty_flags,
-            local_affines,
-            &layout,
-            &h_mat,
-            zero,
-            backend,
-        )?;
+        let ev = eval_affine_mask(&mask_ctx, &mask)?;
         if !ev.is_ok() {
             reeval_ok = false;
             reeval_msg = format!("completion {:?} failed sufficiency reevaluation", subset);
@@ -812,16 +791,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
         for drop_id in subset {
             let mut sub_mask = mask.clone();
             sub_mask[cand_pos[drop_id.as_str()]] = false;
-            let sub_ev = eval_affine_mask(
-                af,
-                &sub_mask,
-                &empty_flags,
-                local_affines,
-                &layout,
-                &h_mat,
-                zero,
-                backend,
-            )?;
+            let sub_ev = eval_affine_mask(&mask_ctx, &sub_mask)?;
             if sub_ev.is_ok() {
                 reeval_ok = false;
                 reeval_msg = format!(

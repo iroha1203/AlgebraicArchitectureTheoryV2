@@ -1,31 +1,53 @@
 //! AAT 第23章 §23.4 体係数（$\mathbb{Q}$ / $\mathbb{F}_p$）上の有限ハンケル表最小実現・同型比較。
 
 use super::hankel::{
-    HankelWordAtlas, TypedWord, check_dim_limit, col_words_for_sort, compose_op_paths,
-    compose_paths, convert_field_matrix, row_words_for_sort, table_block,
+    HankelWordAtlas, LinearRealization, TypedWord, build_r_and_o, check_dim_limit,
+    col_words_for_sort, compose_op_paths, compose_paths, convert_matrix, eval_laws,
+    eval_word_action, find_separating_word, h_mat_mul, lower_body, row_words_for_sort, table_block,
 };
-use super::hankel_field_linalg::{
-    FieldMat, FieldRealization, build_r_and_o, eval_laws_field, eval_word_action, invert_square,
-    lower_body, mat_id, mat_is_zero, mat_mul, mat_transpose, mat_zero, nullspace_basis,
-};
-use super::open_repair::{OpenRepairField, map_algebra_err};
+use super::open_repair::map_algebra_err;
 use crate::ShigureLimits;
 use crate::algebra::artin::{RrefResult, rref_field};
+use crate::algebra::matrix::{
+    fmt_mat, invert_square_field, mat_id, mat_is_zero, mat_transpose, mat_zero,
+    nullspace_basis_field,
+};
+use crate::algebra::syzygy::FieldCoeff;
 use crate::control::check_cancelled;
 use crate::ir::hankel::{HankelRealizationBodySpec, HankelTableEntrySpec, HankelTaskSpec};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::hankel::{
-    HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelSeparatingWord,
-    HankelSortMinimalityEntry, HankelSynthesisDetail, ReconstructedOpRealization,
-    ReconstructedSortRealization,
+    HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelSortMinimalityEntry,
+    HankelSynthesisDetail, ReconstructedOpRealization, ReconstructedSortRealization,
 };
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::CoeffDomain;
 use std::collections::BTreeMap;
 
-fn check_realization_minimality<C: OpenRepairField>(
+type FieldMat<C> = Vec<Vec<C>>;
+
+fn invert_square<C: FieldCoeff>(
+    a: &[Vec<C>],
+    n: usize,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Option<FieldMat<C>>, SilenceReason> {
+    invert_square_field(a, n, zero, limits, "hankel_field invert").map_err(map_algebra_err)
+}
+
+fn nullspace_basis<C: FieldCoeff>(
+    rref: &RrefResult<C>,
+    num_cols: usize,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<FieldMat<C>, SilenceReason> {
+    nullspace_basis_field(rref, num_cols, zero, limits, "hankel_field kernel")
+        .map_err(map_algebra_err)
+}
+
+fn check_realization_minimality<C: FieldCoeff>(
     spec: &HankelTaskSpec,
-    real: &FieldRealization<C>,
+    real: &LinearRealization<C>,
     atlas: &HankelWordAtlas,
     zero: &C,
     limits: &ShigureLimits,
@@ -69,7 +91,7 @@ fn check_realization_minimality<C: OpenRepairField>(
     Ok((entries, all_minimal))
 }
 
-pub(super) fn check_minimality_field<C: OpenRepairField>(
+pub(super) fn check_minimality_field<C: FieldCoeff>(
     spec: &HankelTaskSpec,
     body: &HankelRealizationBodySpec,
     atlas: &HankelWordAtlas,
@@ -78,8 +100,8 @@ pub(super) fn check_minimality_field<C: OpenRepairField>(
     limits: &ShigureLimits,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<(HankelMinimalityDetail, bool), SilenceReason> {
-    let real = lower_body(body, domain, limits)?;
-    let law_fails = eval_laws_field(&spec.laws, &real, atlas, domain, zero, limits)?;
+    let real = lower_body(body, domain, zero, limits)?;
+    let law_fails = eval_laws(&spec.laws, &real, atlas, domain, zero, limits)?;
     if !law_fails.is_empty() {
         let msg = law_fails.join("; ");
         checks.push(ApplicabilityCheck::failed(
@@ -107,7 +129,7 @@ pub(super) fn check_minimality_field<C: OpenRepairField>(
     ))
 }
 
-struct SortHankelDecomp<C: OpenRepairField> {
+struct SortHankelDecomp<C: FieldCoeff> {
     h_s: FieldMat<C>,
     total_c: usize,
     total_r: usize,
@@ -129,11 +151,12 @@ struct BlockPlace<'a> {
     cols: usize,
 }
 
-fn fill_hankel_block<C: OpenRepairField>(
+fn fill_hankel_block<C: FieldCoeff>(
     dst: &mut [Vec<C>],
     place: &BlockPlace<'_>,
     table_map: &BTreeMap<(String, String, Vec<String>), &HankelTableEntrySpec>,
     domain: &CoeffDomain,
+    zero: &C,
     limits: &ShigureLimits,
 ) -> Result<(), SilenceReason> {
     if let Some(raw) = table_block(
@@ -144,7 +167,7 @@ fn fill_hankel_block<C: OpenRepairField>(
         place.rows,
         place.cols,
     ) {
-        let conv = convert_field_matrix::<C>(raw, domain, limits)?;
+        let conv = convert_matrix::<C>(raw, domain, zero, limits)?;
         for (r, conv_row) in conv.iter().enumerate().take(place.rows) {
             for (c, val) in conv_row.iter().enumerate().take(place.cols) {
                 dst[place.r_off + r][place.c_off + c] = val.clone();
@@ -154,7 +177,7 @@ fn fill_hankel_block<C: OpenRepairField>(
     Ok(())
 }
 
-pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
+pub(super) fn synthesize_hankel_field<C: FieldCoeff>(
     spec: &HankelTaskSpec,
     table: &[HankelTableEntrySpec],
     atlas: &HankelWordAtlas,
@@ -209,7 +232,7 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
                     rows: q_t,
                     cols: p_u,
                 };
-                fill_hankel_block(&mut h_s, &place, &table_map, domain, limits)?;
+                fill_hankel_block(&mut h_s, &place, &table_map, domain, zero, limits)?;
                 c_off += p_u;
             }
             r_off += q_t;
@@ -342,21 +365,21 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
                     rows: q_t,
                     cols: p_u,
                 };
-                fill_hankel_block(&mut h_e, &place, &table_map, domain, limits)?;
+                fill_hankel_block(&mut h_e, &place, &table_map, domain, zero, limits)?;
                 c_off += p_u;
             }
             r_off += q_t;
         }
         let kv = ds.v2_kernel.first().map_or(0, Vec::len);
-        let ker_prod = mat_mul(&h_e, &ds.v2_kernel, kv, zero, limits)?;
+        let ker_prod = h_mat_mul(&h_e, &ds.v2_kernel, kv, zero, limits)?;
         if !mat_is_zero(&ker_prod) {
             cond2_failures.push(format!(
                 "op `{}` violates H_e(ker H_{}) = 0",
                 op.name, op.src
             ));
         }
-        let t_all = mat_mul(&dt.u1_split, &h_e, ds.total_c, zero, limits)?;
-        let recon_check = mat_mul(&dt.b_basis, &t_all, ds.total_c, zero, limits)?;
+        let t_all = h_mat_mul(&dt.u1_split, &h_e, ds.total_c, zero, limits)?;
+        let recon_check = h_mat_mul(&dt.b_basis, &t_all, ds.total_c, zero, limits)?;
         if recon_check != h_e {
             cond2_failures.push(format!(
                 "op `{}` violates im H_e <= im H_{}",
@@ -405,7 +428,7 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
                 *dst_cell = src_cell.clone();
             }
         }
-        let i_s = mat_mul(&d.u1_split, &h_empty_cols, s.input_dim, zero, limits)?;
+        let i_s = h_mat_mul(&d.u1_split, &h_empty_cols, s.input_dim, zero, limits)?;
         let mut o_s = mat_zero(s.output_dim, s.state_dim, zero);
         for (dst_row, src_row) in o_s.iter_mut().zip(&d.b_basis).take(s.output_dim) {
             for (dst_cell, src_cell) in dst_row.iter_mut().zip(src_row).take(s.state_dim) {
@@ -418,11 +441,11 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
             snf_diagonals: Vec::new(),
             input_matrix: i_s
                 .iter()
-                .map(|r| r.iter().map(C::fmt_elem).collect())
+                .map(|r| r.iter().map(ToString::to_string).collect())
                 .collect(),
             output_matrix: o_s
                 .iter()
-                .map(|r| r.iter().map(C::fmt_elem).collect())
+                .map(|r| r.iter().map(ToString::to_string).collect())
                 .collect(),
         });
         rec_inputs.insert(s.name.clone(), i_s);
@@ -437,17 +460,17 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
             dst: op.dst.clone(),
             matrix: rec_ops_mat[&op.name]
                 .iter()
-                .map(|r| r.iter().map(C::fmt_elem).collect())
+                .map(|r| r.iter().map(ToString::to_string).collect())
                 .collect(),
         })
         .collect();
 
-    let real = FieldRealization {
+    let real = LinearRealization {
         inputs: rec_inputs,
         outputs: rec_outputs,
         ops: rec_ops_mat,
     };
-    let cond3_failures = eval_laws_field(&spec.laws, &real, atlas, domain, zero, limits)?;
+    let cond3_failures = eval_laws(&spec.laws, &real, atlas, domain, zero, limits)?;
     let cond3_ok = cond3_failures.is_empty();
 
     let mut checked_entries = 0usize;
@@ -464,7 +487,7 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
             table_match = false;
             continue;
         };
-        let expected = convert_field_matrix::<C>(raw, domain, limits)?;
+        let expected = convert_matrix::<C>(raw, domain, zero, limits)?;
         if got != expected {
             table_match = false;
         }
@@ -500,8 +523,7 @@ pub(super) fn synthesize_hankel_field<C: OpenRepairField>(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn compare_realizations_field<C: OpenRepairField>(
+pub(super) fn compare_realizations_field<C: FieldCoeff>(
     spec: &HankelTaskSpec,
     cmp: &crate::ir::hankel::HankelCompareSpec,
     atlas: &HankelWordAtlas,
@@ -510,11 +532,11 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
     limits: &ShigureLimits,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<(HankelComparisonDetail, bool), SilenceReason> {
-    let left_real = lower_body(&cmp.left, domain, limits)?;
-    let right_real = lower_body(&cmp.right, domain, limits)?;
+    let left_real = lower_body(&cmp.left, domain, zero, limits)?;
+    let right_real = lower_body(&cmp.right, domain, zero, limits)?;
 
-    let mut law_fails = eval_laws_field(&spec.laws, &left_real, atlas, domain, zero, limits)?;
-    for f in eval_laws_field(&spec.laws, &right_real, atlas, domain, zero, limits)? {
+    let mut law_fails = eval_laws(&spec.laws, &left_real, atlas, domain, zero, limits)?;
+    for f in eval_laws(&spec.laws, &right_real, atlas, domain, zero, limits)? {
         law_fails.push(format!("right: {f}"));
     }
     if !law_fails.is_empty() {
@@ -556,30 +578,8 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
         MathClause::AatCh23Thm23Dot9,
     ));
 
-    let mut agrees_up_to = 0usize;
-    let mut sep_word = None;
-    for w in &atlas.words_all {
-        let l_val = eval_word_action(&left_real, atlas, &w.src, &w.dst, &w.path, zero, limits)?;
-        let r_val = eval_word_action(&right_real, atlas, &w.src, &w.dst, &w.path, zero, limits)?;
-        if l_val != r_val {
-            agrees_up_to = w.len.saturating_sub(1);
-            sep_word = Some(HankelSeparatingWord {
-                path: w.path.clone(),
-                src: w.src.clone(),
-                dst: w.dst.clone(),
-                length: w.len,
-                left_value: l_val
-                    .iter()
-                    .map(|r| r.iter().map(C::fmt_elem).collect())
-                    .collect(),
-                right_value: r_val
-                    .iter()
-                    .map(|r| r.iter().map(C::fmt_elem).collect())
-                    .collect(),
-            });
-            break;
-        }
-    }
+    let (agrees_up_to, sep_word) =
+        find_separating_word(&left_real, &right_real, atlas, zero, limits)?;
 
     if sep_word.is_some() {
         return Ok((
@@ -637,24 +637,24 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
                 mat_zero(total_c, n_s, zero)
             }
         };
-        let phi_s = mat_mul(&r_r, &r_pinv, n_s, zero, limits)?;
+        let phi_s = h_mat_mul(&r_r, &r_pinv, n_s, zero, limits)?;
         let Some(phi_inv_s) = invert_square(&phi_s, n_s, zero, limits)? else {
             return Err(SilenceReason::FiniteEnumerationOutOfScope {
                 detail: format!("failed inverting isomorphism phi_{}", s.name),
             });
         };
         let id_s = mat_id(n_s, zero);
-        if mat_mul(&phi_s, &phi_inv_s, n_s, zero, limits)? != id_s
-            || mat_mul(&phi_s, &r_l, total_c, zero, limits)? != r_r
-            || mat_mul(&o_r, &phi_s, n_s, zero, limits)? != o_l
-            || mat_mul(
+        if h_mat_mul(&phi_s, &phi_inv_s, n_s, zero, limits)? != id_s
+            || h_mat_mul(&phi_s, &r_l, total_c, zero, limits)? != r_r
+            || h_mat_mul(&o_r, &phi_s, n_s, zero, limits)? != o_l
+            || h_mat_mul(
                 &phi_s,
                 &left_real.inputs[&s.name],
                 s.input_dim,
                 zero,
                 limits,
             )? != right_real.inputs[&s.name]
-            || mat_mul(&right_real.outputs[&s.name], &phi_s, n_s, zero, limits)?
+            || h_mat_mul(&right_real.outputs[&s.name], &phi_s, n_s, zero, limits)?
                 != left_real.outputs[&s.name]
         {
             reeval_ok = false;
@@ -662,14 +662,8 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
         let _ = total_r;
         iso_entries.push(HankelIsoSortEntry {
             sort: s.name.clone(),
-            phi_matrix: phi_s
-                .iter()
-                .map(|r| r.iter().map(C::fmt_elem).collect())
-                .collect(),
-            phi_inv_matrix: phi_inv_s
-                .iter()
-                .map(|r| r.iter().map(C::fmt_elem).collect())
-                .collect(),
+            phi_matrix: fmt_mat(&phi_s),
+            phi_inv_matrix: fmt_mat(&phi_inv_s),
         });
         phi_map.insert(s.name.clone(), phi_s);
         phi_inv_map.insert(s.name.clone(), phi_inv_s);
@@ -677,14 +671,14 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
 
     for op in &spec.ops {
         let n_src = atlas.sort_map[&op.src].state_dim;
-        let lhs = mat_mul(
+        let lhs = h_mat_mul(
             &phi_map[&op.dst],
             &left_real.ops[&op.name],
             n_src,
             zero,
             limits,
         )?;
-        let rhs = mat_mul(
+        let rhs = h_mat_mul(
             &right_real.ops[&op.name],
             &phi_map[&op.src],
             n_src,

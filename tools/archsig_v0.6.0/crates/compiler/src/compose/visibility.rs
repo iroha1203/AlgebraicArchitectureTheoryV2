@@ -9,7 +9,7 @@ use crate::compose::{
     extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir,
     resolve_expose,
 };
-use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
+use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, finalize_interrupted, handle_eval_err_or_undet,
     run_shigure_guarded, run_shigure_validated,
@@ -138,7 +138,7 @@ pub fn run_visibility(
         }
     }
     for (_, pty) in &ch.params {
-        if entity_or_arrow_qname(pty).is_none()
+        if pty.target_qname().is_none()
             && matches!(
                 pty,
                 ResolvedType::Bool | ResolvedType::Data(_) | ResolvedType::Unit
@@ -161,7 +161,7 @@ pub fn run_visibility(
             }
         }
     }
-    let domain = match detect_coeff_domain(&read_exprs, &dom_params, ctx.ir, &ch.module) {
+    let domain = match detect_coeff_domain(&read_exprs, &dom_params, ctx.ir) {
         Ok(d) => d,
         Err(e) => {
             return finalize_compose_undet(
@@ -199,7 +199,7 @@ pub fn run_visibility(
     } else if !is_numeric_only {
         // 混合有限・無限パラメータは有限列挙不可の非対応補完クラス (exit 2) として報告
         for (pname, pty) in &ch.params {
-            if entity_or_arrow_qname(pty).is_none()
+            if pty.target_qname().is_none()
                 && matches!(pty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Text)
             {
                 return finalize_compose_undet(
@@ -530,7 +530,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
     let mut param_domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points.max(1);
     for (pname, pty) in &ch.params {
-        if entity_or_arrow_qname(pty).is_some() {
+        if pty.target_qname().is_some() {
             continue;
         }
         let vals = match enumerate_domain_values(ir, &snap.id, pty, Some(ctx.control)) {
@@ -602,7 +602,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
     let param_type_map: BTreeMap<&str, &str> = ch
         .params
         .iter()
-        .filter_map(|(p, ty)| entity_or_arrow_qname(ty).map(|tq| (p.as_str(), tq)))
+        .filter_map(|(p, ty)| ty.target_qname().map(|tq| (p.as_str(), tq)))
         .collect();
 
     let mut per_patch_rows: Vec<Vec<VisibilityTableRowSpec>> =
@@ -616,8 +616,6 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             snapshot_id: &snap.id,
             overlay: None,
             post_overlay: None,
-            module_name: &ch.module,
-            using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
             excluded_subjects: None,
         };

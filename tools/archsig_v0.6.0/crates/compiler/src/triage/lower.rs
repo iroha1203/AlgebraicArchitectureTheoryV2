@@ -509,13 +509,6 @@ fn merge_triage_sub(out: &mut LoweredTriageConstraints, sub_out: LoweredTriageCo
     }
 }
 
-#[allow(dead_code)]
-pub(crate) fn lower_triage_constraints(
-    lc: &TriageLowerCtx<'_>,
-) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
-    lower_triage_constraints_with_jobs(lc, 1)
-}
-
 pub(crate) fn lower_triage_constraints_with_jobs(
     lc: &TriageLowerCtx<'_>,
     jobs: usize,
@@ -552,7 +545,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
             return Ok(out);
         }
 
-        let inv_info = analyze_invariant_support(lc.ir, &lc.snap.using_schemas, inv);
+        let inv_info = analyze_invariant_support(lc.ir, inv);
         if inv.entity_params.len() == 1 {
             let param_name = &inv.entity_params[0].0;
             let varying_idx = build_inv_varying_index(lc, &inv_info, &varying_coords);

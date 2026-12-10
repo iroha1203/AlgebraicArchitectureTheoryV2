@@ -24,7 +24,7 @@ use crate::solver::family_eval::{
     eval_expr_at, map_scalar_assignments, scalar_eq,
 };
 use crate::solver::preservation::map_algebra_silence;
-use crate::solver::robustness_reading::compute_reading_comparison;
+use crate::solver::robustness_reading::{ReadingComparisonCtx, compute_reading_comparison};
 use crate::solver::robustness_symbolic::{QuantifiersTuple, eval_symbolic_closure_quantifiers};
 use crate::solver::robustness_universal::evaluate_universal_ring;
 
@@ -129,7 +129,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> SolverOutcome {
 
     // 2. 空 fiber の場合: 3 量化と全係数移送を計算して記録し、全体判定は必ず Refuted とする。
     if !fiber_non_empty.non_empty {
-        return finish_empty_fiber_outcome(
+        return finish_empty_fiber_outcome(EmptyFiberInput {
             task,
             family,
             coeff_domain,
@@ -137,10 +137,10 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> SolverOutcome {
             checks,
             provenance,
             fiber_non_empty,
-            &real_enum,
-            &cand_enum,
-            designated.as_ref(),
-        );
+            real_enum: &real_enum,
+            cand_enum: &cand_enum,
+            designated: designated.as_ref(),
+        });
     }
 
     // 3. 有限列挙 fiber か代数閉包記号 scheme かで 3 量化を算出する。
@@ -200,13 +200,15 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> SolverOutcome {
     let reading_comparison = match compute_reading_comparison(
         task,
         family,
-        &real_enum,
-        &cand_enum,
-        designated.as_ref(),
-        &valid_des,
-        &common,
-        common_cand.as_ref(),
-        &point_domain,
+        &ReadingComparisonCtx {
+            real_enum: &real_enum,
+            cand_enum: &cand_enum,
+            designated: designated.as_ref(),
+            valid_des: &valid_des,
+            common: &common,
+            common_cand: common_cand.as_ref(),
+            point_domain: &point_domain,
+        },
     ) {
         Ok(rc) => rc,
         Err(reason) => {
@@ -481,19 +483,32 @@ fn build_fiber_non_emptiness(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn finish_empty_fiber_outcome(
-    task: &CheckedRobustnessTask,
-    family: &CheckedFamilySpec,
+struct EmptyFiberInput<'a> {
+    task: &'a CheckedRobustnessTask,
+    family: &'a CheckedFamilySpec,
     coeff_domain: CoeffDomain,
     point_domain: PointDomain,
-    mut checks: Vec<ApplicabilityCheck>,
+    checks: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     fiber_non_empty: FiberNonEmptinessResult,
-    real_enum: &RealizationFiberEnum,
-    cand_enum: &CandidateFiberEnum,
-    designated: Option<&EnumCandidate>,
-) -> SolverOutcome {
+    real_enum: &'a RealizationFiberEnum,
+    cand_enum: &'a CandidateFiberEnum,
+    designated: Option<&'a EnumCandidate>,
+}
+
+fn finish_empty_fiber_outcome(input: EmptyFiberInput<'_>) -> SolverOutcome {
+    let EmptyFiberInput {
+        task,
+        family,
+        coeff_domain,
+        point_domain,
+        mut checks,
+        provenance,
+        fiber_non_empty,
+        real_enum,
+        cand_enum,
+        designated,
+    } = input;
     let valid_designated = designated.map(|c| DesignatedValidityResult {
         candidate_id: c.candidate_id.clone(),
         candidate_assignments: c.assignments.clone(),
@@ -551,13 +566,15 @@ fn finish_empty_fiber_outcome(
     let reading_comparison = match compute_reading_comparison(
         task,
         family,
-        real_enum,
-        cand_enum,
-        designated,
-        &valid_designated,
-        &common_candidate,
-        None,
-        &point_domain,
+        &ReadingComparisonCtx {
+            real_enum,
+            cand_enum,
+            designated,
+            valid_des: &valid_designated,
+            common: &common_candidate,
+            common_cand: None,
+            point_domain: &point_domain,
+        },
     ) {
         Ok(rc) => rc,
         Err(reason) => {

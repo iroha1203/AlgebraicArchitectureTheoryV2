@@ -46,7 +46,7 @@ fn eval_op_sequence(
     ops: &[&IrOperation],
     control: &archsig_common::control::Control,
 ) -> Result<OpSequenceOutcome, EvalError> {
-    let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
+    let Some(_snap) = ir.object_model.snapshots.get(snap_id) else {
         return Ok(OpSequenceOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: format!("unknown snapshot `{snap_id}`"),
@@ -55,9 +55,7 @@ fn eval_op_sequence(
     };
     let mut cur_ov = SnapshotOverlay::for_snapshot(snap_id);
     for op in ops {
-        if op.params.len() != 1
-            || crate::poly_lower::entity_or_arrow_qname(&op.params[0].1).is_none()
-        {
+        if op.params.len() != 1 || op.params[0].1.target_qname().is_none() {
             return Ok(OpSequenceOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 detail: format!(
@@ -73,8 +71,6 @@ fn eval_op_sequence(
             snapshot_id: snap_id,
             overlay: Some(&cur_ov),
             post_overlay: None,
-            module_name: &op.module,
-            using_schemas: &snap.using_schemas,
             control: Some(control),
             excluded_subjects: None,
         };
@@ -150,14 +146,8 @@ pub(crate) fn check_translate_naturality(
         }
         let lp_name = c.left_params.first().map(|(n, _)| n.as_str());
         let rp_name = c.right_params.first().map(|(n, _)| n.as_str());
-        let ltq = c
-            .params
-            .first()
-            .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
-        let rtq = c
-            .right_params
-            .first()
-            .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
+        let ltq = c.params.first().and_then(|(_, t)| t.target_qname());
+        let rtq = c.right_params.first().and_then(|(_, t)| t.target_qname());
 
         for (from_op, to_ops) in translates {
             let Some(f_ir) = resolve_ir_op(ir, &c.module, from_op) else {
@@ -256,15 +246,13 @@ pub(crate) fn check_translate_naturality(
                                 }));
                             }
                         };
-                        let sl_snap = &ir.object_model.snapshots[sl];
-                        let sr_snap = &ir.object_model.snapshots[sr];
+                        let _sl_snap = &ir.object_model.snapshots[sl];
+                        let _sr_snap = &ir.object_model.snapshots[sr];
                         let ectx_l = EvalCtx {
                             ir,
                             snapshot_id: sl,
                             overlay: Some(&ov_l),
                             post_overlay: None,
-                            module_name: &c.module,
-                            using_schemas: &sl_snap.using_schemas,
                             control: Some(control),
                             excluded_subjects: None,
                         };
@@ -273,8 +261,6 @@ pub(crate) fn check_translate_naturality(
                             snapshot_id: sr,
                             overlay: Some(&ov_r),
                             post_overlay: None,
-                            module_name: &c.module,
-                            using_schemas: &sr_snap.using_schemas,
                             control: Some(control),
                             excluded_subjects: None,
                         };

@@ -229,7 +229,7 @@ fn solve_revision_inner(
 
     let max_completions = crate::solver::runner::resolve_limit(
         task.max_completions(),
-        crate::limits::active_limits().max_revision_completions,
+        crate::control::limit_get(|l| l.max_revision_completions),
     );
     let comp_before = enumerate_coord_completions_with_limit(
         task.coords(),

@@ -7,7 +7,6 @@ use crate::solve::lower::{EntityTupleError, SolveLowerOutcome, resolve_entity_tu
 use crate::solve::lower_expr::{
     ChangeConstraintLowerer, FixedViewLowerCall, FormulaTupleLowerCall, TupleEnvArgs,
     WhenFilterPolicy, WhenFilterSpec, build_tuple_poly_env, collect_poly_missing,
-    entity_or_arrow_qname,
 };
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
@@ -425,7 +424,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         .ch
         .params
         .iter()
-        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| t.target_qname().is_some())
         .cloned()
         .collect();
     let tuples = map_freq_tuples(
@@ -475,7 +474,6 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         let pre_env = build_tuple_poly_env(TupleEnvArgs {
             ir: ac.ctx.ir,
             snap_id: ac.snap_id,
-            module_name: &ac.ch.module,
             snap: ac.snap,
             domain: ac.domain,
             tup,
@@ -542,7 +540,7 @@ fn lower_change_goals_into_laws(
     let ch_ent_params: Vec<(String, ResolvedType)> = ch
         .params
         .iter()
-        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| t.target_qname().is_some())
         .cloned()
         .collect();
     let mut unused_ineqs = Vec::new();
@@ -602,11 +600,7 @@ fn lower_fixed_views_into_laws(
         let Ok(vw) = resolve_view_decl(inv_ctx.lowerer.ir, decl) else {
             continue;
         };
-        if vw
-            .params
-            .iter()
-            .any(|(_, t)| entity_or_arrow_qname(t).is_none())
-        {
+        if vw.params.iter().any(|(_, t)| t.target_qname().is_none()) {
             return Err(freq_undet(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!(

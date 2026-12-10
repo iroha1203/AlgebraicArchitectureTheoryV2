@@ -3,7 +3,7 @@
 //! 責務:
 //! - `preservation`: 検証済み IR からの保存義務生成、
 //!   商環上の状態 Law 閉性層別、ideal 交わりと Zariski 閉性判定
-//! - `restore` / `restore_format`: 抽出されたアフィン／具体解からの操作式・状態表示・状態比較 h・
+//! - `restore`: 抽出されたアフィン／具体解からの操作式・状態表示・状態比較 h・
 //!   語翻訳 τ 復元と独立した数学モデル再評価検算（`ReevalCheck`）
 //! - `diagram` / `path` / `transfer` / `family_*`: 適用条件検査、係数域・点集合域ごとの計算分岐、
 //!   沈黙（`Verdict::Undetermined`）規律の統合実行
@@ -15,7 +15,6 @@ mod atlas_condition_c;
 mod atlas_ext;
 mod atlas_graph;
 mod atlas_refinement;
-mod atlas_repair;
 mod chevalley;
 mod chevalley_sections;
 mod common_format;
@@ -35,7 +34,6 @@ mod family_eval_scheme;
 mod family_existential;
 mod hankel;
 mod hankel_field;
-mod hankel_field_linalg;
 mod hankel_z;
 mod int_obs;
 mod int_obs_invariants;
@@ -55,10 +53,8 @@ mod multi_lift_future;
 mod multi_lift_overlap;
 mod multi_lift_triple;
 mod multisource;
-mod multisource_triage;
 mod observation;
 mod occurrence;
-mod occurrence_attr;
 mod open_repair;
 mod open_repair_impossibility;
 mod open_repair_replace;
@@ -67,7 +63,6 @@ mod partial_affine;
 mod partial_completions;
 mod partial_eval;
 mod partial_kleene;
-mod partial_open;
 mod path;
 mod path_fixed;
 mod path_protocol;
@@ -76,9 +71,7 @@ mod repair_obs;
 mod repair_obs_conservation;
 mod repair_obs_integer;
 mod repair_obs_pareto;
-mod repair_obs_pareto_backend;
 pub(crate) mod restore;
-mod restore_format;
 mod revision;
 mod robustness;
 mod robustness_reading;
@@ -88,7 +81,6 @@ mod runner;
 mod safe_scheme;
 mod safe_scheme_control;
 mod safe_scheme_control_eval;
-mod safe_scheme_eval;
 mod safe_scheme_field;
 mod safe_scheme_z;
 mod transfer;
@@ -99,22 +91,17 @@ mod visibility;
 mod visibility_affine;
 mod visibility_affine_field;
 mod visibility_affine_z;
-mod visibility_table;
 
 #[cfg(test)]
 mod tests_artin;
 #[cfg(test)]
 mod tests_atlas;
 #[cfg(test)]
-mod tests_atlas_extra;
-#[cfg(test)]
 mod tests_chevalley;
 #[cfg(test)]
 mod tests_diagnostics;
 #[cfg(test)]
 mod tests_diagram;
-#[cfg(test)]
-mod tests_diagram_extra;
 #[cfg(test)]
 mod tests_family_audit_regressions;
 #[cfg(test)]
@@ -136,8 +123,6 @@ mod tests_lift;
 #[cfg(test)]
 mod tests_lift_boundary_regressions;
 #[cfg(test)]
-mod tests_lift_extra;
-#[cfg(test)]
 mod tests_migration_plan;
 #[cfg(test)]
 mod tests_migration_plan_regressions;
@@ -158,25 +143,17 @@ mod tests_partial_open;
 #[cfg(test)]
 mod tests_path;
 #[cfg(test)]
-mod tests_path_extra;
-#[cfg(test)]
 mod tests_repair_obs;
-#[cfg(test)]
-mod tests_repair_obs_extra;
 #[cfg(test)]
 mod tests_revision;
 #[cfg(test)]
 mod tests_robustness;
-#[cfg(test)]
-mod tests_robustness_extra;
 #[cfg(test)]
 mod tests_safe_scheme;
 #[cfg(test)]
 mod tests_safe_scheme_control;
 #[cfg(test)]
 mod tests_transfer;
-#[cfg(test)]
-mod tests_transfer_extra;
 #[cfg(test)]
 mod tests_visibility;
 

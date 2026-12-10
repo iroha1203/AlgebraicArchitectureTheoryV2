@@ -23,7 +23,7 @@ pub(crate) fn append_tower_lim1_diagnostics(
     findings: &mut Vec<Finding>,
     certs: &mut BTreeMap<String, WireJson>,
 ) -> Result<(), EvalError> {
-    let Some(spec) = extract_chain_tower_from_solve(ctx, prob) else {
+    let Some(spec) = extract_chain_tower_from_solve(ctx, prob)? else {
         return Ok(());
     };
     let limits = ctx.ir.limits.clone();
@@ -54,20 +54,22 @@ pub(crate) fn append_tower_lim1_diagnostics(
 fn extract_chain_tower_from_solve(
     ctx: &CompileCtx<'_>,
     prob: &LoweredSolveProblem,
-) -> Option<PeriodicTowerSpec> {
+) -> Result<Option<PeriodicTowerSpec>, EvalError> {
     if !prob.inequalities_le_zero.is_empty() || !prob.invertibles.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let snap = ctx.ir.object_model.snapshots.get(&prob.snapshot_id)?;
+    let Some(snap) = ctx.ir.object_model.snapshots.get(&prob.snapshot_id) else {
+        return Ok(None);
+    };
     let mut succ: BTreeMap<&str, &str> = BTreeMap::new();
     let mut indeg: BTreeMap<&str, usize> = BTreeMap::new();
     for subj in snap.subjects.values() {
         if subj.is_arrow {
             let Some((Some(from_id), Some(to_id))) = &subj.arrow_endpoints else {
-                return None;
+                return Ok(None);
             };
             if from_id == to_id || succ.contains_key(from_id.as_str()) {
-                return None;
+                return Ok(None);
             }
             succ.insert(from_id.as_str(), to_id.as_str());
             *indeg.entry(to_id.as_str()).or_insert(0) += 1;
@@ -75,7 +77,7 @@ fn extract_chain_tower_from_solve(
         }
     }
     if succ.len() < 2 || indeg.values().any(|&deg| deg > 1) {
-        return None;
+        return Ok(None);
     }
     let roots: Vec<&str> = indeg
         .iter()
@@ -83,7 +85,7 @@ fn extract_chain_tower_from_solve(
         .map(|(s, _)| *s)
         .collect();
     let [start] = roots.as_slice() else {
-        return None;
+        return Ok(None);
     };
 
     let mut chain = vec![(*start).to_owned()];
@@ -92,13 +94,13 @@ fn extract_chain_tower_from_solve(
     visited.insert(cur);
     while let Some(&next) = succ.get(cur) {
         if !visited.insert(next) {
-            return None;
+            return Ok(None);
         }
         chain.push(next.to_owned());
         cur = next;
     }
     if chain.len() != succ.len() + 1 || chain.len() < 3 {
-        return None;
+        return Ok(None);
     }
 
     // 各ステージ主体の探索変数列（直接 `ParamVar` のみ・連鎖内の全探索変数と 1 対 1）
@@ -106,10 +108,10 @@ fn extract_chain_tower_from_solve(
     let mut assigned_vars = BTreeSet::new();
     for slot in &prob.allow_slots {
         let PolyExpr::ParamVar(ref vn) = slot.post_poly else {
-            return None;
+            return Ok(None);
         };
         if !assigned_vars.insert(vn.clone()) {
-            return None;
+            return Ok(None);
         }
         subj_vars
             .entry(slot.subject_id.clone())
@@ -119,23 +121,27 @@ fn extract_chain_tower_from_solve(
     for vars in subj_vars.values_mut() {
         vars.sort_by(|a, b| a.0.cmp(&b.0));
     }
-    let first_fields: Vec<String> = subj_vars
-        .get(&chain[0])?
-        .iter()
-        .map(|(f, _)| f.clone())
-        .collect();
+    let Some(first_list) = subj_vars.get(&chain[0]) else {
+        return Ok(None);
+    };
+    let first_fields: Vec<String> = first_list.iter().map(|(f, _)| f.clone()).collect();
     let d = first_fields.len();
     if d == 0 || prob.search_vars.len() != d * chain.len() {
-        return None;
+        return Ok(None);
     }
     for sid in &chain {
-        let fs: Vec<String> = subj_vars.get(sid)?.iter().map(|(f, _)| f.clone()).collect();
+        let Some(slist) = subj_vars.get(sid) else {
+            return Ok(None);
+        };
+        let fs: Vec<String> = slist.iter().map(|(f, _)| f.clone()).collect();
         if fs != first_fields {
-            return None;
+            return Ok(None);
         }
     }
 
-    let var_order = VarOrder::new(prob.search_vars.clone()).ok()?;
+    let Ok(var_order) = VarOrder::new(prob.search_vars.clone()) else {
+        return Ok(None);
+    };
     let n_total = var_order.len();
     let var_pos: BTreeMap<&str, usize> = prob
         .search_vars
@@ -146,7 +152,9 @@ fn extract_chain_tower_from_solve(
 
     let mut step_data = Vec::with_capacity(chain.len() - 1);
     let mut consumed_eqs = BTreeSet::new();
-    let zero_lit = ScalarLit::zero_for(&prob.domain).ok()?;
+    let Ok(zero_lit) = ScalarLit::zero_for(&prob.domain) else {
+        return Ok(None);
+    };
     for w in chain.windows(2) {
         let left_s = &w[0];
         let right_s = &w[1];
@@ -159,12 +167,17 @@ fn extract_chain_tower_from_solve(
             .filter_map(|(_, vn)| var_pos.get(vn.as_str()).copied())
             .collect();
         if left_indices.len() != d || right_indices.len() != d {
-            return None;
+            return Ok(None);
         }
         let allowed: BTreeSet<usize> = left_indices.iter().chain(&right_indices).copied().collect();
         let mut pair_eqs = Vec::new();
         for (eq_idx, c) in prob.equalities.iter().enumerate() {
-            let (row, rhs) = poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain).ok()?;
+            let row_res = run_shigure_guarded(ctx.ir, ctx.control, || {
+                poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain)
+            })?;
+            let Ok((row, rhs)) = row_res else {
+                return Ok(None);
+            };
             let touches_left = left_indices.iter().any(|&i| !row[i].is_zero());
             let touches_right = right_indices.iter().any(|&i| !row[i].is_zero());
             let outside = (0..n_total).any(|i| !allowed.contains(&i) && !row[i].is_zero());
@@ -174,19 +187,21 @@ fn extract_chain_tower_from_solve(
             }
         }
         if pair_eqs.len() != d {
-            return None;
+            return Ok(None);
         }
-        let step = rows_to_step(
+        let Some(step) = rows_to_step(
             &pair_eqs,
             &left_indices,
             &right_indices,
             &prob.domain,
             &zero_lit,
-        )?;
+        ) else {
+            return Ok(None);
+        };
         step_data.push(step);
     }
     if consumed_eqs.len() != prob.equalities.len() {
-        return None;
+        return Ok(None);
     }
 
     // 周期 T = 1 または T = 2 を検出
@@ -197,16 +212,16 @@ fn extract_chain_tower_from_solve(
                 .enumerate()
                 .all(|(i, s)| s == &step_data[i % period])
         {
-            return Some(PeriodicTowerSpec {
+            return Ok(Some(PeriodicTowerSpec {
                 domain: prob.domain.clone(),
                 stage_dim: d,
                 period_steps: step_data[..period].to_vec(),
                 free_tail_dim: 0,
                 degreewise_surjective: true,
-            });
+            }));
         }
     }
-    None
+    Ok(None)
 }
 
 fn rows_to_step(

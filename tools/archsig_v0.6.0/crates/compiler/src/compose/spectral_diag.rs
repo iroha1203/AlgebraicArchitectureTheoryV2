@@ -2,7 +2,6 @@
 //! 線形操作系の特性多項式スペクトル根整合診断
 //! （AAT 第16章 §16.13 構成16.31・定理16.32）。
 
-use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_eval::EvalError;
 use archsig_ir::model::{IrOperation, IrSnapshot};
@@ -244,7 +243,7 @@ fn extract_endomorphism_q(ctx: &CompileCtx<'_>, op: &IrOperation) -> Option<Vec<
     let [(ent_param, ent_ty)] = op.params.as_slice() else {
         return None;
     };
-    let ent_qname = entity_or_arrow_qname(ent_ty)?;
+    let ent_qname = ent_ty.target_qname()?;
     let ent_schema = ctx.ir.object_model.entities.get(ent_qname)?;
     let state_fields: Vec<String> = ent_schema
         .fields
@@ -291,7 +290,7 @@ fn collect_op_entity_locations(
     let mut out = Vec::new();
     for op in ops {
         for (_, ty) in &op.params {
-            if let Some(ent_q) = entity_or_arrow_qname(ty)
+            if let Some(ent_q) = ty.target_qname()
                 && let Some(ids) = snap.subjects_by_type.get(ent_q)
             {
                 for id in ids {

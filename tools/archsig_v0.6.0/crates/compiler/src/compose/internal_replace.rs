@@ -7,8 +7,7 @@ use crate::compose::{
     resolve_change_ir, resolve_correspondence_ir, resolve_expose,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
-    formula_to_poly_equations,
+    PolyLowerEnv, PolyLowerError, detect_coeff_domain, expr_to_poly, formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
     CompileCtx, UndeterminedOutcomeArgs, eval_err_to_ir, finalize_interrupted,
@@ -143,7 +142,7 @@ pub fn run_internal_replace(
     let mut dom_params = Vec::new();
     extend_inv_params(&before_invs, &mut dom_params);
     extend_inv_params(&after_invs, &mut dom_params);
-    let domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir, before_mod) {
+    let domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir) {
         Ok(d) => d,
         Err(e) => {
             return finalize_compose_undet(
@@ -626,7 +625,7 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, Lo
         }
         let mut field_vars = BTreeMap::new();
         for (pname, pty) in &inv.entity_params {
-            let Some(tq) = entity_or_arrow_qname(pty) else {
+            let Some(tq) = pty.target_qname() else {
                 continue;
             };
             let Some(ent) = ir.object_model.entities.get(tq) else {
@@ -662,7 +661,6 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, Lo
         let env = PolyLowerEnv {
             ir,
             snapshot_id: snap_opt.map(|s| s.id.as_str()),
-            module_name: &inv.module,
             domain: domain.clone(),
             var_polys: BTreeMap::new(),
             entity_params: inv.entity_params.iter().map(|(p, _)| p.clone()).collect(),
@@ -780,18 +778,10 @@ fn build_strict_iso_from_corrs(
     let Some((lp_name, _)) = corr.left_params.first() else {
         return Ok(Ok(None));
     };
-    let Some(ltq) = corr
-        .params
-        .first()
-        .and_then(|(_, t)| entity_or_arrow_qname(t))
-    else {
+    let Some(ltq) = corr.params.first().and_then(|(_, t)| t.target_qname()) else {
         return Ok(Ok(None));
     };
-    let Some(rtq) = corr
-        .params
-        .get(1)
-        .and_then(|(_, t)| entity_or_arrow_qname(t))
-    else {
+    let Some(rtq) = corr.params.get(1).and_then(|(_, t)| t.target_qname()) else {
         return Ok(Ok(None));
     };
 
@@ -812,7 +802,6 @@ fn build_strict_iso_from_corrs(
     let penv = PolyLowerEnv {
         ir,
         snapshot_id: snap_opt.map(|s| s.id.as_str()),
-        module_name: &corr.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: BTreeSet::from([lp_name.clone()]),

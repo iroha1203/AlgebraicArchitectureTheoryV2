@@ -134,7 +134,7 @@ where
         })
     };
 
-    let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
+    let max_affine_mus = crate::control::limit_get(|l| l.max_affine_mus_records);
     let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus
         || rec_rows.len() >= usize::BITS as usize
     {
@@ -321,7 +321,7 @@ fn solve_affine_z_partial(
         }
     };
 
-    let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
+    let max_affine_mus = crate::control::limit_get(|l| l.max_affine_mus_records);
     let Some((part_t, ker_t)) =
         (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
             let mut m = Vec::new();
@@ -455,7 +455,7 @@ where
     FCheck: Fn(usize) -> Result<Option<S>, SilenceReason>,
 {
     let n = rec_rows.len();
-    let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
+    let max_affine_mus = crate::control::limit_get(|l| l.max_affine_mus_records);
     if n > max_affine_mus {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_affine_mus_records".to_owned(),

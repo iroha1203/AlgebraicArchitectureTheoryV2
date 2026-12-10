@@ -585,17 +585,21 @@ pub(crate) fn run_triage_aliases(
 
     match crate::triage::quotient_norm::augment_triage_aliases_with_quotient_norm(
         ctx,
-        snap,
-        snap_id,
-        aliases,
-        &filter_fields,
-        &compound_expose_reads,
-        has_explicit_filter,
-        &mut verdict,
-        &mut findings,
-        &mut candidates,
-        &mut certificates,
-        &mut reeval_ok,
+        crate::triage::quotient_norm::QuotientAugmentArgs {
+            snap,
+            snap_id,
+            aliases,
+            filter_fields: &filter_fields,
+            compound_expose_reads: &compound_expose_reads,
+            has_explicit_filter,
+        },
+        crate::triage::quotient_norm::QuotientAugmentOut {
+            verdict: &mut verdict,
+            findings: &mut findings,
+            candidates: &mut candidates,
+            certificates: &mut certificates,
+            reeval_ok: &mut reeval_ok,
+        },
     )? {
         crate::triage::quotient_norm::QuotientAugmentOutcome::Ok => {}
         crate::triage::quotient_norm::QuotientAugmentOutcome::Interrupted(sig, detail) => {
@@ -835,8 +839,6 @@ fn append_compound_expose_read(
         snapshot_id: &snap.id,
         overlay: None,
         post_overlay: None,
-        module_name: &exp.module,
-        using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };

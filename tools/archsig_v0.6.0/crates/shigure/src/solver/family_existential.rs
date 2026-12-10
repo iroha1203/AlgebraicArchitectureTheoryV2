@@ -74,18 +74,38 @@ fn fail_pair(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct ExistentialPointInput<'a> {
+    pub(crate) equations: &'a [NamedPoly],
+    pub(crate) invertibles: &'a [NamedPoly],
+    pub(crate) preservation: Option<&'a PreservationGoodnessSource>,
+    pub(crate) w_names: &'a [String],
+    pub(crate) uc_subst: &'a BTreeMap<String, PolyExpr>,
+    pub(crate) realization: &'a EnumRealization,
+    pub(crate) candidate: &'a EnumCandidate,
+    pub(crate) domain: &'a CoeffDomain,
+    pub(crate) point_domain: &'a PointDomain,
+}
+
+struct ExistentialTarget<'a> {
+    realization: &'a EnumRealization,
+    candidate: &'a EnumCandidate,
+    point_domain: &'a PointDomain,
+}
+
 pub(crate) fn evaluate_existential_point(
-    equations: &[NamedPoly],
-    invertibles: &[NamedPoly],
-    preservation: Option<&PreservationGoodnessSource>,
-    w_names: &[String],
-    uc_subst: &BTreeMap<String, PolyExpr>,
-    realization: &EnumRealization,
-    candidate: &EnumCandidate,
-    domain: &CoeffDomain,
-    point_domain: &PointDomain,
+    input: ExistentialPointInput<'_>,
 ) -> Result<PairEvaluationWitness, SilenceReason> {
+    let ExistentialPointInput {
+        equations,
+        invertibles,
+        preservation,
+        w_names,
+        uc_subst,
+        realization,
+        candidate,
+        domain,
+        point_domain,
+    } = input;
     let w_vars = VarOrder::new(w_names.to_vec()).map_err(map_algebra_silence)?;
     let w_bind = ExprBindings::params_only(&w_vars);
     let mut w_subst = uc_subst.clone();
@@ -103,17 +123,15 @@ pub(crate) fn evaluate_existential_point(
         .map(|iv| substitute_poly_expr(&iv.expr, &empty, &empty, &w_subst))
         .collect();
 
+    let target = ExistentialTarget {
+        realization,
+        candidate,
+        point_domain,
+    };
+
     if let Some(pres_src) = preservation {
         return solve_existential_with_preservation(
-            pres_src,
-            &sub_eqs,
-            &sub_invs,
-            &w_vars,
-            &w_subst,
-            realization,
-            candidate,
-            domain,
-            point_domain,
+            pres_src, &sub_eqs, &sub_invs, &w_vars, &w_subst, domain, &target,
         );
     }
 
@@ -134,7 +152,7 @@ pub(crate) fn evaluate_existential_point(
                 &invs,
                 w_names.len(),
                 m,
-                crate::limits::active_limits().max_enum_points,
+                crate::control::limit_get(|l| l.max_enum_points),
                 "max_enum_points",
             )?;
             if let Some(pt) = sol.solutions.into_iter().next() {
@@ -160,30 +178,25 @@ pub(crate) fn evaluate_existential_point(
                 None,
             ))
         }
-        CoeffDomain::Q | CoeffDomain::Z => evaluate_existential_q_or_z(
-            &sub_eqs,
-            &sub_invs,
-            w_names,
-            &w_vars,
-            &w_bind,
-            realization,
-            candidate,
-            point_domain,
-        ),
+        CoeffDomain::Q | CoeffDomain::Z => {
+            evaluate_existential_q_or_z(&sub_eqs, &sub_invs, w_names, &w_vars, &w_bind, &target)
+        }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn evaluate_existential_q_or_z(
     sub_eqs: &[PolyExpr],
     sub_invs: &[PolyExpr],
     w_names: &[String],
     w_vars: &VarOrder,
     w_bind: &ExprBindings,
-    realization: &EnumRealization,
-    candidate: &EnumCandidate,
-    point_domain: &PointDomain,
+    target: &ExistentialTarget<'_>,
 ) -> Result<PairEvaluationWitness, SilenceReason> {
+    let ExistentialTarget {
+        realization,
+        candidate,
+        point_domain,
+    } = *target;
     let eqs_q: Vec<Poly<Rat>> = sub_eqs
         .iter()
         .map(|e| Poly::from_expr_q(e, w_bind))
@@ -431,18 +444,20 @@ fn evaluate_existential_q_or_z(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn solve_existential_with_preservation(
     src: &PreservationGoodnessSource,
     sub_eqs: &[PolyExpr],
     sub_invs: &[PolyExpr],
     w_vars: &VarOrder,
     w_subst: &BTreeMap<String, PolyExpr>,
-    realization: &EnumRealization,
-    candidate: &EnumCandidate,
     domain: &CoeffDomain,
-    point_domain: &PointDomain,
+    target: &ExistentialTarget<'_>,
 ) -> Result<PairEvaluationWitness, SilenceReason> {
+    let ExistentialTarget {
+        realization,
+        candidate,
+        point_domain,
+    } = *target;
     let (pair, _) = substitute_preservation_pair(src, w_subst)?;
     let obligations = build_preservation_obligations(&pair)?;
     let dummy_eval = (!sub_eqs.is_empty() || !sub_invs.is_empty()).then(|| EvalCondition {
@@ -485,7 +500,7 @@ fn solve_existential_with_preservation(
                 &cinvs,
                 w_vars.len(),
                 m,
-                crate::limits::active_limits().max_enum_points,
+                crate::control::limit_get(|l| l.max_enum_points),
                 "max_enum_points",
             )?;
             if let Some(pt) = sol.solutions.into_iter().next() {

@@ -4,9 +4,7 @@ use crate::algebra::VarOrder;
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::presentation::CoordValue;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::morphism_flow::{
-    DomainRelation, RestoredTransfer, TransferOutcomeDetail, TransferStepDiagnostic,
-};
+use crate::ir::result::morphism_flow::{DomainRelation, RestoredTransfer, TransferOutcomeDetail};
 use crate::ir::result::{
     ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
@@ -23,7 +21,7 @@ use crate::solver::transfer_compose::{
     compose_and_classify_transfer, format_restored_transfer, substitute_transfer_steps,
 };
 use crate::solver::transfer_lift::search_old_word_lift;
-use crate::solver::transfer_words::check_word_preservation;
+use crate::solver::transfer_words::{TransferWordCtx, check_word_preservation};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 検証済み状態移送タスク `CheckedTransferTask` を解き、`TransferOutcomeDetail` 付き `SolverOutcome` を返す。
@@ -46,9 +44,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            DomainRelation::Empty,
-            vec![],
-            vec![],
+            TransferOutcomeDetail {
+                domain_relation: DomainRelation::Empty,
+                composed_domain_equations: vec![],
+                step_diagnostics: vec![],
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
             reason,
         );
     }
@@ -64,9 +67,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                DomainRelation::Empty,
-                vec![],
-                vec![],
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics: vec![],
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 reason,
             );
         }
@@ -81,9 +89,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            DomainRelation::Empty,
-            vec![],
-            vec![],
+            TransferOutcomeDetail {
+                domain_relation: DomainRelation::Empty,
+                composed_domain_equations: vec![],
+                step_diagnostics: vec![],
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
             reason,
         );
     }
@@ -108,9 +121,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                         checks,
                         provenance,
                         vec![],
-                        DomainRelation::Empty,
-                        vec![],
-                        vec![],
+                        TransferOutcomeDetail {
+                            domain_relation: DomainRelation::Empty,
+                            composed_domain_equations: vec![],
+                            step_diagnostics: vec![],
+                            restored_transfer: None,
+                            word_checks: vec![],
+                            old_word_lifts: vec![],
+                        },
                         SilenceReason::ApplicabilityConditionNotMet {
                             condition: "sort_rank_one_required".to_owned(),
                             detail,
@@ -141,9 +159,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            DomainRelation::Empty,
-            vec![],
-            vec![],
+            TransferOutcomeDetail {
+                domain_relation: DomainRelation::Empty,
+                composed_domain_equations: vec![],
+                step_diagnostics: vec![],
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
             reason,
         );
     }
@@ -163,9 +186,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                DomainRelation::Empty,
-                vec![],
-                vec![],
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics: vec![],
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 map_algebra_silence(e),
             );
         }
@@ -181,9 +209,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                     checks,
                     provenance,
                     vec![],
-                    DomainRelation::Empty,
-                    vec![],
-                    vec![],
+                    TransferOutcomeDetail {
+                        domain_relation: DomainRelation::Empty,
+                        composed_domain_equations: vec![],
+                        step_diagnostics: vec![],
+                        restored_transfer: None,
+                        word_checks: vec![],
+                        old_word_lifts: vec![],
+                    },
                     reason,
                 );
             }
@@ -207,9 +240,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 solve_res.residual_display,
-                DomainRelation::Empty,
-                vec![],
-                step_diagnostics,
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 reason,
             );
         }
@@ -221,9 +259,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 provenance,
                 solve_res.residual_display,
                 solve_res.empty_witness,
-                DomainRelation::Empty,
-                vec![],
-                step_diagnostics,
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
             );
         }
         Verdict::Established => match solve_res.witness {
@@ -235,9 +278,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    DomainRelation::Empty,
-                    vec![],
-                    step_diagnostics,
+                    TransferOutcomeDetail {
+                        domain_relation: DomainRelation::Empty,
+                        composed_domain_equations: vec![],
+                        step_diagnostics,
+                        restored_transfer: None,
+                        word_checks: vec![],
+                        old_word_lifts: vec![],
+                    },
                     SilenceReason::ApplicabilityConditionNotMet {
                         condition: "witness_present".to_owned(),
                         detail: "missing witness on established transfer".to_owned(),
@@ -258,9 +306,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 solve_res.residual_display,
-                DomainRelation::Empty,
-                vec![],
-                step_diagnostics,
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 map_algebra_silence(e),
             );
         }
@@ -283,9 +336,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    DomainRelation::Empty,
-                    vec![],
-                    step_diagnostics,
+                    TransferOutcomeDetail {
+                        domain_relation: DomainRelation::Empty,
+                        composed_domain_equations: vec![],
+                        step_diagnostics,
+                        restored_transfer: None,
+                        word_checks: vec![],
+                        old_word_lifts: vec![],
+                    },
                     reason,
                 );
             }
@@ -307,9 +365,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 solve_res.residual_display,
-                DomainRelation::Empty,
-                vec![],
-                re_step_diags,
+                TransferOutcomeDetail {
+                    domain_relation: DomainRelation::Empty,
+                    composed_domain_equations: vec![],
+                    step_diagnostics: re_step_diags,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 reason,
             );
         }
@@ -329,9 +392,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             checks,
             provenance,
             solve_res.residual_display,
-            composed.domain_relation,
-            composed.d0k_display,
-            re_step_diags,
+            TransferOutcomeDetail {
+                domain_relation: composed.domain_relation,
+                composed_domain_equations: composed.d0k_display,
+                step_diagnostics: re_step_diags,
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
             reason,
         );
     }
@@ -353,9 +421,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 solve_res.residual_display,
-                composed.domain_relation,
-                composed.d0k_display,
-                re_step_diags,
+                TransferOutcomeDetail {
+                    domain_relation: composed.domain_relation,
+                    composed_domain_equations: composed.d0k_display,
+                    step_diagnostics: re_step_diags,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 reason,
             );
         }
@@ -367,9 +440,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             checks,
             provenance,
             solve_res.residual_display,
-            composed.domain_relation,
-            composed.d0k_display,
-            re_step_diags,
+            TransferOutcomeDetail {
+                domain_relation: composed.domain_relation,
+                composed_domain_equations: composed.d0k_display,
+                step_diagnostics: re_step_diags,
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
             SilenceReason::ApplicabilityConditionNotMet {
                 condition: "restored_model_reevaluation_matched".to_owned(),
                 detail: reeval.detail,
@@ -390,27 +468,31 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
             provenance,
             composed.d0k_display.clone(),
             None,
-            composed.domain_relation,
-            composed.d0k_display,
-            re_step_diags,
+            TransferOutcomeDetail {
+                domain_relation: composed.domain_relation,
+                composed_domain_equations: composed.d0k_display,
+                step_diagnostics: re_step_diags,
+                restored_transfer: None,
+                word_checks: vec![],
+                old_word_lifts: vec![],
+            },
         );
     }
 
+    let word_ctx = TransferWordCtx {
+        restored_steps: &restored_steps,
+        composed_h: &composed.composed_h,
+        composed_lift: &composed.composed_lift,
+        d0k_laws: &composed.d0k_laws,
+        free_vars: &free_vars,
+        witness: &witness,
+        eval_conds: &re_eval_refs,
+        coeff_domain,
+        point_domain: &point_domain,
+    };
     let mut word_checks = Vec::with_capacity(spec.word_checks.len());
     for wc in &spec.word_checks {
-        match check_word_preservation(
-            wc,
-            &restored_steps,
-            &composed.composed_h,
-            &composed.composed_lift,
-            &composed.d0k_laws,
-            &param_subst,
-            &free_vars,
-            &witness,
-            &re_eval_refs,
-            coeff_domain,
-            &point_domain,
-        ) {
+        match check_word_preservation(&word_ctx, wc, &param_subst) {
             Ok(wres) => word_checks.push(wres),
             Err(reason) => {
                 return undetermined_transfer(
@@ -419,9 +501,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    composed.domain_relation,
-                    composed.d0k_display,
-                    re_step_diags,
+                    TransferOutcomeDetail {
+                        domain_relation: composed.domain_relation,
+                        composed_domain_equations: composed.d0k_display,
+                        step_diagnostics: re_step_diags,
+                        restored_transfer: None,
+                        word_checks: vec![],
+                        old_word_lifts: vec![],
+                    },
                     reason,
                 );
             }
@@ -430,19 +517,7 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
 
     let mut old_word_lifts = Vec::with_capacity(spec.old_word_lifts.len());
     for owl in &spec.old_word_lifts {
-        match search_old_word_lift(
-            owl,
-            &restored_steps,
-            &composed.composed_h,
-            &composed.composed_lift,
-            &composed.d0k_laws,
-            &param_subst,
-            &free_vars,
-            &witness,
-            &re_eval_refs,
-            coeff_domain,
-            &point_domain,
-        ) {
+        match search_old_word_lift(&word_ctx, owl, &param_subst) {
             Ok(ores) => old_word_lifts.push(ores),
             Err(reason) => {
                 return undetermined_transfer(
@@ -451,9 +526,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    composed.domain_relation,
-                    composed.d0k_display,
-                    re_step_diags,
+                    TransferOutcomeDetail {
+                        domain_relation: composed.domain_relation,
+                        composed_domain_equations: composed.d0k_display,
+                        step_diagnostics: re_step_diags,
+                        restored_transfer: None,
+                        word_checks: vec![],
+                        old_word_lifts: vec![],
+                    },
                     reason,
                 );
             }
@@ -484,9 +564,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
                 checks,
                 provenance,
                 solve_res.residual_display,
-                composed.domain_relation,
-                composed.d0k_display,
-                re_step_diags,
+                TransferOutcomeDetail {
+                    domain_relation: composed.domain_relation,
+                    composed_domain_equations: composed.d0k_display,
+                    step_diagnostics: re_step_diags,
+                    restored_transfer: None,
+                    word_checks: vec![],
+                    old_word_lifts: vec![],
+                },
                 reason,
             );
         }
@@ -597,16 +682,13 @@ fn build_transfer_provenance(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn undetermined_transfer(
     coeff_domain: &CoeffDomain,
     point_domain: &PointDomain,
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     residual_ideal: Vec<String>,
-    domain_relation: DomainRelation,
-    composed_domain_equations: Vec<String>,
-    step_diagnostics: Vec<TransferStepDiagnostic>,
+    detail: TransferOutcomeDetail,
     reason: SilenceReason,
 ) -> SolverOutcome {
     SolverOutcome {
@@ -619,18 +701,10 @@ fn undetermined_transfer(
         empty_witness: None,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
-            domain_relation,
-            composed_domain_equations,
-            step_diagnostics,
-            restored_transfer: None,
-            word_checks: vec![],
-            old_word_lifts: vec![],
-        })),
+        detail: SolverDetail::Transfer(Box::new(detail)),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn refuted_transfer(
     coeff_domain: &CoeffDomain,
     point_domain: &PointDomain,
@@ -638,9 +712,7 @@ fn refuted_transfer(
     provenance: Provenance,
     residual_ideal: Vec<String>,
     empty_witness: Option<EmptyWitness>,
-    domain_relation: DomainRelation,
-    composed_domain_equations: Vec<String>,
-    step_diagnostics: Vec<TransferStepDiagnostic>,
+    detail: TransferOutcomeDetail,
 ) -> SolverOutcome {
     SolverOutcome {
         verdict: Verdict::Refuted,
@@ -652,13 +724,6 @@ fn refuted_transfer(
         empty_witness,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
-            domain_relation,
-            composed_domain_equations,
-            step_diagnostics,
-            restored_transfer: None,
-            word_checks: vec![],
-            old_word_lifts: vec![],
-        })),
+        detail: SolverDetail::Transfer(Box::new(detail)),
     }
 }

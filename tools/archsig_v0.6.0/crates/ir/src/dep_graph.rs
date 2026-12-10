@@ -11,13 +11,7 @@ use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn resolved_type_qname(ty: &ResolvedType) -> Option<&str> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Arrow(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. } => Some(q.as_str()),
-        _ => None,
-    }
+    ty.target_qname()
 }
 
 fn add_view_edges(

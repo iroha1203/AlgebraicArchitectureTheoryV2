@@ -333,7 +333,6 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
         let env = PolyLowerEnv {
             ir: inp.ir,
             snapshot_id: Some(inp.snap_id),
-            module_name: "",
             domain: inp.domain.clone(),
             var_polys,
             entity_params: BTreeSet::new(),
@@ -564,7 +563,6 @@ fn build_parametric_candidates(
                         build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
                     let env = make_poly_env(
                         inp,
-                        &ch.module,
                         var_polys.clone(),
                         ent_param,
                         field_vars,
@@ -596,7 +594,6 @@ fn build_parametric_candidates(
                     }
                     let env = make_poly_env(
                         inp,
-                        &ch.module,
                         var_polys.clone(),
                         ent_param,
                         field_vars,
@@ -716,14 +713,7 @@ fn lower_target_goodness_scheme(
                     );
                 }
             }
-            let env = make_poly_env(
-                inp,
-                &inv.module,
-                BTreeMap::new(),
-                pname,
-                field_vars,
-                BTreeMap::new(),
-            );
+            let env = make_poly_env(inp, BTreeMap::new(), pname, field_vars, BTreeMap::new());
             let mut eqs = Vec::new();
             let mut invs = Vec::new();
             formula_to_poly_eqs_and_invs(&inv.body, &env, &mut eqs, &mut invs)
@@ -803,7 +793,6 @@ fn bool_domain_poly(var: &str, domain: &CoeffDomain) -> Result<PolyExpr, InterpL
 
 fn make_poly_env<'a>(
     inp: &'a BuildFamilyInput<'a>,
-    module_name: &'a str,
     var_polys: BTreeMap<String, PolyExpr>,
     entity_param: &str,
     field_vars: BTreeMap<(String, String), PolyExpr>,
@@ -812,7 +801,6 @@ fn make_poly_env<'a>(
     PolyLowerEnv {
         ir: inp.ir,
         snapshot_id: Some(inp.snap_id),
-        module_name,
         domain: inp.domain.clone(),
         var_polys,
         entity_params: BTreeSet::from([entity_param.to_owned()]),

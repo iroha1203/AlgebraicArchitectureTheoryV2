@@ -230,7 +230,7 @@ fn solve_lift_with_backend<B: LiftRingBackend>(
         param_vals_rp,
         max_pairs: spec
             .max_syzygy_pairs
-            .unwrap_or_else(|| crate::limits::active_limits().max_syzygy_pairs),
+            .unwrap_or_else(|| crate::control::limit_get(|l| l.max_syzygy_pairs)),
     };
 
     let core = match run_core_lift(&ctx, &ctx.law_polys) {
@@ -600,7 +600,7 @@ fn build_extension<B: LiftRingBackend>(
             r_base_mul,
             projection,
         } => {
-            let max_artin_dim = crate::limits::active_limits().max_artin_dim;
+            let max_artin_dim = crate::control::limit_get(|l| l.max_artin_dim);
             let observed = r_prime_basis.len().max(r_base_basis.len());
             if observed > max_artin_dim {
                 return Err(AlgebraError::ResourceLimitExceeded {

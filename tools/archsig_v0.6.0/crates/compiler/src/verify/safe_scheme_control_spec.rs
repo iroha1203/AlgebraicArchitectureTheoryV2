@@ -1,6 +1,5 @@
 //! 第24章 問題 24.8：有限制御区分多項式操作系の層別・命題 24.7 検査・状態位置列挙・式特化。
 
-use crate::verify::safe_scheme::type_qname;
 use crate::verify::safe_scheme_control_specialize::{
     collect_pattern_vars, inline_views_with_limit,
 };
@@ -270,7 +269,7 @@ pub(super) fn has_param_val(
 pub(super) fn op_entity_param(op: &IrOperation, entity_qname: &str) -> Option<String> {
     op.params
         .iter()
-        .find(|(_, t)| type_qname(t).as_deref() == Some(entity_qname))
+        .find(|(_, t)| t.target_qname() == Some(entity_qname))
         .map(|(n, _)| n.clone())
 }
 

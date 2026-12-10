@@ -35,21 +35,43 @@ pub(crate) enum QuotientAugmentOutcome {
 
 pub(crate) type CompoundExposeRead<'a> = (&'a IrExpose, usize, &'a TypedExpr, &'a str, &'a str);
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct QuotientAugmentArgs<'a> {
+    pub(crate) snap: &'a IrSnapshot,
+    pub(crate) snap_id: &'a str,
+    pub(crate) aliases: &'a [IrAliasCandidate],
+    pub(crate) filter_fields: &'a BTreeSet<(String, String)>,
+    pub(crate) compound_expose_reads: &'a [CompoundExposeRead<'a>],
+    pub(crate) has_explicit_filter: bool,
+}
+
+pub(crate) struct QuotientAugmentOut<'a> {
+    pub(crate) verdict: &'a mut Verdict,
+    pub(crate) findings: &'a mut Vec<Finding>,
+    pub(crate) candidates: &'a mut Vec<CandidateEntry>,
+    pub(crate) certificates: &'a mut BTreeMap<String, WireJson>,
+    pub(crate) reeval_ok: &'a mut bool,
+}
+
 pub(crate) fn augment_triage_aliases_with_quotient_norm(
     ctx: &CompileCtx<'_>,
-    snap: &IrSnapshot,
-    snap_id: &str,
-    aliases: &[IrAliasCandidate],
-    filter_fields: &BTreeSet<(String, String)>,
-    compound_expose_reads: &[CompoundExposeRead<'_>],
-    has_explicit_filter: bool,
-    verdict: &mut Verdict,
-    findings: &mut Vec<Finding>,
-    candidates: &mut Vec<CandidateEntry>,
-    certificates: &mut BTreeMap<String, WireJson>,
-    reeval_ok: &mut bool,
+    args: QuotientAugmentArgs<'_>,
+    out: QuotientAugmentOut<'_>,
 ) -> IrResult<QuotientAugmentOutcome> {
+    let QuotientAugmentArgs {
+        snap,
+        snap_id,
+        aliases,
+        filter_fields,
+        compound_expose_reads,
+        has_explicit_filter,
+    } = args;
+    let QuotientAugmentOut {
+        verdict,
+        findings,
+        candidates,
+        certificates,
+        reeval_ok,
+    } = out;
     let mut unary_ops_by_sort: BTreeMap<String, Vec<&IrOperation>> = BTreeMap::new();
     for sort in snap.subjects_by_type.keys() {
         let mut ops: Vec<&IrOperation> = ctx
@@ -87,13 +109,15 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
         let anchor_id = &subj_ids[0];
         let Some(obs_spec) = determine_obs_spec(
             ctx,
-            snap,
-            &sort,
-            subj_ids,
-            &ops,
-            filter_fields,
-            compound_expose_reads,
-            has_explicit_filter,
+            &ObsSpecQuery {
+                snap,
+                sort: &sort,
+                subj_ids,
+                ops: &ops,
+                filter_fields,
+                compound_expose_reads,
+                has_explicit_filter,
+            },
         ) else {
             // Explicit filter selected no observations on this sort: do not leak unrequested exposes.
             continue;
@@ -102,15 +126,17 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
 
         let sys_res = match build_partial_op_system_for_sort(
             ctx,
-            snap,
-            snap_id,
-            &sort,
-            subj_ids,
-            anchor_id,
-            &ops,
-            aliases,
-            &obs_spec,
-            &relevant_fields,
+            &PartialSortBuildArgs {
+                snap,
+                snap_id,
+                sort: &sort,
+                subj_ids,
+                anchor_id,
+                ops: &ops,
+                aliases,
+                obs_spec: &obs_spec,
+                relevant_fields: &relevant_fields,
+            },
             &mut missing_keys,
         ) {
             Ok(res) => res,
@@ -412,17 +438,26 @@ struct ObsSpec<'a> {
     compound_exprs: Vec<(&'a IrExpose, usize, &'a TypedExpr, &'a str)>,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn determine_obs_spec<'a>(
-    ctx: &'a CompileCtx<'_>,
-    snap: &IrSnapshot,
-    sort: &str,
-    subj_ids: &[String],
-    ops: &[&IrOperation],
-    filter_fields: &BTreeSet<(String, String)>,
-    compound_expose_reads: &[CompoundExposeRead<'a>],
+struct ObsSpecQuery<'a> {
+    snap: &'a IrSnapshot,
+    sort: &'a str,
+    subj_ids: &'a [String],
+    ops: &'a [&'a IrOperation],
+    filter_fields: &'a BTreeSet<(String, String)>,
+    compound_expose_reads: &'a [CompoundExposeRead<'a>],
     has_explicit_filter: bool,
-) -> Option<ObsSpec<'a>> {
+}
+
+fn determine_obs_spec<'a>(ctx: &'a CompileCtx<'_>, q: &ObsSpecQuery<'a>) -> Option<ObsSpec<'a>> {
+    let ObsSpecQuery {
+        snap,
+        sort,
+        subj_ids,
+        ops,
+        filter_fields,
+        compound_expose_reads,
+        has_explicit_filter,
+    } = *q;
     if has_explicit_filter {
         let direct_fields: Vec<String> = filter_fields
             .iter()
@@ -521,20 +556,34 @@ fn collect_relevant_fields(ops: &[&IrOperation], obs_spec: &ObsSpec<'_>) -> BTre
 
 type StateTuple = BTreeMap<String, IrValue>;
 
-#[allow(clippy::too_many_arguments)]
+struct PartialSortBuildArgs<'a> {
+    snap: &'a IrSnapshot,
+    snap_id: &'a str,
+    sort: &'a str,
+    subj_ids: &'a [String],
+    anchor_id: &'a str,
+    ops: &'a [&'a IrOperation],
+    aliases: &'a [IrAliasCandidate],
+    obs_spec: &'a ObsSpec<'a>,
+    relevant_fields: &'a BTreeSet<String>,
+}
+
 fn build_partial_op_system_for_sort(
     ctx: &CompileCtx<'_>,
-    snap: &IrSnapshot,
-    snap_id: &str,
-    sort: &str,
-    subj_ids: &[String],
-    anchor_id: &str,
-    ops: &[&IrOperation],
-    aliases: &[IrAliasCandidate],
-    obs_spec: &ObsSpec<'_>,
-    relevant_fields: &BTreeSet<String>,
+    args: &PartialSortBuildArgs<'_>,
     missing_keys: &mut BTreeSet<SlotKey>,
 ) -> Result<Option<PartialOpSystem>, EvalError> {
+    let PartialSortBuildArgs {
+        snap,
+        snap_id,
+        sort,
+        subj_ids,
+        anchor_id,
+        ops,
+        aliases,
+        obs_spec,
+        relevant_fields,
+    } = *args;
     let max_pts = ctx.ir.limits.max_enum_points;
     let mut state_map: BTreeMap<StateTuple, usize> = BTreeMap::new();
     let mut state_tuples: Vec<StateTuple> = Vec::new();
@@ -701,7 +750,7 @@ enum OpStepResult {
 
 fn eval_single_unary_op(
     ctx: &CompileCtx<'_>,
-    snap: &IrSnapshot,
+    _snap: &IrSnapshot,
     snap_id: &str,
     anchor_id: &str,
     op: &IrOperation,
@@ -714,8 +763,6 @@ fn eval_single_unary_op(
         snapshot_id: snap_id,
         overlay: Some(ov),
         post_overlay: None,
-        module_name: &op.module,
-        using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };
@@ -806,8 +853,6 @@ fn eval_obs_signature(
                 snapshot_id: snap_id,
                 overlay: Some(&ov),
                 post_overlay: None,
-                module_name: &exp.module,
-                using_schemas: &snap.using_schemas,
                 control: Some(ctx.control),
                 excluded_subjects: None,
             };

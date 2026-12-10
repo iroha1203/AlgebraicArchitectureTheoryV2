@@ -300,7 +300,6 @@ pub(crate) fn lower_formula_across_branches(
         let poly_env = build_tuple_poly_env(TupleEnvArgs {
             ir: sctx.ir,
             snap_id: sctx.snap_id,
-            module_name: sctx.module_name,
             snap: sctx.snap,
             domain: sctx.domain,
             tup: args.tup,
@@ -378,7 +377,6 @@ pub(crate) fn lower_poly_expr_across_branches(
         let env = build_tuple_poly_env(TupleEnvArgs {
             ir: sctx.ir,
             snap_id: sctx.snap_id,
-            module_name: sctx.module_name,
             snap: sctx.snap,
             domain: sctx.domain,
             tup: args.tup,
@@ -750,8 +748,6 @@ fn try_eval_raw(
         snapshot_id: sctx.snap_id,
         overlay,
         post_overlay,
-        module_name: sctx.module_name,
-        using_schemas: &sctx.snap.using_schemas,
         control: Some(sctx.control),
         excluded_subjects: None,
     };
@@ -818,8 +814,6 @@ fn eval_concrete_discrete(
         snapshot_id: sctx.snap_id,
         overlay,
         post_overlay,
-        module_name: sctx.module_name,
-        using_schemas: &sctx.snap.using_schemas,
         control: Some(sctx.control),
         excluded_subjects: None,
     };

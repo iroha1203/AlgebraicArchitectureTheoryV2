@@ -289,11 +289,10 @@ fn run_merge_two_diagram(
     let inv_exprs: Vec<_> = req_invs.iter().map(|i| &i.body).collect();
     let mut inv_params = Vec::new();
     extend_inv_params(&req_invs, &mut inv_params);
-    let mod_name = req_invs.first().map_or("", |i| i.module.as_str());
     let inferred_dom = if inv_exprs.is_empty() {
         CoeffDomain::Q
     } else {
-        match detect_coeff_domain(&inv_exprs, &inv_params, ctx.ir, mod_name) {
+        match detect_coeff_domain(&inv_exprs, &inv_params, ctx.ir) {
             Ok(d) => d,
             Err(e) => {
                 return finalize_compose_undet(

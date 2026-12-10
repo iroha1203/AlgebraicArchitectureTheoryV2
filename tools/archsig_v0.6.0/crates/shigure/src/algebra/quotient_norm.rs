@@ -5,7 +5,6 @@ use crate::algebra::poly::AlgebraError;
 use crate::control::check_cancelled;
 use crate::ir::provenance::MathClause;
 use crate::limits::ShigureLimits;
-use archsig_common::canonical::{Json, JsonObject};
 use std::collections::{BTreeMap, VecDeque};
 
 /// 単項部分操作 $T_e : D_e \to S$（`None` はガード不成立による未定義 $\bot$）。
@@ -107,153 +106,6 @@ pub struct NormalizationSectionReport {
     pub naturality_witness: Option<NaturalityWitness>,
     pub verified: bool,
     pub math_clauses: Vec<MathClause>,
-}
-
-impl TotalizedQuotientReport {
-    pub fn to_json(&self, states: &[String]) -> Json {
-        let fmt_cls = |cls: &[Vec<usize>]| -> Json {
-            Json::Arr(
-                cls.iter()
-                    .map(|g| Json::Arr(g.iter().map(|&i| Json::str(&states[i])).collect()))
-                    .collect(),
-            )
-        };
-        let mut obj = JsonObject::from([
-            ("state_count".into(), Json::Nat(self.state_count as u64)),
-            ("has_partial_ops".into(), Json::Bool(self.has_partial_ops)),
-            (
-                "req_congruence_classes".into(),
-                fmt_cls(&self.req_congruence_classes),
-            ),
-            ("obs_equiv_classes".into(), fmt_cls(&self.obs_equiv_classes)),
-            (
-                "interval_nonempty".into(),
-                Json::Bool(self.interval_nonempty),
-            ),
-            (
-                "domain_preserved_and_reflected".into(),
-                Json::Bool(self.domain_preserved_and_reflected),
-            ),
-            (
-                "quotient_verified".into(),
-                Json::Bool(self.quotient_verified),
-            ),
-            (
-                "clauses".into(),
-                Json::Arr(
-                    self.math_clauses
-                        .iter()
-                        .map(|c| Json::str(c.stable_id()))
-                        .collect(),
-                ),
-            ),
-        ]);
-        if let Some(cx) = &self.conflict {
-            obj.insert(
-                "conflict".into(),
-                Json::obj([
-                    ("lhs_state", Json::str(&cx.lhs_state)),
-                    ("rhs_state", Json::str(&cx.rhs_state)),
-                    ("reason", Json::str(cx.reason.as_str())),
-                    ("word", Json::Arr(cx.word.iter().map(Json::str).collect())),
-                    ("lhs_defined", Json::Bool(cx.lhs_defined)),
-                    ("rhs_defined", Json::Bool(cx.rhs_defined)),
-                    ("lhs_obs", cx.lhs_obs.as_ref().map_or(Json::Null, Json::str)),
-                    ("rhs_obs", cx.rhs_obs.as_ref().map_or(Json::Null, Json::str)),
-                ]),
-            );
-        }
-        Json::Obj(obj)
-    }
-}
-
-impl NormalizationSectionReport {
-    pub fn to_json(&self) -> Json {
-        let mut obj = JsonObject::from([
-            (
-                "quotient_classes".into(),
-                Json::Arr(
-                    self.quotient_classes
-                        .iter()
-                        .map(|g| Json::Arr(g.iter().map(Json::str).collect()))
-                        .collect(),
-                ),
-            ),
-            ("section_exists".into(), Json::Bool(self.section_exists)),
-            (
-                "representatives".into(),
-                Json::Arr(self.representatives.iter().map(Json::str).collect()),
-            ),
-            (
-                "idempotent_map".into(),
-                Json::Arr(
-                    self.idempotent_map
-                        .iter()
-                        .map(|&i| Json::Nat(i as u64))
-                        .collect(),
-                ),
-            ),
-            (
-                "endpoint_obs_kernel_size".into(),
-                Json::Nat(self.endpoint_obs_kernel_size as u64),
-            ),
-            ("verified".into(), Json::Bool(self.verified)),
-            (
-                "clauses".into(),
-                Json::Arr(
-                    self.math_clauses
-                        .iter()
-                        .map(|c| Json::str(c.stable_id()))
-                        .collect(),
-                ),
-            ),
-        ]);
-        if let Some(ob) = &self.section_obstruction {
-            obj.insert(
-                "section_obstruction".into(),
-                Json::obj([
-                    ("class_index", Json::Nat(ob.class_index as u64)),
-                    (
-                        "candidate_states",
-                        Json::Arr(ob.candidate_states.iter().map(Json::str).collect()),
-                    ),
-                    ("op_name", Json::str(&ob.op_name)),
-                    ("detail", Json::str(&ob.detail)),
-                ]),
-            );
-        }
-        if let Some(il) = &self.info_loss_witness {
-            obj.insert(
-                "info_loss_witness".into(),
-                Json::obj([
-                    ("fiber_class_index", Json::Nat(il.fiber_class_index as u64)),
-                    ("fixed_rep", Json::str(&il.fixed_rep)),
-                    (
-                        "swapped_pair",
-                        Json::Arr(vec![
-                            Json::str(&il.swapped_pair.0),
-                            Json::str(&il.swapped_pair.1),
-                        ]),
-                    ),
-                    ("detail", Json::str(&il.detail)),
-                ]),
-            );
-        }
-        if let Some(nh) = self.naturality_holds {
-            obj.insert("naturality_holds".into(), Json::Bool(nh));
-        }
-        if let Some(nw) = &self.naturality_witness {
-            obj.insert(
-                "naturality_witness".into(),
-                Json::obj([
-                    ("witness_state", Json::str(&nw.witness_state)),
-                    ("h_of_n", Json::str(&nw.h_of_n)),
-                    ("n_of_h", Json::str(&nw.n_of_h)),
-                ]),
-            );
-        }
-        Json::Obj(obj)
-    }
 }
 
 pub(super) fn validate_system(sys: &PartialOpSystem) -> Result<(), AlgebraError> {
@@ -500,8 +352,6 @@ pub fn analyze_totalized_quotient(
     })
 }
 
-pub use super::normalization_section::analyze_normalization_section;
-
 fn find_shortest_distinguishing_word(
     sys: &PartialOpSystem,
     total_ops: &[Vec<usize>],
@@ -656,4 +506,540 @@ fn group_by_label(labels: &[usize]) -> Vec<Vec<usize>> {
     let mut cls: Vec<Vec<usize>> = map.into_values().collect();
     cls.sort();
     cls
+}
+
+// =========================================================================
+// 保存切断 s / 冪等射 N、端点観測核 K_Y、および冪等自然性判定
+// =========================================================================
+
+/// 定理 9.8・9.21・15.4・15.12 に従い保存切断 $s$ / 冪等射 $N$、端点観測核 $K_Y$、および自然性を判定する。
+pub fn analyze_normalization_section(
+    sys: &PartialOpSystem,
+    classes: &[Vec<usize>],
+    morphism_h: Option<&[usize]>,
+    limits: &ShigureLimits,
+) -> Result<NormalizationSectionReport, AlgebraError> {
+    validate_system(sys)?;
+    let n = sys.states.len();
+    let k = classes.len();
+    let mut cls_id = vec![usize::MAX; n];
+    for (ci, g) in classes.iter().enumerate() {
+        if g.is_empty() {
+            return Err(AlgebraError::OutOfScope {
+                detail: "quotient class cannot be empty".to_owned(),
+            });
+        }
+        for &s in g {
+            if s >= n || cls_id[s] != usize::MAX {
+                return Err(AlgebraError::OutOfScope {
+                    detail: "classes must partition states cleanly".to_owned(),
+                });
+            }
+            cls_id[s] = ci;
+        }
+    }
+    if cls_id.contains(&usize::MAX) {
+        return Err(AlgebraError::OutOfScope {
+            detail: "classes do not cover all states".to_owned(),
+        });
+    }
+    // Upfront check: classes must be observation-constant and a congruence under all ops.
+    for g in classes {
+        let rep0 = g[0];
+        for &s in &g[1..] {
+            if sys.obs[s] != sys.obs[rep0] {
+                return Err(AlgebraError::OutOfScope {
+                    detail: "classes are not observation-constant".to_owned(),
+                });
+            }
+            for op in &sys.ops {
+                if op.transitions[s].map(|d| cls_id[d]) != op.transitions[rep0].map(|d| cls_id[d]) {
+                    return Err(AlgebraError::OutOfScope {
+                        detail: format!(
+                            "classes are not a congruence under operation `{}`",
+                            op.name
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
+    let q_classes_str: Vec<Vec<String>> = classes
+        .iter()
+        .map(|g| g.iter().map(|&s| sys.states[s].clone()).collect())
+        .collect();
+
+    let op_cls_targets: Vec<Vec<Option<usize>>> = sys
+        .ops
+        .iter()
+        .map(|op| {
+            classes
+                .iter()
+                .map(|g| op.transitions[g[0]].map(|dst| cls_id[dst]))
+                .collect()
+        })
+        .collect();
+
+    // Unary domain constraint: any self-loop class under op requires T_e(rep) == rep
+    let mut allowed: Vec<Vec<usize>> = classes.to_vec();
+    for ci in 0..k {
+        allowed[ci].retain(|&s| {
+            sys.ops.iter().enumerate().all(|(oi, op)| {
+                match (op_cls_targets[oi][ci], op.transitions[s]) {
+                    (Some(tc), Some(dst)) if tc == ci => dst == s,
+                    (Some(_), Some(_)) => true,
+                    (None, None) => true,
+                    _ => false,
+                }
+            })
+        });
+    }
+
+    let mut chosen = vec![usize::MAX; k];
+    let mut search_steps = 0usize;
+    let found = search_preserving_section(
+        &SectionSearchCtx {
+            sys,
+            classes,
+            cls_id: &cls_id,
+            op_targets: &op_cls_targets,
+            allowed: &allowed,
+            limits,
+        },
+        0,
+        &mut chosen,
+        &mut search_steps,
+    )?;
+
+    let mut clauses = vec![MathClause::AatCh9Thm9Dot8, MathClause::AatCh15Thm15Dot4];
+    if sys
+        .ops
+        .iter()
+        .any(|op| op.transitions.iter().any(Option::is_none))
+    {
+        clauses.push(MathClause::AatCh9Thm9Dot21);
+    }
+
+    if !found {
+        let obs_witness = diagnose_section_obstruction(sys, classes, &op_cls_targets);
+        return Ok(NormalizationSectionReport {
+            quotient_classes: q_classes_str,
+            section_exists: false,
+            representatives: Vec::new(),
+            idempotent_map: Vec::new(),
+            section_obstruction: Some(obs_witness),
+            endpoint_obs_kernel_size: 0,
+            info_loss_witness: None,
+            naturality_holds: None,
+            naturality_witness: None,
+            verified: true,
+            math_clauses: clauses,
+        });
+    }
+
+    let mut idem = vec![0usize; n];
+    for x in 0..n {
+        idem[x] = chosen[cls_id[x]];
+    }
+    let idemp_ok = verify_preserving_idempotent(sys, &cls_id, &idem);
+
+    // 定理 15.12 / 第20章 系20.16: 端点自己同型核 K_Y（im(N) と観測を固定し全 T_e と可換な置換群）
+    clauses.push(MathClause::AatCh15Thm15Dot8);
+    clauses.push(MathClause::AatCh15Thm15Dot12);
+    clauses.push(MathClause::AatCh20Cor20Dot16);
+
+    let (ky_size, info_witness) = compute_endpoint_obs_kernel(sys, classes, &chosen, limits)?;
+
+    // 例 15.13: 指定射 h の冪等自然性 h(N(a)) == N(h(a)) 検査
+    let (nat_holds, nat_witness) = if let Some(h) = morphism_h {
+        check_idempotent_naturality(sys, &idem, h)?
+    } else {
+        (None, None)
+    };
+
+    Ok(NormalizationSectionReport {
+        quotient_classes: q_classes_str,
+        section_exists: true,
+        representatives: chosen.iter().map(|&s| sys.states[s].clone()).collect(),
+        idempotent_map: idem,
+        section_obstruction: None,
+        endpoint_obs_kernel_size: ky_size,
+        info_loss_witness: info_witness,
+        naturality_holds: nat_holds,
+        naturality_witness: nat_witness,
+        verified: idemp_ok,
+        math_clauses: clauses,
+    })
+}
+
+struct SectionSearchCtx<'a> {
+    sys: &'a PartialOpSystem,
+    classes: &'a [Vec<usize>],
+    cls_id: &'a [usize],
+    op_targets: &'a [Vec<Option<usize>>],
+    allowed: &'a [Vec<usize>],
+    limits: &'a ShigureLimits,
+}
+
+fn search_preserving_section(
+    ctx: &SectionSearchCtx<'_>,
+    idx: usize,
+    chosen: &mut [usize],
+    steps: &mut usize,
+) -> Result<bool, AlgebraError> {
+    if idx == ctx.classes.len() {
+        return Ok(verify_section_reps(
+            ctx.sys,
+            ctx.classes,
+            ctx.cls_id,
+            chosen,
+        ));
+    }
+    for &cand in &ctx.allowed[idx] {
+        *steps += 1;
+        if (*steps).is_multiple_of(128) {
+            check_cancelled("normalization_section_search")?;
+        }
+        if *steps > ctx.limits.max_enum_points.saturating_mul(64) {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: ctx.limits.max_enum_points as u64,
+                observed: *steps as u64,
+                detail: "preserving section search exceeded limit".to_owned(),
+            });
+        }
+        let mut consistent = true;
+        for (oi, op) in ctx.sys.ops.iter().enumerate() {
+            if let Some(tc) = ctx.op_targets[oi][idx]
+                && tc < idx
+                && op.transitions[cand] != Some(chosen[tc])
+            {
+                consistent = false;
+                break;
+            }
+        }
+        if !consistent {
+            continue;
+        }
+        chosen[idx] = cand;
+        if search_preserving_section(ctx, idx + 1, chosen, steps)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn verify_section_reps(
+    sys: &PartialOpSystem,
+    classes: &[Vec<usize>],
+    cls_id: &[usize],
+    chosen: &[usize],
+) -> bool {
+    for (ci, g) in classes.iter().enumerate() {
+        let rep = chosen[ci];
+        if !g.contains(&rep) {
+            return false;
+        }
+        for op in &sys.ops {
+            match (op.transitions[g[0]], op.transitions[rep]) {
+                (None, None) => {}
+                (Some(_), Some(dst)) => {
+                    if dst != chosen[cls_id[dst]] {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+fn verify_preserving_idempotent(sys: &PartialOpSystem, cls_id: &[usize], idem: &[usize]) -> bool {
+    let n = sys.states.len();
+    for x in 0..n {
+        if idem[idem[x]] != idem[x]
+            || cls_id[idem[x]] != cls_id[x]
+            || sys.obs[idem[x]] != sys.obs[x]
+        {
+            return false;
+        }
+        for op in &sys.ops {
+            match (op.transitions[x], op.transitions[idem[x]]) {
+                (None, None) => {}
+                (Some(dx), Some(dnx)) => {
+                    if idem[dx] != dnx {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+fn diagnose_section_obstruction(
+    sys: &PartialOpSystem,
+    classes: &[Vec<usize>],
+    op_targets: &[Vec<Option<usize>>],
+) -> SectionObstruction {
+    for (ci, g) in classes.iter().enumerate() {
+        for (oi, op) in sys.ops.iter().enumerate() {
+            if op_targets[oi][ci] == Some(ci) && g.iter().all(|&s| op.transitions[s] != Some(s)) {
+                return SectionObstruction {
+                    class_index: ci,
+                    candidate_states: g.iter().map(|&s| sys.states[s].clone()).collect(),
+                    op_name: op.name.clone(),
+                    detail: format!(
+                        "equivalence class `{}` has no fixed point under `{}` (no commuting representative)",
+                        g.iter()
+                            .map(|&s| sys.states[s].as_str())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        op.name
+                    ),
+                };
+            }
+        }
+    }
+    let ci = classes.iter().position(|g| g.len() > 1).unwrap_or(0);
+    let op_name = sys
+        .ops
+        .iter()
+        .enumerate()
+        .find(|(oi, _)| op_targets[*oi][ci].is_some())
+        .map_or_else(|| "op".to_owned(), |(_, o)| o.name.clone());
+    SectionObstruction {
+        class_index: ci,
+        candidate_states: classes[ci].iter().map(|&s| sys.states[s].clone()).collect(),
+        op_name: op_name.clone(),
+        detail: format!(
+            "no section over quotient classes commutes globally with operations (blocked at `{op_name}`)"
+        ),
+    }
+}
+
+fn compute_endpoint_obs_kernel(
+    sys: &PartialOpSystem,
+    classes: &[Vec<usize>],
+    chosen: &[usize],
+    limits: &ShigureLimits,
+) -> Result<(usize, Option<InfoLossWitness>), AlgebraError> {
+    let n = sys.states.len();
+    let mut perm = vec![usize::MAX; n];
+    let mut used = vec![false; n];
+    for (ci, &rep) in chosen.iter().enumerate() {
+        perm[rep] = rep;
+        used[rep] = true;
+        if sys.obs[rep] != sys.obs[classes[ci][0]] {
+            return Err(AlgebraError::OutOfScope {
+                detail: "representative observation mismatch".to_owned(),
+            });
+        }
+    }
+    let non_reps: Vec<(usize, usize)> = classes
+        .iter()
+        .enumerate()
+        .flat_map(|(ci, g)| {
+            g.iter()
+                .copied()
+                .filter(move |&s| s != chosen[ci])
+                .map(move |s| (ci, s))
+        })
+        .collect();
+
+    let mut count = 0usize;
+    let mut steps = 0usize;
+    let mut first_non_id: Option<Vec<usize>> = None;
+    let mut state = KySearchState {
+        perm: &mut perm,
+        used: &mut used,
+        count: &mut count,
+        steps: &mut steps,
+        first_non_id: &mut first_non_id,
+    };
+    search_ky_automorphisms(
+        &KySearchCtx {
+            sys,
+            classes,
+            non_reps: &non_reps,
+            limits,
+        },
+        0,
+        &mut state,
+    )?;
+
+    let witness = first_non_id.and_then(|p| {
+        non_reps.iter().find_map(|&(ci, s)| {
+            (p[s] != s).then(|| InfoLossWitness {
+                fiber_class_index: ci,
+                fixed_rep: sys.states[chosen[ci]].clone(),
+                swapped_pair: (sys.states[s].clone(), sys.states[p[s]].clone()),
+                detail: format!(
+                    "hidden automorphism exchanges `{}` and `{}` while preserving representative `{}` and all observations",
+                    sys.states[s], sys.states[p[s]], sys.states[chosen[ci]]
+                ),
+            })
+        })
+    });
+    Ok((count, witness))
+}
+
+struct KySearchCtx<'a> {
+    sys: &'a PartialOpSystem,
+    classes: &'a [Vec<usize>],
+    non_reps: &'a [(usize, usize)],
+    limits: &'a ShigureLimits,
+}
+
+struct KySearchState<'a> {
+    perm: &'a mut [usize],
+    used: &'a mut [bool],
+    count: &'a mut usize,
+    steps: &'a mut usize,
+    first_non_id: &'a mut Option<Vec<usize>>,
+}
+
+fn search_ky_automorphisms(
+    ctx: &KySearchCtx<'_>,
+    pos: usize,
+    state: &mut KySearchState<'_>,
+) -> Result<(), AlgebraError> {
+    if pos == ctx.non_reps.len() {
+        if verify_automorphism(ctx.sys, state.perm) {
+            *state.count += 1;
+            if *state.count > ctx.limits.max_enum_points {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_enum_points".to_owned(),
+                    limit: ctx.limits.max_enum_points as u64,
+                    observed: *state.count as u64,
+                    detail: "endpoint observation kernel K_Y exceeded max_enum_points".to_owned(),
+                });
+            }
+            if state.first_non_id.is_none() && state.perm.iter().enumerate().any(|(i, &p)| p != i) {
+                *state.first_non_id = Some(state.perm.to_vec());
+            }
+        }
+        return Ok(());
+    }
+    let step_budget = ctx.limits.max_enum_points.saturating_mul(64);
+    let (ci, s) = ctx.non_reps[pos];
+    for &cand in &ctx.classes[ci] {
+        *state.steps += 1;
+        if *state.steps > step_budget {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: ctx.limits.max_enum_points as u64,
+                observed: *state.steps as u64,
+                detail: "endpoint observation kernel K_Y search exceeded step budget".to_owned(),
+            });
+        }
+        if state.used[cand] || ctx.sys.obs[cand] != ctx.sys.obs[s] {
+            continue;
+        }
+        if !op_dom_matches(ctx.sys, s, cand) {
+            continue;
+        }
+        if (*state.steps).is_multiple_of(64) {
+            check_cancelled("endpoint_obs_kernel_search")?;
+        }
+        state.perm[s] = cand;
+        if !perm_consistent_partial(ctx.sys, state.perm) {
+            state.perm[s] = usize::MAX;
+            continue;
+        }
+        state.used[cand] = true;
+        search_ky_automorphisms(ctx, pos + 1, state)?;
+        state.used[cand] = false;
+        state.perm[s] = usize::MAX;
+    }
+    Ok(())
+}
+
+fn perm_consistent_partial(sys: &PartialOpSystem, perm: &[usize]) -> bool {
+    for (x, &px) in perm.iter().enumerate() {
+        if px == usize::MAX {
+            continue;
+        }
+        for op in &sys.ops {
+            if let (Some(dx), Some(dpx)) = (op.transitions[x], op.transitions[px])
+                && perm[dx] != usize::MAX
+                && perm[dx] != dpx
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn op_dom_matches(sys: &PartialOpSystem, a: usize, b: usize) -> bool {
+    sys.ops
+        .iter()
+        .all(|op| op.transitions[a].is_some() == op.transitions[b].is_some())
+}
+
+fn verify_automorphism(sys: &PartialOpSystem, perm: &[usize]) -> bool {
+    for (x, &px) in perm.iter().enumerate() {
+        if sys.obs[px] != sys.obs[x] {
+            return false;
+        }
+        for op in &sys.ops {
+            match (op.transitions[x], op.transitions[px]) {
+                (None, None) => {}
+                (Some(dx), Some(dpx)) => {
+                    if perm[dx] != dpx {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+fn check_idempotent_naturality(
+    sys: &PartialOpSystem,
+    idem: &[usize],
+    h: &[usize],
+) -> Result<(Option<bool>, Option<NaturalityWitness>), AlgebraError> {
+    let n = sys.states.len();
+    if h.len() != n {
+        return Err(AlgebraError::ArityMismatch {
+            expected: n,
+            actual: h.len(),
+        });
+    }
+    let mut seen = vec![false; n];
+    for &v in h {
+        if v >= n || seen[v] {
+            return Err(AlgebraError::OutOfScope {
+                detail: "morphism h is not a bijection".to_owned(),
+            });
+        }
+        seen[v] = true;
+    }
+    if !verify_automorphism(sys, h) {
+        return Err(AlgebraError::OutOfScope {
+            detail: "morphism h does not preserve operations and observations".to_owned(),
+        });
+    }
+    for x in 0..n {
+        let hn = h[idem[x]];
+        let nh = idem[h[x]];
+        if hn != nh {
+            return Ok((
+                Some(false),
+                Some(NaturalityWitness {
+                    witness_state: sys.states[x].clone(),
+                    h_of_n: sys.states[hn].clone(),
+                    n_of_h: sys.states[nh].clone(),
+                }),
+            ));
+        }
+    }
+    Ok((Some(true), None))
 }

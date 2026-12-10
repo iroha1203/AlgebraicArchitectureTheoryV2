@@ -352,11 +352,13 @@ pub(crate) fn compose_and_classify_transfer(
         &d0_laws,
         &extra_pb_laws,
         &d0k_laws,
-        free_vars,
-        witness,
-        eval_conds,
-        coeff_domain,
-        point_domain,
+        &IdealNonemptyCtx {
+            free_vars,
+            witness,
+            eval_conds,
+            coeff_domain,
+            point_domain,
+        },
     )?;
 
     Ok(ComposedTransferData {
@@ -369,35 +371,26 @@ pub(crate) fn compose_and_classify_transfer(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn classify_domain_relation(
     d0_sv: &[String],
     d0_laws: &[PolyExpr],
     extra_pb_laws: &[PolyExpr],
     d0k_laws: &[PolyExpr],
-    free_vars: &VarOrder,
-    witness: &ParamWitness,
-    eval_conds: &[&EvalCondition],
-    coeff_domain: &CoeffDomain,
-    point_domain: &PointDomain,
+    ideal_ctx: &IdealNonemptyCtx<'_>,
 ) -> Result<(DomainRelation, Vec<String>), SilenceReason> {
+    let IdealNonemptyCtx {
+        free_vars,
+        witness,
+        eval_conds,
+        coeff_domain,
+        point_domain,
+    } = *ideal_ctx;
     let (order, bind) =
         ExprBindings::from_slices(d0_sv, &[], free_vars.vars()).map_err(map_algebra_silence)?;
     let param_bind = ExprBindings::params_only(free_vars);
     let state_count = d0_sv.len();
 
-    let nonempty = is_ideal_nonempty(
-        d0k_laws,
-        d0_sv,
-        &[],
-        &IdealNonemptyCtx {
-            free_vars,
-            witness,
-            eval_conds,
-            coeff_domain,
-            point_domain,
-        },
-    )?;
+    let nonempty = is_ideal_nonempty(d0k_laws, d0_sv, &[], ideal_ctx)?;
 
     let q_like = matches!(coeff_domain, CoeffDomain::Q)
         || (matches!(coeff_domain, CoeffDomain::Z)

@@ -1,13 +1,13 @@
 //! 開領域検査用の全称量化子・ファイバー条件走査ヘルパ。
 
 use archsig_ir::typed_walk::{
-    ExprPolarity, PolarityMode, collect_free_var_polarities_memo, for_each_scoped_child,
+    ExprPolarity, PolarityMode, collect_free_var_polarities_memo, collect_let_bound_polarities,
+    for_each_scoped_child,
 };
 use archsig_ir::{IrInvariant, IrSnapshot, UnifiedIr};
 use archsig_lang::ast::expr::{BinaryOp, QuantKind, UnaryOp};
-use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::typed::{TypedExpr, TypedExprKind, TypedQuantDomain};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum OpenQuantKind {
@@ -44,8 +44,16 @@ pub(crate) fn collect_quantifiers_in_expr(
         shadowed: BTreeSet::new(),
         visited_views: BTreeSet::new(),
         view_memo: BTreeMap::new(),
+        let_pols: HashMap::new(),
+        let_pols_views: HashSet::new(),
         out,
     };
+    state.let_pols = collect_let_bound_polarities(
+        expr,
+        &ir.visibility_cover.views,
+        PolarityMode::Logical,
+        &mut state.view_memo,
+    );
     collect_quantifiers_with_polarity(&sctx, expr, ExprPolarity::from_bool(positive), &mut state);
 }
 
@@ -59,6 +67,8 @@ struct ScanState<'a> {
     shadowed: BTreeSet<String>,
     visited_views: BTreeSet<(String, ExprPolarity)>,
     view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
+    let_pols: HashMap<usize, Option<ExprPolarity>>,
+    let_pols_views: HashSet<String>,
     out: &'a mut Vec<OpenQuantKind>,
 }
 
@@ -88,14 +98,14 @@ fn collect_quantifiers_with_polarity(
                             state.out.push(OpenQuantKind::OwnedCollection {
                                 target_qname: target_qname.clone(),
                             });
-                        } else if let Some(type_qname) = entity_or_arrow_qname(var_ty) {
+                        } else if let Some(type_qname) = var_ty.target_qname() {
                             state.out.push(OpenQuantKind::Collection {
-                                elem_type_qname: type_qname,
+                                elem_type_qname: type_qname.to_owned(),
                             });
                         }
                     }
                     TypedQuantDomain::Type(ty) => {
-                        if let Some(type_qname) = entity_or_arrow_qname(ty) {
+                        if let Some(type_qname) = ty.target_qname() {
                             let was_new = state.shadowed.insert(var.clone());
                             let filter = extract_fiber_filter(
                                 sctx.snap,
@@ -108,9 +118,10 @@ fn collect_quantifiers_with_polarity(
                             if was_new {
                                 state.shadowed.remove(var);
                             }
-                            state
-                                .out
-                                .push(OpenQuantKind::TypeWide { type_qname, filter });
+                            state.out.push(OpenQuantKind::TypeWide {
+                                type_qname: type_qname.to_owned(),
+                                filter,
+                            });
                         }
                     }
                 }
@@ -124,13 +135,12 @@ fn collect_quantifiers_with_polarity(
             }
         }
         TypedExprKind::Let { name, value, body } => {
-            let body_pols = collect_free_var_polarities_memo(
-                body,
-                &sctx.ir.visibility_cover.views,
-                PolarityMode::Logical,
-                &mut state.view_memo,
-            );
-            if let Some(&usage_pol) = body_pols.get(name) {
+            if let Some(usage_pol) = state
+                .let_pols
+                .get(&(expr as *const TypedExpr as usize))
+                .copied()
+                .flatten()
+            {
                 collect_quantifiers_with_polarity(sctx, value, pol.compose(usage_pol), state);
             }
             let was_new = state.shadowed.insert(name.clone());
@@ -180,6 +190,15 @@ fn collect_quantifiers_with_polarity(
                 // `(view_qname, pol)` 単位で再入を制御する（ExprPolarity は 3 値のため有限停止）。
                 let view_key = (view_qname.clone(), pol);
                 if state.visited_views.insert(view_key.clone()) {
+                    if state.let_pols_views.insert(view_qname.clone()) {
+                        let view_lets = collect_let_bound_polarities(
+                            &view.body,
+                            &sctx.ir.visibility_cover.views,
+                            PolarityMode::Logical,
+                            &mut state.view_memo,
+                        );
+                        state.let_pols.extend(view_lets);
+                    }
                     let mut view_shadowed = BTreeSet::new();
                     for (pname, _) in &view.params {
                         view_shadowed.insert(pname.clone());
@@ -214,16 +233,6 @@ fn collect_quantifiers_with_polarity(
                 }
             });
         }
-    }
-}
-
-fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<String> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Arrow(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. } => Some(q.clone()),
-        _ => None,
     }
 }
 
@@ -327,16 +336,16 @@ fn resolve_filter_target(
         && !shadowed.contains(name)
     {
         if let Some((_, param_ty)) = inv.entity_params.iter().find(|(p, _)| p == name)
-            && let Some(target_type) = entity_or_arrow_qname(param_ty)
+            && let Some(target_type) = param_ty.target_qname()
         {
             let subjects = snap
                 .subjects_by_type
-                .get(&target_type)
+                .get(target_type)
                 .cloned()
                 .unwrap_or_default();
             return FiberFilterSpec {
                 field: field.to_owned(),
-                target_type_qname: Some(target_type),
+                target_type_qname: Some(target_type.to_owned()),
                 required_targets: subjects,
                 unresolved_target: false,
             };
@@ -352,7 +361,7 @@ fn resolve_filter_target(
     }
     FiberFilterSpec {
         field: field.to_owned(),
-        target_type_qname: entity_or_arrow_qname(&target_expr.ty),
+        target_type_qname: target_expr.ty.target_qname().map(str::to_owned),
         required_targets: Vec::new(),
         unresolved_target: true,
     }

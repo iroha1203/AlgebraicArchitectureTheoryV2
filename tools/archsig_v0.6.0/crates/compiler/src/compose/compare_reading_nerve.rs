@@ -1,6 +1,6 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
-use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
+use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations};
 use crate::shigure_bridge::run_shigure_guarded;
 use archsig_common::control::{Control, Signal};
 use archsig_eval::EvalError;
@@ -228,12 +228,12 @@ pub(crate) fn build_reading_graphs_and_maps(
         let lp_tq = c
             .params
             .first()
-            .and_then(|(_, t)| entity_or_arrow_qname(t))
+            .and_then(|(_, t)| t.target_qname())
             .map(ToOwned::to_owned);
         let rp_tq = c
             .params
             .get(1)
-            .and_then(|(_, t)| entity_or_arrow_qname(t))
+            .and_then(|(_, t)| t.target_qname())
             .map(ToOwned::to_owned);
         let lp_name = c.left_params.first().map(|(n, _)| n.as_str());
         let rp_name = c.right_params.first().map(|(n, _)| n.as_str());
@@ -449,7 +449,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 )));
             }
             let (ep, ety) = &inv.entity_params[0];
-            let tq = entity_or_arrow_qname(ety).ok_or_else(|| {
+            let tq = ety.target_qname().ok_or_else(|| {
                 LawComparisonOutcome::Unsupported(format!(
                     "invariant `{}` has non-entity param `{ep}`",
                     inv.qname
@@ -474,7 +474,6 @@ pub(crate) fn check_law_compatibility_and_readouts(
             let penv = PolyLowerEnv {
                 ir,
                 snapshot_id: None,
-                module_name: &inv.module,
                 domain: base_domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: BTreeSet::from([ep.clone()]),
@@ -651,9 +650,13 @@ pub(crate) fn check_law_compatibility_and_readouts(
         } else {
             0
         };
+        let sc = match scalar_for_domain(base_domain, v_int) {
+            Ok(s) => s,
+            Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+        };
         let vals = all_sources
             .iter()
-            .map(|src| (src.clone(), scalar_for_domain(base_domain, v_int)))
+            .map(|src| (src.clone(), sc.clone()))
             .collect();
         per_law_values.push((inv.name.clone(), vals));
     }
@@ -689,7 +692,7 @@ fn eval_inv_violation_on_snap(
     control: &archsig_common::control::Control,
 ) -> SnapViolation {
     let (ep, ety) = &inv.entity_params[0];
-    let Some(tq) = entity_or_arrow_qname(ety) else {
+    let Some(tq) = ety.target_qname() else {
         return SnapViolation::Err(format!("non-entity param `{ep}` in `{}`", inv.qname));
     };
     let ectx = EvalCtx {
@@ -697,8 +700,6 @@ fn eval_inv_violation_on_snap(
         snapshot_id: &snap.id,
         overlay: None,
         post_overlay: None,
-        module_name: &inv.module,
-        using_schemas: &snap.using_schemas,
         control: Some(control),
         excluded_subjects: None,
     };
@@ -750,35 +751,27 @@ fn eval_inv_violation_on_snap(
     SnapViolation::Count(0)
 }
 
-pub(crate) fn scalar_for_domain(domain: &CoeffDomain, n: i64) -> ScalarLit {
+pub(crate) fn scalar_for_domain(domain: &CoeffDomain, n: i64) -> Result<ScalarLit, String> {
     match domain {
-        CoeffDomain::Z => ScalarLit::int(n),
-        CoeffDomain::Q => ScalarLit::Q {
+        CoeffDomain::Z => Ok(ScalarLit::int(n)),
+        CoeffDomain::Q => Ok(ScalarLit::Q {
             num: BigInt::from(n),
             den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => {
-            if let Some(lit) = ScalarLit::fp(BigInt::from(n), m.clone()) {
-                lit
-            } else {
-                ScalarLit::Fp {
-                    value: num_bigint::BigUint::from(0u32),
-                    modulus: m.clone(),
-                }
-            }
-        }
+        }),
+        CoeffDomain::Fp(m) => ScalarLit::fp(BigInt::from(n), m.clone())
+            .ok_or_else(|| format!("invalid finite-field modulus `{m}` (modulus must be >= 2)")),
     }
 }
 
-pub(crate) fn const_expr(domain: &CoeffDomain, n: i64) -> PolyExpr {
-    PolyExpr::Const(scalar_for_domain(domain, n))
+pub(crate) fn const_expr(domain: &CoeffDomain, n: i64) -> Result<PolyExpr, String> {
+    scalar_for_domain(domain, n).map(PolyExpr::Const)
 }
 
-pub(crate) fn lit_to_i64(s: &ScalarLit) -> i64 {
+pub(crate) fn try_lit_to_i64(s: &ScalarLit) -> Option<i64> {
     match s {
-        ScalarLit::Z(n) => i64::try_from(n).unwrap_or(0),
-        ScalarLit::Q { num, .. } => i64::try_from(num).unwrap_or(0),
-        ScalarLit::Fp { value, .. } => i64::try_from(value).unwrap_or(0),
+        ScalarLit::Z(n) => i64::try_from(n).ok(),
+        ScalarLit::Q { num, den } if den == &BigInt::from(1) => i64::try_from(num).ok(),
+        _ => None,
     }
 }
 
@@ -992,5 +985,40 @@ mod tests {
                 ..
             } if slots.contains(&SlotKey::from_display_field("s1", "e1", "x"))
         ));
+    }
+
+    #[test]
+    fn try_lit_to_i64_and_scalar_for_domain_fail_closed_on_overflow_and_bad_modulus() {
+        let big = BigInt::from(i64::MAX) + 1;
+        assert_eq!(try_lit_to_i64(&ScalarLit::Z(big)), None);
+        assert_eq!(try_lit_to_i64(&ScalarLit::int(42)), Some(42));
+        assert_eq!(
+            try_lit_to_i64(&ScalarLit::Q {
+                num: BigInt::from(7),
+                den: BigInt::from(1),
+            }),
+            Some(7)
+        );
+        assert_eq!(
+            try_lit_to_i64(&ScalarLit::Q {
+                num: BigInt::from(1),
+                den: BigInt::from(2),
+            }),
+            None
+        );
+        assert_eq!(
+            try_lit_to_i64(&ScalarLit::Fp {
+                value: num_bigint::BigUint::from(3u32),
+                modulus: num_bigint::BigUint::from(5u32),
+            }),
+            None
+        );
+
+        let bad_fp_one = CoeffDomain::Fp(num_bigint::BigUint::from(1u32));
+        let bad_fp_zero = CoeffDomain::Fp(num_bigint::BigUint::from(0u32));
+        assert!(scalar_for_domain(&bad_fp_one, 0).is_err());
+        assert!(const_expr(&bad_fp_zero, 1).is_err());
+        let good_fp = CoeffDomain::Fp(num_bigint::BigUint::from(5u32));
+        assert!(scalar_for_domain(&good_fp, -1).is_ok());
     }
 }

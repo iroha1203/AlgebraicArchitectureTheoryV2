@@ -1,8 +1,9 @@
 //! AAT 第11章 §11.12 定理 11.24（閉部分表示からの外部非依存不能証拠と引き戻し検算）。
 
-use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
+use super::open_repair::{convert_lit, map_algebra_err};
 use crate::ShigureLimits;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
+use crate::algebra::syzygy::FieldCoeff;
 use crate::control::check_cancelled;
 use crate::ir::open_repair::{
     ClosedImpossibilitySpec, OpenRepairEdgeRole, OpenRepairEdgeSpec, OpenRepairFaceSpec,
@@ -31,7 +32,7 @@ fn ambient_allowed(e: &OpenRepairEdgeSpec) -> bool {
     }
 }
 
-fn mat_id<C: OpenRepairField>(d: usize, zero: &C) -> Vec<Vec<C>> {
+fn mat_id<C: FieldCoeff>(d: usize, zero: &C) -> Vec<Vec<C>> {
     let z = zero.zero_like();
     let o = zero.one_like();
     (0..d)
@@ -43,7 +44,7 @@ fn mat_id<C: OpenRepairField>(d: usize, zero: &C) -> Vec<Vec<C>> {
         .collect()
 }
 
-fn mat_mul_field<C: OpenRepairField>(
+fn mat_mul_field<C: FieldCoeff>(
     a: &[Vec<C>],
     b: &[Vec<C>],
     zero: &C,
@@ -68,7 +69,7 @@ fn mat_mul_field<C: OpenRepairField>(
     Ok(out)
 }
 
-fn mat_vec_field<C: OpenRepairField>(
+fn mat_vec_field<C: FieldCoeff>(
     m: &[Vec<C>],
     v: &[C],
     zero: &C,
@@ -88,7 +89,7 @@ fn mat_vec_field<C: OpenRepairField>(
     Ok(out)
 }
 
-fn parse_edge_transport<C: OpenRepairField>(
+fn parse_edge_transport<C: FieldCoeff>(
     edge: &OpenRepairEdgeSpec,
     d: usize,
     domain: &CoeffDomain,
@@ -130,7 +131,7 @@ fn parse_edge_transport<C: OpenRepairField>(
     Ok(mat)
 }
 
-struct PreparedAmbientExtension<C: OpenRepairField> {
+struct PreparedAmbientExtension<C: FieldCoeff> {
     edges_all: Vec<OpenRepairEdgeSpec>,
     transports: BTreeMap<String, Vec<Vec<C>>>,
     allowed: Vec<String>,
@@ -139,7 +140,7 @@ struct PreparedAmbientExtension<C: OpenRepairField> {
     non_fixed: Vec<String>,
 }
 
-struct AmbientPrepCtx<'a, C: OpenRepairField> {
+struct AmbientPrepCtx<'a, C: FieldCoeff> {
     ci: &'a ClosedImpossibilitySpec,
     total_local_cells: usize,
     transports: &'a BTreeMap<String, Vec<Vec<C>>>,
@@ -152,7 +153,7 @@ struct AmbientPrepCtx<'a, C: OpenRepairField> {
     limits: &'a ShigureLimits,
 }
 
-fn prepare_ambient_extension<C: OpenRepairField>(
+fn prepare_ambient_extension<C: FieldCoeff>(
     ext: &crate::ir::open_repair::AmbientExtensionSpec,
     ctx: &AmbientPrepCtx<'_, C>,
     checks: &mut Vec<ApplicabilityCheck>,
@@ -218,7 +219,7 @@ fn prepare_ambient_extension<C: OpenRepairField>(
     })
 }
 
-fn path_transport<C: OpenRepairField>(
+fn path_transport<C: FieldCoeff>(
     path: &[String],
     transports: &BTreeMap<String, Vec<Vec<C>>>,
     d: usize,
@@ -238,7 +239,7 @@ fn path_transport<C: OpenRepairField>(
     Ok(acc)
 }
 
-fn eval_path_correction<C: OpenRepairField>(
+fn eval_path_correction<C: FieldCoeff>(
     path: &[String],
     h: &BTreeMap<String, Vec<C>>,
     transports: &BTreeMap<String, Vec<Vec<C>>>,
@@ -267,7 +268,7 @@ fn eval_path_correction<C: OpenRepairField>(
     Ok(acc)
 }
 
-struct ComplexData<'a, C: OpenRepairField> {
+struct ComplexData<'a, C: FieldCoeff> {
     faces: &'a [OpenRepairFaceSpec],
     edge_map: &'a BTreeMap<String, &'a OpenRepairEdgeSpec>,
     transports: &'a BTreeMap<String, Vec<Vec<C>>>,
@@ -278,7 +279,7 @@ struct ComplexData<'a, C: OpenRepairField> {
 
 type ValidatedFaces<C> = (BTreeMap<String, Vec<C>>, Vec<String>);
 
-struct FaceValidationCtx<'a, C: OpenRepairField> {
+struct FaceValidationCtx<'a, C: FieldCoeff> {
     edge_map: &'a BTreeMap<String, &'a OpenRepairEdgeSpec>,
     transports: &'a BTreeMap<String, Vec<Vec<C>>>,
     fixed_verts: &'a BTreeSet<String>,
@@ -288,7 +289,7 @@ struct FaceValidationCtx<'a, C: OpenRepairField> {
     limits: &'a ShigureLimits,
 }
 
-fn validate_faces<C: OpenRepairField>(
+fn validate_faces<C: FieldCoeff>(
     faces: &[OpenRepairFaceSpec],
     ctx: &FaceValidationCtx<'_, C>,
     checks: &mut Vec<ApplicabilityCheck>,
@@ -369,7 +370,7 @@ fn validate_faces<C: OpenRepairField>(
     Ok((defects, non_fixed_faces))
 }
 
-fn assemble_d1_matrix<C: OpenRepairField>(
+fn assemble_d1_matrix<C: FieldCoeff>(
     data: &ComplexData<'_, C>,
     non_fixed_faces: &[String],
     zero: &C,
@@ -432,7 +433,7 @@ fn assemble_d1_matrix<C: OpenRepairField>(
     Ok((matrix, neg_delta))
 }
 
-fn verify_repair_solution<C: OpenRepairField>(
+fn verify_repair_solution<C: FieldCoeff>(
     data: &ComplexData<'_, C>,
     non_fixed_faces: &[String],
     h_map: &BTreeMap<String, Vec<C>>,
@@ -462,7 +463,7 @@ fn verify_repair_solution<C: OpenRepairField>(
     Ok(true)
 }
 
-fn verify_dual_functional<C: OpenRepairField>(
+fn verify_dual_functional<C: FieldCoeff>(
     data: &ComplexData<'_, C>,
     non_fixed_faces: &[String],
     lambda_map: &BTreeMap<String, Vec<C>>,
@@ -526,7 +527,7 @@ fn verify_dual_functional<C: OpenRepairField>(
     Ok(true)
 }
 
-pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
+pub(super) fn solve_closed_impossibility<C: FieldCoeff>(
     ci: &ClosedImpossibilitySpec,
     domain: &CoeffDomain,
     zero: &C,
@@ -657,7 +658,7 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
             let mut h_str = BTreeMap::new();
             for (idx, eid) in local_allowed_edges.iter().enumerate() {
                 let slice = particular[idx * d..(idx + 1) * d].to_vec();
-                h_str.insert(eid.clone(), slice.iter().map(C::fmt_elem).collect());
+                h_str.insert(eid.clone(), slice.iter().map(ToString::to_string).collect());
                 h_map.insert(eid.clone(), slice);
             }
             let direct_ok = verified
@@ -711,7 +712,7 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
                     limits
                         .check_coeff(&val, "open_repair lambda")
                         .map_err(map_algebra_err)?;
-                    vec_s.push(val.fmt_elem());
+                    vec_s.push(val.to_string());
                     vec_c.push(val);
                 }
                 lambda_map.insert(fname.clone(), vec_c);
@@ -764,7 +765,7 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
                 non_fixed_face_count: non_fixed_faces.len(),
                 allowed_edge_count: local_allowed_edges.len(),
                 dual_functional: Some(lambda_str),
-                dual_pairing: Some(zero.one_like().fmt_elem()),
+                dual_pairing: Some(zero.one_like().to_string()),
                 local_repair: None,
                 ambient_pullback_verified,
                 reevaluation: ReevalCheck {

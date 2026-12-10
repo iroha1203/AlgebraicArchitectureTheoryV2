@@ -53,9 +53,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            spec.direction,
-            BTreeMap::new(),
-            BTreeMap::new(),
+            DiagramOutcomeDetail {
+                direction: spec.direction,
+                commutativity_residuals: BTreeMap::new(),
+                structural_mismatches: BTreeMap::new(),
+                restored_diagram: None,
+            },
             reason,
         );
     }
@@ -70,9 +73,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                spec.direction,
-                BTreeMap::new(),
-                BTreeMap::new(),
+                DiagramOutcomeDetail {
+                    direction: spec.direction,
+                    commutativity_residuals: BTreeMap::new(),
+                    structural_mismatches: BTreeMap::new(),
+                    restored_diagram: None,
+                },
                 reason,
             );
         }
@@ -87,9 +93,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            spec.direction,
-            BTreeMap::new(),
-            BTreeMap::new(),
+            DiagramOutcomeDetail {
+                direction: spec.direction,
+                commutativity_residuals: BTreeMap::new(),
+                structural_mismatches: BTreeMap::new(),
+                restored_diagram: None,
+            },
             reason,
         );
     }
@@ -113,9 +122,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                     checks,
                     provenance,
                     vec![],
-                    spec.direction,
-                    BTreeMap::new(),
-                    BTreeMap::new(),
+                    DiagramOutcomeDetail {
+                        direction: spec.direction,
+                        commutativity_residuals: BTreeMap::new(),
+                        structural_mismatches: BTreeMap::new(),
+                        restored_diagram: None,
+                    },
                     SilenceReason::ApplicabilityConditionNotMet {
                         condition: "sort_rank_one_required".to_owned(),
                         detail,
@@ -144,9 +156,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                spec.direction,
-                BTreeMap::new(),
-                BTreeMap::new(),
+                DiagramOutcomeDetail {
+                    direction: spec.direction,
+                    commutativity_residuals: BTreeMap::new(),
+                    structural_mismatches: BTreeMap::new(),
+                    restored_diagram: None,
+                },
                 map_algebra_silence(e),
             );
         }
@@ -169,9 +184,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                     checks,
                     provenance,
                     vec![],
-                    spec.direction,
-                    BTreeMap::new(),
-                    BTreeMap::new(),
+                    DiagramOutcomeDetail {
+                        direction: spec.direction,
+                        commutativity_residuals: BTreeMap::new(),
+                        structural_mismatches: BTreeMap::new(),
+                        restored_diagram: None,
+                    },
                     reason,
                 );
             }
@@ -190,9 +208,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             provenance,
             vec![],
             None,
-            spec.direction,
-            commutativity_residuals,
-            structural_mismatches,
+            DiagramOutcomeDetail {
+                direction: spec.direction,
+                commutativity_residuals,
+                structural_mismatches,
+                restored_diagram: None,
+            },
         );
     }
     checks.push(ApplicabilityCheck::passed(
@@ -217,9 +238,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             checks,
             provenance,
             solve_res.residual_display,
-            spec.direction,
-            commutativity_residuals,
-            BTreeMap::new(),
+            DiagramOutcomeDetail {
+                direction: spec.direction,
+                commutativity_residuals,
+                structural_mismatches: BTreeMap::new(),
+                restored_diagram: None,
+            },
             reason,
         ),
         Verdict::Refuted => refuted_diagram(
@@ -229,9 +253,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
             provenance,
             solve_res.residual_display,
             solve_res.empty_witness,
-            spec.direction,
-            commutativity_residuals,
-            BTreeMap::new(),
+            DiagramOutcomeDetail {
+                direction: spec.direction,
+                commutativity_residuals,
+                structural_mismatches: BTreeMap::new(),
+                restored_diagram: None,
+            },
         ),
         Verdict::Established => {
             let Some(witness) = solve_res.witness else {
@@ -241,9 +268,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    spec.direction,
-                    commutativity_residuals,
-                    BTreeMap::new(),
+                    DiagramOutcomeDetail {
+                        direction: spec.direction,
+                        commutativity_residuals,
+                        structural_mismatches: BTreeMap::new(),
+                        restored_diagram: None,
+                    },
                     SilenceReason::ApplicabilityConditionNotMet {
                         condition: "witness_present".to_owned(),
                         detail: "missing witness on established diagram".to_owned(),
@@ -261,9 +291,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                         checks,
                         provenance,
                         solve_res.residual_display,
-                        spec.direction,
-                        commutativity_residuals,
-                        BTreeMap::new(),
+                        DiagramOutcomeDetail {
+                            direction: spec.direction,
+                            commutativity_residuals,
+                            structural_mismatches: BTreeMap::new(),
+                            restored_diagram: None,
+                        },
                         map_algebra_silence(e),
                     );
                 }
@@ -316,9 +349,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                         checks,
                         provenance,
                         solve_res.residual_display,
-                        spec.direction,
-                        commutativity_residuals,
-                        BTreeMap::new(),
+                        DiagramOutcomeDetail {
+                            direction: spec.direction,
+                            commutativity_residuals,
+                            structural_mismatches: BTreeMap::new(),
+                            restored_diagram: None,
+                        },
                         reason,
                     );
                 }
@@ -352,9 +388,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                         checks,
                         provenance,
                         solve_res.residual_display,
-                        spec.direction,
-                        commutativity_residuals,
-                        BTreeMap::new(),
+                        DiagramOutcomeDetail {
+                            direction: spec.direction,
+                            commutativity_residuals,
+                            structural_mismatches: BTreeMap::new(),
+                            restored_diagram: None,
+                        },
                         reason,
                     );
                 }
@@ -367,9 +406,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                     checks,
                     provenance,
                     solve_res.residual_display,
-                    spec.direction,
-                    re_resids,
-                    re_mismatches,
+                    DiagramOutcomeDetail {
+                        direction: spec.direction,
+                        commutativity_residuals: re_resids,
+                        structural_mismatches: re_mismatches,
+                        restored_diagram: None,
+                    },
                     SilenceReason::ApplicabilityConditionNotMet {
                         condition: "restored_model_reevaluation_matched".to_owned(),
                         detail: reeval.detail,
@@ -392,9 +434,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                             checks,
                             provenance,
                             solve_res.residual_display,
-                            spec.direction,
-                            re_resids,
-                            BTreeMap::new(),
+                            DiagramOutcomeDetail {
+                                direction: spec.direction,
+                                commutativity_residuals: re_resids,
+                                structural_mismatches: BTreeMap::new(),
+                                restored_diagram: None,
+                            },
                             reason,
                         );
                     }
@@ -422,9 +467,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
                             checks,
                             provenance,
                             solve_res.residual_display,
-                            spec.direction,
-                            re_resids,
-                            BTreeMap::new(),
+                            DiagramOutcomeDetail {
+                                direction: spec.direction,
+                                commutativity_residuals: re_resids,
+                                structural_mismatches: BTreeMap::new(),
+                                restored_diagram: None,
+                            },
                             reason,
                         );
                     }
@@ -472,16 +520,13 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn undetermined_diagram(
     coeff_domain: &CoeffDomain,
     point_domain: &crate::ir::change::PointDomain,
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     residual_ideal: Vec<String>,
-    direction: MorphismDirection,
-    commutativity_residuals: BTreeMap<String, Vec<String>>,
-    structural_mismatches: BTreeMap<String, String>,
+    detail: DiagramOutcomeDetail,
     reason: SilenceReason,
 ) -> SolverOutcome {
     SolverOutcome {
@@ -494,16 +539,10 @@ fn undetermined_diagram(
         empty_witness: None,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
-            direction,
-            commutativity_residuals,
-            structural_mismatches,
-            restored_diagram: None,
-        })),
+        detail: SolverDetail::Diagram(Box::new(detail)),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn refuted_diagram(
     coeff_domain: &CoeffDomain,
     point_domain: &crate::ir::change::PointDomain,
@@ -511,9 +550,7 @@ fn refuted_diagram(
     provenance: Provenance,
     residual_ideal: Vec<String>,
     empty_witness: Option<EmptyWitness>,
-    direction: MorphismDirection,
-    commutativity_residuals: BTreeMap<String, Vec<String>>,
-    structural_mismatches: BTreeMap<String, String>,
+    detail: DiagramOutcomeDetail,
 ) -> SolverOutcome {
     SolverOutcome {
         verdict: Verdict::Refuted,
@@ -525,12 +562,7 @@ fn refuted_diagram(
         empty_witness,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
-            direction,
-            commutativity_residuals,
-            structural_mismatches,
-            restored_diagram: None,
-        })),
+        detail: SolverDetail::Diagram(Box::new(detail)),
     }
 }
 

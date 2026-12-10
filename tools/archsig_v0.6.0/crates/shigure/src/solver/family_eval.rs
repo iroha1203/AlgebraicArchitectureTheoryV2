@@ -252,7 +252,7 @@ pub(crate) fn univariate_rational_roots(
     if deg == 0 {
         return Ok((vec![], true));
     }
-    let max_terms = crate::limits::active_limits().max_poly_terms;
+    let max_terms = crate::control::limit_get(|l| l.max_poly_terms);
     if deg.saturating_add(1) > max_terms {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_poly_terms".to_owned(),
@@ -273,7 +273,7 @@ pub(crate) fn univariate_rational_roots(
     for (m, c) in poly.terms() {
         coeffs[m.exps()[0] as usize] = c.num() * (&lcm_den / c.den());
     }
-    let max_coeff = crate::limits::active_limits().max_rational_root_coeff;
+    let max_coeff = crate::control::limit_get(|l| l.max_rational_root_coeff);
     let limit = BigInt::from(max_coeff);
     if coeffs.iter().any(|c| c.abs() > limit) {
         let max_abs = coeffs.iter().map(BigInt::abs).max().unwrap_or_default();
@@ -350,7 +350,7 @@ fn positive_divisors_u64(n: u64) -> Result<Vec<u64>, SilenceReason> {
             if d != q {
                 divs.push(q);
             }
-            let max_divs = crate::limits::active_limits().max_rational_root_divisors;
+            let max_divs = crate::control::limit_get(|l| l.max_rational_root_divisors);
             if divs.len() > max_divs {
                 return Err(SilenceReason::ResourceLimitExceeded {
                     limit_name: "max_rational_root_divisors".to_owned(),

@@ -62,6 +62,23 @@ impl ResolvedType {
             _ => false,
         }
     }
+
+    pub fn entity_or_arrow_qname(&self) -> Option<&str> {
+        match self {
+            ResolvedType::Entity(q) | ResolvedType::Arrow(q) => Some(q.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn target_qname(&self) -> Option<&str> {
+        match self {
+            ResolvedType::Entity(q)
+            | ResolvedType::Arrow(q)
+            | ResolvedType::Ref(q)
+            | ResolvedType::Owned { target: q, .. } => Some(q.as_str()),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -699,7 +716,6 @@ pub fn resolve_type_in_schemas(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn resolve_type_in_value_scope(
     te: &TypeExpr,
     using_schemas: &[String],

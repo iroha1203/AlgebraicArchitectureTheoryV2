@@ -5,7 +5,6 @@ use crate::compose::{
     ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir,
 };
 use crate::inv_support::{collect_direct_param_fields, entity_matches_qname};
-use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
@@ -516,7 +515,7 @@ fn extract_reversible_protocol_from_corrs(
     }
 
     let edge_ops: Vec<&IrOperation> = edge_names.iter().map(|n| op_map[n]).collect();
-    let Some(param_tq) = entity_or_arrow_qname(&edge_ops[0].params[0].1) else {
+    let Some(param_tq) = edge_ops[0].params[0].1.target_qname() else {
         return Ok(Err(HolonomyCheckOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: "protocol operation must take an entity parameter".to_owned(),
@@ -524,7 +523,9 @@ fn extract_reversible_protocol_from_corrs(
         }));
     };
     for op in &edge_ops[1..] {
-        let same_ty = entity_or_arrow_qname(&op.params[0].1)
+        let same_ty = op.params[0]
+            .1
+            .target_qname()
             .is_some_and(|tq| entity_matches_qname(param_tq, tq));
         if !same_ty {
             return Ok(Err(HolonomyCheckOutcome::Undetermined {
@@ -842,7 +843,7 @@ fn resolve_unary_op<'a>(
     )
     .ok()
     .map(|(_, op)| op)?;
-    (candidate.params.len() == 1 && entity_or_arrow_qname(&candidate.params[0].1).is_some())
+    (candidate.params.len() == 1 && candidate.params[0].1.target_qname().is_some())
         .then_some(candidate)
 }
 
@@ -907,7 +908,7 @@ fn eval_protocol_op(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     anchor_sid: &str,
-    using_schemas: &[String],
+    _using_schemas: &[String],
     op: &IrOperation,
     full_tuple: &BTreeMap<String, IrValue>,
 ) -> Result<ProtoStep, EvalError> {
@@ -920,8 +921,6 @@ fn eval_protocol_op(
         snapshot_id: snap_id,
         overlay: Some(&ov),
         post_overlay: None,
-        module_name: &op.module,
-        using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };

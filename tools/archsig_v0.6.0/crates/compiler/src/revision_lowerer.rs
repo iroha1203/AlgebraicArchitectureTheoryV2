@@ -150,7 +150,6 @@ impl<'a> RevisionConstraintLowerer<'a> {
         let env = PolyLowerEnv {
             ir: self.ir,
             snapshot_id: Some(snap_id),
-            module_name: &inv.module,
             domain: self.domain.clone(),
             var_polys: BTreeMap::new(),
             entity_params,
@@ -164,7 +163,22 @@ impl<'a> RevisionConstraintLowerer<'a> {
         }
         let mut rows = Vec::with_capacity(eqs.len());
         for poly in &eqs {
-            let (coeffs, rhs) = poly_to_affine_row(poly, var_names, self.domain)?;
+            let (coeffs, rhs) =
+                crate::shigure_bridge::run_shigure_guarded(self.ir, self.control, || {
+                    poly_to_affine_row(poly, var_names, self.domain)
+                })
+                .map_err(|e| match e {
+                    EvalError::Interrupted { signal, detail } => {
+                        PolyLowerError::Cancelled { signal, detail }
+                    }
+                    EvalError::Undetermined {
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        limit_info: Some(info),
+                        detail,
+                        ..
+                    } => PolyLowerError::resource_limit(info, detail),
+                    other => PolyLowerError::NonPolynomial(other.to_string()),
+                })??;
             rows.push((coeffs, rhs));
         }
         Ok(Some(rows))

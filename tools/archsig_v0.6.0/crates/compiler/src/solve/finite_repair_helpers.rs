@@ -31,19 +31,6 @@ pub(crate) struct FixedViewBaseline<'a> {
     pub(crate) tuples: Vec<(Vec<IrValue>, IrValue)>,
 }
 
-pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Option<String> {
-    use archsig_lang::check::schema::ResolvedType::*;
-    match ty {
-        Entity(q) | Ref(q) | Owned { target: q, .. } | Arrow(q) => Some(q.clone()),
-        _ => None,
-    }
-}
-
-pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
-        .expect("nonzero IrRat denominators")
-}
-
 pub type WhenTuples = Vec<BTreeMap<String, IrValue>>;
 
 fn resolve_bound_subject_or_domain(
@@ -55,7 +42,7 @@ fn resolve_bound_subject_or_domain(
     control: Option<&Control>,
 ) -> EvalResult<Vec<IrValue>> {
     if let Some((bsnap, bsubj)) = bindings.and_then(|b| b.get(pname))
-        && let Some(expected_tq) = type_qname(pty)
+        && let Some(expected_tq) = pty.target_qname()
     {
         if bsnap != snap_id {
             return Err(EvalError::usage(format!(
@@ -92,7 +79,7 @@ pub(crate) fn collect_change_entity_domains(
     let max_pts = ir.limits.max_enum_points;
     let mut total = 1usize;
     for (pname, pty) in &ch.params {
-        if type_qname(pty).is_none() {
+        if pty.target_qname().is_none() {
             continue;
         }
         let vals =
@@ -163,7 +150,7 @@ pub(crate) fn evaluate_change_when_with_scalar(
     let Some(wexpr) = &ch.when_expr else {
         return Ok((None, BTreeSet::new()));
     };
-    let snap = &ir.object_model.snapshots[snap_id];
+    let _snap = &ir.object_model.snapshots[snap_id];
     let domains =
         collect_change_entity_domains(ir, snap_id, ch, bindings, control, "when enumeration")?;
     let ctx = EvalCtx {
@@ -171,8 +158,6 @@ pub(crate) fn evaluate_change_when_with_scalar(
         snapshot_id: snap_id,
         overlay: base_overlay,
         post_overlay: None,
-        module_name: &ch.module,
-        using_schemas: &snap.using_schemas,
         control,
         excluded_subjects: None,
     };
@@ -295,7 +280,7 @@ pub fn collect_change_slot_info(
     let snap = &ir.object_model.snapshots[snap_id];
     for (pname, (bsnap, bsubj)) in bindings {
         if let Some((_, pty)) = ch.params.iter().find(|(n, _)| n == pname)
-            && let Some(expected_tq) = type_qname(pty)
+            && let Some(expected_tq) = pty.target_qname()
         {
             if bsnap != snap_id {
                 return Err(EvalError::usage(format!(
@@ -451,14 +436,12 @@ fn check_fixed_views_and_goals_inner(
 
     let mut failed_goals = Vec::new();
     if !ch.goal_exprs.is_empty() {
-        let snap = &ir.object_model.snapshots[snap_id];
+        let _snap = &ir.object_model.snapshots[snap_id];
         let ctx = EvalCtx {
             ir,
             snapshot_id: snap_id,
             overlay: None,
             post_overlay: Some(overlay),
-            module_name: &ch.module,
-            using_schemas: &snap.using_schemas,
             control,
             excluded_subjects: None,
         };
@@ -585,14 +568,12 @@ pub(crate) fn collect_fixed_views_with_bindings<'a>(
     base_overlay: Option<&SnapshotOverlay>,
     control: Option<&Control>,
 ) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
-    let snap = &ir.object_model.snapshots[snap_id];
+    let _snap = &ir.object_model.snapshots[snap_id];
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
         overlay: base_overlay,
         post_overlay: None,
-        module_name: &ch.module,
-        using_schemas: &snap.using_schemas,
         control,
         excluded_subjects: None,
     };
@@ -689,7 +670,7 @@ pub(crate) fn check_fixed_views_preserved(
     if fixed_views.is_empty() {
         return Ok(GoalCheck::True);
     }
-    let snap = &ir.object_model.snapshots[snap_id];
+    let _snap = &ir.object_model.snapshots[snap_id];
     let mut unknown = BTreeSet::new();
     for fv in fixed_views {
         let ctx = EvalCtx {
@@ -697,8 +678,6 @@ pub(crate) fn check_fixed_views_preserved(
             snapshot_id: snap_id,
             overlay,
             post_overlay: None,
-            module_name: &fv.view.module,
-            using_schemas: &snap.using_schemas,
             control,
             excluded_subjects: None,
         };
@@ -735,7 +714,7 @@ pub(crate) fn collect_finite_scalar_envs(
     let max_pts = ir.limits.max_enum_points;
     let mut total = 1usize;
     for (pname, pty) in &ch.params {
-        if type_qname(pty).is_some() {
+        if pty.target_qname().is_some() {
             continue;
         }
         let vals = enumerate_domain_values(ir, snap_id, pty, control)?;

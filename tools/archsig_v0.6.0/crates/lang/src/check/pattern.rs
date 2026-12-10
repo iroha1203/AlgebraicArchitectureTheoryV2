@@ -33,7 +33,13 @@ enum Space {
     ConstLit(ConstLitKey),
 }
 
-#[allow(clippy::too_many_arguments)]
+struct PatternCheckCtx<'a> {
+    using_schemas: &'a [String],
+    catalog: &'a CheckedSchemaCatalog,
+    outer_vars: &'a HashMap<String, ResolvedType>,
+    files: &'a [SourceFile],
+}
+
 pub fn check_pattern(
     pat: &Pattern,
     expected: &ResolvedType,
@@ -43,32 +49,25 @@ pub fn check_pattern(
     arm_vars: &mut HashMap<String, ResolvedType>,
     files: &[SourceFile],
 ) -> LangResult<TypedPattern> {
-    check_pattern_depth(
-        pat,
-        expected,
+    let ctx = PatternCheckCtx {
         using_schemas,
         catalog,
         outer_vars,
-        arm_vars,
         files,
-        0,
-    )
+    };
+    check_pattern_depth(pat, expected, &ctx, arm_vars, 0)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn check_pattern_depth(
     pat: &Pattern,
     expected: &ResolvedType,
-    using_schemas: &[String],
-    catalog: &CheckedSchemaCatalog,
-    outer_vars: &HashMap<String, ResolvedType>,
+    ctx: &PatternCheckCtx<'_>,
     arm_vars: &mut HashMap<String, ResolvedType>,
-    files: &[SourceFile],
     depth: usize,
 ) -> LangResult<TypedPattern> {
     if depth >= crate::parser::MAX_NESTING_DEPTH {
         return Err(span_err(
-            files,
+            ctx.files,
             pat.span,
             "nesting_depth_exceeded",
             format!(
@@ -78,30 +77,23 @@ fn check_pattern_depth(
         ));
     }
     archsig_common::maybe_grow_stack(|| {
-        check_pattern_depth_inner(
-            pat,
-            expected,
-            using_schemas,
-            catalog,
-            outer_vars,
-            arm_vars,
-            files,
-            depth,
-        )
+        check_pattern_depth_inner(pat, expected, ctx, arm_vars, depth)
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn check_pattern_depth_inner(
     pat: &Pattern,
     expected: &ResolvedType,
-    using_schemas: &[String],
-    catalog: &CheckedSchemaCatalog,
-    outer_vars: &HashMap<String, ResolvedType>,
+    ctx: &PatternCheckCtx<'_>,
     arm_vars: &mut HashMap<String, ResolvedType>,
-    files: &[SourceFile],
     depth: usize,
 ) -> LangResult<TypedPattern> {
+    let &PatternCheckCtx {
+        using_schemas,
+        catalog,
+        outer_vars,
+        files,
+    } = ctx;
     let wrap = |kind: TypedPatternKind| TypedPattern {
         kind,
         ty: expected.clone(),
@@ -174,16 +166,7 @@ fn check_pattern_depth_inner(
         },
         PatternKind::Some(inner) => match expected {
             ResolvedType::Option(t) => {
-                let typed_inner = check_pattern_depth(
-                    inner,
-                    t,
-                    using_schemas,
-                    catalog,
-                    outer_vars,
-                    arm_vars,
-                    files,
-                    depth + 1,
-                )?;
+                let typed_inner = check_pattern_depth(inner, t, ctx, arm_vars, depth + 1)?;
                 Ok(wrap(TypedPatternKind::Some(Box::new(typed_inner))))
             }
             _ => Err(span_err(
@@ -200,16 +183,7 @@ fn check_pattern_depth_inner(
             ResolvedType::Tuple(ts) if ts.len() == items.len() => {
                 let mut typed_items = Vec::with_capacity(items.len());
                 for (sub_p, sub_t) in items.iter().zip(ts.iter()) {
-                    typed_items.push(check_pattern_depth(
-                        sub_p,
-                        sub_t,
-                        using_schemas,
-                        catalog,
-                        outer_vars,
-                        arm_vars,
-                        files,
-                        depth + 1,
-                    )?);
+                    typed_items.push(check_pattern_depth(sub_p, sub_t, ctx, arm_vars, depth + 1)?);
                 }
                 Ok(wrap(TypedPatternKind::Tuple(typed_items)))
             }
@@ -261,16 +235,7 @@ fn check_pattern_depth_inner(
             }
             let mut typed_args = Vec::with_capacity(args.len());
             for (sub_p, sub_t) in args.iter().zip(&ctor.args) {
-                typed_args.push(check_pattern_depth(
-                    sub_p,
-                    sub_t,
-                    using_schemas,
-                    catalog,
-                    outer_vars,
-                    arm_vars,
-                    files,
-                    depth + 1,
-                )?);
+                typed_args.push(check_pattern_depth(sub_p, sub_t, ctx, arm_vars, depth + 1)?);
             }
             Ok(wrap(TypedPatternKind::Ctor {
                 data_qname: data_q.clone(),

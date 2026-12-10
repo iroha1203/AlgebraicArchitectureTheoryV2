@@ -9,7 +9,6 @@ use crate::algebra::syzygy::FieldCoeff;
 use crate::control::check_cancelled;
 use crate::ir::provenance::MathClause;
 use crate::limits::{ShigureLimits, ShigureLimitsExt};
-use archsig_common::canonical::{Json, JsonObject};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DerivedTor1Report {
@@ -21,44 +20,6 @@ pub struct DerivedTor1Report {
     pub tor1_witness_polys: Vec<String>,
     pub verified: bool,
     pub math_clauses: Vec<MathClause>,
-}
-
-impl DerivedTor1Report {
-    pub fn to_json(&self) -> Json {
-        let mut obj = JsonObject::new();
-        obj.insert(
-            "vars".into(),
-            Json::Arr(self.vars.iter().map(Json::str).collect()),
-        );
-        obj.insert("tor1_nonzero".into(), Json::Bool(self.tor1_nonzero));
-        obj.insert(
-            "common_solution_exists".into(),
-            Json::Bool(self.common_solution_exists),
-        );
-        obj.insert(
-            "intersection_gb_len".into(),
-            Json::Nat(self.intersection_gb_len as u64),
-        );
-        obj.insert(
-            "product_gb_len".into(),
-            Json::Nat(self.product_gb_len as u64),
-        );
-        obj.insert(
-            "tor1_witness_polys".into(),
-            Json::Arr(self.tor1_witness_polys.iter().map(Json::str).collect()),
-        );
-        obj.insert("verified".into(), Json::Bool(self.verified));
-        obj.insert(
-            "math_clauses".into(),
-            Json::Arr(
-                self.math_clauses
-                    .iter()
-                    .map(|c| Json::str(c.stable_id()))
-                    .collect(),
-            ),
-        );
-        Json::Obj(obj)
-    }
 }
 
 /// 体 $k$ 上の多項式環 $B = k[\text{vars}]$ において $(I_1 \cap I_2)/(I_1 I_2)$ の非零性を判定・検算する。

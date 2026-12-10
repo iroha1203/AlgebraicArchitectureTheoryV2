@@ -1,12 +1,12 @@
 //! AAT 第11章 §11.12 系 11.25・命題 11.10・定理 11.9・定理 11.12（共有境界固定の内部置換検証）。
 
 use super::open_repair::{
-    OpenRepairField, ReplaceOutcome, convert_lit, map_algebra_err, nonzero_rref_rows,
-    push_clause_unique,
+    ReplaceOutcome, convert_lit, map_algebra_err, nonzero_rref_rows, push_clause_unique,
 };
 use super::open_repair_witness::{verify_strict_iso_witness, verify_subdivision_witness};
 use crate::ShigureLimits;
 use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
+use crate::algebra::syzygy::FieldCoeff;
 use crate::control::check_cancelled;
 use crate::ir::open_repair::{InternalReplaceSpec, OpenRepairLawSpec, OpenRepairScopeSpec};
 use crate::ir::provenance::MathClause;
@@ -43,7 +43,7 @@ fn collect_vars_in_expr(expr: &PolyExpr, out: &mut BTreeSet<String>) {
     }
 }
 
-pub(super) fn extract_affine_linear<C: OpenRepairField>(
+pub(super) fn extract_affine_linear<C: FieldCoeff>(
     expr: &PolyExpr,
     var_index: &BTreeMap<String, usize>,
     n_vars: usize,
@@ -237,7 +237,7 @@ pub(super) fn extract_affine_linear<C: OpenRepairField>(
     }
 }
 
-fn laws_to_system<C: OpenRepairField>(
+fn laws_to_system<C: FieldCoeff>(
     laws: &[OpenRepairLawSpec],
     vars: &[String],
     domain: &CoeffDomain,
@@ -265,7 +265,7 @@ fn laws_to_system<C: OpenRepairField>(
     Ok((rows, rhs))
 }
 
-struct ProjectedScope<C: OpenRepairField> {
+struct ProjectedScope<C: FieldCoeff> {
     empty: bool,
     shared_rref_rows: Vec<Vec<C>>,
     shared_dim: Option<usize>,
@@ -275,19 +275,34 @@ struct ProjectedScope<C: OpenRepairField> {
     base_rhs: Vec<C>,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn project_side_scope<C: OpenRepairField>(
-    base_rows: &[Vec<C>],
-    base_rhs: &[C],
-    internal_vars: &[String],
-    internal_candidates: &[String],
-    shared_vars: &[String],
-    shared_candidates: &[String],
-    allowed_internal: &[String],
-    allowed_shared: &[String],
-    zero: &C,
-    limits: &ShigureLimits,
+struct SideScopeProjectInput<'a, C: FieldCoeff> {
+    base_rows: &'a [Vec<C>],
+    base_rhs: &'a [C],
+    internal_vars: &'a [String],
+    internal_candidates: &'a [String],
+    shared_vars: &'a [String],
+    shared_candidates: &'a [String],
+    allowed_internal: &'a [String],
+    allowed_shared: &'a [String],
+    zero: &'a C,
+    limits: &'a ShigureLimits,
+}
+
+fn project_side_scope<C: FieldCoeff>(
+    input: SideScopeProjectInput<'_, C>,
 ) -> Result<ProjectedScope<C>, SilenceReason> {
+    let SideScopeProjectInput {
+        base_rows,
+        base_rhs,
+        internal_vars,
+        internal_candidates,
+        shared_vars,
+        shared_candidates,
+        allowed_internal,
+        allowed_shared,
+        zero,
+        limits,
+    } = input;
     let n_int = internal_vars.len();
     let n_sh = shared_vars.len();
     let total_vars = n_int + n_sh;
@@ -374,7 +389,7 @@ fn project_side_scope<C: OpenRepairField>(
     }
 }
 
-fn satisfies_rref<C: OpenRepairField>(pt: &[C], rref_rows: &[Vec<C>], zero: &C) -> bool {
+fn satisfies_rref<C: FieldCoeff>(pt: &[C], rref_rows: &[Vec<C>], zero: &C) -> bool {
     let n = pt.len();
     for row in rref_rows {
         let mut acc = zero.zero_like();
@@ -388,7 +403,7 @@ fn satisfies_rref<C: OpenRepairField>(pt: &[C], rref_rows: &[Vec<C>], zero: &C) 
     true
 }
 
-fn find_diff_point<C: OpenRepairField>(
+fn find_diff_point<C: FieldCoeff>(
     source: &ProjectedScope<C>,
     target: &ProjectedScope<C>,
     zero: &C,
@@ -406,7 +421,7 @@ fn find_diff_point<C: OpenRepairField>(
     None
 }
 
-fn side_realizable_at<C: OpenRepairField>(
+fn side_realizable_at<C: FieldCoeff>(
     mat: &[Vec<C>],
     rhs: &[C],
     n_int: usize,
@@ -429,7 +444,7 @@ fn side_realizable_at<C: OpenRepairField>(
     }
 }
 
-pub(super) fn canonical_rref_aug<C: OpenRepairField>(
+pub(super) fn canonical_rref_aug<C: FieldCoeff>(
     mat: &[Vec<C>],
     rhs: &[C],
     n_vars: usize,
@@ -447,7 +462,7 @@ pub(super) fn canonical_rref_aug<C: OpenRepairField>(
     Ok(nonzero_rref_rows(&aug, n_vars + 1, zero)?.matrix)
 }
 
-pub(super) fn solve_internal_replace<C: OpenRepairField>(
+pub(super) fn solve_internal_replace<C: FieldCoeff>(
     ir: &InternalReplaceSpec,
     domain: &CoeffDomain,
     zero: &C,
@@ -629,30 +644,30 @@ pub(super) fn solve_internal_replace<C: OpenRepairField>(
 
     for sc in scopes {
         check_cancelled("open_repair_scope").map_err(map_algebra_err)?;
-        let bp = project_side_scope(
-            &before_sys.0,
-            &before_sys.1,
-            &ir.before_side.internal_vars,
-            &ir.before_side.internal_candidates,
-            &ir.shared_vars,
-            &ir.shared_candidates,
-            &sc.before_allowed,
-            &sc.shared_allowed,
+        let bp = project_side_scope(SideScopeProjectInput {
+            base_rows: &before_sys.0,
+            base_rhs: &before_sys.1,
+            internal_vars: &ir.before_side.internal_vars,
+            internal_candidates: &ir.before_side.internal_candidates,
+            shared_vars: &ir.shared_vars,
+            shared_candidates: &ir.shared_candidates,
+            allowed_internal: &sc.before_allowed,
+            allowed_shared: &sc.shared_allowed,
             zero,
             limits,
-        )?;
-        let ap = project_side_scope(
-            &after_sys.0,
-            &after_sys.1,
-            &ir.after_side.internal_vars,
-            &ir.after_side.internal_candidates,
-            &ir.shared_vars,
-            &ir.shared_candidates,
-            &sc.after_allowed,
-            &sc.shared_allowed,
+        })?;
+        let ap = project_side_scope(SideScopeProjectInput {
+            base_rows: &after_sys.0,
+            base_rhs: &after_sys.1,
+            internal_vars: &ir.after_side.internal_vars,
+            internal_candidates: &ir.after_side.internal_candidates,
+            shared_vars: &ir.shared_vars,
+            shared_candidates: &ir.shared_candidates,
+            allowed_internal: &sc.after_allowed,
+            allowed_shared: &sc.shared_allowed,
             zero,
             limits,
-        )?;
+        })?;
         let equal =
             bp.empty == ap.empty && (bp.empty || bp.shared_rref_rows == ap.shared_rref_rows);
         let pinning_counterexample = if equal {
@@ -679,7 +694,7 @@ pub(super) fn solve_internal_replace<C: OpenRepairField>(
                 .shared_vars
                 .iter()
                 .zip(&pt)
-                .map(|(v, val)| (v.clone(), val.fmt_elem()))
+                .map(|(v, val)| (v.clone(), val.to_string()))
                 .collect();
             Some(PinningCounterexample {
                 side_realizable: "before_only".to_owned(),
@@ -707,7 +722,7 @@ pub(super) fn solve_internal_replace<C: OpenRepairField>(
                 .shared_vars
                 .iter()
                 .zip(&pt)
-                .map(|(v, val)| (v.clone(), val.fmt_elem()))
+                .map(|(v, val)| (v.clone(), val.to_string()))
                 .collect();
             Some(PinningCounterexample {
                 side_realizable: "after_only".to_owned(),

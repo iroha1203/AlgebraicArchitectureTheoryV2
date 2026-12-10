@@ -2,7 +2,7 @@
 
 use crate::compose::{one_lit_domain, polyexpr_to_affine_row, rat_or_int_to_rat, zero_lit_domain};
 use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, formula_to_poly_equations,
+    PolyLowerEnv, PolyLowerError, expr_to_poly, formula_to_poly_equations,
     scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{eval_err_to_ir, run_shigure_guarded};
@@ -221,7 +221,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             ));
         }
         let (ep, ety) = &inv.entity_params[0];
-        let Some(ep_tq) = entity_or_arrow_qname(ety) else {
+        let Some(ep_tq) = ety.target_qname() else {
             return Ok(AffineVisBuild::Undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!(
@@ -304,7 +304,6 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             let penv = PolyLowerEnv {
                 ir,
                 snapshot_id: Some(&snap.id),
-                module_name: &inv.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: BTreeSet::from([ep.clone()]),
@@ -617,7 +616,7 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
             ex.qname
         ));
     };
-    let Some(ep_tq) = entity_or_arrow_qname(ety) else {
+    let Some(ep_tq) = ety.target_qname() else {
         return ExposeMatOutcome::Unsupported(format!(
             "expose `{}` param `{ep}` is not an entity",
             ex.qname
@@ -692,7 +691,6 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
         let penv = PolyLowerEnv {
             ir,
             snapshot_id: Some(&snap.id),
-            module_name: &ex.module,
             domain: domain.clone(),
             var_polys: BTreeMap::new(),
             entity_params: BTreeSet::from([ep.clone()]),
@@ -753,13 +751,13 @@ fn build_coupled_direction_matrix(
     let scalar_params: Vec<String> = ch
         .params
         .iter()
-        .filter(|(_, ty)| entity_or_arrow_qname(ty).is_none())
+        .filter(|(_, ty)| ty.target_qname().is_none())
         .map(|(p, _)| p.clone())
         .collect();
     let param_type_map: BTreeMap<&str, &str> = ch
         .params
         .iter()
-        .filter_map(|(p, ty)| entity_or_arrow_qname(ty).map(|tq| (p.as_str(), tq)))
+        .filter_map(|(p, ty)| ty.target_qname().map(|tq| (p.as_str(), tq)))
         .collect();
     let entity_param_set: BTreeSet<String> =
         param_type_map.keys().map(|s| (*s).to_owned()).collect();
@@ -817,7 +815,6 @@ fn build_coupled_direction_matrix(
                 let penv = PolyLowerEnv {
                     ir,
                     snapshot_id: Some(&snap.id),
-                    module_name: &ch.module,
                     domain: domain.clone(),
                     var_polys: BTreeMap::new(),
                     entity_params: entity_param_set.clone(),
@@ -930,8 +927,6 @@ pub(super) fn eval_expose_exprs(
         snapshot_id: &snap.id,
         overlay: Some(ov),
         post_overlay: None,
-        module_name: &ex.module,
-        using_schemas: &snap.using_schemas,
         control: Some(control),
         excluded_subjects: None,
     };
@@ -942,7 +937,7 @@ pub(super) fn eval_expose_exprs(
             format!("expose `{}` has no entity parameter", ex.qname),
         )
     })?;
-    let expected_tq = entity_or_arrow_qname(pty).ok_or_else(|| {
+    let expected_tq = pty.target_qname().ok_or_else(|| {
         FiniteEvalErr::Undet(
             UndeterminedCode::ApplicabilityConditionNotMet,
             None,

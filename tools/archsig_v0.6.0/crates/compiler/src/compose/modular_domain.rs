@@ -2,9 +2,7 @@
 //! （AAT 第14章 §14.6 定理14.13・例14.14・命題14.15・命題14.16・付録C §C.8 命題C.10）。
 
 use crate::compose::{ComposeUndetArgs, parse_coeff_target};
-use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, poly_to_affine_row,
-};
+use crate::poly_lower::{PolyLowerEnv, PolyLowerError, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, finalize_interrupted,
     run_shigure_guarded, try_load_cached_compute,
@@ -646,7 +644,7 @@ fn push_report_and_findings(
 fn single_entity_param_type(op: &IrOperation) -> Option<String> {
     let mut ent = None;
     for (_, ty) in &op.params {
-        if let Some(q) = entity_or_arrow_qname(ty) {
+        if let Some(q) = ty.target_qname() {
             if ent.is_some() {
                 return None;
             }
@@ -686,7 +684,7 @@ fn extract_guarded_op(
     let mut ent_param = None;
     let mut aux_params = Vec::new();
     for (name, ty) in &op.params {
-        if entity_or_arrow_qname(ty).is_some() {
+        if ty.target_qname().is_some() {
             ent_param = Some(name.clone());
         } else if *ty == ResolvedType::Z {
             aux_params.push(name.clone());
@@ -731,7 +729,6 @@ fn extract_guarded_op(
     let mut env = PolyLowerEnv {
         ir: ctx.ir,
         snapshot_id: None,
-        module_name: &op.module,
         domain: CoeffDomain::Z,
         var_polys: BTreeMap::new(),
         entity_params: BTreeSet::from([ent_param.clone()]),

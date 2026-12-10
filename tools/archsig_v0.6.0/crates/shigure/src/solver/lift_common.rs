@@ -540,7 +540,7 @@ fn verify_mu_d_cocycle_identities(
                 &[g1, g2],
                 &vars,
                 MonomialOrder::Grevlex,
-                crate::limits::active_limits().max_syzygy_pairs,
+                crate::control::limit_get(|l| l.max_syzygy_pairs),
             )
             .map_err(map_lift_algebra_error)?
             .is_some()
@@ -563,7 +563,7 @@ fn verify_mu_d_cocycle_identities(
                 &[g1, g2],
                 &vars,
                 MonomialOrder::Grevlex,
-                crate::limits::active_limits().max_syzygy_pairs,
+                crate::control::limit_get(|l| l.max_syzygy_pairs),
             )
             .map_err(map_lift_algebra_error)?
             .is_some()
