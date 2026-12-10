@@ -482,17 +482,20 @@ pub(crate) fn lower_constraint_formula(
             }
         }
         _ => {
-            if !expr_touches_mutable_or_search(
-                expr,
-                &MutableScanCtx {
-                    ir: acc.ir,
-                    module_name: acc.module_name,
-                    using_schemas: &acc.snap.using_schemas,
-                    entity_params: acc.entity_params,
-                    search_vars: acc.search_vars,
-                    mutable_type_fields: acc.mutable_type_fields,
-                },
-            ) {
+            if depth == 0
+                && env.var_polys.is_empty()
+                && !expr_touches_mutable_or_search(
+                    expr,
+                    &MutableScanCtx {
+                        ir: acc.ir,
+                        module_name: acc.module_name,
+                        using_schemas: &acc.snap.using_schemas,
+                        entity_params: acc.entity_params,
+                        search_vars: acc.search_vars,
+                        mutable_type_fields: acc.mutable_type_fields,
+                    },
+                )
+            {
                 match eval_fixed_when(
                     acc.ir,
                     acc.snap_id,
