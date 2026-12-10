@@ -121,24 +121,32 @@ pub fn typecheck_why_not_assignments(
         .iter()
         .map(|(k, s)| (k.clone(), s.owned_by.clone()))
         .collect();
-    let mut all_snapshot_subjects = HashMap::new();
-    let mut all_snapshot_owners = HashMap::new();
-    for (sid, s) in &ir.object_model.snapshots {
-        for (sub_id, subj) in &s.subjects {
-            all_snapshot_subjects.insert((sid.clone(), sub_id.clone()), subj.type_qname.clone());
-            all_snapshot_owners.insert((sid.clone(), sub_id.clone()), subj.owned_by.clone());
+    struct IrSnapshotsLookup<'a>(&'a BTreeMap<String, archsig_ir::IrSnapshot>);
+    impl archsig_lang::check::value_type::SnapshotSubjectLookup for IrSnapshotsLookup<'_> {
+        fn subject_type(&self, snap: &str, subj: &str) -> Option<&str> {
+            self.0
+                .get(snap)
+                .and_then(|s| s.subjects.get(subj))
+                .map(|s| s.type_qname.as_str())
+        }
+
+        fn subject_owner(&self, snap: &str, subj: &str) -> Option<&str> {
+            self.0
+                .get(snap)
+                .and_then(|s| s.subjects.get(subj))
+                .and_then(|s| s.owned_by.as_deref())
         }
     }
+    let all_snapshots = IrSnapshotsLookup(&ir.object_model.snapshots);
     let empty_branch_params = HashMap::new();
     let vctx = archsig_lang::check::value_type::ValueTypeCtx {
         snapshot_id: Some(&snap_id),
         using_schemas: &snap.using_schemas,
         catalog,
         snapshot_subjects: &snapshot_subjects,
-        all_snapshot_subjects: &all_snapshot_subjects,
+        all_snapshots: &all_snapshots,
         branch_params: &empty_branch_params,
         subject_owners: &subject_owners,
-        all_snapshot_owners: &all_snapshot_owners,
         expected_owner_subject: None,
     };
 
@@ -192,7 +200,8 @@ pub fn typecheck_why_not_assignments(
             &field_ty,
             &vctx,
             &[],
-        )?;
+        )?
+        .map(|v| v.resolve_self_snap(&snap_id).into_owned());
         out.push(crate::WhyNotAssignment {
             subject: subj_id.clone(),
             field: field_name.clone(),

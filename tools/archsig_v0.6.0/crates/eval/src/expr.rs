@@ -678,12 +678,13 @@ fn eval_field_access(
             if let Some(prov) = active_overlay.and_then(|ov| ov.provenance(&subj_id, field)) {
                 trace.record(prov);
             }
+            let resolved = v.resolve_self_snap(&snap_id);
             let subj = &ctx.ir.object_model.snapshots[&snap_id].subjects[&subj_id];
             let norm = match subj.fields.get(field) {
                 Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
-                    normalize_value_for_type(v, ty)
+                    normalize_value_for_type(&resolved, ty)
                 }
-                None => v.clone(),
+                None => resolved.into_owned(),
             };
             Ok(EvalVal::Known(norm))
         }
@@ -696,12 +697,13 @@ fn eval_field_access(
             Ok(EvalVal::Unknown { missing_slots })
         }
         OverlayFieldState::BaselineKnown(value) => {
+            let resolved = value.resolve_self_snap(&snap_id);
             let subj = &ctx.ir.object_model.snapshots[&snap_id].subjects[&subj_id];
             if let Some(FieldState::Known { ty, provenance, .. }) = subj.fields.get(field) {
                 trace.record(provenance);
-                Ok(EvalVal::Known(normalize_value_for_type(value, ty)))
+                Ok(EvalVal::Known(normalize_value_for_type(&resolved, ty)))
             } else {
-                Ok(EvalVal::Known(value.clone()))
+                Ok(EvalVal::Known(resolved.into_owned()))
             }
         }
         OverlayFieldState::BaselineMissing => {

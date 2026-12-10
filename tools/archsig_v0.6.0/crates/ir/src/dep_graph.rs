@@ -11,7 +11,8 @@ use crate::provenance::ProvenanceRef;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 /// Čech 被覆の単体総数（`edges.len() + faces.len()`）の既定上限。
 ///
@@ -85,6 +86,18 @@ fn add_provenance_anchor_edges(graph: &mut DependencyGraph, prov: &ProvenanceRef
     }
 }
 
+fn add_baseline_provenance_anchor_edges(
+    graph: &mut DependencyGraph,
+    prov: &ProvenanceRef,
+    target: IrNode,
+) {
+    if let Some((path, span_key)) = anchor_span_key(prov) {
+        graph.add_edge(IrNode::Anchor(path), IrNode::Anchor(span_key.clone()));
+        graph.add_edge(IrNode::Anchor(span_key.clone()), target.clone());
+        graph.register_baseline_anchor_origin(span_key, target);
+    }
+}
+
 pub struct DepGraphInputs<'a> {
     pub object_model: &'a ObjectModel,
     pub operation_system: &'a OperationSystem,
@@ -100,9 +113,18 @@ pub struct DepGraphInputs<'a> {
 pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     let mut graph = DependencyGraph::default();
 
-    // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ）
+    // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ。未変更継承対象は継承テーブルへ圧縮）
+    let mut origin_by_ptr: HashMap<usize, (&str, &str)> = HashMap::new();
     for (snap_id, snap) in &inp.object_model.snapshots {
         for (subj_id, subj) in &snap.subjects {
+            let ptr = Arc::as_ptr(subj) as usize;
+            if let Some(&(origin_snap, origin_subj)) = origin_by_ptr.get(&ptr)
+                && origin_subj == subj_id.as_str()
+            {
+                graph.register_inherited_subject(origin_snap, snap_id, subj_id);
+                continue;
+            }
+            origin_by_ptr.insert(ptr, (snap_id.as_str(), subj_id.as_str()));
             for (fname, fstate) in &subj.fields {
                 let slot_node = IrNode::Slot {
                     snapshot: snap_id.clone(),
@@ -111,10 +133,14 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 };
                 match fstate {
                     FieldState::Known { provenance, .. } => {
-                        add_provenance_anchor_edges(&mut graph, provenance, slot_node.clone());
+                        add_baseline_provenance_anchor_edges(
+                            &mut graph,
+                            provenance,
+                            slot_node.clone(),
+                        );
                     }
                     FieldState::Missing { .. } => {
-                        add_provenance_anchor_edges(
+                        add_baseline_provenance_anchor_edges(
                             &mut graph,
                             &subj.provenance,
                             slot_node.clone(),
@@ -131,7 +157,11 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
             }
             if subj.fields.is_empty() {
                 let subj_node = IrNode::Derived(format!("subject:{snap_id}:{subj_id}"));
-                add_provenance_anchor_edges(&mut graph, &subj.provenance, subj_node.clone());
+                add_baseline_provenance_anchor_edges(
+                    &mut graph,
+                    &subj.provenance,
+                    subj_node.clone(),
+                );
                 for dq in decls_for_entity_type(inp, &subj.type_qname) {
                     if let Some(&dk) = inp.decl_kind_lookup.get(&dq) {
                         graph.add_edge(

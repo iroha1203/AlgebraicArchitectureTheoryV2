@@ -604,7 +604,8 @@ pub(super) fn normalize_why_not_assignments(
         };
         let changed = match (base_state, &norm_val) {
             (Some(FieldState::Known { value: bv, ty, .. }), Some(nv)) => {
-                let bnorm = normalize_value_for_type(bv, ty);
+                let bres = bv.resolve_self_snap(snap_id);
+                let bnorm = normalize_value_for_type(&bres, ty);
                 !values_equal(&bnorm, nv)
             }
             (Some(FieldState::Known { .. }), None) => true,

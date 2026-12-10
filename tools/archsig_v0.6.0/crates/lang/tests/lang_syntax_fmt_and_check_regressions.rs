@@ -922,19 +922,18 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
         };
     }
     let snap_subjs = BTreeMap::new();
-    let all_subjs = HashMap::new();
+    let all_snaps: BTreeMap<String, archsig_lang::check::archmap::MaterializedSnapshot> =
+        BTreeMap::new();
     let bparams = HashMap::new();
     let owners_map = BTreeMap::new();
-    let all_owners = HashMap::new();
     let vctx = ValueTypeCtx {
         snapshot_id: None,
         using_schemas: &using_schemas,
         catalog: &catalog,
         snapshot_subjects: &snap_subjs,
-        all_snapshot_subjects: &all_subjs,
+        all_snapshots: &all_snaps,
         branch_params: &bparams,
         subject_owners: &owners_map,
-        all_snapshot_owners: &all_owners,
         expected_owner_subject: None,
     };
     assert_depth_err(

@@ -346,6 +346,7 @@ fn format_ir_value_human(val: &IrValue) -> String {
         }
         IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),
         IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
+        IrValue::SelfSubjectRef(subject) => subject.clone(),
         IrValue::Ident(id) => id.clone(),
         IrValue::None => "none".to_owned(),
         IrValue::Some(inner) => format!("some({})", format_ir_value_human(inner)),

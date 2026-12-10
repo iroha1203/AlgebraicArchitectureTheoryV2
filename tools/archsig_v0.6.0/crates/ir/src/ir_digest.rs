@@ -276,7 +276,7 @@ fn stream_snapshots(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut Strin
                         provenance,
                     } => {
                         h.write_json_str_body("known:");
-                        h.write_json_str_body(&format_ir_value(value));
+                        h.write_json_str_body(&format_ir_value(&value.resolve_self_snap(sid)));
                         h.write_json_str_body(":");
                         h.write_json_str_body(&format_resolved_type(ty));
                         h.write_json_str_body(":");
@@ -371,7 +371,12 @@ fn stream_candidates(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut Stri
             h.write_json_str_body(".");
             h.write_json_str_body(&c.field);
             h.write_json_str_body("=");
-            h.write_json_str_body(&format_opt_ir_value(c.value.as_ref()));
+            h.write_json_str_body(&format_opt_ir_value(
+                c.value
+                    .as_ref()
+                    .map(|v| v.resolve_self_snap(sid))
+                    .as_deref(),
+            ));
             h.write_json_str_body("@");
             stream_provenance_tag(h, &c.provenance, buf);
             h.write_json_str_body("<-");
@@ -409,7 +414,12 @@ fn stream_candidates(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut Stri
                 h.write_json_str_body("=");
                 match val {
                     CheckedBranchVal::Value(opt_v) => {
-                        h.write_json_str_body(&format_opt_ir_value(opt_v.as_ref()));
+                        h.write_json_str_body(&format_opt_ir_value(
+                            opt_v
+                                .as_ref()
+                                .map(|v| v.resolve_self_snap(&it.on_snapshot))
+                                .as_deref(),
+                        ));
                     }
                     CheckedBranchVal::Expr(e) => {
                         h.write_json_str_body(&format_typed_expr(e));
@@ -942,6 +952,7 @@ pub(crate) fn format_ir_value(val: &IrValue) -> String {
         IrValue::Rat(r) => r.to_display_string(),
         IrValue::Fp { value, modulus } => format!("fp({value},{modulus})"),
         IrValue::SubjectRef { snapshot, subject } => format!("{snapshot}::{subject}"),
+        IrValue::SelfSubjectRef(subject) => format!("self::{subject}"),
         IrValue::Ident(s) => format!("id({s})"),
         IrValue::None => "none".to_owned(),
         IrValue::Some(inner) => format!("some({})", format_ir_value(inner)),

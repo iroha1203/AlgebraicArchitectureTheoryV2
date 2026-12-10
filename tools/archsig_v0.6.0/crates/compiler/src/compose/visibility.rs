@@ -694,7 +694,10 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             .map(|(sid, fld, _)| {
                 ov.lookup_field(ir, &snap.id, sid, fld)
                     .known_value()
-                    .map_or_else(|| "missing".to_owned(), format_ir_value)
+                    .map_or_else(
+                        || "missing".to_owned(),
+                        |v| format_ir_value(&v.resolve_self_snap(&snap.id)),
+                    )
             })
             .collect();
 

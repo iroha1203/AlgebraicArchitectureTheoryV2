@@ -16,6 +16,9 @@ pub(crate) struct SnapshotRefGraph {
 
 pub(crate) fn extract_subject_refs_from_value(val: &IrValue, snap_id: &str, out: &mut Vec<String>) {
     match val {
+        IrValue::SelfSubjectRef(subject) => {
+            out.push(subject.clone());
+        }
         IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
             out.push(subject.clone());
         }

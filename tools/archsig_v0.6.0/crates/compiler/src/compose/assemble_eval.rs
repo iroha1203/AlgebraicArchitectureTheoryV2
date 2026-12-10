@@ -157,18 +157,22 @@ pub fn assemble_snapshots(
                 else {
                     continue;
                 };
+                let resolved_val = value.resolve_self_snap(sid);
                 if let Some((prev_val, prev_prov)) = merged_fields.get(fname) {
-                    if !values_equal(prev_val, value) {
+                    if !values_equal(prev_val, &resolved_val) {
                         conflicts.push(format!(
                             "field `{fname}` conflict across merged `{rep}`: {} vs {}",
                             format_ir_value(prev_val),
-                            format_ir_value(value)
+                            format_ir_value(&resolved_val)
                         ));
                         conflict_locs.insert(prev_prov.clone());
                         conflict_locs.insert(provenance.clone());
                     }
                 } else {
-                    merged_fields.insert(fname.clone(), (value.clone(), provenance.clone()));
+                    merged_fields.insert(
+                        fname.clone(),
+                        (resolved_val.into_owned(), provenance.clone()),
+                    );
                 }
             }
         }
@@ -381,6 +385,7 @@ fn unify_by_key_pair(
                 let Some(FieldState::Known { value: v1, .. }) = subj1.fields.get(pair.lf) else {
                     continue;
                 };
+                let v1_res = v1.resolve_self_snap(s1);
                 for (id2, subj2) in &snap2.subjects {
                     if let Some(ctl) = control {
                         ctl.checkpoint(Checkpoint::FiniteIteration)
@@ -393,7 +398,8 @@ fn unify_by_key_pair(
                     else {
                         continue;
                     };
-                    if values_equal(v1, v2) {
+                    let v2_res = v2.resolve_self_snap(s2);
+                    if values_equal(&v1_res, &v2_res) {
                         uf.union(
                             index_of[&(s1.clone(), id1.clone())],
                             index_of[&(s2.clone(), id2.clone())],

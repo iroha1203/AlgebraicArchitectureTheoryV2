@@ -776,6 +776,7 @@ pub fn format_ir_value(val: &IrValue) -> String {
         IrValue::Rat(r) => r.to_display_string(),
         IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),
         IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
+        IrValue::SelfSubjectRef(subject) => subject.clone(),
         IrValue::Ident(s) => s.clone(),
         IrValue::None => "none".to_owned(),
         IrValue::Some(inner) => format!("some({})", format_ir_value(inner)),

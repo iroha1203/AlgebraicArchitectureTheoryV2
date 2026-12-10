@@ -407,7 +407,20 @@ pub(crate) fn build_assembled_ir(
                                 },
                             }
                         } else {
-                            fstate.clone()
+                            match fstate {
+                                FieldState::Known {
+                                    value,
+                                    ty,
+                                    provenance,
+                                } => FieldState::Known {
+                                    value: value.resolve_self_snap(sid).into_owned(),
+                                    ty: ty.clone(),
+                                    provenance: provenance.clone(),
+                                },
+                                FieldState::Missing { ty } => {
+                                    FieldState::Missing { ty: ty.clone() }
+                                }
+                            }
                         };
                         fields.insert(fname.clone(), eff);
                     }

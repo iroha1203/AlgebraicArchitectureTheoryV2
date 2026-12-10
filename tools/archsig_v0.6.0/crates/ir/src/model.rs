@@ -405,10 +405,32 @@ pub enum IrNode {
 }
 
 /// 8. 双方向精密依存グラフ（`computations.md §1, §2.6`）。
+///
+/// `snapshot extends` で未変更のまま継承された対象（同一 `Arc<IrSubject>`）については、
+/// 子スナップショット側の `Anchor -> Slot -> TypeField` エッジを `forward` / `reverse` に重複展開せず、
+/// 軽量な継承テーブル（`inherited_subject_children` / `inherited_subject_origin`）で圧縮保持する。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DependencyGraph {
     pub forward: BTreeMap<IrNode, BTreeSet<IrNode>>,
     pub reverse: BTreeMap<IrNode, BTreeSet<IrNode>>,
+    /// 継承テーブル用のスナップショット ID インターン表（`u32` インデックス化で文字列複製を排除）。
+    inherited_snap_ids: Vec<String>,
+    inherited_snap_to_idx: BTreeMap<String, u32>,
+    /// 起源 `(origin_snap_idx, subject)` -> 未変更継承先スナップショット idx 列。
+    inherited_subject_children: BTreeMap<(u32, String), Vec<u32>>,
+    /// 継承先 `child_snap_idx` -> (`subject` -> `origin_snap_idx`) の逆引き。
+    inherited_subject_origin: Vec<BTreeMap<String, u32>>,
+    /// Step 1 の確定事実由来 `Anchor(span_key) -> origin_node` 辺。
+    /// `invalidation_cone` で由来アンカー経由で到達した場合にのみ継承先ノードを展開する。
+    baseline_anchor_origins: BTreeMap<String, Vec<IrNode>>,
+}
+
+fn parse_subject_derived_node(node: &IrNode) -> Option<(&str, &str)> {
+    let IrNode::Derived(s) = node else {
+        return None;
+    };
+    let rest = s.strip_prefix("subject:")?;
+    rest.split_once(':')
 }
 
 impl DependencyGraph {
@@ -418,6 +440,56 @@ impl DependencyGraph {
             .or_default()
             .insert(to.clone());
         self.reverse.entry(to).or_default().insert(from);
+    }
+
+    fn intern_inherited_snap(&mut self, snap_id: &str) -> u32 {
+        if let Some(&idx) = self.inherited_snap_to_idx.get(snap_id) {
+            return idx;
+        }
+        let idx = self.inherited_snap_ids.len() as u32;
+        self.inherited_snap_ids.push(snap_id.to_owned());
+        self.inherited_snap_to_idx.insert(snap_id.to_owned(), idx);
+        self.inherited_subject_origin.push(BTreeMap::new());
+        idx
+    }
+
+    /// 起源スナップショット `origin_snap` 上の対象 `subject` が `child_snap` へ未変更継承されたことを登録する。
+    pub fn register_inherited_subject(
+        &mut self,
+        origin_snap: &str,
+        child_snap: &str,
+        subject: &str,
+    ) {
+        let origin_idx = self.intern_inherited_snap(origin_snap);
+        let child_idx = self.intern_inherited_snap(child_snap);
+        self.inherited_subject_children
+            .entry((origin_idx, subject.to_owned()))
+            .or_default()
+            .push(child_idx);
+        self.inherited_subject_origin[child_idx as usize].insert(subject.to_owned(), origin_idx);
+    }
+
+    /// Step 1 の確定事実由来 `Anchor(span_key) -> origin_node` 辺を登録する。
+    pub fn register_baseline_anchor_origin(&mut self, span_key: String, origin_node: IrNode) {
+        self.baseline_anchor_origins
+            .entry(span_key)
+            .or_default()
+            .push(origin_node);
+    }
+
+    fn inherited_children_for(&self, origin_snap: &str, subject: &str) -> Option<&[u32]> {
+        let &origin_idx = self.inherited_snap_to_idx.get(origin_snap)?;
+        self.inherited_subject_children
+            .get(&(origin_idx, subject.to_owned()))
+            .map(Vec::as_slice)
+    }
+
+    fn origin_for_inherited(&self, child_snap: &str, subject: &str) -> Option<&str> {
+        let &child_idx = self.inherited_snap_to_idx.get(child_snap)?;
+        let &origin_idx = self.inherited_subject_origin[child_idx as usize].get(subject)?;
+        self.inherited_snap_ids
+            .get(origin_idx as usize)
+            .map(String::as_str)
     }
 
     /// 変更シードから順方向に到達可能な全影響ノード（`invalidation_cone`）を返す。
@@ -434,6 +506,95 @@ impl DependencyGraph {
                         stack.push(nxt.clone());
                     }
                 }
+            }
+            match &node {
+                IrNode::Anchor(span_key) => {
+                    // 1. 確定事実由来の Anchor から到達した場合に限り、起源ノードに対応する全継承先ノードを展開する。
+                    //    これにより origin Slot 直接シードや origin 側のみの interpretation/candidate 経由での子汚染を防ぐ。
+                    if let Some(origin_nodes) = self.baseline_anchor_origins.get(span_key) {
+                        for origin_node in origin_nodes {
+                            match origin_node {
+                                IrNode::Slot {
+                                    snapshot,
+                                    subject,
+                                    field,
+                                } => {
+                                    if let Some(children) =
+                                        self.inherited_children_for(snapshot, subject)
+                                    {
+                                        for &child_idx in children {
+                                            let child_snap =
+                                                &self.inherited_snap_ids[child_idx as usize];
+                                            let child_slot = IrNode::Slot {
+                                                snapshot: child_snap.clone(),
+                                                subject: subject.clone(),
+                                                field: field.clone(),
+                                            };
+                                            if !visited.contains(&child_slot) {
+                                                stack.push(child_slot);
+                                            }
+                                        }
+                                    }
+                                }
+                                IrNode::Derived(_) => {
+                                    if let Some((snap, subj)) =
+                                        parse_subject_derived_node(origin_node)
+                                        && let Some(children) =
+                                            self.inherited_children_for(snap, subj)
+                                    {
+                                        for &child_idx in children {
+                                            let child_snap =
+                                                &self.inherited_snap_ids[child_idx as usize];
+                                            let child_node = IrNode::Derived(format!(
+                                                "subject:{child_snap}:{subj}"
+                                            ));
+                                            if !visited.contains(&child_node) {
+                                                stack.push(child_node);
+                                            }
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                IrNode::Slot {
+                    snapshot,
+                    subject,
+                    field,
+                } => {
+                    // 2. 継承先スロットに到達した場合、起源スロットの順方向遷移先（TypeField 等）のみを代理遷移する。
+                    if let Some(origin_snap) = self.origin_for_inherited(snapshot, subject) {
+                        let origin_slot = IrNode::Slot {
+                            snapshot: origin_snap.to_owned(),
+                            subject: subject.clone(),
+                            field: field.clone(),
+                        };
+                        if let Some(nexts) = self.forward.get(&origin_slot) {
+                            for nxt in nexts {
+                                if !visited.contains(nxt) {
+                                    stack.push(nxt.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+                IrNode::Derived(_) => {
+                    if let Some((snap, subj)) = parse_subject_derived_node(&node)
+                        && let Some(origin_snap) = self.origin_for_inherited(snap, subj)
+                    {
+                        let origin_node = IrNode::Derived(format!("subject:{origin_snap}:{subj}"));
+                        if let Some(nexts) = self.forward.get(&origin_node) {
+                            for nxt in nexts {
+                                if !visited.contains(nxt) {
+                                    stack.push(nxt.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         visited
@@ -472,6 +633,48 @@ impl DependencyGraph {
                         stack.push(p.clone());
                     }
                 }
+            }
+            // 起源スロット（または 0 フィールド対象）から逆方向走査する際、
+            // 継承先スナップショット側に candidate / alias / interpretation 等の reverse 辺が張られていれば辿る。
+            match &node {
+                IrNode::Slot {
+                    snapshot,
+                    subject,
+                    field,
+                } => {
+                    if let Some(children) = self.inherited_children_for(snapshot, subject) {
+                        for &child_idx in children {
+                            let child_snap = &self.inherited_snap_ids[child_idx as usize];
+                            let child_slot = IrNode::Slot {
+                                snapshot: child_snap.clone(),
+                                subject: subject.clone(),
+                                field: field.clone(),
+                            };
+                            if self.reverse.contains_key(&child_slot)
+                                && !visited.contains(&child_slot)
+                            {
+                                stack.push(child_slot);
+                            }
+                        }
+                    }
+                }
+                IrNode::Derived(_) => {
+                    if let Some((snap, subj)) = parse_subject_derived_node(&node)
+                        && let Some(children) = self.inherited_children_for(snap, subj)
+                    {
+                        for &child_idx in children {
+                            let child_snap = &self.inherited_snap_ids[child_idx as usize];
+                            let child_node =
+                                IrNode::Derived(format!("subject:{child_snap}:{subj}"));
+                            if self.reverse.contains_key(&child_node)
+                                && !visited.contains(&child_node)
+                            {
+                                stack.push(child_node);
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         anchors

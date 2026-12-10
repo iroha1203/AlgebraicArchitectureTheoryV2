@@ -178,7 +178,7 @@ fn run_merge_two_diagram(
                 missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
-            Some(FieldState::Known { value, .. }) => value.clone(),
+            Some(FieldState::Known { value, .. }) => value.resolve_self_snap(&snap_id).into_owned(),
             None => continue,
         };
         let va = match ov_a.get_override_key(key) {
@@ -186,7 +186,7 @@ fn run_merge_two_diagram(
                 missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
-            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
+            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v.resolve_self_snap(&snap_id)),
             None => None,
         };
         let vb = match ov_b.get_override_key(key) {
@@ -194,30 +194,30 @@ fn run_merge_two_diagram(
                 missing_keys.insert(SlotKey::new(&snap_id, sid, fld));
                 continue;
             }
-            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
+            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v.resolve_self_snap(&snap_id)),
             None => None,
         };
         match (va, vb) {
             (Some(a), Some(b)) => {
-                let a_changed = !values_equal(a, &base_val);
-                let b_changed = !values_equal(b, &base_val);
-                if a_changed && b_changed && !values_equal(a, b) {
+                let a_changed = !values_equal(&a, &base_val);
+                let b_changed = !values_equal(&b, &base_val);
+                if a_changed && b_changed && !values_equal(&a, &b) {
                     conflicts.push(format!(
                         "slot `{sid}.{fld}` modified differently by PR A ({}) and PR B ({})",
-                        format_ir_value(a),
-                        format_ir_value(b)
+                        format_ir_value(&a),
+                        format_ir_value(&b)
                     ));
                 } else if a_changed {
-                    merged_overrides.insert(key.clone(), a.clone());
+                    merged_overrides.insert(key.clone(), a.into_owned());
                 } else {
-                    merged_overrides.insert(key.clone(), b.clone());
+                    merged_overrides.insert(key.clone(), b.into_owned());
                 }
             }
             (Some(a), None) => {
-                merged_overrides.insert(key.clone(), a.clone());
+                merged_overrides.insert(key.clone(), a.into_owned());
             }
             (None, Some(b)) => {
-                merged_overrides.insert(key.clone(), b.clone());
+                merged_overrides.insert(key.clone(), b.into_owned());
             }
             (None, None) => {}
         }

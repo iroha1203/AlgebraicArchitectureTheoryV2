@@ -354,6 +354,10 @@ pub fn encode_ir_value(val: &IrValue) -> WireJson {
             ("snapshot", WireJson::Str(snapshot.clone())),
             ("subject", WireJson::Str(subject.clone())),
         ]),
+        IrValue::SelfSubjectRef(subject) => WireJson::obj([
+            ("kind", WireJson::Str("self_subj".into())),
+            ("subject", WireJson::Str(subject.clone())),
+        ]),
         IrValue::Ident(s) => WireJson::obj([
             ("kind", WireJson::Str("ident".into())),
             ("v", WireJson::Str(s.clone())),
@@ -514,6 +518,14 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
                 .ok_or_else(|| IrError::invalid("invalid_handle", "invalid SubjectRef"))?
                 .to_owned();
             Ok(IrValue::SubjectRef { snapshot, subject })
+        }
+        "self_subj" => {
+            let subject = obj
+                .get("subject")
+                .and_then(|x| x.as_str("subject").ok())
+                .ok_or_else(|| IrError::invalid("invalid_handle", "invalid SelfSubjectRef"))?
+                .to_owned();
+            Ok(IrValue::SelfSubjectRef(subject))
         }
         "some" => {
             let inner = obj

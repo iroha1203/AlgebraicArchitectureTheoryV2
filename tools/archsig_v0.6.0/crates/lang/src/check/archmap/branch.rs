@@ -22,8 +22,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub(crate) struct ArchMapSharedCtx<'a> {
     pub origins: &'a BTreeMap<String, CheckedOrigin>,
     pub snapshots: &'a BTreeMap<String, MaterializedSnapshot>,
-    pub all_snapshot_subjects: &'a HashMap<(String, String), String>,
-    pub all_snapshot_owners: &'a HashMap<(String, String), Option<String>>,
     pub catalog: &'a CheckedSchemaCatalog,
     pub anchored_origins: &'a mut HashSet<String>,
     pub files: &'a [SourceFile],
@@ -38,8 +36,6 @@ pub(crate) fn check_interpretation(
     let origins = shared.origins;
     let snapshots = shared.snapshots;
     let catalog = shared.catalog;
-    let all_snapshot_subjects = shared.all_snapshot_subjects;
-    let all_snapshot_owners = shared.all_snapshot_owners;
     let Some(snap) = snapshots.get(&it.on_snapshot) else {
         return Err(span_err(
             files,
@@ -142,10 +138,9 @@ pub(crate) fn check_interpretation(
             using_schemas,
             catalog,
             snapshot_subjects: &snap_subject_types,
-            all_snapshot_subjects,
+            all_snapshots: snapshots,
             branch_params: &param_map,
             subject_owners: &subject_owners,
-            all_snapshot_owners,
             expected_owner_subject: None,
         };
         let mut assigns = Vec::with_capacity(b.assigns.len());
@@ -244,8 +239,6 @@ pub(crate) fn check_trace(
     let origins = shared.origins;
     let snapshots = shared.snapshots;
     let catalog = shared.catalog;
-    let all_snapshot_subjects = shared.all_snapshot_subjects;
-    let all_snapshot_owners = shared.all_snapshot_owners;
     let orig = require_origin(&tr.by_origin, origins, tr.span, files)?;
     let trace_eff_anc = tr.anchor.clone().or_else(|| orig.anchor.clone());
     check_fact_origin_anchor(
@@ -296,10 +289,9 @@ pub(crate) fn check_trace(
         using_schemas,
         catalog,
         snapshot_subjects: &empty_subjects,
-        all_snapshot_subjects,
+        all_snapshots: snapshots,
         branch_params: &empty_params,
         subject_owners: &empty_subj_owners,
-        all_snapshot_owners,
         expected_owner_subject: None,
     };
     let mut checked_entries = Vec::with_capacity(tr.entries.len());

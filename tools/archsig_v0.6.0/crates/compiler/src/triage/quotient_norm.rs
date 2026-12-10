@@ -600,13 +600,13 @@ fn build_partial_op_system_for_sort(
         for (fname, fstate) in &subj.fields {
             if !relevant_fields.contains(fname) && !obs_spec.direct_fields.contains(fname) {
                 if let FieldState::Known { value: v, .. } = fstate {
-                    tuple.insert(fname.clone(), v.clone());
+                    tuple.insert(fname.clone(), v.resolve_self_snap(snap_id).into_owned());
                 }
                 continue;
             }
             match fstate {
                 FieldState::Known { value: v, .. } => {
-                    tuple.insert(fname.clone(), v.clone());
+                    tuple.insert(fname.clone(), v.resolve_self_snap(snap_id).into_owned());
                 }
                 FieldState::Missing { .. } => {
                     missing_keys.insert(SlotKey::new(
