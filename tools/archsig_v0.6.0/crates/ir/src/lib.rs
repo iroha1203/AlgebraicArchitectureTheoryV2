@@ -31,6 +31,7 @@ pub use codes::{
     BackendKind, FindingKind, HumanGate, InterruptKind, ProofScopeKind, ResourceLimitInfo,
     Severity, SourceFreshness, UndeterminedCode, Verdict, resolve_exit_code,
 };
+pub use dep_graph::{MAX_CECH_SIMPLICES, build_cech_cover, build_cech_cover_with_control};
 pub use envelope::{
     ApplicabilityCheck, CandidateEntry, EvidenceDoc, Finding, IssueItem, MissingSlot, NextAction,
     ProofScope, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope,
@@ -43,7 +44,7 @@ pub use finalize::{
 pub use finding_codes::{DomainFindingCode, FindingCode};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
-pub use lower::{lower_bundle, lower_bundle_with_cache};
+pub use lower::{lower_bundle, lower_bundle_with_cache, lower_bundle_with_control};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, CheckedTraceEntry, CheckedTraceStep,
     ConstraintSystem, CorrespondenceModel, DependencyGraph, ExprClass, FieldState,

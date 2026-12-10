@@ -1,7 +1,9 @@
 //! `CheckedBundle` → `UnifiedIr` 低下（Lowering）と正規 SHA-256 ダイジェスト算出（`computations.md §1`）。
 
-use crate::dep_graph::{DepGraphInputs, build_cech_cover, build_dependency_graph};
-use crate::error::IrResult;
+use crate::dep_graph::{
+    DepGraphInputs, MAX_CECH_SIMPLICES, build_cech_cover_with_control, build_dependency_graph,
+};
+use crate::error::{IrError, IrResult};
 use crate::ir_digest::compute_ir_digest;
 use crate::lower_laws::{
     expand_view_supports, lower_change_model, lower_correspondence_model, lower_exposes,
@@ -14,6 +16,7 @@ use crate::model::{
 use crate::provenance::{
     ProvenanceRef, resolve_provenance_cached, resolve_provenance_with_anchor_cached,
 };
+use archsig_common::control::{Checkpoint, Control};
 use archsig_lang::ast::archmap::SourceAnchor;
 use archsig_lang::ast::lock::LockFile;
 use archsig_lang::check::CheckedBundle;
@@ -35,6 +38,19 @@ pub fn lower_bundle_with_cache(
     root_dir: Option<&Path>,
     source_cache: &mut SourceFileCache,
 ) -> IrResult<UnifiedIr> {
+    lower_bundle_with_control(bundle, root_dir, source_cache, &Control::unlimited())
+}
+
+/// 共有 `SourceFileCache` と協調中断 `Control` を使って `CheckedBundle` を `UnifiedIr` へローワリングする。
+pub fn lower_bundle_with_control(
+    bundle: &CheckedBundle,
+    root_dir: Option<&Path>,
+    source_cache: &mut SourceFileCache,
+    control: &Control,
+) -> IrResult<UnifiedIr> {
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
     let origins = build_provenances(bundle, root_dir, source_cache)?;
     let mut fact_prov_cache: BTreeMap<(String, Option<String>), ProvenanceRef> = BTreeMap::new();
     let object_model = build_object_model(
@@ -44,6 +60,9 @@ pub fn lower_bundle_with_cache(
         &mut fact_prov_cache,
         source_cache,
     )?;
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
     let candidate_family = build_candidate_family(
         bundle,
         &origins,
@@ -64,13 +83,17 @@ pub fn lower_bundle_with_cache(
 
     let exposes = lower_exposes(&bundle.laws, &bundle.schemas, &views)?;
     let invariants = lower_invariants(&bundle.laws, &bundle.schemas, &views);
-    let cech_cover = build_cech_cover(&exposes, &invariants);
+    let cech_cover =
+        build_cech_cover_with_control(&exposes, &invariants, MAX_CECH_SIMPLICES, control)?;
     let visibility_cover = VisibilityCover {
         views,
         exposes,
         cech_cover,
     };
 
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
     let constraint_system = ConstraintSystem { invariants };
     let operation_system = lower_operation_system(
         bundle,
@@ -84,6 +107,9 @@ pub fn lower_bundle_with_cache(
     let correspondence_model =
         lower_correspondence_model(&bundle.laws, &bundle.schemas, &visibility_cover.views)?;
 
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
     let dependency_graph = build_dependency_graph(&DepGraphInputs {
         object_model: &object_model,
         operation_system: &operation_system,
@@ -95,6 +121,9 @@ pub fn lower_bundle_with_cache(
         decl_kind_lookup: &decl_kind_lookup,
     });
 
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| IrError::interrupted(sig, "IR lowering interrupted"))?;
     let schema_digests = compute_schema_digests(&bundle.schemas);
     let mut ir = UnifiedIr {
         workspace_name: bundle.workspace.name.clone(),

@@ -70,7 +70,7 @@ where
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope(cmd_name, sig), None, true));
     }
-    let ir = ctx_loaded.lower_ir()?;
+    let ir = ctx_loaded.lower_ir(control)?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),
@@ -175,7 +175,7 @@ pub(crate) fn run_solve(
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("solve", sig), None, true));
     }
-    let ir = ctx_loaded.lower_ir()?;
+    let ir = ctx_loaded.lower_ir(control)?;
     let why_not = typecheck_why_not_assignments(
         &parsed_raw,
         opts.snapshot.as_deref(),
@@ -375,7 +375,7 @@ pub(crate) fn run_diff(
         }
     };
 
-    let ir = ctx_loaded.lower_ir()?;
+    let ir = ctx_loaded.lower_ir(control)?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),
@@ -456,7 +456,7 @@ pub(crate) fn run_tla_export_cmd(
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("tla export", sig), None, false));
     }
-    let ir = ctx_loaded.lower_ir()?;
+    let ir = ctx_loaded.lower_ir(control)?;
 
     let raw_out = global.out_dir.as_ref().ok_or_else(|| {
         IrError::usage(

@@ -1,19 +1,21 @@
 //! `archsig-ir` 総合仕様テスト（`computations.md §1–§4` / `results.md §1–§3`）。
 
+use archsig_common::control::{Control, Signal};
 use archsig_common::test_support::TempDir;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CommandCacheKey, EvidenceDoc, ExprClass, FieldState, Finding,
     FindingCode, FindingKind, HandleRef, HumanGate, InterruptKind, IrDeclKind, IrNode, IrValue,
-    MissingSlot, NextAction, OperationClass, ProofScope, ProofScopeKind, ProvenanceRef,
-    RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Severity, SourceFreshness,
-    SourceLocation, StoredHandle, UndeterminedCode, Verdict, WireJson, WireJsonExt,
-    byte_span_to_line_range, compute_handle_id, load_cached_response, load_evidence,
-    load_handle_checked, lower_bundle, parse_wire_json, provenance_to_location, resolve_exit_code,
-    save_cached_response, save_evidence, save_handle,
+    MAX_CECH_SIMPLICES, MissingSlot, NextAction, OperationClass, ProofScope, ProofScopeKind,
+    ProvenanceRef, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Severity,
+    SourceFreshness, SourceLocation, StoredHandle, UndeterminedCode, Verdict, WireJson,
+    WireJsonExt, byte_span_to_line_range, compute_handle_id, load_cached_response, load_evidence,
+    load_handle_checked, lower_bundle, lower_bundle_with_control, parse_wire_json,
+    provenance_to_location, resolve_exit_code, save_cached_response, save_evidence, save_handle,
 };
 use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::check::load_workspace;
 use archsig_lang::parser::lock::parse_lock_file;
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::SourceFile;
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
@@ -718,4 +720,57 @@ fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
     let ir_whole = lower_bundle(&check_inline(schema, law, map_whole), Some(&dir.path)).unwrap();
     let ir_line = lower_bundle(&check_inline(schema, law, map_line), Some(&dir.path)).unwrap();
     assert_ne!(ir_whole.ir_digest, ir_line.ir_digest);
+}
+
+#[test]
+fn cech_cover_auto_dedups_identical_supports_and_enforces_limit_and_control() {
+    let schema = r#"schema S version 1 {
+  entity A "a" { x: Z "x"; }
+}
+"#;
+    let map = r#"archmap M using S {
+  origin o observed via static_analysis @ "a.rs:1-1";
+  snapshot s0 by o { subject a1: A { x = 1; } }
+}
+"#;
+
+    // 1. 400 invariants without expose sharing support {A.x} -> collapsed to 1 patch, 0 edges, 0 faces
+    let mut law_400 = String::from("law L using S {\n");
+    for i in 0..400 {
+        law_400.push_str(&format!(
+            "  invariant required p_{i:03}(a: A) {{ a.x >= 0 }}\n"
+        ));
+    }
+    law_400.push_str("}\n");
+    let bundle_400 = check_inline(schema, &law_400, map);
+    let ir_400 = lower_bundle(&bundle_400, None).unwrap();
+    assert!(ir_400.visibility_cover.cech_cover.auto_generated);
+    assert_eq!(ir_400.visibility_cover.cech_cover.patches.len(), 1);
+    assert!(ir_400.visibility_cover.cech_cover.edges.is_empty());
+    assert!(ir_400.visibility_cover.cech_cover.faces.is_empty());
+
+    // 2. 65 overlapping explicit expose patches -> C(65,3) = 43,680 > MAX_CECH_SIMPLICES -> resource_limit_exceeded
+    let mut law_exp = String::from("law L using S {\n");
+    for i in 0..65 {
+        law_exp.push_str(&format!("  expose e_{i:02}(a: A) {{ reads a.x; }}\n"));
+    }
+    law_exp.push_str("  invariant required ok(a: A) { a.x >= 0 }\n}\n");
+    let bundle_exp = check_inline(schema, &law_exp, map);
+    let mut cache = SourceFileCache::default();
+    let err = lower_bundle_with_control(&bundle_exp, None, &mut cache, &Control::unlimited())
+        .unwrap_err();
+    let lim = err
+        .resource_limit_info()
+        .expect("expected resource_limit_info for excessive Cech simplices");
+    assert_eq!(lim.limit_name, "max_cech_simplices");
+    assert_eq!(lim.limit, MAX_CECH_SIMPLICES as u64);
+    assert!(lim.observed > lim.limit);
+
+    // 3. Control interruption (Timeout / SIGINT / SIGTERM) stops IR lowering cleanly
+    for sig in [Signal::Timeout, Signal::Int, Signal::Term] {
+        let ctrl = Control::new(move |_| Some(sig));
+        let mut c2 = SourceFileCache::default();
+        let err_int = lower_bundle_with_control(&bundle_exp, None, &mut c2, &ctrl).unwrap_err();
+        assert_eq!(err_int.interrupted_signal(), Some(sig));
+    }
 }

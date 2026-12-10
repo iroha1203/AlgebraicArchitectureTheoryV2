@@ -11,13 +11,14 @@ use archsig_eval::{
 };
 use archsig_ir::typed_walk::for_each_scoped_child;
 use archsig_ir::{
-    BinaryOp, FieldState, IrSnapshot, IrValue, IrView, ProvenanceRef, ResourceLimitInfo,
+    BinaryOp, FieldState, IrRat, IrSnapshot, IrValue, IrView, ProvenanceRef, ResourceLimitInfo,
     SourceLocation, TypedExpr, TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::expr::QuantKind;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
+use num_traits::One;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct MutableScanCtx<'a> {
@@ -353,83 +354,28 @@ pub(crate) fn lower_constraint_formula(
             }
             None
         }
-        TypedExprKind::Binary { op, lhs, rhs }
-            if depth == 0
-                && env.var_polys.is_empty()
-                && matches!(
-                    op,
-                    BinaryOp::LtEq | BinaryOp::GtEq | BinaryOp::Lt | BinaryOp::Gt
-                )
-                && acc.collector.is_none()
-                && !expr_touches_mutable_or_search(
-                    expr,
-                    &MutableScanCtx {
-                        ir: acc.ir,
-                        module_name: acc.module_name,
-                        using_schemas: &acc.snap.using_schemas,
-                        entity_params: acc.entity_params,
-                        search_vars: acc.search_vars,
-                        mutable_type_fields: acc.mutable_type_fields,
-                    },
-                ) =>
-        {
-            match eval_fixed_when(
-                acc.ir,
-                acc.snap_id,
-                acc.module_name,
-                acc.snap,
-                expr,
-                acc.tup,
-                control,
-            ) {
-                WhenEvalResult::True => None,
-                WhenEvalResult::False => {
-                    let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
-                        Ok(s) => s,
-                        Err(e) => {
-                            return Some(poly_err_to_solve_outcome(
-                                &e,
-                                Some(acc.snap_id),
-                                None,
-                                acc.locs.clone(),
-                            ));
-                        }
-                    };
-                    acc.equalities.push(LoweredConstraint {
-                        label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
-                        poly: PolyExpr::constant(one),
-                        locations: acc.locs.clone(),
-                    });
-                    None
-                }
-                WhenEvalResult::Missing { slots, .. } => {
-                    acc.missing_acc.extend(slots);
-                    None
-                }
-                WhenEvalResult::Interrupted(signal, detail) => {
-                    Some(SolveLowerOutcome::Interrupted { signal, detail })
-                }
-                WhenEvalResult::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                } => Some(SolveLowerOutcome::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                }),
-                WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::ApplicabilityConditionNotMet,
-                    limit_info: None,
-                    detail: msg,
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                }),
+        TypedExprKind::Binary { op, lhs, rhs } => {
+            let fixed_eligible = matches!(
+                op,
+                BinaryOp::LtEq
+                    | BinaryOp::GtEq
+                    | BinaryOp::Lt
+                    | BinaryOp::Gt
+                    | BinaryOp::NotEq
+                    | BinaryOp::In
+                    | BinaryOp::Or
+                    | BinaryOp::Implies
+            ) || (matches!(op, BinaryOp::Eq)
+                && !matches!(
+                    lhs.ty,
+                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
+                ));
+            if fixed_eligible && let Some(res) = try_eval_fixed_constraint(expr, env, acc, control)
+            {
+                return res;
             }
+            lower_binary_constraint(*op, lhs, rhs, env, acc)
         }
-        TypedExprKind::Binary { op, lhs, rhs } => lower_binary_constraint(*op, lhs, rhs, env, acc),
         TypedExprKind::Quant {
             kind,
             var,
@@ -482,79 +428,8 @@ pub(crate) fn lower_constraint_formula(
             }
         }
         _ => {
-            if depth == 0
-                && env.var_polys.is_empty()
-                && !expr_touches_mutable_or_search(
-                    expr,
-                    &MutableScanCtx {
-                        ir: acc.ir,
-                        module_name: acc.module_name,
-                        using_schemas: &acc.snap.using_schemas,
-                        entity_params: acc.entity_params,
-                        search_vars: acc.search_vars,
-                        mutable_type_fields: acc.mutable_type_fields,
-                    },
-                )
-            {
-                match eval_fixed_when(
-                    acc.ir,
-                    acc.snap_id,
-                    acc.module_name,
-                    acc.snap,
-                    expr,
-                    acc.tup,
-                    control,
-                ) {
-                    WhenEvalResult::True => return None,
-                    WhenEvalResult::False => {
-                        let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
-                            Ok(s) => s,
-                            Err(e) => {
-                                return Some(poly_err_to_solve_outcome(
-                                    &e,
-                                    Some(acc.snap_id),
-                                    None,
-                                    acc.locs.clone(),
-                                ));
-                            }
-                        };
-                        acc.equalities.push(LoweredConstraint {
-                            label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
-                            poly: PolyExpr::constant(one),
-                            locations: acc.locs.clone(),
-                        });
-                        return None;
-                    }
-                    WhenEvalResult::Missing { slots, .. } => {
-                        acc.missing_acc.extend(slots);
-                        return None;
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        return Some(SolveLowerOutcome::Interrupted { signal, detail });
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => {
-                        return Some(SolveLowerOutcome::Undetermined {
-                            code,
-                            limit_info,
-                            detail,
-                            missing_slots: BTreeSet::new(),
-                            locations: acc.locs.clone(),
-                        });
-                    }
-                    WhenEvalResult::Invalid(msg) => {
-                        return Some(SolveLowerOutcome::Undetermined {
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            limit_info: None,
-                            detail: msg,
-                            missing_slots: BTreeSet::new(),
-                            locations: acc.locs.clone(),
-                        });
-                    }
-                }
+            if let Some(res) = try_eval_fixed_constraint(expr, env, acc, control) {
+                return res;
             }
             Some(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -1050,6 +925,291 @@ pub(crate) enum WhenEvalResult {
     Interrupted(Signal, String),
 }
 
+const MAX_CONST_POLY_BITS: u64 = 4_096;
+
+fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
+    if depth > 64 {
+        return None;
+    }
+    match poly {
+        PolyExpr::Const(lit) => Some(lit.clone()),
+        PolyExpr::StateVar(_)
+        | PolyExpr::ArgVar(_)
+        | PolyExpr::ParamVar(_)
+        | PolyExpr::Unobserved { .. } => None,
+        PolyExpr::Neg(inner) => match poly_expr_to_const_scalar(inner, depth + 1)? {
+            ScalarLit::Z(n) => Some(ScalarLit::Z(-n)),
+            ScalarLit::Q { num, den } => ScalarLit::rat(-num, den),
+            ScalarLit::Fp { value, modulus } => ScalarLit::fp(-BigInt::from(value), modulus),
+        },
+        PolyExpr::Add(a, b) => {
+            let la = poly_expr_to_const_scalar(a, depth + 1)?;
+            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            match (la, lb) {
+                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
+                    let s = x + y;
+                    (s.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(s))
+                }
+                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
+                    let num = n1 * &d2 + n2 * &d1;
+                    let den = d1 * d2;
+                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
+                        return None;
+                    }
+                    ScalarLit::rat(num, den)
+                }
+                (
+                    ScalarLit::Fp {
+                        value: v1,
+                        modulus: m1,
+                    },
+                    ScalarLit::Fp {
+                        value: v2,
+                        modulus: m2,
+                    },
+                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) + BigInt::from(v2), m1),
+                _ => None,
+            }
+        }
+        PolyExpr::Sub(a, b) => {
+            let la = poly_expr_to_const_scalar(a, depth + 1)?;
+            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            match (la, lb) {
+                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
+                    let s = x - y;
+                    (s.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(s))
+                }
+                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
+                    let num = n1 * &d2 - n2 * &d1;
+                    let den = d1 * d2;
+                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
+                        return None;
+                    }
+                    ScalarLit::rat(num, den)
+                }
+                (
+                    ScalarLit::Fp {
+                        value: v1,
+                        modulus: m1,
+                    },
+                    ScalarLit::Fp {
+                        value: v2,
+                        modulus: m2,
+                    },
+                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) - BigInt::from(v2), m1),
+                _ => None,
+            }
+        }
+        PolyExpr::Mul(a, b) => {
+            let la = poly_expr_to_const_scalar(a, depth + 1)?;
+            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            match (la, lb) {
+                (ScalarLit::Z(x), ScalarLit::Z(y)) => {
+                    let p = x * y;
+                    (p.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(p))
+                }
+                (ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
+                    let num = n1 * n2;
+                    let den = d1 * d2;
+                    if num.bits() > MAX_CONST_POLY_BITS || den.bits() > MAX_CONST_POLY_BITS {
+                        return None;
+                    }
+                    ScalarLit::rat(num, den)
+                }
+                (
+                    ScalarLit::Fp {
+                        value: v1,
+                        modulus: m1,
+                    },
+                    ScalarLit::Fp {
+                        value: v2,
+                        modulus: m2,
+                    },
+                ) if m1 == m2 => ScalarLit::fp(BigInt::from(v1) * BigInt::from(v2), m1),
+                _ => None,
+            }
+        }
+        PolyExpr::Pow(base, exp) => {
+            if *exp > 64 {
+                return None;
+            }
+            let b = poly_expr_to_const_scalar(base, depth + 1)?;
+            match b {
+                ScalarLit::Z(x) => {
+                    let p = x.pow(*exp);
+                    (p.bits() <= MAX_CONST_POLY_BITS).then_some(ScalarLit::Z(p))
+                }
+                ScalarLit::Q { num, den } => {
+                    let n = num.pow(*exp);
+                    let d = den.pow(*exp);
+                    if n.bits() > MAX_CONST_POLY_BITS || d.bits() > MAX_CONST_POLY_BITS {
+                        return None;
+                    }
+                    ScalarLit::rat(n, d)
+                }
+                ScalarLit::Fp { value, modulus } => {
+                    let m = BigInt::from(modulus.clone());
+                    let p = BigInt::from(value).modpow(&BigInt::from(*exp), &m);
+                    ScalarLit::fp(p, modulus)
+                }
+            }
+        }
+    }
+}
+
+fn scalar_lit_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Option<IrValue> {
+    match (lit, ty) {
+        (ScalarLit::Z(n), ResolvedType::Z) => Some(IrValue::Int(n.clone())),
+        (ScalarLit::Z(n), ResolvedType::Q) => Some(IrValue::Rat(IrRat::from_int(n.clone()))),
+        (ScalarLit::Q { num, den }, ResolvedType::Z) if den.is_one() => {
+            Some(IrValue::Int(num.clone()))
+        }
+        (ScalarLit::Q { num, den }, ResolvedType::Q) => {
+            IrRat::try_new(num.clone(), den.clone()).map(IrValue::Rat)
+        }
+        (ScalarLit::Fp { value, modulus }, ResolvedType::Fp(p)) if modulus == p => {
+            Some(IrValue::Fp {
+                value: BigInt::from(value.clone()),
+                modulus: modulus.clone(),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn collect_free_vars(
+    expr: &TypedExpr,
+    bound: &BTreeSet<String>,
+    free: &mut BTreeMap<String, ResolvedType>,
+    depth: usize,
+) -> bool {
+    if depth > 64 {
+        return false;
+    }
+    if let TypedExprKind::Var(name) = &expr.kind {
+        if !bound.contains(name.as_str()) {
+            free.entry(name.clone()).or_insert_with(|| expr.ty.clone());
+        }
+        return true;
+    }
+    let mut ok = true;
+    for_each_scoped_child(expr, &mut |child| {
+        if !ok {
+            return;
+        }
+        if child.newly_bound.is_empty() {
+            if !collect_free_vars(child.expr, bound, free, depth + 1) {
+                ok = false;
+            }
+        } else {
+            let mut next_bound = bound.clone();
+            for b in &child.newly_bound {
+                next_bound.insert(b.clone());
+            }
+            if !collect_free_vars(child.expr, &next_bound, free, depth + 1) {
+                ok = false;
+            }
+        }
+    });
+    ok
+}
+
+fn collect_fixed_eval_bindings(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    acc: &FormulaLowerAcc<'_>,
+) -> Option<BTreeMap<String, EvalVal>> {
+    if acc.collector.is_some() {
+        return None;
+    }
+    if expr_touches_mutable_or_search(
+        expr,
+        &MutableScanCtx {
+            ir: acc.ir,
+            module_name: acc.module_name,
+            using_schemas: &acc.snap.using_schemas,
+            entity_params: acc.entity_params,
+            search_vars: acc.search_vars,
+            mutable_type_fields: acc.mutable_type_fields,
+        },
+    ) {
+        return None;
+    }
+    let mut free = BTreeMap::new();
+    if !collect_free_vars(expr, &BTreeSet::new(), &mut free, 0) {
+        return None;
+    }
+    let mut extra_env = BTreeMap::new();
+    for (vname, vty) in free {
+        if acc.tup.contains_key(&vname) {
+            continue;
+        }
+        let poly = env.var_polys.get(&vname)?;
+        let lit = poly_expr_to_const_scalar(poly, 0)?;
+        let ir_val = scalar_lit_to_ir_value(&lit, &vty)?;
+        extra_env.insert(vname, EvalVal::Known(ir_val));
+    }
+    Some(extra_env)
+}
+
+fn try_eval_fixed_constraint(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    acc: &mut FormulaLowerAcc<'_>,
+    control: &Control,
+) -> Option<Option<SolveLowerOutcome>> {
+    let extra_env = collect_fixed_eval_bindings(expr, env, acc)?;
+    let res =
+        match eval_fixed_when_with_env(acc.ir, acc.snap_id, expr, acc.tup, &extra_env, control) {
+            WhenEvalResult::True => None,
+            WhenEvalResult::False => {
+                let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        return Some(Some(poly_err_to_solve_outcome(
+                            &e,
+                            Some(acc.snap_id),
+                            None,
+                            acc.locs.clone(),
+                        )));
+                    }
+                };
+                acc.equalities.push(LoweredConstraint {
+                    label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
+                    poly: PolyExpr::constant(one),
+                    locations: acc.locs.clone(),
+                });
+                None
+            }
+            WhenEvalResult::Missing { slots, .. } => {
+                acc.missing_acc.extend(slots);
+                None
+            }
+            WhenEvalResult::Interrupted(signal, detail) => {
+                Some(SolveLowerOutcome::Interrupted { signal, detail })
+            }
+            WhenEvalResult::Undetermined {
+                code,
+                limit_info,
+                detail,
+            } => Some(SolveLowerOutcome::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            }),
+            WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: msg,
+                missing_slots: BTreeSet::new(),
+                locations: acc.locs.clone(),
+            }),
+        };
+    Some(res)
+}
+
 pub(crate) fn eval_fixed_when(
     ir: &UnifiedIr,
     snap_id: &str,
@@ -1057,6 +1217,17 @@ pub(crate) fn eval_fixed_when(
     _snap: &IrSnapshot,
     wexpr: &TypedExpr,
     tup: &BTreeMap<String, String>,
+    control: &Control,
+) -> WhenEvalResult {
+    eval_fixed_when_with_env(ir, snap_id, wexpr, tup, &BTreeMap::new(), control)
+}
+
+fn eval_fixed_when_with_env(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    wexpr: &TypedExpr,
+    tup: &BTreeMap<String, String>,
+    extra_env: &BTreeMap<String, EvalVal>,
     control: &Control,
 ) -> WhenEvalResult {
     let ctx = EvalCtx {
@@ -1076,6 +1247,9 @@ pub(crate) fn eval_fixed_when(
                 subject: sid.clone(),
             }),
         );
+    }
+    for (k, v) in extra_env {
+        env.insert(k.clone(), v.clone());
     }
     let mut trace = EvalTrace::default();
     match eval_expr(&ctx, wexpr, &env, &mut trace, 0) {

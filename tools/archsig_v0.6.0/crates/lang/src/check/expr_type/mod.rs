@@ -91,6 +91,19 @@ pub(crate) fn types_ref_compatible(a: &ResolvedType, b: &ResolvedType) -> bool {
         return true;
     }
     match (a, b) {
+        (ResolvedType::Option(a1), ResolvedType::Option(b1))
+        | (ResolvedType::List(a1), ResolvedType::List(b1))
+        | (ResolvedType::Set(a1), ResolvedType::Set(b1)) => types_ref_compatible(a1, b1),
+        (ResolvedType::Map(ak, av), ResolvedType::Map(bk, bv)) => {
+            types_ref_compatible(ak, bk) && types_ref_compatible(av, bv)
+        }
+        (ResolvedType::Tuple(as_), ResolvedType::Tuple(bs_)) => {
+            as_.len() == bs_.len()
+                && as_
+                    .iter()
+                    .zip(bs_.iter())
+                    .all(|(x, y)| types_ref_compatible(x, y))
+        }
         // 異なる所有者に属する `Owned<E, o1>` と `Owned<E, o2>` の混同は引き続き禁止する。
         (ResolvedType::Owned { .. }, ResolvedType::Owned { .. }) => false,
         _ => a.target_qname().is_some() && a.target_qname() == b.target_qname(),
@@ -101,14 +114,28 @@ pub(crate) fn types_ref_compatible(a: &ResolvedType, b: &ResolvedType) -> bool {
 ///
 /// `Owned<E, owner>` → `Ref<E>` / `Entity(E)` / `Arrow(E)` の widening は許可するが、
 /// 所有者未検証の `Ref<E>` / `Entity(E)` / 別所有者 `Owned` から `Owned<E, owner>` への narrowing は禁止する。
+/// 複合型（`Option` / `List` / `Set` / `Map` / `Tuple`）についても要素ごとに有向検査を再帰適用する。
 pub(crate) fn is_ref_assignable(actual: &ResolvedType, expected: &ResolvedType) -> bool {
     if actual == expected {
         return true;
     }
-    if matches!(expected, ResolvedType::Owned { .. }) {
-        return false;
+    match (actual, expected) {
+        (ResolvedType::Option(a1), ResolvedType::Option(e1))
+        | (ResolvedType::List(a1), ResolvedType::List(e1))
+        | (ResolvedType::Set(a1), ResolvedType::Set(e1)) => is_ref_assignable(a1, e1),
+        (ResolvedType::Map(ak, av), ResolvedType::Map(ek, ev)) => {
+            is_ref_assignable(ak, ek) && is_ref_assignable(av, ev)
+        }
+        (ResolvedType::Tuple(as_), ResolvedType::Tuple(es_)) => {
+            as_.len() == es_.len()
+                && as_
+                    .iter()
+                    .zip(es_.iter())
+                    .all(|(x, y)| is_ref_assignable(x, y))
+        }
+        (_, ResolvedType::Owned { .. }) => false,
+        _ => actual.target_qname().is_some() && actual.target_qname() == expected.target_qname(),
     }
-    actual.target_qname().is_some() && actual.target_qname() == expected.target_qname()
 }
 
 pub fn check_expr(
@@ -861,10 +888,10 @@ fn check_seq_lit(
             }
         });
     }
-    let mut elem_ty: Option<ResolvedType> = inner_exp.cloned();
+    let mut elem_ty: Option<ResolvedType> = None;
     let mut typed_items = Vec::with_capacity(items.len());
     for it in items {
-        let actual = check_expr(it, elem_ty.as_ref(), env, files)?;
+        let actual = check_expr(it, elem_ty.as_ref().or(inner_exp), env, files)?;
         if let Some(prev) = &elem_ty {
             if *prev != actual.ty {
                 return Err(span_err(

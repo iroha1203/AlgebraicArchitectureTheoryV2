@@ -92,7 +92,7 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
         }
         args::Command::Show(opts) => cmd_maint::run_show(opts, global, cwd, &mut stderr_buf),
         args::Command::Explain(opts) => {
-            cmd_explain::run_explain(opts, global, cwd, &mut stderr_buf)
+            cmd_explain::run_explain(opts, global, cwd, &control, &mut stderr_buf)
         }
         args::Command::Record(opts) => {
             cmd_record::run_record(opts, global, cwd, &control, &mut stderr_buf)
@@ -160,6 +160,52 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
 }
 
 pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
+    if let Some(sig) = err.interrupted_signal() {
+        return interrupted_envelope(command, sig);
+    }
+    if let Some(info) = err.resource_limit_info() {
+        let finding = archsig_ir::Finding {
+            id: "f_limit".to_owned(),
+            kind: archsig_ir::FindingKind::UndeterminedReason,
+            severity: archsig_ir::Severity::Blocking,
+            code: archsig_ir::FindingCode::Undetermined(
+                archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+            ),
+            title: "resource_limit_exceeded".to_owned(),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                err.message.clone(),
+                &[
+                    (
+                        "limit_name",
+                        archsig_ir::WireJson::Str(info.limit_name.clone()),
+                    ),
+                    ("limit", archsig_ir::WireJson::Nat(info.limit)),
+                    ("observed", archsig_ir::WireJson::Nat(info.observed)),
+                ],
+            ),
+            locations: Vec::new(),
+        };
+        let next_action = archsig_ir::NextAction::AskHuman {
+            gate: archsig_ir::HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "reduce_overlapping_exposes".to_owned(),
+                "simplify_scope".to_owned(),
+            ],
+            reason: format!(
+                "fixed IR guard `{}` ({}) exceeded (observed {}); reduce overlapping expose patches",
+                info.limit_name, info.limit, info.observed
+            ),
+        };
+        return ResponseEnvelope::noncompute(
+            command,
+            Verdict::Undetermined,
+            err.message.clone(),
+            vec![finding],
+            Vec::new(),
+            vec![next_action],
+        );
+    }
     let verdict = match err.exit {
         LangExitKind::Refuted => Verdict::Refuted,
         LangExitKind::Usage => Verdict::Usage,

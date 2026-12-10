@@ -192,7 +192,7 @@ pub(crate) fn check_binary(
                     )),
                 }
             } else {
-                if typed_lhs.ty.contains_fn() {
+                if typed_lhs.ty.contains_fn() || typed_rhs.ty.contains_fn() {
                     return Err(span_err(
                         files,
                         span,

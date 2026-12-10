@@ -1,9 +1,10 @@
 //! 統一ワークスペース／単独ファイル読込・上限検査・symlink 拒否・`--locked`・IR ローワリング。
 
 use crate::args::GlobalOpts;
+use archsig_common::control::Control;
 use archsig_common::fs::{read_bounded_no_symlink, reject_symlink_if_exists};
 use archsig_ir::error::fs_err_to_ir;
-use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache};
+use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_control};
 use archsig_lang::check::{
     CheckedBundle, WorkspaceLoadOptions, load_workspace_with_options, parse_adhoc_workspace,
 };
@@ -24,8 +25,13 @@ pub(crate) struct LoadedContext {
 }
 
 impl LoadedContext {
-    pub(crate) fn lower_ir(&mut self) -> IrResult<UnifiedIr> {
-        lower_bundle_with_cache(&self.bundle, Some(&self.root_dir), &mut self.source_cache)
+    pub(crate) fn lower_ir(&mut self, control: &Control) -> IrResult<UnifiedIr> {
+        lower_bundle_with_control(
+            &self.bundle,
+            Some(&self.root_dir),
+            &mut self.source_cache,
+            control,
+        )
     }
 }
 
