@@ -5,6 +5,7 @@ pub mod check;
 pub mod digest;
 pub mod error;
 pub mod fmt;
+pub(crate) mod fs_io;
 pub mod lexer;
 pub mod lock;
 pub mod parser;

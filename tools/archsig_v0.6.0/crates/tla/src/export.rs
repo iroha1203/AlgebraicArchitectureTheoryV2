@@ -24,7 +24,6 @@ use archsig_ir::{
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -106,7 +105,7 @@ impl TlaExportRequest {
     }
 }
 
-use archsig_ir::overlay::{HandleAssignments, extract_handle_assignments};
+use archsig_ir::overlay::{extract_handle_assignments, extract_subject_overlay_filtered};
 
 pub fn run_tla_export(
     ctx: TlaExportCtx<'_>,
@@ -154,7 +153,8 @@ pub fn run_tla_export(
         };
         let href = HandleRef::parse(raw_href)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        Some(extract_handle_assignments(&loaded, &href)?)
+        let ov = extract_handle_assignments(&loaded, &href)?;
+        Some((href, ov))
     } else {
         None
     };
@@ -181,12 +181,32 @@ pub fn run_tla_export(
     let snap = resolve_snapshot(
         ctx.ir,
         req.snapshot.as_deref(),
-        handle_ov.as_ref().and_then(|o| o.snapshot_id.as_deref()),
+        handle_ov
+            .as_ref()
+            .and_then(|(_, o)| o.snapshot_id.as_deref()),
     )?;
     let subject = resolve_subject(snap, &entity_full, req.subject.as_deref())?;
     let decoded_overrides = handle_ov
         .as_ref()
-        .map(|ov| decode_subject_overrides(ov, &subject.id))
+        .map(|(href, ov)| {
+            let overlay = extract_subject_overlay_filtered(
+                ov,
+                href,
+                &subject.id,
+                &["missing", "bool", "z", "ctor"],
+            )?;
+            for (_, entry) in overlay.override_iter() {
+                if let Some(IrValue::Ctor { args, .. }) = entry.as_known()
+                    && !args.is_empty()
+                {
+                    return Err(IrError::unsupported(
+                        "unsupported_handle_value",
+                        "non-nullary constructor candidate value is unsupported in TLA+ export",
+                    ));
+                }
+            }
+            Ok::<_, IrError>(overlay)
+        })
         .transpose()?;
 
     let module_name = req
@@ -420,75 +440,6 @@ pub fn run_tla_export(
             ("out_dir", WireJson::Str(req.out_dir.display().to_string())),
         ]),
     })
-}
-
-fn decode_subject_overrides(
-    ov: &HandleAssignments,
-    target_subject: &str,
-) -> IrResult<BTreeMap<(String, String), Option<IrValue>>> {
-    let mut decoded = BTreeMap::new();
-    for (sub, field, raw_val) in &ov.raw_assignments {
-        if sub == target_subject {
-            decoded.insert(
-                (sub.clone(), field.clone()),
-                decode_scalar_wire_value(raw_val)?,
-            );
-        }
-    }
-    Ok(decoded)
-}
-
-fn decode_scalar_wire_value(v: &WireJson) -> IrResult<Option<IrValue>> {
-    let obj = v.as_obj("IrValue")?;
-    let kind = obj
-        .get("kind")
-        .ok_or_else(|| IrError::invalid("invalid_handle", "IrValue missing `kind`"))?
-        .as_str("IrValue.kind")?;
-    match kind {
-        "missing" => Ok(None),
-        "bool" => Ok(Some(IrValue::Bool(
-            obj.get("v")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "bool IrValue missing `v`"))?
-                .as_bool("IrValue.v")?,
-        ))),
-        "z" => {
-            let raw = obj
-                .get("v")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "z IrValue missing `v`"))?
-                .as_str("IrValue.v")?;
-            let n = raw.parse::<BigInt>().map_err(|_| {
-                IrError::invalid("invalid_handle", format!("invalid Z value `{raw}`"))
-            })?;
-            Ok(Some(IrValue::Int(n)))
-        }
-        "ctor" => {
-            let path_raw = obj
-                .get("path")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "ctor IrValue missing `path`"))?
-                .as_str("IrValue.path")?;
-            let args = obj
-                .get("args")
-                .and_then(|v| match v {
-                    WireJson::Arr(a) => Some(a.as_slice()),
-                    _ => None,
-                })
-                .unwrap_or(&[]);
-            if !args.is_empty() {
-                return Err(IrError::unsupported(
-                    "unsupported_handle_value",
-                    "non-nullary constructor candidate value is unsupported in TLA+ export",
-                ));
-            }
-            Ok(Some(IrValue::Ctor {
-                path: path_raw.to_owned(),
-                args: Vec::new(),
-            }))
-        }
-        other => Err(IrError::unsupported(
-            "unsupported_handle_value",
-            format!("unsupported candidate value kind `{other}` for TLA+ export"),
-        )),
-    }
 }
 
 fn collect_law_module_decls<'a>(

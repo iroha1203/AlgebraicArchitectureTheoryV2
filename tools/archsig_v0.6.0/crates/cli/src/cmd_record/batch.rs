@@ -1,29 +1,29 @@
 //! `archsig record --batch <FILE|->` 一括記録コマンド実装。
 
+use super::batch_parse::{
+    has_non_null_field, opt_bool, opt_str, opt_str_list, parse_batch_branch_sets,
+    parse_batch_completes, parse_batch_items, parse_batch_removes, parse_batch_sets,
+    validate_batch_item_keys_and_modes,
+};
+use super::{
+    InterpBranchSpec, RecordItemSpec, TraceActionSpec, append_record_actions, append_trace_actions,
+    build_origin_decl, commit_record_batch, finish_record_outcome,
+    lower_interpretation_branch_action, parse_aliases, parse_source_anchor_cli,
+    resolve_record_workspace, split_subject_type,
+};
 use crate::args::{GlobalOpts, RecordOpts};
 use crate::cmd_maint::CmdResult;
-use crate::cmd_record::{
-    RecordActionSpec, append_record_actions, build_origin_decl, finish_record_outcome,
-    parse_expr_str, parse_param_str, parse_source_anchor_cli, parse_trace_entry_cli,
-    parse_type_expr_str, parse_type_ref_str, parse_value_expr_str, resolve_target_map_rel,
-    split_subject_type,
-};
-use crate::cmd_record_batch_parse::{
-    has_non_null_field, opt_bool, opt_str, opt_str_list, parse_batch_completes, parse_batch_items,
-    parse_batch_removes, parse_batch_sets, validate_batch_item_keys_and_modes,
-};
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{IrError, IrResult, WireJsonObject};
-use archsig_lang::ast::archmap::{BranchAssign, BranchDecl, BranchVal};
 use archsig_lang::ast::types::Param;
-use archsig_lang::parser::workspace::parse_workspace_file;
-use archsig_lang::record::{RecordAction, RecordBatchRequest, record_batch_opts};
-use archsig_lang::span::{SourceFile, Span};
+use archsig_lang::parser::{parse_expr_str, parse_param_str};
+use archsig_lang::record::RecordAction;
+use archsig_lang::span::Span;
 use std::io::Read;
 use std::path::Path;
 
-pub(crate) fn run_record_batch(
+pub(super) fn run_record_batch(
     opts: &RecordOpts,
     global: &GlobalOpts,
     cwd: &Path,
@@ -61,33 +61,7 @@ pub(crate) fn run_record_batch(
         .batch
         .as_deref()
         .ok_or_else(|| IrError::usage("missing_batch", "`--batch` requires a path or `-`"))?;
-
-    let ws_path = global
-        .workspace
-        .as_ref()
-        .map(|p| resolve_cli_path(cwd, p))
-        .unwrap_or_else(|| cwd.join("archsig.workspace"));
-    if !ws_path.exists() {
-        return Err(IrError::invalid(
-            "missing_workspace",
-            format!(
-                "`{}` not found (pass --workspace or run `archsig init`)",
-                ws_path.display()
-            ),
-        ));
-    }
-    let ws_dir = ws_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let ws_src = SourceFile::new(
-        0,
-        ws_path.display().to_string(),
-        read_bounded_utf8(&ws_path, global.max_file_bytes)?,
-    );
-    let ws_ast = parse_workspace_file(&ws_src)?;
-    let map_rel_path = resolve_target_map_rel(&ws_ast, ws_dir, cwd, global, opts)?;
-    let root_ov = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+    let (ws_path, _ws_dir, map_rel_path, root_ov) = resolve_record_workspace(global, cwd)?;
 
     let raw_text = read_batch_text(batch_src, cwd, global.max_file_bytes)?;
     let items = parse_batch_items(&raw_text)?;
@@ -103,20 +77,14 @@ pub(crate) fn run_record_batch(
         lower_batch_item(idx + 1, item, opts, &mut actions)?;
     }
 
-    let outcome = record_batch_opts(
+    let outcome = commit_record_batch(
         &ws_path,
         &map_rel_path,
-        RecordBatchRequest {
-            module_name: None,
-            new_origin: None,
-            reuse_origin_if_identical: true,
-            actions,
-            max_file_bytes: Some(global.max_file_bytes),
-        },
+        None,
+        actions,
+        global,
         root_ov.as_deref(),
-        global.no_fsync,
     )?;
-
     finish_record_outcome(outcome, Some(items.len()), global, stderr)
 }
 
@@ -130,7 +98,7 @@ fn read_batch_text(src: &str, cwd: &Path, max_file_bytes: u64) -> IrResult<Strin
             .map_err(|e| IrError::io_error(format!("failed to read stdin: {e}")))?;
         if (buf.len() as u64) > max_file_bytes {
             return Err(IrError::invalid(
-                "file_too_large",
+                "input_too_large",
                 format!("stdin batch exceeds `--max-file-bytes` ({max_file_bytes} bytes)"),
             ));
         }
@@ -237,47 +205,23 @@ fn lower_batch_item(
             .to_owned();
         let params: Vec<Param> = opt_str_list(item, "param", "params", item_no)?
             .iter()
-            .map(|r| parse_param_str(r))
+            .map(|r| parse_param_str(r).map_err(IrError::from))
             .collect::<IrResult<_>>()?;
         let where_expr = opt_str(item, "where", item_no)?
-            .map(parse_expr_str)
+            .map(|w| parse_expr_str(w).map_err(IrError::from))
             .transpose()?;
-        let sets = parse_batch_sets(item, item_no, false, true)?;
-        let mut assigns = Vec::with_capacity(sets.len());
-        for s in sets {
-            let (subj, field) = s.field.split_once('.').ok_or_else(|| {
-                IrError::usage(
-                    "invalid_set",
-                    format!(
-                        "batch item #{item_no}: interpretation set key must be `subject.field`"
-                    ),
-                )
-            })?;
-            let bval = match parse_value_expr_str(&s.value_raw) {
-                Ok(v) => BranchVal::Value(v),
-                Err(_) => BranchVal::Expr(parse_expr_str(&s.value_raw)?),
-            };
-            assigns.push(BranchAssign {
-                subject: subj.to_owned(),
-                field: field.to_owned(),
-                value: bval,
-                anchor: s.anchor,
-                span: sp,
-            });
-        }
-        actions.push(RecordAction::AddInterpretationBranch {
-            interp_id: interp_id.to_owned(),
+        let branch_sets = parse_batch_branch_sets(item, item_no)?;
+        actions.push(lower_interpretation_branch_action(InterpBranchSpec {
+            interp_id,
             on_snapshot: on_snap,
-            branch: BranchDecl {
-                id: branch_id,
-                params,
-                where_expr,
-                by_origin: origin_id.to_owned(),
-                anchor: at_anchor,
-                assigns,
-                span: sp,
-            },
-        });
+            branch_id,
+            params,
+            where_expr,
+            sets: branch_sets,
+            origin_id,
+            anchor: at_anchor,
+            span: sp,
+        }));
         return Ok(());
     }
 
@@ -288,32 +232,12 @@ fn lower_batch_item(
                 format!("batch item #{item_no}: `trace` requires `on`"),
             )
         })?;
-        let mut on_types = Vec::new();
-        let mut trace_subj = None;
-        for part in raw_on.split(',') {
-            let t = part.trim();
-            if t.is_empty() {
-                continue;
-            }
-            if t.starts_with('@') {
-                trace_subj = Some(t.trim_start_matches('@').to_owned());
-            } else {
-                on_types.push(parse_type_ref_str(t)?);
-            }
-        }
-        if on_types.is_empty() {
-            return Err(IrError::usage(
-                "missing_on",
-                format!("batch item #{item_no}: `trace` `--on` requires at least one TypeRef"),
-            ));
-        }
         let obs_raw = opt_str(item, "observing", item_no)?.ok_or_else(|| {
             IrError::usage(
                 "missing_observing",
                 format!("batch item #{item_no}: `trace` requires `observing`"),
             )
         })?;
-        let observing = parse_type_expr_str(obs_raw)?;
         let entries = opt_str_list(item, "entry", "entries", item_no)?;
         if entries.is_empty() {
             return Err(IrError::usage(
@@ -321,27 +245,21 @@ fn lower_batch_item(
                 format!("batch item #{item_no}: `trace` requires at least one entry"),
             ));
         }
-        for e in entries {
-            actions.push(RecordAction::AddTraceEntry {
-                trace_id: trace_id.to_owned(),
-                on_types: on_types.clone(),
-                subject: trace_subj.clone(),
-                observing: observing.clone(),
-                by_origin: origin_id.to_owned(),
-                anchor: at_anchor.clone(),
-                entry: parse_trace_entry_cli(&e)?,
-            });
-        }
-        return Ok(());
+        return append_trace_actions(
+            TraceActionSpec {
+                trace_id,
+                raw_on,
+                obs_raw,
+                entries: &entries,
+                origin_id,
+                anchor: &at_anchor,
+                batch_item_no: Some(item_no),
+            },
+            actions,
+        );
     }
 
-    if !is_cand && !aliases.is_empty() {
-        return Err(IrError::usage(
-            "alias_requires_candidate",
-            format!("batch item #{item_no}: `alias` requires `candidate: true`"),
-        ));
-    }
-
+    let parsed_aliases = parse_aliases(&aliases, is_cand, Some(item_no))?;
     let snap_id = snap_opt
         .ok_or_else(|| {
             IrError::usage(
@@ -353,7 +271,7 @@ fn lower_batch_item(
 
     let has_sets = has_non_null_field(item, "set");
     let (subject, sets) = if is_cand {
-        let sets = parse_batch_sets(item, item_no, subject_opt.is_some(), false)?;
+        let sets = parse_batch_sets(item, item_no, subject_opt.is_some())?;
         let subj = match subject_opt {
             Some(subj_arg) if subj_arg.contains(':') => {
                 Some((split_subject_type(subj_arg)?.0, None))
@@ -373,28 +291,16 @@ fn lower_batch_item(
         (subj, sets)
     } else if let Some(subj_arg) = subject_opt {
         let (sid, ty) = split_subject_type(subj_arg)?;
-        let sets = parse_batch_sets(item, item_no, true, false)?;
+        let sets = parse_batch_sets(item, item_no, true)?;
         (Some((sid, Some(ty))), sets)
     } else if has_sets {
-        (None, parse_batch_sets(item, item_no, false, false)?)
+        (None, parse_batch_sets(item, item_no, false)?)
     } else {
         (None, Vec::new())
     };
-    let parsed_aliases = aliases
-        .into_iter()
-        .map(|al| {
-            let (lhs, rhs) = al.split_once("==").ok_or_else(|| {
-                IrError::usage(
-                    "invalid_alias",
-                    format!("batch item #{item_no}: `alias` expects S1==S2, got `{al}`"),
-                )
-            })?;
-            Ok((lhs.trim().to_owned(), rhs.trim().to_owned()))
-        })
-        .collect::<IrResult<Vec<_>>>()?;
     let completes = parse_batch_completes(item, item_no, origin_id, &at_anchor, sp)?;
     append_record_actions(
-        RecordActionSpec {
+        RecordItemSpec {
             snapshot_id: &snap_id,
             extends: extends_opt.map(str::to_owned),
             origin_id,

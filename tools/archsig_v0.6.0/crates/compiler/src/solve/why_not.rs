@@ -40,7 +40,163 @@ use archsig_ir::{
     SnapshotOverlay, UndeterminedCode, Verdict, WireJson, format_typed_expr,
 };
 use archsig_shigure::ir::term::ScalarLit;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// 構文解析・重複検証済みの `--why-not` 割当中間表現。
+#[derive(Clone, Debug)]
+pub struct ParsedWhyNotAssignment {
+    pub subject: String,
+    pub field: String,
+    pub value_expr: archsig_lang::ast::archmap::ValueExpr,
+    pub raw_repr: String,
+}
+
+/// `--why-not <subject>.<field>=<value>` 引数列を構文解析し、重複スロットを拒否する。
+pub fn parse_why_not_assignments(raws: &[String]) -> IrResult<Vec<ParsedWhyNotAssignment>> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::with_capacity(raws.len());
+    for raw in raws {
+        let (lhs, val_raw) = raw.split_once('=').ok_or_else(|| {
+            IrError::usage(
+                "invalid_why_not",
+                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
+            )
+        })?;
+        let (subj, field) = lhs.trim().split_once('.').ok_or_else(|| {
+            IrError::usage(
+                "invalid_why_not",
+                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
+            )
+        })?;
+        let subj = subj.trim();
+        let field = field.trim();
+        if subj.is_empty() || field.is_empty() || field.contains('.') {
+            return Err(IrError::usage(
+                "invalid_why_not",
+                format!("invalid slot `{lhs}` in `--why-not`; expected `<subject>.<field>`"),
+            ));
+        }
+        if !seen.insert((subj.to_owned(), field.to_owned())) {
+            return Err(IrError::usage(
+                "duplicate_why_not_slot",
+                format!("duplicate `--why-not` assignment for `{subj}.{field}`"),
+            ));
+        }
+        let value_expr = archsig_lang::parser::parse_value_expr_str(val_raw.trim())?;
+        let raw_repr = format!("{subj}.{field}={}", val_raw.trim());
+        out.push(ParsedWhyNotAssignment {
+            subject: subj.to_owned(),
+            field: field.to_owned(),
+            value_expr,
+            raw_repr,
+        });
+    }
+    Ok(out)
+}
+
+/// 解析済み `--why-not` 割当列を対象スナップショットとスキーマ上で型検査し `WhyNotAssignment` 列へ変換する。
+pub fn typecheck_why_not_assignments(
+    parsed: &[ParsedWhyNotAssignment],
+    snap_opt: Option<&str>,
+    ir: &archsig_ir::UnifiedIr,
+    catalog: &archsig_lang::check::schema::CheckedSchemaCatalog,
+) -> IrResult<Vec<crate::WhyNotAssignment>> {
+    let snap_id = crate::resolve_target_snapshot_for_ir(ir, snap_opt)?;
+    let snap = ir.object_model.snapshots.get(&snap_id).ok_or_else(|| {
+        IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
+    })?;
+
+    let snapshot_subjects: BTreeMap<String, String> = snap
+        .subjects
+        .iter()
+        .map(|(k, s)| (k.clone(), s.type_qname.clone()))
+        .collect();
+    let subject_owners: BTreeMap<String, Option<String>> = snap
+        .subjects
+        .iter()
+        .map(|(k, s)| (k.clone(), s.owned_by.clone()))
+        .collect();
+    let mut all_snapshot_subjects = HashMap::new();
+    let mut all_snapshot_owners = HashMap::new();
+    for (sid, s) in &ir.object_model.snapshots {
+        for (sub_id, subj) in &s.subjects {
+            all_snapshot_subjects.insert((sid.clone(), sub_id.clone()), subj.type_qname.clone());
+            all_snapshot_owners.insert((sid.clone(), sub_id.clone()), subj.owned_by.clone());
+        }
+    }
+    let empty_branch_params = HashMap::new();
+    let vctx = archsig_lang::check::value_type::ValueTypeCtx {
+        snapshot_id: Some(&snap_id),
+        using_schemas: &snap.using_schemas,
+        catalog,
+        snapshot_subjects: &snapshot_subjects,
+        all_snapshot_subjects: &all_snapshot_subjects,
+        branch_params: &empty_branch_params,
+        subject_owners: &subject_owners,
+        all_snapshot_owners: &all_snapshot_owners,
+        expected_owner_subject: None,
+    };
+
+    let mut out = Vec::with_capacity(parsed.len());
+    for item in parsed {
+        let subj_id = &item.subject;
+        let field_name = &item.field;
+        let subj = snap.subjects.get(subj_id).ok_or_else(|| {
+            IrError::invalid(
+                "unknown_subject",
+                format!("unknown subject `{subj_id}` in snapshot `{snap_id}`"),
+            )
+        })?;
+        let field_ty = subj
+            .fields
+            .get(field_name)
+            .map(|fs| match fs {
+                archsig_ir::FieldState::Known { ty, .. }
+                | archsig_ir::FieldState::Missing { ty } => ty.clone(),
+            })
+            .or_else(|| {
+                catalog
+                    .entities
+                    .get(&subj.type_qname)
+                    .and_then(|e| {
+                        e.fields
+                            .iter()
+                            .find(|f| &f.name == field_name)
+                            .map(|f| f.ty.clone())
+                    })
+                    .or_else(|| {
+                        catalog.arrows.get(&subj.type_qname).and_then(|a| {
+                            a.fields
+                                .iter()
+                                .find(|f| &f.name == field_name)
+                                .map(|f| f.ty.clone())
+                        })
+                    })
+            })
+            .ok_or_else(|| {
+                IrError::invalid(
+                    "unknown_field",
+                    format!(
+                        "unknown field `{field_name}` on `{}` (`{subj_id}`)",
+                        subj.type_qname
+                    ),
+                )
+            })?;
+        let value = archsig_lang::check::value_type::check_value_expr(
+            &item.value_expr,
+            &field_ty,
+            &vctx,
+            &[],
+        )?;
+        out.push(crate::WhyNotAssignment {
+            subject: subj_id.clone(),
+            field: field_name.clone(),
+            value,
+            raw_repr: item.raw_repr.clone(),
+        });
+    }
+    Ok(out)
+}
 
 struct WhyNotCtx<'a> {
     ctx: &'a CompileCtx<'a>,

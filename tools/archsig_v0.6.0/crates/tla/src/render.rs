@@ -2,11 +2,12 @@
 
 use crate::TLA_MAPPING_FORMAT;
 use archsig_common::control::Signal;
-use archsig_ir::store::{StoredHandle, compute_handle_id, save_evidence_opts, save_handle_opts};
+use archsig_ir::store::compute_handle_id;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, InterruptKind, IrResult,
-    MissingSlot, NextAction, ProofScope, ProofScopeKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
-    ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson, resolve_exit_code,
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FinalizeOutcomeArgs, Finding,
+    InterruptKind, InterruptedOutcomeArgs, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson, finalize_and_persist_outcome,
+    finalize_interrupted_outcome,
 };
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -256,7 +257,7 @@ pub fn build_mapping_wire(input: MappingBuildInput<'_>) -> WireJson {
         ),
         (
             "semantics".to_owned(),
-            WireJson::Str(RESPONSE_SEMANTICS.to_owned()),
+            WireJson::Str(archsig_ir::RESPONSE_SEMANTICS.to_owned()),
         ),
         ("module".to_owned(), WireJson::Str(meta.module.to_owned())),
         (
@@ -359,71 +360,35 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
         args.canonical_args,
         args.limits_digest,
     );
-    let exit_code = resolve_exit_code(args.verdict, args.interrupt_kind)?;
-    let evidence_ref = format!(".archsig/evidence/{handle}.json");
-
-    let envelope = ResponseEnvelope {
-        format: RESPONSE_FORMAT.to_owned(),
-        semantics: RESPONSE_SEMANTICS.to_owned(),
-        command: args.display_command.to_owned(),
+    finalize_and_persist_outcome(FinalizeOutcomeArgs {
+        handle,
+        display_command: args.display_command,
+        ir_digest: args.ir_digest,
+        ir: args.ir,
+        state_dir: args.state_dir,
+        cache_key: None,
+        no_cache: true,
+        no_fsync: args.no_fsync,
         verdict: args.verdict,
-        exit_code,
         interrupt_kind: args.interrupt_kind,
-        handle: Some(handle.clone()),
         summary: args.summary,
         findings: args.findings,
         candidates: args.candidates,
         missing_slots: args.missing_slots,
         next_actions: args.next_actions,
-        proof_scope: Some(ProofScope {
-            scope_kind: args.scope_kind,
-            backends_used: vec![BackendKind::TlaBridge],
-            source_freshness: args.source_freshness,
-            applicability_satisfied: args.applicability_satisfied,
-            bounded: args.bounded,
-            vacuously_true_empty_fiber: false,
-            reevaluation_verified: args.reevaluation_verified,
-            caveat: args.caveat,
-        }),
-        evidence_ref: Some(evidence_ref),
-        issues: Vec::new(),
-    };
-    envelope.validate(true)?;
-
-    let inputs_doc = match args.ir {
-        Some(ir) => archsig_ir::explain_facts::inject_observed_facts_for_envelope(
-            ir,
-            args.inputs_doc,
-            Some(&envelope),
-        ),
-        None => args.inputs_doc,
-    };
-
-    let evidence = EvidenceDoc {
-        inputs: inputs_doc,
-        ir_digest: args.ir_digest.to_owned(),
+        scope_kind: args.scope_kind,
+        backends_used: vec![BackendKind::TlaBridge],
+        source_freshness: args.source_freshness,
+        applicability_satisfied: args.applicability_satisfied,
+        bounded: args.bounded,
+        vacuously_true_empty_fiber: false,
+        reevaluation_verified: args.reevaluation_verified,
+        caveat: args.caveat,
         applicability_checks: args.applicability_checks,
         certificates: args.certificates,
-        reevaluation: args.reevaluation_doc,
-    };
-
-    if let Some(sd) = args.state_dir
-        && args.verdict != Verdict::Interrupted
-    {
-        save_evidence_opts(sd, &handle, &evidence, args.no_fsync)?;
-        save_handle_opts(
-            sd,
-            &StoredHandle {
-                handle,
-                command: args.display_command.to_owned(),
-                ir_digest: args.ir_digest.to_owned(),
-                envelope: envelope.clone(),
-            },
-            args.no_fsync,
-        )?;
-    }
-
-    Ok((envelope, evidence))
+        reevaluation_doc: args.reevaluation_doc,
+        inputs_doc: args.inputs_doc,
+    })
 }
 
 pub struct TlaInterruptedArgs<'a> {
@@ -442,36 +407,23 @@ pub struct TlaInterruptedArgs<'a> {
 pub fn finalize_tla_interrupted(
     args: TlaInterruptedArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let interrupt_kind = match args.signal {
-        Signal::Int => InterruptKind::Sigint,
-        Signal::Term => InterruptKind::Sigterm,
-        Signal::Timeout => InterruptKind::Timeout,
-    };
-    finalize_tla_outcome(TlaOutcomeArgs {
-        handle_command: args.handle_command,
+    let handle = compute_handle_id(
+        args.handle_command,
+        args.ir_digest,
+        args.canonical_args,
+        args.limits_digest,
+    );
+    finalize_interrupted_outcome(InterruptedOutcomeArgs {
+        handle,
         display_command: args.display_command,
         ir_digest: args.ir_digest,
-        limits_digest: args.limits_digest,
-        canonical_args: args.canonical_args,
         state_dir: args.state_dir,
         no_fsync: args.no_fsync,
         source_freshness: args.source_freshness,
-        verdict: Verdict::Interrupted,
-        interrupt_kind: Some(interrupt_kind),
-        summary: format!("{} interrupted before completion", args.display_command),
-        findings: Vec::new(),
-        candidates: Vec::new(),
-        missing_slots: Vec::new(),
-        next_actions: Vec::new(),
         scope_kind: ProofScopeKind::BoundedModelCheck,
-        applicability_satisfied: false,
-        bounded: false,
-        reevaluation_verified: false,
-        caveat: "interrupted cooperatively before completion".to_owned(),
-        applicability_checks: Vec::new(),
-        certificates: BTreeMap::new(),
-        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-        ir: None,
+        backends_used: vec![BackendKind::TlaBridge],
+        signal: args.signal,
+        summary: format!("{} interrupted before completion", args.display_command),
         inputs_doc: args.inputs_doc,
     })
 }

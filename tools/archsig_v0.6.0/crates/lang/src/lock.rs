@@ -7,11 +7,14 @@ use crate::digest::compute_schema_digests;
 use crate::error::{LangError, LangResult};
 use crate::fmt::archmap::format_archmap_file;
 use crate::fmt::lock::format_lock_file;
+use crate::fs_io::{
+    read_bounded_opt_no_symlink, read_no_symlink, reject_symlink_if_exists, reject_symlink_rel,
+    write_atomic_no_symlink_opts,
+};
 use crate::parser::archmap::parse_archmap_file;
 use crate::parser::lock::parse_lock_file;
 use crate::source_cache::SourceFileCache;
 use crate::span::SourceFile;
-use archsig_common::fs::{self as cfs, FsError, FsErrorKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -903,57 +906,6 @@ fn rewrite_archmap_anchors(
     changed
 }
 
-fn fs_err_to_lang(err: FsError) -> LangError {
-    let out = match err.kind {
-        FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
-        FsErrorKind::TooLarge => LangError::invalid("input_too_large", err.message),
-        FsErrorKind::NotFound | FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
-            LangError::invalid("invalid_source_file", err.message)
-        }
-        FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),
-        _ => LangError::error("io_write_failed", err.message),
-    };
-    if let Some(path) = err.path {
-        out.with_path(path)
-    } else {
-        out
-    }
-}
-
-pub fn read_no_symlink(path: &Path) -> LangResult<String> {
-    cfs::read_no_symlink(path).map_err(fs_err_to_lang)
-}
-
-pub fn read_bounded_opt_no_symlink(path: &Path, max_bytes: Option<u64>) -> LangResult<String> {
-    match max_bytes {
-        Some(limit) => {
-            let bytes = cfs::read_bounded_no_symlink(path, limit).map_err(fs_err_to_lang)?;
-            String::from_utf8(bytes).map_err(|e| {
-                LangError::invalid(
-                    "invalid_source_file",
-                    format!("file `{}` is not valid UTF-8: {e}", path.display()),
-                )
-                .with_path(path.display().to_string())
-            })
-        }
-        None => read_no_symlink(path),
-    }
-}
-
-pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
-    read_rel_bounded_opt_no_symlink(base, rel, None)
-}
-
-pub fn read_rel_bounded_opt_no_symlink(
-    base: &Path,
-    rel: &str,
-    max_bytes: Option<u64>,
-) -> LangResult<String> {
-    let full = resolve_rel_path(base, rel)?;
-    reject_symlink_rel(base, rel)?;
-    read_bounded_opt_no_symlink(&full, max_bytes)
-}
-
 pub fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {
     write_lock_atomic_opts(path, lock, false)
 }
@@ -961,22 +913,6 @@ pub fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {
 pub fn write_lock_atomic_opts(path: &Path, lock: &LockFile, no_fsync: bool) -> LangResult<()> {
     let text = format_lock_file(lock);
     write_atomic_no_symlink_opts(path, text.as_bytes(), no_fsync)
-}
-
-pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
-    write_atomic_no_symlink_opts(path, bytes, false)
-}
-
-pub fn write_atomic_no_symlink_opts(path: &Path, bytes: &[u8], no_fsync: bool) -> LangResult<()> {
-    cfs::write_atomic_no_symlink_opts(path, bytes, no_fsync).map_err(fs_err_to_lang)
-}
-
-pub fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
-    cfs::reject_symlink_if_exists(path).map_err(fs_err_to_lang)
-}
-
-pub fn reject_symlink_rel(base: &Path, rel: &str) -> LangResult<()> {
-    cfs::reject_symlink_rel(base, rel).map_err(fs_err_to_lang)
 }
 
 /// 既存の `LockFile` パース用公開ラッパ（診断・テスト用）。

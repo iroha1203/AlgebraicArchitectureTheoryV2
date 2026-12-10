@@ -7,7 +7,7 @@ use crate::render::{ActionSpec, FieldSpec, IntBound, InvariantSpec, ScalarKind};
 use archsig_ir::model::{
     FieldState, IrInvariant, IrOperation, IrSnapshot, IrSubject, IrValue, UnifiedIr,
 };
-use archsig_ir::{IrError, IrResult};
+use archsig_ir::{IrError, IrResult, SnapshotOverlay};
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,7 +16,7 @@ pub(crate) struct CollectFieldsInput<'a> {
     pub(crate) snap: &'a IrSnapshot,
     pub(crate) subject: &'a IrSubject,
     pub(crate) entity_full: &'a str,
-    pub(crate) overrides: Option<&'a BTreeMap<(String, String), Option<IrValue>>>,
+    pub(crate) overrides: Option<&'a SnapshotOverlay>,
     pub(crate) req: &'a TlaExportRequest,
 }
 
@@ -74,9 +74,8 @@ pub(crate) fn collect_export_fields(
     let mut field_to_var = BTreeMap::new();
     for (short_name, fstate) in &subject.fields {
         let full_name = format!("{entity_full}.{short_name}");
-        let ov_val = overrides.and_then(|ov| ov.get(&(subject.id.clone(), short_name.clone())));
-        let eff = match ov_val {
-            Some(opt) => opt.as_ref(),
+        let eff = match overrides.and_then(|ov| ov.get_override(&subject.id, short_name)) {
+            Some(entry) => entry.as_known(),
             None => match fstate {
                 FieldState::Known { value, .. } => Some(value),
                 FieldState::Missing { .. } => None,

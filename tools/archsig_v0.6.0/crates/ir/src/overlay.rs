@@ -281,6 +281,40 @@ pub fn extract_overlay_from_handle(
     Ok(overlay)
 }
 
+/// 指定 `target_subject` のオーバーレイのみ抽出し、`allowed_kinds` 以外を `unsupported_handle_value` (exit 69) で拒否する。
+pub fn extract_subject_overlay_filtered(
+    ov: &HandleAssignments,
+    href: &HandleRef,
+    target_subject: &str,
+    allowed_kinds: &[&str],
+) -> IrResult<SnapshotOverlay> {
+    let mut overlay = SnapshotOverlay {
+        snapshot_id: ov.snapshot_id.clone(),
+        source_handle: Some(href.handle.clone()),
+        candidate_index: Some(ov.candidate_index),
+        ..Default::default()
+    };
+    for (subject, field, raw_val) in &ov.raw_assignments {
+        if subject != target_subject {
+            continue;
+        }
+        let obj = raw_val.as_obj("IrValue")?;
+        let kind = obj
+            .get("kind")
+            .ok_or_else(|| IrError::invalid("invalid_handle", "IrValue missing `kind`"))?
+            .as_str("IrValue.kind")?;
+        if !allowed_kinds.contains(&kind) {
+            return Err(IrError::unsupported(
+                "unsupported_handle_value",
+                format!("unsupported candidate value kind `{kind}`"),
+            ));
+        }
+        let ir_val = decode_wire_opt_ir_value(raw_val)?;
+        overlay.insert_opt((subject.clone(), field.clone()), ir_val);
+    }
+    Ok(overlay)
+}
+
 /// 候補オーバーレイ値 (`Option<IrValue>`) を `WireJson` へ直列化する (`None` = `"missing"`)。
 pub fn encode_opt_ir_value(val: Option<&IrValue>) -> WireJson {
     match val {
@@ -524,10 +558,12 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
                 .and_then(|x| x.as_str("path").ok())
                 .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Ctor IrValue"))?
                 .to_owned();
-            let arr = obj
-                .get("args")
-                .and_then(|x| x.as_arr("args").ok())
-                .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Ctor args"))?;
+            let arr = match obj.get("args") {
+                Some(x) => x
+                    .as_arr("args")
+                    .map_err(|_| IrError::invalid("invalid_handle", "invalid Ctor args"))?,
+                None => &[],
+            };
             let mut args = Vec::with_capacity(arr.len());
             for a in arr {
                 args.push(decode_wire_ir_value(a)?);

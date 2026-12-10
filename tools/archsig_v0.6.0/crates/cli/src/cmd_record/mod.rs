@@ -1,8 +1,11 @@
-//! `archsig record` コマンド実装（`execution.md §3.1`・`inputs.md §4.3`）。
+//! `archsig record` コマンド実装（単発／一括トランザクション共通の型安全 `.archmap` 記録アダプタ）。
 
+mod batch;
+mod batch_parse;
+
+use self::batch_parse::ParsedSetEntry;
 use crate::args::{GlobalOpts, RecordOpts};
 use crate::cmd_maint::CmdResult;
-use crate::cmd_record_batch_parse::ParsedSetEntry;
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
@@ -10,22 +13,46 @@ use archsig_ir::{
 };
 use archsig_lang::ast::archmap::{
     ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, CompleteDecl, FieldAssign,
-    OriginDecl, OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry,
-    UpdateDecl, ValueExpr,
+    OriginDecl, OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, UpdateDecl,
+    ValueExpr,
 };
-use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
+use archsig_lang::ast::types::{Param, TypeRef};
 use archsig_lang::check::resolve_rel_path;
-use archsig_lang::lexer::lex_source;
-use archsig_lang::parser::Parser;
-use archsig_lang::parser::archmap::{
-    parse_archmap_file, parse_source_anchor_str, parse_trace_entry, parse_value_expr,
-};
-use archsig_lang::parser::expr::parse_expr;
-use archsig_lang::parser::types::{parse_param, parse_type_expr, parse_type_ref};
+use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::workspace::parse_workspace_file;
+use archsig_lang::parser::{
+    parse_complete_where_str, parse_expr_str, parse_param_str, parse_source_anchor_fragment,
+    parse_trace_entry_str, parse_type_expr_str, parse_type_ref_str, parse_value_expr_str,
+    parse_value_or_expr_str,
+};
 use archsig_lang::record::{RecordAction, RecordBatchRequest, RecordOutcome, record_batch_opts};
 use archsig_lang::span::{SourceFile, Span};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+struct ParsedBranchSetEntry {
+    subject: String,
+    field: String,
+    value: BranchVal,
+    anchor: Option<SourceAnchor>,
+}
+
+struct RecordItemSpec<'a> {
+    snapshot_id: &'a str,
+    extends: Option<String>,
+    origin_id: &'a str,
+    at_anchor: &'a Option<SourceAnchor>,
+    is_candidate: bool,
+    subject: Option<(String, Option<TypeRef>)>,
+    owned_by: Option<String>,
+    sets: Vec<ParsedSetEntry>,
+    has_sets: bool,
+    aliases: Vec<(String, String)>,
+    completes: Vec<CompleteDecl>,
+    removes: Vec<RemoveDecl>,
+    span: Span,
+    batch_item_no: Option<usize>,
+}
 
 pub(crate) fn run_record(
     opts: &RecordOpts,
@@ -45,36 +72,10 @@ pub(crate) fn run_record(
     }
 
     if opts.batch.is_some() {
-        return crate::cmd_record_batch::run_record_batch(opts, global, cwd, control, stderr);
+        return batch::run_record_batch(opts, global, cwd, control, stderr);
     }
 
-    let ws_path = global
-        .workspace
-        .as_ref()
-        .map(|p| resolve_cli_path(cwd, p))
-        .unwrap_or_else(|| cwd.join("archsig.workspace"));
-    if !ws_path.exists() {
-        return Err(IrError::invalid(
-            "missing_workspace",
-            format!(
-                "`{}` not found (pass --workspace or run `archsig init`)",
-                ws_path.display()
-            ),
-        ));
-    }
-    let ws_dir = ws_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let ws_src = SourceFile::new(
-        0,
-        ws_path.display().to_string(),
-        read_bounded_utf8(&ws_path, global.max_file_bytes)?,
-    );
-    let ws_ast = parse_workspace_file(&ws_src)?;
-
-    let map_rel_path = resolve_target_map_rel(&ws_ast, ws_dir, cwd, global, opts)?;
-    let root_ov = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+    let (ws_path, ws_dir, map_rel_path, root_ov) = resolve_record_workspace(global, cwd)?;
 
     let record_mode_count = [
         opts.interpretation.is_some(),
@@ -134,18 +135,13 @@ pub(crate) fn run_record(
                 remove: parse_remove_cli(rem_raw, opts.origin.as_deref())?,
             });
         }
-        let outcome = record_batch_opts(
+        let outcome = commit_record_batch(
             &ws_path,
             &map_rel_path,
-            RecordBatchRequest {
-                module_name: None,
-                new_origin: None,
-                reuse_origin_if_identical: true,
-                actions,
-                max_file_bytes: Some(global.max_file_bytes),
-            },
+            None,
+            actions,
+            global,
             root_ov.as_deref(),
-            global.no_fsync,
         )?;
         return finish_record_outcome(outcome, None, global, stderr);
     }
@@ -170,7 +166,7 @@ pub(crate) fn run_record(
         || !opts.completes.is_empty();
     let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none()
     {
-        origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id, global.max_file_bytes)?
+        origin_exists_in_target_map(&ws_dir, &map_rel_path, origin_id, global.max_file_bytes)?
     } else {
         false
     };
@@ -190,7 +186,6 @@ pub(crate) fn run_record(
         )?
     };
 
-    // 解釈分岐記録 (`--interpretation ID --on SNAP --branch ID ...`)
     if let Some(interp_id) = &opts.interpretation {
         let on_snap = opts.on.clone().ok_or_else(|| {
             IrError::usage(
@@ -207,10 +202,14 @@ pub(crate) fn run_record(
         let params: Vec<Param> = opts
             .branch_params
             .iter()
-            .map(|raw| parse_param_str(raw))
+            .map(|raw| parse_param_str(raw).map_err(IrError::from))
             .collect::<IrResult<_>>()?;
-        let where_expr = opts.where_expr.as_deref().map(parse_expr_str).transpose()?;
-        let mut assigns = Vec::with_capacity(opts.sets.len());
+        let where_expr = opts
+            .where_expr
+            .as_deref()
+            .map(|raw| parse_expr_str(raw).map_err(IrError::from))
+            .transpose()?;
+        let mut branch_sets = Vec::with_capacity(opts.sets.len());
         for s in &opts.sets {
             let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
                 IrError::usage(
@@ -224,82 +223,54 @@ pub(crate) fn run_record(
                     format!("`--interpretation --set` requires `subject.field=VAL`, got `{lhs}`"),
                 )
             })?;
-            let bval = match parse_value_expr_str(val_raw) {
-                Ok(v) => BranchVal::Value(v),
-                Err(_) => BranchVal::Expr(parse_expr_str(val_raw)?),
-            };
-            assigns.push(BranchAssign {
-                subject: subj.to_owned(),
-                field: field.to_owned(),
-                value: bval,
+            let value = parse_value_or_expr_str(val_raw.trim())?;
+            branch_sets.push(ParsedBranchSetEntry {
+                subject: subj.trim().to_owned(),
+                field: field.trim().to_owned(),
+                value,
                 anchor: None,
-                span: sp,
             });
         }
-        actions.push(RecordAction::AddInterpretationBranch {
-            interp_id: interp_id.clone(),
+        actions.push(lower_interpretation_branch_action(InterpBranchSpec {
+            interp_id,
             on_snapshot: on_snap,
-            branch: BranchDecl {
-                id: branch_id,
-                params,
-                where_expr,
-                by_origin: origin_id.to_owned(),
-                anchor: at_anchor,
-                assigns,
-                span: sp,
-            },
-        });
+            branch_id,
+            params,
+            where_expr,
+            sets: branch_sets,
+            origin_id,
+            anchor: at_anchor,
+            span: sp,
+        }));
     } else if let Some(trace_id) = &opts.trace {
-        // 操作トレース記録 (`--trace ID --on TypeRef[,...] --observing TypeExpr --entry ...`)
         let raw_on = opts.on.as_deref().ok_or_else(|| {
             IrError::usage("missing_on", "`--trace` requires `--on <TypeRef[,...]>`")
         })?;
-        let mut on_types = Vec::new();
-        let mut trace_subj = None;
-        for part in raw_on.split(',') {
-            let t = part.trim();
-            if t.is_empty() {
-                continue;
-            }
-            if t.starts_with('@') {
-                trace_subj = Some(t.trim_start_matches('@').to_owned());
-            } else {
-                on_types.push(parse_type_ref_str(t)?);
-            }
-        }
-        if on_types.is_empty() {
-            return Err(IrError::usage(
-                "missing_on",
-                "`--trace --on` requires at least one TypeRef",
-            ));
-        }
         let obs_raw = opts.observing.as_deref().ok_or_else(|| {
             IrError::usage(
                 "missing_observing",
                 "`--trace` requires `--observing <TypeExpr>`",
             )
         })?;
-        let observing = parse_type_expr_str(obs_raw)?;
         if opts.entries.is_empty() {
             return Err(IrError::usage(
                 "missing_entry",
                 "`--trace` requires at least one `--entry`",
             ));
         }
-        for raw_e in &opts.entries {
-            let entry = parse_trace_entry_cli(raw_e)?;
-            actions.push(RecordAction::AddTraceEntry {
-                trace_id: trace_id.clone(),
-                on_types: on_types.clone(),
-                subject: trace_subj.clone(),
-                observing: observing.clone(),
-                by_origin: origin_id.to_owned(),
-                anchor: at_anchor.clone(),
-                entry,
-            });
-        }
+        append_trace_actions(
+            TraceActionSpec {
+                trace_id,
+                raw_on,
+                obs_raw,
+                entries: &opts.entries,
+                origin_id,
+                anchor: &at_anchor,
+                batch_item_no: None,
+            },
+            &mut actions,
+        )?;
     } else {
-        // スナップショット確定／候補／削除／別名記録
         let snap_id = opts.snapshot.clone().ok_or_else(|| {
             IrError::usage(
                 "missing_snapshot",
@@ -312,26 +283,11 @@ pub(crate) fn run_record(
             .map(split_subject_type)
             .transpose()?;
         let mut sets = Vec::with_capacity(opts.sets.len());
-        if opts.candidate && subject.is_some() {
+        if subject.is_some() {
             for s in &opts.sets {
                 let (field, value) = parse_set_field_value(s)?;
                 sets.push(ParsedSetEntry {
                     field,
-                    value_raw: String::new(),
-                    value,
-                    by_origin: None,
-                    anchor: None,
-                });
-            }
-        } else if opts.candidate || subject.is_none() {
-            for s in &opts.sets {
-                let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
-                    IrError::usage("invalid_set", format!("`--set` expects s.f=VAL, got `{s}`"))
-                })?;
-                let value = parse_value_expr_str(val_raw)?;
-                sets.push(ParsedSetEntry {
-                    field: lhs.to_owned(),
-                    value_raw: String::new(),
                     value,
                     by_origin: None,
                     anchor: None,
@@ -339,37 +295,19 @@ pub(crate) fn run_record(
             }
         } else {
             for s in &opts.sets {
-                let (field, value) = parse_set_field_value(s)?;
+                let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
+                    IrError::usage("invalid_set", format!("`--set` expects s.f=VAL, got `{s}`"))
+                })?;
+                let value = parse_value_expr_str(val_raw.trim())?;
                 sets.push(ParsedSetEntry {
-                    field,
-                    value_raw: String::new(),
+                    field: lhs.trim().to_owned(),
                     value,
                     by_origin: None,
                     anchor: None,
                 });
             }
         }
-        let aliases = if opts.candidate {
-            opts.aliases
-                .iter()
-                .map(|al| {
-                    let (lhs, rhs) = al.split_once("==").ok_or_else(|| {
-                        IrError::usage(
-                            "invalid_alias",
-                            format!("`--alias` expects S1==S2, got `{al}`"),
-                        )
-                    })?;
-                    Ok((lhs.trim().to_owned(), rhs.trim().to_owned()))
-                })
-                .collect::<IrResult<Vec<_>>>()?
-        } else if !opts.aliases.is_empty() {
-            return Err(IrError::usage(
-                "alias_requires_candidate",
-                "`--alias` requires `--candidate`",
-            ));
-        } else {
-            Vec::new()
-        };
+        let aliases = parse_aliases(&opts.aliases, opts.candidate, None)?;
         let mut completes = Vec::with_capacity(opts.completes.len());
         if !opts.completes.is_empty() {
             let (filter_field, filter_subject) = match opts.where_expr.as_deref() {
@@ -380,15 +318,14 @@ pub(crate) fn run_record(
                             "`--where` cannot be combined with multiple `--complete` flags",
                         ));
                     }
-                    let (f, s) = parse_complete_where_cli(raw_w)?;
+                    let (f, s) = parse_complete_where_str(raw_w)?;
                     (Some(f), Some(s))
                 }
                 None => (None, None),
             };
             for raw_ty in &opts.completes {
-                let ty = parse_type_ref_str(raw_ty)?;
                 completes.push(CompleteDecl {
-                    ty,
+                    ty: parse_type_ref_str(raw_ty)?,
                     filter_field: filter_field.clone(),
                     filter_subject: filter_subject.clone(),
                     by_origin: origin_id.to_owned(),
@@ -403,7 +340,7 @@ pub(crate) fn run_record(
             .map(|rem_raw| parse_remove_cli(rem_raw, None))
             .collect::<IrResult<Vec<_>>>()?;
         append_record_actions(
-            RecordActionSpec {
+            RecordItemSpec {
                 snapshot_id: &snap_id,
                 extends: opts.extends.clone(),
                 origin_id,
@@ -423,9 +360,85 @@ pub(crate) fn run_record(
         )?;
     }
 
-    let outcome = record_batch_opts(
+    let outcome = commit_record_batch(
         &ws_path,
         &map_rel_path,
+        new_origin,
+        actions,
+        global,
+        root_ov.as_deref(),
+    )?;
+    finish_record_outcome(outcome, None, global, stderr)
+}
+
+fn resolve_record_workspace(
+    global: &GlobalOpts,
+    cwd: &Path,
+) -> IrResult<(PathBuf, PathBuf, String, Option<PathBuf>)> {
+    let ws_path = global
+        .workspace
+        .as_ref()
+        .map(|p| resolve_cli_path(cwd, p))
+        .unwrap_or_else(|| cwd.join("archsig.workspace"));
+    archsig_common::fs::reject_symlink_if_exists(&ws_path)
+        .map_err(archsig_ir::error::fs_err_to_ir)?;
+    if !ws_path.exists() {
+        return Err(IrError::invalid(
+            "missing_workspace",
+            format!(
+                "`{}` not found (pass --workspace or run `archsig init`)",
+                ws_path.display()
+            ),
+        ));
+    }
+    let ws_dir = ws_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    let ws_src = SourceFile::new(
+        0,
+        ws_path.display().to_string(),
+        read_bounded_utf8(&ws_path, global.max_file_bytes)?,
+    );
+    let ws_ast = parse_workspace_file(&ws_src)?;
+    let explicit: Option<&PathBuf> = match global.maps.as_slice() {
+        [] => None,
+        [single] => Some(single),
+        _ => {
+            return Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig record` accepts at most one `--map` path",
+            ));
+        }
+    };
+    let map_rel_path = if let Some(p) = explicit {
+        let abs = resolve_cli_path(cwd, p);
+        let rel = abs.strip_prefix(&ws_dir).unwrap_or(p.as_path());
+        rel.to_string_lossy().replace('\\', "/")
+    } else if ws_ast.maps.len() == 1 {
+        ws_ast.maps[0].clone()
+    } else {
+        return Err(IrError::usage(
+            "missing_map",
+            "`archsig record` requires `--map <PATH>` when workspace lists multiple maps",
+        ));
+    };
+    let root_ov = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+    Ok((ws_path, ws_dir, map_rel_path, root_ov))
+}
+
+fn commit_record_batch(
+    ws_path: &Path,
+    map_rel_path: &str,
+    new_origin: Option<OriginDecl>,
+    actions: Vec<RecordAction>,
+    global: &GlobalOpts,
+    root_ov: Option<&Path>,
+) -> IrResult<RecordOutcome> {
+    record_batch_opts(
+        ws_path,
+        map_rel_path,
         RecordBatchRequest {
             module_name: None,
             new_origin,
@@ -433,33 +446,134 @@ pub(crate) fn run_record(
             actions,
             max_file_bytes: Some(global.max_file_bytes),
         },
-        root_ov.as_deref(),
+        root_ov,
         global.no_fsync,
-    )?;
-
-    finish_record_outcome(outcome, None, global, stderr)
+    )
+    .map_err(IrError::from)
 }
 
-pub(crate) struct RecordActionSpec<'a> {
-    pub(crate) snapshot_id: &'a str,
-    pub(crate) extends: Option<String>,
-    pub(crate) origin_id: &'a str,
-    pub(crate) at_anchor: &'a Option<SourceAnchor>,
-    pub(crate) is_candidate: bool,
-    pub(crate) subject: Option<(String, Option<TypeRef>)>,
-    pub(crate) owned_by: Option<String>,
-    pub(crate) sets: Vec<ParsedSetEntry>,
-    pub(crate) has_sets: bool,
-    pub(crate) aliases: Vec<(String, String)>,
-    pub(crate) completes: Vec<CompleteDecl>,
-    pub(crate) removes: Vec<RemoveDecl>,
-    pub(crate) span: Span,
-    pub(crate) batch_item_no: Option<usize>,
+struct InterpBranchSpec<'a> {
+    interp_id: &'a str,
+    on_snapshot: String,
+    branch_id: String,
+    params: Vec<Param>,
+    where_expr: Option<archsig_lang::ast::expr::Expr>,
+    sets: Vec<ParsedBranchSetEntry>,
+    origin_id: &'a str,
+    anchor: Option<SourceAnchor>,
+    span: Span,
 }
 
-/// 単発 CLI・バッチ入力で共通の `RecordAction` 列（スナップショット／候補／主題／更新／完了／削除）を組み立てる。
-pub(crate) fn append_record_actions(
-    spec: RecordActionSpec<'_>,
+fn lower_interpretation_branch_action(spec: InterpBranchSpec<'_>) -> RecordAction {
+    let assigns = spec
+        .sets
+        .into_iter()
+        .map(|s| BranchAssign {
+            subject: s.subject,
+            field: s.field,
+            value: s.value,
+            anchor: s.anchor,
+            span: spec.span,
+        })
+        .collect();
+    RecordAction::AddInterpretationBranch {
+        interp_id: spec.interp_id.to_owned(),
+        on_snapshot: spec.on_snapshot,
+        branch: BranchDecl {
+            id: spec.branch_id,
+            params: spec.params,
+            where_expr: spec.where_expr,
+            by_origin: spec.origin_id.to_owned(),
+            anchor: spec.anchor,
+            assigns,
+            span: spec.span,
+        },
+    }
+}
+
+struct TraceActionSpec<'a> {
+    trace_id: &'a str,
+    raw_on: &'a str,
+    obs_raw: &'a str,
+    entries: &'a [String],
+    origin_id: &'a str,
+    anchor: &'a Option<SourceAnchor>,
+    batch_item_no: Option<usize>,
+}
+
+fn append_trace_actions(
+    spec: TraceActionSpec<'_>,
+    actions: &mut Vec<RecordAction>,
+) -> IrResult<()> {
+    let prefix = spec
+        .batch_item_no
+        .map_or_else(String::new, |n| format!("batch item #{n}: "));
+    let mut on_types = Vec::new();
+    let mut trace_subj = None;
+    for part in spec.raw_on.split(',') {
+        let t = part.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with('@') {
+            trace_subj = Some(t.trim_start_matches('@').to_owned());
+        } else {
+            on_types.push(parse_type_ref_str(t)?);
+        }
+    }
+    if on_types.is_empty() {
+        return Err(IrError::usage(
+            "missing_on",
+            format!("{prefix}`--trace --on` requires at least one TypeRef"),
+        ));
+    }
+    let observing = parse_type_expr_str(spec.obs_raw)?;
+    for raw_e in spec.entries {
+        let entry = parse_trace_entry_str(raw_e)?;
+        actions.push(RecordAction::AddTraceEntry {
+            trace_id: spec.trace_id.to_owned(),
+            on_types: on_types.clone(),
+            subject: trace_subj.clone(),
+            observing: observing.clone(),
+            by_origin: spec.origin_id.to_owned(),
+            anchor: spec.anchor.clone(),
+            entry,
+        });
+    }
+    Ok(())
+}
+
+fn parse_aliases(
+    raw_aliases: &[String],
+    is_candidate: bool,
+    batch_item_no: Option<usize>,
+) -> IrResult<Vec<(String, String)>> {
+    if !is_candidate && !raw_aliases.is_empty() {
+        return Err(IrError::usage(
+            "alias_requires_candidate",
+            match batch_item_no {
+                Some(n) => format!("batch item #{n}: `alias` requires `candidate: true`"),
+                None => "`--alias` requires `--candidate`".to_owned(),
+            },
+        ));
+    }
+    raw_aliases
+        .iter()
+        .map(|al| {
+            let (lhs, rhs) = al.split_once("==").ok_or_else(|| {
+                let msg = match batch_item_no {
+                    Some(n) => format!("batch item #{n}: `alias` expects S1==S2, got `{al}`"),
+                    None => format!("`--alias` expects S1==S2, got `{al}`"),
+                };
+                IrError::usage("invalid_alias", msg)
+            })?;
+            Ok((lhs.trim().to_owned(), rhs.trim().to_owned()))
+        })
+        .collect()
+}
+
+fn append_record_actions(
+    spec: RecordItemSpec<'_>,
     actions: &mut Vec<RecordAction>,
 ) -> IrResult<()> {
     let snap_id = spec.snapshot_id;
@@ -558,8 +672,7 @@ pub(crate) fn append_record_actions(
             },
         });
     } else if spec.has_sets {
-        let mut per_subj: std::collections::BTreeMap<String, Vec<FieldAssign>> =
-            std::collections::BTreeMap::new();
+        let mut per_subj: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
         for s in spec.sets {
             let (sid, field) = s.field.split_once('.').ok_or_else(|| {
                 let msg = match spec.batch_item_no {
@@ -614,7 +727,7 @@ pub(crate) fn append_record_actions(
     Ok(())
 }
 
-pub(crate) fn finish_record_outcome(
+fn finish_record_outcome(
     outcome: RecordOutcome,
     batch_items: Option<usize>,
     global: &GlobalOpts,
@@ -681,38 +794,7 @@ pub(crate) fn finish_record_outcome(
     ))
 }
 
-pub(crate) fn resolve_target_map_rel(
-    ws_ast: &archsig_lang::ast::workspace::WorkspaceFile,
-    ws_dir: &Path,
-    cwd: &Path,
-    global: &GlobalOpts,
-    _opts: &RecordOpts,
-) -> IrResult<String> {
-    let explicit: Option<&PathBuf> = match global.maps.as_slice() {
-        [] => None,
-        [single] => Some(single),
-        _ => {
-            return Err(IrError::usage(
-                "ambiguous_map",
-                "`archsig record` accepts at most one `--map` path",
-            ));
-        }
-    };
-    if let Some(p) = explicit {
-        let abs = resolve_cli_path(cwd, p);
-        let rel = abs.strip_prefix(ws_dir).unwrap_or(p.as_path());
-        return Ok(rel.to_string_lossy().replace('\\', "/"));
-    }
-    if ws_ast.maps.len() == 1 {
-        return Ok(ws_ast.maps[0].clone());
-    }
-    Err(IrError::usage(
-        "missing_map",
-        "`archsig record` requires `--map <PATH>` when workspace lists multiple maps",
-    ))
-}
-
-pub(crate) fn origin_exists_in_target_map(
+fn origin_exists_in_target_map(
     ws_dir: &Path,
     map_rel_path: &str,
     origin_id: &str,
@@ -729,15 +811,11 @@ pub(crate) fn origin_exists_in_target_map(
     }))
 }
 
-pub(crate) fn parse_source_anchor_cli(raw: &str) -> IrResult<SourceAnchor> {
-    let sp = Span::new(0, 0, 0);
-    let src = SourceFile::new(0, "<cli:--at>".to_owned(), String::new());
-    let lex = lex_source(&src)?;
-    let p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
-    parse_source_anchor_str(&p, raw, sp).map_err(IrError::from)
+fn parse_source_anchor_cli(raw: &str) -> IrResult<SourceAnchor> {
+    parse_source_anchor_fragment(raw).map_err(IrError::from)
 }
 
-pub(crate) fn build_origin_decl(
+fn build_origin_decl(
     id: &str,
     mode_arg: Option<&str>,
     via_arg: Option<&str>,
@@ -754,22 +832,16 @@ pub(crate) fn build_origin_decl(
             "`archsig record` requires `--via <static_analysis|runtime_observation|llm_candidate|human_adopted>` when declaring origin attributes",
         )
     })?;
-    let kind = match via_str {
-        "static_analysis" => OriginKind::StaticAnalysis,
-        "runtime_observation" => OriginKind::RuntimeObservation,
-        "llm_candidate" => OriginKind::LlmCandidate,
-        "human_adopted" => OriginKind::HumanAdopted,
-        other => {
-            return Err(IrError::usage(
-                "invalid_origin_kind",
-                format!("unknown --via `{other}`"),
-            ));
-        }
-    };
+    let kind = OriginKind::parse(via_str).ok_or_else(|| {
+        IrError::usage("invalid_origin_kind", format!("unknown --via `{via_str}`"))
+    })?;
     let mode = match mode_arg {
-        Some("observed") => OriginMode::Observed,
-        Some("proposed") => OriginMode::Proposed,
-        Some("specification") => OriginMode::Specification,
+        Some(m) => OriginMode::parse(m).ok_or_else(|| {
+            IrError::usage(
+                "invalid_origin_mode",
+                format!("unknown --mode `{m}` (expected observed|proposed|specification)"),
+            )
+        })?,
         None if kind == OriginKind::StaticAnalysis => OriginMode::Observed,
         None => {
             return Err(IrError::usage(
@@ -779,15 +851,7 @@ pub(crate) fn build_origin_decl(
                 ),
             ));
         }
-        Some(other) => {
-            return Err(IrError::usage(
-                "invalid_origin_mode",
-                format!("unknown --mode `{other}` (expected observed|proposed|specification)"),
-            ));
-        }
     };
-    let sp = Span::new(0, 0, 0);
-
     Ok(Some(OriginDecl {
         doc_comments: Vec::new(),
         id: id.to_owned(),
@@ -795,11 +859,11 @@ pub(crate) fn build_origin_decl(
         kind,
         anchor,
         note,
-        span: sp,
+        span: Span::new(0, 0, 0),
     }))
 }
 
-pub(crate) fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
+fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
     let (id, ty_raw) = raw.split_once(':').ok_or_else(|| {
         IrError::usage(
             "invalid_subject_arg",
@@ -816,99 +880,14 @@ pub(crate) fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
     Ok((id.to_owned(), parse_type_ref_str(ty_raw.trim())?))
 }
 
-pub(crate) fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {
+fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {
     let (f, v) = raw.split_once('=').ok_or_else(|| {
         IrError::usage("invalid_set", format!("`--set` expects F=VAL, got `{raw}`"))
     })?;
     Ok((f.trim().to_owned(), parse_value_expr_str(v.trim())?))
 }
 
-fn parse_with<T>(
-    label: &str,
-    src_text: &str,
-    f: impl FnOnce(&mut Parser<'_>) -> archsig_lang::error::LangResult<T>,
-) -> IrResult<T> {
-    let src = SourceFile::new(0, label.to_owned(), src_text.to_owned());
-    let lex = lex_source(&src)?;
-    let mut p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
-    let val = f(&mut p)?;
-    p.expect_eof()?;
-    Ok(val)
-}
-
-pub(crate) fn parse_value_expr_str(raw: &str) -> IrResult<ValueExpr> {
-    parse_with("<cli:--set>", raw, parse_value_expr)
-}
-
-pub(crate) fn parse_type_ref_str(raw: &str) -> IrResult<TypeRef> {
-    parse_with("<cli:TypeRef>", raw, parse_type_ref)
-}
-
-pub(crate) fn parse_type_expr_str(raw: &str) -> IrResult<TypeExpr> {
-    parse_with("<cli:TypeExpr>", raw, parse_type_expr)
-}
-
-pub(crate) fn parse_param_str(raw: &str) -> IrResult<Param> {
-    parse_with("<cli:--param>", raw, parse_param)
-}
-
-pub(crate) fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Expr> {
-    parse_with("<cli:--where>", raw, parse_expr)
-}
-
-pub(crate) fn parse_complete_where_cli(raw: &str) -> IrResult<(String, String)> {
-    parse_with("<cli:--where>", raw, |p| {
-        let (field, _) = archsig_lang::parser::types::parse_field_key(p)?;
-        p.expect(&archsig_lang::lexer::TokenKind::EqEq)?;
-        let (subj, _) = p.expect_lower()?;
-        Ok((field, subj))
-    })
-}
-
-pub(crate) fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {
-    let t = raw.trim();
-    let normalized = if t.ends_with(';') {
-        t.to_owned()
-    } else if let Some((lhs, rhs)) = split_top_level_eq(t) {
-        format!("{lhs} => {rhs};")
-    } else {
-        format!("{t};")
-    };
-    parse_with("<cli:--entry>", &normalized, parse_trace_entry)
-}
-
-fn split_top_level_eq(s: &str) -> Option<(&str, &str)> {
-    let mut depth = 0i32;
-    let mut in_str = false;
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
-            in_str = !in_str;
-        } else if !in_str {
-            match b {
-                b'[' | b'(' | b'{' => depth += 1,
-                b']' | b')' | b'}' => depth -= 1,
-                b'=' if depth == 0 => {
-                    if i + 1 < bytes.len() && bytes[i + 1] == b'>' {
-                        return None;
-                    }
-                    if i + 1 < bytes.len() && bytes[i + 1] == b'=' {
-                        i += 2;
-                        continue;
-                    }
-                    return Some((s[..i].trim(), s[i + 1..].trim()));
-                }
-                _ => {}
-            }
-        }
-        i += 1;
-    }
-    None
-}
-
-pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrResult<RemoveDecl> {
+fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrResult<RemoveDecl> {
     let sp = Span::new(0, 0, 0);
     let (kind, target) = raw.split_once(' ').ok_or_else(|| {
         IrError::usage(
@@ -977,7 +956,7 @@ pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrRes
             }
             let (ty_raw, filter_field, filter_subject) =
                 if let Some((lhs, rhs)) = split_complete_where_target(rest) {
-                    let (f, s) = parse_complete_where_cli(rhs)?;
+                    let (f, s) = parse_complete_where_str(rhs)?;
                     (lhs, Some(f), Some(s))
                 } else {
                     (rest, None, None)
@@ -996,7 +975,7 @@ pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrRes
     }
 }
 
-pub(crate) fn split_complete_where_target(raw: &str) -> Option<(&str, &str)> {
+fn split_complete_where_target(raw: &str) -> Option<(&str, &str)> {
     let bytes = raw.as_bytes();
     let needle = b"where";
     if bytes.len() <= needle.len() + 2 {

@@ -1,18 +1,15 @@
 //! `archsig-cli`: ArchSig v0.6.0 統一 CLI ライブラリ（全 16 コマンド・出力封筒・排他制御・並列実行・協調中断）。
 
 pub mod args;
-mod args_sub;
 mod cmd_compute;
-mod cmd_compute_extra;
 mod cmd_explain;
 mod cmd_maint;
 mod cmd_record;
-mod cmd_record_batch;
-mod cmd_record_batch_parse;
 mod help;
 mod human;
 mod loader;
 mod output;
+mod spec;
 
 use archsig_common::control::{Control, Signal};
 use archsig_ir::{InterruptKind, IrError, ResponseEnvelope, Verdict};
@@ -116,13 +113,13 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
             cmd_compute::run_diff(opts, global, cwd, &control, &mut stderr_buf)
         }
         args::Command::Compose(opts) => {
-            cmd_compute_extra::run_compose(opts, global, cwd, &control, &mut stderr_buf)
+            cmd_compute::run_compose(opts, global, cwd, &control, &mut stderr_buf)
         }
         args::Command::TlaExport(opts) => {
-            cmd_compute_extra::run_tla_export_cmd(opts, global, cwd, &control, &mut stderr_buf)
+            cmd_compute::run_tla_export_cmd(opts, global, cwd, &control, &mut stderr_buf)
         }
         args::Command::TlaIngest(opts) => {
-            cmd_compute_extra::run_tla_ingest_cmd(opts, global, cwd, &control, &mut stderr_buf)
+            cmd_compute::run_tla_ingest_cmd(opts, global, cwd, &control, &mut stderr_buf)
         }
     };
 
@@ -181,11 +178,7 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
 }
 
 pub(crate) fn interrupted_envelope(command: &str, sig: Signal) -> ResponseEnvelope {
-    let ik = match sig {
-        Signal::Int => InterruptKind::Sigint,
-        Signal::Term => InterruptKind::Sigterm,
-        Signal::Timeout => InterruptKind::Timeout,
-    };
+    let ik = InterruptKind::from(sig);
     ResponseEnvelope::interrupted(
         command,
         ik,

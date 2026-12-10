@@ -113,3 +113,21 @@ impl fmt::Display for LangError {
 impl std::error::Error for LangError {}
 
 pub type LangResult<T> = Result<T, LangError>;
+
+pub(crate) fn fs_err_to_lang(err: archsig_common::fs::FsError) -> LangError {
+    use archsig_common::fs::FsErrorKind;
+    let out = match err.kind {
+        FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
+        FsErrorKind::TooLarge => LangError::invalid("input_too_large", err.message),
+        FsErrorKind::NotFound | FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
+            LangError::invalid("invalid_source_file", err.message)
+        }
+        FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),
+        _ => LangError::error("io_write_failed", err.message),
+    };
+    if let Some(path) = err.path {
+        out.with_path(path)
+    } else {
+        out
+    }
+}

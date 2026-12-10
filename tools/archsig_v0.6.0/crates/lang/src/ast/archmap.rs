@@ -42,6 +42,15 @@ impl OriginMode {
             OriginMode::Specification => "specification",
         }
     }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "observed" => Some(OriginMode::Observed),
+            "proposed" => Some(OriginMode::Proposed),
+            "specification" => Some(OriginMode::Specification),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -59,6 +68,16 @@ impl OriginKind {
             OriginKind::RuntimeObservation => "runtime_observation",
             OriginKind::LlmCandidate => "llm_candidate",
             OriginKind::HumanAdopted => "human_adopted",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "static_analysis" => Some(OriginKind::StaticAnalysis),
+            "runtime_observation" => Some(OriginKind::RuntimeObservation),
+            "llm_candidate" => Some(OriginKind::LlmCandidate),
+            "human_adopted" => Some(OriginKind::HumanAdopted),
+            _ => None,
         }
     }
 }

@@ -14,6 +14,6 @@ pub const TLA_MAPPING_FORMAT: &str = "archsig.tla-mapping/1";
 
 pub use archsig_common::fs::OutDirOptions as TlaOutOptions;
 pub use export::{TlaExportCtx, TlaExportRequest, run_tla_export};
-pub use ingest::{TlaIngestRequest, run_tla_ingest};
+pub use ingest::{TlaIngestCliRequest, TlaIngestRequest, run_tla_ingest, run_tla_ingest_cli};
 pub use render::IntBound;
 pub use tlc_log::{ParsedTlcLog, TlcOutcomeKind, parse_tlc_log};

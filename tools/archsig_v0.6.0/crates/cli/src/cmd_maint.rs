@@ -3,9 +3,15 @@
 use crate::args::{FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts, ShowOpts, StatusOpts};
 use crate::loader::{load_workspace_context, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
-use archsig_common::fs::ensure_dir_no_symlink;
+use archsig_common::fs::{
+    ensure_dir_no_symlink, reject_symlink_if_exists, reject_symlink_rel,
+    write_atomic_no_symlink_opts,
+};
 use archsig_ir::error::fs_err_to_ir;
-use archsig_ir::model::{FieldState, IrDeclKind, IrNode};
+use archsig_ir::status_findings::{
+    lock_drift_next_actions, lock_missing_finding, lock_report_findings, relocate_skipped_findings,
+    workspace_status_finding,
+};
 use archsig_ir::store::{HandleRef, load_evidence, load_handle};
 use archsig_ir::{
     DomainFindingCode, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrResult,
@@ -13,18 +19,12 @@ use archsig_ir::{
     Verdict, WireJson,
 };
 use archsig_lang::ast::workspace::WorkspaceFile;
-use archsig_lang::fmt::{
-    archmap::format_archmap_file, law::format_law_file, lock::format_lock_file,
-    schema::format_schema_file, workspace::format_workspace_file,
-};
+use archsig_lang::fmt::{format_dsl_by_ext, workspace::format_workspace_file};
 use archsig_lang::lock::{
-    AnchorStatus, compute_schema_lock_entries, rehash_lock_with_limits, reject_symlink_if_exists,
-    relocate_lock_with_limits, update_lock_safe_with_limits, write_atomic_no_symlink_opts,
+    compute_schema_lock_entries, rehash_lock_with_limits, relocate_lock_with_limits,
+    update_lock_safe_with_limits,
 };
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
-    schema::parse_schema_file, workspace::parse_workspace_file,
-};
+use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::span::{SourceFile, Span};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -93,7 +93,7 @@ pub(crate) fn run_init(
         Some(d) => resolve_cli_path(cwd, d),
         None => cwd.to_path_buf(),
     };
-    reject_symlink_if_exists(&target_dir)?;
+    reject_symlink_if_exists(&target_dir).map_err(fs_err_to_ir)?;
     if target_dir.exists() && !target_dir.is_dir() {
         return Err(IrError::invalid(
             "invalid_init_dir",
@@ -103,7 +103,7 @@ pub(crate) fn run_init(
     ensure_dir_no_symlink(&target_dir).map_err(fs_err_to_ir)?;
 
     let ws_path = target_dir.join("archsig.workspace");
-    reject_symlink_if_exists(&ws_path)?;
+    reject_symlink_if_exists(&ws_path).map_err(fs_err_to_ir)?;
     if ws_path.exists() && !global.overwrite {
         return Err(IrError::usage(
             "workspace_exists",
@@ -139,7 +139,8 @@ pub(crate) fn run_init(
         let sd = target_dir.join(sub);
         ensure_dir_no_symlink(&sd).map_err(fs_err_to_ir)?;
     }
-    write_atomic_no_symlink_opts(&ws_path, formatted.as_bytes(), global.no_fsync)?;
+    write_atomic_no_symlink_opts(&ws_path, formatted.as_bytes(), global.no_fsync)
+        .map_err(fs_err_to_ir)?;
 
     if global.verbose {
         stderr.push_str(&format!(
@@ -214,7 +215,7 @@ pub(crate) fn run_fmt(
             .chain(&ws_ast.laws)
             .chain(&ws_ast.maps)
         {
-            archsig_lang::lock::reject_symlink_rel(ws_dir, rel)?;
+            reject_symlink_rel(ws_dir, rel).map_err(fs_err_to_ir)?;
             list.push(archsig_lang::check::resolve_rel_path(ws_dir, rel)?);
         }
         list
@@ -286,7 +287,8 @@ pub(crate) fn run_fmt(
     for (path, formatted, changed) in prepared {
         if changed {
             if !opts.check {
-                write_atomic_no_symlink_opts(&path, formatted.as_bytes(), global.no_fsync)?;
+                write_atomic_no_symlink_opts(&path, formatted.as_bytes(), global.no_fsync)
+                    .map_err(fs_err_to_ir)?;
             }
             changed_files.push(path);
         }
@@ -346,28 +348,6 @@ pub(crate) fn run_fmt(
     )
 }
 
-fn format_dsl_by_ext(path: &Path, src_text: &str) -> IrResult<String> {
-    let src = SourceFile::new(0, path.display().to_string(), src_text.to_owned());
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let out = match ext {
-        "workspace" => format_workspace_file(&parse_workspace_file(&src)?),
-        "atoms" => format_schema_file(&parse_schema_file(&src)?),
-        "law" => format_law_file(&parse_law_file(&src)?),
-        "archmap" => format_archmap_file(&parse_archmap_file(&src)?),
-        "lock" => format_lock_file(&parse_lock_file(&src)?),
-        _ => {
-            return Err(IrError::usage(
-                "unsupported_fmt_extension",
-                format!(
-                    "cannot infer DSL format for `{}` (expected .workspace/.atoms/.law/.archmap/.lock)",
-                    path.display()
-                ),
-            ));
-        }
-    };
-    Ok(out)
-}
-
 pub(crate) fn run_lock(
     opts: &LockOpts,
     global: &GlobalOpts,
@@ -404,15 +384,7 @@ pub(crate) fn run_lock(
             if !rep.is_all_fresh() {
                 let mut findings = lock_report_findings(&rep);
                 if !rep.lock_present {
-                    findings.push(Finding {
-                        id: "lock.missing".to_owned(),
-                        kind: FindingKind::Violation,
-                        severity: Severity::Blocking,
-                        code: FindingCode::Domain(DomainFindingCode::LockMissing),
-                        title: "`archsig.lock` does not exist".to_owned(),
-                        detail: WireJson::obj([("lock_present", WireJson::Bool(false))]),
-                        locations: Vec::new(),
-                    });
+                    findings.push(lock_missing_finding());
                 }
                 return noncompute_envelope(
                     "lock",
@@ -484,20 +456,7 @@ pub(crate) fn run_lock(
                 Some(global.max_file_bytes),
             ) {
                 Ok(rep) => {
-                    let skipped_findings: Vec<Finding> = rep
-                        .skipped
-                        .iter()
-                        .enumerate()
-                        .map(|(i, (p, rng, st))| Finding {
-                            id: format!("relocate.skip.{i}"),
-                            kind: FindingKind::Violation,
-                            severity: Severity::Warning,
-                            code: FindingCode::Domain(DomainFindingCode::RelocateSkipped),
-                            title: format!("skipped `{p}:{rng}` ({})", st.human_label()),
-                            detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
-                            locations: Vec::new(),
-                        })
-                        .collect();
+                    let skipped_findings = relocate_skipped_findings(&rep);
                     let verdict = if skipped_findings.is_empty() {
                         Verdict::Established
                     } else {
@@ -565,37 +524,13 @@ pub(crate) fn run_status(
         return Ok((crate::interrupted_envelope("status", sig), None, true));
     }
     let ir = ctx.lower_ir()?;
-
-    let mut missing_slots = Vec::new();
-    for snap in ir.object_model.snapshots.values() {
-        for subj in snap.subjects.values() {
-            for (fname, fstate) in &subj.fields {
-                if let FieldState::Missing { ty } = fstate {
-                    missing_slots.push(MissingSlot {
-                        snapshot: snap.id.clone(),
-                        subject: subj.id.clone(),
-                        field: fname.clone(),
-                        field_type: archsig_lang::digest::format_resolved_type(ty),
-                        suggested_locations: Vec::new(),
-                    });
-                }
-            }
-        }
-    }
+    let summary = ir.status_summary();
 
     let mut findings = Vec::new();
     let has_drift = if let Some(rep) = &ctx.lock_report {
         findings.extend(lock_report_findings(rep));
         if opts.freshness && !rep.lock_present {
-            findings.push(Finding {
-                id: "lock.missing".to_owned(),
-                kind: FindingKind::Violation,
-                severity: Severity::Blocking,
-                code: FindingCode::Domain(DomainFindingCode::LockMissing),
-                title: "`archsig.lock` does not exist".to_owned(),
-                detail: WireJson::obj([("lock_present", WireJson::Bool(false))]),
-                locations: Vec::new(),
-            });
+            findings.push(lock_missing_finding());
         }
         rep.has_drift_on_locked() || (opts.freshness && !rep.is_all_fresh())
     } else {
@@ -603,144 +538,35 @@ pub(crate) fn run_status(
     };
 
     let schema_entries = compute_schema_lock_entries(&ctx.bundle.schemas);
-    let schemas_json: Vec<WireJson> = schema_entries
-        .iter()
-        .map(|s| {
-            WireJson::obj([
-                ("name", WireJson::Str(s.name.clone())),
-                ("version", WireJson::Nat(s.version)),
-                ("digest", WireJson::Str(s.digest.clone())),
-            ])
-        })
-        .collect();
-    let decls_json: Vec<WireJson> = ir
-        .dependency_graph
-        .forward
-        .keys()
-        .filter_map(|node| match node {
-            IrNode::LawDecl { kind, qname } => Some(WireJson::obj([
-                (
-                    "kind",
-                    WireJson::Str(
-                        match kind {
-                            IrDeclKind::View => "view",
-                            IrDeclKind::Expose => "expose",
-                            IrDeclKind::Invariant => "invariant",
-                            IrDeclKind::Operation => "operation",
-                            IrDeclKind::Change => "change",
-                            IrDeclKind::Correspondence => "correspondence",
-                            IrDeclKind::Migration => "migration",
-                        }
-                        .to_owned(),
-                    ),
-                ),
-                ("qname", WireJson::Str(qname.clone())),
-            ])),
-            _ => None,
-        })
-        .collect();
-    let snaps_json: Vec<WireJson> = ir
-        .object_model
-        .snapshots
-        .keys()
-        .map(|s| WireJson::Str(s.clone()))
-        .collect();
-
-    findings.push(Finding {
-        id: "status.summary".to_owned(),
-        kind: FindingKind::CandidateSolution,
-        severity: Severity::Info,
-        code: FindingCode::Domain(DomainFindingCode::WorkspaceStatus),
-        title: format!(
-            "{} snapshot(s), {} law declaration(s), {} missing slot(s)",
-            ir.object_model.snapshots.len(),
-            decls_json.len(),
-            missing_slots.len()
-        ),
-        detail: WireJson::obj([
-            ("ir_digest", WireJson::Str(ir.ir_digest.clone())),
-            ("schemas", WireJson::Arr(schemas_json)),
-            ("snapshots", WireJson::Arr(snaps_json)),
-            ("declarations", WireJson::Arr(decls_json)),
-            (
-                "freshness",
-                WireJson::Str(ctx.source_freshness.as_str().to_owned()),
-            ),
-        ]),
-        locations: Vec::new(),
-    });
+    findings.push(workspace_status_finding(
+        &summary,
+        &schema_entries,
+        ctx.source_freshness,
+    ));
 
     let verdict = if has_drift {
         Verdict::Refuted
     } else {
         Verdict::Established
     };
-    let mut next_actions = Vec::new();
-    if has_drift && let Some(rep) = &ctx.lock_report {
-        let has_unlocked = rep
-            .anchors
-            .iter()
-            .any(|a| matches!(a.status, AnchorStatus::Unlocked));
-        let has_shifted = rep
-            .anchors
-            .iter()
-            .any(|a| matches!(a.status, AnchorStatus::LineShifted { .. }));
-        let has_stale = rep
-            .anchors
-            .iter()
-            .any(|a| matches!(a.status, AnchorStatus::StaleContent { .. }));
-        let has_missing_file = rep
-            .anchors
-            .iter()
-            .any(|a| matches!(a.status, AnchorStatus::MissingFile));
+    let next_actions = if has_drift && let Some(rep) = &ctx.lock_report {
+        lock_drift_next_actions(rep)
+    } else {
+        Vec::new()
+    };
 
-        if !rep.lock_present || has_unlocked {
-            next_actions.push(NextAction::RunCommand {
-                command: "archsig lock".to_owned(),
-                reason: "create or update `archsig.lock`".to_owned(),
-            });
-        }
-        if has_shifted {
-            next_actions.push(NextAction::RunCommand {
-                command: "archsig lock --relocate".to_owned(),
-                reason: "relocate line-shifted source anchors".to_owned(),
-            });
-        }
-        if has_stale || !rep.schema_mismatches.is_empty() || !rep.stale_lock_only_anchors.is_empty()
-        {
-            next_actions.push(NextAction::RunCommand {
-                command: "archsig lock --rehash".to_owned(),
-                reason: "rehash modified anchored slices or stale lock entries".to_owned(),
-            });
-        }
-        if has_missing_file {
-            next_actions.push(NextAction::RunCommand {
-                command: "archsig lock --check".to_owned(),
-                reason:
-                    "anchored source file is missing; restore the file or update archmap origins"
-                        .to_owned(),
-            });
-        }
-        if rep.has_drift_on_locked() {
-            next_actions.push(NextAction::RunCommand {
-                command: "archsig diff --impact".to_owned(),
-                reason: "compute exact affected law declarations".to_owned(),
-            });
-        }
-    }
-
+    let snap_count = summary.snapshots.len();
+    let missing_count = summary.missing_slots.len();
     noncompute_envelope(
         "status",
         verdict,
         format!(
-            "status {}: {} snapshot(s), {} missing slot(s), freshness={}",
+            "status {}: {snap_count} snapshot(s), {missing_count} missing slot(s), freshness={}",
             verdict.as_str(),
-            ir.object_model.snapshots.len(),
-            missing_slots.len(),
             ctx.source_freshness.as_str()
         ),
         findings,
-        missing_slots,
+        summary.missing_slots,
         next_actions,
     )
 }
@@ -861,76 +687,4 @@ pub(crate) fn run_show(
     env.candidates = selected_cands;
     env.validate(false)?;
     Ok((env, ev_opt, true))
-}
-
-fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Finding> {
-    let mut out = Vec::new();
-    for (i, m) in rep.schema_mismatches.iter().enumerate() {
-        out.push(Finding {
-            id: format!("lock.schema.{i}"),
-            kind: FindingKind::Violation,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(DomainFindingCode::SchemaDigestMismatch),
-            title: format!("schema digest mismatch: {m}"),
-            detail: WireJson::obj([("schema", WireJson::Str(m.clone()))]),
-            locations: Vec::new(),
-        });
-    }
-    for (i, anc) in rep.anchors.iter().enumerate() {
-        let (code, sev, title) = match &anc.status {
-            AnchorStatus::Fresh => continue,
-            AnchorStatus::Unlocked => (
-                archsig_ir::DomainFindingCode::UnlockedAnchor,
-                Severity::Warning,
-                format!("unlocked anchor `{}:{}`", anc.path, anc.range_label),
-            ),
-            AnchorStatus::LineShifted {
-                new_start_line,
-                new_end_line,
-                ..
-            } => (
-                archsig_ir::DomainFindingCode::LineShifted,
-                Severity::Blocking,
-                format!(
-                    "anchor `{}:{}` shifted to {new_start_line}-{new_end_line}",
-                    anc.path, anc.range_label
-                ),
-            ),
-            AnchorStatus::StaleContent { .. } => (
-                archsig_ir::DomainFindingCode::StaleContent,
-                Severity::Blocking,
-                format!("anchor `{}:{}` content drifted", anc.path, anc.range_label),
-            ),
-            AnchorStatus::MissingFile => (
-                archsig_ir::DomainFindingCode::MissingFile,
-                Severity::Blocking,
-                format!("anchored file `{}` missing", anc.path),
-            ),
-        };
-        out.push(Finding {
-            id: format!("lock.anchor.{i}"),
-            kind: FindingKind::Violation,
-            severity: sev,
-            code: FindingCode::Domain(code),
-            title,
-            detail: archsig_ir::finding_detail::anchor_drift_detail(
-                &anc.path,
-                &anc.range_label,
-                Some(&anc.origin_id),
-            ),
-            locations: Vec::new(),
-        });
-    }
-    for (i, (p, rng)) in rep.stale_lock_only_anchors.iter().enumerate() {
-        out.push(Finding {
-            id: format!("lock.orphan.{i}"),
-            kind: FindingKind::Violation,
-            severity: Severity::Blocking,
-            code: FindingCode::Domain(DomainFindingCode::OrphanedLockAnchor),
-            title: format!("orphaned anchor `{p}:{rng}` in `archsig.lock`"),
-            detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
-            locations: Vec::new(),
-        });
-    }
-    out
 }

@@ -2,11 +2,14 @@
 
 pub mod archmap;
 pub mod expr;
+pub mod fragment;
 pub mod law;
 pub mod lock;
 pub mod schema;
 pub mod types;
 pub mod workspace;
+
+pub use fragment::*;
 
 use crate::error::{LangError, LangResult};
 use crate::lexer::{DocComment, Token, TokenKind};

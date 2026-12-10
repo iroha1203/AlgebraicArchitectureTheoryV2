@@ -3,32 +3,17 @@
 use crate::ident::sanitize_id;
 use crate::mapping::ParsedMapping;
 use crate::tlc_log::ParsedTlcLog;
-use archsig_ir::{IrError, IrResult, UnifiedIr};
+use archsig_ir::{IrError, IrResult};
 use archsig_lang::ast::archmap::{
     ArchMapFile, ArchMapItem, FieldAssign, OriginDecl, OriginKind, OriginMode, SnapshotDecl,
     SnapshotItem, SourceAnchor, SubjectDecl, ValueExpr, ValueExprKind,
 };
-use archsig_lang::ast::law::LawFile;
-use archsig_lang::ast::lock::LockFile;
-use archsig_lang::ast::schema::SchemaFile;
 use archsig_lang::ast::types::TypeRef;
-use archsig_lang::ast::workspace::{LimitDecl, WorkspaceFile};
+use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::schema::{CheckedSchemaCatalog, resolve_type_ref_in_schemas};
-use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
-use archsig_lang::lock::{
-    build_full_lock_with_cache, compute_anchor_entry_cached, read_bounded_opt_no_symlink,
-    reject_symlink_if_exists, reject_symlink_rel,
-};
-use archsig_lang::parser::archmap::parse_archmap_file;
-use archsig_lang::parser::law::parse_law_file;
-use archsig_lang::parser::lock::parse_lock_file;
-use archsig_lang::parser::schema::parse_schema_file;
-use archsig_lang::parser::workspace::parse_workspace_file;
-use archsig_lang::source_cache::SourceFileCache;
-use archsig_lang::span::{SourceFile, Span};
+use archsig_lang::span::Span;
 use num_bigint::BigInt;
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::collections::BTreeSet;
 
 pub(crate) struct AppendSnapshotCtx<'a> {
     pub(crate) mapping: &'a ParsedMapping,
@@ -43,33 +28,6 @@ pub(crate) struct AppendSnapshotCtx<'a> {
     pub(crate) record_entity: Option<&'a str>,
     pub(crate) record_subject: Option<&'a str>,
     pub(crate) pre_bundle: Option<&'a CheckedBundle>,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct LockDriftWarning {
-    pub(crate) path: String,
-    pub(crate) range_label: String,
-    pub(crate) message: String,
-}
-
-pub(crate) struct LoadedWorkspaceForIngest {
-    ws_ast: WorkspaceFile,
-    pub(crate) root_dir: PathBuf,
-    lock_path: PathBuf,
-    no_root: bool,
-    schema_asts: Vec<SchemaFile>,
-    law_asts: Vec<LawFile>,
-    map_asts: Vec<ArchMapFile>,
-    target_map_idx: usize,
-    lock_ast: Option<LockFile>,
-    files: Vec<SourceFile>,
-    pub(crate) pre_bundle: CheckedBundle,
-}
-
-pub(crate) struct PreparedWorkspaceIngest {
-    pub(crate) lock_update: Option<(PathBuf, LockFile)>,
-    pub(crate) post_ingest_ir: UnifiedIr,
-    pub(crate) drift_warnings: Vec<LockDriftWarning>,
 }
 
 pub(crate) fn append_ingest_snapshot(
@@ -512,231 +470,6 @@ fn resolve_standalone_ce_owner(
         cur = snap.extends.clone();
     }
     None
-}
-
-pub(crate) fn load_workspace_for_ingest(
-    ws_path: &Path,
-    root_override: Option<&Path>,
-    map_path: &Path,
-    map_ast: &ArchMapFile,
-    limits: &BTreeMap<String, u64>,
-    no_root: bool,
-    max_file_bytes: u64,
-) -> IrResult<LoadedWorkspaceForIngest> {
-    let ws_dir = ws_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let ws_src = SourceFile::new(
-        0,
-        ws_path.display().to_string(),
-        read_bounded_opt_no_symlink(ws_path, Some(max_file_bytes))?,
-    );
-    let mut ws_ast = parse_workspace_file(&ws_src)?;
-    for (k, v) in limits {
-        if let Some(existing) = ws_ast.limits.iter_mut().find(|l| l.key == *k) {
-            existing.value = *v;
-        } else {
-            ws_ast.limits.push(LimitDecl {
-                key: k.clone(),
-                value: *v,
-                span: Span::new(0, 0, 0),
-            });
-        }
-    }
-    let root_dir = match root_override {
-        Some(r) => r.to_path_buf(),
-        None => resolve_ws_root(ws_dir, &ws_ast.root)?,
-    };
-
-    let mut files = vec![ws_src];
-    let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
-    for rel in &ws_ast.schemas {
-        reject_symlink_rel(ws_dir, rel)?;
-        let p = resolve_rel_path(ws_dir, rel)?;
-        let src = SourceFile::new(
-            files.len(),
-            p.display().to_string(),
-            read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
-        );
-        schema_asts.push(parse_schema_file(&src)?);
-        files.push(src);
-    }
-    let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
-    for rel in &ws_ast.laws {
-        reject_symlink_rel(ws_dir, rel)?;
-        let p = resolve_rel_path(ws_dir, rel)?;
-        let src = SourceFile::new(
-            files.len(),
-            p.display().to_string(),
-            read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
-        );
-        law_asts.push(parse_law_file(&src)?);
-        files.push(src);
-    }
-
-    let canon_target = std::fs::canonicalize(map_path).unwrap_or_else(|_| map_path.to_path_buf());
-    let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
-    let mut target_map_idx = None;
-    for rel in &ws_ast.maps {
-        reject_symlink_rel(ws_dir, rel)?;
-        let p = resolve_rel_path(ws_dir, rel)?;
-        let canon_p = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
-        if target_map_idx.is_none() && canon_p == canon_target {
-            target_map_idx = Some(map_asts.len());
-            map_asts.push(map_ast.clone());
-        } else {
-            let src = SourceFile::new(
-                files.len(),
-                p.display().to_string(),
-                read_bounded_opt_no_symlink(&p, Some(max_file_bytes))?,
-            );
-            map_asts.push(parse_archmap_file(&src)?);
-            files.push(src);
-        }
-    }
-    let Some(target_map_idx) = target_map_idx else {
-        return Err(IrError::invalid(
-            "unknown_archmap_path",
-            format!(
-                "map `{}` is not listed in `archsig.workspace`",
-                map_path.display()
-            ),
-        ));
-    };
-
-    let lock_path = ws_dir.join("archsig.lock");
-    let lock_ast = if !no_root {
-        reject_symlink_if_exists(&lock_path)?;
-        if lock_path.exists() {
-            let src = SourceFile::new(
-                files.len(),
-                lock_path.display().to_string(),
-                read_bounded_opt_no_symlink(&lock_path, Some(max_file_bytes))?,
-            );
-            let parsed = parse_lock_file(&src)?;
-            files.push(src);
-            Some(parsed)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
-    let pre_bundle = check_bundle(
-        files.clone(),
-        &ws_ast,
-        &schema_asts,
-        &law_asts,
-        &map_asts,
-        lock_ast.clone(),
-    )?;
-
-    Ok(LoadedWorkspaceForIngest {
-        ws_ast,
-        root_dir,
-        lock_path,
-        no_root,
-        schema_asts,
-        law_asts,
-        map_asts,
-        target_map_idx,
-        lock_ast,
-        files,
-        pre_bundle,
-    })
-}
-
-pub(crate) fn finalize_workspace_ingest(
-    mut loaded: LoadedWorkspaceForIngest,
-    updated_map_ast: ArchMapFile,
-    new_anchors: &[SourceAnchor],
-    max_file_bytes: u64,
-) -> IrResult<PreparedWorkspaceIngest> {
-    loaded.map_asts[loaded.target_map_idx] = updated_map_ast;
-    let mut post_bundle = check_bundle(
-        loaded.files,
-        &loaded.ws_ast,
-        &loaded.schema_asts,
-        &loaded.law_asts,
-        &loaded.map_asts,
-        loaded.lock_ast.clone(),
-    )?;
-
-    let mut source_cache = SourceFileCache::with_max_file_bytes(max_file_bytes);
-    let mut drift_warnings = Vec::new();
-    let lock_update = if loaded.no_root {
-        post_bundle.lock = None;
-        None
-    } else {
-        let next_lock = if let Some(mut existing) = loaded.lock_ast {
-            for anc in new_anchors {
-                let (fdig, fbytes, lentry) =
-                    compute_anchor_entry_cached(&loaded.root_dir, anc, &mut source_cache)?;
-                if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == anc.path) {
-                    if let Some(old) = src_entry
-                        .anchors
-                        .iter()
-                        .find(|a| a.range_label == lentry.range_label)
-                    {
-                        if old.excerpt_digest != lentry.excerpt_digest {
-                            drift_warnings.push(LockDriftWarning {
-                                path: anc.path.clone(),
-                                range_label: lentry.range_label.clone(),
-                                message: format!(
-                                    "existing locked anchor `{}:{}` has conflicting excerpt_digest; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
-                                    anc.path, lentry.range_label
-                                ),
-                            });
-                        }
-                    } else if src_entry.digest == fdig {
-                        src_entry.anchors.push(lentry);
-                        src_entry
-                            .anchors
-                            .sort_by(|a, b| a.range_label.cmp(&b.range_label));
-                    } else {
-                        drift_warnings.push(LockDriftWarning {
-                            path: anc.path.clone(),
-                            range_label: lentry.range_label.clone(),
-                            message: format!(
-                                "source file `{}` digest drifted from existing lock entry; preserved existing lock digest instead of overwriting for anchor `{}` (run `archsig lock --relocate` or `archsig status`)",
-                                anc.path, lentry.range_label
-                            ),
-                        });
-                    }
-                } else {
-                    existing
-                        .sources
-                        .push(archsig_lang::ast::lock::LockSourceEntry {
-                            path: anc.path.clone(),
-                            digest: fdig,
-                            bytes: fbytes,
-                            anchors: vec![lentry],
-                            span: Span::new(0, 0, 0),
-                        });
-                    existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
-                }
-            }
-            existing
-        } else {
-            build_full_lock_with_cache(&loaded.root_dir, &post_bundle, &mut source_cache)?
-        };
-        post_bundle.lock = Some(next_lock.clone());
-        Some((loaded.lock_path, next_lock))
-    };
-
-    let post_ingest_ir = archsig_ir::lower_bundle_with_cache(
-        &post_bundle,
-        Some(&loaded.root_dir),
-        &mut source_cache,
-    )?;
-
-    Ok(PreparedWorkspaceIngest {
-        lock_update,
-        post_ingest_ir,
-        drift_warnings,
-    })
 }
 
 fn parse_tla_value_expr(ty: &str, variants: &[String], raw: &str) -> Result<ValueExpr, String> {

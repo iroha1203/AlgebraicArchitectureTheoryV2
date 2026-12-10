@@ -1,21 +1,28 @@
-//! 中核計算コマンド群: `verify`, `solve`, `triage`, `plan-obs`, `diff`。
+//! 中核計算コマンド群: `verify`, `solve`, `triage`, `plan-obs`, `diff`, `compose`, `tla export`, `tla ingest`。
 
-use crate::args::{DiffOpts, GlobalOpts, PlanObsOpts, SolveOpts, TriageOpts, VerifyOpts};
-use crate::cmd_maint::CmdResult;
-use crate::loader::load_workspace_context_with_mode;
-use archsig_common::control::{Checkpoint, Control};
-use archsig_compiler::CompileCtx;
-use archsig_compiler::{
-    DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, SolveRequestInput,
-    TriageRequest, VerifyMode, VerifyRequest, ViolationLimit, WhyNotAssignment,
-    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
-    compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
-    stale_anchor_keys_from_lock_report,
+use crate::args::{
+    ComposeOpts, DiffOpts, GlobalOpts, PlanObsOpts, SolveOpts, TlaExportOpts, TlaIngestOpts,
+    TriageOpts, VerifyOpts,
 };
-use archsig_ir::{FieldState, IrError, IrResult, UnifiedIr};
-use archsig_lang::check::value_type::{ValueTypeCtx, check_value_expr};
+use crate::cmd_maint::CmdResult;
+use crate::loader::{load_workspace_context_with_mode, resolve_cli_path};
+use archsig_common::control::{Checkpoint, Control};
+use archsig_common::fs::reject_symlink_if_exists;
+use archsig_compiler::{
+    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
+    SolveRequest, SolveRequestInput, TriageRequest, VerifyMode, VerifyRequest, ViolationLimit,
+    compile_and_run_compose, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs, parse_why_not_assignments,
+    stale_anchor_keys_from_lock_report, typecheck_why_not_assignments,
+};
+use archsig_ir::error::fs_err_to_ir;
+use archsig_ir::{IrError, IrResult, UnifiedIr};
 use archsig_lang::lock::LockCheckMode;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use archsig_tla::{
+    IntBound, TlaExportCtx, TlaExportRequest, TlaIngestCliRequest, TlaOutOptions, run_tla_export,
+    run_tla_ingest_cli,
+};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) fn parse_kv_pair(raw: &str, flag: &str) -> IrResult<(String, String)> {
@@ -162,7 +169,7 @@ pub(crate) fn run_solve(
         });
     }
 
-    let parsed_raw = parse_why_not_raw(&opts.why_not)?;
+    let parsed_raw = parse_why_not_assignments(&opts.why_not)?;
     let mut ctx_loaded =
         load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
@@ -199,152 +206,6 @@ pub(crate) fn run_solve(
     };
     let (env, ev) = compile_and_run_solve(&cctx, &req)?;
     Ok((env, Some(ev), true))
-}
-
-fn parse_why_not_raw(
-    raws: &[String],
-) -> IrResult<
-    Vec<(
-        String,
-        String,
-        archsig_lang::ast::archmap::ValueExpr,
-        String,
-    )>,
-> {
-    let mut seen = BTreeSet::new();
-    let mut out = Vec::with_capacity(raws.len());
-    for raw in raws {
-        let (lhs, val_raw) = raw.split_once('=').ok_or_else(|| {
-            IrError::usage(
-                "invalid_why_not",
-                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
-            )
-        })?;
-        let (subj, field) = lhs.trim().split_once('.').ok_or_else(|| {
-            IrError::usage(
-                "invalid_why_not",
-                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
-            )
-        })?;
-        let subj = subj.trim();
-        let field = field.trim();
-        if subj.is_empty() || field.is_empty() || field.contains('.') {
-            return Err(IrError::usage(
-                "invalid_why_not",
-                format!("invalid slot `{lhs}` in `--why-not`; expected `<subject>.<field>`"),
-            ));
-        }
-        if !seen.insert((subj.to_owned(), field.to_owned())) {
-            return Err(IrError::usage(
-                "duplicate_why_not_slot",
-                format!("duplicate `--why-not` assignment for `{subj}.{field}`"),
-            ));
-        }
-        let vexpr = crate::cmd_record::parse_value_expr_str(val_raw.trim())?;
-        let canon_repr = format!("{subj}.{field}={}", val_raw.trim());
-        out.push((subj.to_owned(), field.to_owned(), vexpr, canon_repr));
-    }
-    Ok(out)
-}
-
-fn typecheck_why_not_assignments(
-    parsed: &[(
-        String,
-        String,
-        archsig_lang::ast::archmap::ValueExpr,
-        String,
-    )],
-    snap_opt: Option<&str>,
-    ir: &UnifiedIr,
-    catalog: &archsig_lang::check::schema::CheckedSchemaCatalog,
-) -> IrResult<Vec<WhyNotAssignment>> {
-    let snap_id = archsig_compiler::resolve_target_snapshot_for_ir(ir, snap_opt)?;
-    let snap = ir.object_model.snapshots.get(&snap_id).ok_or_else(|| {
-        IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
-    })?;
-
-    let snapshot_subjects: BTreeMap<String, String> = snap
-        .subjects
-        .iter()
-        .map(|(k, s)| (k.clone(), s.type_qname.clone()))
-        .collect();
-    let subject_owners: BTreeMap<String, Option<String>> = snap
-        .subjects
-        .iter()
-        .map(|(k, s)| (k.clone(), s.owned_by.clone()))
-        .collect();
-    let mut all_snapshot_subjects = HashMap::new();
-    let mut all_snapshot_owners = HashMap::new();
-    for (sid, s) in &ir.object_model.snapshots {
-        for (sub_id, subj) in &s.subjects {
-            all_snapshot_subjects.insert((sid.clone(), sub_id.clone()), subj.type_qname.clone());
-            all_snapshot_owners.insert((sid.clone(), sub_id.clone()), subj.owned_by.clone());
-        }
-    }
-    let empty_branch_params = HashMap::new();
-    let vctx = ValueTypeCtx {
-        snapshot_id: Some(&snap_id),
-        using_schemas: &snap.using_schemas,
-        catalog,
-        snapshot_subjects: &snapshot_subjects,
-        all_snapshot_subjects: &all_snapshot_subjects,
-        branch_params: &empty_branch_params,
-        subject_owners: &subject_owners,
-        all_snapshot_owners: &all_snapshot_owners,
-        expected_owner_subject: None,
-    };
-
-    let mut out = Vec::with_capacity(parsed.len());
-    for (subj_id, field_name, vexpr, raw_repr) in parsed {
-        let subj = snap.subjects.get(subj_id).ok_or_else(|| {
-            IrError::invalid(
-                "unknown_subject",
-                format!("unknown subject `{subj_id}` in snapshot `{snap_id}`"),
-            )
-        })?;
-        let field_ty = subj
-            .fields
-            .get(field_name)
-            .map(|fs| match fs {
-                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
-            })
-            .or_else(|| {
-                catalog
-                    .entities
-                    .get(&subj.type_qname)
-                    .and_then(|e| {
-                        e.fields
-                            .iter()
-                            .find(|f| &f.name == field_name)
-                            .map(|f| f.ty.clone())
-                    })
-                    .or_else(|| {
-                        catalog.arrows.get(&subj.type_qname).and_then(|a| {
-                            a.fields
-                                .iter()
-                                .find(|f| &f.name == field_name)
-                                .map(|f| f.ty.clone())
-                        })
-                    })
-            })
-            .ok_or_else(|| {
-                IrError::invalid(
-                    "unknown_field",
-                    format!(
-                        "unknown field `{field_name}` on `{}` (`{subj_id}`)",
-                        subj.type_qname
-                    ),
-                )
-            })?;
-        let lowered = check_value_expr(vexpr, &field_ty, &vctx, &[])?;
-        out.push(WhyNotAssignment {
-            subject: subj_id.clone(),
-            field: field_name.clone(),
-            value: lowered,
-            raw_repr: raw_repr.clone(),
-        });
-    }
-    Ok(out)
 }
 
 pub(crate) fn run_triage(
@@ -524,5 +385,250 @@ pub(crate) fn run_diff(
         source_freshness: ctx_loaded.source_freshness,
     };
     let (env, ev) = compile_and_run_diff(&cctx, &req)?;
+    Ok((env, Some(ev), true))
+}
+
+pub(crate) fn run_compose(
+    opts: &ComposeOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    let req = match opts.mode {
+        ComposeMode::Assemble => ComposeRequest::Assemble {
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            joins: opts.joins.clone(),
+        },
+        ComposeMode::Merge => ComposeRequest::Merge {
+            handles: opts.handles.clone(),
+            exposes: opts.exposes.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+        },
+        ComposeMode::Visibility => ComposeRequest::Visibility {
+            exposes: opts.exposes.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+        },
+        ComposeMode::InternalReplace => ComposeRequest::InternalReplace {
+            exposes: opts.exposes.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+            before_law: opts.before_law.clone(),
+            after_law: opts.after_law.clone(),
+        },
+        ComposeMode::Migrate => ComposeRequest::Migrate {
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            migration: opts.migrate.clone(),
+            max_steps: opts.max_steps,
+            from_phase: opts.from_phase.clone(),
+            to_phase: opts.to_phase.clone(),
+            require_full_domain: opts.require_full_domain,
+        },
+        ComposeMode::CompareReading => ComposeRequest::CompareReading {
+            coarse: opts.coarse.clone(),
+            fine: opts.fine.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            coeff_target: opts.coeff_target.clone(),
+        },
+    };
+
+    run_ir_compute("compose", global, cwd, control, stderr, |_ir, cctx| {
+        compile_and_run_compose(cctx, &req)
+    })
+}
+
+pub(crate) fn run_tla_export_cmd(
+    opts: &TlaExportOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("tla export", sig), None, false));
+    }
+    let ir = ctx_loaded.lower_ir()?;
+
+    let raw_out = global.out_dir.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_out_dir",
+            "`archsig tla export` requires `--out <DIR>`",
+        )
+    })?;
+    let out_dir = resolve_cli_path(cwd, raw_out);
+    let law_module = opts.law_module.clone().ok_or_else(|| {
+        IrError::usage(
+            "missing_law_module",
+            "`archsig tla export` requires `--law-module <Module>`",
+        )
+    })?;
+
+    let mut bounds = BTreeMap::new();
+    for (k, min, max) in &opts.bounds {
+        if bounds.contains_key(k) {
+            return Err(IrError::invalid(
+                "conflicting_bound",
+                format!("duplicate `--bound` for `{k}`"),
+            ));
+        }
+        bounds.insert(
+            k.clone(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+    let mut param_bounds = BTreeMap::new();
+    for (k, min, max) in &opts.param_bounds {
+        if param_bounds.contains_key(k) {
+            return Err(IrError::invalid(
+                "conflicting_bound",
+                format!("duplicate `--param` for `{k}`"),
+            ));
+        }
+        param_bounds.insert(
+            k.clone(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+
+    let target_map_path = global
+        .maps
+        .first()
+        .map(|m| m.display().to_string())
+        .or_else(|| ctx_loaded.bundle.workspace.maps.first().cloned());
+
+    let req = TlaExportRequest {
+        law_module,
+        snapshot: opts.snapshot.clone(),
+        subject: opts.subject.clone(),
+        on_handle: opts.on_handle.clone(),
+        module: opts.module.clone(),
+        bounds,
+        param_bounds,
+        check_deadlock: opts.check_deadlock,
+        target_map_path,
+        out_dir,
+        out_opts: TlaOutOptions {
+            create_parents: global.create_parents,
+            overwrite: global.overwrite,
+            no_fsync: global.no_fsync,
+        },
+    };
+    let (env, ev) = run_tla_export(
+        TlaExportCtx {
+            ir: &ir,
+            state_dir: Some(&ctx_loaded.state_dir),
+            control,
+            source_freshness: ctx_loaded.source_freshness,
+        },
+        &req,
+    )?;
+    // `tla export` は `--out DIR` 自体に `.tla` / `.cfg` / `tla-mapping.json` を書き出すため `publish_out_bundle = false`
+    Ok((env, Some(ev), false))
+}
+
+pub(crate) fn run_tla_ingest_cmd(
+    opts: &TlaIngestOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    if global.locked {
+        return Err(IrError::invalid(
+            "lock_stale",
+            "`--locked` forbids modifying `.archmap` and `archsig.lock` via `archsig tla ingest`",
+        ));
+    }
+    let mapping_raw = opts.mapping.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_mapping",
+            "`archsig tla ingest` requires `--mapping <PATH>`",
+        )
+    })?;
+    let log_raw = opts.tlc_log.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_tlc_log",
+            "`archsig tla ingest` requires `--tlc-log <PATH>`",
+        )
+    })?;
+    let raw_map = match global.maps.as_slice() {
+        [] => None,
+        [single] => Some(single.as_path()),
+        _ => {
+            return Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig tla ingest` accepts exactly one `--map <PATH>`",
+            ));
+        }
+    };
+    let default_ws = cwd.join("archsig.workspace");
+    let workspace_path = if let Some(wp) = &global.workspace {
+        Some(resolve_cli_path(cwd, wp))
+    } else {
+        reject_symlink_if_exists(&default_ws).map_err(fs_err_to_ir)?;
+        if default_ws.exists() {
+            Some(default_ws)
+        } else {
+            None
+        }
+    };
+
+    let root_dir = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+    let base_dir = workspace_path
+        .as_deref()
+        .and_then(|p| p.parent())
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .or_else(|| root_dir.clone())
+        .unwrap_or_else(|| cwd.to_path_buf());
+    let state_dir = base_dir.join(".archsig");
+
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("tla ingest", sig), None, true));
+    }
+    if global.verbose {
+        stderr.push_str(&format!(
+            "[archsig] tla ingest mapping=`{}` log=`{}`\n",
+            mapping_raw.display(),
+            log_raw.display()
+        ));
+    }
+
+    let req = TlaIngestCliRequest {
+        cwd,
+        raw_map,
+        mapping_path: resolve_cli_path(cwd, mapping_raw),
+        tlc_log_path: resolve_cli_path(cwd, log_raw),
+        workspace_path,
+        root_dir,
+        state_dir: Some(state_dir),
+        snapshot_id: opts.snapshot.clone(),
+        record_entity: opts.record_entity.clone(),
+        record_subject: opts.record_subject.clone(),
+        out_opts: TlaOutOptions {
+            create_parents: global.create_parents,
+            overwrite: global.overwrite,
+            no_fsync: global.no_fsync,
+        },
+        limits: global.limits.clone(),
+        no_root: global.no_root,
+        max_file_bytes: global.max_file_bytes,
+    };
+    let (env, ev) = run_tla_ingest_cli(&req, control)?;
     Ok((env, Some(ev), true))
 }

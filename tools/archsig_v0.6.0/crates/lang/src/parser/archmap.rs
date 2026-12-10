@@ -7,7 +7,7 @@ use crate::ast::archmap::{
     UpdateDecl, ValueExpr, ValueExprKind,
 };
 use crate::ast::types::RatOrIntLit;
-use crate::error::LangResult;
+use crate::error::{LangError, LangResult};
 use crate::lexer::{TokenKind, lex_source};
 use crate::parser::Parser;
 use crate::parser::expr::parse_expr;
@@ -85,9 +85,16 @@ fn parse_archmap_item(p: &mut Parser<'_>) -> LangResult<ArchMapItem> {
 }
 
 pub fn parse_source_anchor_str(p: &Parser<'_>, raw: &str, span: Span) -> LangResult<SourceAnchor> {
+    parse_source_anchor_raw(raw, span, |code, msg| p.err_at(span, code, msg))
+}
+
+pub(crate) fn parse_source_anchor_raw(
+    raw: &str,
+    span: Span,
+    make_err: impl Fn(&str, String) -> LangError,
+) -> LangResult<SourceAnchor> {
     if raw.is_empty() || raw.starts_with('/') || raw.ends_with('/') || raw.contains('\\') {
-        return Err(p.err_at(
-            span,
+        return Err(make_err(
             "invalid_source_anchor",
             format!("source anchor `{raw}` must be a normalized relative path"),
         ));
@@ -108,26 +115,24 @@ pub fn parse_source_anchor_str(p: &Parser<'_>, raw: &str, span: Span) -> LangRes
             .split('/')
             .any(|seg| seg.is_empty() || seg == "." || seg == "..")
     {
-        return Err(p.err_at(
-            span,
+        return Err(make_err(
             "invalid_source_anchor",
             format!("invalid path in source anchor `{raw}`"),
         ));
     }
     let (line_start, line_end) = if let Some(range) = range_part {
         if let Some((a, b)) = range.split_once('-') {
-            let l1 = parse_strict_pos_usize(p, a, span, raw)?;
-            let l2 = parse_strict_pos_usize(p, b, span, raw)?;
+            let l1 = parse_strict_pos_usize_raw(a, raw, &make_err)?;
+            let l2 = parse_strict_pos_usize_raw(b, raw, &make_err)?;
             if l1 > l2 {
-                return Err(p.err_at(
-                    span,
+                return Err(make_err(
                     "invalid_source_anchor",
                     format!("line range `{l1}-{l2}` in `{raw}` has start > end"),
                 ));
             }
             (Some(l1), Some(l2))
         } else {
-            let l = parse_strict_pos_usize(p, range, span, raw)?;
+            let l = parse_strict_pos_usize_raw(range, raw, &make_err)?;
             (Some(l), Some(l))
         }
     } else {
@@ -142,30 +147,26 @@ pub fn parse_source_anchor_str(p: &Parser<'_>, raw: &str, span: Span) -> LangRes
     })
 }
 
-fn parse_strict_pos_usize(
-    p: &Parser<'_>,
+fn parse_strict_pos_usize_raw(
     s: &str,
-    span: Span,
     full_anchor: &str,
+    make_err: &impl Fn(&str, String) -> LangError,
 ) -> LangResult<usize> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || (s.len() > 1 && s.starts_with('0'))
     {
-        return Err(p.err_at(
-            span,
+        return Err(make_err(
             "invalid_source_anchor",
             format!("invalid 1-based line number `{s}` in source anchor `{full_anchor}`"),
         ));
     }
     let v: usize = s.parse().map_err(|_| {
-        p.err_at(
-            span,
+        make_err(
             "invalid_source_anchor",
             format!("line number `{s}` overflows usize in `{full_anchor}`"),
         )
     })?;
     if v == 0 {
-        return Err(p.err_at(
-            span,
+        return Err(make_err(
             "invalid_source_anchor",
             format!("line number in `{full_anchor}` must be >= 1"),
         ));

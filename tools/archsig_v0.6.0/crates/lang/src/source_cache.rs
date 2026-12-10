@@ -2,7 +2,7 @@
 
 use crate::check::resolve_rel_path;
 use crate::error::LangResult;
-use crate::lock::read_rel_bounded_opt_no_symlink;
+use crate::fs_io::read_rel_bounded_opt_no_symlink;
 use crate::span::SourceFile;
 use archsig_common::canonical::sha256_digest;
 use std::collections::HashMap;
