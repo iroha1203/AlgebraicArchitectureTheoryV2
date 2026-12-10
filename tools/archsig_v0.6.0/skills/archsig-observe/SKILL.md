@@ -1,6 +1,6 @@
 ---
 name: archsig-observe
-description: All-in-one ArchSig 0.6.0 SKILL for full-lifecycle codebase modeling, Unified DSL authoring (archsig.workspace, .atoms, .law, .archmap), bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 16 CLI commands (including `explain`, `compose --assemble/--migrate`, `plan-obs --from-trace`, and `tla export`/`ingest`), and bundled asset verification. Use for cross-cutting tasks, large initial modeling, TLA+ bridging, multi-service assembly, or when a request spans multiple workflows; for focused daily workflows, prefer `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, or `archsig-help`.
+description: All-in-one ArchSig 0.6.0 SKILL for full-lifecycle codebase modeling, Unified DSL authoring (archsig.workspace, .atoms, .law, .archmap), bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 16 CLI commands (including `explain`, `compose --assemble/--migrate`, `plan-obs --from-trace`, and `tla export`/`ingest`), and bundled asset verification. Use for cross-cutting tasks, large initial modeling, TLA+ bridging, multi-service assembly, or when a request spans multiple workflows; for focused daily workflows, prefer `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, or `archsig-help`.
 compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU and sibling `../_shared/` directory. No Python runtime required for core operation.
 ---
 
@@ -12,6 +12,7 @@ Read a target repository's implementation in usage context together with what th
 > - Checking code against specs, PRDs, or coding rules -> [archsig-spec-check](../archsig-spec-check/SKILL.md)
 > - Checking PR or local diffs against an existing workspace -> [archsig-diff-check](../archsig-diff-check/SKILL.md)
 > - Exploring repair plans, design alternatives, or staged migrations -> [archsig-design-explore](../archsig-design-explore/SKILL.md)
+> - Visualizing how code implements Laws in a standalone Layer 1 + Layer 2+ HTML diagram -> [archsig-visualize](../archsig-visualize/SKILL.md)
 > - Read-only guidance, SKILL selection, or troubleshooting -> [archsig-help](../archsig-help/SKILL.md)
 > - Stay in **`archsig-observe`** for cross-cutting workflows, large initial modeling, TLA+ bridging (`tla export`/`ingest`), multi-service assembly (`compose --assemble`), or trace realization (`plan-obs --from-trace`).
 

@@ -1,6 +1,6 @@
 # ArchSig 0.6.0 Core Rules and Shared Discipline
 
-This document is the single source of truth shared by all bundled ArchSig 0.6.0 SKILLs (`archsig-observe`, `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, and `archsig-help`).
+This document is the single source of truth shared by all bundled ArchSig 0.6.0 SKILLs (`archsig-observe`, `archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, and `archsig-help`).
 
 ## 1. Binary Resolution and Workspace Separation
 

@@ -4,13 +4,14 @@
 
 ## 1. Why Use the Bundled SKILL and How to Install It
 
-Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. ArchSig v0.6.0 ships **5 bundled SKILLs** backed by a shared reference foundation (`skills/_shared/`) that enforce these invariants systematically across all 16 CLI commands, prevent test files or guessed defaults from polluting observations, and guard anchor freshness with `archsig.lock`.
+Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. ArchSig v0.6.0 ships **6 bundled SKILLs** backed by a shared reference foundation (`skills/_shared/`) that enforce these invariants systematically across all 16 CLI commands, prevent test files or guessed defaults from polluting observations, and guard anchor freshness with `archsig.lock`.
 
 | Category | SKILL Name | Primary Use Case & Prerequisite |
 | --- | --- | --- |
 | **Specialized (daily dev)** | `archsig-spec-check` | Audit code against specs, PRDs, architecture conventions, or coding rules (`verify`, `plan-obs`, `triage`) |
 | **Specialized (daily dev)** | `archsig-diff-check` | Check PR / local diffs for freshness drift, impacted laws, and regressions (**requires an existing workspace**; stops and guides initial law setup if missing) |
 | **Specialized (daily dev)** | `archsig-design-explore` | Explore minimal repairs, Pareto scopes, future-requirement resilience, internal replacements, and staged migrations |
+| **Specialized (comprehension)** | `archsig-visualize` | Scout an existing workspace and source tree, interview the user, and generate a standalone interactive HTML pairing Layer 1 code structure with Layer 2+ deformed architectural geometry (read-only on code & model) |
 | **Integrated (all-in-one)** | `archsig-observe` | Cross-cutting workflows, large initial modeling, TLA+ bridge (`tla export`/`ingest`), multi-service assembly, trace realization, and all 16 commands |
 | **Advisor (read-only)** | `archsig-help` | Non-mutating guide that reads shared references and manuals to recommend the right SKILL, DSL, command chain, or error recovery |
 

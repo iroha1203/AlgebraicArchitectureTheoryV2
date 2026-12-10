@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Visualize"
+  short_description: "Scout an ArchSig 0.6.0 workspace, interview the user, and generate a standalone HTML diagram pairing Layer 1 code structure with Layer 2+ architectural geometry"
+  default_prompt: "Use $archsig-visualize: scout the ArchSig workspace and source code read-only, summarize key Laws and findings, ask 2-3 focused questions about scope and visual lens, and generate a standalone interactive HTML pairing Layer 1 code structure (class/call/module diagram) with Layer 2+ deformed architectural geometry and bidirectional links."
+policy:
+  allow_implicit_invocation: true
