@@ -211,7 +211,7 @@ archmap M2 using S {
     r_ok.workspace_path = None;
     run_tla_ingest(&r_ok, &Control::unlimited())?;
     assert!(!ws.root.join("maps/.archsig").exists());
-    assert!(!ws.root.join(".archsig/write.lock").exists());
+    assert!(archsig_common::fs::WriteLockGuard::try_acquire(&ws.root).is_ok());
     Ok(())
 }
 

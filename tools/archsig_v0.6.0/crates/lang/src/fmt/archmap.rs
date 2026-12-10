@@ -86,6 +86,7 @@ fn format_snapshot(out: &mut String, s: &SnapshotDecl) {
 }
 
 fn format_subject(out: &mut String, sub: &SubjectDecl) {
+    push_doc_comments(out, &sub.doc_comments, 2);
     let _ = write!(out, "    subject {}: {}", sub.id, sub.ty.joined());
     if let Some(owner) = &sub.owned_by {
         let _ = write!(out, " owned by {owner}");

@@ -1,45 +1,84 @@
 //! 8 コンポーネント `UnifiedIr` の正規 SHA-256 ダイジェスト算出（`Span` 非依存・`Debug` 書式非依存）。
 
-use crate::json_wire::{WireJson, WireJsonExt};
+use crate::json_wire::WireJson;
 use crate::model::{FieldState, IrValue, UnifiedIr};
 use crate::typed::{
     InvariantRole, IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause,
     escape_canonical_str, format_resolved_type, format_typed_expr,
 };
-use archsig_common::canonical::sha256_digest;
+use archsig_common::canonical::CanonicalJsonHasher;
 use archsig_lang::check::archmap::{CheckedBranchVal, DefaultSnapshotResolution};
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 
-/// `UnifiedIr` とスキーマダイジェストから正規 SHA-256 ダイジェストを算出する（`Span` 完全に除外）。
+/// `UnifiedIr` とスキーマダイジェストから正規 SHA-256 ダイジェストを直接ストリーミング算出する（`Span` 完全に除外）。
+///
+/// 中間 `WireJson` 全体ツリーおよび単一巨大 JSON 文字列をアロケートせず、正規 JSON バイト列を直接
+/// `CanonicalJsonHasher`（`Sha256`）へ流し込む。
 pub(crate) fn compute_ir_digest(
     ir: &UnifiedIr,
     schema_digests: &BTreeMap<String, String>,
 ) -> String {
-    let schema_items: Vec<WireJson> = schema_digests
-        .iter()
-        .map(|(k, v)| WireJson::Str(format!("{k}={v}")))
-        .collect();
-    let wire = WireJson::obj([
-        ("workspace", WireJson::Str(ir.workspace_name.clone())),
-        ("limits", WireJson::Str(ir.limits.to_json().canonical())),
-        ("schemas", WireJson::Arr(schema_items)),
-        ("origins", WireJson::Arr(digest_origins(ir))),
-        (
-            "default_snapshot",
-            digest_default_snapshot(&ir.object_model.default_snapshot),
-        ),
-        ("snapshots", WireJson::Arr(digest_snapshots(ir))),
-        ("candidates", digest_candidates(ir)),
-        ("views", digest_views(ir)),
-        ("exposes", digest_exposes(ir)),
-        ("invariants", digest_invariants(ir)),
-        ("operations", digest_operations(ir)),
-        ("traces", digest_traces(ir)),
-        ("changes", digest_changes(ir)),
-        ("corrs_and_migs", digest_corr_and_mig(ir)),
-    ]);
-    sha256_digest(wire.to_canonical_json_line().as_bytes())
+    let mut h = CanonicalJsonHasher::new();
+    let mut buf = String::with_capacity(256);
+    h.write_raw(b"{");
+    let mut first = true;
+
+    h.write_field_key(&mut first, "candidates");
+    stream_candidates(&mut h, ir, &mut buf);
+
+    h.write_field_key(&mut first, "changes");
+    h.write_json_value(&digest_changes(ir));
+
+    h.write_field_key(&mut first, "corrs_and_migs");
+    h.write_json_value(&digest_corr_and_mig(ir));
+
+    h.write_field_key(&mut first, "default_snapshot");
+    stream_default_snapshot(&mut h, &ir.object_model.default_snapshot);
+
+    h.write_field_key(&mut first, "exposes");
+    h.write_json_value(&digest_exposes(ir));
+
+    h.write_field_key(&mut first, "invariants");
+    h.write_json_value(&digest_invariants(ir));
+
+    h.write_field_key(&mut first, "limits");
+    h.write_json_str(&ir.limits.to_json().canonical());
+
+    h.write_field_key(&mut first, "operations");
+    h.write_json_value(&digest_operations(ir));
+
+    h.write_field_key(&mut first, "origins");
+    stream_origins(&mut h, ir, &mut buf);
+
+    h.write_field_key(&mut first, "schemas");
+    h.write_raw(b"[");
+    let mut first_schema = true;
+    for (k, v) in schema_digests {
+        h.write_elem_sep(&mut first_schema);
+        h.begin_json_str();
+        h.write_json_str_body(k);
+        h.write_json_str_body("=");
+        h.write_json_str_body(v);
+        h.end_json_str();
+    }
+    h.write_raw(b"]");
+
+    h.write_field_key(&mut first, "snapshots");
+    stream_snapshots(&mut h, ir, &mut buf);
+
+    h.write_field_key(&mut first, "traces");
+    h.write_json_value(&digest_traces(ir));
+
+    h.write_field_key(&mut first, "views");
+    h.write_json_value(&digest_views(ir));
+
+    h.write_field_key(&mut first, "workspace");
+    h.write_json_str(&ir.workspace_name);
+
+    h.write_raw(b"}");
+    h.finish()
 }
 
 fn opt_str_tag(s: Option<&str>) -> String {
@@ -63,236 +102,372 @@ fn opt_usize_tag(v: Option<usize>) -> String {
     }
 }
 
-fn format_missing_map_keys(m: &BTreeMap<String, BTreeSet<String>>) -> String {
-    m.iter()
-        .map(|(k, vs)| {
-            let items: Vec<String> = vs.iter().map(|v| escape_canonical_str(v)).collect();
-            format!("{}:[{}]", escape_canonical_str(k), items.join(","))
-        })
-        .collect::<Vec<_>>()
-        .join(";")
+fn stream_default_snapshot(h: &mut CanonicalJsonHasher, res: &DefaultSnapshotResolution) {
+    h.begin_json_str();
+    match res {
+        DefaultSnapshotResolution::Unique(id) => {
+            h.write_json_str_body("unique:");
+            h.write_json_str_body(id);
+        }
+        DefaultSnapshotResolution::Ambiguous(ids) => {
+            h.write_json_str_body("ambiguous:");
+            for (i, id) in ids.iter().enumerate() {
+                if i > 0 {
+                    h.write_json_str_body(",");
+                }
+                h.write_json_str_body(id);
+            }
+        }
+        DefaultSnapshotResolution::None => h.write_json_str_body("none"),
+    }
+    h.end_json_str();
 }
 
-fn digest_default_snapshot(res: &DefaultSnapshotResolution) -> WireJson {
-    match res {
-        DefaultSnapshotResolution::Unique(id) => WireJson::Str(format!("unique:{id}")),
-        DefaultSnapshotResolution::Ambiguous(ids) => {
-            WireJson::Str(format!("ambiguous:{}", ids.join(",")))
+fn stream_opt_str_tag(h: &mut CanonicalJsonHasher, s: Option<&str>) {
+    match s {
+        Some(v) => {
+            h.write_json_str_body("some(");
+            h.write_json_str_body(&escape_canonical_str(v));
+            h.write_json_str_body(")");
         }
-        DefaultSnapshotResolution::None => WireJson::Str("none".to_owned()),
+        None => h.write_json_str_body("none"),
     }
 }
 
-fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
-    ir.object_model
-        .snapshots
-        .iter()
-        .map(|(sid, s)| {
-            let subj_items: Vec<WireJson> = s
-                .subjects
-                .iter()
-                .map(|(id, subj)| {
-                    let field_items: Vec<WireJson> = subj
-                        .fields
-                        .iter()
-                        .map(|(fnm, fs)| {
-                            let tag = match fs {
-                                FieldState::Known {
-                                    value,
-                                    ty,
-                                    provenance,
-                                } => format!(
-                                    "known:{}:{}:{}",
-                                    format_ir_value(value),
-                                    format_resolved_type(ty),
-                                    provenance_digest_tag(provenance)
-                                ),
-                                FieldState::Missing { ty } => {
-                                    format!("missing:{}", format_resolved_type(ty))
-                                }
-                            };
-                            WireJson::obj([
-                                ("field", WireJson::Str(fnm.clone())),
-                                ("state", WireJson::Str(tag)),
-                            ])
-                        })
-                        .collect();
-                    let endpoints = match &subj.arrow_endpoints {
-                        Some((f, t)) => WireJson::Str(format!(
-                            "{}->{}",
-                            opt_str_tag(f.as_deref()),
-                            opt_str_tag(t.as_deref())
-                        )),
-                        None => WireJson::Null,
-                    };
-                    WireJson::obj([
-                        ("id", WireJson::Str(id.clone())),
-                        ("type", WireJson::Str(subj.type_qname.clone())),
-                        ("is_arrow", WireJson::Bool(subj.is_arrow)),
-                        (
-                            "owned_by",
-                            subj.owned_by
-                                .as_ref()
-                                .map_or(WireJson::Null, |o| WireJson::Str(o.clone())),
-                        ),
-                        ("arrow_endpoints", endpoints),
-                        (
-                            "origin",
-                            WireJson::Str(provenance_digest_tag(&subj.provenance)),
-                        ),
-                        ("fields", WireJson::Arr(field_items)),
-                        (
-                            "missing_keys",
-                            WireJson::Str(format_missing_map_keys(&subj.missing_map_keys)),
-                        ),
-                    ])
-                })
-                .collect();
-            let comp_items: Vec<WireJson> = s
-                .completes
-                .iter()
-                .map(|c| {
-                    let filt = match &c.filter {
-                        Some((f, sub)) => format!("where({f}=={sub})"),
-                        None => "all".to_owned(),
-                    };
-                    WireJson::Str(format!(
-                        "{}:{}:{}",
-                        c.type_qname,
-                        filt,
-                        provenance_digest_tag(&c.provenance)
-                    ))
-                })
-                .collect();
-            WireJson::obj([
-                ("id", WireJson::Str(sid.clone())),
-                ("mode", WireJson::Str(s.mode.as_str().to_owned())),
-                (
-                    "extends",
-                    s.extends
-                        .as_ref()
-                        .map_or(WireJson::Null, |e| WireJson::Str(e.clone())),
-                ),
-                (
-                    "origin",
-                    WireJson::Str(provenance_digest_tag(&s.provenance)),
-                ),
-                (
-                    "using_schemas",
-                    WireJson::Arr(s.using_schemas.iter().cloned().map(WireJson::Str).collect()),
-                ),
-                ("subjects", WireJson::Arr(subj_items)),
-                ("completes", WireJson::Arr(comp_items)),
-            ])
-        })
-        .collect()
+fn stream_missing_map_keys(h: &mut CanonicalJsonHasher, m: &BTreeMap<String, BTreeSet<String>>) {
+    h.begin_json_str();
+    for (ki, (k, vs)) in m.iter().enumerate() {
+        if ki > 0 {
+            h.write_json_str_body(";");
+        }
+        h.write_json_str_body(&escape_canonical_str(k));
+        h.write_json_str_body(":[");
+        for (vi, v) in vs.iter().enumerate() {
+            if vi > 0 {
+                h.write_json_str_body(",");
+            }
+            h.write_json_str_body(&escape_canonical_str(v));
+        }
+        h.write_json_str_body("]");
+    }
+    h.end_json_str();
 }
 
-fn digest_candidates(ir: &UnifiedIr) -> WireJson {
-    let cands: Vec<WireJson> = ir
-        .candidate_family
-        .candidates_by_snapshot
-        .iter()
-        .flat_map(|(sid, list)| {
-            list.iter().map(move |c| {
-                WireJson::Str(format!(
-                    "{sid}:{}.{}={}@{}<-{}",
-                    c.subject,
-                    c.field,
-                    format_opt_ir_value(c.value.as_ref()),
-                    provenance_digest_tag(&c.provenance),
-                    c.from_snapshot
-                ))
-            })
-        })
-        .collect();
-    let aliases: Vec<WireJson> = ir
-        .candidate_family
-        .aliases_by_snapshot
-        .iter()
-        .flat_map(|(sid, list)| {
-            list.iter().map(move |a| {
-                WireJson::Str(format!(
-                    "{sid}:{}=={}@{}<-{}",
-                    a.lhs,
-                    a.rhs,
-                    provenance_digest_tag(&a.provenance),
-                    a.from_snapshot
-                ))
-            })
-        })
-        .collect();
-    let interps: Vec<WireJson> = ir
-        .candidate_family
-        .interpretations
-        .iter()
-        .map(|(iid, it)| {
-            let branches: Vec<WireJson> = it
-                .branches
-                .iter()
-                .map(|b| {
-                    let assigns: Vec<String> = b
-                        .assigns
-                        .iter()
-                        .map(|(s, f, val, a_anc, _)| {
-                            let val_s = match val {
-                                CheckedBranchVal::Value(opt_v) => {
-                                    format!("{s}.{f}={}", format_opt_ir_value(opt_v.as_ref()))
-                                }
-                                CheckedBranchVal::Expr(e) => {
-                                    format!("{s}.{f}={}", format_typed_expr(e))
-                                }
-                            };
-                            match a_anc {
-                                Some(anc) => format!("{val_s}@{}", anc.raw),
-                                None => val_s,
-                            }
-                        })
-                        .collect();
-                    let br_prov_tag = it
-                        .branch_origins
-                        .iter()
-                        .find(|(bid, _)| bid == &b.id)
-                        .map_or_else(|| b.by_origin.clone(), |(_, p)| provenance_digest_tag(p));
-                    WireJson::obj([
-                        ("id", WireJson::Str(b.id.clone())),
-                        ("origin", WireJson::Str(br_prov_tag)),
-                        ("params", WireJson::Str(format_resolved_params(&b.params))),
-                        (
-                            "where",
-                            b.where_expr
-                                .as_ref()
-                                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
-                        ),
-                        (
-                            "assigns",
-                            WireJson::Arr(assigns.into_iter().map(WireJson::Str).collect()),
-                        ),
-                    ])
-                })
-                .collect();
-            WireJson::obj([
-                ("id", WireJson::Str(iid.clone())),
-                ("on_snapshot", WireJson::Str(it.on_snapshot.clone())),
-                (
-                    "using_schemas",
-                    WireJson::Arr(
-                        it.using_schemas
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
-                    ),
-                ),
-                ("branches", WireJson::Arr(branches)),
-            ])
-        })
-        .collect();
-    WireJson::obj([
-        ("field_cands", WireJson::Arr(cands)),
-        ("aliases", WireJson::Arr(aliases)),
-        ("interpretations", WireJson::Arr(interps)),
-    ])
+fn stream_provenance_tag(
+    h: &mut CanonicalJsonHasher,
+    p: &crate::provenance::ProvenanceRef,
+    buf: &mut String,
+) {
+    h.write_json_str_body(&p.origin_id);
+    if let Some(ap) = &p.anchor_path {
+        h.write_json_str_body("@");
+        h.write_json_str_body(ap);
+        if let Some(rl) = &p.range_label {
+            h.write_json_str_body(":");
+            h.write_json_str_body(rl);
+        }
+    }
+    buf.clear();
+    match p.byte_span {
+        Some((s, e)) => {
+            let _ = write!(buf, "[some({s}..{e})|");
+        }
+        None => buf.push_str("[none|"),
+    }
+    match p.line_start {
+        Some(n) => {
+            let _ = write!(buf, "some({n})..");
+        }
+        None => buf.push_str("none.."),
+    }
+    match p.line_end {
+        Some(n) => {
+            let _ = write!(buf, "some({n})]");
+        }
+        None => buf.push_str("none]"),
+    }
+    h.write_json_str_body(buf);
+}
+
+fn stream_snapshots(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut String) {
+    h.write_raw(b"[");
+    let mut first_snap = true;
+    for (sid, s) in &ir.object_model.snapshots {
+        h.write_elem_sep(&mut first_snap);
+        h.write_raw(b"{");
+        let mut fs = true;
+
+        h.write_field_key(&mut fs, "completes");
+        h.write_raw(b"[");
+        let mut first_comp = true;
+        for c in &s.completes {
+            h.write_elem_sep(&mut first_comp);
+            h.begin_json_str();
+            h.write_json_str_body(&c.type_qname);
+            h.write_json_str_body(":");
+            match &c.filter {
+                Some((f, sub)) => {
+                    h.write_json_str_body("where(");
+                    h.write_json_str_body(f);
+                    h.write_json_str_body("==");
+                    h.write_json_str_body(sub);
+                    h.write_json_str_body(")");
+                }
+                None => h.write_json_str_body("all"),
+            }
+            h.write_json_str_body(":");
+            stream_provenance_tag(h, &c.provenance, buf);
+            h.end_json_str();
+        }
+        h.write_raw(b"]");
+
+        h.write_field_key(&mut fs, "extends");
+        match &s.extends {
+            Some(e) => h.write_json_str(e),
+            None => h.write_null(),
+        }
+
+        h.write_field_key(&mut fs, "id");
+        h.write_json_str(sid);
+
+        h.write_field_key(&mut fs, "mode");
+        h.write_json_str(s.mode.as_str());
+
+        h.write_field_key(&mut fs, "origin");
+        h.begin_json_str();
+        stream_provenance_tag(h, &s.provenance, buf);
+        h.end_json_str();
+
+        h.write_field_key(&mut fs, "subjects");
+        h.write_raw(b"[");
+        let mut first_subj = true;
+        for (id, subj) in &s.subjects {
+            h.write_elem_sep(&mut first_subj);
+            h.write_raw(b"{");
+            let mut fsub = true;
+
+            h.write_field_key(&mut fsub, "arrow_endpoints");
+            match &subj.arrow_endpoints {
+                Some((f, t)) => {
+                    h.begin_json_str();
+                    stream_opt_str_tag(h, f.as_deref());
+                    h.write_json_str_body("->");
+                    stream_opt_str_tag(h, t.as_deref());
+                    h.end_json_str();
+                }
+                None => h.write_null(),
+            }
+
+            h.write_field_key(&mut fsub, "fields");
+            h.write_raw(b"[");
+            let mut first_fld = true;
+            for (fnm, fstate) in &subj.fields {
+                h.write_elem_sep(&mut first_fld);
+                h.write_raw(b"{");
+                let mut ff = true;
+                h.write_field_key(&mut ff, "field");
+                h.write_json_str(fnm);
+                h.write_field_key(&mut ff, "state");
+                h.begin_json_str();
+                match fstate {
+                    FieldState::Known {
+                        value,
+                        ty,
+                        provenance,
+                    } => {
+                        h.write_json_str_body("known:");
+                        h.write_json_str_body(&format_ir_value(value));
+                        h.write_json_str_body(":");
+                        h.write_json_str_body(&format_resolved_type(ty));
+                        h.write_json_str_body(":");
+                        stream_provenance_tag(h, provenance, buf);
+                    }
+                    FieldState::Missing { ty } => {
+                        h.write_json_str_body("missing:");
+                        h.write_json_str_body(&format_resolved_type(ty));
+                    }
+                }
+                h.end_json_str();
+                h.write_raw(b"}");
+            }
+            h.write_raw(b"]");
+
+            h.write_field_key(&mut fsub, "id");
+            h.write_json_str(id);
+
+            h.write_field_key(&mut fsub, "is_arrow");
+            h.write_bool(subj.is_arrow);
+
+            h.write_field_key(&mut fsub, "missing_keys");
+            stream_missing_map_keys(h, &subj.missing_map_keys);
+
+            h.write_field_key(&mut fsub, "origin");
+            h.begin_json_str();
+            stream_provenance_tag(h, &subj.provenance, buf);
+            h.end_json_str();
+
+            h.write_field_key(&mut fsub, "owned_by");
+            match &subj.owned_by {
+                Some(o) => h.write_json_str(o),
+                None => h.write_null(),
+            }
+
+            h.write_field_key(&mut fsub, "type");
+            h.write_json_str(&subj.type_qname);
+
+            h.write_raw(b"}");
+        }
+        h.write_raw(b"]");
+
+        h.write_field_key(&mut fs, "using_schemas");
+        h.write_raw(b"[");
+        let mut first_us = true;
+        for us in &s.using_schemas {
+            h.write_elem_sep(&mut first_us);
+            h.write_json_str(us);
+        }
+        h.write_raw(b"]");
+
+        h.write_raw(b"}");
+    }
+    h.write_raw(b"]");
+}
+
+fn stream_candidates(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut String) {
+    h.write_raw(b"{");
+    let mut fc = true;
+
+    h.write_field_key(&mut fc, "aliases");
+    h.write_raw(b"[");
+    let mut first_al = true;
+    for (sid, list) in &ir.candidate_family.aliases_by_snapshot {
+        for a in list {
+            h.write_elem_sep(&mut first_al);
+            h.begin_json_str();
+            h.write_json_str_body(sid);
+            h.write_json_str_body(":");
+            h.write_json_str_body(&a.lhs);
+            h.write_json_str_body("==");
+            h.write_json_str_body(&a.rhs);
+            h.write_json_str_body("@");
+            stream_provenance_tag(h, &a.provenance, buf);
+            h.write_json_str_body("<-");
+            h.write_json_str_body(&a.from_snapshot);
+            h.end_json_str();
+        }
+    }
+    h.write_raw(b"]");
+
+    h.write_field_key(&mut fc, "field_cands");
+    h.write_raw(b"[");
+    let mut first_cand = true;
+    for (sid, list) in &ir.candidate_family.candidates_by_snapshot {
+        for c in list {
+            h.write_elem_sep(&mut first_cand);
+            h.begin_json_str();
+            h.write_json_str_body(sid);
+            h.write_json_str_body(":");
+            h.write_json_str_body(&c.subject);
+            h.write_json_str_body(".");
+            h.write_json_str_body(&c.field);
+            h.write_json_str_body("=");
+            h.write_json_str_body(&format_opt_ir_value(c.value.as_ref()));
+            h.write_json_str_body("@");
+            stream_provenance_tag(h, &c.provenance, buf);
+            h.write_json_str_body("<-");
+            h.write_json_str_body(&c.from_snapshot);
+            h.end_json_str();
+        }
+    }
+    h.write_raw(b"]");
+
+    h.write_field_key(&mut fc, "interpretations");
+    h.write_raw(b"[");
+    let mut first_it = true;
+    for (iid, it) in &ir.candidate_family.interpretations {
+        h.write_elem_sep(&mut first_it);
+        h.write_raw(b"{");
+        let mut fit = true;
+
+        h.write_field_key(&mut fit, "branches");
+        h.write_raw(b"[");
+        let mut first_br = true;
+        for b in &it.branches {
+            h.write_elem_sep(&mut first_br);
+            h.write_raw(b"{");
+            let mut fbr = true;
+
+            h.write_field_key(&mut fbr, "assigns");
+            h.write_raw(b"[");
+            let mut first_as = true;
+            for (s, f, val, a_anc, _) in &b.assigns {
+                h.write_elem_sep(&mut first_as);
+                h.begin_json_str();
+                h.write_json_str_body(s);
+                h.write_json_str_body(".");
+                h.write_json_str_body(f);
+                h.write_json_str_body("=");
+                match val {
+                    CheckedBranchVal::Value(opt_v) => {
+                        h.write_json_str_body(&format_opt_ir_value(opt_v.as_ref()));
+                    }
+                    CheckedBranchVal::Expr(e) => {
+                        h.write_json_str_body(&format_typed_expr(e));
+                    }
+                }
+                if let Some(anc) = a_anc {
+                    h.write_json_str_body("@");
+                    h.write_json_str_body(&anc.raw);
+                }
+                h.end_json_str();
+            }
+            h.write_raw(b"]");
+
+            h.write_field_key(&mut fbr, "id");
+            h.write_json_str(&b.id);
+
+            h.write_field_key(&mut fbr, "origin");
+            if let Some((_, p)) = it.branch_origins.iter().find(|(bid, _)| bid == &b.id) {
+                h.begin_json_str();
+                stream_provenance_tag(h, p, buf);
+                h.end_json_str();
+            } else {
+                h.write_json_str(&b.by_origin);
+            }
+
+            h.write_field_key(&mut fbr, "params");
+            h.write_json_str(&format_resolved_params(&b.params));
+
+            h.write_field_key(&mut fbr, "where");
+            match &b.where_expr {
+                Some(w) => h.write_json_str(&format_typed_expr(w)),
+                None => h.write_null(),
+            }
+
+            h.write_raw(b"}");
+        }
+        h.write_raw(b"]");
+
+        h.write_field_key(&mut fit, "id");
+        h.write_json_str(iid);
+
+        h.write_field_key(&mut fit, "on_snapshot");
+        h.write_json_str(&it.on_snapshot);
+
+        h.write_field_key(&mut fit, "using_schemas");
+        h.write_raw(b"[");
+        let mut first_us = true;
+        for us in &it.using_schemas {
+            h.write_elem_sep(&mut first_us);
+            h.write_json_str(us);
+        }
+        h.write_raw(b"]");
+
+        h.write_raw(b"}");
+    }
+    h.write_raw(b"]");
+
+    h.write_raw(b"}");
 }
 
 fn digest_views(ir: &UnifiedIr) -> WireJson {
@@ -816,41 +991,62 @@ fn provenance_digest_tag(p: &crate::provenance::ProvenanceRef) -> String {
     )
 }
 
-fn digest_origins(ir: &UnifiedIr) -> Vec<WireJson> {
-    ir.object_model
-        .origins
-        .iter()
-        .map(|(oid, pr)| {
-            let byte_span_s = match pr.byte_span {
-                Some((s, e)) => format!("some({s}..{e})"),
-                None => "none".to_owned(),
-            };
-            WireJson::obj([
-                ("id", WireJson::Str(oid.clone())),
-                ("mode", WireJson::Str(pr.origin_mode.as_str().to_owned())),
-                ("kind", WireJson::Str(pr.origin_kind.as_str().to_owned())),
-                (
-                    "anchor",
-                    pr.anchor_path
-                        .as_ref()
-                        .map_or(WireJson::Null, |p| WireJson::Str(p.clone())),
-                ),
-                (
-                    "range_label",
-                    pr.range_label
-                        .as_ref()
-                        .map_or(WireJson::Null, |l| WireJson::Str(l.clone())),
-                ),
-                ("byte_span", WireJson::Str(byte_span_s)),
-                (
-                    "lines",
-                    WireJson::Str(format!(
-                        "{}..{}",
-                        opt_usize_tag(pr.line_start),
-                        opt_usize_tag(pr.line_end)
-                    )),
-                ),
-            ])
-        })
-        .collect()
+fn stream_origins(h: &mut CanonicalJsonHasher, ir: &UnifiedIr, buf: &mut String) {
+    h.write_raw(b"[");
+    let mut first_o = true;
+    for (oid, pr) in &ir.object_model.origins {
+        h.write_elem_sep(&mut first_o);
+        h.write_raw(b"{");
+        let mut fo = true;
+
+        h.write_field_key(&mut fo, "anchor");
+        match &pr.anchor_path {
+            Some(p) => h.write_json_str(p),
+            None => h.write_null(),
+        }
+
+        h.write_field_key(&mut fo, "byte_span");
+        buf.clear();
+        match pr.byte_span {
+            Some((s, e)) => {
+                let _ = write!(buf, "some({s}..{e})");
+            }
+            None => buf.push_str("none"),
+        }
+        h.write_json_str(buf);
+
+        h.write_field_key(&mut fo, "id");
+        h.write_json_str(oid);
+
+        h.write_field_key(&mut fo, "kind");
+        h.write_json_str(pr.origin_kind.as_str());
+
+        h.write_field_key(&mut fo, "lines");
+        buf.clear();
+        match pr.line_start {
+            Some(n) => {
+                let _ = write!(buf, "some({n})..");
+            }
+            None => buf.push_str("none.."),
+        }
+        match pr.line_end {
+            Some(n) => {
+                let _ = write!(buf, "some({n})");
+            }
+            None => buf.push_str("none"),
+        }
+        h.write_json_str(buf);
+
+        h.write_field_key(&mut fo, "mode");
+        h.write_json_str(pr.origin_mode.as_str());
+
+        h.write_field_key(&mut fo, "range_label");
+        match &pr.range_label {
+            Some(l) => h.write_json_str(l),
+            None => h.write_null(),
+        }
+
+        h.write_raw(b"}");
+    }
+    h.write_raw(b"]");
 }

@@ -97,12 +97,35 @@ struct PreparedSolveInputs<'a> {
     missing_acc: BTreeSet<SlotKey>,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum SolveLowerScope<'a> {
+    /// 通常の `solve` / `--diagnose` / `--rational-relax`: `allow`・全 `goal`・`invertible`・`active_invs`・`fixed_views` を低下。
+    Full,
+    /// `solve --why-not` 専用: `allow`・`invertible`・パラメータ依存 `goal` のみを低下し、
+    /// `required invariant`・`fixed_views`・パラメータ非依存 `goal` はターゲットオーバーレイ直接評価に委ねる。
+    WhyNot(&'a BTreeSet<usize>),
+}
+
+impl SolveLowerScope<'_> {
+    fn is_full(self) -> bool {
+        matches!(self, Self::Full)
+    }
+
+    fn includes_goal(self, goal_idx: usize) -> bool {
+        match self {
+            Self::Full => true,
+            Self::WhyNot(param_dep) => param_dep.contains(&goal_idx),
+        }
+    }
+}
+
 fn prepare_solve_inputs<'a>(
     ir: &'a UnifiedIr,
     snap_id: &str,
     ch: &'a IrChange,
     targets: &[String],
     explicit_bindings: &BTreeMap<String, (String, String)>,
+    scope: SolveLowerScope<'_>,
     control: &Control,
 ) -> Result<Result<PreparedSolveInputs<'a>, SolveLowerOutcome>, IrError> {
     let snap = ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
@@ -141,23 +164,30 @@ fn prepare_solve_inputs<'a>(
     let (active_invs, fixed_views) = resolve_active_targets(ir, ch, targets)?;
 
     let mut domain_exprs: Vec<&TypedExpr> = Vec::new();
+    let mut goal_idx = 0usize;
     for cl in &ch.clauses {
         match cl {
-            IrChangeClause::Allow { value, .. }
-            | IrChangeClause::Goal(value)
-            | IrChangeClause::Invertible(value) => domain_exprs.push(value),
+            IrChangeClause::Allow { value, .. } | IrChangeClause::Invertible(value) => {
+                domain_exprs.push(value);
+            }
+            IrChangeClause::Goal(value) => {
+                if scope.includes_goal(goal_idx) {
+                    domain_exprs.push(value);
+                }
+                goal_idx += 1;
+            }
             IrChangeClause::FixDecl(_)
             | IrChangeClause::FixField { .. }
             | IrChangeClause::ObserveCost { .. } => {}
         }
     }
-    for inv in &active_invs {
-        domain_exprs.push(&inv.body);
-    }
     let mut all_params = ch.params.clone();
-    for inv in &active_invs {
-        all_params.extend(inv.entity_params.iter().cloned());
-        all_params.extend(inv.scalar_params.iter().cloned());
+    if scope.is_full() {
+        for inv in &active_invs {
+            domain_exprs.push(&inv.body);
+            all_params.extend(inv.entity_params.iter().cloned());
+            all_params.extend(inv.scalar_params.iter().cloned());
+        }
     }
     let domain = match detect_coeff_domain(&domain_exprs, &all_params, ir) {
         Ok(d) => d,
@@ -517,6 +547,7 @@ fn lower_change_and_invariant_constraints(
     arg_vars: &BTreeMap<String, PolyExpr>,
     prep: &PreparedSolveInputs<'_>,
     allow_out: &AllowLowerOut,
+    scope: SolveLowerScope<'_>,
 ) -> Result<Result<ConstraintAcc, SolveLowerOutcome>, IrError> {
     let ConstraintLowerCtx {
         ir,
@@ -572,7 +603,13 @@ fn lower_change_and_invariant_constraints(
                 invertibles: &mut acc.invertibles,
                 missing_acc: &mut acc.missing_acc,
             };
-            if let Some(early) = lower_change_branches_tup(&branch_cfg, ch, ti, tup, &mut bout) {
+            let included_goals = match scope {
+                SolveLowerScope::Full => None,
+                SolveLowerScope::WhyNot(set) => Some(set),
+            };
+            if let Some(early) =
+                lower_change_branches_tup(&branch_cfg, ch, ti, tup, included_goals, &mut bout)
+            {
                 return Ok(Err(early));
             }
             continue;
@@ -588,6 +625,9 @@ fn lower_change_and_invariant_constraints(
             separate_pre_post: true,
         });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
+            if !scope.includes_goal(gi) {
+                continue;
+            }
             let label_prefix = format!("goal_{gi}_t{ti}");
             if let Some(early) = lowerer.lower_formula(
                 FormulaTupleLowerCall {
@@ -629,6 +669,10 @@ fn lower_change_and_invariant_constraints(
                 }
             }
         }
+    }
+
+    if !scope.is_full() {
+        return Ok(Ok(acc));
     }
 
     for inv in &prep.active_invs {
@@ -827,6 +871,50 @@ pub fn lower_solve_problem(
     explicit_bindings: &BTreeMap<String, (String, String)>,
     control: &Control,
 ) -> Result<SolveLowerOutcome, IrError> {
+    lower_solve_problem_with_scope(
+        ir,
+        snap_id,
+        ch,
+        targets,
+        explicit_bindings,
+        SolveLowerScope::Full,
+        control,
+    )
+}
+
+/// `solve --why-not` 専用低下器。
+///
+/// `required invariant`・`fixed_views`・パラメータ非依存 `goal` の多項式低下を行わず、
+/// 対象 `change` の `allow`・`invertible`・パラメータ依存 `goal` のみを低下する。
+pub fn lower_solve_problem_for_why_not(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    targets: &[String],
+    explicit_bindings: &BTreeMap<String, (String, String)>,
+    param_dependent_goal_indices: &BTreeSet<usize>,
+    control: &Control,
+) -> Result<SolveLowerOutcome, IrError> {
+    lower_solve_problem_with_scope(
+        ir,
+        snap_id,
+        ch,
+        targets,
+        explicit_bindings,
+        SolveLowerScope::WhyNot(param_dependent_goal_indices),
+        control,
+    )
+}
+
+fn lower_solve_problem_with_scope(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    targets: &[String],
+    explicit_bindings: &BTreeMap<String, (String, String)>,
+    scope: SolveLowerScope<'_>,
+    control: &Control,
+) -> Result<SolveLowerOutcome, IrError> {
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok(SolveLowerOutcome::Interrupted {
             signal: sig,
@@ -834,11 +922,11 @@ pub fn lower_solve_problem(
         });
     }
 
-    let mut prep = match prepare_solve_inputs(ir, snap_id, ch, targets, explicit_bindings, control)?
-    {
-        Ok(p) => p,
-        Err(early) => return Ok(early),
-    };
+    let mut prep =
+        match prepare_solve_inputs(ir, snap_id, ch, targets, explicit_bindings, scope, control)? {
+            Ok(p) => p,
+            Err(early) => return Ok(early),
+        };
 
     let mut arg_vars = BTreeMap::new();
     for sv in &prep.search_vars {
@@ -862,6 +950,7 @@ pub fn lower_solve_problem(
         &arg_vars,
         &prep,
         &allow_out,
+        scope,
     )? {
         Ok(a) => a,
         Err(early) => return Ok(early),

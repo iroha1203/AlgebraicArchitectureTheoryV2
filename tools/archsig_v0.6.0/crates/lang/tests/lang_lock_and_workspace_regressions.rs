@@ -396,6 +396,7 @@ fn record_updates_bytes_digest_on_second_anchor_handles_remove_and_propagates_li
                 RecordAction::UpsertSubject {
                     snapshot_id: "s2".to_owned(),
                     subject: SubjectDecl {
+                        doc_comments: Vec::new(),
                         id: "a1".to_owned(),
                         ty,
                         owned_by: None,

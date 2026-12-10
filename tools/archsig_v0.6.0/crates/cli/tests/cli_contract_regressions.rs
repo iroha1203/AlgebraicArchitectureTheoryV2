@@ -529,27 +529,28 @@ archmap M using S {
     assert_eq!(stale_out.exit_code, 65);
     assert!(stale_out.stdout.contains("stale_handle"));
 
-    // exit 70: .archsig/write.lock contention
-    fs::create_dir_all(ws.root.join(".archsig"))?;
-    fs::write(ws.root.join(".archsig/write.lock"), "locked\n")?;
-    let busy = cli(
-        &ws,
-        &[
-            "record",
-            "--map",
-            "maps/m.archmap",
-            "--snapshot",
-            "v1",
-            "--extends",
-            "v0",
-            "--origin",
-            "o0",
-            "--set",
-            "a1.bal=9",
-        ],
-    );
-    assert_eq!(busy.exit_code, 70, "busy={}", busy.stdout);
-    fs::remove_file(ws.root.join(".archsig/write.lock"))?;
+    // exit 70: .archsig/write.lock contention (held by active OS lock)
+    {
+        let _active_lock = archsig_common::fs::WriteLockGuard::acquire(&ws.root)
+            .map_err(|e| format!("acquire lock: {}", e.message))?;
+        let busy = cli(
+            &ws,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "v1",
+                "--extends",
+                "v0",
+                "--origin",
+                "o0",
+                "--set",
+                "a1.bal=9",
+            ],
+        );
+        assert_eq!(busy.exit_code, 70, "busy={}", busy.stdout);
+    }
 
     // symlink rejection
     #[cfg(unix)]

@@ -406,14 +406,150 @@ fn write_string_controlled<E: InputError>(
 
 /// `sha256:` と小文字16進64桁。
 pub fn sha256_digest(bytes: &[u8]) -> String {
+    format_sha256_hash(Sha256::digest(bytes).as_slice())
+}
+
+fn format_sha256_hash(hash: &[u8]) -> String {
     use std::fmt::Write as _;
-    let hash = Sha256::digest(bytes);
     let mut out = String::with_capacity(7 + 64);
     out.push_str("sha256:");
     for b in hash {
         let _ = write!(&mut out, "{b:02x}");
     }
     out
+}
+
+/// 中間 `Json` ツリーや単一巨大 `String` をアロケートせずに、正規 JSON バイト列を直接 SHA-256 へ流し込むハッシャ。
+///
+/// 呼出し側はオブジェクトキーを昇順（`BTreeMap` と同順）で書き込む責務を持つ。
+pub struct CanonicalJsonHasher {
+    hasher: Sha256,
+}
+
+impl Default for CanonicalJsonHasher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CanonicalJsonHasher {
+    pub fn new() -> Self {
+        Self {
+            hasher: Sha256::new(),
+        }
+    }
+
+    #[inline]
+    pub fn write_raw(&mut self, bytes: &[u8]) {
+        self.hasher.update(bytes);
+    }
+
+    /// JSON 文字列リテラル全体（前後の `"` とエスケープを含む）を書き込む。
+    pub fn write_json_str(&mut self, s: &str) {
+        self.hasher.update(b"\"");
+        self.write_json_str_body(s);
+        self.hasher.update(b"\"");
+    }
+
+    /// JSON 文字列リテラルの開始 `"` を書き込む（複数断片を 1 文字列として流す用途）。
+    #[inline]
+    pub fn begin_json_str(&mut self) {
+        self.hasher.update(b"\"");
+    }
+
+    /// JSON 文字列リテラルの終了 `"` を書き込む。
+    #[inline]
+    pub fn end_json_str(&mut self) {
+        self.hasher.update(b"\"");
+    }
+
+    /// JSON 文字列リテラルの中身（エスケープ適用・引用符なし）を書き込む。
+    pub fn write_json_str_body(&mut self, s: &str) {
+        let bytes = s.as_bytes();
+        let mut start = 0usize;
+        for (i, &byte) in bytes.iter().enumerate() {
+            if byte == b'"' || byte == b'\\' || byte < 0x20 {
+                if start < i {
+                    self.hasher.update(&bytes[start..i]);
+                }
+                match byte {
+                    b'"' => self.hasher.update(b"\\\""),
+                    b'\\' => self.hasher.update(b"\\\\"),
+                    _ => {
+                        const HEX: &[u8; 16] = b"0123456789abcdef";
+                        let escaped = [
+                            b'\\',
+                            b'u',
+                            b'0',
+                            b'0',
+                            HEX[(byte >> 4) as usize],
+                            HEX[(byte & 15) as usize],
+                        ];
+                        self.hasher.update(escaped);
+                    }
+                }
+                start = i + 1;
+            }
+        }
+        if start < bytes.len() {
+            self.hasher.update(&bytes[start..]);
+        }
+    }
+
+    #[inline]
+    pub fn write_bool(&mut self, b: bool) {
+        self.hasher.update(if b {
+            b"true".as_slice()
+        } else {
+            b"false".as_slice()
+        });
+    }
+
+    #[inline]
+    pub fn write_null(&mut self) {
+        self.hasher.update(b"null");
+    }
+
+    #[inline]
+    pub fn write_field_key(&mut self, first: &mut bool, key: &str) {
+        if !*first {
+            self.hasher.update(b",");
+        }
+        *first = false;
+        self.write_json_str(key);
+        self.hasher.update(b":");
+    }
+
+    #[inline]
+    pub fn write_elem_sep(&mut self, first: &mut bool) {
+        if !*first {
+            self.hasher.update(b",");
+        }
+        *first = false;
+    }
+
+    /// `Json` 値を正規 JSON バイト列として直接ハッシュへ書き込む。
+    pub fn write_json_value(&mut self, value: &Json) {
+        let mut adapter = Sha256IoWriter(&mut self.hasher);
+        let _ = value.write_canonical(&mut adapter);
+    }
+
+    pub fn finish(self) -> String {
+        format_sha256_hash(self.hasher.finalize().as_slice())
+    }
+}
+
+struct Sha256IoWriter<'a>(&'a mut Sha256);
+
+impl std::io::Write for Sha256IoWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.update(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// 深い入れ子の JSON を、呼出し側のスタックの深さによらず解放する。
@@ -590,6 +726,42 @@ mod controlled_tests {
         let ctrl = Json::Str("\x01\x1f".to_owned());
         assert_eq!(ctrl.try_canonical().unwrap(), "\"\\u0001\\u001f\"");
         assert_eq!(ctrl.try_pretty().unwrap(), "\"\\u0001\\u001f\"");
+    }
+
+    #[test]
+    fn canonical_json_hasher_matches_wire_json_canonical_digest() {
+        use std::collections::BTreeMap;
+        let mut inner = BTreeMap::new();
+        inner.insert("esc".to_owned(), Json::Str("a\"b\\c\n\t\x01".to_owned()));
+        inner.insert("flag".to_owned(), Json::Bool(false));
+        inner.insert("nil".to_owned(), Json::Null);
+        let mut root = BTreeMap::new();
+        root.insert(
+            "arr".to_owned(),
+            Json::Arr(vec![Json::Str("p:q".to_owned()), Json::Bool(true)]),
+        );
+        root.insert("nested".to_owned(), Json::Obj(inner.clone().into()));
+        let expected = sha256_digest(Json::Obj(root.into()).canonical().as_bytes());
+
+        let mut h = CanonicalJsonHasher::new();
+        h.write_raw(b"{");
+        let mut f = true;
+        h.write_field_key(&mut f, "arr");
+        h.write_raw(b"[");
+        let mut fe = true;
+        h.write_elem_sep(&mut fe);
+        h.begin_json_str();
+        h.write_json_str_body("p");
+        h.write_json_str_body(":");
+        h.write_json_str_body("q");
+        h.end_json_str();
+        h.write_elem_sep(&mut fe);
+        h.write_bool(true);
+        h.write_raw(b"]");
+        h.write_field_key(&mut f, "nested");
+        h.write_json_value(&Json::Obj(inner.into()));
+        h.write_raw(b"}");
+        assert_eq!(h.finish(), expected);
     }
 }
 

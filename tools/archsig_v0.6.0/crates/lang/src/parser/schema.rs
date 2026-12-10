@@ -30,7 +30,7 @@ pub fn parse_schema_file(file: &SourceFile) -> LangResult<SchemaFile> {
 }
 
 fn parse_schema_decl(p: &mut Parser<'_>) -> LangResult<SchemaDecl> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     let start = p.peek().span.start;
     p.expect_kw("schema")?;
     let (name, _) = p.expect_upper()?;
@@ -60,7 +60,7 @@ fn parse_schema_decl(p: &mut Parser<'_>) -> LangResult<SchemaDecl> {
     while *p.peek_kind() != TokenKind::RBrace {
         items.push(parse_schema_item(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(SchemaDecl {
         doc_comments,
@@ -73,7 +73,7 @@ fn parse_schema_decl(p: &mut Parser<'_>) -> LangResult<SchemaDecl> {
 }
 
 fn parse_schema_item(p: &mut Parser<'_>) -> LangResult<SchemaItem> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     if p.at_kw("entity") {
         Ok(SchemaItem::Entity(parse_entity_decl(p, doc_comments)?))
     } else if p.at_kw("arrow") {
@@ -116,7 +116,7 @@ fn parse_opt_meaning(p: &mut Parser<'_>) -> LangResult<Option<String>> {
 }
 
 fn parse_field_decl(p: &mut Parser<'_>) -> LangResult<FieldDecl> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     let start = p.peek().span.start;
     let (name, _) = parse_field_decl_name(p)?;
     p.expect(&TokenKind::Colon)?;
@@ -147,7 +147,7 @@ fn parse_entity_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResul
     while *p.peek_kind() != TokenKind::RBrace {
         fields.push(parse_field_decl(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(EntityDecl {
         doc_comments,
@@ -178,7 +178,7 @@ fn parse_arrow_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult
     while *p.peek_kind() != TokenKind::RBrace {
         fields.push(parse_field_decl(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(ArrowDecl {
         doc_comments,
@@ -200,7 +200,7 @@ fn parse_data_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult<
     p.expect(&TokenKind::LBrace)?;
     let mut ctors = Vec::new();
     while *p.peek_kind() != TokenKind::RBrace {
-        let c_docs = p.take_doc_comments();
+        let c_docs = p.take_doc_comments()?;
         let c_start = p.peek().span.start;
         let (c_name, _) = p.expect_upper()?;
         let mut args = Vec::new();
@@ -227,7 +227,7 @@ fn parse_data_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult<
             format!("`data {name}` must declare at least one constructor"),
         ));
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(DataDecl {
         doc_comments,

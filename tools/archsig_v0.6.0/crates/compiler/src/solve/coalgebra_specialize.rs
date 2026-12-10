@@ -74,6 +74,7 @@ pub(crate) fn lower_change_branches_tup(
     ch: &IrChange,
     ti: usize,
     tup: &BTreeMap<String, String>,
+    included_goals: Option<&BTreeSet<usize>>,
     out: &mut BranchLowerOutputs<'_>,
 ) -> Option<SolveLowerOutcome> {
     let sctx = BranchSpecCtx {
@@ -89,6 +90,9 @@ pub(crate) fn lower_change_branches_tup(
         control: cfg.control,
     };
     for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
+        if included_goals.is_some_and(|set| !set.contains(&gi)) {
+            continue;
+        }
         let lp = format!("goal_{gi}_t{ti}");
         let bargs = BranchFormulaLowerArgs {
             sctx: &sctx,

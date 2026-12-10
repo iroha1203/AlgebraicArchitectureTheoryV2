@@ -123,6 +123,7 @@ pub(crate) fn fs_err_to_lang(err: archsig_common::fs::FsError) -> LangError {
             LangError::invalid("invalid_source_file", err.message)
         }
         FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),
+        FsErrorKind::Interrupted => LangError::error("write_lock_interrupted", err.message),
         _ => LangError::error("io_write_failed", err.message),
     };
     if let Some(path) = err.path {

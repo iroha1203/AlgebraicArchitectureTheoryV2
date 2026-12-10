@@ -192,6 +192,7 @@ pub(crate) fn append_ingest_snapshot(
         }
         ce_subject_id = Some(ce_sub.clone());
         snap_items.push(SnapshotItem::Subject(SubjectDecl {
+            doc_comments: Vec::new(),
             id: ce_sub,
             ty: parse_type_ref(&mapping.entity),
             owned_by: ce_owned_by,
@@ -247,6 +248,7 @@ pub(crate) fn append_ingest_snapshot(
             ),
         ];
         snap_items.push(SnapshotItem::Subject(SubjectDecl {
+            doc_comments: Vec::new(),
             id: rec_sub,
             ty: parse_type_ref(rec_ent),
             owned_by: rec_owned_by,

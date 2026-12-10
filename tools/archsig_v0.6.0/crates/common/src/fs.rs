@@ -1,10 +1,12 @@
 //! 原子的ファイル/ディレクトリ書込・symlink 拒否・上限付き読込・排他ロック・相対パス正規化共通基盤。
 
+use crate::control::{Checkpoint, Control};
 use crate::limits::{DEFAULT_MAX_FILE_BYTES, read_regular_file_bounded, size_limit_exceeded_info};
-use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 /// ファイル・ディレクトリ出力オプション。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,6 +39,7 @@ pub enum FsErrorKind {
     PathOutsideRoot,
     InvalidPath,
     WriteLockBusy,
+    Interrupted,
     Io,
 }
 
@@ -232,36 +235,99 @@ pub fn write_atomic_no_symlink_opts(
     Ok(())
 }
 
-/// `.archsig/write.lock` の排他取得と `Drop` 時解放を行うガード。
+/// `WriteLockGuard::acquire` の既定最大待機時間（並列 `record` / `lock` の直列化用）。
+pub const DEFAULT_WRITE_LOCK_WAIT: Duration = Duration::from_secs(2);
+
+/// `.archsig/write.lock` の OS ファイルロック（`File::try_lock`）による排他取得・待機・`Drop` 時自動解放ガード。
+///
+/// プロセスが `SIGKILL` / OOM 等で異常終了した場合も OS カーネルがロックを自動解放するため、
+/// 残留ファイルによる恒久停止が起きない。ロックファイル自体は unlink せず同一 inode 上で直列化する。
 pub struct WriteLockGuard {
-    path: PathBuf,
+    _file: File,
 }
 
 impl WriteLockGuard {
+    /// 既定の待機上限（`DEFAULT_WRITE_LOCK_WAIT`）で指数バックオフ待機しつつ排他ロックを取得する。
     pub fn acquire(root_dir: &Path) -> Result<Self, FsError> {
+        Self::acquire_with_timeout(root_dir, DEFAULT_WRITE_LOCK_WAIT, None)
+    }
+
+    /// 待機なしで即時排他ロックを試行する（競合時は即 `WriteLockBusy`）。
+    pub fn try_acquire(root_dir: &Path) -> Result<Self, FsError> {
+        Self::acquire_with_timeout(root_dir, Duration::ZERO, None)
+    }
+
+    /// 指定待機時間と協調中断（`Control`）付きで排他ロックを取得する。
+    pub fn acquire_with_timeout(
+        root_dir: &Path,
+        wait_timeout: Duration,
+        control: Option<&Control>,
+    ) -> Result<Self, FsError> {
         let lock_dir = root_dir.join(".archsig");
         ensure_dir_no_symlink(&lock_dir)?;
         let lock_path = lock_dir.join("write.lock");
         reject_symlink_if_exists(&lock_path)?;
         let mut f = OpenOptions::new()
+            .read(true)
             .write(true)
-            .create_new(true)
+            .create(true)
+            .truncate(false)
             .open(&lock_path)
             .map_err(|e| {
                 FsError::new(
-                    FsErrorKind::WriteLockBusy,
-                    format!("failed to acquire `{}`: {e}", lock_path.display()),
+                    FsErrorKind::Io,
+                    format!("cannot open `{}`: {e}", lock_path.display()),
                 )
                 .with_path_ref(&lock_path)
             })?;
-        let _ = writeln!(f, "pid={}", std::process::id());
-        Ok(Self { path: lock_path })
-    }
-}
-
-impl Drop for WriteLockGuard {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        let deadline = Instant::now() + wait_timeout;
+        let mut backoff = Duration::from_millis(2);
+        loop {
+            if let Some(ctrl) = control
+                && let Err(sig) = ctrl.checkpoint(Checkpoint::Work)
+            {
+                return Err(FsError::new(
+                    FsErrorKind::Interrupted,
+                    format!(
+                        "interrupted ({sig:?}) while waiting for `{}`",
+                        lock_path.display()
+                    ),
+                )
+                .with_path_ref(&lock_path));
+            }
+            match f.try_lock() {
+                Ok(()) => {
+                    let _ = f.set_len(0);
+                    let _ = f.seek(SeekFrom::Start(0));
+                    let _ = writeln!(f, "pid={}", std::process::id());
+                    return Ok(Self { _file: f });
+                }
+                Err(TryLockError::WouldBlock) => {
+                    let now = Instant::now();
+                    if now >= deadline {
+                        return Err(FsError::new(
+                            FsErrorKind::WriteLockBusy,
+                            format!(
+                                "failed to acquire `{}` within {}ms (lock held by another process)",
+                                lock_path.display(),
+                                wait_timeout.as_millis()
+                            ),
+                        )
+                        .with_path_ref(&lock_path));
+                    }
+                    let remaining = deadline.saturating_duration_since(now);
+                    std::thread::sleep(backoff.min(remaining));
+                    backoff = (backoff * 2).min(Duration::from_millis(50));
+                }
+                Err(TryLockError::Error(e)) => {
+                    return Err(FsError::new(
+                        FsErrorKind::Io,
+                        format!("failed to lock `{}`: {e}", lock_path.display()),
+                    )
+                    .with_path_ref(&lock_path));
+                }
+            }
+        }
     }
 }
 
@@ -631,6 +697,49 @@ mod tests {
         let classified = classify_bounded_read_error(&ok_file, 16, genuine_invalid);
         assert_eq!(classified.kind, FsErrorKind::Io);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_lock_recovers_stale_file_serializes_threads_and_honors_control() {
+        let dir =
+            std::env::temp_dir().join(format!("archsig_p3_lock_test_{}", std::process::id(),));
+        fs::create_dir_all(dir.join(".archsig")).unwrap();
+        // Stale unheld lock file with dead PID must auto-recover
+        fs::write(dir.join(".archsig/write.lock"), "pid=99999999\n").unwrap();
+        {
+            let _g1 = WriteLockGuard::acquire(&dir).expect("stale lock file must auto-recover");
+            // Immediate try_acquire fails with WriteLockBusy
+            let busy = WriteLockGuard::try_acquire(&dir)
+                .err()
+                .expect("held lock must fail try_acquire");
+            assert_eq!(busy.kind, FsErrorKind::WriteLockBusy);
+
+            // Control cancellation interrupts lock wait immediately
+            let ctrl = Control::new(|_| Some(crate::control::Signal::Int));
+            let intr =
+                WriteLockGuard::acquire_with_timeout(&dir, Duration::from_secs(5), Some(&ctrl))
+                    .err()
+                    .expect("cancelled control must interrupt lock wait");
+            assert_eq!(intr.kind, FsErrorKind::Interrupted);
+        }
+
+        // Concurrent threads serialize via backoff wait
+        let counter = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            let d = dir.clone();
+            let c = std::sync::Arc::clone(&counter);
+            handles.push(std::thread::spawn(move || {
+                let _g = WriteLockGuard::acquire(&d).expect("thread must acquire lock");
+                std::thread::sleep(Duration::from_millis(10));
+                c.fetch_add(1, Ordering::SeqCst);
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        assert_eq!(counter.load(Ordering::SeqCst), 4);
         let _ = fs::remove_dir_all(&dir);
     }
 }

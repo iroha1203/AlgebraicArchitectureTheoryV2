@@ -10,7 +10,7 @@ use crate::span::SourceFile;
 pub fn parse_workspace_file(file: &SourceFile) -> LangResult<WorkspaceFile> {
     let lex = lex_source(file)?;
     let mut p = Parser::new(file, &lex.tokens, &lex.doc_comments);
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     let start = p.peek().span.start;
     p.expect_kw("workspace")?;
     let (name, _) = p.expect_upper()?;
@@ -102,7 +102,7 @@ pub fn parse_workspace_file(file: &SourceFile) -> LangResult<WorkspaceFile> {
         }
     }
 
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     p.expect_eof()?;
 

@@ -599,8 +599,8 @@ The depth of the complete state graph search is 2.
     let ing_req = base_ingest_req(&ws, &out_dir, lp, Some("v_spec_check"));
     exec_ingest(&ws, &ing_req)?;
 
-    // 1. `.archsig/write.lock` が解放後削除されていること
-    assert!(!ws.root.join(".archsig/write.lock").exists());
+    // 1. `.archsig/write.lock` の OS 排他ロックが解放され再取得できること
+    assert!(archsig_common::fs::WriteLockGuard::try_acquire(&ws.root).is_ok());
 
     // 2. specification 由来で追記されたこと
     let map_txt = fs::read_to_string(ws.map_path())?;
