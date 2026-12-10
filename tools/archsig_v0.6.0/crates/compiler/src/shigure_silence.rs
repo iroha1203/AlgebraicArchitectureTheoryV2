@@ -26,11 +26,18 @@ pub(crate) fn build_adjust_limit_action(
             ),
         };
     }
-    if matches!(limit_name, "max_cech_simplices" | "max_eval_steps") {
-        let guidance = if limit_name == "max_cech_simplices" {
-            "reduce overlapping `expose` patches or split the workspace scope"
-        } else {
-            "simplify expression complexity or reduce non-memoizable recursive/Fn evaluation volume"
+    if matches!(
+        limit_name,
+        "max_cech_simplices" | "max_eval_steps" | "max_expand_rounds"
+    ) {
+        let guidance = match limit_name {
+            "max_cech_simplices" => {
+                "reduce overlapping `expose` patches or split the workspace scope"
+            }
+            "max_eval_steps" => {
+                "simplify expression complexity or reduce non-memoizable recursive/Fn evaluation volume"
+            }
+            _ => "reduce constraint complexity or split the workspace scope",
         };
         return NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,
