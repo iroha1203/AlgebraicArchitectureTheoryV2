@@ -287,7 +287,7 @@ fn resolves_provenance_line_ranges_from_lock_and_rejects_symlinks() {
         "0".repeat(64),
         "1".repeat(64),
         code.len(),
-        archsig_lang::lock::digest_bytes(&code.as_bytes()[6..32])
+        archsig_common::canonical::sha256_digest(&code.as_bytes()[6..32])
     );
     bundle.lock = Some(parse_lock_file(&SourceFile::new(9, "archsig.lock", lock_txt)).unwrap());
 
@@ -672,7 +672,7 @@ fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
         "1".repeat(64),
         whole_src.len(),
         whole_src.len(),
-        archsig_lang::lock::digest_bytes(whole_src.as_bytes())
+        archsig_common::canonical::sha256_digest(whole_src.as_bytes())
     );
     bundle.lock = Some(parse_lock_file(&SourceFile::new(9, "archsig.lock", lock_txt)).unwrap());
     let ir = lower_bundle(&bundle, Some(&dir.path)).unwrap();

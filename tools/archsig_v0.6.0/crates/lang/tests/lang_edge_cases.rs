@@ -284,13 +284,12 @@ fn round3_f3_candidate_transport_remove_order_and_fix_preserve_targets() {
     let v2 = &checked.archmap.snapshots["v2"];
     assert!(!v2.subjects.contains_key("s1"));
     assert_eq!(v2.candidates.len(), 1);
-    let archsig_lang::ast::archmap::ValueExprKind::Some(inner) = &v2.candidates[0].value.kind
-    else {
+    let Some(archsig_lang::typed::CheckedValue::Some(inner)) = &v2.candidates[0].value else {
         panic!("expected candidate Option::Some");
     };
     assert!(matches!(
-        &inner.kind,
-        archsig_lang::ast::archmap::ValueExprKind::SnapRef { snapshot, subject }
+        inner.as_ref(),
+        archsig_lang::typed::CheckedValue::SubjectRef { snapshot, subject }
             if snapshot == "v2" && subject == "b"
     ));
 

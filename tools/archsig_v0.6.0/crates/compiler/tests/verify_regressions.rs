@@ -4,11 +4,10 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{VerifyMode, VerifyRequest, compile_and_run_verify};
-use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
 use archsig_ir::{
     BackendKind, CandidateEntry, InterruptKind, IrValue, UndeterminedCode, UnifiedIr, Verdict,
-    WireJson, resolve_exit_code,
+    WireJson, encode_ir_value, resolve_exit_code,
 };
 use archsig_lang::error::LangExitKind;
 use common::{TempDir, compile_inline};
@@ -867,4 +866,113 @@ archmap M using S {
         env_f5.findings[0].code,
         UndeterminedCode::UnobservedDependency.as_str()
     );
+}
+
+#[test]
+fn issue7074_bare_ident_subject_ref_verify_extends_and_alias_triage() {
+    let tmp = TempDir::new("bare_subj_ref");
+    let schema = r#"
+schema GraphS version 1 {
+  entity Node "n" {
+    v: Z "v";
+    self_ref: Ref<Node> "self_ref";
+    entries: Set<Ref<Node>> "entries";
+  }
+  arrow Edge owned by nd: Node "e" {
+    from: Node;
+    to: Node;
+  }
+}
+"#;
+    let law = r#"
+law GraphL using GraphS {
+  expose edge_view(e: Edge) {
+    reads e.from;
+    reads e.to;
+  }
+  invariant required edge_endpoints_ok(e: Edge, n: Node) {
+    (e.from == n.self_ref) implies (e.from.v + e.to.v >= 10 and e.from in n.entries)
+  }
+}
+"#;
+    let map_bare = r#"
+archmap GraphM using GraphS {
+  origin o observed via static_analysis @ "graph.rs:1-10";
+  origin p proposed via llm_candidate @ "graph.rs:20-30";
+  snapshot s1 by o {
+    subject n1: Node { v = 4; self_ref = n1; entries = { n1 }; }
+    subject n2: Node { v = 7; self_ref = n2; entries = { n2 }; }
+    subject e1: Edge owned by n1 { from = n1; to = n2; }
+    subject e2: Edge owned by n1 { from = n1; to = n2; }
+    candidate alias e1 == e2 by p;
+  }
+  snapshot s2 extends s1 by o {}
+  snapshot s_bad extends s1 by o {
+    update n1 { v = 1; }
+  }
+}
+"#;
+    let map_explicit = r#"
+archmap GraphM using GraphS {
+  origin o observed via static_analysis @ "graph.rs:1-10";
+  origin p proposed via llm_candidate @ "graph.rs:20-30";
+  snapshot s1 by o {
+    subject n1: Node { v = 4; self_ref = @s1/n1; entries = { @s1/n1 }; }
+    subject n2: Node { v = 7; self_ref = @s1/n2; entries = { @s1/n2 }; }
+    subject e1: Edge owned by n1 { from = @s1/n1; to = @s1/n2; }
+    subject e2: Edge owned by n1 { from = @s1/n1; to = @s1/n2; }
+    candidate alias e1 == e2 by p;
+  }
+  snapshot s2 extends s1 by o {}
+  snapshot s_bad extends s1 by o {
+    update n1 { v = 1; }
+  }
+}
+"#;
+
+    let ir_bare = compile_inline(schema, law, map_bare);
+    let ir_explicit = compile_inline(schema, law, map_explicit);
+
+    for snap in ["s1", "s2"] {
+        let (env, _) = run_verify(
+            &ir_bare,
+            Some(&tmp.path),
+            &VerifyRequest {
+                snapshot: Some(snap.to_owned()),
+                targets: vec!["GraphL.edge_endpoints_ok".to_owned()],
+                ..VerifyRequest::default()
+            },
+            &Control::unlimited(),
+        )
+        .unwrap();
+        assert_eq!(env.verdict, Verdict::Established, "snapshot {snap}");
+    }
+
+    let (env_bad, _) = run_verify(
+        &ir_bare,
+        Some(&tmp.path),
+        &VerifyRequest {
+            snapshot: Some("s_bad".to_owned()),
+            targets: vec!["GraphL.edge_endpoints_ok".to_owned()],
+            ..VerifyRequest::default()
+        },
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(env_bad.verdict, Verdict::Refuted);
+
+    let ctrl = Control::unlimited();
+    let triage_ctx_bare = common::test_ctx(&ir_bare, &ctrl);
+    let triage_ctx_exp = common::test_ctx(&ir_explicit, &ctrl);
+    let req = archsig_compiler::TriageRequest {
+        snapshot: Some("s1".to_owned()),
+        aliases: true,
+        exposes: vec!["GraphL.edge_view".to_owned()],
+        ..archsig_compiler::TriageRequest::default()
+    };
+    let (tb, _) = archsig_compiler::compile_and_run_triage(&triage_ctx_bare, &req).unwrap();
+    let (te, _) = archsig_compiler::compile_and_run_triage(&triage_ctx_exp, &req).unwrap();
+    assert_eq!(tb.verdict, Verdict::Established);
+    assert_eq!(tb.verdict, te.verdict);
+    assert_eq!(tb.candidates, te.candidates);
 }

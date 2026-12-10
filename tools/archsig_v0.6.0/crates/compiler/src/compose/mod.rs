@@ -1,6 +1,7 @@
 //! Stage B-3 パス 3 `compose` 全 6 モードディスパッチャおよび共通ヘルパ（`computations.md §2.3`）。
 
 pub(crate) mod assemble;
+pub(crate) mod assemble_eval;
 pub(crate) mod assemble_nat;
 pub(crate) mod compare_reading;
 pub(crate) mod compare_reading_nerve;
@@ -393,7 +394,7 @@ pub fn compile_and_run_compose(
 }
 
 pub(crate) fn resolve_change_ir<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<&'a IrChange> {
-    archsig_eval::repair::resolve_change_decl(ir, target).map_err(eval_err_to_ir)
+    crate::solve::finite_repair::resolve_change_decl(ir, target).map_err(eval_err_to_ir)
 }
 
 pub(crate) fn rat_or_int_to_rat(r: &IrRat) -> Option<archsig_shigure::algebra::scalar::Rat> {
@@ -426,7 +427,7 @@ pub(crate) fn resolve_correspondence_ir<'a>(
     ir: &'a UnifiedIr,
     target: &str,
 ) -> IrResult<&'a IrCorrespondence> {
-    archsig_eval::assemble::resolve_correspondence(ir, target).map_err(eval_err_to_ir)
+    crate::compose::assemble_eval::resolve_correspondence(ir, target).map_err(eval_err_to_ir)
 }
 
 pub(crate) fn parse_coeff_target(

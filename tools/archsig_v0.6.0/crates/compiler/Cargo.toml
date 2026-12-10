@@ -21,3 +21,4 @@ num-traits = "0.2"
 
 [dev-dependencies]
 archsig-common = { path = "../common", features = ["test-support"] }
+archsig-lang = { path = "../lang", features = ["test-support"] }

@@ -10,6 +10,10 @@ pub(crate) mod coalgebra_lower;
 pub(crate) mod coalgebra_solve;
 pub(crate) mod coalgebra_specialize;
 pub(crate) mod diagnose;
+pub(crate) mod finite_repair;
+pub(crate) mod finite_repair_decomp;
+pub(crate) mod finite_repair_decomp_graph;
+pub(crate) mod finite_repair_helpers;
 pub(crate) mod future_req;
 pub(crate) mod future_req_lower;
 pub(crate) mod lower;
@@ -32,21 +36,20 @@ use crate::shigure_bridge::{
     try_load_cached_compute,
 };
 use crate::solve::algebraic::run_solve_algebraic;
+use crate::solve::finite_repair::{
+    FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, format_repair_assignments,
+    format_repair_scope, resolve_change_decl, solve_finite_repair_with_options,
+};
 use crate::solve::future_req::run_solve_future_req;
 use crate::solve::lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve::optimize::run_solve_optimize;
-use archsig_eval::repair::{format_repair_assignments, format_repair_scope, resolve_change_decl};
-use archsig_eval::{
-    EvalError, FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, SlotKey,
-    encode_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
-    solve_finite_repair_with_options,
-};
+use archsig_eval::{EvalError, SlotKey, resolve_target_snapshot, slot_key_to_ir_type};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
     FindingKind, HumanGate, IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction,
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
-    WireJson, WireJsonExt, provenance_to_location,
+    WireJson, WireJsonExt, encode_ir_value, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -491,6 +494,7 @@ fn run_finite_repair_path(
         &req.bindings,
         FiniteRepairOptions {
             max_candidates: req.max_candidates(),
+            base_overlay: None,
         },
         Some(ctx.control),
     ) {

@@ -2,12 +2,11 @@
 //! 合成 AST の型検査）がスタックオーバーフローで abort せず、位置つき `LangError`（exit 65）で返る回帰テスト。
 
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
-use archsig_lang::ast::expr::{Expr, ExprKind, Pattern, PatternKind, UnaryOp};
+use archsig_lang::ast::expr::Expr;
 use archsig_lang::ast::types::{PrimitiveType, TypeExpr, TypeExprKind};
-use archsig_lang::check::expr_type::{ExprCheckEnv, check_expr};
-use archsig_lang::check::pattern::check_pattern;
-use archsig_lang::check::schema::{CheckedSchemaCatalog, ResolvedType, check_schema_files};
-use archsig_lang::check::type_resolve::resolve_type_in_schemas;
+use archsig_lang::check::schema::{
+    CheckedSchemaCatalog, ResolvedType, check_schema_files, resolve_type_in_schemas,
+};
 use archsig_lang::check::value_type::{ValueTypeCtx, check_value_expr};
 use archsig_lang::error::{LangError, LangExitKind};
 use archsig_lang::parser::MAX_NESTING_DEPTH;
@@ -134,44 +133,27 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
     let catalog: CheckedSchemaCatalog = check_schema_files(&[sch], &files).unwrap();
     let sp = Span::new(0, 0, 1);
 
-    // 1. 合成深層 Expr (200 段の Unary Not)
-    let mut expr = Expr {
-        kind: ExprKind::Bool(true),
-        span: sp,
+    // 1. 合成深層 Expr をフォーマッタへ渡してもスタックオーバーフローせず整形できる
+    //    （`check_expr` / `check_pattern` 自体の深さ制限回帰はクレート内単体テストに移設）
+    let sp_expr = Span::new(0, 0, 1);
+    let mut deep_expr = Expr {
+        kind: archsig_lang::ast::expr::ExprKind::Bool(true),
+        span: sp_expr,
     };
     for _ in 0..200 {
-        expr = Expr {
-            kind: ExprKind::Unary {
-                op: UnaryOp::Not,
-                expr: Box::new(expr),
+        deep_expr = Expr {
+            kind: archsig_lang::ast::expr::ExprKind::Unary {
+                op: archsig_lang::ast::expr::UnaryOp::Not,
+                expr: Box::new(deep_expr),
             },
-            span: sp,
+            span: sp_expr,
         };
     }
-    let views = HashMap::new();
-    let aliases = HashMap::new();
-    let using_schemas = vec!["S".to_owned()];
-    let mut env = ExprCheckEnv {
-        using_schemas: &using_schemas,
-        catalog: &catalog,
-        vars: HashMap::new(),
-        bound_owners: HashMap::new(),
-        views: &views,
-        view_aliases: &aliases,
-        allow_prime: false,
-        allow_views: false,
-        next_anon_owner: 0,
-        depth: 0,
-    };
-    assert_depth_err(
-        check_expr(&expr, Some(&ResolvedType::Bool), &mut env, &files),
-        "synthetic check_expr 200",
-    );
-    // 合成深層 Expr をフォーマッタへ渡してもスタックオーバーフローせず整形できる
-    let formatted = archsig_lang::fmt::expr::format_expr(&expr);
+    let formatted = archsig_lang::fmt::expr::format_expr(&deep_expr);
     assert!(formatted.contains("true"));
 
     // 2. 合成深層 TypeExpr (200 段の Option<...>)
+    let using_schemas = vec!["S".to_owned()];
     let mut te = TypeExpr {
         kind: TypeExprKind::Primitive(PrimitiveType::Bool),
         span: sp,
@@ -188,35 +170,11 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
         "synthetic resolve_type_expr 200",
     );
 
-    // 3. 合成深層 Pattern (200 段の some(...)) & 対応する ResolvedType
-    let mut pat = Pattern {
-        kind: PatternKind::None,
-        span: sp,
-    };
+    // 3. 合成深層 ValueExpr (200 段の some(...))
     let mut rty = ResolvedType::Option(Box::new(ResolvedType::Bool));
     for _ in 0..200 {
-        pat = Pattern {
-            kind: PatternKind::Some(Box::new(pat)),
-            span: sp,
-        };
         rty = ResolvedType::Option(Box::new(rty));
     }
-    let outer = HashMap::new();
-    let mut arm_vars = HashMap::new();
-    assert_depth_err(
-        check_pattern(
-            &pat,
-            &rty,
-            &using_schemas,
-            &catalog,
-            &outer,
-            &mut arm_vars,
-            &files,
-        ),
-        "synthetic check_pattern 200",
-    );
-
-    // 4. 合成深層 ValueExpr (200 段の some(...))
     let mut ve = ValueExpr {
         kind: ValueExprKind::None,
         span: sp,
@@ -233,6 +191,7 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
     let owners_map = BTreeMap::new();
     let all_owners = HashMap::new();
     let vctx = ValueTypeCtx {
+        snapshot_id: None,
         using_schemas: &using_schemas,
         catalog: &catalog,
         snapshot_subjects: &snap_subjs,

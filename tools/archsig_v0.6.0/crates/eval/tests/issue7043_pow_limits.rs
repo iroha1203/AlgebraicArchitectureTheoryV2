@@ -25,21 +25,6 @@ fn eval_pow_rejects_huge_exponents_without_oom_or_hang() {
         }
     ));
 
-    let err_lit = eval_pow(
-        EvalVal::LitInt(BigInt::from(3)),
-        100_000_000,
-        DEFAULT_MAX_BIGINT_BITS,
-        None,
-    )
-    .unwrap_err();
-    assert!(matches!(
-        err_lit,
-        EvalError::Undetermined {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            ..
-        }
-    ));
-
     let err_rat = eval_pow(
         EvalVal::Known(IrValue::Rat(
             IrRat::try_new(BigInt::from(1), BigInt::from(2)).unwrap(),

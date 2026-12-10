@@ -3,18 +3,17 @@
 
 use crate::plan_obs::interp_candidates::{build_base_and_candidates, build_base_coords_and_pi};
 use crate::plan_obs::interp_lower::{
-    BuildFamilyInput, BuiltInterpFamily, InterpLowerStop, is_change_param_entity,
-    resolve_entity_type_name, value_expr_to_scalar,
+    BuildFamilyInput, BuiltInterpFamily, InterpLowerStop, ir_value_to_scalar,
+    is_change_param_entity, resolve_entity_type_name,
 };
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, expr_to_poly, int_to_scalar, provenance_to_source_ref,
 };
 use archsig_eval::{EvalError, SlotKey};
-use archsig_ir::model::FieldState;
+use archsig_ir::model::{FieldState, IrValue};
 use archsig_ir::{
     BinaryOp, CheckedBranchVal, IrChangeClause, TypedExpr, TypedExprKind, UnaryOp, UndeterminedCode,
 };
-use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::{
@@ -778,9 +777,12 @@ fn branch_val_to_poly(
     snap_id: &str,
 ) -> Result<PolyExpr, InterpLowerStop> {
     match bv {
-        CheckedBranchVal::Value(ve) => value_expr_to_poly(ve, domain, pmap).ok_or_else(|| {
+        CheckedBranchVal::Value(Some(v)) => ir_value_to_poly(v, domain, pmap).ok_or_else(|| {
             stop_app("branch assignment value incompatible with parametric polynomial scheme")
         }),
+        CheckedBranchVal::Value(None) => Err(stop_app(
+            "branch assignment value incompatible with parametric polynomial scheme",
+        )),
         CheckedBranchVal::Expr(e) => {
             let p = expr_to_poly(e, env, 0).map_err(|err| poly_err_to_interp_stop(err, snap_id))?;
             check_poly_unobserved(std::slice::from_ref(&p), snap_id)?;
@@ -829,15 +831,14 @@ fn stop_app(detail: impl Into<String>) -> InterpLowerStop {
     }
 }
 
-fn value_expr_to_poly(
-    ve: &ValueExpr,
+fn ir_value_to_poly(
+    v: &IrValue,
     domain: &CoeffDomain,
     pmap: &BTreeMap<String, String>,
 ) -> Option<PolyExpr> {
-    match &ve.kind {
-        ValueExprKind::Annotated { expr, .. } => value_expr_to_poly(expr, domain, pmap),
-        ValueExprKind::Ident(name) => pmap.get(name).map(|sym| PolyExpr::ParamVar(sym.clone())),
-        _ => value_expr_to_scalar(ve, domain).map(PolyExpr::Const),
+    match v {
+        IrValue::Ident(name) => pmap.get(name).map(|sym| PolyExpr::ParamVar(sym.clone())),
+        _ => ir_value_to_scalar(v, domain).map(PolyExpr::Const),
     }
 }
 

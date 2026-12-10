@@ -791,7 +791,6 @@ fn try_fold_discrete_eval(
 ) -> Result<Option<TypedExpr>, SolveLowerOutcome> {
     match try_eval_raw(expr, sctx, br, local_env)? {
         Some(EvalVal::Known(v)) => Ok(ir_value_to_typed_expr(sctx.ir, &v, &expr.ty)),
-        Some(EvalVal::LitInt(n)) => Ok(ir_value_to_typed_expr(sctx.ir, &IrValue::Int(n), &expr.ty)),
         Some(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             limit_info: None,
@@ -827,7 +826,6 @@ fn eval_concrete_discrete(
     let mut trace = EvalTrace::default();
     match eval_expr(&ectx, expr, local_env, &mut trace, 0) {
         Ok(EvalVal::Known(v)) => Ok(v),
-        Ok(EvalVal::LitInt(n)) => Ok(IrValue::Int(n)),
         Ok(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             limit_info: None,

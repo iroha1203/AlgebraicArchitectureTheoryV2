@@ -6,135 +6,14 @@ pub use archsig_lang::ast::expr::{BinaryOp, QuantKind, UnaryOp};
 pub use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 pub use archsig_lang::typed::{
+    CheckedChangeClause as IrChangeClause, CheckedCorrClause as IrCorrClause,
+    CheckedExposeClause as IrExposeClause, CheckedMigrationClause as IrMigrationClause,
+    CheckedPostAssign as IrPostAssign, CheckedSymRule as IrSymRule, CheckedWordStep as IrWordStep,
     TypedExpr, TypedExprKind, TypedMatchArm, TypedPattern, TypedPatternKind, TypedQuantDomain,
 };
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IrPostAssign {
-    pub target: String,
-    pub owner_type_qname: String,
-    pub field: String,
-    pub value: TypedExpr,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum IrExposeClause {
-    Reads(Vec<TypedExpr>),
-    OptionalReads {
-        expr: TypedExpr,
-        cost: Option<IrRat>,
-    },
-    ObserveCost {
-        expr: TypedExpr,
-        cost: IrRat,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum IrChangeClause {
-    FixDecl(String),
-    FixField {
-        target: String,
-        owner_type_qname: String,
-        field: String,
-    },
-    Allow {
-        target: String,
-        owner_type_qname: String,
-        field: String,
-        value: TypedExpr,
-        cost: Option<IrRat>,
-    },
-    ObserveCost {
-        expr: TypedExpr,
-        cost: IrRat,
-    },
-    Goal(TypedExpr),
-    Invertible(TypedExpr),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IrWordStep {
-    pub op: String,
-    pub args: Vec<TypedExpr>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IrSymRule {
-    pub lhs: String,
-    pub rhs: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum IrCorrClause {
-    Map {
-        left: TypedExpr,
-        right: TypedExpr,
-    },
-    Lift {
-        target: String,
-        owner_type_qname: String,
-        field: String,
-        expr: TypedExpr,
-    },
-    Domain(TypedExpr),
-    Preserve(String),
-    Translate {
-        from_op: String,
-        to_ops: Vec<String>,
-    },
-    CheckWord {
-        name: String,
-        params: Vec<(String, ResolvedType)>,
-        steps: Vec<IrWordStep>,
-    },
-    LiftWord {
-        name: String,
-        params: Vec<(String, ResolvedType)>,
-        steps: Vec<IrWordStep>,
-        max_length: Option<u64>,
-    },
-    Symmetry {
-        name: String,
-        rules: Vec<IrSymRule>,
-    },
-    Transition {
-        name: String,
-    },
-    AllowSymmetry {
-        names: Vec<String>,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum IrMigrationClause {
-    MaxConcurrentChanges(u64),
-    MaxTemporaryBridges(u64),
-    MaxSteps(u64),
-    Bridge {
-        id: String,
-        left: String,
-        right: String,
-    },
-    Phase {
-        id: String,
-        resource: Option<u64>,
-        when_expr: Option<TypedExpr>,
-    },
-    Step {
-        id: String,
-        from_phase: Option<String>,
-        to_phase: Option<String>,
-        via: Option<String>,
-        changes: Vec<(String, String, String)>,
-        cost: Option<IrRat>,
-        width: Option<u64>,
-        after: Vec<String>,
-    },
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CoeffDomainStats {
@@ -294,40 +173,7 @@ pub fn collect_typed_coeff_stats(
     }
 }
 
-/// `ResolvedType` の正規 DSL 表記を返す（Rust `Debug` 書式非依存）。
-pub fn format_resolved_type(ty: &ResolvedType) -> String {
-    match ty {
-        ResolvedType::Unit => "Unit".to_owned(),
-        ResolvedType::Bool => "Bool".to_owned(),
-        ResolvedType::Text => "Text".to_owned(),
-        ResolvedType::Z => "Z".to_owned(),
-        ResolvedType::Q => "Q".to_owned(),
-        ResolvedType::Fp(p) => format!("Fp({p})"),
-        ResolvedType::Ref(q) => format!("Ref<{q}>"),
-        ResolvedType::Owned { target, owner } => format!("Owned<{target},{owner}>"),
-        ResolvedType::Tuple(ts) => {
-            let ss: Vec<String> = ts.iter().map(format_resolved_type).collect();
-            format!("({})", ss.join(","))
-        }
-        ResolvedType::List(t) => format!("List<{}>", format_resolved_type(t)),
-        ResolvedType::Set(t) => format!("Set<{}>", format_resolved_type(t)),
-        ResolvedType::Option(t) => format!("Option<{}>", format_resolved_type(t)),
-        ResolvedType::Map(k, v) => {
-            format!(
-                "Map<{},{}>",
-                format_resolved_type(k),
-                format_resolved_type(v)
-            )
-        }
-        ResolvedType::Fn { params, ret } => {
-            let ps: Vec<String> = params.iter().map(format_resolved_type).collect();
-            format!("Fn({})->{}", ps.join(","), format_resolved_type(ret))
-        }
-        ResolvedType::Data(q) => format!("Data({q})"),
-        ResolvedType::Entity(q) => format!("Entity({q})"),
-        ResolvedType::Arrow(q) => format!("Arrow({q})"),
-    }
-}
+pub use archsig_lang::digest::format_resolved_type;
 
 /// 文字列リテラルを決定論的にエスケープしてフォーマットする（Rust `Debug` 非依存）。
 pub fn escape_canonical_str(s: &str) -> String {

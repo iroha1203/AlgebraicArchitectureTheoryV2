@@ -1,13 +1,9 @@
 //! 純粋式（`Expr`）の双方向型検査（`definitions.md §1.3, §2`・`law.md §3, §4`）。
 
+mod call;
+mod ops;
+
 use crate::ast::expr::{Expr, ExprKind, QuantDomain, UnaryOp};
-pub(crate) use crate::check::expr_type_ops::rebind_owner_pairs;
-use crate::check::expr_type_ops::{
-    check_binary, check_call, check_ctor_value, check_index, escape_bound_owners, resolve_view_sig,
-};
-pub use crate::check::expr_type_ops::{
-    resolve_field_access_with_owner, resolve_field_access_with_var,
-};
 use crate::check::pattern::{check_match_exhaustiveness_and_reachability, check_pattern};
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
@@ -18,7 +14,9 @@ use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain};
 use archsig_common::prime::is_prime;
+use call::{check_call, check_ctor_value, resolve_view_sig};
 use num_bigint::BigInt;
+use ops::{check_binary, check_index};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -964,12 +962,116 @@ fn check_comp(
     Ok(TypedExpr { kind, ty })
 }
 
-pub fn resolve_field_access(
+pub(crate) fn resolve_field_access_with_owner(
     target_ty: &ResolvedType,
+    target_var: Option<&str>,
     field: &str,
     span: Span,
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
-) -> LangResult<ResolvedType> {
-    resolve_field_access_with_var(target_ty, None, field, span, catalog, files)
+) -> LangResult<(String, ResolvedType)> {
+    let self_subst = target_var.unwrap_or("#unknown_owner").to_owned();
+    let isolated_parent = || match target_var {
+        Some(v) if v.starts_with('#') => v.to_owned(),
+        Some(v) => format!("#owner_of_{v}"),
+        None => "#unknown_owner".to_owned(),
+    };
+    let (type_q, parent_owner_subst) = match target_ty {
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), isolated_parent()),
+        ResolvedType::Owned { target, owner } => (target.as_str(), owner.clone()),
+        ResolvedType::Arrow(q) => (q.as_str(), isolated_parent()),
+        _ => {
+            return Err(span_err(
+                files,
+                span,
+                "invalid_field_access",
+                format!(
+                    "cannot access field `.{field}` on type `{}`",
+                    fmt_ty(target_ty)
+                ),
+            ));
+        }
+    };
+    let member_ty = catalog.resolve_member_type(
+        type_q,
+        field,
+        Some((self_subst.as_str(), parent_owner_subst.as_str())),
+        span,
+        files,
+    )?;
+    Ok((type_q.to_owned(), member_ty))
+}
+
+pub(crate) fn escape_bound_owners(
+    ty: &ResolvedType,
+    names: &[&str],
+    env: &mut ExprCheckEnv<'_>,
+) -> ResolvedType {
+    if names.is_empty() {
+        return ty.clone();
+    }
+    let mut repls = Vec::with_capacity(names.len() * 2);
+    for &k in names {
+        repls.push((k.to_owned(), env.fresh_anon_owner()));
+        repls.push((format!("#owner_of_{k}"), env.fresh_anon_owner()));
+    }
+    let pair_refs: Vec<(&str, &str)> = repls
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    ty.rebind_owners(&pair_refs)
+}
+
+#[cfg(test)]
+mod depth_tests {
+    use super::*;
+    use crate::error::LangExitKind;
+    use crate::parser::schema::parse_schema_file;
+
+    #[test]
+    fn synthetic_deep_check_expr_rejects_with_span() {
+        let sf = SourceFile::new(
+            0,
+            "synthetic.law",
+            "schema S version 1 { entity E \"e\" { x: Bool \"x\"; } }".to_owned(),
+        );
+        let sch = parse_schema_file(&sf).unwrap();
+        let files = vec![sf];
+        let catalog = crate::check::schema::check_schema_files(&[sch], &files).unwrap();
+        let sp = Span::new(0, 0, 1);
+        let mut expr = Expr {
+            kind: ExprKind::Bool(true),
+            span: sp,
+        };
+        for _ in 0..200 {
+            expr = Expr {
+                kind: ExprKind::Unary {
+                    op: UnaryOp::Not,
+                    expr: Box::new(expr),
+                },
+                span: sp,
+            };
+        }
+        let views = HashMap::new();
+        let aliases = HashMap::new();
+        let using_schemas = vec!["S".to_owned()];
+        let mut env = ExprCheckEnv {
+            using_schemas: &using_schemas,
+            catalog: &catalog,
+            vars: HashMap::new(),
+            bound_owners: HashMap::new(),
+            views: &views,
+            view_aliases: &aliases,
+            allow_prime: false,
+            allow_views: false,
+            next_anon_owner: 0,
+            depth: 0,
+        };
+        let err = check_expr(&expr, Some(&ResolvedType::Bool), &mut env, &files).unwrap_err();
+        assert_eq!(err.code, "nesting_depth_exceeded");
+        assert_eq!(err.exit, LangExitKind::Invalid);
+        assert!(err.span.is_some());
+        assert!(err.line.is_some());
+        assert!(err.col.is_some());
+    }
 }

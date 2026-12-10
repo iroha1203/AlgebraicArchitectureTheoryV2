@@ -2,9 +2,8 @@
 
 use archsig_common::control::Control;
 use archsig_eval::{
-    AssembleStatus, EvalVal, FiniteRepairStatus, InvariantStatus, SlotKey, VerifyEvalOptions,
-    assemble_snapshots, evaluate_invariants, evaluate_view, plan_needed_observations,
-    solve_finite_repair,
+    EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants, evaluate_view,
+    plan_needed_observations,
 };
 use archsig_ir::{IrRat, IrValue, UndeterminedCode, lower_bundle};
 use archsig_lang::check::load_workspace;
@@ -251,219 +250,6 @@ archmap M using S {
 }
 
 #[test]
-fn finite_repair_computes_minimal_scopes_cost_order_and_reevaluates() {
-    let schema = r#"
-schema S version 1 {
-  data Tier "階層" {
-    Low  "低";
-    Mid  "中";
-    High "高";
-  }
-  entity Service "サービス" {
-    tier: Tier "主階層";
-    backup: Tier "予備階層";
-  }
-}
-"#;
-    let law = r#"
-law L using S {
-  invariant required high_or_backup_high(s: Service) {
-    s.tier == Tier.High or s.backup == Tier.High
-  }
-  change upgrade_tier(s: Service) cost 1 {
-    allow s.tier = Tier.High cost 5;
-    allow s.backup = Tier.High cost 2;
-  }
-}
-"#;
-    let map = r#"
-archmap M using S {
-  origin o observed via static_analysis @ "a.rs:1-2";
-  snapshot s1 by o {
-    subject svc: Service {
-      tier = Tier.Low;
-      backup = Tier.Low;
-    }
-  }
-}
-"#;
-    let bundle = check_inline(schema, law, map);
-    let ir = lower_bundle(&bundle, None).unwrap();
-
-    let outcome = solve_finite_repair(
-        &ir,
-        "L.upgrade_tier",
-        Some("s1"),
-        &["L.high_or_backup_high".to_owned()],
-        Some(&Control::unlimited()),
-    )
-    .unwrap();
-
-    match &outcome.status {
-        FiniteRepairStatus::Established {
-            solutions,
-            minimal_scopes,
-            unique,
-        } => {
-            assert!(!unique, "two minimal single-slot repairs exist");
-            assert_eq!(minimal_scopes.len(), 2);
-            assert!(solutions.len() >= 2);
-            assert!(solutions.iter().all(|s| s.reevaluation_verified));
-            assert_eq!(solutions[0].total_cost, IrRat::from_int(BigInt::from(2)));
-            assert_eq!(
-                solutions[0].changed_scope,
-                BTreeSet::from([("svc".to_owned(), "backup".to_owned())])
-            );
-        }
-        other => panic!("expected FiniteRepairStatus::Established, got {other:?}"),
-    }
-}
-
-#[test]
-fn assemble_snapshots_three_teams_join_conflict_and_disjoint() {
-    let schema = r#"
-schema S version 1 {
-  entity Node "ノード" {
-    weight: Z "重み";
-    region: Text "地域";
-  }
-}
-"#;
-    let law_ok = r#"
-law L using S {
-  expose obs_a(n: Node) {
-    reads n.region, n.weight;
-  }
-  expose obs_b(n: Node) {
-    reads n.region;
-  }
-  correspondence glue(a: Node -> b: Node) {
-    map a.region -> b.region;
-  }
-}
-"#;
-    let map_ok = r#"
-archmap M using S {
-  origin o1 observed via static_analysis @ "t1.rs:1-2";
-  origin o2 observed via static_analysis @ "t2.rs:1-2";
-  origin o3 observed via static_analysis @ "t3.rs:1-2";
-  snapshot t1 by o1 {
-    subject n1: Node {
-      region = "ap-east";
-      weight = 10;
-    }
-  }
-  snapshot t2 by o2 {
-    subject n2: Node {
-      region = "ap-east";
-    }
-  }
-  snapshot t3 by o3 {
-    subject n3: Node {
-      region = "ap-east";
-      weight = 10;
-    }
-  }
-}
-"#;
-    let ir_ok = lower_bundle(&check_inline(schema, law_ok, map_ok), None).unwrap();
-    let out_ok = assemble_snapshots(
-        &ir_ok,
-        &["t1".to_owned(), "t2".to_owned(), "t3".to_owned()],
-        &["L.glue".to_owned()],
-        &[("Node.region".to_owned(), "Node.region".to_owned())],
-        None,
-    )
-    .unwrap();
-    match &out_ok.status {
-        AssembleStatus::Established {
-            equivalence_classes,
-            cech_overlap_count,
-            ..
-        } => {
-            assert_eq!(equivalence_classes.len(), 1);
-            assert_eq!(equivalence_classes[0].len(), 3);
-            assert!(*cech_overlap_count >= 1);
-        }
-        other => panic!("expected AssembleStatus::Established, got {other:?}"),
-    }
-
-    // Conflicting value across --join key -> Refuted with source location
-    let map_conflict = r#"
-archmap M using S {
-  origin o1 observed via static_analysis @ "t1.rs:1-2";
-  origin o2 observed via static_analysis @ "t2.rs:1-2";
-  snapshot t1 by o1 {
-    subject n1: Node {
-      region = "ap-east";
-      weight = 10;
-    }
-  }
-  snapshot t2 by o2 {
-    subject n2: Node {
-      region = "ap-east";
-      weight = 99;
-    }
-  }
-}
-"#;
-    let ir_conflict = lower_bundle(&check_inline(schema, law_ok, map_conflict), None).unwrap();
-    let out_conflict = assemble_snapshots(
-        &ir_conflict,
-        &["t1".to_owned(), "t2".to_owned()],
-        &["L.glue".to_owned()],
-        &[("Node.region".to_owned(), "Node.region".to_owned())],
-        None,
-    )
-    .unwrap();
-    match &out_conflict.status {
-        AssembleStatus::Refuted {
-            conflicts,
-            locations,
-        } => {
-            assert!(!conflicts.is_empty());
-            assert!(!locations.is_empty());
-        }
-        other => panic!("expected AssembleStatus::Refuted, got {other:?}"),
-    }
-
-    // Disjoint without shared --join keys -> Undetermined(VisibilityInsufficient)
-    let map_disjoint = r#"
-archmap M using S {
-  origin o1 observed via static_analysis @ "t1.rs:1-2";
-  origin o2 observed via static_analysis @ "t2.rs:1-2";
-  snapshot t1 by o1 {
-    subject n1: Node {
-      region = "ap-east";
-      weight = 10;
-    }
-  }
-  snapshot t2 by o2 {
-    subject n2: Node {
-      region = "us-west";
-      weight = 20;
-    }
-  }
-}
-"#;
-    let ir_disjoint = lower_bundle(&check_inline(schema, law_ok, map_disjoint), None).unwrap();
-    let out_disjoint = assemble_snapshots(
-        &ir_disjoint,
-        &["t1".to_owned(), "t2".to_owned()],
-        &["L.glue".to_owned()],
-        &[],
-        None,
-    )
-    .unwrap();
-    match &out_disjoint.status {
-        AssembleStatus::Undetermined { code, .. } => {
-            assert_eq!(*code, UndeterminedCode::VisibilityInsufficient);
-        }
-        other => panic!("expected AssembleStatus::Undetermined, got {other:?}"),
-    }
-}
-
-#[test]
 fn plan_needed_observations_orders_by_cost() {
     let schema = r#"
 schema S version 1 {
@@ -581,26 +367,13 @@ archmap M using S {
     )
     .unwrap_err();
     assert!(matches!(err, archsig_eval::EvalError::Usage(_)));
-
-    // 3. `goal l.mode' == l.mode` with two Left subjects accepts keeping both A (via pre/post separation)
-    let rep =
-        solve_finite_repair(&ir, "L.set_b", Some("s1"), &["L.only_a".to_owned()], None).unwrap();
-    match rep.status {
-        FiniteRepairStatus::Established { solutions, .. } => {
-            assert_eq!(solutions.len(), 1);
-            assert!(solutions[0].changed_scope.is_empty());
-        }
-        other => panic!("expected Established keeping l.mode == A, got {other:?}"),
-    }
 }
 
 #[test]
-fn f2_f4_finite_repair_missing_not_refuted_lit_int_allow_and_fp_match_pattern() {
+fn f4_fp_match_pattern_normalizes_modulus_residues() {
     let schema = r#"
 schema S version 1 {
   entity Cell "セル" {
-    x: Z "x";
-    miss_z: Z "miss_z";
     fp: Fp(5) "fp";
   }
 }
@@ -615,69 +388,19 @@ law L using S {
     -2 mod 5 => true;
     _ => false;
   };
-  invariant required eq3(c: Cell) { c.x == 3 }
-  invariant required need_miss(c: Cell) { c.x == 3 and c.miss_z == 1 }
-  change fix_lit(c: Cell) cost 1 {
-    allow c.x = 3 cost 1;
-  }
-  change goal_miss(c: Cell) cost 1 {
-    allow c.x = 3 cost 1;
-    goal c.miss_z == 1;
-  }
 }
 "#;
     let map = r#"
 archmap M using S {
   origin o observed via static_analysis @ "cell.rs:1-4";
   snapshot s1 by o {
-    subject c1: Cell { x = 0; fp = 3 mod 5; }
+    subject c1: Cell { fp = 3 mod 5; }
   }
 }
 "#;
     let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
 
-    // 1. F-2: allow c.x = 3; (`LitInt`) resolves to Int(3) and establishes eq3
-    let ok =
-        solve_finite_repair(&ir, "L.fix_lit", Some("s1"), &["L.eq3".to_owned()], None).unwrap();
-    match ok.status {
-        FiniteRepairStatus::Established { solutions, .. } => {
-            assert_eq!(solutions.len(), 1);
-            assert_eq!(
-                solutions[0].assignments[&("c1".to_owned(), "x".to_owned())],
-                IrValue::Int(BigInt::from(3))
-            );
-        }
-        other => panic!("expected Established from LitInt allow, got {other:?}"),
-    }
-
-    // 2. F-2: Unobserved slot in invariant OR goal returns Undetermined(UnobservedDependency), not Refuted
-    let miss_inv = solve_finite_repair(
-        &ir,
-        "L.fix_lit",
-        Some("s1"),
-        &["L.need_miss".to_owned()],
-        None,
-    )
-    .unwrap();
-    assert!(matches!(
-        miss_inv.status,
-        FiniteRepairStatus::Undetermined {
-            code: UndeterminedCode::UnobservedDependency,
-            ..
-        }
-    ));
-
-    let miss_goal =
-        solve_finite_repair(&ir, "L.goal_miss", Some("s1"), &["L.eq3".to_owned()], None).unwrap();
-    assert!(matches!(
-        miss_goal.status,
-        FiniteRepairStatus::Undetermined {
-            code: UndeterminedCode::UnobservedDependency,
-            ..
-        }
-    ));
-
-    // 3. F-4: match pattern Fp normalizes 8 mod 5 and -2 mod 5 to 3 mod 5
+    // F-4: match pattern Fp normalizes 8 mod 5 and -2 mod 5 to 3 mod 5
     let mut bind = BTreeMap::new();
     bind.insert("c".to_owned(), ("s1".to_owned(), "c1".to_owned()));
     let m1 = evaluate_view(
@@ -705,71 +428,6 @@ archmap M using S {
     )
     .unwrap();
     assert_eq!(m2.value, EvalVal::Known(IrValue::Bool(true)));
-}
-
-#[test]
-fn rerun2_finding1_finite_repair_normalizes_q_baseline_known_and_ctor_equivalence() {
-    let schema = r#"
-schema S version 1 {
-  data Mode "モード" {
-    A "A";
-    B "B";
-  }
-  entity Item "要素" {
-    q: Q "q";
-    mode: Mode "mode";
-  }
-}
-"#;
-    let law = r#"
-law L using S {
-  invariant required q_holds(i: Item) {
-    i.q == 3 and i.mode == Mode.A
-  }
-  change noop_costs(i: Item) cost 1 {
-    allow i.q = 3 cost 5;
-    allow i.q = 1 + 2 cost 5;
-    allow i.mode = Mode.A cost 5;
-  }
-}
-"#;
-    let map = r#"
-archmap M using S {
-  origin o observed via static_analysis @ "item.rs:1-4";
-  snapshot s1 by o {
-    subject it: Item {
-      q = 3;
-      mode = Mode.A;
-    }
-  }
-}
-"#;
-    let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
-    let res = solve_finite_repair(
-        &ir,
-        "L.noop_costs",
-        Some("s1"),
-        &["L.q_holds".to_owned()],
-        None,
-    )
-    .unwrap();
-    match res.status {
-        FiniteRepairStatus::Established {
-            solutions,
-            minimal_scopes,
-            unique,
-        } => {
-            assert!(
-                unique,
-                "expected single deduplicated noop solution, got {solutions:?}"
-            );
-            assert_eq!(solutions.len(), 1);
-            assert!(solutions[0].changed_scope.is_empty());
-            assert_eq!(solutions[0].total_cost, IrRat::from_int(BigInt::from(0)));
-            assert_eq!(minimal_scopes, vec![BTreeSet::new()]);
-        }
-        other => panic!("expected FiniteRepairStatus::Established, got {other:?}"),
-    }
 }
 
 #[test]

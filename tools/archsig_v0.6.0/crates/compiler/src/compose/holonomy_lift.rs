@@ -13,14 +13,14 @@ use crate::shigure_bridge::{
 };
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
-use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value};
+use archsig_eval::{EvalError, EvalVal, SlotKey, format_ir_value};
 use archsig_ir::model::{FieldState, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode,
     FindingKind, IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
-    ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
-    WireJson, provenance_to_location,
+    ResourceLimitInfo, ResponseEnvelope, Severity, SnapshotOverlay, SourceLocation,
+    UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::holonomy_h2::{
     GroupSectionStatus, HolonomyH2Report, ProtocolEdgeSpec, ReversibleProtocolSpec,

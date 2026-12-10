@@ -8,11 +8,10 @@ use crate::shigure_bridge::{
     run_shigure_validated, slot_keys_to_missing_slots,
 };
 use archsig_common::control::Signal;
-use archsig_ir::model::{FieldState, IrTrace};
+use archsig_ir::model::{FieldState, IrTrace, IrValue};
 use archsig_ir::{
     IrError, IrExposeClause, MissingSlot, NextAction, UndeterminedCode, resolve_named_decl,
 };
-use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::HankelSynthesisDetail;
 use archsig_shigure::ir::hankel::{
@@ -24,54 +23,6 @@ use archsig_shigure::solve_hankel_realization_task;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
-
-/// Span を除外した [`ValueExpr`] の正規化キーを返す（トレースステップ引数の同値比較用）。
-pub(crate) fn value_expr_canonical_key(ve: &ValueExpr) -> String {
-    match &ve.kind {
-        ValueExprKind::Missing => "missing".to_owned(),
-        ValueExprKind::Unit => "unit".to_owned(),
-        ValueExprKind::Bool(b) => format!("bool:{b}"),
-        ValueExprKind::String(s) => format!("str:{s:?}"),
-        ValueExprKind::Int(n) => format!("int:{n}"),
-        ValueExprKind::Rat { num, den } => format!("rat:{num}/{den}"),
-        ValueExprKind::Fp(fp) => format!("fp:{}:{}", fp.value, fp.modulus),
-        ValueExprKind::SnapRef { snapshot, subject } => format!("snap:{snapshot}.{subject}"),
-        ValueExprKind::Ident(id) => format!("ident:{id}"),
-        ValueExprKind::None => "none".to_owned(),
-        ValueExprKind::Some(inner) => format!("some({})", value_expr_canonical_key(inner)),
-        ValueExprKind::Annotated { expr, .. } => value_expr_canonical_key(expr),
-        ValueExprKind::Tuple(items) => {
-            let inner: Vec<String> = items.iter().map(value_expr_canonical_key).collect();
-            format!("tuple({})", inner.join(","))
-        }
-        ValueExprKind::List(items) => {
-            let inner: Vec<String> = items.iter().map(value_expr_canonical_key).collect();
-            format!("list[{}]", inner.join(","))
-        }
-        ValueExprKind::Set(items) => {
-            let inner: Vec<String> = items.iter().map(value_expr_canonical_key).collect();
-            format!("set{{{}}}", inner.join(","))
-        }
-        ValueExprKind::Map(pairs) => {
-            let inner: Vec<String> = pairs
-                .iter()
-                .map(|(k, v)| {
-                    format!(
-                        "{}=>{}",
-                        value_expr_canonical_key(k),
-                        value_expr_canonical_key(v)
-                    )
-                })
-                .collect();
-            format!("map{{{}}}", inner.join(","))
-        }
-        ValueExprKind::Ctor { path, args } => {
-            let inner: Vec<String> = args.iter().map(value_expr_canonical_key).collect();
-            format!("ctor:{}({})", path.joined(), inner.join(","))
-        }
-        ValueExprKind::Fn { params, .. } => format!("fn({})", params.len()),
-    }
-}
 
 pub(crate) fn eval_body_path(
     body: &HankelRealizationBodySpec,
@@ -771,34 +722,35 @@ fn sort_matches_type(a: &str, b: &str) -> bool {
     a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
 }
 
-pub(crate) fn value_expr_to_scalar_vec(
-    ve: &ValueExpr,
+pub(crate) fn ir_value_to_scalar_vec(
+    val: &IrValue,
     domain: &CoeffDomain,
 ) -> Option<Vec<ScalarLit>> {
-    match &ve.kind {
-        ValueExprKind::Int(n) => int_to_scalar(n, domain).ok().map(|s| vec![s]),
-        ValueExprKind::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain)
+    match val {
+        IrValue::Int(n) => int_to_scalar(n, domain).ok().map(|s| vec![s]),
+        IrValue::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain)
             .ok()
             .map(|s| vec![s]),
-        ValueExprKind::Rat { num, den } => match domain {
-            CoeffDomain::Q => ScalarLit::rat(num.clone(), den.clone()).map(|s| vec![s]),
-            CoeffDomain::Z if *den == BigInt::from(1) => Some(vec![ScalarLit::int(num.clone())]),
-            _ => None,
-        },
-        ValueExprKind::Fp(fp) => match domain {
-            CoeffDomain::Fp(m) if *m == fp.modulus => {
-                ScalarLit::fp(fp.value.clone(), m.clone()).map(|s| vec![s])
+        IrValue::Rat(r) => match domain {
+            CoeffDomain::Q => ScalarLit::rat(r.num().clone(), r.den().clone()).map(|s| vec![s]),
+            CoeffDomain::Z if *r.den() == BigInt::from(1) => {
+                Some(vec![ScalarLit::int(r.num().clone())])
             }
             _ => None,
         },
-        ValueExprKind::Tuple(items) | ValueExprKind::List(items) => {
+        IrValue::Fp { value, modulus } => match domain {
+            CoeffDomain::Fp(m) if m == modulus => {
+                ScalarLit::fp(value.clone(), m.clone()).map(|s| vec![s])
+            }
+            _ => None,
+        },
+        IrValue::Tuple(items) | IrValue::List(items) => {
             let mut out = Vec::with_capacity(items.len());
             for it in items {
-                out.extend(value_expr_to_scalar_vec(it, domain)?);
+                out.extend(ir_value_to_scalar_vec(it, domain)?);
             }
             Some(out)
         }
-        ValueExprKind::Annotated { expr, .. } => value_expr_to_scalar_vec(expr, domain),
         _ => None,
     }
 }

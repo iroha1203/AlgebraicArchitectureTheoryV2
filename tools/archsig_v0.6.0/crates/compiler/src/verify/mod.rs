@@ -28,13 +28,14 @@ use crate::verify::safe_scheme::run_verify_safe_scheme;
 pub use archsig_eval::ViolationLimit;
 use archsig_eval::{
     DEFAULT_MAX_VIOLATIONS, EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus,
-    VerifyEvalOptions, evaluate_invariants_with_limit, evaluate_view, extract_overlay_from_handle,
-    format_ir_value, resolve_invariant, resolve_target_snapshot, slot_key_to_ir_type,
+    VerifyEvalOptions, evaluate_invariants_with_limit, evaluate_view, format_ir_value,
+    resolve_invariant, resolve_target_snapshot, slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole, IrError, IrResult,
     MissingSlot, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson, WireJsonExt,
+    extract_overlay_from_handle,
 };
 use std::collections::BTreeMap;
 
@@ -225,7 +226,7 @@ pub fn compile_and_run_verify_with_jobs(
         };
         let href = HandleRef::parse(raw_href)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        Some(extract_overlay_from_handle(&loaded, &href).map_err(eval_err_to_ir)?)
+        Some(extract_overlay_from_handle(&loaded, &href)?)
     } else {
         None
     };
@@ -950,32 +951,6 @@ fn run_verify_eval_view(
                         ("value", WireJson::Str(format_ir_value(&iv))),
                     ]),
                 )]),
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-            },
-        ),
-        EvalVal::LitInt(n) => finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "verify",
-                canonical_args: canon,
-                verdict: Verdict::Established,
-                interrupt_kind: None,
-                summary: format!("{} = {n}", out.view_qname),
-                findings: Vec::new(),
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::BasicEval],
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: true,
-                caveat: "deterministic view evaluation".to_owned(),
-                applicability_checks: Vec::new(),
-                certificates: BTreeMap::new(),
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
                 inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
             },

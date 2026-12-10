@@ -1,15 +1,15 @@
 //! `UnifiedIr` 上の強 Kleene 三値式評価器（`TypedExpr` / `IrView` / `when` ガード対応）。
 
 use crate::error::{EvalError, EvalResult};
-use crate::overlay::{OverlayEntry, SnapshotOverlay};
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, eval_binary_eager, eval_pow, eval_rem, eval_sum_typed, eval_unary,
     match_pattern, normalize_value_for_type, values_equal,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    BinaryOp, FieldState, IrRat, IrValue, IrView, QuantKind, TypedExpr, TypedExprKind,
-    TypedMatchArm, TypedQuantDomain, UndeterminedCode, UnifiedIr, format_resolved_type,
+    BinaryOp, FieldState, IrRat, IrValue, IrView, OverlayFieldState, QuantKind, SnapshotOverlay,
+    TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain, UndeterminedCode, UnifiedIr,
+    format_resolved_type,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::BigInt;
@@ -179,7 +179,7 @@ fn eval_expr_mut_inner(
                     modulus: p.clone(),
                 }))
             }
-            _ => Ok(EvalVal::LitInt(n.clone())),
+            _ => Ok(EvalVal::Known(IrValue::Int(n.clone()))),
         },
         TypedExprKind::Rat { num, den } => Ok(EvalVal::Known(IrValue::Rat(
             IrRat::try_new(num.clone(), den.clone())
@@ -195,10 +195,6 @@ fn eval_expr_mut_inner(
         TypedExprKind::None => Ok(EvalVal::Known(IrValue::None)),
         TypedExprKind::Some(inner) => match eval_expr_mut(ctx, inner, env, trace, depth)? {
             EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
-            EvalVal::LitInt(n) => {
-                let norm = normalize_value_for_type(&IrValue::Int(n), &inner.ty);
-                Ok(EvalVal::Known(IrValue::Some(Box::new(norm))))
-            }
             EvalVal::Known(v) => Ok(EvalVal::Known(IrValue::Some(Box::new(v)))),
         },
         TypedExprKind::Var(name) => env
@@ -524,67 +520,58 @@ fn eval_field_access(
         EvalVal::Known(IrValue::SubjectRef { snapshot, subject }) => (snapshot, subject),
         _ => return Err(EvalError::invalid("field access target must be a subject")),
     };
-    let snap = ctx
-        .ir
-        .object_model
-        .snapshots
-        .get(&snap_id)
-        .ok_or_else(|| EvalError::usage(format!("unknown snapshot `{snap_id}`")))?;
-    let subj = snap
-        .subjects
-        .get(&subj_id)
-        .ok_or_else(|| EvalError::usage(format!("unknown subject `{subj_id}` in `{snap_id}`")))?;
-
     let active_overlay = if post {
         ctx.post_overlay.or(ctx.overlay)
     } else {
         ctx.overlay
     };
-    if let Some(ov) = active_overlay
-        && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id.as_str()))
-        && let Some(entry) = ov.get_override(&subj_id, field)
-    {
-        if let Some(prov) = ov.provenance(&subj_id, field) {
-            trace.record(prov);
+    match SnapshotOverlay::lookup_field_opt(active_overlay, ctx.ir, &snap_id, &subj_id, field) {
+        OverlayFieldState::SnapshotMissing => {
+            Err(EvalError::usage(format!("unknown snapshot `{snap_id}`")))
         }
-        return match entry {
-            OverlayEntry::Missing => {
-                let mut missing_slots = BTreeSet::new();
-                missing_slots.insert(SlotKey::new(snap_id, subj_id, field));
-                Ok(EvalVal::Unknown { missing_slots })
+        OverlayFieldState::SubjectMissing => Err(EvalError::usage(format!(
+            "unknown subject `{subj_id}` in `{snap_id}`"
+        ))),
+        OverlayFieldState::FieldMissing => Err(EvalError::invalid(format!(
+            "subject `{subj_id}` has no field `{field}`"
+        ))),
+        OverlayFieldState::OverrideKnown(v) => {
+            if let Some(prov) = active_overlay.and_then(|ov| ov.provenance(&subj_id, field)) {
+                trace.record(prov);
             }
-            OverlayEntry::Known(v) => {
-                let fty = match subj.fields.get(field) {
-                    Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => Some(ty),
-                    None => None,
-                };
-                let norm = match fty {
-                    Some(t) => normalize_value_for_type(v, t),
-                    None => v.clone(),
-                };
-                Ok(EvalVal::Known(norm))
-            }
-        };
-    }
-
-    match subj.fields.get(field) {
-        Some(FieldState::Known {
-            value,
-            ty,
-            provenance,
-        }) => {
-            trace.record(provenance);
-            Ok(EvalVal::Known(normalize_value_for_type(value, ty)))
+            let subj = &ctx.ir.object_model.snapshots[&snap_id].subjects[&subj_id];
+            let norm = match subj.fields.get(field) {
+                Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                    normalize_value_for_type(v, ty)
+                }
+                None => v.clone(),
+            };
+            Ok(EvalVal::Known(norm))
         }
-        Some(FieldState::Missing { .. }) => {
+        OverlayFieldState::OverrideMissing => {
+            if let Some(prov) = active_overlay.and_then(|ov| ov.provenance(&subj_id, field)) {
+                trace.record(prov);
+            }
+            let mut missing_slots = BTreeSet::new();
+            missing_slots.insert(SlotKey::new(snap_id, subj_id, field));
+            Ok(EvalVal::Unknown { missing_slots })
+        }
+        OverlayFieldState::BaselineKnown(value) => {
+            let subj = &ctx.ir.object_model.snapshots[&snap_id].subjects[&subj_id];
+            if let Some(FieldState::Known { ty, provenance, .. }) = subj.fields.get(field) {
+                trace.record(provenance);
+                Ok(EvalVal::Known(normalize_value_for_type(value, ty)))
+            } else {
+                Ok(EvalVal::Known(value.clone()))
+            }
+        }
+        OverlayFieldState::BaselineMissing => {
+            let subj = &ctx.ir.object_model.snapshots[&snap_id].subjects[&subj_id];
             trace.record(&subj.provenance);
             let mut missing_slots = BTreeSet::new();
             missing_slots.insert(SlotKey::new(snap_id, subj_id, field));
             Ok(EvalVal::Unknown { missing_slots })
         }
-        None => Err(EvalError::invalid(format!(
-            "subject `{subj_id}` has no field `{field}`"
-        ))),
     }
 }
 
@@ -611,12 +598,9 @@ pub fn eval_view_call(
     }
     let mut sub_env = BTreeMap::new();
     for ((pname, pty), val) in view.params.iter().zip(args.iter()) {
-        let coerced = match (val, pty) {
-            (EvalVal::LitInt(n), ResolvedType::Q | ResolvedType::Fp(_)) => {
-                EvalVal::Known(normalize_value_for_type(&IrValue::Int(n.clone()), pty))
-            }
-            (EvalVal::Known(iv), ty) => EvalVal::Known(normalize_value_for_type(iv, ty)),
-            _ => val.clone(),
+        let coerced = match val {
+            EvalVal::Known(iv) => EvalVal::Known(normalize_value_for_type(iv, pty)),
+            EvalVal::Unknown { .. } => val.clone(),
         };
         sub_env.insert(pname.clone(), coerced);
     }
@@ -631,12 +615,9 @@ pub fn eval_view_call(
         excluded_subjects: ctx.excluded_subjects,
     };
     let out = eval_expr_mut(&sub_ctx, &view.body, &mut sub_env, trace, depth + 1)?;
-    match (&out, &view.ret_ty) {
-        (EvalVal::LitInt(n), ResolvedType::Q | ResolvedType::Fp(_)) => Ok(EvalVal::Known(
-            normalize_value_for_type(&IrValue::Int(n.clone()), &view.ret_ty),
-        )),
-        (EvalVal::Known(iv), ty) => Ok(EvalVal::Known(normalize_value_for_type(iv, ty))),
-        _ => Ok(out),
+    match &out {
+        EvalVal::Known(iv) => Ok(EvalVal::Known(normalize_value_for_type(iv, &view.ret_ty))),
+        EvalVal::Unknown { .. } => Ok(out),
     }
 }
 

@@ -904,7 +904,7 @@ pub(super) enum FiniteEvalErr {
 pub(super) fn eval_expose_reads(
     ir: &UnifiedIr,
     snap: &IrSnapshot,
-    ov: &archsig_eval::SnapshotOverlay,
+    ov: &archsig_ir::SnapshotOverlay,
     ex: &IrExpose,
     control: &Control,
 ) -> Result<Vec<String>, FiniteEvalErr> {
@@ -920,7 +920,7 @@ pub(super) fn eval_expose_reads(
 pub(super) fn eval_expose_exprs(
     ir: &UnifiedIr,
     snap: &IrSnapshot,
-    ov: &archsig_eval::SnapshotOverlay,
+    ov: &archsig_ir::SnapshotOverlay,
     ex: &IrExpose,
     exprs: &[&TypedExpr],
     control: &Control,

@@ -95,11 +95,6 @@ impl LockCheckReport {
     }
 }
 
-/// バイト列に対する `"sha256:<64hex>"` ダイジェストを算出する。
-pub fn digest_bytes(bytes: &[u8]) -> String {
-    archsig_common::canonical::sha256_digest(bytes)
-}
-
 pub(crate) fn anchor_label(anc: &SourceAnchor) -> String {
     match (anc.line_start, anc.line_end) {
         (Some(l1), Some(l2)) => format!("{l1}-{l2}"),
@@ -612,7 +607,7 @@ pub fn compute_anchor_entry_cached(
             .map_err(|msg| LangError::invalid("invalid_source_anchor", msg))?,
         (None, _) => (0, bytes.len()),
     };
-    let excerpt_digest = digest_bytes(&bytes[start..end]);
+    let excerpt_digest = archsig_common::canonical::sha256_digest(&bytes[start..end]);
     Ok((
         cached.file_digest,
         cached.file_bytes,
@@ -720,7 +715,7 @@ fn classify_anchor(
         (None, _) => Some((0, bytes.len())),
     };
     if let Some((s, e)) = curr_span
-        && digest_bytes(&bytes[s..e]) == locked.excerpt_digest
+        && archsig_common::canonical::sha256_digest(&bytes[s..e]) == locked.excerpt_digest
     {
         return Ok(AnchorStatus::Fresh);
     }

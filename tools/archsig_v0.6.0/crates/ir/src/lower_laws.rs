@@ -6,16 +6,15 @@ use crate::classify::{
 use crate::error::IrResult;
 use crate::model::{
     ChangeModel, CorrespondenceModel, IrAllowRule, IrChange, IrCorrespondence, IrExpose,
-    IrInvariant, IrMigration, IrOperation, IrOptionalRead, IrRat, IrTrace, IrView, OperationSystem,
+    IrInvariant, IrMigration, IrOperation, IrOptionalRead, IrTrace, IrView, OperationSystem,
 };
 use crate::provenance::ProvenanceRef;
 use crate::typed::{
-    IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, IrPostAssign, IrSymRule,
-    IrWordStep, TypedExpr, TypedExprKind, visit_typed_expr,
+    IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, TypedExpr, TypedExprKind,
+    visit_typed_expr,
 };
-use archsig_lang::ast::types::RatOrIntLit;
 use archsig_lang::check::CheckedBundle;
-use archsig_lang::check::law::{CheckedLawCatalog, LawDeclKind};
+use archsig_lang::check::law::CheckedLawCatalog;
 use archsig_lang::check::schema::{CheckedSchemaCatalog, ResolvedType};
 use archsig_lang::typed::{
     CheckedChangeClause, CheckedCorrClause, CheckedExposeClause, CheckedMigrationClause,
@@ -48,7 +47,7 @@ pub(crate) fn lower_views(
                     name: cv.short_name.clone(),
                     params: lower_params(&cv.params),
                     ret_ty: cv.ret_ty.clone(),
-                    observe_cost: cv.observe_cost.as_ref().map(try_lower_rat).transpose()?,
+                    observe_cost: cv.observe_cost.clone(),
                     support_fields: refs.type_fields,
                     referenced_views,
                     body: cv.body.clone(),
@@ -112,23 +111,6 @@ fn expand_refs_with_views(
     (fields, view_qnames)
 }
 
-fn resolve_op_qname(name: &str, module_name: &str, laws: &CheckedLawCatalog) -> Option<String> {
-    let m = laws.modules.get(module_name)?;
-    if m.decl_kinds.get(name) == Some(&LawDeclKind::Operation) {
-        return Some(format!("{module_name}.{name}"));
-    }
-    let mut matches = m.uses.iter().filter_map(|u| {
-        if u.alias.is_some() {
-            return None;
-        }
-        let lm = laws.modules.get(&u.target)?;
-        (lm.decl_kinds.get(name) == Some(&LawDeclKind::Operation))
-            .then(|| format!("{}.{}", u.target, name))
-    });
-    let first = matches.next()?;
-    matches.next().is_none().then_some(first)
-}
-
 pub(crate) fn lower_exposes(
     laws: &CheckedLawCatalog,
     _catalog: &CheckedSchemaCatalog,
@@ -156,25 +138,18 @@ pub(crate) fn lower_exposes(
                     CheckedExposeClause::OptionalReads { expr, cost } => {
                         let (fields, vs) = expand_refs_with_views(&[expr], views);
                         referenced_views.extend(vs);
-                        let ir_cost = cost.as_ref().map(try_lower_rat).transpose()?;
                         optional_reads.push(IrOptionalRead {
                             fields,
-                            cost: ir_cost.clone(),
+                            cost: cost.clone(),
                         });
-                        clauses.push(IrExposeClause::OptionalReads {
-                            expr: expr.clone(),
-                            cost: ir_cost,
-                        });
+                        clauses.push(cl.clone());
                     }
-                    CheckedExposeClause::ObserveCost { expr, cost } => {
+                    CheckedExposeClause::ObserveCost { expr, cost: _ } => {
                         observe_cost_count += 1;
                         let (fs, vs) = expand_refs_with_views(&[expr], views);
                         cost_fields.extend(fs);
                         referenced_views.extend(vs);
-                        clauses.push(IrExposeClause::ObserveCost {
-                            expr: expr.clone(),
-                            cost: try_lower_rat(cost)?,
-                        });
+                        clauses.push(cl.clone());
                     }
                 }
             }
@@ -265,16 +240,9 @@ pub(crate) fn lower_operation_system(
         for (qname, op) in &lm.operations {
             let mut mutated_fields = BTreeSet::new();
             let mut rhs_exprs: Vec<&TypedExpr> = Vec::new();
-            let mut post_assigns = Vec::with_capacity(op.post_assigns.len());
             for pa in &op.post_assigns {
                 rhs_exprs.push(&pa.value);
                 mutated_fields.insert((pa.owner_type_qname.clone(), pa.field.clone()));
-                post_assigns.push(IrPostAssign {
-                    target: pa.target.clone(),
-                    owner_type_qname: pa.owner_type_qname.clone(),
-                    field: pa.field.clone(),
-                    value: pa.value.clone(),
-                });
             }
             if let Some(w) = &op.when_expr {
                 rhs_exprs.push(w);
@@ -293,7 +261,7 @@ pub(crate) fn lower_operation_system(
                     mutated_fields,
                     read_fields,
                     when_expr: op.when_expr.clone(),
-                    post_assigns,
+                    post_assigns: op.post_assigns.clone(),
                     referenced_views,
                 },
             );
@@ -353,17 +321,13 @@ pub(crate) fn lower_change_model(
                         ir_clauses.push(IrChangeClause::FixDecl(dq.clone()));
                     }
                     CheckedChangeClause::FixField {
-                        target,
+                        target: _,
                         owner_type_qname,
                         field,
                     } => {
                         fixed_fields.insert((owner_type_qname.clone(), field.clone()));
                         target_fields.insert((owner_type_qname.clone(), field.clone()));
-                        ir_clauses.push(IrChangeClause::FixField {
-                            target: target.clone(),
-                            owner_type_qname: owner_type_qname.clone(),
-                            field: field.clone(),
-                        });
+                        ir_clauses.push(cl.clone());
                     }
                     CheckedChangeClause::Allow {
                         target,
@@ -372,25 +336,18 @@ pub(crate) fn lower_change_model(
                         value,
                         cost,
                     } => {
-                        let ir_cost = cost.as_ref().map(try_lower_rat).transpose()?;
                         target_fields.insert((owner_type_qname.clone(), field.clone()));
                         allows.push(IrAllowRule {
                             target_param: target.clone(),
                             type_field: (owner_type_qname.clone(), field.clone()),
-                            cost: ir_cost.clone(),
+                            cost: cost.clone(),
                         });
                         let (fs, vs) = expand_refs_with_views(&[value], views);
                         target_fields.extend(fs);
                         referenced_views.extend(vs);
-                        ir_clauses.push(IrChangeClause::Allow {
-                            target: target.clone(),
-                            owner_type_qname: owner_type_qname.clone(),
-                            field: field.clone(),
-                            value: value.clone(),
-                            cost: ir_cost,
-                        });
+                        ir_clauses.push(cl.clone());
                     }
-                    CheckedChangeClause::ObserveCost { expr, cost } => {
+                    CheckedChangeClause::ObserveCost { expr, cost: _ } => {
                         let (fs, vs) = expand_refs_with_views(&[expr], views);
                         if expr_has_rem(expr)
                             || vs
@@ -402,10 +359,7 @@ pub(crate) fn lower_change_model(
                         observe_cost_fields.extend(fs.iter().cloned());
                         target_fields.extend(fs);
                         referenced_views.extend(vs);
-                        ir_clauses.push(IrChangeClause::ObserveCost {
-                            expr: expr.clone(),
-                            cost: try_lower_rat(cost)?,
-                        });
+                        ir_clauses.push(cl.clone());
                     }
                     CheckedChangeClause::Goal(expr) => {
                         let (fs, vs) = expand_refs_with_views(&[expr], views);
@@ -443,7 +397,7 @@ pub(crate) fn lower_change_model(
                     module: mn.clone(),
                     name: ch.short_name.clone(),
                     params: lower_params(&ch.params),
-                    default_cost: ch.default_cost.as_ref().map(try_lower_rat).transpose()?,
+                    default_cost: ch.default_cost.clone(),
                     fixed_decls,
                     fixed_fields,
                     allows,
@@ -532,108 +486,31 @@ pub(crate) fn lower_correspondence_model(
                         ir_clauses.push(IrCorrClause::Preserve(dq.clone()));
                     }
                     CheckedCorrClause::Translate { from_op, to_ops } => {
-                        let resolved_from = resolve_op_qname(from_op, mn, laws);
-                        if let Some(oq) = &resolved_from {
-                            referenced_ops.insert(oq.clone());
-                        }
-                        let mut resolved_tos = Vec::with_capacity(to_ops.len());
-                        for name in to_ops {
-                            let r = resolve_op_qname(name, mn, laws);
-                            if let Some(oq) = &r {
-                                referenced_ops.insert(oq.clone());
-                            }
-                            resolved_tos.push(r.unwrap_or_else(|| name.clone()));
-                        }
-                        ir_clauses.push(IrCorrClause::Translate {
-                            from_op: resolved_from.unwrap_or_else(|| from_op.clone()),
-                            to_ops: resolved_tos,
-                        });
+                        referenced_ops.insert(from_op.clone());
+                        referenced_ops.extend(to_ops.iter().cloned());
+                        ir_clauses.push(cl.clone());
                     }
-                    CheckedCorrClause::CheckWord {
-                        name,
-                        params: wparams,
-                        steps,
-                    } => {
-                        let mut ir_steps = Vec::with_capacity(steps.len());
+                    CheckedCorrClause::CheckWord { steps, .. }
+                    | CheckedCorrClause::LiftWord { steps, .. } => {
                         for step in steps {
-                            let resolved_op = resolve_op_qname(&step.op, mn, laws);
-                            if let Some(oq) = &resolved_op {
-                                referenced_ops.insert(oq.clone());
-                            }
+                            referenced_ops.insert(step.op.clone());
                             let arg_refs: Vec<&TypedExpr> = step.args.iter().collect();
                             let (fs, vs) = expand_refs_with_views(&arg_refs, views);
                             support_fields.extend(fs);
                             referenced_views.extend(vs);
-                            ir_steps.push(IrWordStep {
-                                op: resolved_op.unwrap_or_else(|| step.op.clone()),
-                                args: step.args.clone(),
-                            });
                         }
-                        ir_clauses.push(IrCorrClause::CheckWord {
-                            name: name.clone(),
-                            params: lower_params(wparams),
-                            steps: ir_steps,
-                        });
-                    }
-                    CheckedCorrClause::LiftWord {
-                        name,
-                        params: wparams,
-                        steps,
-                        max_length,
-                    } => {
-                        let mut ir_steps = Vec::with_capacity(steps.len());
-                        for step in steps {
-                            let resolved_op = resolve_op_qname(&step.op, mn, laws);
-                            if let Some(oq) = &resolved_op {
-                                referenced_ops.insert(oq.clone());
-                            }
-                            let arg_refs: Vec<&TypedExpr> = step.args.iter().collect();
-                            let (fs, vs) = expand_refs_with_views(&arg_refs, views);
-                            support_fields.extend(fs);
-                            referenced_views.extend(vs);
-                            ir_steps.push(IrWordStep {
-                                op: resolved_op.unwrap_or_else(|| step.op.clone()),
-                                args: step.args.clone(),
-                            });
-                        }
-                        ir_clauses.push(IrCorrClause::LiftWord {
-                            name: name.clone(),
-                            params: lower_params(wparams),
-                            steps: ir_steps,
-                            max_length: *max_length,
-                        });
+                        ir_clauses.push(cl.clone());
                     }
                     CheckedCorrClause::Transition { name } => {
-                        let resolved_tr = if sym_names.contains(name.as_str()) {
-                            None
-                        } else {
-                            resolve_op_qname(name, mn, laws)
-                        };
-                        if let Some(oq) = &resolved_tr {
-                            referenced_ops.insert(oq.clone());
+                        if !sym_names.contains(name.as_str()) {
+                            referenced_ops.insert(name.clone());
                         }
-                        ir_clauses.push(IrCorrClause::Transition {
-                            name: resolved_tr.unwrap_or_else(|| name.clone()),
-                        });
+                        ir_clauses.push(cl.clone());
                     }
-                    CheckedCorrClause::Symmetry { name, rules } => {
+                    CheckedCorrClause::Symmetry { .. }
+                    | CheckedCorrClause::AllowSymmetry { .. } => {
                         has_symmetry = true;
-                        ir_clauses.push(IrCorrClause::Symmetry {
-                            name: name.clone(),
-                            rules: rules
-                                .iter()
-                                .map(|r| IrSymRule {
-                                    lhs: r.lhs.clone(),
-                                    rhs: r.rhs.clone(),
-                                })
-                                .collect(),
-                        });
-                    }
-                    CheckedCorrClause::AllowSymmetry { names } => {
-                        has_symmetry = true;
-                        ir_clauses.push(IrCorrClause::AllowSymmetry {
-                            names: names.clone(),
-                        });
+                        ir_clauses.push(cl.clone());
                     }
                 }
             }
@@ -703,32 +580,14 @@ pub(crate) fn lower_correspondence_model(
                             when_expr: when_expr.clone(),
                         });
                     }
-                    CheckedMigrationClause::Step {
-                        id,
-                        from_phase,
-                        to_phase,
-                        via,
-                        changes,
-                        cost,
-                        width,
-                        after,
-                    } => {
+                    CheckedMigrationClause::Step { via, changes, .. } => {
                         if let Some(dq) = via {
                             via_decls.insert(dq.clone());
                         }
                         for (_, owner_type_qname, field) in changes {
                             target_fields.insert((owner_type_qname.clone(), field.clone()));
                         }
-                        ir_clauses.push(IrMigrationClause::Step {
-                            id: id.clone(),
-                            from_phase: from_phase.clone(),
-                            to_phase: to_phase.clone(),
-                            via: via.clone(),
-                            changes: changes.clone(),
-                            cost: cost.as_ref().map(try_lower_rat).transpose()?,
-                            width: *width,
-                            after: after.clone(),
-                        });
+                        ir_clauses.push(cl.clone());
                     }
                 }
             }
@@ -780,18 +639,4 @@ fn expr_has_rem(expr: &TypedExpr) -> bool {
         }
     });
     found
-}
-
-fn try_lower_rat(r: &RatOrIntLit) -> crate::error::IrResult<IrRat> {
-    match r {
-        RatOrIntLit::Int(n) => Ok(IrRat::from_int(n.clone())),
-        RatOrIntLit::Rat { num, den } => {
-            IrRat::try_new(num.clone(), den.clone()).ok_or_else(|| {
-                crate::error::IrError::invalid(
-                    "zero_denominator",
-                    format!("rational literal `{num}/{den}` has zero denominator"),
-                )
-            })
-        }
-    }
 }

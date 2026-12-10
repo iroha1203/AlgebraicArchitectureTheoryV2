@@ -2,8 +2,8 @@
 
 use crate::plan_obs::PlanObsRequest;
 use crate::plan_obs::hankel_law::{
-    CompareTargetArgs, CompareTargetErr, eval_body_path, synthesis_to_body_spec,
-    synthesize_compare_target, value_expr_canonical_key, value_expr_to_scalar_vec,
+    CompareTargetArgs, CompareTargetErr, eval_body_path, ir_value_to_scalar_vec,
+    synthesis_to_body_spec, synthesize_compare_target,
 };
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
@@ -12,7 +12,7 @@ use crate::shigure_bridge::{
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
     run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
-use archsig_ir::model::IrTrace;
+use archsig_ir::model::{IrTrace, IrValue};
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -20,7 +20,6 @@ use archsig_ir::{
     IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
     UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::hankel::{
     HankelCompareSpec, HankelOpSpec, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec,
@@ -691,7 +690,9 @@ pub(crate) fn infer_trace_coeff_domain(
     let mut lit_z = false;
     let mut lit_fps = BTreeSet::new();
     for e in &trace.entries {
-        collect_vexpr_domain(&e.output, &mut lit_q, &mut lit_z, &mut lit_fps);
+        if let Some(out_val) = &e.output {
+            collect_ir_value_domain(out_val, &mut lit_q, &mut lit_z, &mut lit_fps);
+        }
     }
 
     let mut fps = obs_fps;
@@ -711,24 +712,23 @@ pub(crate) fn infer_trace_coeff_domain(
     Ok(CoeffDomain::Z)
 }
 
-fn collect_vexpr_domain(
-    ve: &ValueExpr,
+fn collect_ir_value_domain(
+    val: &IrValue,
     has_q: &mut bool,
     has_z: &mut bool,
     fps: &mut BTreeSet<BigUint>,
 ) {
-    match &ve.kind {
-        ValueExprKind::Int(_) => *has_z = true,
-        ValueExprKind::Rat { .. } => *has_q = true,
-        ValueExprKind::Fp(fp) => {
-            fps.insert(fp.modulus.clone());
+    match val {
+        IrValue::Int(_) => *has_z = true,
+        IrValue::Rat(_) => *has_q = true,
+        IrValue::Fp { modulus, .. } => {
+            fps.insert(modulus.clone());
         }
-        ValueExprKind::Tuple(xs) | ValueExprKind::List(xs) => {
+        IrValue::Tuple(xs) | IrValue::List(xs) => {
             for x in xs {
-                collect_vexpr_domain(x, has_q, has_z, fps);
+                collect_ir_value_domain(x, has_q, has_z, fps);
             }
         }
-        ValueExprKind::Annotated { expr, .. } => collect_vexpr_domain(expr, has_q, has_z, fps),
         _ => {}
     }
 }
@@ -810,7 +810,7 @@ pub(crate) fn build_hankel_from_trace(
     };
 
     let mut op_names = BTreeSet::new();
-    let mut op_first_args: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut op_first_args: BTreeMap<String, Vec<Option<IrValue>>> = BTreeMap::new();
     let mut output_dim = 1usize;
     let mut parsed_entries = Vec::new();
 
@@ -825,24 +825,27 @@ pub(crate) fn build_hankel_from_trace(
         for st in &entry.steps {
             op_names.insert(st.op.clone());
             fwd_ops.push(st.op.clone());
-            let arg_keys: Vec<String> = st.args.iter().map(value_expr_canonical_key).collect();
             if let Some(prev_args) = op_first_args.get(&st.op) {
-                if prev_args != &arg_keys {
+                if prev_args != &st.args {
                     return Err(format!(
                         "trace `{}` invokes op `{}` with varying step arguments; parameterized step args require separate op symbols",
                         trace.id, st.op
                     ));
                 }
             } else {
-                op_first_args.insert(st.op.clone(), arg_keys);
+                op_first_args.insert(st.op.clone(), st.args.clone());
             }
         }
-        let vec_out = value_expr_to_scalar_vec(&entry.output, domain).ok_or_else(|| {
-            format!(
-                "trace `{}` output could not be lowered to scalars",
-                trace.id
-            )
-        })?;
+        let vec_out = entry
+            .output
+            .as_ref()
+            .and_then(|v| ir_value_to_scalar_vec(v, domain))
+            .ok_or_else(|| {
+                format!(
+                    "trace `{}` output could not be lowered to scalars",
+                    trace.id
+                )
+            })?;
         output_dim = output_dim.max(vec_out.len());
         let rev_path: Vec<String> = fwd_ops.iter().rev().cloned().collect();
         parsed_entries.push((fwd_ops, rev_path, vec_out));

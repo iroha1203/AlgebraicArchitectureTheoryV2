@@ -250,7 +250,7 @@ pub(crate) fn prepare_invariant_for_subject(
                     detail: format!("invariant `{}` falsified at ({target_desc})", inv.qname),
                 });
             }
-            Ok(EvalVal::Unknown { .. } | EvalVal::Known(_) | EvalVal::LitInt(_)) => {}
+            Ok(EvalVal::Unknown { .. } | EvalVal::Known(_)) => {}
             Err(e) => return eval_err_to_partial_prep(e),
         }
     }

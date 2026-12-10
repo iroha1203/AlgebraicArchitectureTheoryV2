@@ -610,7 +610,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
     let mut overlays = Vec::with_capacity(param_tuples.len());
 
     for (ri, ptup) in param_tuples.iter().enumerate() {
-        let mut ov = archsig_eval::SnapshotOverlay::for_snapshot(snap.id.clone());
+        let mut ov = archsig_ir::SnapshotOverlay::for_snapshot(snap.id.clone());
         let ectx_base = EvalCtx {
             ir,
             snapshot_id: &snap.id,

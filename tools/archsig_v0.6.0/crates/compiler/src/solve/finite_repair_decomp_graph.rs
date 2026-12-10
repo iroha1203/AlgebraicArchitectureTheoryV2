@@ -1,9 +1,9 @@
 //! 大規模有限修復向けの参照グラフ連結成分解析と保守的型結合。
 
-use crate::repair_decomp::DecomposedRepairArgs;
-use crate::repair_helpers::{FixedViewBaseline, type_qname};
+use crate::solve::finite_repair_decomp::DecomposedRepairArgs;
+use crate::solve::finite_repair_helpers::{FixedViewBaseline, type_qname};
 use archsig_ir::{
-    FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, TypedExpr, TypedExprKind,
+    IrChange, IrInvariant, IrSnapshot, IrValue, SnapshotOverlay, TypedExpr, TypedExprKind,
     TypedQuantDomain, UnifiedIr, visit_typed_expr,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -231,8 +231,16 @@ pub(crate) fn build_slot_components(
             }
         }
         let mut refs = Vec::new();
-        for fstate in subj.fields.values() {
-            if let FieldState::Known { value, .. } = fstate {
+        for fname in subj.fields.keys() {
+            if let Some(value) = SnapshotOverlay::lookup_field_opt(
+                args.base_overlay,
+                args.ir,
+                args.snap_id,
+                sid,
+                fname,
+            )
+            .known_value()
+            {
                 collect_subject_refs(value, args.snap_id, &mut refs);
             }
         }

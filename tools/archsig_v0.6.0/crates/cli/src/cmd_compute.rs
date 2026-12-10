@@ -12,7 +12,7 @@ use archsig_compiler::{
     compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
     stale_anchor_keys_from_lock_report,
 };
-use archsig_ir::{FieldState, IrError, IrResult, UnifiedIr, try_lower_value_expr_with_type};
+use archsig_ir::{FieldState, IrError, IrResult, UnifiedIr};
 use archsig_lang::check::value_type::{ValueTypeCtx, check_value_expr};
 use archsig_lang::lock::LockCheckMode;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -283,6 +283,7 @@ fn typecheck_why_not_assignments(
     }
     let empty_branch_params = HashMap::new();
     let vctx = ValueTypeCtx {
+        snapshot_id: Some(&snap_id),
         using_schemas: &snap.using_schemas,
         catalog,
         snapshot_subjects: &snapshot_subjects,
@@ -335,13 +336,7 @@ fn typecheck_why_not_assignments(
                     ),
                 )
             })?;
-        check_value_expr(vexpr, &field_ty, &vctx, &[])?;
-        let lowered = try_lower_value_expr_with_type(
-            vexpr,
-            Some(&field_ty),
-            &snap.using_schemas,
-            &ir.object_model.data_types,
-        )?;
+        let lowered = check_value_expr(vexpr, &field_ty, &vctx, &[])?;
         out.push(WhyNotAssignment {
             subject: subj_id.clone(),
             field: field_name.clone(),

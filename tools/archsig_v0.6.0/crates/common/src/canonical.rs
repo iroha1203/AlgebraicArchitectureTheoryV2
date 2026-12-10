@@ -32,11 +32,12 @@ impl Json {
 
     /// 空白なし、key は Unicode scalar 順、非 ASCII は UTF-8 のまま出力する。
     pub fn canonical(&self) -> String {
-        self.canonical_controlled::<Box<crate::issue::Issue>>(
-            &Control::unlimited(),
-            Checkpoint::Expression,
-        )
-        .expect("通常の表示は中断しない")
+        self.try_canonical().expect("通常の表示は中断しない")
+    }
+
+    /// 既定深度上限（256）を超えた場合にエラーを返す正規 1 行 JSON 出力。
+    pub fn try_canonical(&self) -> Result<String, Box<crate::issue::Issue>> {
+        self.try_canonical_with_max_depth(crate::limits::DEFAULT_MAX_JSON_DEPTH)
     }
 
     pub fn try_canonical_with_max_depth(
@@ -123,8 +124,13 @@ impl Json {
 
     /// 2 スペース字下げの整形済み canonical JSON を生成する。
     pub fn pretty(&self) -> String {
-        self.try_pretty_with_max_depth(crate::limits::DEFAULT_MAX_JSON_DEPTH)
+        self.try_pretty()
             .expect("通常の整形表示は深度上限を超えない")
+    }
+
+    /// 既定深度上限（256）を超えた場合にエラーを返す整形 canonical JSON 出力。
+    pub fn try_pretty(&self) -> Result<String, Box<crate::issue::Issue>> {
+        self.try_pretty_with_max_depth(crate::limits::DEFAULT_MAX_JSON_DEPTH)
     }
 
     pub fn try_pretty_with_max_depth(
@@ -564,6 +570,26 @@ mod controlled_tests {
             );
             assert_eq!(control.stop_reason(), Some(expected));
         }
+    }
+
+    #[test]
+    fn try_canonical_and_try_pretty_enforce_default_depth_limit_and_control_escapes() {
+        use crate::limits::DEFAULT_MAX_JSON_DEPTH;
+
+        let mut deep = Json::Int(1);
+        for _ in 0..DEFAULT_MAX_JSON_DEPTH {
+            deep = Json::Arr(vec![deep]);
+        }
+        assert!(deep.try_canonical().is_ok());
+        assert!(deep.try_pretty().is_ok());
+
+        let too_deep = Json::Arr(vec![deep]);
+        assert!(too_deep.try_canonical().is_err());
+        assert!(too_deep.try_pretty().is_err());
+
+        let ctrl = Json::Str("\x01\x1f".to_owned());
+        assert_eq!(ctrl.try_canonical().unwrap(), "\"\\u0001\\u001f\"");
+        assert_eq!(ctrl.try_pretty().unwrap(), "\"\\u0001\\u001f\"");
     }
 }
 

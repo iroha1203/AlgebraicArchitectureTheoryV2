@@ -7,10 +7,9 @@ use crate::inv_support::{
 use crate::poly_lower::scalar_to_ir_value;
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use archsig_common::control::Control;
-use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
-use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
+use archsig_ir::{IrInvariant, SnapshotOverlay, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

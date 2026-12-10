@@ -1,18 +1,13 @@
 //! 統一 I/O DSL 静的検査エクスポートおよびワークスペース一括読込。
 
 pub mod archmap;
-pub(crate) mod archmap_anchor;
-pub mod archmap_branch;
-pub(crate) mod archmap_complete;
 pub mod conclusion_injection;
-pub mod expr_type;
-pub mod expr_type_ops;
+pub(crate) mod dag;
+pub(crate) mod expr_type;
 pub mod law;
-pub mod law_extra;
-pub(crate) mod law_migration;
-pub mod pattern;
+pub(crate) mod pattern;
 pub mod schema;
-pub mod type_resolve;
+pub(crate) mod type_resolve;
 pub mod value_type;
 pub mod workspace;
 

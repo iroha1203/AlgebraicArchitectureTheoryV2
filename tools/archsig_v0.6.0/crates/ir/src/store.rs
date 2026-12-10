@@ -4,10 +4,9 @@ use crate::codes::Verdict;
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
 use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
+use archsig_common::canonical::sha256_digest;
 use archsig_common::fs::{self as cfs, FsErrorKind};
-use archsig_lang::lock::{
-    digest_bytes, read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts,
-};
+use archsig_lang::lock::{read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts};
 use std::path::{Path, PathBuf};
 
 /// `<handle>#<idx>` パース結果。
@@ -94,7 +93,7 @@ pub fn compute_handle_id(
         ("args", WireJson::Str(canonical_args.to_owned())),
         ("limits_digest", WireJson::Str(limits_digest.to_owned())),
     ]);
-    let digest = digest_bytes(payload.to_canonical_json_line().as_bytes());
+    let digest = sha256_digest(payload.to_canonical_json_line().as_bytes());
     let hex = digest
         .strip_prefix("sha256:")
         .unwrap_or(&digest)
@@ -196,7 +195,7 @@ pub fn save_handle_opts(
     let store_dir = state_dir.join("store");
     ensure_dir_no_symlink(&store_dir)?;
     let path = store_dir.join(format!("{}.json", stored.handle));
-    let content = stored.to_wire_json().to_pretty_json();
+    let content = stored.to_wire_json().try_to_pretty_json()?;
     write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
@@ -274,7 +273,7 @@ pub fn save_evidence_opts(
     let ev_dir = state_dir.join("evidence");
     ensure_dir_no_symlink(&ev_dir)?;
     let path = ev_dir.join(format!("{handle}.json"));
-    let content = doc.to_pretty_json();
+    let content = doc.try_to_pretty_json()?;
     write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
@@ -315,7 +314,7 @@ impl CommandCacheKey {
                 WireJson::Str(self.backend_version.clone()),
             ),
         ]);
-        let full = digest_bytes(wire.to_canonical_json_line().as_bytes());
+        let full = sha256_digest(wire.to_canonical_json_line().as_bytes());
         full.strip_prefix("sha256:").unwrap_or(&full).to_owned()
     }
 }
@@ -336,7 +335,8 @@ pub fn save_cached_response(
         ("ir_digest", WireJson::Str(key.ir_digest.clone())),
         ("envelope", envelope.to_wire_json()),
     ]);
-    write_atomic_no_symlink_opts(&path, doc.to_canonical_json_line().as_bytes(), true)?;
+    let line = doc.try_to_canonical_json_line()?;
+    write_atomic_no_symlink_opts(&path, line.as_bytes(), true)?;
     Ok(path)
 }
 

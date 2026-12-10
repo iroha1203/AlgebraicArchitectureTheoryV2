@@ -7,10 +7,9 @@ use crate::inv_support::{
 use crate::revision_lowerer::{
     AllowedTupleEvalSpec, MissingTuplePolicy, RevisionConstraintLowerer,
 };
-use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
-use archsig_ir::{IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
+use archsig_ir::{IrInvariant, ResourceLimitInfo, SnapshotOverlay, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};

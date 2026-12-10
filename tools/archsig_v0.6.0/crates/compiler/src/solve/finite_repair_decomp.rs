@@ -1,20 +1,21 @@
 //! 大規模有限修復向けの連結成分分解・健全部枝刈り・best-first 合成・独立全体再評価。
 
-use crate::error::{EvalError, EvalResult};
-use crate::overlay::SnapshotOverlay;
-use crate::repair::{
+use crate::solve::finite_repair::{
     AllowedSlotChoice, FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus, GoalCheck,
-    check_goal_exprs, compute_minimal_scopes,
+    GoalExprCheckArgs, check_goal_exprs, compute_minimal_scopes,
 };
-use crate::repair_decomp_graph::{build_slot_components, invariant_support_types};
-use crate::repair_helpers::{FixedViewBaseline, add_rat, check_fixed_views_preserved, type_qname};
-use crate::value_ops::{SlotKey, values_equal};
-use crate::verify_eval::{
-    InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_invariant,
+use crate::solve::finite_repair_decomp_graph::{build_slot_components, invariant_support_types};
+use crate::solve::finite_repair_helpers::{
+    FixedViewBaseline, add_rat, check_fixed_views_preserved, overlay_with_base, type_qname,
 };
 use archsig_common::control::{Checkpoint, Control};
+use archsig_eval::{
+    EvalError, EvalResult, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
+    resolve_invariant, values_equal,
+};
 use archsig_ir::{
-    InvariantRole, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr,
+    InvariantRole, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, SnapshotOverlay,
+    UndeterminedCode, UnifiedIr,
 };
 use num_bigint::BigInt;
 use std::cmp::{Ordering, Reverse};
@@ -26,6 +27,7 @@ pub(crate) struct DecomposedRepairArgs<'a> {
     pub ch: &'a IrChange,
     pub effective_targets: &'a [String],
     pub bindings: &'a BTreeMap<String, (String, String)>,
+    pub base_overlay: Option<&'a SnapshotOverlay>,
     pub when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
     pub scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     pub fixed_views: &'a [FixedViewBaseline<'a>],
@@ -229,15 +231,16 @@ fn evaluate_component_candidate(
                     overlay: overlay.cloned(),
                     excluded_subjects: None,
                 };
-                match check_goal_exprs(
-                    args.ir,
-                    args.snap_id,
-                    args.ch,
-                    &gopts,
-                    None,
-                    args.scalar_env,
-                    args.control,
-                )? {
+                match check_goal_exprs(GoalExprCheckArgs {
+                    ir: args.ir,
+                    snap_id: args.snap_id,
+                    ch: args.ch,
+                    base_overlay: args.base_overlay,
+                    opts: &gopts,
+                    when_active_tuples: None,
+                    scalar_env: args.scalar_env,
+                    control: args.control,
+                })? {
                     GoalCheck::True => {}
                     GoalCheck::False => return Ok(Err(None)),
                     GoalCheck::Unknown(ms) => {
@@ -261,15 +264,16 @@ fn evaluate_component_candidate(
                 overlay: overlay.cloned(),
                 excluded_subjects: None,
             };
-            match check_goal_exprs(
-                args.ir,
-                args.snap_id,
-                args.ch,
-                &gopts,
-                local_when.as_deref(),
-                args.scalar_env,
-                args.control,
-            )? {
+            match check_goal_exprs(GoalExprCheckArgs {
+                ir: args.ir,
+                snap_id: args.snap_id,
+                ch: args.ch,
+                base_overlay: args.base_overlay,
+                opts: &gopts,
+                when_active_tuples: local_when.as_deref(),
+                scalar_env: args.scalar_env,
+                control: args.control,
+            })? {
                 GoalCheck::True => {}
                 GoalCheck::False => return Ok(Err(None)),
                 GoalCheck::Unknown(ms) => {
@@ -341,7 +345,7 @@ fn enumerate_component(
                 ),
             ));
         }
-        let mut ov = SnapshotOverlay::for_snapshot(args.snap_id);
+        let mut ov = overlay_with_base(args.snap_id, args.base_overlay);
         let mut changed_count = 0usize;
         let mut cost = IrRat::from_int(BigInt::from(0));
         for (k, (val, c, chg)) in current.iter() {
@@ -488,7 +492,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                     snapshot: Some(args.snap_id.to_owned()),
                     targets: vec![inv.qname.clone()],
                     bindings: sub_binds,
-                    overlay: None,
+                    overlay: args.base_overlay.cloned(),
                     excluded_subjects: None,
                 };
                 if let Some(first) = evaluate_invariants(args.ir, &opts, args.control)?.first() {
@@ -532,7 +536,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                 snapshot: Some(args.snap_id.to_owned()),
                 targets: vec![inv.qname.clone()],
                 bindings: args.bindings.clone(),
-                overlay: None,
+                overlay: args.base_overlay.cloned(),
                 excluded_subjects: None,
             };
             if let Some(first) = evaluate_invariants(args.ir, &opts, args.control)?.first() {
@@ -749,7 +753,11 @@ pub(crate) fn solve_decomposed_finite_repair(
         ));
     }
 
-    verified_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
+    verified_solutions.sort_by(|a, b| {
+        a.total_cost
+            .cmp_math(&b.total_cost)
+            .then_with(|| a.assignments.cmp(&b.assignments))
+    });
     let mut minimal_scopes = compute_minimal_scopes(&verified_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();
@@ -797,7 +805,7 @@ fn verify_global_candidate(
     cand: FiniteRepairSolution,
     last_undet: &mut Option<UndeterminedInfo>,
 ) -> EvalResult<Option<FiniteRepairSolution>> {
-    let mut overlay = SnapshotOverlay::for_snapshot(args.snap_id);
+    let mut overlay = overlay_with_base(args.snap_id, args.base_overlay);
     for (k, v) in &cand.assignments {
         overlay.insert_known(k.clone(), v.clone());
     }
@@ -836,15 +844,16 @@ fn verify_global_candidate(
         return Ok(None);
     }
 
-    match check_goal_exprs(
-        args.ir,
-        args.snap_id,
-        args.ch,
-        &opts,
-        args.when_active_tuples,
-        args.scalar_env,
-        args.control,
-    )? {
+    match check_goal_exprs(GoalExprCheckArgs {
+        ir: args.ir,
+        snap_id: args.snap_id,
+        ch: args.ch,
+        base_overlay: args.base_overlay,
+        opts: &opts,
+        when_active_tuples: args.when_active_tuples,
+        scalar_env: args.scalar_env,
+        control: args.control,
+    })? {
         GoalCheck::True => {}
         GoalCheck::False => return Ok(None),
         GoalCheck::Unknown(missing) => {

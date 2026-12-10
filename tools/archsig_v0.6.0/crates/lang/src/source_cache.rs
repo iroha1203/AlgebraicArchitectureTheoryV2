@@ -2,8 +2,9 @@
 
 use crate::check::resolve_rel_path;
 use crate::error::LangResult;
-use crate::lock::{digest_bytes, read_rel_bounded_opt_no_symlink};
+use crate::lock::read_rel_bounded_opt_no_symlink;
 use crate::span::SourceFile;
+use archsig_common::canonical::sha256_digest;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -75,7 +76,7 @@ impl SourceFileCache {
         match read_rel_bounded_opt_no_symlink(root_dir, rel_path, self.max_file_bytes) {
             Ok(text) => {
                 let bytes = text.as_bytes();
-                let file_digest = digest_bytes(bytes);
+                let file_digest = sha256_digest(bytes);
                 let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
                 let source = Arc::new(SourceFile::new(0, rel_path.to_owned(), text));
                 let loaded = CachedSourceFile {
@@ -105,7 +106,7 @@ impl SourceFileCache {
         }
         let text = read_rel_bounded_opt_no_symlink(root_dir, rel_path, self.max_file_bytes)?;
         let bytes = text.as_bytes();
-        let file_digest = digest_bytes(bytes);
+        let file_digest = sha256_digest(bytes);
         let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         let source = Arc::new(SourceFile::new(0, rel_path.to_owned(), text));
         let loaded = CachedSourceFile {
@@ -141,7 +142,7 @@ impl SourceFileCache {
             for l1 in 1..=(line_count - window_lines + 1) {
                 let l2 = l1 + window_lines - 1;
                 if let Ok((s, e)) = sf.line_range_byte_span(l1, l2) {
-                    let dig = digest_bytes(&bytes[s..e]);
+                    let dig = sha256_digest(&bytes[s..e]);
                     by_digest.entry(dig).or_default().push((l1, l2, s, e));
                 }
             }

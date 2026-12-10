@@ -734,7 +734,7 @@ impl ResponseEnvelope {
 
     pub fn to_canonical_json_line(&self, is_compute_command: bool) -> IrResult<String> {
         self.validate(is_compute_command)?;
-        Ok(self.to_wire_json().to_canonical_json_line())
+        self.to_wire_json().try_to_canonical_json_line()
     }
 
     pub fn from_json_bytes(bytes: &[u8]) -> IrResult<Self> {
@@ -917,6 +917,10 @@ impl EvidenceDoc {
 
     pub fn to_pretty_json(&self) -> String {
         self.to_wire_json().to_pretty_json()
+    }
+
+    pub fn try_to_pretty_json(&self) -> IrResult<String> {
+        self.to_wire_json().try_to_pretty_json()
     }
 
     pub fn from_json_bytes(bytes: &[u8]) -> IrResult<Self> {

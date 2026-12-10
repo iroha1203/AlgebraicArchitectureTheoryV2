@@ -7,11 +7,10 @@ use archsig_compiler::{
     DepAnalysisMode, DiffMode, DiffRequest, TriageRequest, compile_and_run_diff_with_dep_mode,
     compile_and_run_triage_with_dep_mode,
 };
-use archsig_eval::{
-    InvariantStatus, SnapshotOverlay, VerifyEvalOptions, evaluate_invariants, values_equal,
-};
+use archsig_eval::{InvariantStatus, VerifyEvalOptions, evaluate_invariants, values_equal};
 use archsig_ir::{
-    EvidenceDoc, FieldState, IrValue, ResponseEnvelope, UnifiedIr, Verdict, WireJsonExt,
+    EvidenceDoc, FieldState, IrValue, ResponseEnvelope, SnapshotOverlay, UnifiedIr, Verdict,
+    WireJsonExt,
 };
 use common::compile_inline;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

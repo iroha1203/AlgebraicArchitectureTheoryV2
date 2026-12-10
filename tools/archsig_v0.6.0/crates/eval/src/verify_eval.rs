@@ -3,12 +3,11 @@
 use crate::domain_enum::{check_bound_subject_type, matching_subjects_filtered};
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, GuardedEval, eval_guarded_formula_classified_mut, eval_view_call};
-use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    InvariantRole, IrInvariant, IrValue, IrView, ResourceLimitInfo, SourceLocation,
-    UndeterminedCode, UnifiedIr, provenance_to_location,
+    InvariantRole, IrInvariant, IrValue, IrView, ResourceLimitInfo, SnapshotOverlay,
+    SourceLocation, UndeterminedCode, UnifiedIr, provenance_to_location,
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use std::collections::{BTreeMap, BTreeSet};
@@ -240,18 +239,20 @@ pub fn evaluate_invariants_with_limit(
         out
     };
 
+    let jobs = jobs.max(1);
     let mut results = Vec::with_capacity(selected.len());
     for inv in selected {
-        let status = evaluate_single_invariant(
+        let sctx = SingleInvariantCtx {
             ir,
-            &snap_id,
-            &snap.using_schemas,
+            snap_id: &snap_id,
+            using_schemas: &snap.using_schemas,
             inv,
             opts,
             control,
-            jobs.max(1),
+            jobs,
             limit,
-        )?;
+        };
+        let status = evaluate_single_invariant(&sctx)?;
         results.push(InvariantEvalOutcome {
             qname: inv.qname.clone(),
             role: inv.role,
@@ -261,17 +262,28 @@ pub fn evaluate_invariants_with_limit(
     Ok(results)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn evaluate_single_invariant(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    using_schemas: &[String],
-    inv: &IrInvariant,
-    opts: &VerifyEvalOptions,
-    control: Option<&Control>,
+struct SingleInvariantCtx<'a> {
+    ir: &'a UnifiedIr,
+    snap_id: &'a str,
+    using_schemas: &'a [String],
+    inv: &'a IrInvariant,
+    opts: &'a VerifyEvalOptions,
+    control: Option<&'a Control>,
     jobs: usize,
     limit: ViolationLimit,
-) -> EvalResult<InvariantStatus> {
+}
+
+fn evaluate_single_invariant(sctx: &SingleInvariantCtx<'_>) -> EvalResult<InvariantStatus> {
+    let SingleInvariantCtx {
+        ir,
+        snap_id,
+        using_schemas,
+        inv,
+        opts,
+        control,
+        jobs,
+        limit,
+    } = *sctx;
     if !inv.scalar_params.is_empty() {
         return Ok(InvariantStatus::Undetermined {
             code: UndeterminedCode::FiniteEnumerationOutOfScope,
@@ -346,18 +358,7 @@ fn evaluate_single_invariant(
         && !has_probe
         && !param_domains.is_empty()
     {
-        return evaluate_single_invariant_parallel(
-            ir,
-            snap_id,
-            using_schemas,
-            inv,
-            opts,
-            control,
-            &param_domains,
-            total_tuples,
-            jobs,
-            limit,
-        );
+        return evaluate_single_invariant_parallel(sctx, &param_domains, total_tuples);
     }
 
     let ctx = EvalCtx {
@@ -395,7 +396,7 @@ fn evaluate_single_invariant(
     let refuted = rstate.refuted;
     let total_violations = rstate.total_violations;
 
-    finalize_single_invariant_status(
+    finalize_single_invariant_status(FinalizeInvariantInput {
         inv,
         refuted,
         total_violations,
@@ -404,7 +405,7 @@ fn evaluate_single_invariant(
         missing_acc,
         unknown_locs,
         undet_acc,
-    )
+    })
 }
 
 fn build_violation_record(
@@ -434,9 +435,8 @@ fn build_violation_record(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn finalize_single_invariant_status(
-    inv: &IrInvariant,
+struct FinalizeInvariantInput<'a> {
+    inv: &'a IrInvariant,
     refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
     total_violations: usize,
     checked: usize,
@@ -444,7 +444,21 @@ fn finalize_single_invariant_status(
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
     undet_acc: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
+}
+
+fn finalize_single_invariant_status(
+    input: FinalizeInvariantInput<'_>,
 ) -> EvalResult<InvariantStatus> {
+    let FinalizeInvariantInput {
+        inv,
+        refuted,
+        total_violations,
+        checked,
+        not_applicable,
+        missing_acc,
+        unknown_locs,
+        undet_acc,
+    } = input;
     if !refuted.is_empty() {
         let violations: Vec<ViolationRecord> = refuted
             .into_iter()
@@ -510,19 +524,21 @@ struct ParallelTupleChunkResult {
     interrupted: Option<EvalError>,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn evaluate_single_invariant_parallel(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    using_schemas: &[String],
-    inv: &IrInvariant,
-    opts: &VerifyEvalOptions,
-    control: Option<&Control>,
+    sctx: &SingleInvariantCtx<'_>,
     param_domains: &[(String, Vec<IrValue>)],
     total_tuples: usize,
-    jobs: usize,
-    limit: ViolationLimit,
 ) -> EvalResult<InvariantStatus> {
+    let SingleInvariantCtx {
+        ir,
+        snap_id,
+        using_schemas,
+        inv,
+        opts,
+        control,
+        jobs,
+        limit,
+    } = *sctx;
     const CHUNK_SIZE: usize = 64;
     let next_chunk = AtomicUsize::new(0);
     let earliest_refuted = AtomicUsize::new(usize::MAX);
@@ -583,74 +599,49 @@ fn evaluate_single_invariant_parallel(
                             rem /= vals.len();
                             env.insert(pname.clone(), EvalVal::Known(vals[pick].clone()));
                         }
-                        let mut trace = EvalTrace::default();
-                        let val = match eval_guarded_formula_classified_mut(
-                            &ctx,
-                            inv.when_expr.as_ref(),
-                            &inv.body,
-                            &mut env,
-                            &mut trace,
-                        ) {
-                            Ok(GuardedEval::NotApplicable) => {
-                                res.not_applicable += 1;
-                                continue;
-                            }
-                            Ok(GuardedEval::UnknownGuard { missing_slots }) => {
-                                res.missing_acc.extend(missing_slots);
-                                res.unknown_locs.extend(trace.accessed_provenances);
-                                continue;
-                            }
-                            Ok(GuardedEval::Evaluated(v)) => {
-                                res.checked += 1;
-                                v
-                            }
+                        match eval_single_invariant_tuple(&ctx, inv, &mut env) {
+                            Ok((outcome, trace)) => match outcome {
+                                TupleEvalOutcome::NotApplicable => {
+                                    res.not_applicable += 1;
+                                }
+                                TupleEvalOutcome::UnknownGuard(missing_slots) => {
+                                    res.missing_acc.extend(missing_slots);
+                                    res.unknown_locs.extend(trace.accessed_provenances);
+                                }
+                                TupleEvalOutcome::Passed => {
+                                    res.checked += 1;
+                                }
+                                TupleEvalOutcome::Violated => {
+                                    res.checked += 1;
+                                    res.total_violations += 1;
+                                    if stop_on_first {
+                                        earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
+                                        res.refuted.push((tuple_idx, env.clone(), trace));
+                                        break 'chunk_loop;
+                                    } else if res.refuted.len() < cap {
+                                        res.refuted.push((tuple_idx, env.clone(), trace));
+                                    }
+                                }
+                                TupleEvalOutcome::UnknownVal(missing_slots) => {
+                                    res.checked += 1;
+                                    res.missing_acc.extend(missing_slots);
+                                    res.unknown_locs.extend(trace.accessed_provenances);
+                                }
+                                TupleEvalOutcome::SoftUndetermined(code, detail, missing_slots) => {
+                                    res.missing_acc.extend(missing_slots.iter().cloned());
+                                    res.unknown_locs.extend(trace.accessed_provenances);
+                                    if res.first_undet.is_none() {
+                                        res.first_undet =
+                                            Some((tuple_idx, code, detail, missing_slots));
+                                    }
+                                }
+                            },
                             Err(e @ EvalError::Interrupted { .. }) => {
                                 res.interrupted = Some(e);
                                 break 'chunk_loop;
                             }
-                            Err(EvalError::Undetermined {
-                                code,
-                                detail,
-                                missing_slots,
-                                ..
-                            }) if code != UndeterminedCode::ResourceLimitExceeded => {
-                                res.missing_acc.extend(missing_slots.iter().cloned());
-                                res.unknown_locs.extend(trace.accessed_provenances);
-                                if res.first_undet.is_none() {
-                                    res.first_undet =
-                                        Some((tuple_idx, code, detail, missing_slots));
-                                }
-                                continue;
-                            }
                             Err(e) => {
                                 res.first_non_int_err = Some((tuple_idx, e));
-                                break 'chunk_loop;
-                            }
-                        };
-                        match val {
-                            EvalVal::Known(IrValue::Bool(true)) => {}
-                            EvalVal::Known(IrValue::Bool(false)) => {
-                                res.total_violations += 1;
-                                if stop_on_first {
-                                    earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
-                                    res.refuted.push((tuple_idx, env.clone(), trace));
-                                    break 'chunk_loop;
-                                } else if res.refuted.len() < cap {
-                                    res.refuted.push((tuple_idx, env.clone(), trace));
-                                }
-                            }
-                            EvalVal::Unknown { missing_slots } => {
-                                res.missing_acc.extend(missing_slots);
-                                res.unknown_locs.extend(trace.accessed_provenances);
-                            }
-                            _ => {
-                                res.first_non_int_err = Some((
-                                    tuple_idx,
-                                    EvalError::invalid(format!(
-                                        "invariant `{}` must evaluate to Bool",
-                                        inv.qname
-                                    )),
-                                ));
                                 break 'chunk_loop;
                             }
                         }
@@ -720,16 +711,16 @@ fn evaluate_single_invariant_parallel(
     } else {
         total_violations
     };
-    finalize_single_invariant_status(
+    finalize_single_invariant_status(FinalizeInvariantInput {
         inv,
-        kept,
-        eff_total,
+        refuted: kept,
+        total_violations: eff_total,
         checked,
         not_applicable,
         missing_acc,
         unknown_locs,
-        first_undet.map(|(_, c, d, m)| (c, d, m)),
-    )
+        undet_acc: first_undet.map(|(_, c, d, m)| (c, d, m)),
+    })
 }
 
 struct TupleEvalAcc<'a> {
@@ -747,6 +738,62 @@ struct TupleEvalAcc<'a> {
     total_violations: usize,
 }
 
+enum TupleEvalOutcome {
+    NotApplicable,
+    UnknownGuard(BTreeSet<SlotKey>),
+    Passed,
+    Violated,
+    UnknownVal(BTreeSet<SlotKey>),
+    SoftUndetermined(UndeterminedCode, String, BTreeSet<SlotKey>),
+}
+
+fn eval_single_invariant_tuple(
+    ctx: &EvalCtx<'_>,
+    inv: &IrInvariant,
+    env: &mut BTreeMap<String, EvalVal>,
+) -> EvalResult<(TupleEvalOutcome, EvalTrace)> {
+    let mut trace = EvalTrace::default();
+    let val = match eval_guarded_formula_classified_mut(
+        ctx,
+        inv.when_expr.as_ref(),
+        &inv.body,
+        env,
+        &mut trace,
+    ) {
+        Ok(GuardedEval::NotApplicable) => {
+            return Ok((TupleEvalOutcome::NotApplicable, trace));
+        }
+        Ok(GuardedEval::UnknownGuard { missing_slots }) => {
+            return Ok((TupleEvalOutcome::UnknownGuard(missing_slots), trace));
+        }
+        Ok(GuardedEval::Evaluated(v)) => v,
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        }) if code != UndeterminedCode::ResourceLimitExceeded => {
+            return Ok((
+                TupleEvalOutcome::SoftUndetermined(code, detail, missing_slots),
+                trace,
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    let outcome = match val {
+        EvalVal::Known(IrValue::Bool(true)) => TupleEvalOutcome::Passed,
+        EvalVal::Known(IrValue::Bool(false)) => TupleEvalOutcome::Violated,
+        EvalVal::Unknown { missing_slots } => TupleEvalOutcome::UnknownVal(missing_slots),
+        _ => {
+            return Err(EvalError::invalid(format!(
+                "invariant `{}` must evaluate to Bool",
+                inv.qname
+            )));
+        }
+    };
+    Ok((outcome, trace))
+}
+
 fn recurse_tuples(
     acc: &mut TupleEvalAcc<'_>,
     idx: usize,
@@ -757,45 +804,23 @@ fn recurse_tuples(
             .map_err(|s| EvalError::interrupted(s, "invariant evaluation cancelled"))?;
     }
     if idx == acc.domains.len() {
-        let mut trace = EvalTrace::default();
-        let val = match eval_guarded_formula_classified_mut(
-            acc.ctx,
-            acc.inv.when_expr.as_ref(),
-            &acc.inv.body,
-            env,
-            &mut trace,
-        ) {
-            Ok(GuardedEval::NotApplicable) => {
+        let (outcome, trace) = eval_single_invariant_tuple(acc.ctx, acc.inv, env)?;
+        match outcome {
+            TupleEvalOutcome::NotApplicable => {
                 acc.not_applicable += 1;
                 return Ok(false);
             }
-            Ok(GuardedEval::UnknownGuard { missing_slots }) => {
+            TupleEvalOutcome::UnknownGuard(missing_slots) => {
                 acc.missing_acc.extend(missing_slots);
                 acc.unknown_locs.extend(trace.accessed_provenances);
                 return Ok(false);
             }
-            Ok(GuardedEval::Evaluated(v)) => {
+            TupleEvalOutcome::Passed => {
                 acc.checked += 1;
-                v
-            }
-            Err(EvalError::Undetermined {
-                code,
-                detail,
-                missing_slots,
-                ..
-            }) if code != UndeterminedCode::ResourceLimitExceeded => {
-                acc.missing_acc.extend(missing_slots.iter().cloned());
-                acc.unknown_locs.extend(trace.accessed_provenances);
-                if acc.undet_acc.is_none() {
-                    acc.undet_acc = Some((code, detail, missing_slots));
-                }
                 return Ok(false);
             }
-            Err(e) => return Err(e),
-        };
-        match val {
-            EvalVal::Known(IrValue::Bool(true)) => return Ok(false),
-            EvalVal::Known(IrValue::Bool(false)) => {
+            TupleEvalOutcome::Violated => {
+                acc.checked += 1;
                 acc.total_violations += 1;
                 match acc.limit {
                     ViolationLimit::FirstOnly => {
@@ -814,16 +839,19 @@ fn recurse_tuples(
                     }
                 }
             }
-            EvalVal::Unknown { missing_slots } => {
+            TupleEvalOutcome::UnknownVal(missing_slots) => {
+                acc.checked += 1;
                 acc.missing_acc.extend(missing_slots);
                 acc.unknown_locs.extend(trace.accessed_provenances);
                 return Ok(false);
             }
-            _ => {
-                return Err(EvalError::invalid(format!(
-                    "invariant `{}` must evaluate to Bool",
-                    acc.inv.qname
-                )));
+            TupleEvalOutcome::SoftUndetermined(code, detail, missing_slots) => {
+                acc.missing_acc.extend(missing_slots.iter().cloned());
+                acc.unknown_locs.extend(trace.accessed_provenances);
+                if acc.undet_acc.is_none() {
+                    acc.undet_acc = Some((code, detail, missing_slots));
+                }
+                return Ok(false);
             }
         }
     }

@@ -3,19 +3,22 @@
 use crate::poly_lower::scalar_from_typed_ir_value;
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, make_undetermined_finding};
 use crate::solve::coalgebra_lower::reconstruct_discrete_assignments;
+use crate::solve::finite_repair::{format_repair_assignments, format_repair_scope};
+use crate::solve::finite_repair_helpers::{
+    FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, OverlayGoalCheckArgs,
+    check_fixed_views_and_goals_on_overlay,
+};
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem};
 use crate::solve::restore::{eval_poly_expr_at_checked, is_unit_scalar, scalar_to_typed_ir_value};
 use crate::solve::{SolveRequest, WhyNotAssignment};
-use archsig_eval::repair::{format_repair_assignments, format_repair_scope};
 use archsig_eval::{
-    EvalError, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, InvariantStatus,
-    OverlayGoalCheckArgs, SlotKey, SnapshotOverlay, VerifyEvalOptions,
-    check_fixed_views_and_goals_on_overlay, encode_opt_ir_value, evaluate_invariants,
-    format_ir_value, normalize_value_for_type, values_equal,
+    EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants, format_ir_value,
+    normalize_value_for_type, values_equal,
 };
 use archsig_ir::{
     CandidateEntry, FieldState, Finding, FindingCode, FindingKind, IrChange, IrError, IrResult,
-    IrSnapshot, IrValue, Severity, UndeterminedCode, WireJson,
+    IrSnapshot, IrValue, Severity, SnapshotOverlay, UndeterminedCode, WireJson,
+    encode_opt_ir_value,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};

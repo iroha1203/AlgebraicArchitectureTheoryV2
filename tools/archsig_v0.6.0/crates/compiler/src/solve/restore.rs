@@ -4,17 +4,20 @@ use crate::shigure_bridge::CompileCtx;
 use crate::solve::coalgebra_lower::{
     ReconstructedDiscrete, format_discrete_param_assignments, reconstruct_discrete_assignments,
 };
+use crate::solve::finite_repair::resolve_change_decl;
+use crate::solve::finite_repair_helpers::{
+    FiniteOverlayCheckOutcome, OverlayGoalCheckArgs, check_fixed_views_and_goals_with_bound_views,
+    collect_finite_entity_tuples, evaluate_change_when,
+};
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_common::control::Control;
-use archsig_eval::repair::resolve_change_decl;
 use archsig_eval::{
-    EvalCtx, EvalError, EvalTrace, EvalVal, FiniteOverlayCheckOutcome, InvariantStatus,
-    OverlayGoalCheckArgs, SnapshotOverlay, VerifyEvalOptions,
-    check_fixed_views_and_goals_with_bound_views, collect_finite_entity_tuples, encode_ir_value,
-    evaluate_change_when, evaluate_invariants, format_ir_value, normalize_value_for_type,
-    values_equal,
+    EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, VerifyEvalOptions,
+    evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
 };
-use archsig_ir::{CandidateEntry, IrRat, IrValue, ResourceLimitInfo, WireJson};
+use archsig_ir::{
+    CandidateEntry, IrRat, IrValue, ResourceLimitInfo, SnapshotOverlay, WireJson, encode_ir_value,
+};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::{FpElem, Rat};

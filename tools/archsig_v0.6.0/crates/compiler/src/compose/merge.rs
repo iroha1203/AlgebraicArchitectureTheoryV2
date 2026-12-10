@@ -15,14 +15,15 @@ use crate::shigure_bridge::{
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_eval::{
-    EvalError, InvariantStatus, SlotKey, SnapshotOverlay, VerifyEvalOptions, encode_ir_value,
-    evaluate_invariants, extract_overlay_from_handle, format_ir_value, values_equal,
+    EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants, format_ir_value,
+    values_equal,
 };
 use archsig_ir::store::{CommandCacheKey, HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingCode, FindingKind,
     InvariantRole, IrError, IrResult, IrSnapshot, IrValue, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    ResponseEnvelope, Severity, SnapshotOverlay, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    encode_ir_value, extract_overlay_from_handle,
 };
 use archsig_shigure::ir::change::{ChangeSpec, EditableTarget, ParamDecl};
 use archsig_shigure::ir::diagram::{
@@ -99,7 +100,7 @@ pub(crate) fn load_overlays_from_handles(
     for raw in handles {
         let href = HandleRef::parse(raw)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        let ov = extract_overlay_from_handle(&loaded, &href).map_err(eval_err_to_ir)?;
+        let ov = extract_overlay_from_handle(&loaded, &href)?;
         overlays.push(ov);
     }
     let mut snap_ids = BTreeSet::new();

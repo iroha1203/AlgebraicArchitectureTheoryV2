@@ -6,144 +6,18 @@ use crate::typed::{
     IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, IrPostAssign, TypedExpr,
 };
 use archsig_common::limits::ShigureLimitConfig;
-use archsig_lang::ast::archmap::{OriginKind, OriginMode, TraceEntry};
+use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::ast::law::InvariantRole;
-use archsig_lang::check::archmap::{
-    CheckedBranch, DefaultSnapshotResolution, MaterializedAlias, MaterializedCandidateField,
-};
-use archsig_lang::check::law::LawDeclKind;
+use archsig_lang::check::archmap::{CheckedBranch, DefaultSnapshotResolution};
+pub use archsig_lang::check::law::LawDeclKind as IrDeclKind;
 use archsig_lang::check::schema::{
     CheckedAlign, CheckedArrow, CheckedData, CheckedEntity, ResolvedType,
 };
-use num_bigint::{BigInt, BigUint};
-use num_integer::Integer;
-use num_traits::Zero;
+pub use archsig_lang::typed::{
+    CheckedRat as IrRat, CheckedTraceEntry, CheckedTraceStep, CheckedValue as IrValue,
+};
+use num_bigint::BigUint;
 use std::collections::{BTreeMap, BTreeSet};
-
-/// 既約分母正の厳密有理数。
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct IrRat {
-    num: BigInt,
-    den: BigInt,
-}
-
-impl IrRat {
-    pub fn num(&self) -> &BigInt {
-        &self.num
-    }
-
-    pub fn den(&self) -> &BigInt {
-        &self.den
-    }
-
-    pub fn into_parts(self) -> (BigInt, BigInt) {
-        (self.num, self.den)
-    }
-    pub fn from_i64(n: i64) -> Self {
-        Self {
-            num: BigInt::from(n),
-            den: BigInt::from(1u8),
-        }
-    }
-
-    pub fn from_u64(n: u64) -> Self {
-        Self {
-            num: BigInt::from(n),
-            den: BigInt::from(1u8),
-        }
-    }
-
-    pub fn from_int(num: BigInt) -> Self {
-        Self {
-            num,
-            den: BigInt::from(1u8),
-        }
-    }
-
-    pub fn try_new(mut num: BigInt, mut den: BigInt) -> Option<Self> {
-        if den.is_zero() {
-            return None;
-        }
-        if den < BigInt::zero() {
-            num = -num;
-            den = -den;
-        }
-        let g = num.gcd(&den);
-        if !g.is_zero() {
-            num /= &g;
-            den /= g;
-        }
-        Some(Self { num, den })
-    }
-
-    pub fn to_display_string(&self) -> String {
-        if self.den == BigInt::from(1u8) {
-            self.num.to_string()
-        } else {
-            format!("{}/{}", self.num, self.den)
-        }
-    }
-
-    /// 数学的順序で有理数を比較する（既約・分母正 `den > 0` を基本とし、負分母も正規化比較）。
-    pub fn cmp_math(&self, other: &Self) -> std::cmp::Ordering {
-        let (ln, ld) = if self.den < BigInt::zero() {
-            (-&self.num, -&self.den)
-        } else {
-            (self.num.clone(), self.den.clone())
-        };
-        let (rn, rd) = if other.den < BigInt::zero() {
-            (-&other.num, -&other.den)
-        } else {
-            (other.num.clone(), other.den.clone())
-        };
-        (ln * rd).cmp(&(rn * ld))
-    }
-}
-
-impl PartialOrd for IrRat {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for IrRat {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.cmp_math(other)
-    }
-}
-
-/// IR 内の正規化済み観測値（`Missing` バリアントを持たず、`Option<IrValue>` で欠測と厳密分離）。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum IrValue {
-    Unit,
-    Bool(bool),
-    Str(String),
-    Int(BigInt),
-    Rat(IrRat),
-    Fp {
-        value: BigInt,
-        modulus: BigUint,
-    },
-    SubjectRef {
-        snapshot: String,
-        subject: String,
-    },
-    Ident(String),
-    None,
-    Some(Box<IrValue>),
-    Tuple(Vec<IrValue>),
-    List(Vec<IrValue>),
-    Set(Vec<IrValue>),
-    Map(Vec<(IrValue, IrValue)>),
-    Ctor {
-        path: String,
-        args: Vec<IrValue>,
-    },
-    Fn {
-        params: Vec<String>,
-        body_repr: String,
-    },
-}
 
 /// フィールドの観測状態（未観測 `Missing` と観測済み `Known` を厳密分離）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -303,7 +177,7 @@ pub struct IrTrace {
     pub subject: Option<String>,
     pub observing: ResolvedType,
     pub provenance: ProvenanceRef,
-    pub entries: Vec<TraceEntry>,
+    pub entries: Vec<CheckedTraceEntry>,
 }
 
 /// 2. `OperationSystem`（`.law operation` + `.archmap trace`）。
@@ -482,7 +356,6 @@ pub struct IrCandidate {
     pub value: Option<IrValue>,
     pub provenance: ProvenanceRef,
     pub from_snapshot: String,
-    pub raw: MaterializedCandidateField,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -492,7 +365,6 @@ pub struct IrAliasCandidate {
     pub rhs: String,
     pub provenance: ProvenanceRef,
     pub from_snapshot: String,
-    pub raw: MaterializedAlias,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -509,44 +381,6 @@ pub struct CandidateFamily {
     pub candidates_by_snapshot: BTreeMap<String, Vec<IrCandidate>>,
     pub aliases_by_snapshot: BTreeMap<String, Vec<IrAliasCandidate>>,
     pub interpretations: BTreeMap<String, IrInterpretation>,
-}
-
-/// Law 宣言種別（順序・ハッシュ可能な IR 用表現）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum IrDeclKind {
-    View,
-    Expose,
-    Invariant,
-    Operation,
-    Change,
-    Correspondence,
-    Migration,
-}
-
-impl IrDeclKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::View => "view",
-            Self::Expose => "expose",
-            Self::Invariant => "invariant",
-            Self::Operation => "operation",
-            Self::Change => "change",
-            Self::Correspondence => "correspondence",
-            Self::Migration => "migration",
-        }
-    }
-
-    pub fn from_lang(k: LawDeclKind) -> Self {
-        match k {
-            LawDeclKind::View => Self::View,
-            LawDeclKind::Expose => Self::Expose,
-            LawDeclKind::Invariant => Self::Invariant,
-            LawDeclKind::Operation => Self::Operation,
-            LawDeclKind::Change => Self::Change,
-            LawDeclKind::Correspondence => Self::Correspondence,
-            LawDeclKind::Migration => Self::Migration,
-        }
-    }
 }
 
 /// 8. `DependencyGraph` のノード（`(anchor) ↔ (snapshot, subject, field) ↔ (type, field) ↔ (LawDecl) ↔ (Derived)`）。
@@ -693,7 +527,7 @@ impl UnifiedIr {
             ("snapshots", WireJson::Arr(snap_items)),
             ("decls", WireJson::Arr(decl_items)),
         ]);
-        archsig_lang::lock::digest_bytes(payload.to_canonical_json_line().as_bytes())
+        archsig_common::canonical::sha256_digest(payload.to_canonical_json_line().as_bytes())
     }
 }
 
@@ -705,6 +539,7 @@ pub fn format_origin_tag(mode: OriginMode, kind: OriginKind) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use num_bigint::BigInt;
 
     #[test]
     fn ir_rat_try_new_rejects_zero_denominator() {

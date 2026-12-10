@@ -743,6 +743,45 @@ pub fn resolve_type_in_value_scope(
     resolve_type_expr(te, &ctx, files)
 }
 
+impl ResolvedType {
+    /// 型式中に現れるすべての所有権識別子 `Owned { owner, .. }` へ `f` を適用する。
+    pub(crate) fn map_owners(&self, f: &mut impl FnMut(&str) -> Option<String>) -> Self {
+        match self {
+            ResolvedType::Owned { target, owner } => ResolvedType::Owned {
+                target: target.clone(),
+                owner: f(owner).unwrap_or_else(|| owner.clone()),
+            },
+            ResolvedType::List(t) => ResolvedType::List(Box::new(t.map_owners(f))),
+            ResolvedType::Set(t) => ResolvedType::Set(Box::new(t.map_owners(f))),
+            ResolvedType::Option(t) => ResolvedType::Option(Box::new(t.map_owners(f))),
+            ResolvedType::Map(k, v) => {
+                ResolvedType::Map(Box::new(k.map_owners(f)), Box::new(v.map_owners(f)))
+            }
+            ResolvedType::Tuple(ts) => {
+                ResolvedType::Tuple(ts.iter().map(|t| t.map_owners(f)).collect())
+            }
+            ResolvedType::Fn { params, ret } => ResolvedType::Fn {
+                params: params.iter().map(|p| p.map_owners(f)).collect(),
+                ret: Box::new(ret.map_owners(f)),
+            },
+            _ => self.clone(),
+        }
+    }
+
+    /// `(from, to)` ペア列に従って所有権識別子を置換する。
+    pub(crate) fn rebind_owners(&self, pairs: &[(&str, &str)]) -> Self {
+        if pairs.is_empty() {
+            return self.clone();
+        }
+        self.map_owners(&mut |owner| {
+            pairs
+                .iter()
+                .find(|(from, _)| *from == owner)
+                .map(|(_, new_owner)| (*new_owner).to_owned())
+        })
+    }
+}
+
 /// 修飾型参照を `using_schemas` スコープ内で完全修飾名へ解決する。
 pub fn resolve_type_ref_in_schemas(
     tr: &TypeRef,

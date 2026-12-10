@@ -18,11 +18,12 @@ use archsig_ir::{
     CandidateEntry, IrValue, OverlayEntry, OverlayFieldState, ProofScope, ProofScopeKind,
     ProvenanceRef, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SnapshotOverlay,
     SourceFreshness, StoredHandle, TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson,
-    save_handle, try_lower_value_expr, validate_finding_detail,
+    save_handle, validate_finding_detail,
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::ast::expr::UnaryOp;
 use archsig_lang::check::schema::ResolvedType;
+use archsig_lang::check::value_type::normalize_untyped_value_expr;
 use archsig_lang::span::Span;
 use common::compile_inline;
 use std::collections::BTreeMap;
@@ -265,7 +266,7 @@ archmap M using E {
         "unexpected eval error: {err}"
     );
 
-    // 2. 300 段の合成 ValueExpr を try_lower_value_expr に渡してもスタックオーバーフローせず
+    // 2. 300 段の合成 ValueExpr を normalize_untyped_value_expr に渡してもスタックオーバーフローせず
     //    `Missing` (Ok(None)) ではなく明示エラー (`nesting_depth_exceeded`) を返す（Review F6）
     let sp = Span::new(0, 0, 1);
     let mut ve = ValueExpr {
@@ -278,11 +279,11 @@ archmap M using E {
             span: sp,
         };
     }
-    let err = try_lower_value_expr(&ve)
+    let err = normalize_untyped_value_expr(&ve, &[], &BTreeMap::new(), &[])
         .expect_err("300-deep ValueExpr must return explicit nesting_depth_exceeded error");
     assert!(
         err.to_string().contains("nesting_depth_exceeded"),
-        "unexpected ir error: {err}"
+        "unexpected lang error: {err}"
     );
 }
 

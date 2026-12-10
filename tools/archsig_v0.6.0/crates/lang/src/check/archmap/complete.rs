@@ -1,15 +1,15 @@
 //! Observation DSL `complete` 宣言の静的型・所有・由来検証ヘルパ。
 
+use super::anchor::check_fact_origin_anchor;
 use crate::ast::archmap::{CompleteDecl, OriginMode, SourceAnchor};
 use crate::check::archmap::{
     CheckedOrigin, MaterializedComplete, check_observed_snapshot_origin, require_origin,
 };
-use crate::check::archmap_anchor::check_fact_origin_anchor;
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_ref_in_schemas, span_err,
 };
 use crate::error::LangResult;
-use crate::span::{SourceFile, Span};
+use crate::span::SourceFile;
 use std::collections::{BTreeMap, HashSet};
 
 pub(crate) struct CompleteCheckCtx<'a> {
@@ -56,7 +56,9 @@ pub(crate) fn check_complete_decl(
 
     let filter = match (&comp.filter_field, &comp.filter_subject) {
         (Some(field), Some(subj_id)) => {
-            let field_ty = lookup_decl_field_type(&type_qname, is_arrow, field, comp.span, ctx)?;
+            let field_ty =
+                ctx.catalog
+                    .resolve_member_type(&type_qname, field, None, comp.span, ctx.files)?;
             let expected_target = extract_ref_target_type(&field_ty).ok_or_else(|| {
                 span_err(
                     ctx.files,
@@ -109,50 +111,6 @@ pub(crate) fn check_complete_decl(
         anchor: eff_anc,
         span: comp.span,
     })
-}
-
-fn lookup_decl_field_type(
-    type_qname: &str,
-    is_arrow: bool,
-    field: &str,
-    span: Span,
-    ctx: &CompleteCheckCtx<'_>,
-) -> LangResult<ResolvedType> {
-    if is_arrow {
-        let arr = &ctx.catalog.arrows[type_qname];
-        if field == "from" {
-            return Ok(ResolvedType::Entity(arr.from_entity.clone()));
-        }
-        if field == "to" {
-            return Ok(ResolvedType::Entity(arr.to_entity.clone()));
-        }
-        arr.fields
-            .iter()
-            .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
-            .ok_or_else(|| {
-                span_err(
-                    ctx.files,
-                    span,
-                    "unknown_field",
-                    format!("arrow `{type_qname}` has no field `{field}`"),
-                )
-            })
-    } else {
-        ctx.catalog.entities[type_qname]
-            .fields
-            .iter()
-            .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
-            .ok_or_else(|| {
-                span_err(
-                    ctx.files,
-                    span,
-                    "unknown_field",
-                    format!("entity `{type_qname}` has no field `{field}`"),
-                )
-            })
-    }
 }
 
 fn extract_ref_target_type(ty: &ResolvedType) -> Option<&str> {

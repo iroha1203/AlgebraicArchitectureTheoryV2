@@ -15,7 +15,6 @@ use archsig_ir::{
     ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
     TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
-use archsig_lang::ast::archmap::ValueExprKind;
 use archsig_lang::ast::expr::{BinaryOp, UnaryOp};
 use archsig_lang::check::archmap::CheckedBranchVal;
 use archsig_lang::check::schema::ResolvedType;
@@ -374,7 +373,8 @@ fn build_branch_field_polys(
     }
     for (sid, fname, val, _, _) in assigns {
         let p_opt = match val {
-            CheckedBranchVal::Value(ve) => value_expr_to_poly_t(&ve.kind, param_name),
+            CheckedBranchVal::Value(Some(v)) => ir_value_to_poly_t(v, param_name),
+            CheckedBranchVal::Value(None) => None,
             CheckedBranchVal::Expr(te) => expr_to_poly_t(te, param_name),
         };
         if let Some(p) = p_opt {
@@ -583,18 +583,17 @@ fn ir_val_to_rat(val: &IrValue) -> Option<Rat> {
     }
 }
 
-fn value_expr_to_poly_t(kind: &ValueExprKind, param_name: &str) -> Option<PolyT> {
-    match kind {
-        ValueExprKind::Int(n) => {
+fn ir_value_to_poly_t(val: &IrValue, param_name: &str) -> Option<PolyT> {
+    match val {
+        IrValue::Int(n) => {
             let r = Rat::from_int(n.clone());
             Some(if r.is_zero() { Vec::new() } else { vec![r] })
         }
-        ValueExprKind::Rat { num, den } => {
-            let r = Rat::new(num.clone(), den.clone())?;
+        IrValue::Rat(r) => {
+            let r = Rat::new(r.num().clone(), r.den().clone())?;
             Some(if r.is_zero() { Vec::new() } else { vec![r] })
         }
-        ValueExprKind::Ident(v) if v == param_name => Some(vec![Rat::zero(), Rat::one()]),
-        ValueExprKind::Annotated { expr, .. } => value_expr_to_poly_t(&expr.kind, param_name),
+        IrValue::Ident(v) if v == param_name => Some(vec![Rat::zero(), Rat::one()]),
         _ => None,
     }
 }
