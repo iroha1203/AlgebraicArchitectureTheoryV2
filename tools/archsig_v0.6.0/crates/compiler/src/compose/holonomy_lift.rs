@@ -585,7 +585,7 @@ fn extract_reversible_protocol_from_corrs(
             for (fk, fs) in &subj.fields {
                 match fs {
                     FieldState::Known { value: v, .. } => {
-                        full.insert(fk.clone(), v.clone());
+                        full.insert(fk.clone(), v.resolve_self_snap(&snap.id).into_owned());
                     }
                     FieldState::Missing { .. } => {
                         if fk == &v_field || relevant.contains(fk) {

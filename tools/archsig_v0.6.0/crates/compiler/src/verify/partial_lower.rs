@@ -695,7 +695,10 @@ fn expr_to_partial_term(
             && let Some(EffectiveField::Known { value, .. }) =
                 effective_field_state(snap_id, subj, field, opts)
         {
-            return Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, value)));
+            let resolved = value.resolve_self_snap(snap_id);
+            return Ok(PartialTerm::Const(format_partial_ir_value(
+                ctx.ir, &resolved,
+            )));
         }
     }
     let _snap = &ctx.ir.object_model.snapshots[snap_id];
