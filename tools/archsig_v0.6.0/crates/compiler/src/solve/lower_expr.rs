@@ -744,11 +744,7 @@ fn push_raw_missing_slots<'a>(
     raw: impl IntoIterator<Item = &'a String>,
     out: &mut BTreeSet<SlotKey>,
 ) {
-    for s in raw {
-        if let Some((sid, fld)) = s.split_once('.') {
-            out.insert(SlotKey::new(snap_id, sid, fld));
-        }
-    }
+    out.extend(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), raw));
 }
 
 pub(crate) fn collect_poly_missing(snap_id: &str, poly: &PolyExpr, out: &mut BTreeSet<SlotKey>) {

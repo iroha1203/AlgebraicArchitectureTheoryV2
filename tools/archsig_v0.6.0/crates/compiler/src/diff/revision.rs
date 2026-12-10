@@ -10,8 +10,8 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, handle_eval_error,
-    map_shigure_verdict, map_silence_reason, run_shigure_guarded, run_shigure_validated,
-    shigure_checks_to_ir, silence_reason_limit_info, slot_keys_to_missing_slots,
+    map_shigure_verdict, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
+    slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::overlay::SnapshotOverlay;
@@ -435,23 +435,20 @@ pub(crate) fn run_diff_revision(
     };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &rev_out.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "diff",
                 canonical_args,
-                code,
-                limit_info: silence_reason_limit_info(reason),
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: Some(summary_in.after_eval_snap),
                 backends_used: vec![BackendKind::Revision],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: acts,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
                 inputs_doc,
             },
+            reason,
         );
     }
 

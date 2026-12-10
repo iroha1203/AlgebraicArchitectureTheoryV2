@@ -511,6 +511,9 @@ pub(crate) fn specialize_expr_for_discrete(
         }
         TypedExprKind::Unary { op, expr: inner } => {
             let si = specialize_expr_for_discrete(inner, sctx, br, local_env, depth + 1)?;
+            if *op == UnaryOp::Not {
+                return Ok(negate_bool_expr(si));
+            }
             Ok(wrap(TypedExprKind::Unary {
                 op: *op,
                 expr: Box::new(si),

@@ -546,6 +546,18 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
             Some(snap_id),
         )
     } else {
+        let mut extras = vec![("future_req", WireJson::Str(inv_qname.to_owned()))];
+        if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
+            extras.push((
+                "missing_slots",
+                WireJson::Arr(
+                    crate::shigure_bridge::missing_slot_labels(&mslots)
+                        .into_iter()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
         Finding {
             id: "f_freq_undet".to_owned(),
             kind: FindingKind::UndeterminedReason,
@@ -555,18 +567,7 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 code,
                 detail.clone(),
-                &[
-                    ("future_req", WireJson::Str(inv_qname.to_owned())),
-                    (
-                        "missing_slots",
-                        WireJson::Arr(
-                            crate::shigure_bridge::missing_slot_labels(&mslots)
-                                .into_iter()
-                                .map(WireJson::Str)
-                                .collect(),
-                        ),
-                    ),
-                ],
+                &extras,
             ),
             locations: Vec::new(),
         }

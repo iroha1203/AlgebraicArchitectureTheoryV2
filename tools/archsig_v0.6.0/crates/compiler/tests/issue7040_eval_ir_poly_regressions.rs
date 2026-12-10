@@ -1262,8 +1262,9 @@ archmap MCSpecLim using SCSpecLim {
         let detail_json = finding.detail.to_canonical_json_line();
         assert!(
             detail_json.contains("\"limit_name\":\"max_bigint_bits\"")
-                && detail_json.contains("\"limit\":16"),
-            "target={target}: expected structured limit_name/limit, got {detail_json}"
+                && detail_json.contains("\"limit\":16")
+                && !detail_json.contains("\"missing_slots\""),
+            "target={target}: expected structured limit_name/limit without missing_slots, got {detail_json}"
         );
         assert!(
             env.next_actions.iter().any(|a| matches!(
@@ -1310,6 +1311,12 @@ law LKleene using SKleene {
   invariant required sym_implies_false(e: E) {
     (not (e.y == 0)) implies false
   }
+  invariant required not_and_implies_unobserved(e: E) {
+    (e.u1 == 0) implies (not ((e.x == 99) and (e.y == 0)))
+  }
+  invariant required not_implies_false(e: E) {
+    not ((e.y == 0) implies false)
+  }
   invariant required or_both_unobserved(e: E) {
     ((e.u1 == 0) or (e.u2 == 0)) and (e.b or not e.b)
   }
@@ -1342,6 +1349,8 @@ archmap MKleene using SKleene {
         "LKleene.sym_true_implies",
         "LKleene.sym_false_implies_unobserved",
         "LKleene.sym_implies_false",
+        "LKleene.not_and_implies_unobserved",
+        "LKleene.not_implies_false",
     ] {
         let (env, _) = compile_and_run_solve(
             &ctx,
@@ -1393,5 +1402,10 @@ archmap MKleene using SKleene {
         fields.contains(&"u1") && fields.contains(&"u2"),
         "expected both u1 and u2 in missing_slots, got {:?}",
         env_or.missing_slots
+    );
+    let or_detail_json = env_or.findings[0].detail.to_canonical_json_line();
+    assert!(
+        or_detail_json.contains("\"missing_slots\""),
+        "expected UnobservedDependency Finding.detail to contain missing_slots, got {or_detail_json}"
     );
 }

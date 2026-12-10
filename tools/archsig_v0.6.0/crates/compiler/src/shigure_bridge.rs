@@ -28,7 +28,7 @@ use archsig_ir::{
 use archsig_shigure::control::run_with_context;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::result::{
-    ApplicabilityCheck as ShApplicabilityCheck, Verdict as ShVerdict,
+    ApplicabilityCheck as ShApplicabilityCheck, SilenceReason, Verdict as ShVerdict,
 };
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -507,6 +507,76 @@ pub struct UndeterminedOutcomeArgs<'a> {
     pub limit_info: Option<ResourceLimitInfo>,
 }
 
+/// `finalize_shigure_undetermined` への入力パラメータ。
+pub(crate) struct ShigureUndetArgs<'a> {
+    pub command: &'a str,
+    pub canonical_args: &'a str,
+    pub cache_key: Option<&'a CommandCacheKey>,
+    pub snap_id: Option<&'a str>,
+    pub backends_used: Vec<BackendKind>,
+    pub scope_kind: ProofScopeKind,
+    pub extra_missing_slots: Vec<MissingSlot>,
+    pub extra_next_actions: Vec<NextAction>,
+    pub inputs_doc: WireJson,
+}
+
+/// SHIGURE の `SilenceReason` を `Undetermined` 封筒へ共通変換する（`UnobservedDependency` / `GuardedOperationRequiresModelCheck` / `ResourceLimitExceeded` 構造化）。
+pub(crate) fn finalize_shigure_undetermined(
+    ctx: &CompileCtx<'_>,
+    args: ShigureUndetArgs<'_>,
+    reason: &SilenceReason,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let limit_info = silence_reason_limit_info(reason);
+    let (code, detail, mut acts) = map_silence_reason(reason);
+    let raw_slots = silence_reason_unobserved_slots(reason);
+    let mut missing_slots = args.extra_missing_slots;
+    if !raw_slots.is_empty() {
+        let keys = raw_slots_to_keys(args.snap_id, raw_slots);
+        let default_snap = args
+            .snap_id
+            .or_else(|| keys.iter().next().map(|k| k.snapshot.as_str()))
+            .unwrap_or("");
+        for slot in slot_keys_to_missing_slots(ctx.ir, default_snap, &keys) {
+            if !missing_slots.iter().any(|existing| {
+                existing.snapshot == slot.snapshot
+                    && existing.subject == slot.subject
+                    && existing.field == slot.field
+            }) {
+                missing_slots.push(slot);
+            }
+        }
+    }
+    if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+        acts.clear();
+    } else if acts.is_empty() {
+        acts = args.extra_next_actions;
+    }
+    let uargs = UndeterminedOutcomeArgs {
+        command: args.command,
+        canonical_args: args.canonical_args,
+        code,
+        detail,
+        backends_used: args.backends_used,
+        scope_kind: args.scope_kind,
+        vacuously_true_empty_fiber: false,
+        missing_slots,
+        next_actions: acts,
+        inputs_doc: args.inputs_doc,
+        limit_info,
+    };
+    if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+        let guarded_ops = silence_reason_guarded_operations(reason).to_vec();
+        return finalize_guarded_undetermined_outcome(
+            ctx,
+            args.cache_key,
+            uargs,
+            guarded_ops,
+            args.snap_id,
+        );
+    }
+    finalize_undetermined_outcome(ctx, args.cache_key, uargs)
+}
+
 /// ガード付き操作の `Verdict::Undetermined` 確定ヘルパ（`guarded_operations` に実 `op.qname` 列を格納する）。
 pub fn finalize_guarded_undetermined_outcome(
     ctx: &CompileCtx<'_>,
@@ -967,5 +1037,62 @@ mod tests {
                 ..
             }) if limit_name == "max_buchberger_pairs"
         ));
+
+        let (unobs_env, _) = finalize_shigure_undetermined(
+            &base_ctx,
+            ShigureUndetArgs {
+                command: "plan-obs",
+                canonical_args: "{\"test\":\"shigure_unobs\"}",
+                cache_key: None,
+                snap_id: Some("s0"),
+                backends_used: vec![BackendKind::HankelRealization],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
+                inputs_doc: WireJson::obj([("test", WireJson::Str("unobs".to_owned()))]),
+            },
+            &SilenceReason::UnobservedDependency {
+                slots: vec!["s0.e1.m[a.b]".to_owned()],
+            },
+        )
+        .unwrap();
+        assert!(
+            unobs_env.missing_slots.iter().any(|m| m.snapshot == "s0"
+                && m.subject == "e1"
+                && m.field == "m[a.b]"),
+            "expected dotted map key preserved in missing_slots, got {:?}",
+            unobs_env.missing_slots
+        );
+        let unobs_detail =
+            archsig_ir::WireJsonExt::to_canonical_json_line(&unobs_env.findings[0].detail);
+        assert!(
+            unobs_detail.contains("\"missing_slots\""),
+            "expected UnobservedDependency Finding.detail to contain missing_slots, got {unobs_detail}"
+        );
+
+        let (other_env, _) = finalize_shigure_undetermined(
+            &base_ctx,
+            ShigureUndetArgs {
+                command: "plan-obs",
+                canonical_args: "{\"test\":\"shigure_other\"}",
+                cache_key: None,
+                snap_id: Some("s0"),
+                backends_used: vec![BackendKind::HankelRealization],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
+                inputs_doc: WireJson::obj([("test", WireJson::Str("other".to_owned()))]),
+            },
+            &SilenceReason::UnboundedSearchOutOfScope {
+                detail: "unbounded".to_owned(),
+            },
+        )
+        .unwrap();
+        let other_detail =
+            archsig_ir::WireJsonExt::to_canonical_json_line(&other_env.findings[0].detail);
+        assert!(
+            !other_detail.contains("\"missing_slots\""),
+            "expected non-UnobservedDependency Finding.detail to omit missing_slots, got {other_detail}"
+        );
     }
 }

@@ -267,12 +267,7 @@ fn opt_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), Optimize
             })
         }
         PolyLowerError::Unobserved(raw) => {
-            let mut missing_slots = BTreeSet::new();
-            for s in &raw {
-                if let Some((sid, fld)) = s.split_once('.') {
-                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
-                }
-            }
+            let missing_slots = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &raw);
             Err(OptimizeLowerErr::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
                 detail: format!(

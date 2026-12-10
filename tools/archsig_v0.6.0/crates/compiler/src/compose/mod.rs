@@ -391,20 +391,8 @@ pub(crate) fn handle_compose_shigure_outcome(
             summary = detail.clone();
         }
         if let SilenceReason::UnobservedDependency { slots } = reason {
-            let mut key_set = BTreeSet::new();
             let sid_default = snap_id.unwrap_or("");
-            for raw in slots {
-                let mut parts = raw.split('.');
-                match (parts.next(), parts.next(), parts.next()) {
-                    (Some(s), Some(sub), Some(fld)) => {
-                        key_set.insert(archsig_eval::SlotKey::new(s, sub, fld));
-                    }
-                    (Some(sub), Some(fld), None) => {
-                        key_set.insert(archsig_eval::SlotKey::new(sid_default, sub, fld));
-                    }
-                    _ => {}
-                }
-            }
+            let key_set = crate::shigure_bridge::raw_slots_to_keys(snap_id, slots);
             missing_slots = slot_keys_to_missing_slots(ctx.ir, sid_default, &key_set);
         }
         if code == UndeterminedCode::ResourceLimitExceeded

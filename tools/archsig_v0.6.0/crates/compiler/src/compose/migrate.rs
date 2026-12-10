@@ -247,7 +247,7 @@ pub fn run_migrate(
             );
         }
         MigrateProtoExec::Undetermined(payload) => {
-            return finalize_migrate_payload(ctx, req, canon, None, backends, inputs_doc, *payload);
+            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
         }
         MigrateProtoExec::Interrupted(sig, detail) => {
             return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
@@ -451,7 +451,7 @@ pub fn run_migrate(
             );
         }
         Some(MigrateCorrOutcome::Undetermined(payload)) => {
-            return finalize_migrate_payload(ctx, req, canon, None, backends, inputs_doc, *payload);
+            return finalize_migrate_payload(ctx, req, canon, cache_key, backends, inputs_doc, *payload);
         }
         Some(MigrateCorrOutcome::Executed(t, p)) => (Some(*t), *p),
         None => (None, None),
@@ -874,11 +874,16 @@ fn finalize_migrate_payload(
         req.snapshots.first().map(String::as_str).unwrap_or(""),
         &payload.missing_slots,
     );
+    let eff_cache_key = if payload.code == UndeterminedCode::ResourceLimitExceeded {
+        None
+    } else {
+        cache_key
+    };
     finalize_compose_undet_structured(
         ctx,
         ComposeUndetArgs {
             canon,
-            cache_key,
+            cache_key: eff_cache_key,
             backends,
             scope_kind: ProofScopeKind::BoundedModelCheck,
             code: payload.code,

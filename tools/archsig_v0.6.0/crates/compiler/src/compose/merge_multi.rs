@@ -218,14 +218,8 @@ pub fn run_merge_triple_lift_with_preloaded(
 
     if vars.is_empty() {
         if !unobserved.is_empty() {
-            let mut key_set = BTreeSet::new();
-            for raw in &unobserved {
-                let mut parts = raw.split('.');
-                if let (Some(s), Some(sub), Some(fld)) = (parts.next(), parts.next(), parts.next())
-                {
-                    key_set.insert(archsig_eval::SlotKey::new(s, sub, fld));
-                }
-            }
+            let key_set =
+                crate::shigure_bridge::raw_slots_to_keys(Some(&snap_id), &unobserved);
             let missing_slots =
                 crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap_id, &key_set);
             let detail = format!(

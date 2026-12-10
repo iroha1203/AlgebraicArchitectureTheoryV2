@@ -10,9 +10,7 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_guarded_undetermined_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
-    map_silence_reason, raw_slots_to_keys, run_shigure_guarded, run_shigure_validated,
-    shigure_checks_to_ir, silence_reason_guarded_operations, silence_reason_limit_info,
-    silence_reason_unobserved_slots, slot_keys_to_missing_slots,
+    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
 };
 use archsig_ir::model::IrTrace;
 use archsig_ir::provenance::provenance_to_location;
@@ -231,24 +229,20 @@ pub(crate) fn run_plan_obs_hankel(
     };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &synth_out.verdict {
-        let limit_info = silence_reason_limit_info(reason);
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "plan-obs",
                 canonical_args,
-                code,
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: req.snapshot.as_deref(),
                 backends_used: vec![BackendKind::HankelRealization],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: acts,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
                 inputs_doc,
-                limit_info,
             },
+            reason,
         );
     }
 
@@ -350,29 +344,30 @@ pub(crate) fn run_plan_obs_hankel(
                             req.snapshot.as_deref(),
                         );
                     }
-                    Err(CompareTargetErr::Undetermined {
-                        code,
-                        detail,
-                        missing_slots,
-                        next_actions,
-                    }) => {
-                        return finalize_undetermined_outcome(
-                            ctx,
-                            Some(cache_key),
-                            UndeterminedOutcomeArgs {
-                                command: "plan-obs",
-                                canonical_args,
-                                code,
-                                detail,
-                                backends_used: vec![BackendKind::HankelRealization],
-                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                                vacuously_true_empty_fiber: false,
-                                missing_slots,
-                                next_actions,
-                                inputs_doc,
-                                limit_info: None,
-                            },
-                        );
+                    Err(CompareTargetErr::Undetermined(u)) => {
+                        let uargs = UndeterminedOutcomeArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            code: u.code,
+                            detail: u.detail,
+                            backends_used: vec![BackendKind::HankelRealization],
+                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                            vacuously_true_empty_fiber: false,
+                            missing_slots: u.missing_slots,
+                            next_actions: u.next_actions,
+                            inputs_doc,
+                            limit_info: u.limit_info,
+                        };
+                        if u.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+                            return finalize_guarded_undetermined_outcome(
+                                ctx,
+                                Some(cache_key),
+                                uargs,
+                                u.guarded_operations,
+                                req.snapshot.as_deref(),
+                            );
+                        }
+                        return finalize_undetermined_outcome(ctx, Some(cache_key), uargs);
                     }
                     Err(CompareTargetErr::Fatal(e)) => return Err(e),
                 }
@@ -469,36 +464,21 @@ pub(crate) fn run_plan_obs_hankel(
     }
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &final_outcome.verdict {
-        let limit_info = silence_reason_limit_info(reason);
-        let (code, detail, acts) = map_silence_reason(reason);
-        let raw_slots = silence_reason_unobserved_slots(reason);
-        let keys = raw_slots_to_keys(req.snapshot.as_deref(), raw_slots);
-        let missing_slots =
-            slot_keys_to_missing_slots(ctx.ir, req.snapshot.as_deref().unwrap_or(""), &keys);
-        let guarded_ops = silence_reason_guarded_operations(reason).to_vec();
-        let uargs = UndeterminedOutcomeArgs {
-            command: "plan-obs",
-            canonical_args,
-            code,
-            detail,
-            backends_used: vec![BackendKind::HankelRealization],
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            vacuously_true_empty_fiber: false,
-            missing_slots,
-            next_actions: acts,
-            inputs_doc,
-            limit_info,
-        };
-        if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-            return finalize_guarded_undetermined_outcome(
-                ctx,
-                Some(cache_key),
-                uargs,
-                guarded_ops,
-                req.snapshot.as_deref(),
-            );
-        }
-        return finalize_undetermined_outcome(ctx, Some(cache_key), uargs);
+        return crate::shigure_bridge::finalize_shigure_undetermined(
+            ctx,
+            crate::shigure_bridge::ShigureUndetArgs {
+                command: "plan-obs",
+                canonical_args,
+                cache_key: Some(cache_key),
+                snap_id: req.snapshot.as_deref(),
+                backends_used: vec![BackendKind::HankelRealization],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
+                inputs_doc,
+            },
+            reason,
+        );
     }
 
     let mut verdict = map_shigure_verdict(&final_outcome.verdict);

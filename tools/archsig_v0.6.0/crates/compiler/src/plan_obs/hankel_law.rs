@@ -144,6 +144,15 @@ fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Option<Scal
     }
 }
 
+pub(crate) struct CompareTargetUndet {
+    pub code: UndeterminedCode,
+    pub detail: String,
+    pub missing_slots: Vec<MissingSlot>,
+    pub next_actions: Vec<NextAction>,
+    pub limit_info: Option<archsig_ir::ResourceLimitInfo>,
+    pub guarded_operations: Vec<String>,
+}
+
 pub(crate) enum CompareTargetErr {
     Interrupted {
         signal: Signal,
@@ -154,23 +163,20 @@ pub(crate) enum CompareTargetErr {
         law_module: String,
         detail: String,
     },
-    Undetermined {
-        code: UndeterminedCode,
-        detail: String,
-        missing_slots: Vec<MissingSlot>,
-        next_actions: Vec<NextAction>,
-    },
+    Undetermined(Box<CompareTargetUndet>),
     Fatal(IrError),
 }
 
 impl CompareTargetErr {
     pub(crate) fn undetermined(code: UndeterminedCode, detail: String) -> Self {
-        Self::Undetermined {
+        Self::Undetermined(Box::new(CompareTargetUndet {
             code,
             detail,
             missing_slots: Vec::new(),
             next_actions: Vec::new(),
-        }
+            limit_info: None,
+            guarded_operations: Vec::new(),
+        }))
     }
 }
 
@@ -248,13 +254,29 @@ pub(crate) fn synthesize_compare_target(
             other => CompareTargetErr::Fatal(eval_err_to_ir(other)),
         })?;
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &out.verdict {
+            let limit_info = crate::shigure_bridge::silence_reason_limit_info(reason);
             let (code, detail, next_actions) = map_silence_reason(reason);
-            return Err(CompareTargetErr::Undetermined {
-                code,
-                detail,
-                missing_slots: Vec::new(),
-                next_actions,
-            });
+            let guarded_operations =
+                crate::shigure_bridge::silence_reason_guarded_operations(reason).to_vec();
+            let raw_slots = crate::shigure_bridge::silence_reason_unobserved_slots(reason);
+            let keys = crate::shigure_bridge::raw_slots_to_keys(req.snapshot.as_deref(), raw_slots);
+            let snap_ref = req
+                .snapshot
+                .as_deref()
+                .or_else(|| keys.iter().next().map(|k| k.snapshot.as_str()))
+                .unwrap_or("");
+            let missing_slots =
+                crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_ref, &keys);
+            return Err(CompareTargetErr::Undetermined(Box::new(
+                CompareTargetUndet {
+                    code,
+                    detail,
+                    missing_slots,
+                    next_actions,
+                    limit_info,
+                    guarded_operations,
+                },
+            )));
         }
         if matches!(out.verdict, archsig_shigure::ir::result::Verdict::Refuted) {
             return Err(CompareTargetErr::undetermined(
@@ -613,15 +635,23 @@ fn read_snapshot_initial_state(
         }
     }
     if !missing_keys.is_empty() {
-        return Err(CompareTargetErr::Undetermined {
-            code: UndeterminedCode::UnobservedDependency,
-            detail: format!(
-                "initial state slot(s) missing on `{}.{}` for `--compare` Law module",
-                snap.id, subj.id
-            ),
-            missing_slots: slot_keys_to_missing_slots(ir, &snap.id, &missing_keys.into_iter().collect()),
-            next_actions: Vec::new(),
-        });
+        return Err(CompareTargetErr::Undetermined(Box::new(
+            CompareTargetUndet {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "initial state slot(s) missing on `{}.{}` for `--compare` Law module",
+                    snap.id, subj.id
+                ),
+                missing_slots: slot_keys_to_missing_slots(
+                    ir,
+                    &snap.id,
+                    &missing_keys.into_iter().collect(),
+                ),
+                next_actions: Vec::new(),
+                limit_info: None,
+                guarded_operations: Vec::new(),
+            },
+        )));
     }
     Ok(out)
 }

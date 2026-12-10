@@ -47,16 +47,6 @@ pub(crate) enum AffineVisBuild {
     Unobserved(BTreeSet<SlotKey>, String),
 }
 
-fn raw_slots_to_keys(snap_id: &str, slots: BTreeSet<String>) -> BTreeSet<SlotKey> {
-    slots
-        .into_iter()
-        .filter_map(|s| {
-            let (sid, fld) = s.split_once('.')?;
-            Some(SlotKey::new(snap_id, sid, fld))
-        })
-        .collect()
-}
-
 fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> AffineVisBuild {
     match err {
         PolyLowerError::Cancelled { signal, detail } => AffineVisBuild::Interrupted(signal, detail),
@@ -68,7 +58,7 @@ fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> A
                 "{context}: unobserved slot(s): {}",
                 slots.iter().cloned().collect::<Vec<_>>().join(", ")
             );
-            let keys = raw_slots_to_keys(snap_id, slots);
+            let keys = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), slots);
             if keys.is_empty() {
                 AffineVisBuild::Undetermined(UndeterminedCode::UnobservedDependency, detail)
             } else {
@@ -90,9 +80,10 @@ fn poly_err_to_vis_build(snap_id: &str, err: PolyLowerError, context: &str) -> A
 fn collect_poly_unobserved_slots(pe: &PolyExpr, snap_id: &str, out: &mut BTreeSet<SlotKey>) {
     match pe {
         PolyExpr::Unobserved { slot, .. } => {
-            if let Some((sid, fld)) = slot.split_once('.') {
-                out.insert(SlotKey::new(snap_id, sid, fld));
-            }
+            out.extend(crate::shigure_bridge::raw_slots_to_keys(
+                Some(snap_id),
+                [slot.as_str()],
+            ));
         }
         PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_unobserved_slots(a, snap_id, out),
         PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {

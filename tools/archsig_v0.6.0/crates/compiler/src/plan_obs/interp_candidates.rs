@@ -293,12 +293,7 @@ fn interp_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), Inter
             })
         }
         PolyLowerError::Unobserved(raw) => {
-            let mut missing_slots = BTreeSet::new();
-            for s in &raw {
-                if let Some((sid, fld)) = s.split_once('.') {
-                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
-                }
-            }
+            let missing_slots = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &raw);
             Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::UnobservedDependency,
                 limit_info: None,

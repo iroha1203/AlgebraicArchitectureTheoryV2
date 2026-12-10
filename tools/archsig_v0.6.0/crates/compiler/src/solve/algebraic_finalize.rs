@@ -427,26 +427,6 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
     } else {
         actions_for_undetermined(code, limit_info.as_ref(), &detail)
     };
-    let mut extras = vec![("change", WireJson::Str(change_qname.to_owned()))];
-    if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
-        extras.push((
-            "missing_slots",
-            WireJson::Arr(
-                crate::shigure_bridge::missing_slot_labels(&mslots)
-                    .into_iter()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
-        ));
-    }
-    if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-        extras.push(("guarded_operations", WireJson::Arr(Vec::new())));
-    }
-    if let Some(info) = &limit_info {
-        extras.push(("limit_name", WireJson::Str(info.limit_name.clone())));
-        extras.push(("limit", WireJson::Nat(info.limit)));
-        extras.push(("observed", WireJson::Nat(info.observed)));
-    }
     let finding = if code == UndeterminedCode::ResourceLimitExceeded
         && let Some(info) = &limit_info
     {
@@ -460,6 +440,18 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             Some(snap_id),
         )
     } else {
+        let mut extras = vec![("change", WireJson::Str(change_qname.to_owned()))];
+        if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
+            extras.push((
+                "missing_slots",
+                WireJson::Arr(
+                    crate::shigure_bridge::missing_slot_labels(&mslots)
+                        .into_iter()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
         Finding {
             id: "f_sol_lower_undet".to_owned(),
             kind: FindingKind::UndeterminedReason,

@@ -263,6 +263,10 @@ fn run_finite_repair_path(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+    ]);
     // `--bind` の事前整合検査
     if !req.bindings.is_empty() {
         let snap = &ctx.ir.object_model.snapshots[snap_id];
@@ -280,10 +284,6 @@ fn run_finite_repair_path(
             })
             .cloned()
             .collect();
-        let inputs_doc = WireJson::obj([
-            ("change", WireJson::Str(ch.qname.clone())),
-            ("snapshot", WireJson::Str(snap_id.to_owned())),
-        ]);
         match resolve_entity_tuples(
             snap_id,
             snap,
@@ -312,16 +312,11 @@ fn run_finite_repair_path(
                         "entity tuple count {actual} exceeds max_enum_points={max_pts}"
                     ),
                     missing_slots: &BTreeSet::new(),
-                    inputs_doc,
+                    inputs_doc: inputs_doc.clone(),
                 });
             }
         }
     }
-
-    let inputs_doc = WireJson::obj([
-        ("change", WireJson::Str(ch.qname.clone())),
-        ("snapshot", WireJson::Str(snap_id.to_owned())),
-    ]);
 
     let outcome = match solve_finite_repair_with_options(
         ctx.ir,
@@ -343,7 +338,7 @@ fn run_finite_repair_path(
                 signal,
                 detail,
                 vec![BackendKind::FiniteRepair],
-                inputs_doc,
+                inputs_doc.clone(),
             );
         }
         Err(EvalError::Undetermined {
@@ -365,7 +360,7 @@ fn run_finite_repair_path(
                 limit_info,
                 detail,
                 missing_slots: &missing_slots,
-                inputs_doc,
+                inputs_doc: inputs_doc.clone(),
             });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
@@ -448,7 +443,7 @@ fn run_finite_repair_path(
                     }],
                     certificates: certs,
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(all_ok))]),
-                    inputs_doc,
+                    inputs_doc: inputs_doc.clone(),
                 },
             )
         }
@@ -494,7 +489,7 @@ fn run_finite_repair_path(
                         WireJson::obj([("unsatisfiable", WireJson::Bool(true))]),
                     )]),
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                    inputs_doc,
+                    inputs_doc: inputs_doc.clone(),
                 },
             )
         }
@@ -590,7 +585,7 @@ fn finalize_finite_undetermined(
                     signal,
                     det,
                     vec![BackendKind::FiniteRepair, BackendKind::Partial],
-                    inputs_doc,
+                    inputs_doc.clone(),
                 );
             }
         }
@@ -647,7 +642,7 @@ fn finalize_finite_undetermined(
                         "checked",
                         WireJson::Bool(sol.reevaluation_verified),
                     )]),
-                    inputs_doc,
+                    inputs_doc: inputs_doc.clone(),
                 },
             );
         }
@@ -700,7 +695,7 @@ fn finalize_finite_undetermined(
                     applicability_checks: qh.checks.clone(),
                     certificates: certs,
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                    inputs_doc,
+                    inputs_doc: inputs_doc.clone(),
                 },
             );
         }
@@ -777,6 +772,18 @@ fn finalize_finite_undetermined(
             Some(snap_id),
         )
     } else {
+        let mut extras = vec![("change", WireJson::Str(change_qname.to_owned()))];
+        if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
+            extras.push((
+                "missing_slots",
+                WireJson::Arr(
+                    crate::shigure_bridge::missing_slot_labels(&mslots)
+                        .into_iter()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
         Finding {
             id: "f_fin_undet".to_owned(),
             kind: FindingKind::UndeterminedReason,
@@ -786,18 +793,7 @@ fn finalize_finite_undetermined(
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 code,
                 detail.clone(),
-                &[
-                    ("change", WireJson::Str(change_qname.to_owned())),
-                    (
-                        "missing_slots",
-                        WireJson::Arr(
-                            crate::shigure_bridge::missing_slot_labels(&mslots)
-                                .into_iter()
-                                .map(WireJson::Str)
-                                .collect(),
-                        ),
-                    ),
-                ],
+                &extras,
             ),
             locations: Vec::new(),
         }

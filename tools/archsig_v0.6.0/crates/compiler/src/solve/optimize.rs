@@ -580,6 +580,18 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
             Some(snap_id),
         )
     } else {
+        let mut extras = vec![("change", WireJson::Str(ch.qname.clone()))];
+        if code == UndeterminedCode::UnobservedDependency || !mslots.is_empty() {
+            extras.push((
+                "missing_slots",
+                WireJson::Arr(
+                    crate::shigure_bridge::missing_slot_labels(&mslots)
+                        .into_iter()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ));
+        }
         Finding {
             id: "f_opt_undet".to_owned(),
             kind: FindingKind::UndeterminedReason,
@@ -589,18 +601,7 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
             detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
                 code,
                 detail.clone(),
-                &[
-                    ("change", WireJson::Str(ch.qname.clone())),
-                    (
-                        "missing_slots",
-                        WireJson::Arr(
-                            crate::shigure_bridge::missing_slot_labels(&mslots)
-                                .into_iter()
-                                .map(WireJson::Str)
-                                .collect(),
-                        ),
-                    ),
-                ],
+                &extras,
             ),
             locations: Vec::new(),
         }

@@ -6,9 +6,8 @@ use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, silence_reason_limit_info,
-    slot_keys_to_missing_slots,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
 use archsig_eval::expr::{EvalCtx, eval_expr};
@@ -466,30 +465,20 @@ pub(crate) fn run_triage_aliases(
     };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &outcome.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        let eff_acts = if code == archsig_ir::UndeterminedCode::UnobservedDependency
-            && !missing_slots.is_empty()
-        {
-            Vec::new()
-        } else {
-            acts
-        };
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "triage",
                 canonical_args,
-                code,
-                limit_info: silence_reason_limit_info(reason),
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: Some(snap_id),
                 backends_used: vec![BackendKind::Occurrence],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots,
-                next_actions: eff_acts,
+                extra_missing_slots: missing_slots,
+                extra_next_actions: Vec::new(),
                 inputs_doc,
             },
+            reason,
         );
     }
 

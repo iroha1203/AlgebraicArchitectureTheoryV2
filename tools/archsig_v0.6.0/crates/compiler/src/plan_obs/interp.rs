@@ -8,9 +8,8 @@ use crate::plan_obs::interp_lower::{
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, map_silence_reason,
-    run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir, silence_reason_limit_info,
-    slot_keys_to_missing_slots,
+    handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
+    run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_ir::model::FieldState;
@@ -301,24 +300,20 @@ pub(crate) fn run_plan_obs_interpretation(
         };
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &rob_out.verdict {
-        let limit_info = silence_reason_limit_info(reason);
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
+        return crate::shigure_bridge::finalize_shigure_undetermined(
             ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
+            crate::shigure_bridge::ShigureUndetArgs {
                 command: "plan-obs",
                 canonical_args,
-                code,
-                detail,
+                cache_key: Some(cache_key),
+                snap_id: Some(snap_id),
                 backends_used: vec![BackendKind::Robustness],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: acts,
+                extra_missing_slots: Vec::new(),
+                extra_next_actions: Vec::new(),
                 inputs_doc,
-                limit_info,
             },
+            reason,
         );
     }
 
@@ -422,24 +417,20 @@ pub(crate) fn run_plan_obs_interpretation(
         backends_used.push(BackendKind::Chevalley);
         app_checks.extend(shigure_checks_to_ir(&co.applicability));
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &co.verdict {
-            let limit_info = silence_reason_limit_info(reason);
-            let (code, detail, acts) = map_silence_reason(reason);
-            return finalize_undetermined_outcome(
+            return crate::shigure_bridge::finalize_shigure_undetermined(
                 ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
+                crate::shigure_bridge::ShigureUndetArgs {
                     command: "plan-obs",
                     canonical_args,
-                    code,
-                    detail,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(snap_id),
                     backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: acts,
+                    extra_missing_slots: Vec::new(),
+                    extra_next_actions: Vec::new(),
                     inputs_doc,
-                    limit_info,
                 },
+                reason,
             );
         }
         if let Some(cd) = &co.chevalley() {
@@ -599,48 +590,52 @@ pub(crate) fn run_plan_obs_interpretation(
                                 ),
                             });
                         }
-                    } else if let Some((subj, fld)) = slot.split_once('.')
-                        && seen_rec_obs.insert((subj.to_owned(), fld.to_owned()))
-                    {
-                        let sugg_locs: Vec<SourceLocation> = snap
-                            .subjects
-                            .get(subj)
-                            .and_then(|s| provenance_to_location(&s.provenance))
-                            .into_iter()
-                            .collect();
-                        next_actions.push(NextAction::RecordObservation {
-                            snapshot: snap_id.to_owned(),
-                            subject: subj.to_owned(),
-                            field: fld.to_owned(),
-                            suggested_locations: sugg_locs,
-                            reason: format!(
-                                "distinguish interpretation `{interp_id}` branches via `{slot}`"
-                            ),
-                        });
+                    } else {
+                        for key in crate::shigure_bridge::raw_slots_to_keys(
+                            Some(snap_id),
+                            [slot.as_str()],
+                        ) {
+                            let fld = key.display_field();
+                            if !key.subject.is_empty()
+                                && seen_rec_obs.insert((key.subject.clone(), fld.clone()))
+                            {
+                                let sugg_locs: Vec<SourceLocation> = snap
+                                    .subjects
+                                    .get(&key.subject)
+                                    .and_then(|s| provenance_to_location(&s.provenance))
+                                    .into_iter()
+                                    .collect();
+                                next_actions.push(NextAction::RecordObservation {
+                                    snapshot: key.snapshot,
+                                    subject: key.subject,
+                                    field: fld,
+                                    suggested_locations: sugg_locs,
+                                    reason: format!(
+                                        "distinguish interpretation `{interp_id}` branches via `{slot}`"
+                                    ),
+                                });
+                            }
+                        }
                     }
                 }
             }
         }
 
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
-            let limit_info = silence_reason_limit_info(reason);
-            let (code, detail, acts) = map_silence_reason(reason);
-            return finalize_undetermined_outcome(
+            return crate::shigure_bridge::finalize_shigure_undetermined(
                 ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
+                crate::shigure_bridge::ShigureUndetArgs {
                     command: "plan-obs",
                     canonical_args,
-                    code,
-                    detail,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(snap_id),
                     backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: if acts.is_empty() { next_actions } else { acts },
+                    extra_missing_slots: Vec::new(),
+                    extra_next_actions: next_actions,
                     inputs_doc,
-                    limit_info,
                 },
+                reason,
             );
         }
     }
@@ -715,24 +710,20 @@ pub(crate) fn run_plan_obs_interpretation(
         backends_used.push(BackendKind::RepairObs);
         app_checks.extend(shigure_checks_to_ir(&ro.applicability));
         if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &ro.verdict {
-            let limit_info = silence_reason_limit_info(reason);
-            let (code, detail, acts) = map_silence_reason(reason);
-            return finalize_undetermined_outcome(
+            return crate::shigure_bridge::finalize_shigure_undetermined(
                 ctx,
-                Some(cache_key),
-                UndeterminedOutcomeArgs {
+                crate::shigure_bridge::ShigureUndetArgs {
                     command: "plan-obs",
                     canonical_args,
-                    code,
-                    detail,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(snap_id),
                     backends_used,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
-                    next_actions: if acts.is_empty() { next_actions } else { acts },
+                    extra_missing_slots: Vec::new(),
+                    extra_next_actions: next_actions,
                     inputs_doc,
-                    limit_info,
                 },
+                reason,
             );
         }
         if matches!(ro.verdict, archsig_shigure::ir::result::Verdict::Refuted) {

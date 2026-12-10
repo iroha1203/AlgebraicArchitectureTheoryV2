@@ -783,11 +783,7 @@ fn triage_poly_lower_err(
             Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
         }
         PolyLowerError::Unobserved(raw) => {
-            for s in raw {
-                if let Some((sid, fld)) = s.split_once('.') {
-                    missing_slots.insert(SlotKey::new(snap_id, sid, fld));
-                }
-            }
+            missing_slots.extend(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), raw));
             Ok(())
         }
         PolyLowerError::NonPolynomial(_)
