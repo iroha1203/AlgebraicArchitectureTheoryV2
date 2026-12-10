@@ -134,7 +134,7 @@
 ## 4. SHIGURE 計算上限（50 項目）・協調中断・キャッシュの段階導入
 
 ### 4.1 SHIGURE 計算上限（50 項目）および IR 固定上限
-既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。これとは別に、IR 構築・評価の安全弁として固定上限（`max_cech_simplices = 32_768`, `max_view_depth`, `max_eval_expr_depth`, `constraint_lowering_depth`）を設け、超過時は `undetermined`（`resource_limit_exceeded`）と `ask_human` 案内を返す。
+既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。これとは別に、IR 構築・評価の安全弁として固定上限（`max_cech_simplices = 32_768`, `max_view_depth`, `max_eval_expr_depth`, `max_eval_steps`, `constraint_lowering_depth`）を設け、超過時は `undetermined`（`resource_limit_exceeded`）と `ask_human` 案内を返す。
 
 ### 4.2 協調中断（`Control`）
 全バックエンドの反復ループ（Gröbner・syzygy・SNF・Chevalley・Artin・DP・hitting set 等）は `Control` を検査し、`SIGINT`（exit `130`）・`SIGTERM`（exit `143`）・`--timeout`（exit `124`）時に途中破綻させず、確定済みの結果を保持して安全に終了する。

@@ -23,8 +23,9 @@ use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::digest::compute_schema_digests;
 use archsig_lang::source_cache::SourceFileCache;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
+use std::sync::Arc;
 
 /// 検証済み DSL バンドルから不変の 8 コンポーネント `UnifiedIr` を構成する。
 pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult<UnifiedIr> {
@@ -206,6 +207,8 @@ fn build_object_model(
         aligns.extend(s.aligns.clone());
     }
     let mut snapshots = BTreeMap::new();
+    let mut lowered_subject_cache: HashMap<usize, Arc<IrSubject>> = HashMap::new();
+    let empty_children = BTreeSet::new();
     for (sid, msnap) in &bundle.archmap.snapshots {
         let mut children_map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for (subj_id, msubj) in &msnap.subjects {
@@ -217,7 +220,16 @@ fn build_object_model(
             }
         }
         let mut subjects = BTreeMap::new();
-        for (subj_id, msubj) in &msnap.subjects {
+        for (subj_id, msubj_arc) in &msnap.subjects {
+            let expected_children = children_map.get(subj_id).unwrap_or(&empty_children);
+            let ptr_key = Arc::as_ptr(msubj_arc) as usize;
+            if let Some(cached) = lowered_subject_cache.get(&ptr_key)
+                && &cached.children == expected_children
+            {
+                subjects.insert(subj_id.clone(), Arc::clone(cached));
+                continue;
+            }
+            let msubj = msubj_arc.as_ref();
             let mut fields = BTreeMap::new();
             let schema_fields: Vec<(String, ResolvedType)> = if msubj.is_arrow {
                 let arr = &bundle.schemas.arrows[&msubj.type_qname];
@@ -288,20 +300,19 @@ fn build_object_model(
                 fact_cache,
                 source_cache,
             )?;
-            subjects.insert(
-                subj_id.clone(),
-                IrSubject {
-                    id: msubj.id.clone(),
-                    type_qname: msubj.type_qname.clone(),
-                    is_arrow: msubj.is_arrow,
-                    owned_by: msubj.owned_by.clone(),
-                    children: children_map.get(subj_id).cloned().unwrap_or_default(),
-                    arrow_endpoints,
-                    provenance: subj_prov,
-                    fields,
-                    missing_map_keys: msubj.missing_map_keys.clone(),
-                },
-            );
+            let ir_subj = Arc::new(IrSubject {
+                id: msubj.id.clone(),
+                type_qname: msubj.type_qname.clone(),
+                is_arrow: msubj.is_arrow,
+                owned_by: msubj.owned_by.clone(),
+                children: expected_children.clone(),
+                arrow_endpoints,
+                provenance: subj_prov,
+                fields,
+                missing_map_keys: msubj.missing_map_keys.clone(),
+            });
+            lowered_subject_cache.insert(ptr_key, Arc::clone(&ir_subj));
+            subjects.insert(subj_id.clone(), ir_subj);
         }
         let mut completes = Vec::with_capacity(msnap.completes.len());
         for mc in &msnap.completes {

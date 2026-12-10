@@ -9,8 +9,9 @@ use crate::ir::result::deformation_artin::{CoeffChangeResult, ExplicitComplexCha
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::diagnostics::{
-    ComputedNerve, DiagnosticComplexData, build_diagnostic_complex, evaluate_complex_over_domain,
-    lift_mat_z_to_fp, lift_mat_z_to_q, map_diag_alg_err,
+    ComputedNerve, DiagnosticComplexData, build_diagnostic_complex,
+    compute_block_decomposition_and_summary, evaluate_complex_over_domain, lift_mat_z_to_fp,
+    lift_mat_z_to_q, map_diag_alg_err,
 };
 use num_bigint::BigInt;
 use num_traits::Zero;
@@ -48,6 +49,116 @@ fn classify_ring_hom(
             detail: format!("no canonical ring homomorphism from {source} to {target}"),
         }),
     }
+}
+
+/// 係数変更比較（ブロック分解ベース：巨大モノリシック密行列を作らず固定 label tensor・値域再生成・明示 Z 複体を計算）。
+pub(crate) fn compute_coeff_change_by_blocks(
+    source_domain: &CoeffDomain,
+    cc: &CoeffChangeComparisonSpec,
+    nerve: &ComputedNerve,
+    fixed_values: &BTreeMap<String, BTreeMap<String, String>>,
+    target_law_lits: Option<&BTreeMap<String, BTreeMap<String, ScalarLit>>>,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<CoeffChangeResult, SilenceReason> {
+    let (is_flat, is_faithfully_flat) = classify_ring_hom(source_domain, &cc.target_domain)?;
+    checks.push(ApplicabilityCheck::passed(
+        "coeff_change_ring_hom_valid",
+        MathClause::G142A3,
+    ));
+
+    let (fixed_blocks, fixed_target) =
+        compute_block_decomposition_and_summary(nerve, fixed_values, &cc.target_domain)?;
+    let fixed_c0_dim: usize = fixed_blocks.iter().map(|b| b.cell_dims[0]).sum();
+
+    let (regenerated_c0_dim, regenerated_h0_summary, regenerated_h1_summary, label_collision_map) =
+        if cc.compare_codomain_regeneration {
+            let Some(lits) = target_law_lits else {
+                return Err(SilenceReason::ApplicabilityConditionNotMet {
+                    condition: "codomain_regeneration_requires_static_readout".to_owned(),
+                    detail: "codomain regeneration comparison requires Static readout".to_owned(),
+                });
+            };
+            let regen_values = regenerate_law_values(lits, &cc.target_domain)?;
+            let (regen_blocks, regen_sum) =
+                compute_block_decomposition_and_summary(nerve, &regen_values, &cc.target_domain)?;
+            let regen_c0_dim: usize = regen_blocks.iter().map(|b| b.cell_dims[0]).sum();
+            let fixed_coords0 = collect_coords0_only(nerve, fixed_values);
+            let regen_coords0 = collect_coords0_only(nerve, &regen_values);
+            let fixed_stub = DiagnosticComplexData {
+                coords0: fixed_coords0,
+                coords1: Vec::new(),
+                coords2: Vec::new(),
+                d0_z: Vec::new(),
+                d1_z: Vec::new(),
+            };
+            let regen_stub = DiagnosticComplexData {
+                coords0: regen_coords0,
+                coords1: Vec::new(),
+                coords2: Vec::new(),
+                d0_z: Vec::new(),
+                d1_z: Vec::new(),
+            };
+            let map_desc =
+                describe_label_collision_map(&fixed_stub, &regen_stub, lits, &cc.target_domain)?;
+            (
+                Some(regen_c0_dim),
+                Some(regen_sum.h0_summary),
+                Some(regen_sum.h1_summary),
+                Some(map_desc),
+            )
+        } else {
+            (None, None, None, None)
+        };
+
+    let explicit_complex_check = if let Some(ex) = &cc.explicit_z_complex {
+        if !matches!(source_domain, CoeffDomain::Z) {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "explicit_z_complex_requires_z_source".to_owned(),
+                detail: format!(
+                    "explicit_z_complex requires diagnostic_coeff = Z, got `{source_domain}`"
+                ),
+            });
+        }
+        Some(check_explicit_z_complex(ex, &cc.target_domain)?)
+    } else {
+        None
+    };
+
+    Ok(CoeffChangeResult {
+        source_domain: source_domain.to_string(),
+        target_domain: cc.target_domain.to_string(),
+        is_flat,
+        is_faithfully_flat,
+        fixed_label_c0_dim: fixed_c0_dim,
+        fixed_label_h0_summary: fixed_target.h0_summary,
+        fixed_label_h1_summary: fixed_target.h1_summary,
+        regenerated_c0_dim,
+        regenerated_h0_summary,
+        regenerated_h1_summary,
+        label_collision_map_description: label_collision_map,
+        explicit_complex_check,
+    })
+}
+
+fn collect_coords0_only(
+    nerve: &ComputedNerve,
+    target_law_values: &BTreeMap<String, BTreeMap<String, String>>,
+) -> Vec<(usize, String, String)> {
+    let mut coords0 = Vec::new();
+    for (ci, sup) in nerve.chart_supports.iter().enumerate() {
+        for (law_name, val_map) in target_law_values {
+            let mut vals = BTreeSet::new();
+            for t in sup {
+                if let Some(v) = val_map.get(t) {
+                    vals.insert(v.clone());
+                }
+            }
+            for v in vals {
+                coords0.push((ci, law_name.clone(), v));
+            }
+        }
+    }
+    coords0
 }
 
 /// 係数変更比較（固定 label tensor・値域再生成・任意明示 Z 複体）を計算する。

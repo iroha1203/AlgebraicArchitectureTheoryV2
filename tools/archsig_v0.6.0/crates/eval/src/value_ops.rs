@@ -78,7 +78,7 @@ impl SlotKey {
 }
 
 /// 三値・欠測分離評価値。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EvalVal {
     Known(IrValue),
     Unknown { missing_slots: BTreeSet<SlotKey> },
@@ -358,11 +358,81 @@ pub fn eval_rem(val: EvalVal, modulus: &BigUint) -> EvalResult<EvalVal> {
     }
 }
 
+fn check_bigint_bits(n: &BigInt, max_bits: u64, op_desc: &str) -> EvalResult<()> {
+    let bits = n.bits();
+    if bits > max_bits {
+        return Err(EvalError::resource_limit(
+            ResourceLimitInfo::new("max_bigint_bits", max_bits, bits),
+            format!("{op_desc} bit-length ({bits}) exceeds max_bigint_bits={max_bits}"),
+        ));
+    }
+    Ok(())
+}
+
+fn check_mul_bits_bound(a: &BigInt, b: &BigInt, max_bits: u64, op_desc: &str) -> EvalResult<()> {
+    if !a.is_zero() && !b.is_zero() {
+        let lower = a.bits().saturating_add(b.bits()).saturating_sub(1);
+        if lower > max_bits {
+            return Err(EvalError::resource_limit(
+                ResourceLimitInfo::new("max_bigint_bits", max_bits, lower),
+                format!(
+                    "{op_desc} product bit-length (>={lower}) exceeds max_bigint_bits={max_bits}"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn checked_rat_add(a: &IrRat, b: &IrRat, max_bits: u64, op_desc: &str) -> EvalResult<IrRat> {
+    check_mul_bits_bound(a.num(), b.den(), max_bits, op_desc)?;
+    check_mul_bits_bound(b.num(), a.den(), max_bits, op_desc)?;
+    check_mul_bits_bound(a.den(), b.den(), max_bits, op_desc)?;
+    let num = a.num() * b.den() + b.num() * a.den();
+    let den = a.den() * b.den();
+    check_bigint_bits(&num, max_bits, op_desc)?;
+    check_bigint_bits(&den, max_bits, op_desc)?;
+    IrRat::try_new(num, den).ok_or_else(|| EvalError::invalid("zero denominator in rational"))
+}
+
+fn checked_rat_sub(a: &IrRat, b: &IrRat, max_bits: u64, op_desc: &str) -> EvalResult<IrRat> {
+    check_mul_bits_bound(a.num(), b.den(), max_bits, op_desc)?;
+    check_mul_bits_bound(b.num(), a.den(), max_bits, op_desc)?;
+    check_mul_bits_bound(a.den(), b.den(), max_bits, op_desc)?;
+    let num = a.num() * b.den() - b.num() * a.den();
+    let den = a.den() * b.den();
+    check_bigint_bits(&num, max_bits, op_desc)?;
+    check_bigint_bits(&den, max_bits, op_desc)?;
+    IrRat::try_new(num, den).ok_or_else(|| EvalError::invalid("zero denominator in rational"))
+}
+
+fn checked_rat_mul(a: &IrRat, b: &IrRat, max_bits: u64, op_desc: &str) -> EvalResult<IrRat> {
+    check_mul_bits_bound(a.num(), b.num(), max_bits, op_desc)?;
+    check_mul_bits_bound(a.den(), b.den(), max_bits, op_desc)?;
+    let num = a.num() * b.num();
+    let den = a.den() * b.den();
+    check_bigint_bits(&num, max_bits, op_desc)?;
+    check_bigint_bits(&den, max_bits, op_desc)?;
+    IrRat::try_new(num, den).ok_or_else(|| EvalError::invalid("zero denominator in rational"))
+}
+
 pub fn eval_sum(val: EvalVal) -> EvalResult<EvalVal> {
     eval_sum_typed(val, None)
 }
 
 pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalResult<EvalVal> {
+    eval_sum_typed_with_limit(
+        val,
+        expected_ty,
+        archsig_common::limits::DEFAULT_MAX_BIGINT_BITS,
+    )
+}
+
+pub fn eval_sum_typed_with_limit(
+    val: EvalVal,
+    expected_ty: Option<&ResolvedType>,
+    max_bigint_bits: u64,
+) -> EvalResult<EvalVal> {
     let items = match val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
@@ -382,14 +452,29 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
     let first = iter
         .next()
         .ok_or_else(|| EvalError::invalid("empty sum iterator"))?;
+    match &first {
+        IrValue::Int(n) => check_bigint_bits(n, max_bigint_bits, "`sum` element")?,
+        IrValue::Rat(r) => {
+            check_bigint_bits(r.num(), max_bigint_bits, "`sum` rational numerator")?;
+            check_bigint_bits(r.den(), max_bigint_bits, "`sum` rational denominator")?;
+        }
+        _ => {}
+    }
     let mut acc = first;
     for item in iter {
         acc = match (acc, item) {
-            (IrValue::Int(a), IrValue::Int(b)) => IrValue::Int(a + b),
-            (IrValue::Rat(a), IrValue::Rat(b)) => IrValue::Rat(
-                IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
-                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
-            ),
+            (IrValue::Int(a), IrValue::Int(b)) => {
+                check_bigint_bits(&b, max_bigint_bits, "`sum` element")?;
+                let s = a + b;
+                check_bigint_bits(&s, max_bigint_bits, "`sum` integer addition")?;
+                IrValue::Int(s)
+            }
+            (IrValue::Rat(a), IrValue::Rat(b)) => IrValue::Rat(checked_rat_add(
+                &a,
+                &b,
+                max_bigint_bits,
+                "`sum` rational addition",
+            )?),
             (
                 IrValue::Fp {
                     value: a,
@@ -431,6 +516,20 @@ fn align_known_pair(lhs: EvalVal, rhs: EvalVal) -> Result<(IrValue, IrValue), BT
 }
 
 pub fn eval_binary_eager(op: BinaryOp, lhs: EvalVal, rhs: EvalVal) -> EvalResult<EvalVal> {
+    eval_binary_eager_with_limit(
+        op,
+        lhs,
+        rhs,
+        archsig_common::limits::DEFAULT_MAX_BIGINT_BITS,
+    )
+}
+
+pub fn eval_binary_eager_with_limit(
+    op: BinaryOp,
+    lhs: EvalVal,
+    rhs: EvalVal,
+    max_bigint_bits: u64,
+) -> EvalResult<EvalVal> {
     let (l, r) = match align_known_pair(lhs, rhs) {
         Ok(pair) => pair,
         Err(missing_slots) => return Ok(EvalVal::Unknown { missing_slots }),
@@ -439,7 +538,7 @@ pub fn eval_binary_eager(op: BinaryOp, lhs: EvalVal, rhs: EvalVal) -> EvalResult
         BinaryOp::Eq => Ok(EvalVal::Known(IrValue::Bool(values_equal(&l, &r)))),
         BinaryOp::NotEq => Ok(EvalVal::Known(IrValue::Bool(!values_equal(&l, &r)))),
         BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq => {
-            let ord = compare_scalars(&l, &r)?;
+            let ord = compare_scalars(&l, &r, max_bigint_bits)?;
             let b = match op {
                 BinaryOp::Lt => ord.is_lt(),
                 BinaryOp::LtEq => ord.is_le(),
@@ -461,36 +560,50 @@ pub fn eval_binary_eager(op: BinaryOp, lhs: EvalVal, rhs: EvalVal) -> EvalResult
             };
             Ok(EvalVal::Known(IrValue::Bool(found)))
         }
-        BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => arith_binary(op, l, r),
+        BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => arith_binary(op, l, r, max_bigint_bits),
         BinaryOp::And | BinaryOp::Or | BinaryOp::Implies => Err(EvalError::invalid(
             "boolean ops must use short-circuit helper",
         )),
     }
 }
 
-fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
+fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue, max_bigint_bits: u64) -> EvalResult<EvalVal> {
     match (l, r) {
         (IrValue::Int(a), IrValue::Int(b)) => {
             let v = match op {
-                BinaryOp::Add => a + b,
-                BinaryOp::Sub => a - b,
-                BinaryOp::Mul => a * b,
+                BinaryOp::Add => {
+                    check_bigint_bits(&a, max_bigint_bits, "integer addition")?;
+                    check_bigint_bits(&b, max_bigint_bits, "integer addition")?;
+                    let s = a + b;
+                    check_bigint_bits(&s, max_bigint_bits, "integer addition")?;
+                    s
+                }
+                BinaryOp::Sub => {
+                    check_bigint_bits(&a, max_bigint_bits, "integer subtraction")?;
+                    check_bigint_bits(&b, max_bigint_bits, "integer subtraction")?;
+                    let s = a - b;
+                    check_bigint_bits(&s, max_bigint_bits, "integer subtraction")?;
+                    s
+                }
+                BinaryOp::Mul => {
+                    check_mul_bits_bound(&a, &b, max_bigint_bits, "integer multiplication")?;
+                    let p = a * b;
+                    check_bigint_bits(&p, max_bigint_bits, "integer multiplication")?;
+                    p
+                }
                 _ => return Err(EvalError::invalid("unexpected arith op")),
             };
             Ok(EvalVal::Known(IrValue::Int(v)))
         }
         (IrValue::Rat(a), IrValue::Rat(b)) => {
             let res = match op {
-                BinaryOp::Add => {
-                    IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
+                BinaryOp::Add => checked_rat_add(&a, &b, max_bigint_bits, "rational addition")?,
+                BinaryOp::Sub => checked_rat_sub(&a, &b, max_bigint_bits, "rational subtraction")?,
+                BinaryOp::Mul => {
+                    checked_rat_mul(&a, &b, max_bigint_bits, "rational multiplication")?
                 }
-                BinaryOp::Sub => {
-                    IrRat::try_new(a.num() * b.den() - b.num() * a.den(), a.den() * b.den())
-                }
-                BinaryOp::Mul => IrRat::try_new(a.num() * b.num(), a.den() * b.den()),
                 _ => return Err(EvalError::invalid("unexpected arith op")),
-            }
-            .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
+            };
             Ok(EvalVal::Known(IrValue::Rat(res)))
         }
         (
@@ -521,10 +634,16 @@ fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
     }
 }
 
-fn compare_scalars(l: &IrValue, r: &IrValue) -> EvalResult<std::cmp::Ordering> {
+fn compare_scalars(
+    l: &IrValue,
+    r: &IrValue,
+    max_bigint_bits: u64,
+) -> EvalResult<std::cmp::Ordering> {
     match (l, r) {
         (IrValue::Int(a), IrValue::Int(b)) => Ok(a.cmp(b)),
         (IrValue::Rat(a), IrValue::Rat(b)) => {
+            check_mul_bits_bound(a.num(), b.den(), max_bigint_bits, "rational comparison")?;
+            check_mul_bits_bound(b.num(), a.den(), max_bigint_bits, "rational comparison")?;
             let lhs = a.num() * b.den();
             let rhs = b.num() * a.den();
             Ok(lhs.cmp(&rhs))

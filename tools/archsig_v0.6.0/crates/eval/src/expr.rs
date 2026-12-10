@@ -2,14 +2,14 @@
 
 use crate::error::{EvalError, EvalResult};
 use crate::value_ops::{
-    EvalTrace, EvalVal, SlotKey, eval_binary_eager, eval_pow, eval_rem, eval_sum_typed, eval_unary,
-    match_pattern, normalize_value_for_type, values_equal,
+    EvalTrace, EvalVal, SlotKey, eval_binary_eager_with_limit, eval_pow, eval_rem,
+    eval_sum_typed_with_limit, eval_unary, match_pattern, normalize_value_for_type, values_equal,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    BinaryOp, FieldState, IrRat, IrValue, IrView, OverlayFieldState, QuantKind, SnapshotOverlay,
-    TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain, UndeterminedCode, UnifiedIr,
-    format_resolved_type,
+    BinaryOp, FieldState, IrRat, IrValue, IrView, OverlayFieldState, ProvenanceRef, QuantKind,
+    SnapshotOverlay, TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain, UndeterminedCode,
+    UnifiedIr, format_resolved_type,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::BigInt;
@@ -18,9 +18,38 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_VIEW_DEPTH: usize = 64;
 const MAX_EVAL_EXPR_DEPTH: usize = 512;
+const MAX_EVAL_STEPS: usize = 200_000;
+const MAX_VIEW_MEMO_ENTRIES: usize = 16_384;
+
+type ViewMemoKey = (
+    usize,
+    String,
+    Option<usize>,
+    Option<usize>,
+    Option<usize>,
+    String,
+    Vec<EvalVal>,
+);
+
+#[derive(Default)]
+struct EvalSessionState {
+    steps: usize,
+    quant_iters: usize,
+    view_memo: BTreeMap<ViewMemoKey, (EvalVal, BTreeSet<ProvenanceRef>)>,
+}
+
+impl EvalSessionState {
+    fn clear(&mut self) {
+        self.steps = 0;
+        self.quant_iters = 0;
+        self.view_memo.clear();
+    }
+}
 
 thread_local! {
     static EVAL_EXPR_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static EVAL_SESSION: std::cell::RefCell<EvalSessionState> =
+        std::cell::RefCell::new(EvalSessionState::default());
 }
 
 struct EvalDepthGuard;
@@ -28,6 +57,9 @@ struct EvalDepthGuard;
 impl EvalDepthGuard {
     fn enter() -> EvalResult<Self> {
         let cur = EVAL_EXPR_DEPTH.with(|c| c.get());
+        if cur == 0 {
+            EVAL_SESSION.with(|s| s.borrow_mut().clear());
+        }
         if cur >= MAX_EVAL_EXPR_DEPTH {
             return Err(EvalError::resource_limit(
                 archsig_ir::ResourceLimitInfo::new(
@@ -40,6 +72,23 @@ impl EvalDepthGuard {
                 ),
             ));
         }
+        let steps = EVAL_SESSION.with(|s| {
+            let mut st = s.borrow_mut();
+            st.steps = st.steps.saturating_add(1);
+            st.steps
+        });
+        if steps > MAX_EVAL_STEPS {
+            return Err(EvalError::resource_limit(
+                archsig_ir::ResourceLimitInfo::new(
+                    "max_eval_steps",
+                    MAX_EVAL_STEPS as u64,
+                    steps as u64,
+                ),
+                format!(
+                    "expression evaluation step count ({steps}) exceeds maximum ({MAX_EVAL_STEPS})"
+                ),
+            ));
+        }
         EVAL_EXPR_DEPTH.with(|c| c.set(cur + 1));
         Ok(Self)
     }
@@ -47,7 +96,14 @@ impl EvalDepthGuard {
 
 impl Drop for EvalDepthGuard {
     fn drop(&mut self) {
-        EVAL_EXPR_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
+        let next = EVAL_EXPR_DEPTH.with(|c| {
+            let v = c.get().saturating_sub(1);
+            c.set(v);
+            v
+        });
+        if next == 0 {
+            EVAL_SESSION.with(|s| s.borrow_mut().clear());
+        }
     }
 }
 
@@ -382,7 +438,7 @@ fn eval_expr_mut_inner(
         },
         TypedExprKind::Sum(inner) => {
             let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
-            eval_sum_typed(v, Some(&expr.ty))
+            eval_sum_typed_with_limit(v, Some(&expr.ty), ctx.ir.limits.max_bigint_bits)
         }
         TypedExprKind::Rem {
             expr: inner,
@@ -687,12 +743,36 @@ pub fn eval_view_call(
         )));
     }
     let mut sub_env = BTreeMap::new();
+    let mut coerced_args = Vec::with_capacity(args.len());
     for ((pname, pty), val) in view.params.iter().zip(args.iter()) {
         let coerced = match val {
             EvalVal::Known(iv) => EvalVal::Known(normalize_value_for_type(iv, pty)),
             EvalVal::Unknown { .. } => val.clone(),
         };
+        coerced_args.push(coerced.clone());
         sub_env.insert(pname.clone(), coerced);
+    }
+    let memo_key: Option<ViewMemoKey> = if EVAL_EXPR_DEPTH.with(|c| c.get()) > 0 {
+        Some((
+            ctx.ir as *const UnifiedIr as usize,
+            ctx.snapshot_id.to_owned(),
+            ctx.overlay.map(|p| p as *const SnapshotOverlay as usize),
+            ctx.post_overlay
+                .map(|p| p as *const SnapshotOverlay as usize),
+            ctx.excluded_subjects
+                .map(|p| p as *const BTreeSet<String> as usize),
+            view.qname.clone(),
+            coerced_args,
+        ))
+    } else {
+        None
+    };
+    if let Some(key) = &memo_key
+        && let Some((cached_val, cached_provs)) =
+            EVAL_SESSION.with(|s| s.borrow().view_memo.get(key).cloned())
+    {
+        trace.accessed_provenances.extend(cached_provs);
+        return Ok(cached_val);
     }
     let sub_ctx = EvalCtx {
         ir: ctx.ir,
@@ -702,11 +782,31 @@ pub fn eval_view_call(
         control: ctx.control,
         excluded_subjects: ctx.excluded_subjects,
     };
-    let out = eval_expr_mut(&sub_ctx, &view.body, &mut sub_env, trace, depth + 1)?;
-    match &out {
-        EvalVal::Known(iv) => Ok(EvalVal::Known(normalize_value_for_type(iv, &view.ret_ty))),
-        EvalVal::Unknown { .. } => Ok(out),
+    let mut local_trace = EvalTrace::default();
+    let out = eval_expr_mut(
+        &sub_ctx,
+        &view.body,
+        &mut sub_env,
+        &mut local_trace,
+        depth + 1,
+    )?;
+    let normalized = match out {
+        EvalVal::Known(iv) => EvalVal::Known(normalize_value_for_type(&iv, &view.ret_ty)),
+        EvalVal::Unknown { missing_slots } => EvalVal::Unknown { missing_slots },
+    };
+    trace
+        .accessed_provenances
+        .extend(local_trace.accessed_provenances.iter().cloned());
+    if let Some(key) = memo_key {
+        EVAL_SESSION.with(|s| {
+            let mut st = s.borrow_mut();
+            if st.view_memo.len() < MAX_VIEW_MEMO_ENTRIES {
+                st.view_memo
+                    .insert(key, (normalized.clone(), local_trace.accessed_provenances));
+            }
+        });
     }
+    Ok(normalized)
 }
 
 fn eval_index(
@@ -863,7 +963,7 @@ fn eval_binary_node(
         _ => {
             let lv = eval_expr_mut(ctx, lhs, env, trace, depth)?;
             let rv = eval_expr_mut(ctx, rhs, env, trace, depth)?;
-            eval_binary_eager(op, lv, rv)
+            eval_binary_eager_with_limit(op, lv, rv, ctx.ir.limits.max_bigint_bits)
         }
     }
 }
@@ -1012,6 +1112,23 @@ fn eval_quant(
     let res = (|| -> EvalResult<()> {
         for el in elements {
             ctx.check_ctrl()?;
+            let q_iters = EVAL_SESSION.with(|s| {
+                let mut st = s.borrow_mut();
+                st.quant_iters = st.quant_iters.saturating_add(1);
+                st.quant_iters
+            });
+            if q_iters > limit {
+                return Err(EvalError::resource_limit(
+                    archsig_ir::ResourceLimitInfo::new(
+                        "max_enum_points",
+                        limit as u64,
+                        q_iters as u64,
+                    ),
+                    format!(
+                        "cumulative quantifier iterations ({q_iters}) exceeds max_enum_points={limit}"
+                    ),
+                ));
+            }
             env.insert(var.to_owned(), EvalVal::Known(el));
             let bv = eval_expr_mut(ctx, body, env, trace, depth)?;
             match (kind, bv) {

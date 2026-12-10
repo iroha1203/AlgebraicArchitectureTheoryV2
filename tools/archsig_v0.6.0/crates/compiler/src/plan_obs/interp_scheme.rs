@@ -525,6 +525,7 @@ fn build_parametric_candidates(
         .snap
         .subjects
         .values()
+        .map(std::sync::Arc::as_ref)
         .filter(|s| s.type_qname == *ent_tq || s.type_qname.ends_with(&format!(".{ent_tq}")))
         .collect();
 

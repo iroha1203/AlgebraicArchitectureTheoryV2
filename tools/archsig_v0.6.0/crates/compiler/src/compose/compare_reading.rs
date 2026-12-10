@@ -181,8 +181,8 @@ pub fn run_compare_reading(
     };
     let target_domain = parse_coeff_target(coeff_target.as_deref(), CoeffDomain::Q)?;
 
-    let coarse_nerve = build_module_nerve(ctx.ir, coarse_mod, &coarse_invs, "coarse");
-    let fine_nerve = build_module_nerve(ctx.ir, fine_mod, &fine_invs, "fine");
+    let coarse_nerve = build_module_nerve(ctx.ir, coarse_mod, &coarse_invs, "coarse", ctx.control)?;
+    let fine_nerve = build_module_nerve(ctx.ir, fine_mod, &fine_invs, "fine", ctx.control)?;
 
     let ReadingGraphs {
         fine_verts,
@@ -412,6 +412,58 @@ pub fn run_compare_reading(
         }
     };
 
+    let max_dim = ctx.ir.limits.max_int_obs_dim;
+    for (label, nerve) in [("coarse_nerve", &coarse_nerve), ("fine_nerve", &fine_nerve)] {
+        for (deg, d) in [
+            (0usize, nerve.charts.len()),
+            (1, nerve.edges.len()),
+            (2, nerve.faces.len()),
+        ] {
+            if d > max_dim {
+                let info =
+                    archsig_ir::ResourceLimitInfo::new("max_int_obs_dim", max_dim as u64, d as u64);
+                let detail = format!("{label} dim[{deg}]={d} exceeds max_int_obs_dim ({max_dim})");
+                let finding = crate::shigure_bridge::make_resource_limit_finding(
+                    "f_cmp_limit",
+                    detail.clone(),
+                    detail.clone(),
+                    &info,
+                );
+                let next_actions = crate::shigure_bridge::actions_for_undetermined(
+                    UndeterminedCode::ResourceLimitExceeded,
+                    Some(&info),
+                    &detail,
+                );
+                return finalize_compute_outcome(
+                    ctx,
+                    cache_key,
+                    ComputeOutcomeArgs {
+                        command: "compose",
+                        canonical_args: canon,
+                        verdict: Verdict::Undetermined,
+                        interrupt_kind: None,
+                        summary: detail.clone(),
+                        findings: vec![finding],
+                        candidates: Vec::new(),
+                        missing_slots: Vec::new(),
+                        next_actions,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        backends_used: vec![BackendKind::Diagnostics],
+                        applicability_satisfied: false,
+                        bounded: true,
+                        vacuously_true_empty_fiber: false,
+                        reevaluation_verified: false,
+                        caveat: detail,
+                        applicability_checks: Vec::new(),
+                        certificates: BTreeMap::new(),
+                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                        inputs_doc,
+                    },
+                );
+            }
+        }
+    }
+
     let fine_complex = build_complex_spec("C_fine", &fine_nerve);
     let coarse_complex = build_complex_spec("C_coarse", &coarse_nerve);
     let mut backends_used = vec![BackendKind::Diagnostics];
@@ -440,6 +492,30 @@ pub fn run_compare_reading(
         Ok(o) => o,
         Err(res) => return *res,
     };
+
+    if matches!(
+        diag_out.verdict,
+        archsig_shigure::ir::Verdict::Undetermined(
+            archsig_shigure::ir::SilenceReason::ResourceLimitExceeded { .. }
+        )
+    ) {
+        return aggregate_compare_reading_outcomes(
+            ctx,
+            canon,
+            cache_key,
+            CompareAggregateArgs {
+                coarse_mod,
+                fine_mod,
+                target_domain: &target_domain,
+                snap_opt,
+                diag_out: &diag_out,
+                atlas_out: None,
+                io_o: &diag_out,
+                backends_used,
+                inputs_doc,
+            },
+        );
+    }
 
     let atlas_out = match run_compare_atlas(
         ctx,

@@ -123,7 +123,10 @@ impl<C: RingCoeff> CochainComplex<C> {
                 actual: d1.len(),
             });
         }
-        for r in &d1 {
+        for (ri, r) in d1.iter().enumerate() {
+            if ri.is_multiple_of(32) {
+                crate::control::check_cancelled("cochain_complex_new")?;
+            }
             if r.len() != dim1 {
                 return Err(AlgebraError::ArityMismatch {
                     expected: dim1,
@@ -134,14 +137,27 @@ impl<C: RingCoeff> CochainComplex<C> {
                 check_same_ring(&zero_coeff, v)?;
             }
         }
-        let prod = mat_mul(&d1, &d0, dim0, &zero_coeff);
-        for row in &prod {
-            for val in row {
-                if !val.coeff_is_zero() {
-                    return Err(AlgebraError::OutOfScope {
-                        detail: "cochain complex condition d^1 * d^0 = 0 violated".to_owned(),
-                    });
+        // d1 * d0 == 0 を疎スキップ＋Control チェックポイント付きで検証する。
+        for (ri, r1) in d1.iter().enumerate() {
+            if ri.is_multiple_of(16) {
+                crate::control::check_cancelled("cochain_d1_d0_verify")?;
+            }
+            let mut row_acc = vec![zero_coeff.zero_like(); dim0];
+            for (k, v1) in r1.iter().enumerate() {
+                if v1.coeff_is_zero() {
+                    continue;
                 }
+                for (acc, v0) in row_acc.iter_mut().zip(&d0[k]) {
+                    if v0.coeff_is_zero() {
+                        continue;
+                    }
+                    *acc = acc.add_ref(&v1.mul_ref(v0));
+                }
+            }
+            if row_acc.iter().any(|acc| !acc.coeff_is_zero()) {
+                return Err(AlgebraError::OutOfScope {
+                    detail: "cochain complex condition d^1 * d^0 = 0 violated".to_owned(),
+                });
             }
         }
         Ok(Self {

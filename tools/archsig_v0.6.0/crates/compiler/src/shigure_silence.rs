@@ -13,7 +13,7 @@ pub(crate) fn build_adjust_limit_action(
 ) -> NextAction {
     if matches!(
         limit_name,
-        "max_view_depth" | "max_eval_expr_depth" | "constraint_lowering_depth"
+        "max_view_depth" | "max_eval_expr_depth" | "max_eval_steps" | "constraint_lowering_depth"
     ) {
         return NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,

@@ -42,7 +42,8 @@ pub(crate) fn collect_quantifiers_in_expr(
     let sctx = ScanCtx { ir, snap, inv };
     let mut state = ScanState {
         shadowed: BTreeSet::new(),
-        visited_views: BTreeSet::new(),
+        active_views: BTreeSet::new(),
+        scanned_views: BTreeSet::new(),
         view_memo: BTreeMap::new(),
         let_pols: HashMap::new(),
         let_pols_views: HashSet::new(),
@@ -65,7 +66,8 @@ struct ScanCtx<'a> {
 
 struct ScanState<'a> {
     shadowed: BTreeSet<String>,
-    visited_views: BTreeSet<(String, ExprPolarity)>,
+    active_views: BTreeSet<String>,
+    scanned_views: BTreeSet<(String, ExprPolarity)>,
     view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
     let_pols: HashMap<usize, Option<ExprPolarity>>,
     let_pols_views: HashSet<String>,
@@ -151,7 +153,7 @@ fn collect_quantifiers_with_polarity(
         }
         TypedExprKind::ViewCall { view_qname, args } => {
             if let Some(view) = sctx.ir.visibility_cover.views.get(view_qname) {
-                let same_name_active = state.visited_views.iter().any(|(vq, _)| vq == view_qname);
+                let same_name_active = state.active_views.contains(view_qname);
                 if same_name_active {
                     // 再帰呼出し中の実引数は安全側（両極性）で走査する。
                     for a in args {
@@ -187,9 +189,10 @@ fn collect_quantifiers_with_polarity(
                     }
                 }
                 // 構造的自己再帰 view でも極性反転（例: Positive -> Negative）を落とさないよう
-                // `(view_qname, pol)` 単位で再入を制御する（ExprPolarity は 3 値のため有限停止）。
+                // `(view_qname, pol)` 単位で一度だけ走査し（ExprPolarity は 3 値のため有限停止）、
+                // ダイヤモンド DAG で同一 `(view_qname, pol)` を指数回再走査するのを防ぐ。
                 let view_key = (view_qname.clone(), pol);
-                if state.visited_views.insert(view_key.clone()) {
+                if state.scanned_views.insert(view_key) {
                     if state.let_pols_views.insert(view_qname.clone()) {
                         let view_lets = collect_let_bound_polarities(
                             &view.body,
@@ -204,9 +207,12 @@ fn collect_quantifiers_with_polarity(
                         view_shadowed.insert(pname.clone());
                     }
                     let saved_shadowed = std::mem::replace(&mut state.shadowed, view_shadowed);
+                    let pushed_active = state.active_views.insert(view_qname.clone());
                     collect_quantifiers_with_polarity(sctx, &view.body, pol, state);
+                    if pushed_active {
+                        state.active_views.remove(view_qname);
+                    }
                     state.shadowed = saved_shadowed;
-                    state.visited_views.remove(&view_key);
                 }
             } else {
                 for a in args {

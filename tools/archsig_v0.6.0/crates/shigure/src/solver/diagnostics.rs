@@ -12,14 +12,111 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::deformation_artin::{DiagnosticsOutcomeDetail, LawValueBlockSummary};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::solver::diagnostics_change::compute_coeff_change;
+use crate::solver::diagnostics_change::{compute_coeff_change, compute_coeff_change_by_blocks};
 use crate::solver::diagnostics_collision::{compute_collision_mv, compute_dimension_realization};
 use crate::solver::diagnostics_strat::{
     compute_polynomial_stratification, compute_r_point_contrast, detect_upper_semicontinuity,
 };
 use num_bigint::BigInt;
+use num_integer::Integer;
 use num_traits::{One, Zero};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// 診断複体（単一ブロックまたは全体複体）のセル次元上限を事前検査する。
+///
+/// `vec![vec![BigInt::zero(); dim_c]; dim_r]` の巨大密行列確保前に `max_int_obs_dim` で弾く。
+pub(crate) fn check_diag_complex_dims(
+    label: &str,
+    dim0: usize,
+    dim1: usize,
+    dim2: usize,
+) -> Result<(), SilenceReason> {
+    let max_dim = crate::control::limit_get(|l| l.max_int_obs_dim);
+    for (deg, d) in [(0usize, dim0), (1, dim1), (2, dim2)] {
+        if d > max_dim {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_int_obs_dim".to_owned(),
+                limit: max_dim as u64,
+                observed: d as u64,
+                detail: format!("{label} dim[{deg}]={d} exceeds max_int_obs_dim ({max_dim})"),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn check_diag_ctrl(ctx: &'static str) -> Result<(), SilenceReason> {
+    crate::control::check_cancelled_silence(ctx)
+}
+
+/// 有限生成アーベル群の直和 torsion 因子群 `⊕ Z/d_i` を昇順整除鎖（不変因子列）へ正規化する。
+fn normalize_torsion_invariants(mut divs: Vec<BigInt>) -> Vec<BigInt> {
+    divs.retain(|d| *d > BigInt::one());
+    let n = divs.len();
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let g = divs[i].gcd(&divs[j]);
+            if g != divs[i] {
+                let l = (&divs[i] / &g) * &divs[j];
+                divs[i] = g;
+                divs[j] = l;
+            }
+        }
+    }
+    divs.retain(|d| *d > BigInt::one());
+    divs
+}
+
+fn ring_label_for_domain(domain: &CoeffDomain) -> String {
+    match domain {
+        CoeffDomain::Z => "Z".to_owned(),
+        CoeffDomain::Q => "Q".to_owned(),
+        CoeffDomain::Fp(p) => format!("F_{p}"),
+    }
+}
+
+/// ブロック別コホモロジー結果の直和から全体 `DiagCohomologySummary` を厳密合成する。
+fn combine_block_summaries(
+    block_sums: &[DiagCohomologySummary],
+    domain: &CoeffDomain,
+) -> DiagCohomologySummary {
+    let mut h0_free = 0usize;
+    let mut h1_free = 0usize;
+    let mut h2_free = 0usize;
+    let mut raw_torsion: Vec<BigInt> = Vec::new();
+    for b in block_sums {
+        h0_free += b.h0_free_rank;
+        h1_free += b.h1_free_rank;
+        h2_free += b.h2_free_rank;
+        for t in &b.h1_torsion {
+            if let Ok(d) = t.parse::<BigInt>() {
+                raw_torsion.push(d);
+            }
+        }
+    }
+    let torsion_invs = if matches!(domain, CoeffDomain::Z) {
+        normalize_torsion_invariants(raw_torsion)
+    } else {
+        Vec::new()
+    };
+    let label = ring_label_for_domain(domain);
+    let h0_grp = CohomologyGroup::free(h0_free);
+    let h1_grp = CohomologyGroup {
+        free_rank: h1_free,
+        torsion_invariants: torsion_invs.clone(),
+    };
+    let h2_grp = CohomologyGroup::free(h2_free);
+    DiagCohomologySummary {
+        d1_d0_zero_verified: true,
+        h0_summary: h0_grp.display(&label),
+        h1_summary: h1_grp.display(&label),
+        h2_summary: h2_grp.display(&label),
+        h0_free_rank: h0_free,
+        h1_free_rank: h1_free,
+        h1_torsion: torsion_invs.iter().map(ToString::to_string).collect(),
+        h2_free_rank: h2_free,
+    }
+}
 
 /// 交差支持を計算済みの K1 `TargetSupportedNerve`。
 #[derive(Clone, Debug)]
@@ -229,32 +326,26 @@ fn solve_static_diagnostics(
         MathClause::G142A1,
     ));
 
-    let complex_data = build_diagnostic_complex(nerve, &target_law_values);
-    let summary = match evaluate_complex_over_domain(&complex_data, &coeff_domain) {
-        Ok(s) => s,
-        Err(reason) => {
-            return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
-        }
-    };
+    // 診断複体は (law_name, value) ごとの直和 ⊕ K_{l,v} であるため、
+    // 巨大モノリシック密行列を構築せずブロック単位で計算して直和合成する。
+    let (block_decomposition, summary) =
+        match compute_block_decomposition_and_summary(nerve, &target_law_values, &coeff_domain) {
+            Ok(pair) => pair,
+            Err(reason) => {
+                return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
+            }
+        };
     checks.push(ApplicabilityCheck::passed(
         "cochain_d1_d0_zero",
         MathClause::G142A1,
     ));
 
-    let block_decomposition =
-        match compute_block_decomposition(nerve, &target_law_values, &coeff_domain) {
-            Ok(b) => b,
-            Err(reason) => {
-                return diag_undetermined(coeff_domain, point_domain, checks, provenance, reason);
-            }
-        };
-
     let coeff_change = if let Some(cc) = &spec.coeff_change {
-        match compute_coeff_change(
+        match compute_coeff_change_by_blocks(
             &coeff_domain,
             cc,
             nerve,
-            &complex_data,
+            &target_law_values,
             Some(&target_law_lits),
             &mut checks,
         ) {
@@ -288,15 +379,16 @@ fn solve_static_diagnostics(
         None
     };
 
+    let total_dims = [
+        block_decomposition.iter().map(|b| b.cell_dims[0]).sum(),
+        block_decomposition.iter().map(|b| b.cell_dims[1]).sum(),
+        block_decomposition.iter().map(|b| b.cell_dims[2]).sum(),
+    ];
     let detail = DiagnosticsOutcomeDetail {
         diagnostic_coeff_label: coeff_domain.to_string(),
         reading_adequate: true,
         d1_d0_zero_verified: summary.d1_d0_zero_verified,
-        cell_dims: [
-            complex_data.coords0.len(),
-            complex_data.coords1.len(),
-            complex_data.coords2.len(),
-        ],
+        cell_dims: total_dims,
         h0_summary: summary.h0_summary,
         h1_summary: summary.h1_summary,
         h2_summary: summary.h2_summary,
@@ -591,6 +683,15 @@ pub(crate) fn build_diagnostic_complex(
     let dim0 = coords0.len();
     let dim1 = coords1.len();
     let dim2 = coords2.len();
+    if check_diag_complex_dims("diagnostic_complex", dim0, dim1, dim2).is_err() {
+        return DiagnosticComplexData {
+            coords0,
+            coords1,
+            coords2,
+            d0_z: Vec::new(),
+            d1_z: Vec::new(),
+        };
+    }
     let mut d0_z = vec![vec![BigInt::zero(); dim0]; dim1];
     for (row, (ei, law, val)) in coords1.iter().enumerate() {
         let edge = &nerve.edges[*ei];
@@ -633,11 +734,12 @@ pub(crate) type BlockComplexRaw = (
     Vec<Vec<BigInt>>,
 );
 
-/// 単一 Law 値 block `K_a` 上の診断部分複体（C1）を整数行列として構築する。
-pub(crate) fn build_block_complex(
+/// 単一 Law 値 block `K_a` 上の診断部分複体（C1）を次元上限検査付きで構築する。
+pub(crate) fn build_block_complex_checked(
     nerve: &ComputedNerve,
     active_targets: &BTreeSet<String>,
-) -> BlockComplexRaw {
+) -> Result<BlockComplexRaw, SilenceReason> {
+    check_diag_ctrl("build_block_complex")?;
     let mut charts = Vec::new();
     let mut c_pos = BTreeMap::new();
     for (ci, sup) in nerve.chart_supports.iter().enumerate() {
@@ -660,6 +762,7 @@ pub(crate) fn build_block_complex(
             faces.push(fi);
         }
     }
+    check_diag_complex_dims("diagnostic_block", charts.len(), edges.len(), faces.len())?;
     let mut d0 = vec![vec![BigInt::zero(); charts.len()]; edges.len()];
     for (row, &ei) in edges.iter().enumerate() {
         let edge = &nerve.edges[ei];
@@ -683,23 +786,27 @@ pub(crate) fn build_block_complex(
             d1[row][c2] += BigInt::one();
         }
     }
-    (charts, edges, faces, d0, d1)
+    Ok((charts, edges, faces, d0, d1))
 }
 
-/// C1: Law 値別部分複体分解 `C^\bullet \cong \bigoplus_{\ell, a} C^\bullet(K_{\ell, a}; \Lambda)` を計算する。
-pub(crate) fn compute_block_decomposition(
+/// C1: Law 値別部分複体分解 `C^\bullet \cong \bigoplus_{\ell, a} C^\bullet(K_{\ell, a}; \Lambda)` と
+/// 全体コホモロジー要約をブロック直和として厳密計算する。
+pub(crate) fn compute_block_decomposition_and_summary(
     nerve: &ComputedNerve,
     target_law_values: &BTreeMap<String, BTreeMap<String, String>>,
     domain: &CoeffDomain,
-) -> Result<Vec<LawValueBlockSummary>, SilenceReason> {
+) -> Result<(Vec<LawValueBlockSummary>, DiagCohomologySummary), SilenceReason> {
     let mut out = Vec::new();
+    let mut block_sums = Vec::new();
     for (law_name, val_map) in target_law_values {
+        check_diag_ctrl("compute_block_decomposition")?;
         let mut by_val: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for (tgt, val) in val_map {
             by_val.entry(val.clone()).or_default().insert(tgt.clone());
         }
         for (val_label, targets) in by_val {
-            let (c, e, f, d0, d1) = build_block_complex(nerve, &targets);
+            check_diag_ctrl("compute_block_decomposition_block")?;
+            let (c, e, f, d0, d1) = build_block_complex_checked(nerve, &targets)?;
             let data = DiagnosticComplexData {
                 coords0: c
                     .iter()
@@ -723,11 +830,22 @@ pub(crate) fn compute_block_decomposition(
                 cell_dims: [c.len(), e.len(), f.len()],
                 h0_free_rank: sum.h0_free_rank,
                 h1_free_rank: sum.h1_free_rank,
-                h1_torsion: sum.h1_torsion,
+                h1_torsion: sum.h1_torsion.clone(),
             });
+            block_sums.push(sum);
         }
     }
-    Ok(out)
+    let combined = combine_block_summaries(&block_sums, domain);
+    Ok((out, combined))
+}
+
+/// C1: Law 値別部分複体分解 `C^\bullet \cong \bigoplus_{\ell, a} C^\bullet(K_{\ell, a}; \Lambda)` を計算する。
+pub(crate) fn compute_block_decomposition(
+    nerve: &ComputedNerve,
+    target_law_values: &BTreeMap<String, BTreeMap<String, String>>,
+    domain: &CoeffDomain,
+) -> Result<Vec<LawValueBlockSummary>, SilenceReason> {
+    compute_block_decomposition_and_summary(nerve, target_law_values, domain).map(|(b, _)| b)
 }
 
 /// 整数行列複体を指定診断係数環 `Λ` へ写して `d^1 d^0 == 0` と `H^0, H^1, H^2` を計算する。
@@ -735,9 +853,11 @@ pub(crate) fn evaluate_complex_over_domain(
     data: &DiagnosticComplexData,
     domain: &CoeffDomain,
 ) -> Result<DiagCohomologySummary, SilenceReason> {
+    check_diag_ctrl("evaluate_complex_over_domain")?;
     let dim0 = data.coords0.len();
     let dim1 = data.coords1.len();
     let dim2 = data.coords2.len();
+    check_diag_complex_dims("diagnostic_complex", dim0, dim1, dim2)?;
     match domain {
         CoeffDomain::Z => {
             let cpx = CochainComplex::new(

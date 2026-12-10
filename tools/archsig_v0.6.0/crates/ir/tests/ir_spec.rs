@@ -774,3 +774,55 @@ fn cech_cover_auto_dedups_identical_supports_and_enforces_limit_and_control() {
         assert_eq!(err_int.interrupted_signal(), Some(sig));
     }
 }
+
+#[test]
+fn snapshot_extends_chain_shares_unchanged_subjects_via_arc_and_transports_self_refs() {
+    let schema = r#"schema S version 1 {
+  entity Node "node" { v: Z "v"; next: Option<Ref<Node>> "next"; }
+}
+"#;
+    let law = "law L using S { invariant required ok(n: Node) { n.v >= 0 } }\n";
+    let mut map = String::from(
+        "archmap M using S {\n  origin o observed via static_analysis @ \"n.rs:1-1\";\n  snapshot v_0 by o {\n",
+    );
+    map.push_str("    subject n_0: Node { v = 1; next = none; }\n");
+    map.push_str("    subject n_1: Node { v = 2; next = some(n_0); }\n");
+    map.push_str("    subject n_2: Node { v = 3; next = none; }\n");
+    map.push_str("  }\n");
+    for g in 1..=10 {
+        let prev = g - 1;
+        map.push_str(&format!(
+            "  snapshot v_{g} extends v_{prev} by o {{\n    update n_0 {{ v = {}; }}\n  }}\n",
+            g + 1
+        ));
+    }
+    map.push_str("}\n");
+
+    let bundle = check_inline(schema, law, &map);
+    assert!(std::sync::Arc::ptr_eq(
+        &bundle.archmap.snapshots["v_0"].subjects["n_2"],
+        &bundle.archmap.snapshots["v_10"].subjects["n_2"],
+    ));
+    let ir = lower_bundle(&bundle, None).unwrap();
+    assert!(std::sync::Arc::ptr_eq(
+        &ir.object_model.snapshots["v_0"].subjects["n_2"],
+        &ir.object_model.snapshots["v_10"].subjects["n_2"],
+    ));
+    assert!(!std::sync::Arc::ptr_eq(
+        &ir.object_model.snapshots["v_0"].subjects["n_0"],
+        &ir.object_model.snapshots["v_10"].subjects["n_0"],
+    ));
+    match &ir.object_model.snapshots["v_10"].subjects["n_1"].fields["next"] {
+        FieldState::Known {
+            value: IrValue::Some(inner),
+            ..
+        } => assert_eq!(
+            inner.as_ref(),
+            &IrValue::SubjectRef {
+                snapshot: "v_10".to_owned(),
+                subject: "n_0".to_owned(),
+            }
+        ),
+        other => panic!("expected transported self-ref in v_10, got {other:?}"),
+    }
+}

@@ -562,6 +562,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                 .subjects
                 .iter()
                 .filter(|(_, s)| subject_matches_inv(s, inv))
+                .map(|(k, s)| (k, s.as_ref()))
                 .collect();
             let matched_any = !matching_subjs.is_empty();
 
