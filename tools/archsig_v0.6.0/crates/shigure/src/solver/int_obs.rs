@@ -443,29 +443,28 @@ pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> SolverOutcome
             None
         };
 
-        let zr_detail = if let (Some(zr), Some(d_spec)) =
-            (&spec.zero_reflection, &spec.target_complex)
-        {
-            r.add_clauses([
-                MathClause::AatCh16Const16Dot28,
-                MathClause::AatCh16Thm16Dot29,
-                MathClause::AatCh16Ex16Dot30,
-            ]);
-            let d_diffs = check_complex_limits_and_cochain(d_spec, &limits, "target_complex")?;
-            let det = run_zero_reflection(
-                &spec.complex,
-                &c_diffs,
-                d_spec,
-                &d_diffs,
-                zr.degree,
-                &zr.maps,
-                &limits,
-            )?;
-            r.check_passed("thm_16_29_mapping_cone", MathClause::AatCh16Thm16Dot29);
-            Some(det)
-        } else {
-            None
-        };
+        let zr_detail =
+            if let (Some(zr), Some(d_spec)) = (&spec.zero_reflection, &spec.target_complex) {
+                r.add_clauses([
+                    MathClause::AatCh16Const16Dot28,
+                    MathClause::AatCh16Thm16Dot29,
+                    MathClause::AatCh16Ex16Dot30,
+                ]);
+                let d_diffs = check_complex_limits_and_cochain(d_spec, &limits, "target_complex")?;
+                let det = run_zero_reflection(
+                    &spec.complex,
+                    &c_diffs,
+                    d_spec,
+                    &d_diffs,
+                    zr.degree,
+                    &zr.maps,
+                    &limits,
+                )?;
+                r.check_passed("thm_16_29_mapping_cone", MathClause::AatCh16Thm16Dot29);
+                Some(det)
+            } else {
+                None
+            };
 
         let pb_detail = if let Some(pb) = &spec.period_bound {
             r.add_clauses([
@@ -481,7 +480,10 @@ pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> SolverOutcome
                         if dz.iter().any(|x| !x.is_zero()) {
                             return Err(SilenceReason::ApplicabilityConditionNotMet {
                                 condition: "period_bound_cocycle".to_owned(),
-                                detail: format!("period_bound cocycle fails d^{} z == 0", pb.degree),
+                                detail: format!(
+                                    "period_bound cocycle fails d^{} z == 0",
+                                    pb.degree
+                                ),
                             });
                         }
                     }

@@ -6,7 +6,7 @@ use crate::poly_lower::{
 };
 use crate::solve::coalgebra_lower::{
     DiscreteParamMeta, DiscreteSlotEvalCtx, DiscreteSlotPost, build_discrete_branches,
-    collect_discrete_params, eval_discrete_slot_post, is_discrete_finite_ty, zero_lit_for,
+    collect_discrete_params, eval_discrete_slot_post, is_discrete_finite_ty,
 };
 use crate::solve::coalgebra_specialize::{
     AllowBranchCtx, BranchLowerOutputs, BranchSpecCtx, DiscreteBranchLoopsCfg,
@@ -14,9 +14,9 @@ use crate::solve::coalgebra_specialize::{
     lower_invariant_branches_tup,
 };
 use crate::solve::lower_expr::{
-    FormulaLowerAcc, MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env,
-    collect_poly_missing, entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
-    lower_constraint_formula, poly_err_to_solve_outcome,
+    ChangeConstraintLowerer, FixedViewLowerCall, FormulaTupleLowerCall, TupleEnvArgs,
+    WhenFilterPolicy, WhenFilterSpec, build_tuple_poly_env, collect_poly_missing,
+    entity_or_arrow_qname, poly_err_to_solve_outcome,
 };
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{SlotKey, resolve_invariant, resolve_view_decl};
@@ -26,7 +26,7 @@ use archsig_ir::{
     provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
@@ -158,7 +158,14 @@ pub fn lower_solve_problem(
     }
     let domain = match detect_coeff_domain(&domain_exprs, &all_params, ir, &ch.module) {
         Ok(d) => d,
-        Err(e) => return Ok(poly_err_to_solve_outcome(&e, Some(snap_id), None, Vec::new())),
+        Err(e) => {
+            return Ok(poly_err_to_solve_outcome(
+                &e,
+                Some(snap_id),
+                None,
+                Vec::new(),
+            ));
+        }
     };
 
     let discrete_collect = match collect_discrete_params(
@@ -222,93 +229,36 @@ pub fn lower_solve_problem(
         .map(|a| a.type_field.clone())
         .collect();
 
+    let lowerer = ChangeConstraintLowerer {
+        ir,
+        snap_id,
+        snap,
+        domain: &domain,
+        control,
+        search_vars: &search_vars,
+        mutable_type_fields: &mutable_type_fields,
+        allow_inequalities: true,
+    };
+
     let mut when_missing = BTreeSet::new();
-    let active_change_tuples = if let Some(wexpr) = &ch.when_expr {
-        if expr_touches_mutable_or_search(
-            wexpr,
-            &MutableScanCtx {
-                ir,
-                module_name: &ch.module,
-                using_schemas: &snap.using_schemas,
-                entity_params: &entity_params,
-                search_vars: &search_vars,
-                mutable_type_fields: &mutable_type_fields,
+    let ch_owner = format!("change `{}`", ch.qname);
+    let active_change_tuples = match lowerer.filter_when_tuples(
+        WhenFilterSpec {
+            owner_kind_and_name: &ch_owner,
+            module_name: &ch.module,
+            entity_params: &entity_params,
+            when_expr: ch.when_expr.as_ref(),
+            policy: WhenFilterPolicy {
+                check_mutable_guard: true,
+                fail_on_missing: false,
+                require_non_empty: true,
             },
-        ) {
-            return Ok(SolveLowerOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: format!(
-                    "change `{}` `when` guard references mutable or search variable",
-                    ch.qname
-                ),
-                missing_slots: BTreeSet::new(),
-                locations: Vec::new(),
-            });
-        }
-        let mut kept = Vec::new();
-        let mut w_missing = BTreeSet::new();
-        let mut w_locs = Vec::new();
-        for tup in &change_tuples {
-            match eval_fixed_when(ir, snap_id, &ch.module, snap, wexpr, tup, control) {
-                WhenEvalResult::True => kept.push(tup.clone()),
-                WhenEvalResult::False => {}
-                WhenEvalResult::Missing { slots, locs } => {
-                    w_missing.extend(slots);
-                    w_locs.extend(locs);
-                }
-                WhenEvalResult::Undetermined {
-                    code,
-                    limit_info,
-                    detail,
-                } => {
-                    return Ok(SolveLowerOutcome::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: BTreeSet::new(),
-                        locations: Vec::new(),
-                    });
-                }
-                WhenEvalResult::Invalid(msg) => {
-                    return Ok(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: msg,
-                        missing_slots: BTreeSet::new(),
-                        locations: Vec::new(),
-                    });
-                }
-                WhenEvalResult::Interrupted(signal, detail) => {
-                    return Ok(SolveLowerOutcome::Interrupted { signal, detail });
-                }
-            }
-        }
-        if kept.is_empty() {
-            if !w_missing.is_empty() {
-                return Ok(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::UnobservedDependency,
-                    limit_info: None,
-                    detail: format!(
-                        "change `{}` `when` guard depends on missing slot(s)",
-                        ch.qname
-                    ),
-                    missing_slots: w_missing,
-                    locations: w_locs,
-                });
-            }
-            return Ok(SolveLowerOutcome::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                limit_info: None,
-                detail: format!("change `{}` `when` guard false on all subjects", ch.qname),
-                missing_slots: BTreeSet::new(),
-                locations: Vec::new(),
-            });
-        }
-        when_missing.extend(w_missing);
-        kept
-    } else {
-        change_tuples
+        },
+        change_tuples,
+        &mut when_missing,
+    ) {
+        Ok(kept) => kept,
+        Err(early) => return Ok(early),
     };
 
     let mut arg_vars = BTreeMap::new();
@@ -446,7 +396,9 @@ pub fn lower_solve_problem(
                         locations: provenance_to_location(slot_prov).into_iter().collect(),
                     });
                 }
-                let dummy = PolyExpr::Const(zero_lit_for(&domain));
+                let dummy = PolyExpr::Const(
+                    ScalarLit::zero_for(&domain).unwrap_or_else(|_| ScalarLit::int(0)),
+                );
                 slot_post_map.insert(key, dummy.clone());
                 let eff_cost = cost.clone().unwrap_or_else(|| default_cost.clone());
                 allow_slots.push(AllowSlotMeta {
@@ -579,25 +531,24 @@ pub fn lower_solve_problem(
             separate_pre_post: true,
         });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
-            let mut acc = FormulaLowerAcc {
-                ir,
-                snap_id,
-                snap,
-                module_name: &ch.module,
-                domain: &domain,
-                label_prefix: &format!("goal_{gi}_t{ti}"),
-                locs: Vec::new(),
-                entity_params: &entity_params,
-                search_vars: &search_vars,
-                mutable_type_fields: &mutable_type_fields,
-                tup,
-                post_overrides: &slot_post_map,
-                separate_pre_post: true,
-                equalities: &mut equalities,
-                inequalities_le_zero: &mut inequalities_le_zero,
-                missing_acc: &mut missing_acc,
-            };
-            if let Some(early) = lower_constraint_formula(gexpr, &goal_env, &mut acc, control, 0) {
+            let label_prefix = format!("goal_{gi}_t{ti}");
+            if let Some(early) = lowerer.lower_formula(
+                FormulaTupleLowerCall {
+                    module_name: &ch.module,
+                    entity_params: &entity_params,
+                    expr: gexpr,
+                    locs: Vec::new(),
+                    label_prefix: &label_prefix,
+                    tup,
+                    arg_vars: &arg_vars,
+                    post_overrides: &slot_post_map,
+                    separate_pre_post: true,
+                },
+                None,
+                &mut equalities,
+                &mut inequalities_le_zero,
+                &mut missing_acc,
+            ) {
                 return Ok(early);
             }
         }
@@ -662,64 +613,26 @@ pub fn lower_solve_problem(
                 });
             }
         };
-        for (ti, tup) in inv_tuples.iter().enumerate() {
-            if let Some(wexpr) = &inv.when_expr {
-                if expr_touches_mutable_or_search(
-                    wexpr,
-                    &MutableScanCtx {
-                        ir,
-                        module_name: &inv.module,
-                        using_schemas: &snap.using_schemas,
-                        entity_params: &inv.entity_params,
-                        search_vars: &search_vars,
-                        mutable_type_fields: &mutable_type_fields,
-                    },
-                ) {
-                    return Ok(SolveLowerOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        limit_info: None,
-                        detail: format!(
-                            "invariant `{}` `when` guard references mutable or search variable (`law.md §2.5.3`)",
-                            inv.qname
-                        ),
-                        missing_slots: BTreeSet::new(),
-                        locations: Vec::new(),
-                    });
-                }
-                match eval_fixed_when(ir, snap_id, &inv.module, snap, wexpr, tup, control) {
-                    WhenEvalResult::True => {}
-                    WhenEvalResult::False => continue,
-                    WhenEvalResult::Missing { slots, .. } => {
-                        missing_acc.extend(slots);
-                        continue;
-                    }
-                    WhenEvalResult::Undetermined {
-                        code,
-                        limit_info,
-                        detail,
-                    } => {
-                        return Ok(SolveLowerOutcome::Undetermined {
-                            code,
-                            limit_info,
-                            detail,
-                            missing_slots: BTreeSet::new(),
-                            locations: Vec::new(),
-                        });
-                    }
-                    WhenEvalResult::Invalid(msg) => {
-                        return Ok(SolveLowerOutcome::Undetermined {
-                            code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            limit_info: None,
-                            detail: msg,
-                            missing_slots: BTreeSet::new(),
-                            locations: Vec::new(),
-                        });
-                    }
-                    WhenEvalResult::Interrupted(signal, detail) => {
-                        return Ok(SolveLowerOutcome::Interrupted { signal, detail });
-                    }
-                }
-            }
+        let inv_owner = format!("invariant `{}`", inv.qname);
+        let kept_inv_tuples = match lowerer.filter_when_tuples(
+            WhenFilterSpec {
+                owner_kind_and_name: &inv_owner,
+                module_name: &inv.module,
+                entity_params: &inv.entity_params,
+                when_expr: inv.when_expr.as_ref(),
+                policy: WhenFilterPolicy {
+                    check_mutable_guard: true,
+                    fail_on_missing: false,
+                    require_non_empty: false,
+                },
+            },
+            inv_tuples,
+            &mut missing_acc,
+        ) {
+            Ok(kept) => kept,
+            Err(early) => return Ok(early),
+        };
+        for (ti, tup) in kept_inv_tuples.iter().enumerate() {
             let inv_locs: Vec<SourceLocation> = tup
                 .values()
                 .filter_map(|sid| snap.subjects.get(sid))
@@ -745,37 +658,23 @@ pub fn lower_solve_problem(
                 }
                 continue;
             }
-            let inv_env = build_tuple_poly_env(TupleEnvArgs {
-                ir,
-                snap_id,
-                module_name: &inv.module,
-                snap,
-                domain: &domain,
-                tup,
-                arg_vars: &arg_vars,
-                post_overrides: &slot_post_map,
-                separate_pre_post: false,
-            });
-            let mut acc = FormulaLowerAcc {
-                ir,
-                snap_id,
-                snap,
-                module_name: &inv.module,
-                domain: &domain,
-                label_prefix: &label_prefix,
-                locs: inv_locs,
-                entity_params: &inv.entity_params,
-                search_vars: &search_vars,
-                mutable_type_fields: &mutable_type_fields,
-                tup,
-                post_overrides: &slot_post_map,
-                separate_pre_post: false,
-                equalities: &mut equalities,
-                inequalities_le_zero: &mut inequalities_le_zero,
-                missing_acc: &mut missing_acc,
-            };
-            if let Some(early) = lower_constraint_formula(&inv.body, &inv_env, &mut acc, control, 0)
-            {
+            if let Some(early) = lowerer.lower_formula(
+                FormulaTupleLowerCall {
+                    module_name: &inv.module,
+                    entity_params: &inv.entity_params,
+                    expr: &inv.body,
+                    locs: inv_locs,
+                    label_prefix: &label_prefix,
+                    tup,
+                    arg_vars: &arg_vars,
+                    post_overrides: &slot_post_map,
+                    separate_pre_post: false,
+                },
+                None,
+                &mut equalities,
+                &mut inequalities_le_zero,
+                &mut missing_acc,
+            ) {
                 return Ok(early);
             }
         }
@@ -824,31 +723,20 @@ pub fn lower_solve_problem(
                 });
             }
         };
-        for (ti, tup) in view_tuples.iter().enumerate() {
-            let empty_post = BTreeMap::new();
-            let pre_env = build_tuple_poly_env(TupleEnvArgs {
-                ir,
-                snap_id,
-                module_name: &fv.module,
-                snap,
-                domain: &domain,
-                tup,
-                arg_vars: &arg_vars,
-                post_overrides: &empty_post,
-                separate_pre_post: false,
-            });
-            let post_env = build_tuple_poly_env(TupleEnvArgs {
-                ir,
-                snap_id,
-                module_name: &fv.module,
-                snap,
-                domain: &domain,
-                tup,
-                arg_vars: &arg_vars,
-                post_overrides: &slot_post_map,
-                separate_pre_post: false,
-            });
-            if !branches.is_empty() {
+        if !branches.is_empty() {
+            for (ti, tup) in view_tuples.iter().enumerate() {
+                let empty_post = BTreeMap::new();
+                let pre_env = build_tuple_poly_env(TupleEnvArgs {
+                    ir,
+                    snap_id,
+                    module_name: &fv.module,
+                    snap,
+                    domain: &domain,
+                    tup,
+                    arg_vars: &arg_vars,
+                    post_overrides: &empty_post,
+                    separate_pre_post: false,
+                });
                 if let Some(early) = lower_fixed_view_branches_tup(
                     &branch_cfg,
                     fv,
@@ -860,30 +748,19 @@ pub fn lower_solve_problem(
                 ) {
                     return Ok(early);
                 }
-                continue;
             }
-            match (
-                expr_to_poly(&fv.body, &post_env, 0),
-                expr_to_poly(&fv.body, &pre_env, 0),
-            ) {
-                (Ok(p_post), Ok(p_pre)) => {
-                    let diff = PolyExpr::diff(p_post, p_pre);
-                    collect_poly_missing(snap_id, &diff, &mut missing_acc);
-                    equalities.push(LoweredConstraint {
-                        label: format!("fix_view_{}_t{ti}", fv.qname),
-                        poly: diff,
-                        locations: Vec::new(),
-                    });
-                }
-                (Err(e), _) | (_, Err(e)) => {
-                    return Ok(poly_err_to_solve_outcome(
-                        &e,
-                        Some(snap_id),
-                        Some(format!("fixed view `{}`: {}", fv.qname, e.message())),
-                        Vec::new(),
-                    ));
-                }
-            }
+        } else if let Err(early) = lowerer.lower_fixed_view_diffs(
+            FixedViewLowerCall {
+                view: fv,
+                view_tuples: &view_tuples,
+                arg_vars: &arg_vars,
+                post_overrides: &slot_post_map,
+            },
+            None,
+            &mut equalities,
+            &mut missing_acc,
+        ) {
+            return Ok(early);
         }
     }
 

@@ -44,18 +44,37 @@ struct ExtractedGuardedOp {
     ambient_fields: Vec<String>,
 }
 
+pub(crate) struct CompareReadingAuxTarget<'a> {
+    pub(crate) coarse_mod: &'a str,
+    pub(crate) fine_mod: &'a str,
+    pub(crate) target_domain: &'a CoeffDomain,
+    pub(crate) snap_opt: Option<&'a IrSnapshot>,
+}
+
+pub(crate) struct StandaloneCompareDiagArgs<'a> {
+    pub(crate) canon: &'a str,
+    pub(crate) cache_key: Option<&'a CommandCacheKey>,
+    pub(crate) coarse_mod: &'a str,
+    pub(crate) fine_mod: &'a str,
+    pub(crate) coeff_target: Option<&'a str>,
+    pub(crate) snap_opt: Option<&'a IrSnapshot>,
+    pub(crate) inputs_doc: &'a WireJson,
+}
+
 /// 補助診断として `modular_domain_transport` と `spectral_comparison` を実行し、`certs`/`findings` へ追記する。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn append_compare_reading_domain_and_spectral(
     ctx: &CompileCtx<'_>,
-    coarse_mod: &str,
-    fine_mod: &str,
-    target_domain: &CoeffDomain,
-    snap_opt: Option<&IrSnapshot>,
+    target: &CompareReadingAuxTarget<'_>,
     backends: &mut Vec<BackendKind>,
     certs: &mut BTreeMap<String, WireJson>,
     findings: &mut Vec<Finding>,
 ) -> IrResult<CompareAuxStatus> {
+    let CompareReadingAuxTarget {
+        coarse_mod,
+        fine_mod,
+        target_domain,
+        snap_opt,
+    } = *target;
     let mut refuted = false;
     match run_modular_domain_pair_checks(ctx, coarse_mod, fine_mod, target_domain, snap_opt)? {
         ModularRunOutcome::None => {}
@@ -126,17 +145,19 @@ pub(crate) fn append_compare_reading_domain_and_spectral(
 
 /// 不変条件を持たないモジュール組に対し、`modular_domain_transport` や `spectral_comparison` が
 /// 適用可能なら単独の `compose --compare-reading` 結果として完結させる。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn try_run_standalone_compare_reading_diagnostics(
     ctx: &CompileCtx<'_>,
-    canon: &str,
-    cache_key: Option<&CommandCacheKey>,
-    coarse_mod: &str,
-    fine_mod: &str,
-    coeff_target: Option<&str>,
-    snap_opt: Option<&IrSnapshot>,
-    inputs_doc: &WireJson,
+    args: &StandaloneCompareDiagArgs<'_>,
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let StandaloneCompareDiagArgs {
+        canon,
+        cache_key,
+        coarse_mod,
+        fine_mod,
+        coeff_target,
+        snap_opt,
+        inputs_doc,
+    } = *args;
     let target_domain = parse_coeff_target(coeff_target, CoeffDomain::Q)?;
     if let Some(ck) = cache_key
         && let Some(hit) = try_load_cached_compute(ctx, ck)?
@@ -148,10 +169,12 @@ pub(crate) fn try_run_standalone_compare_reading_diagnostics(
     let mut findings = Vec::new();
     match append_compare_reading_domain_and_spectral(
         ctx,
-        coarse_mod,
-        fine_mod,
-        &target_domain,
-        snap_opt,
+        &CompareReadingAuxTarget {
+            coarse_mod,
+            fine_mod,
+            target_domain: &target_domain,
+            snap_opt,
+        },
         &mut backends,
         &mut certs,
         &mut findings,
@@ -363,11 +386,13 @@ fn run_modular_domain_pair_checks(
                 Ok(rep) => {
                     push_report_and_findings(
                         &rep,
-                        &op.qname,
-                        None,
-                        true,
-                        &op.ambient_fields,
-                        &locations,
+                        &DomainFindingTarget {
+                            op_u: &op.qname,
+                            op_v: None,
+                            emit_intersection: true,
+                            ambient_fields: &op.ambient_fields,
+                            locations: &locations,
+                        },
                         &mut report_wires,
                         &mut findings,
                     );
@@ -385,11 +410,13 @@ fn run_modular_domain_pair_checks(
                             Ok(rep) => {
                                 push_report_and_findings(
                                     &rep,
-                                    label_u,
-                                    Some(label_v),
-                                    emit_intersection,
-                                    &op_u.ambient_fields,
-                                    &locations,
+                                    &DomainFindingTarget {
+                                        op_u: label_u,
+                                        op_v: Some(label_v),
+                                        emit_intersection,
+                                        ambient_fields: &op_u.ambient_fields,
+                                        locations: &locations,
+                                    },
                                     &mut report_wires,
                                     &mut findings,
                                 );
@@ -483,17 +510,15 @@ fn run_single_domain_spec(
                 detail,
             ),
         )),
-        Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
-            Err(ModularRunOutcome::Undetermined(
-                crate::compose::ComposeUndetPayload::from_eval(
-                    UndeterminedCode::UnobservedDependency,
-                    None,
-                    crate::shigure_bridge::raw_slots_to_keys(None, &slots),
-                    Vec::new(),
-                    format!("unobserved dependency: {}", slots.join(", ")),
-                ),
-            ))
-        }
+        Ok(Err(AlgebraError::UnobservedDependency { slots })) => Err(
+            ModularRunOutcome::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
+                UndeterminedCode::UnobservedDependency,
+                None,
+                crate::shigure_bridge::raw_slots_to_keys(None, &slots),
+                Vec::new(),
+                format!("unobserved dependency: {}", slots.join(", ")),
+            )),
+        ),
         Ok(Err(other)) => Err(ModularRunOutcome::Undetermined(
             crate::compose::ComposeUndetPayload::simple(
                 UndeterminedCode::ApplicabilityConditionNotMet,
@@ -527,17 +552,27 @@ fn run_single_domain_spec(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct DomainFindingTarget<'a> {
+    op_u: &'a str,
+    op_v: Option<&'a str>,
+    emit_intersection: bool,
+    ambient_fields: &'a [String],
+    locations: &'a [SourceLocation],
+}
+
 fn push_report_and_findings(
     rep: &ModularDomainReport,
-    op_u: &str,
-    op_v: Option<&str>,
-    emit_intersection: bool,
-    ambient_fields: &[String],
-    locations: &[SourceLocation],
+    target: &DomainFindingTarget<'_>,
     report_wires: &mut Vec<WireJson>,
     findings: &mut Vec<Finding>,
 ) {
+    let DomainFindingTarget {
+        op_u,
+        op_v,
+        emit_intersection,
+        ambient_fields,
+        locations,
+    } = *target;
     report_wires.push(rep.to_json());
     if !rep.is_obstructed() {
         return;
@@ -857,9 +892,10 @@ fn poly_lower_err_to_eval_opt(err: PolyLowerError) -> archsig_eval::EvalResult<(
                 "modular_domain",
             ))
         }
-        PolyLowerError::UnsupportedCoeffDomain(msg) => {
-            Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
-        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => Err(EvalError::undetermined(
+            UndeterminedCode::UnsupportedCoeffRing,
+            msg,
+        )),
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_) => Ok(()),

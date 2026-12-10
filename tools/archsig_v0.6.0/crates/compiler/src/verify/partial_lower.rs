@@ -298,12 +298,8 @@ fn compile_subject_spec(
                     if let Some(EffectiveField::Missing { ty }) =
                         effective_field_state(snap_id, subj, fname, opts)
                     {
-                            let vals = match enumerate_domain_values(
-                                ctx.ir,
-                                snap_id,
-                                ty,
-                                Some(ctx.control),
-                            ) {
+                        let vals =
+                            match enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)) {
                                 Ok(v) => v,
                                 Err(e) => return Err(PartialLowerErr::from_eval(e)),
                             };
@@ -723,8 +719,8 @@ fn expr_to_partial_term(
         );
     }
     let mut trace = EvalTrace::default();
-    let val = eval_expr(&eval_ctx, expr, &env, &mut trace, 0)
-        .map_err(PartialLowerErr::from_eval)?;
+    let val =
+        eval_expr(&eval_ctx, expr, &env, &mut trace, 0).map_err(PartialLowerErr::from_eval)?;
     match val.into_ir_value() {
         Some(iv) => Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, &iv))),
         None => Err(PartialLowerErr::Unsupported(

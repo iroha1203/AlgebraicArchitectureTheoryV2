@@ -35,9 +35,17 @@ pub fn run_solve_future_req(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let target_inv_name = req.future_req.as_deref().ok_or_else(|| {
-        IrError::usage("missing_flag", "`--future-req` requires an invariant name")
-    })?;
+    let crate::solve::SolveMode::FutureReq {
+        target: target_inv_name,
+        req_dirs: raw_req_dirs,
+        compare_laws,
+    } = &req.mode
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected `--future-req` solve mode",
+        ));
+    };
     let freq_inv = resolve_invariant(ctx.ir, target_inv_name).map_err(eval_err_to_ir)?;
 
     let inputs_doc = WireJson::obj([
@@ -72,7 +80,7 @@ pub fn run_solve_future_req(
         .map(|(n, _)| n.clone())
         .collect();
     let req_set: BTreeSet<&str> = req_vars.iter().map(String::as_str).collect();
-    for k in req.req_dirs.keys() {
+    for k in raw_req_dirs.keys() {
         if !req_set.contains(k.as_str()) {
             return Err(IrError::usage(
                 "unknown_req_dir_var",
@@ -141,8 +149,8 @@ pub fn run_solve_future_req(
     }
 
     // 対象モジュール群（ch モジュール + future_req モジュール + --compare-law モジュール）から係数環を判定
-    let comp_invs = collect_compare_invs(ctx, &req.compare_laws)?;
-    let comp_mods: BTreeSet<&str> = req.compare_laws.iter().map(String::as_str).collect();
+    let comp_invs = collect_compare_invs(ctx, compare_laws)?;
+    let comp_mods: BTreeSet<&str> = compare_laws.iter().map(String::as_str).collect();
     let mut base_invs: Vec<&IrInvariant> = if req.targets.is_empty() {
         ctx.ir
             .constraint_system
@@ -252,7 +260,7 @@ pub fn run_solve_future_req(
         });
     }
 
-    let req_dirs = parse_req_directions(&req_vars, &req.req_dirs, &domain)?;
+    let req_dirs = parse_req_directions(&req_vars, raw_req_dirs, &domain)?;
 
     let spec = match build_future_req_spec(FutureReqSpecArgs {
         ctx,

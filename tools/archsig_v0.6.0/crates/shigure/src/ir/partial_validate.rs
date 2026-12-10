@@ -1,12 +1,14 @@
 //! `partial.rs` 用の部分提示・開領域・定量化階層 IR の検証ロジック。
 
 use crate::ir::partial::{
-    AffinePartialPresentation, BackgroundConstraint, CheckedPartialTask, FinitePartialPresentation,
-    PartialEvalLawSpec, PartialFormula, PartialOpSignature, PartialPredSignature,
-    PartialRecordKind, PartialRepresentation, PartialTaskSpec, PartialTerm, PartialTruth,
-    PartialValue, QuantifierHierarchySpec,
+    AffinePartialPresentation, BackgroundConstraint, CheckedOpenDomainTask, CheckedPartialTask,
+    CheckedQuantifierHierarchyTask, FinitePartialPresentation, OpenDomainSpec, PartialEvalLawSpec,
+    PartialFormula, PartialOpSignature, PartialPredSignature, PartialRecordKind,
+    PartialRepresentation, PartialTaskSpec, PartialTerm, PartialTruth, PartialValue,
+    QuantifierHierarchySpec,
 };
 use crate::ir::partial_open_validate::validate_open_domain;
+use crate::ir::provenance::Provenance;
 use crate::ir::validate::{
     ProvenancePolicy, ValidationCtx, ValidationError, require_non_empty, validate_coeff_domain,
     validate_scalar_lit,
@@ -67,6 +69,44 @@ pub fn validate_partial_task(spec: PartialTaskSpec) -> Result<CheckedPartialTask
         spec.open_domain,
         spec.provenance,
         spec.undeclared_unobserved_slots,
+    ))
+}
+
+/// ダミー `PartialTaskSpec` を介さず `OpenDomainSpec` を単独検証する。
+pub fn validate_open_domain_task(
+    name: String,
+    spec: OpenDomainSpec,
+    provenance: Provenance,
+) -> Result<CheckedOpenDomainTask, ValidationError> {
+    let _vctx = ValidationCtx::begin(
+        "partial",
+        &name,
+        None,
+        &provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
+    validate_open_domain(&spec)?;
+    Ok(CheckedOpenDomainTask::from_validated(
+        name, spec, provenance,
+    ))
+}
+
+/// ダミー `PartialTaskSpec` を介さず `QuantifierHierarchySpec` を単独検証する。
+pub fn validate_quantifier_hierarchy_task(
+    name: String,
+    spec: QuantifierHierarchySpec,
+    provenance: Provenance,
+) -> Result<CheckedQuantifierHierarchyTask, ValidationError> {
+    let _vctx = ValidationCtx::begin(
+        "partial",
+        &name,
+        None,
+        &provenance,
+        ProvenancePolicy::RequireNonEmpty,
+    )?;
+    validate_quantifier_spec(&spec)?;
+    Ok(CheckedQuantifierHierarchyTask::from_validated(
+        name, spec, provenance,
     ))
 }
 

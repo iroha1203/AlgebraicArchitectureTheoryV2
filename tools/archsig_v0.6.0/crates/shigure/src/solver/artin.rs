@@ -29,8 +29,12 @@ pub fn solve_artin_task(task: &CheckedArtinTask) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
     let provenance = build_artin_provenance(spec);
-    let mut runner =
-        crate::solver::runner::TaskRunner::from_provenance("artin", coeff_domain.clone(), point_domain, provenance);
+    let mut runner = crate::solver::runner::TaskRunner::from_provenance(
+        "artin",
+        coeff_domain.clone(),
+        point_domain,
+        provenance,
+    );
     if let Err(reason) = runner.check_cancelled() {
         return runner.undetermined(reason);
     }

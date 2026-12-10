@@ -65,22 +65,15 @@ pub struct FiniteRepairOutcome {
 
 /// 対象 `change` を完全修飾または短縮名から解決する。
 pub fn resolve_change_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'a IrChange> {
-    if let Some(ch) = ir.change_model.changes.get(target) {
-        return Ok(ch);
-    }
-    let matches: Vec<&IrChange> = ir
-        .change_model
-        .changes
-        .values()
-        .filter(|c| c.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(EvalError::usage(format!("unknown change `{target}`"))),
-        _ => Err(EvalError::usage(format!(
-            "ambiguous change `{target}`; use `Module.name`"
-        ))),
-    }
+    archsig_ir::resolve_named_decl_fmt(
+        &ir.change_model.changes,
+        target,
+        "change",
+        "change",
+        Some("use `Module.name`"),
+    )
+    .map(|(_, ch)| ch)
+    .map_err(|e| EvalError::usage(e.message))
 }
 
 /// 有限修復探索オプション。
@@ -598,9 +591,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
                 if let Some(b) = &baseline
                     && !entry.choices.iter().any(|(v, _)| values_equal(v, b))
                 {
-                    entry
-                        .choices
-                        .push((b.clone(), IrRat::from_int(0.into())));
+                    entry.choices.push((b.clone(), IrRat::from_int(0.into())));
                 }
                 for (cv, cc) in choices {
                     if !entry.choices.iter().any(|(v, _)| values_equal(v, &cv)) {
@@ -690,7 +681,12 @@ fn enumerate_repairs(
                 detail,
                 missing_slots,
                 ..
-            } => Some((*code, limit_info.clone(), detail.clone(), missing_slots.clone())),
+            } => Some((
+                *code,
+                limit_info.clone(),
+                detail.clone(),
+                missing_slots.clone(),
+            )),
             _ => None,
         }) {
             if rctx.saw_undetermined.is_none() {

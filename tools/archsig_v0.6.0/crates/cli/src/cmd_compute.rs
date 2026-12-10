@@ -6,8 +6,9 @@ use crate::loader::load_workspace_context_with_mode;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
-    DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
-    WhyNotAssignment, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, SolveRequestInput,
+    TriageRequest, VerifyMode, VerifyRequest, ViolationLimit, WhyNotAssignment,
+    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
     compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
     stale_anchor_keys_from_lock_report,
 };
@@ -88,21 +89,33 @@ pub(crate) fn run_verify(
         let (k, v) = parse_kv_pair(pv, "--param-val")?;
         param_vals.insert(k, v);
     }
+    let mode = if let Some(view) = opts.eval_view.clone() {
+        VerifyMode::EvalView { view }
+    } else if opts.all_words {
+        VerifyMode::SafeScheme {
+            entity: opts.entity.clone(),
+            param_vals,
+            dual_probe: opts.dual_probe,
+        }
+    } else if opts.closed_scope {
+        VerifyMode::ClosedScope {
+            exposes: opts.exposes.clone(),
+            change: opts.change.clone(),
+        }
+    } else {
+        let violation_limit = if opts.all_violations {
+            Some(ViolationLimit::All)
+        } else {
+            opts.max_violations.map(ViolationLimit::UpTo)
+        };
+        VerifyMode::Invariants { violation_limit }
+    };
     let req = VerifyRequest {
         snapshot: opts.snapshot.clone(),
         targets: opts.targets.clone(),
-        eval_view: opts.eval_view.clone(),
         bindings,
         on_handle: opts.on_handle.clone(),
-        all_words: opts.all_words,
-        entity: opts.entity.clone(),
-        param_vals,
-        dual_probe: opts.dual_probe,
-        closed_scope: opts.closed_scope,
-        exposes: opts.exposes.clone(),
-        change: opts.change.clone(),
-        max_violations: opts.max_violations,
-        all_violations: opts.all_violations,
+        mode,
     };
 
     run_ir_compute("verify", global, cwd, control, stderr, |_ir, cctx| {
@@ -129,21 +142,21 @@ pub(crate) fn run_solve(
         let (k, v) = parse_kv_pair(rd, "--req-dir")?;
         req_dirs.insert(k, v);
     }
-    let mut req = SolveRequest {
-        change,
-        snapshot: opts.snapshot.clone(),
-        targets: opts.targets.clone(),
-        bindings,
-        diagnose: opts.diagnose,
-        optimize: opts.optimize.clone(),
-        future_req: opts.future_req.clone(),
-        req_dirs,
-        compare_laws: opts.compare_laws.clone(),
-        rational_relax: opts.rational_relax,
-        max_candidates: opts.max_candidates,
-        why_not: Vec::new(),
-    };
     if opts.why_not.is_empty() {
+        let req = SolveRequest::try_from(SolveRequestInput {
+            change,
+            snapshot: opts.snapshot.clone(),
+            targets: opts.targets.clone(),
+            bindings,
+            diagnose: opts.diagnose,
+            optimize: opts.optimize.clone(),
+            future_req: opts.future_req.clone(),
+            req_dirs,
+            compare_laws: opts.compare_laws.clone(),
+            rational_relax: opts.rational_relax,
+            max_candidates: opts.max_candidates,
+            why_not: Vec::new(),
+        })?;
         return run_ir_compute("solve", global, cwd, control, stderr, |_ir, cctx| {
             compile_and_run_solve(cctx, &req)
         });
@@ -156,12 +169,26 @@ pub(crate) fn run_solve(
         return Ok((crate::interrupted_envelope("solve", sig), None, true));
     }
     let ir = ctx_loaded.lower_ir()?;
-    req.why_not = typecheck_why_not_assignments(
+    let why_not = typecheck_why_not_assignments(
         &parsed_raw,
         opts.snapshot.as_deref(),
         &ir,
         &ctx_loaded.bundle.schemas,
     )?;
+    let req = SolveRequest::try_from(SolveRequestInput {
+        change,
+        snapshot: opts.snapshot.clone(),
+        targets: opts.targets.clone(),
+        bindings,
+        diagnose: opts.diagnose,
+        optimize: opts.optimize.clone(),
+        future_req: opts.future_req.clone(),
+        req_dirs,
+        compare_laws: opts.compare_laws.clone(),
+        rational_relax: opts.rational_relax,
+        max_candidates: opts.max_candidates,
+        why_not,
+    })?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),

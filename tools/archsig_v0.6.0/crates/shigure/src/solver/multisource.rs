@@ -115,10 +115,8 @@ fn solve_multisource_inner(
         task.max_sources_subset_steps(),
         limits.max_hitting_set_steps,
     );
-    let max_results = crate::solver::runner::resolve_limit(
-        task.max_results(),
-        limits.max_hitting_set_results,
-    );
+    let max_results =
+        crate::solver::runner::resolve_limit(task.max_results(), limits.max_hitting_set_results);
     let mut steps = 0usize;
     let mut minimal_conflict_idx: Vec<Vec<usize>> = Vec::new();
     let all_indices: Vec<usize> = (0..m).collect();
@@ -347,10 +345,8 @@ fn analyze_support_goal(
         task.max_sources_subset_steps(),
         limits.max_hitting_set_steps,
     );
-    let max_results = crate::solver::runner::resolve_limit(
-        task.max_results(),
-        limits.max_hitting_set_results,
-    );
+    let max_results =
+        crate::solver::runner::resolve_limit(task.max_results(), limits.max_hitting_set_results);
     let trusted: Vec<(String, NormScalar)> = sg
         .trusted_assignments
         .iter()

@@ -13,7 +13,6 @@ use crate::shigure_bridge::{
     map_shigure_verdict, run_shigure_guarded, run_shigure_validated, shigure_checks_to_ir,
     slot_keys_to_missing_slots,
 };
-use crate::triage::resolve_named_decl;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantEvalOutcome, SlotKey};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
@@ -21,7 +20,7 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingCode, HumanGate,
     InvariantRole, IrInvariant, IrResult, NextAction, ProofScopeKind, ResourceLimitInfo,
-    ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson, resolve_named_decl,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};

@@ -43,20 +43,42 @@ pub(super) fn scalar_lit_to_ir_value(lit: &ScalarLit) -> archsig_eval::EvalResul
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(super) struct ControlOutcomeHeader<'a> {
+    pub(super) snap_id: &'a str,
+    pub(super) canonical_args: &'a str,
+    pub(super) cache_key: Option<&'a CommandCacheKey>,
+    pub(super) entity_qname: &'a str,
+    pub(super) law_module: &'a str,
+}
+
+pub(super) struct ControlOutcomeArgs<'a> {
+    pub(super) header: ControlOutcomeHeader<'a>,
+    pub(super) domain: &'a CoeffDomain,
+    pub(super) sh_out: &'a archsig_shigure::ir::result::SolverOutcome,
+    pub(super) trans_meta: &'a BTreeMap<String, TransitionMeta<'a>>,
+    pub(super) loc_law_sources: &'a BTreeMap<(String, String), &'a IrInvariant>,
+    pub(super) missing_entries: Vec<MissingSlot>,
+}
+
 pub(super) fn build_control_outcome(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    entity_qname: &str,
-    law_module: &str,
-    domain: &CoeffDomain,
-    sh_out: &archsig_shigure::ir::result::SolverOutcome,
-    trans_meta: &BTreeMap<String, TransitionMeta<'_>>,
-    loc_law_sources: &BTreeMap<(String, String), &IrInvariant>,
-    missing_entries: Vec<MissingSlot>,
+    args: ControlOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ControlOutcomeArgs {
+        header:
+            ControlOutcomeHeader {
+                snap_id,
+                canonical_args,
+                cache_key,
+                entity_qname,
+                law_module,
+            },
+        domain,
+        sh_out,
+        trans_meta,
+        loc_law_sources,
+        missing_entries,
+    } = args;
     let snap = &ctx.ir.object_model.snapshots[snap_id];
     let checks = shigure_checks_to_ir(&sh_out.applicability);
     let mut certs = BTreeMap::new();
@@ -465,17 +487,19 @@ fn collect_counterexample_locations(
     out
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn finalize_prop24_7_guarded(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    entity_qname: &str,
-    law_module: &str,
+    header: ControlOutcomeHeader<'_>,
     guarded: Vec<String>,
     msg: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ControlOutcomeHeader {
+        snap_id,
+        canonical_args,
+        cache_key,
+        entity_qname,
+        law_module,
+    } = header;
     crate::verify::safe_scheme::finalize_guarded_tla_guidance(
         ctx,
         cache_key,
@@ -492,18 +516,21 @@ pub(super) fn finalize_prop24_7_guarded(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn finalize_limit_exceeded(
     ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    entity_qname: &str,
+    header: ControlOutcomeHeader<'_>,
     limit_name: &str,
     limit: usize,
     observed: usize,
     detail: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ControlOutcomeHeader {
+        snap_id,
+        canonical_args,
+        cache_key,
+        entity_qname,
+        ..
+    } = header;
     let reason = archsig_shigure::ir::result::SilenceReason::ResourceLimitExceeded {
         limit_name: limit_name.to_owned(),
         limit: limit as u64,

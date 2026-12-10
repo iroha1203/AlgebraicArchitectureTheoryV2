@@ -4,7 +4,9 @@
 use crate::ir::provenance::{Provenance, SourceRef};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec, validate_constraint};
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::ir::validate::{ValidationError, require_non_empty, validate_scalar_lit, validate_source_ref};
+use crate::ir::validate::{
+    ValidationError, require_non_empty, validate_scalar_lit, validate_source_ref,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 多源提示の 1 観測源（由来を混同せず上書きしない、定義 19.8）。

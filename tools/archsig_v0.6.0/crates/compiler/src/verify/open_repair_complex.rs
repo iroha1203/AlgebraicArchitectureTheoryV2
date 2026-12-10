@@ -321,16 +321,20 @@ pub(crate) fn build_closed_complex(
 
     for inv in invs {
         if let Some(outcome) = collect_invariant_faces(
-            ctx,
-            snap_id,
-            snap,
-            ch,
-            &allow_fields,
+            &InvariantFaceCtx {
+                ctx,
+                snap_id,
+                snap,
+                ch,
+                allow_fields: &allow_fields,
+                domain,
+            },
             inv,
-            domain,
-            &mut cb,
-            &mut faces,
-            &mut face_counter,
+            &mut InvariantFaceOut {
+                cb: &mut cb,
+                faces: &mut faces,
+                face_counter: &mut face_counter,
+            },
         )? {
             return Ok(outcome);
         }
@@ -352,16 +356,20 @@ pub(crate) fn build_closed_complex(
         let saved_fc = face_counter;
         let mut cand_faces = Vec::new();
         match collect_invariant_faces(
-            ctx,
-            snap_id,
-            snap,
-            ch,
-            &allow_fields,
+            &InvariantFaceCtx {
+                ctx,
+                snap_id,
+                snap,
+                ch,
+                allow_fields: &allow_fields,
+                domain,
+            },
             amb_inv,
-            domain,
-            &mut cb,
-            &mut cand_faces,
-            &mut face_counter,
+            &mut InvariantFaceOut {
+                cb: &mut cb,
+                faces: &mut cand_faces,
+                face_counter: &mut face_counter,
+            },
         ) {
             Ok(None) if !cand_faces.is_empty() => {
                 extra_faces.extend(cand_faces);
@@ -405,19 +413,37 @@ pub(crate) fn build_closed_complex(
     }))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct InvariantFaceCtx<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    snap: &'a archsig_ir::IrSnapshot,
+    ch: &'a IrChange,
+    allow_fields: &'a BTreeSet<(String, String)>,
+    domain: &'a CoeffDomain,
+}
+
+struct InvariantFaceOut<'a> {
+    cb: &'a mut ComplexBuilder,
+    faces: &'a mut Vec<OpenRepairFaceSpec>,
+    face_counter: &'a mut usize,
+}
+
 fn collect_invariant_faces(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    snap: &archsig_ir::IrSnapshot,
-    ch: &IrChange,
-    allow_fields: &BTreeSet<(String, String)>,
+    fctx: &InvariantFaceCtx<'_>,
     inv: &IrInvariant,
-    domain: &CoeffDomain,
-    cb: &mut ComplexBuilder,
-    faces: &mut Vec<OpenRepairFaceSpec>,
-    face_counter: &mut usize,
+    out: &mut InvariantFaceOut<'_>,
 ) -> IrResult<Option<ComplexBuildOutcome>> {
+    let InvariantFaceCtx {
+        ctx,
+        snap_id,
+        snap,
+        ch,
+        allow_fields,
+        domain,
+    } = *fctx;
+    let cb = &mut *out.cb;
+    let faces = &mut *out.faces;
+    let face_counter = &mut *out.face_counter;
     // `when g` が変更可能フィールド（`allow \ fix`）に依存する場合、無ガード多項式を要する
     // 代数バックエンドの適用条件違反（`law.md §2.5.3`）として `ApplicabilityConditionNotMet` を返す。
     if let Some(w) = &inv.when_expr {
@@ -602,9 +628,9 @@ fn poly_lower_err_to_defect_err(
                 guarded_operations: Vec::new(),
             }))
         }
-        PolyLowerError::Unobserved(slots) => {
-            DefectErr::Unobserved(crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &slots))
-        }
+        PolyLowerError::Unobserved(slots) => DefectErr::Unobserved(
+            crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &slots),
+        ),
         PolyLowerError::UnsupportedCoeffDomain(detail) => DefectErr::UnsupportedRing(detail),
         PolyLowerError::NonPolynomial(detail)
         | PolyLowerError::EqualityExpected(detail)

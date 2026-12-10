@@ -35,12 +35,18 @@ pub fn run_solve_optimize(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let crate::solve::SolveMode::Optimize { axes, .. } = &req.mode else {
+        return Err(archsig_ir::IrError::usage(
+            "invalid_mode",
+            "expected optimize solve mode",
+        ));
+    };
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(ch.qname.clone())),
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         (
             "optimize",
-            WireJson::Arr(req.optimize.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(axes.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
 

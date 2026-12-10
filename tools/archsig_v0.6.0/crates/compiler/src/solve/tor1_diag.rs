@@ -104,14 +104,8 @@ pub(crate) fn append_derived_tor1_diagnostics(
                 for j in (i + 1)..group_polys.len() {
                     let (g1_name, p1, locs1) = &group_polys[i];
                     let (g2_name, p2, locs2) = &group_polys[j];
-                    let rep = run_tor1_pair(
-                        ctx,
-                        &prob.snapshot_id,
-                        &var_order,
-                        p1,
-                        p2,
-                        zero_fp.clone(),
-                    )?;
+                    let rep =
+                        run_tor1_pair(ctx, &prob.snapshot_id, &var_order, p1, p2, zero_fp.clone())?;
                     record_tor1_pair(
                         g1_name,
                         g2_name,

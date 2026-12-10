@@ -4,9 +4,9 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, SolveRequest, TriageRequest,
-    VerifyRequest, compile_and_run_compose, compile_and_run_diff, compile_and_run_solve,
-    compile_and_run_triage, compile_and_run_verify,
+    CompileCtx, ComposeRequest, DiffMode, DiffRequest, SolveMode, SolveRequest, TriageRequest,
+    VerifyMode, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
+    compile_and_run_solve, compile_and_run_triage, compile_and_run_verify,
 };
 use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJson, WireJsonExt};
 use common::compile_inline;
@@ -154,7 +154,11 @@ archmap MixM using MixS {
         &ctx_mix,
         &VerifyRequest {
             snapshot: Some("s0".to_owned()),
-            all_words: true,
+            mode: VerifyMode::SafeScheme {
+                entity: None,
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe: false,
+            },
             ..VerifyRequest::default()
         },
     )
@@ -320,11 +324,12 @@ archmap HolM using HolS {
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let c_req = ComposeRequest {
-        mode: ComposeMode::Merge,
+    let c_req = ComposeRequest::Merge {
+        handles: Vec::new(),
+        exposes: Vec::new(),
         correspondences: vec!["HolL.c_sym".to_owned()],
         snapshots: vec!["v_ok".to_owned()],
-        ..ComposeRequest::default()
+        change: None,
     };
     let (c_env, _) = compile_and_run_compose(&ctx_h, &c_req).unwrap();
     assert_eq!(c_env.verdict, Verdict::Refuted);
@@ -412,7 +417,11 @@ fn issue7046_ariadne_refuted_witness_dual_diagnose_and_affine_baseline_hint() {
         &SolveRequest {
             change: "L7046.fix_all".to_owned(),
             snapshot: Some("s1".to_owned()),
-            diagnose: true,
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     )

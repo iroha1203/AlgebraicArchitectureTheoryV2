@@ -1,24 +1,261 @@
-//! `solve` 用 IR 式・ガード・制約式低下ヘルパー。
+//! `solve`・`--optimize`・`--future-req` 共用 IR 式・ガード・制約式低下器 (`ChangeConstraintLowerer`)。
 
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, build_view_sub_env, expr_to_poly, int_to_scalar,
     provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::solve::lower::{LoweredConstraint, SolveLowerOutcome};
-pub(crate) use crate::solve::lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, enumerate_domain_values, eval_expr,
 };
+use archsig_ir::typed_walk::for_each_scoped_child;
 use archsig_ir::{
-    BinaryOp, FieldState, IrSnapshot, IrValue, ProvenanceRef, ResourceLimitInfo, SourceLocation,
-    TypedExpr, TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
+    BinaryOp, FieldState, IrSnapshot, IrValue, IrView, ProvenanceRef, ResourceLimitInfo,
+    SourceLocation, TypedExpr, TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::expr::QuantKind;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) struct MutableScanCtx<'a> {
+    pub(crate) ir: &'a UnifiedIr,
+    pub(crate) module_name: &'a str,
+    pub(crate) using_schemas: &'a [String],
+    pub(crate) entity_params: &'a [(String, ResolvedType)],
+    pub(crate) search_vars: &'a [String],
+    pub(crate) mutable_type_fields: &'a BTreeSet<(String, String)>,
+}
+
+struct ScanEnv<'a> {
+    ir: &'a UnifiedIr,
+    mutable_type_fields: &'a BTreeSet<(String, String)>,
+}
+
+pub(crate) fn expr_touches_mutable_or_search(expr: &TypedExpr, ctx: &MutableScanCtx<'_>) -> bool {
+    let _ = (ctx.module_name, ctx.using_schemas);
+    let mut param_types = BTreeMap::new();
+    for (pname, pty) in ctx.entity_params {
+        if let Some(tq) = entity_or_arrow_qname(pty) {
+            param_types.insert(pname.as_str(), tq);
+        }
+    }
+    let search_set: BTreeSet<&str> = ctx.search_vars.iter().map(String::as_str).collect();
+    let senv = ScanEnv {
+        ir: ctx.ir,
+        mutable_type_fields: ctx.mutable_type_fields,
+    };
+    scan_expr_mutable(expr, &senv, &param_types, &search_set, 0)
+}
+
+fn scan_expr_mutable(
+    expr: &TypedExpr,
+    senv: &ScanEnv<'_>,
+    param_types: &BTreeMap<&str, &str>,
+    search_set: &BTreeSet<&str>,
+    depth: usize,
+) -> bool {
+    if depth > 64 {
+        return true;
+    }
+    match &expr.kind {
+        TypedExprKind::Var(name) => search_set.contains(name.as_str()),
+        TypedExprKind::ViewCall { view_qname, args } => {
+            if args
+                .iter()
+                .any(|a| scan_expr_mutable(a, senv, param_types, search_set, depth))
+            {
+                return true;
+            }
+            let Some(v) = senv.ir.visibility_cover.views.get(view_qname) else {
+                return true;
+            };
+            let mut sub_pt = BTreeMap::new();
+            for ((vp, vty), arg) in v.params.iter().zip(args) {
+                if let Some(tq) = entity_or_arrow_qname(vty) {
+                    sub_pt.insert(vp.as_str(), tq);
+                } else if let TypedExprKind::Var(orig) = &arg.kind
+                    && let Some(&tq) = param_types.get(orig.as_str())
+                {
+                    sub_pt.insert(vp.as_str(), tq);
+                }
+            }
+            let empty_sv = BTreeSet::new();
+            scan_expr_mutable(&v.body, senv, &sub_pt, &empty_sv, depth + 1)
+        }
+        TypedExprKind::FieldAccess {
+            target,
+            owner_type_qname,
+            field,
+            ..
+        } => {
+            let tq = if let TypedExprKind::Var(pname) = &target.kind
+                && let Some(&ptq) = param_types.get(pname.as_str())
+            {
+                ptq
+            } else {
+                owner_type_qname.as_str()
+            };
+            if !tq.is_empty()
+                && senv
+                    .mutable_type_fields
+                    .contains(&(tq.to_owned(), field.clone()))
+            {
+                return true;
+            }
+            scan_expr_mutable(target, senv, param_types, search_set, depth)
+        }
+        TypedExprKind::Let {
+            name,
+            value: a,
+            body: b,
+        } => {
+            if scan_expr_mutable(a, senv, param_types, search_set, depth) {
+                return true;
+            }
+            let mut sub_pt = param_types.clone();
+            if let TypedExprKind::Var(orig) = &a.kind
+                && let Some(&tq) = param_types.get(orig.as_str())
+            {
+                sub_pt.insert(name.as_str(), tq);
+            } else {
+                sub_pt.remove(name.as_str());
+            }
+            let mut sub_sv = search_set.clone();
+            sub_sv.remove(name.as_str());
+            scan_expr_mutable(b, senv, &sub_pt, &sub_sv, depth)
+        }
+        TypedExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let d_hit = match domain {
+                TypedQuantDomain::Collection(e) => {
+                    scan_expr_mutable(e, senv, param_types, search_set, depth)
+                }
+                TypedQuantDomain::Type(_) => false,
+            };
+            if d_hit {
+                return true;
+            }
+            let mut next_pt = param_types.clone();
+            let mut next_sv = search_set.clone();
+            next_sv.remove(var.as_str());
+            if let TypedQuantDomain::Type(rty) = domain
+                && let Some(tq) = entity_or_arrow_qname(rty)
+            {
+                next_pt.insert(var.as_str(), tq);
+            } else {
+                next_pt.remove(var.as_str());
+            }
+            scan_expr_mutable(body, senv, &next_pt, &next_sv, depth)
+        }
+        _ => {
+            let mut hit = false;
+            for_each_scoped_child(expr, &mut |child| {
+                if hit {
+                    return;
+                }
+                if child.newly_bound.is_empty() {
+                    if scan_expr_mutable(child.expr, senv, param_types, search_set, depth) {
+                        hit = true;
+                    }
+                } else {
+                    let mut next_pt = param_types.clone();
+                    let mut next_sv = search_set.clone();
+                    for b in &child.newly_bound {
+                        next_pt.remove(b.as_str());
+                        next_sv.remove(b.as_str());
+                    }
+                    if scan_expr_mutable(child.expr, senv, &next_pt, &next_sv, depth) {
+                        hit = true;
+                    }
+                }
+            });
+            hit
+        }
+    }
+}
+
+/// `--optimize` 向けに、走査された既知数値スロット `(subject, field)` を一意な仮変数へ割り当てる収集器。
+#[derive(Default)]
+pub(crate) struct SymbolicSlotCollector {
+    pub(crate) v0_map: BTreeMap<(String, String), ScalarLit>,
+    temp_vars: BTreeMap<(String, String), String>,
+}
+
+pub(crate) struct FinalizedSymbolicInputs {
+    pub(crate) input_slots: Vec<(String, String)>,
+    pub(crate) input_vars: Vec<String>,
+    pub(crate) input_idx_map: BTreeMap<(String, String), usize>,
+    pub(crate) v0_lits: Vec<ScalarLit>,
+    pub(crate) param_subst: BTreeMap<String, PolyExpr>,
+}
+
+impl SymbolicSlotCollector {
+    pub(crate) fn register_slot(&mut self, key: (String, String), lit: ScalarLit) -> &str {
+        self.v0_map.entry(key.clone()).or_insert(lit);
+        let next_idx = self.temp_vars.len();
+        self.temp_vars
+            .entry(key)
+            .or_insert_with(|| format!("__sym_slot_{next_idx}"))
+            .as_str()
+    }
+
+    pub(crate) fn register_subject_known_slots(
+        &mut self,
+        snap: &IrSnapshot,
+        sid: &str,
+        domain: &CoeffDomain,
+    ) {
+        let Some(subj) = snap.subjects.get(sid) else {
+            return;
+        };
+        for (fname, fstate) in &subj.fields {
+            if let FieldState::Known { value, ty, .. } = fstate
+                && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
+            {
+                self.register_slot((sid.to_owned(), fname.clone()), lit);
+            }
+        }
+    }
+
+    pub(crate) fn register_tuple_known_slots(
+        &mut self,
+        snap: &IrSnapshot,
+        tup: &BTreeMap<String, String>,
+        domain: &CoeffDomain,
+    ) {
+        for sid in tup.values() {
+            self.register_subject_known_slots(snap, sid, domain);
+        }
+    }
+
+    pub(crate) fn finalize(&self) -> FinalizedSymbolicInputs {
+        let input_slots: Vec<(String, String)> = self.v0_map.keys().cloned().collect();
+        let n = input_slots.len();
+        let input_vars: Vec<String> = (0..n).map(|c| format!("__opt_in_{c}")).collect();
+        let input_idx_map: BTreeMap<(String, String), usize> = input_slots
+            .iter()
+            .enumerate()
+            .map(|(c, key)| (key.clone(), c))
+            .collect();
+        let v0_lits: Vec<ScalarLit> = input_slots.iter().map(|k| self.v0_map[k].clone()).collect();
+        let mut param_subst = BTreeMap::new();
+        for (key, temp_var) in &self.temp_vars {
+            let idx = input_idx_map[key];
+            param_subst.insert(temp_var.clone(), PolyExpr::param(&input_vars[idx]));
+        }
+        FinalizedSymbolicInputs {
+            input_slots,
+            input_vars,
+            input_idx_map,
+            v0_lits,
+            param_subst,
+        }
+    }
+}
 
 pub(crate) struct FormulaLowerAcc<'a> {
     pub(crate) ir: &'a UnifiedIr,
@@ -34,6 +271,8 @@ pub(crate) struct FormulaLowerAcc<'a> {
     pub(crate) tup: &'a BTreeMap<String, String>,
     pub(crate) post_overrides: &'a BTreeMap<(String, String), PolyExpr>,
     pub(crate) separate_pre_post: bool,
+    pub(crate) allow_inequalities: bool,
+    pub(crate) collector: Option<&'a mut SymbolicSlotCollector>,
     pub(crate) equalities: &'a mut Vec<LoweredConstraint>,
     pub(crate) inequalities_le_zero: &'a mut Vec<LoweredConstraint>,
     pub(crate) missing_acc: &'a mut BTreeSet<SlotKey>,
@@ -255,6 +494,15 @@ fn lower_binary_constraint(
             )),
         },
         BinaryOp::LtEq | BinaryOp::GtEq => {
+            if !acc.allow_inequalities {
+                return Some(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
+                    detail: "inequality constraints (`<=`, `>=`) require linear equality form in this mode".to_owned(),
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                });
+            }
             if matches!(acc.domain, CoeffDomain::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::IntegerInequalityOutOfScope,
@@ -439,13 +687,14 @@ fn lower_quant_constraint(
                                 let post_ov =
                                     acc.post_overrides.get(&(subject.clone(), fname.clone()));
                                 if acc.separate_pre_post {
-                                    if let Some(p) = field_state_to_poly_for_env(
+                                    if let Some(p) = field_state_to_poly_for_env_with_collector(
                                         &subject,
                                         fname,
                                         fstate,
                                         &subj.provenance,
                                         acc.domain,
                                         None,
+                                        acc.collector.as_deref_mut(),
                                     ) {
                                         sub.field_vars.insert((var.to_string(), fname.clone()), p);
                                     }
@@ -453,13 +702,14 @@ fn lower_quant_constraint(
                                         sub.post_field_vars
                                             .insert((var.to_string(), fname.clone()), ov.clone());
                                     }
-                                } else if let Some(p) = field_state_to_poly_for_env(
+                                } else if let Some(p) = field_state_to_poly_for_env_with_collector(
                                     &subject,
                                     fname,
                                     fstate,
                                     &subj.provenance,
                                     acc.domain,
                                     post_ov,
+                                    acc.collector.as_deref_mut(),
                                 ) {
                                     sub.field_vars.insert((var.to_string(), fname.clone()), p);
                                 }
@@ -601,6 +851,13 @@ pub(crate) struct TupleEnvArgs<'a> {
 }
 
 pub(crate) fn build_tuple_poly_env<'a>(args: TupleEnvArgs<'a>) -> PolyLowerEnv<'a> {
+    build_tuple_poly_env_with_collector(args, None)
+}
+
+pub(crate) fn build_tuple_poly_env_with_collector<'a>(
+    args: TupleEnvArgs<'a>,
+    mut collector: Option<&mut SymbolicSlotCollector>,
+) -> PolyLowerEnv<'a> {
     let mut field_vars = BTreeMap::new();
     let mut post_field_vars = BTreeMap::new();
     for (pname, sid) in args.tup {
@@ -608,21 +865,23 @@ pub(crate) fn build_tuple_poly_env<'a>(args: TupleEnvArgs<'a>) -> PolyLowerEnv<'
             continue;
         };
         for (fname, fstate) in &subj.fields {
-            let pre_pe = field_state_to_poly_for_env(
+            let pre_pe = field_state_to_poly_for_env_with_collector(
                 sid,
                 fname,
                 fstate,
                 &subj.provenance,
                 args.domain,
                 None,
+                collector.as_deref_mut(),
             );
-            let post_pe = field_state_to_poly_for_env(
+            let post_pe = field_state_to_poly_for_env_with_collector(
                 sid,
                 fname,
                 fstate,
                 &subj.provenance,
                 args.domain,
                 args.post_overrides.get(&(sid.clone(), fname.clone())),
+                collector.as_deref_mut(),
             );
             if args.separate_pre_post {
                 if let Some(p) = pre_pe {
@@ -649,20 +908,27 @@ pub(crate) fn build_tuple_poly_env<'a>(args: TupleEnvArgs<'a>) -> PolyLowerEnv<'
     }
 }
 
-fn field_state_to_poly_for_env(
+fn field_state_to_poly_for_env_with_collector(
     sid: &str,
     fname: &str,
     fstate: &FieldState,
     subj_prov: &ProvenanceRef,
     domain: &CoeffDomain,
     post_override: Option<&PolyExpr>,
+    collector: Option<&mut SymbolicSlotCollector>,
 ) -> Option<PolyExpr> {
     if let Some(ov) = post_override {
         return Some(ov.clone());
     }
     match fstate {
         FieldState::Known { value, ty, .. } => {
-            scalar_from_typed_ir_value(value, ty, domain).map(PolyExpr::constant)
+            let lit = scalar_from_typed_ir_value(value, ty, domain)?;
+            if let Some(col) = collector {
+                let var = col.register_slot((sid.to_owned(), fname.to_owned()), lit);
+                Some(PolyExpr::param(var))
+            } else {
+                Some(PolyExpr::constant(lit))
+            }
         }
         FieldState::Missing { .. } => Some(PolyExpr::unobserved(
             format!("{sid}.{fname}"),
@@ -814,5 +1080,433 @@ pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
         | ResolvedType::Owned { target: q, .. }
         | ResolvedType::Arrow(q) => Some(q.as_str()),
         _ => None,
+    }
+}
+
+/// `solve` / `--optimize` / `--future-req` 共通の `when` ガード絞り込み・式低下・固定ビュー差分低下器。
+pub(crate) struct ChangeConstraintLowerer<'a> {
+    pub(crate) ir: &'a UnifiedIr,
+    pub(crate) snap_id: &'a str,
+    pub(crate) snap: &'a IrSnapshot,
+    pub(crate) domain: &'a CoeffDomain,
+    pub(crate) control: &'a Control,
+    pub(crate) search_vars: &'a [String],
+    pub(crate) mutable_type_fields: &'a BTreeSet<(String, String)>,
+    pub(crate) allow_inequalities: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct WhenFilterPolicy {
+    pub(crate) check_mutable_guard: bool,
+    pub(crate) fail_on_missing: bool,
+    pub(crate) require_non_empty: bool,
+}
+
+pub(crate) struct WhenFilterSpec<'a> {
+    pub(crate) owner_kind_and_name: &'a str,
+    pub(crate) module_name: &'a str,
+    pub(crate) entity_params: &'a [(String, ResolvedType)],
+    pub(crate) when_expr: Option<&'a TypedExpr>,
+    pub(crate) policy: WhenFilterPolicy,
+}
+
+pub(crate) struct FixedViewLowerCall<'a> {
+    pub(crate) view: &'a IrView,
+    pub(crate) view_tuples: &'a [BTreeMap<String, String>],
+    pub(crate) arg_vars: &'a BTreeMap<String, PolyExpr>,
+    pub(crate) post_overrides: &'a BTreeMap<(String, String), PolyExpr>,
+}
+
+pub(crate) struct FormulaTupleLowerCall<'a> {
+    pub(crate) module_name: &'a str,
+    pub(crate) entity_params: &'a [(String, ResolvedType)],
+    pub(crate) expr: &'a TypedExpr,
+    pub(crate) locs: Vec<SourceLocation>,
+    pub(crate) label_prefix: &'a str,
+    pub(crate) tup: &'a BTreeMap<String, String>,
+    pub(crate) arg_vars: &'a BTreeMap<String, PolyExpr>,
+    pub(crate) post_overrides: &'a BTreeMap<(String, String), PolyExpr>,
+    pub(crate) separate_pre_post: bool,
+}
+
+impl<'a> ChangeConstraintLowerer<'a> {
+    pub(crate) fn filter_when_tuples(
+        &self,
+        spec: WhenFilterSpec<'_>,
+        raw_tuples: Vec<BTreeMap<String, String>>,
+        missing_out: &mut BTreeSet<SlotKey>,
+    ) -> Result<Vec<BTreeMap<String, String>>, SolveLowerOutcome> {
+        let WhenFilterSpec {
+            owner_kind_and_name,
+            module_name,
+            entity_params,
+            when_expr,
+            policy,
+        } = spec;
+        let Some(wexpr) = when_expr else {
+            return Ok(raw_tuples);
+        };
+        if policy.check_mutable_guard
+            && expr_touches_mutable_or_search(
+                wexpr,
+                &MutableScanCtx {
+                    ir: self.ir,
+                    module_name,
+                    using_schemas: &self.snap.using_schemas,
+                    entity_params,
+                    search_vars: self.search_vars,
+                    mutable_type_fields: self.mutable_type_fields,
+                },
+            )
+        {
+            return Err(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: format!(
+                    "{owner_kind_and_name} `when` guard references mutable or search variable (`law.md §2.5.3`)"
+                ),
+                missing_slots: BTreeSet::new(),
+                locations: Vec::new(),
+            });
+        }
+        let mut kept = Vec::new();
+        let mut w_missing = BTreeSet::new();
+        let mut w_locs = Vec::new();
+        for tup in raw_tuples {
+            match eval_fixed_when(
+                self.ir,
+                self.snap_id,
+                module_name,
+                self.snap,
+                wexpr,
+                &tup,
+                self.control,
+            ) {
+                WhenEvalResult::True => kept.push(tup),
+                WhenEvalResult::False => {}
+                WhenEvalResult::Missing { slots, locs } => {
+                    w_missing.extend(slots);
+                    w_locs.extend(locs);
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => {
+                    return Err(SolveLowerOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                        locations: Vec::new(),
+                    });
+                }
+                WhenEvalResult::Invalid(msg) => {
+                    return Err(SolveLowerOutcome::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        limit_info: None,
+                        detail: msg,
+                        missing_slots: BTreeSet::new(),
+                        locations: Vec::new(),
+                    });
+                }
+                WhenEvalResult::Interrupted(signal, detail) => {
+                    return Err(SolveLowerOutcome::Interrupted { signal, detail });
+                }
+            }
+        }
+        if policy.fail_on_missing && !w_missing.is_empty() {
+            return Err(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail: format!("{owner_kind_and_name} `when` guard depends on missing slot(s)"),
+                missing_slots: w_missing,
+                locations: w_locs,
+            });
+        }
+        if policy.require_non_empty && kept.is_empty() {
+            if !w_missing.is_empty() {
+                return Err(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::UnobservedDependency,
+                    limit_info: None,
+                    detail: format!(
+                        "{owner_kind_and_name} `when` guard depends on missing slot(s)"
+                    ),
+                    missing_slots: w_missing,
+                    locations: w_locs,
+                });
+            }
+            return Err(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                limit_info: None,
+                detail: format!("{owner_kind_and_name} `when` guard false on all subjects"),
+                missing_slots: BTreeSet::new(),
+                locations: Vec::new(),
+            });
+        }
+        missing_out.extend(w_missing);
+        Ok(kept)
+    }
+
+    pub(crate) fn lower_formula(
+        &self,
+        call: FormulaTupleLowerCall<'_>,
+        mut collector: Option<&mut SymbolicSlotCollector>,
+        equalities: &mut Vec<LoweredConstraint>,
+        inequalities_le_zero: &mut Vec<LoweredConstraint>,
+        missing_acc: &mut BTreeSet<SlotKey>,
+    ) -> Option<SolveLowerOutcome> {
+        let env = build_tuple_poly_env_with_collector(
+            TupleEnvArgs {
+                ir: self.ir,
+                snap_id: self.snap_id,
+                module_name: call.module_name,
+                snap: self.snap,
+                domain: self.domain,
+                tup: call.tup,
+                arg_vars: call.arg_vars,
+                post_overrides: call.post_overrides,
+                separate_pre_post: call.separate_pre_post,
+            },
+            collector.as_deref_mut(),
+        );
+        let mut acc = FormulaLowerAcc {
+            ir: self.ir,
+            snap_id: self.snap_id,
+            snap: self.snap,
+            module_name: call.module_name,
+            domain: self.domain,
+            label_prefix: call.label_prefix,
+            locs: call.locs,
+            entity_params: call.entity_params,
+            search_vars: self.search_vars,
+            mutable_type_fields: self.mutable_type_fields,
+            tup: call.tup,
+            post_overrides: call.post_overrides,
+            separate_pre_post: call.separate_pre_post,
+            allow_inequalities: self.allow_inequalities,
+            collector,
+            equalities,
+            inequalities_le_zero,
+            missing_acc,
+        };
+        lower_constraint_formula(call.expr, &env, &mut acc, self.control, 0)
+    }
+
+    pub(crate) fn lower_fixed_view_diffs(
+        &self,
+        call: FixedViewLowerCall<'_>,
+        mut collector: Option<&mut SymbolicSlotCollector>,
+        out_eqs: &mut Vec<LoweredConstraint>,
+        missing_acc: &mut BTreeSet<SlotKey>,
+    ) -> Result<(), SolveLowerOutcome> {
+        let FixedViewLowerCall {
+            view: vw,
+            view_tuples,
+            arg_vars,
+            post_overrides,
+        } = call;
+        let empty_post = BTreeMap::new();
+        for (ti, tup) in view_tuples.iter().enumerate() {
+            let pre_env = build_tuple_poly_env_with_collector(
+                TupleEnvArgs {
+                    ir: self.ir,
+                    snap_id: self.snap_id,
+                    module_name: &vw.module,
+                    snap: self.snap,
+                    domain: self.domain,
+                    tup,
+                    arg_vars,
+                    post_overrides: &empty_post,
+                    separate_pre_post: false,
+                },
+                collector.as_deref_mut(),
+            );
+            let post_env = build_tuple_poly_env_with_collector(
+                TupleEnvArgs {
+                    ir: self.ir,
+                    snap_id: self.snap_id,
+                    module_name: &vw.module,
+                    snap: self.snap,
+                    domain: self.domain,
+                    tup,
+                    arg_vars,
+                    post_overrides,
+                    separate_pre_post: false,
+                },
+                collector.as_deref_mut(),
+            );
+            let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
+                poly_err_to_solve_outcome(
+                    &e,
+                    Some(self.snap_id),
+                    Some(format!("fixed view `{}`: {}", vw.qname, e.message())),
+                    Vec::new(),
+                )
+            })?;
+            let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
+                poly_err_to_solve_outcome(
+                    &e,
+                    Some(self.snap_id),
+                    Some(format!("fixed view `{}`: {}", vw.qname, e.message())),
+                    Vec::new(),
+                )
+            })?;
+            let diff = PolyExpr::diff(p_post, p_pre);
+            collect_poly_missing(self.snap_id, &diff, missing_acc);
+            out_eqs.push(LoweredConstraint {
+                label: format!("fix_view_{}_t{ti}", vw.qname),
+                poly: diff,
+                locations: Vec::new(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shigure_bridge::CompileCtx;
+    use crate::{SolveRequest, compile_and_run_solve};
+    use archsig_common::control::Control;
+    use archsig_ir::{SourceFreshness, Verdict};
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn chained_field_access_when_guard_and_unknown_view_fail_closed() {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let sch = r#"
+schema S version 1 {
+  entity Parent "pa" { active: Bool "active"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; k: Q "k"; }
+}
+"#
+        .to_owned();
+        let law = r#"
+law L using S {
+  invariant required req(c: Child) when c.parent.active { c.k == 10 }
+  change chg(p: Parent, a: Bool) {
+    allow p.active = a;
+    goal p.active' == true;
+  }
+}
+"#
+        .to_owned();
+        let map = r#"
+archmap M using S {
+  origin o0 observed via runtime_observation @ "s.rs:1";
+  snapshot s1 by o0 {
+    subject p1: Parent { active = false; }
+    subject ch1: Child { parent = @s1/p1; k = 99; }
+  }
+}
+"#
+        .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let checked = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap()],
+            &[parse_archmap_file(&f3).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
+        let inv = &ir.constraint_system.invariants["L.req"];
+        let when_expr = inv.when_expr.as_ref().expect("when_expr");
+        let mutable_type_fields = BTreeSet::from([("S.Parent".to_owned(), "active".to_owned())]);
+        let ctx = MutableScanCtx {
+            ir: &ir,
+            module_name: "L",
+            using_schemas: &["S".to_owned()],
+            entity_params: &inv.entity_params,
+            search_vars: &[],
+            mutable_type_fields: &mutable_type_fields,
+        };
+        assert!(
+            expr_touches_mutable_or_search(when_expr, &ctx),
+            "chained `c.parent.active` in `when` guard must be detected as mutable"
+        );
+
+        let unknown_view = TypedExpr {
+            ty: ResolvedType::Bool,
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.nonexistent_view".to_owned(),
+                args: Vec::new(),
+            },
+        };
+        assert!(
+            expr_touches_mutable_or_search(&unknown_view, &ctx),
+            "unknown ViewCall must fail closed"
+        );
+
+        let cctx = CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &Control::unlimited(),
+            no_cache: true,
+            no_fsync: false,
+            source_freshness: SourceFreshness::Fresh,
+        };
+        let (env, _) = compile_and_run_solve(
+            &cctx,
+            &SolveRequest {
+                change: "L.chg".to_owned(),
+                snapshot: Some("s1".to_owned()),
+                targets: vec!["L.req".to_owned()],
+                ..SolveRequest::default()
+            },
+        )
+        .unwrap();
+        assert_ne!(
+            env.verdict,
+            Verdict::Established,
+            "mutable chained `when` guard must not vacate `req(ch1)` with k=99 as Established: {env:?}"
+        );
+
+        let shadowed_match = TypedExpr {
+            ty: ResolvedType::Bool,
+            kind: TypedExprKind::Match {
+                scrutinee: Box::new(TypedExpr {
+                    ty: ResolvedType::Bool,
+                    kind: TypedExprKind::Bool(true),
+                }),
+                arms: vec![archsig_ir::TypedMatchArm {
+                    pattern: archsig_ir::TypedPattern {
+                        ty: ResolvedType::Bool,
+                        kind: archsig_ir::TypedPatternKind::Var("p".to_owned()),
+                    },
+                    body: TypedExpr {
+                        ty: ResolvedType::Bool,
+                        kind: TypedExprKind::Var("p".to_owned()),
+                    },
+                }],
+            },
+        };
+        let search_vars = vec!["p".to_owned()];
+        let empty_mut = BTreeSet::new();
+        let mctx = MutableScanCtx {
+            ir: &ir,
+            module_name: "L",
+            using_schemas: &["S".to_owned()],
+            entity_params: &[],
+            search_vars: &search_vars,
+            mutable_type_fields: &empty_mut,
+        };
+        assert!(
+            !expr_touches_mutable_or_search(&shadowed_match, &mctx),
+            "Match pattern binder `p` must shadow outer search_var `p`"
+        );
     }
 }

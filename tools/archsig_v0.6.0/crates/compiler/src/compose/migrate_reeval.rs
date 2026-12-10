@@ -346,21 +346,34 @@ pub(crate) fn build_migration_candidates(
     (Vec::new(), Vec::new())
 }
 
+pub(crate) struct MigrateReevalArgs<'a> {
+    pub(crate) mig: &'a IrMigration,
+    pub(crate) start_phase: Option<&'a str>,
+    pub(crate) end_phase: Option<&'a str>,
+    pub(crate) eff_max_steps: usize,
+    pub(crate) candidates: &'a [CandidateEntry],
+    pub(crate) candidate_paths: &'a [CandidatePathInfo],
+    pub(crate) mp_out: Option<&'a SolverOutcome>,
+    pub(crate) proto_res: Option<&'a MigrateProtocolOutcome>,
+    pub(crate) established: bool,
+    pub(crate) requires_phase_path: bool,
+}
+
 /// 元の `IrMigration` の全制約（ステップ数・同時変更幅・順序・連結性・費用和・プロトコル受理/非重複・
 /// 下位ソルバの再評価フラグ）で出力候補を独立に再検算する。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn reevaluate_migration_outcome(
-    mig: &IrMigration,
-    start_phase: Option<&str>,
-    end_phase: Option<&str>,
-    eff_max_steps: usize,
-    candidates: &[CandidateEntry],
-    candidate_paths: &[CandidatePathInfo],
-    mp_out: Option<&SolverOutcome>,
-    proto_res: Option<&MigrateProtocolOutcome>,
-    established: bool,
-    requires_phase_path: bool,
-) -> MigrateReevalSummary {
+pub(crate) fn reevaluate_migration_outcome(args: &MigrateReevalArgs<'_>) -> MigrateReevalSummary {
+    let MigrateReevalArgs {
+        mig,
+        start_phase,
+        end_phase,
+        eff_max_steps,
+        candidates,
+        candidate_paths,
+        mp_out,
+        proto_res,
+        established,
+        requires_phase_path,
+    } = *args;
     let raw_steps = collect_raw_step_map(mig);
     let mut mp_blocks_ok = true;
     if let Some(mp) = mp_out

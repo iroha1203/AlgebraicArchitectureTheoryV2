@@ -3,7 +3,7 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
+use archsig_compiler::{ComposeRequest, compile_and_run_compose};
 use archsig_ir::{UndeterminedCode, UnifiedIr, Verdict, WireJsonExt};
 use common::{TempDir, compile_multi};
 use std::path::Path;
@@ -75,12 +75,12 @@ archmap CRMap using CRSch {
     let (env_cyc, ev_cyc) = run_compose(
         &ir_q,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseOne".to_owned()),
             fine: Some("FineCycle".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_ok".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: None,
         },
     );
     assert_eq!(env_cyc.verdict, Verdict::Refuted);
@@ -94,12 +94,12 @@ archmap CRMap using CRSch {
     let (env_nl_ok, ev_nl_ok) = run_compose(
         &ir_q,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseNl".to_owned()),
             fine: Some("FineNl".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_ok".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: None,
         },
     );
     assert_eq!(env_nl_ok.verdict, Verdict::Established);
@@ -113,12 +113,12 @@ archmap CRMap using CRSch {
     let (env_nl_bad, ev_nl_bad) = run_compose(
         &ir_q,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseNl".to_owned()),
             fine: Some("FineNl".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_bad".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: None,
         },
     );
     assert_eq!(env_nl_bad.verdict, Verdict::Established);
@@ -170,12 +170,12 @@ archmap FpMap using FpSch {
     let (env_fp_ok, _) = run_compose(
         &ir_fp,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CFp".to_owned()),
             fine: Some("FFpEq".to_owned()),
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             coeff_target: Some("Fp(5)".to_owned()),
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(
@@ -189,12 +189,12 @@ archmap FpMap using FpSch {
     let (env_fp_bad, _) = run_compose(
         &ir_fp,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CFp".to_owned()),
             fine: Some("FFpBad".to_owned()),
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             coeff_target: Some("Fp(5)".to_owned()),
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env_fp_bad.verdict, Verdict::Refuted);
@@ -248,12 +248,14 @@ archmap M3Map using M3Sch {
     let (env, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("M3Law.mig".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["M3Law.c12".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("M3Law.mig".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     );
     assert_eq!(
@@ -292,12 +294,10 @@ archmap InfMap using InfDataSch {
     let (env_inf, _) = run_compose(
         &ir_inf,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["InfLaw.api".to_owned()],
-            change: Some("InfLaw.ch".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("InfLaw.ch".to_owned()),
         },
     );
     assert_eq!(env_inf.verdict, Verdict::Undetermined);
@@ -349,12 +349,10 @@ law CmpOptLaw using FinVisSch {
     let (env_miss, _) = run_compose(
         &ir_fin,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["MissInvLaw.api".to_owned()],
-            change: Some("MissInvLaw.ch".to_owned()),
             snapshots: vec!["s_miss".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("MissInvLaw.ch".to_owned()),
         },
     );
     assert_eq!(env_miss.verdict, Verdict::Undetermined);
@@ -368,12 +366,10 @@ law CmpOptLaw using FinVisSch {
     let (env_opt, _) = run_compose(
         &ir_fin,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["CmpOptLaw.api".to_owned()],
-            change: Some("CmpOptLaw.ch".to_owned()),
             snapshots: vec!["s_full".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("CmpOptLaw.ch".to_owned()),
         },
     );
     assert_eq!(env_opt.verdict, Verdict::Established);
@@ -436,12 +432,12 @@ archmap F5MissMap using F5MissSch {
     let (env_miss5, _) = run_compose(
         &ir5,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
             handles: vec![h1, h2, h3],
-            change: Some("F5MissLaw.amb".to_owned()),
+            exposes: Vec::new(),
+            correspondences: Vec::new(),
             snapshots: vec!["s_miss".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("F5MissLaw.amb".to_owned()),
         },
     );
     assert_eq!(env_miss5.verdict, Verdict::Undetermined);
@@ -480,11 +476,10 @@ archmap F6MMap using F6MSch {
     let (env6_miss, _) = run_compose(
         &ir6,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s_ord".to_owned(), "s_inv_miss".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["F6MLaw.c".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: vec!["s_ord".to_owned(), "s_inv_miss".to_owned()],
+            joins: Vec::new(),
         },
     );
     assert_eq!(env6_miss.verdict, Verdict::Undetermined);
@@ -498,15 +493,14 @@ archmap F6MMap using F6MSch {
     let (env6_known, _) = run_compose(
         &ir6,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
+        &ComposeRequest::Assemble {
+            correspondences: vec!["F6MLaw.c".to_owned()],
             snapshots: vec![
                 "s_ord".to_owned(),
                 "s_inv_miss".to_owned(),
                 "s_inv_known".to_owned(),
             ],
-            correspondences: vec!["F6MLaw.c".to_owned()],
-            ..ComposeRequest::default()
+            joins: Vec::new(),
         },
     );
     assert_eq!(env6_known.verdict, Verdict::Established);
@@ -534,12 +528,13 @@ archmap F7Map using F7Sch {
     let (env7_ir, _) = run_compose(
         &ir7,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
+        &ComposeRequest::InternalReplace {
             exposes: vec!["F7Law.bnd".to_owned()],
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
+            change: None,
             before_law: Some("F7Law".to_owned()),
             after_law: Some("F7Law".to_owned()),
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env7_ir.verdict, Verdict::Undetermined);
@@ -553,12 +548,10 @@ archmap F7Map using F7Sch {
     let (env7_vis, _) = run_compose(
         &ir7,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["F7Law.bnd".to_owned()],
-            change: Some("F7Law.ch_g".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("F7Law.ch_g".to_owned()),
         },
     );
     assert_eq!(env7_vis.verdict, Verdict::Undetermined);
@@ -614,8 +607,8 @@ archmap F9Map using F9Sch {
     let (env9, _) = run_compose(
         &ir9,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Merge,
+        &ComposeRequest::Merge {
+            handles: Vec::new(),
             exposes: vec![
                 "F9Law.p1".to_owned(),
                 "F9Law.p2".to_owned(),
@@ -626,7 +619,8 @@ archmap F9Map using F9Sch {
                 "F9Law.link23".to_owned(),
                 "F9Law.link31".to_owned(),
             ],
-            ..ComposeRequest::default()
+            snapshots: Vec::new(),
+            change: None,
         },
     );
     assert_eq!(env9.verdict, Verdict::Established);
@@ -661,12 +655,10 @@ archmap F21Map using F21Sch {
     let (env_v, _) = run_compose(
         &ir_v,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["F21Law.api".to_owned()],
-            change: Some("F21Law.ch".to_owned()),
             snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
+            change: Some("F21Law.ch".to_owned()),
         },
     );
     assert_eq!(env_v.verdict, Verdict::Undetermined);
@@ -736,13 +728,12 @@ archmap CRZMap using CRZSch {
     let (env_zu, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CZUnsat".to_owned()),
             fine: Some("FZUnsat".to_owned()),
-            coeff_target: Some("Z".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_ok".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: Some("Z".to_owned()),
         },
     );
     assert_eq!(env_zu.verdict, Verdict::Established);
@@ -751,13 +742,12 @@ archmap CRZMap using CRZSch {
     let (env_zs, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CZUnsat".to_owned()),
             fine: Some("FZSat".to_owned()),
-            coeff_target: Some("Z".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_ok".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: Some("Z".to_owned()),
         },
     );
     assert_eq!(env_zs.verdict, Verdict::Refuted);
@@ -766,13 +756,12 @@ archmap CRZMap using CRZSch {
     let (env_w, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CWhen".to_owned()),
             fine: Some("FWhen".to_owned()),
-            coeff_target: Some("Z".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_ok".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: Some("Z".to_owned()),
         },
     );
     assert_eq!(env_w.verdict, Verdict::Undetermined);
@@ -787,13 +776,12 @@ archmap CRZMap using CRZSch {
     let (env_miss, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("FZSat".to_owned()),
             fine: Some("FZSat".to_owned()),
-            coeff_target: Some("Z".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["s_miss".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: Some("Z".to_owned()),
         },
     );
     assert_eq!(env_miss.verdict, Verdict::Undetermined);
@@ -810,12 +798,12 @@ archmap CRZMap using CRZSch {
     let ctx_unk = common::test_ctx_with_state(&ir_z, Some(&tmp.path), &_ctx_unk_ctl);
     let err_unk = compile_and_run_compose(
         &ctx_unk,
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("FZSat".to_owned()),
             fine: Some("FZSat".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["no_such_snap".to_owned()],
-            ..ComposeRequest::default()
+            coeff_target: None,
         },
     )
     .unwrap_err();
@@ -844,11 +832,14 @@ law MWhen using CRZSch {
     let (env_mw, _) = run_compose(
         &ir_mw,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("MWhen.mig".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["MWhen.c".to_owned()],
-            ..ComposeRequest::default()
+            snapshots: Vec::new(),
+            migration: Some("MWhen.mig".to_owned()),
+            max_steps: None,
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     );
     assert_eq!(env_mw.verdict, Verdict::Undetermined);

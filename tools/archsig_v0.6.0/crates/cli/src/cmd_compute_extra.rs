@@ -6,7 +6,7 @@ use crate::loader::{
     classify_source_freshness, load_workspace_context_with_mode, resolve_cli_path,
 };
 use archsig_common::control::{Checkpoint, Control};
-use archsig_compiler::{ComposeRequest, compile_and_run_compose};
+use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
 use archsig_ir::{IrError, SourceFreshness};
 use archsig_lang::lock::{LockCheckMode, check_lock_with_root_opts};
 use archsig_lang::source_cache::SourceFileCache;
@@ -24,24 +24,48 @@ pub(crate) fn run_compose(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let req = ComposeRequest {
-        mode: opts.mode,
-        correspondences: opts.correspondences.clone(),
-        snapshots: opts.snapshots.clone(),
-        joins: opts.joins.clone(),
-        handles: opts.handles.clone(),
-        exposes: opts.exposes.clone(),
-        change: opts.change.clone(),
-        before_law: opts.before_law.clone(),
-        after_law: opts.after_law.clone(),
-        migration: opts.migrate.clone(),
-        max_steps: opts.max_steps,
-        from_phase: opts.from_phase.clone(),
-        to_phase: opts.to_phase.clone(),
-        require_full_domain: opts.require_full_domain,
-        coarse: opts.coarse.clone(),
-        fine: opts.fine.clone(),
-        coeff_target: opts.coeff_target.clone(),
+    let req = match opts.mode {
+        ComposeMode::Assemble => ComposeRequest::Assemble {
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            joins: opts.joins.clone(),
+        },
+        ComposeMode::Merge => ComposeRequest::Merge {
+            handles: opts.handles.clone(),
+            exposes: opts.exposes.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+        },
+        ComposeMode::Visibility => ComposeRequest::Visibility {
+            exposes: opts.exposes.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+        },
+        ComposeMode::InternalReplace => ComposeRequest::InternalReplace {
+            exposes: opts.exposes.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            change: opts.change.clone(),
+            before_law: opts.before_law.clone(),
+            after_law: opts.after_law.clone(),
+        },
+        ComposeMode::Migrate => ComposeRequest::Migrate {
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            migration: opts.migrate.clone(),
+            max_steps: opts.max_steps,
+            from_phase: opts.from_phase.clone(),
+            to_phase: opts.to_phase.clone(),
+            require_full_domain: opts.require_full_domain,
+        },
+        ComposeMode::CompareReading => ComposeRequest::CompareReading {
+            coarse: opts.coarse.clone(),
+            fine: opts.fine.clone(),
+            correspondences: opts.correspondences.clone(),
+            snapshots: opts.snapshots.clone(),
+            coeff_target: opts.coeff_target.clone(),
+        },
     };
 
     crate::cmd_compute::run_ir_compute("compose", global, cwd, control, stderr, |_ir, cctx| {

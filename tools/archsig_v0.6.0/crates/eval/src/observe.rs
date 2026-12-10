@@ -97,8 +97,7 @@ pub fn plan_needed_observations(
     };
     let minimal_for_feasibility: Vec<SlotKey> =
         suggestions.iter().take(1).map(key_for_suggestion).collect();
-    let minimal_for_assignment: Vec<SlotKey> =
-        suggestions.iter().map(key_for_suggestion).collect();
+    let minimal_for_assignment: Vec<SlotKey> = suggestions.iter().map(key_for_suggestion).collect();
 
     Ok(NeededObsOutcome {
         snapshot_id: snap_id,

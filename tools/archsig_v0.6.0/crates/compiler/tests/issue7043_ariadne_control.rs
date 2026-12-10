@@ -4,8 +4,9 @@ use crate::common;
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
-    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest, compile_and_run_plan_obs,
-    compile_and_run_solve, compile_and_run_verify, run_ariadne_optimize_scope_with_stats,
+    CompileCtx, PlanObsMode, PlanObsRequest, SolveMode, SolveRequest, VerifyMode, VerifyRequest,
+    compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_verify,
+    run_ariadne_optimize_scope_with_stats,
 };
 use archsig_ir::{InterruptKind, SourceFreshness, Verdict};
 use common::{TempDir, compile_inline};
@@ -184,8 +185,10 @@ fn ariadne_optimize_scope_and_diagnose_honor_cancel_and_limits() {
     let req_opt = SolveRequest {
         change: "L7043.fix_all".to_owned(),
         snapshot: Some("s1".to_owned()),
-        optimize: vec!["scope".to_owned()],
-        diagnose: false,
+        mode: SolveMode::Optimize {
+            axes: vec!["scope".to_owned()],
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let canon = req_opt.canonical_args("s1", &ch.qname);
@@ -293,7 +296,11 @@ archmap MTor using Tor7043 {
     let mut req_no_diag = SolveRequest {
         change: "LTor.repair_xy".to_owned(),
         snapshot: Some("s1".to_owned()),
-        diagnose: false,
+        mode: archsig_compiler::SolveMode::Standard {
+            diagnose: false,
+            rational_relax: false,
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
 
@@ -310,7 +317,11 @@ archmap MTor using Tor7043 {
     assert_eq!(env_no.verdict, Verdict::Established);
     let hits_before_diag = hits_no_diag_c.load(Ordering::SeqCst);
 
-    req_no_diag.diagnose = true;
+    req_no_diag.mode = archsig_compiler::SolveMode::Standard {
+        diagnose: true,
+        rational_relax: false,
+        max_candidates: None,
+    };
     let (ctl_with_diag, hits_with_diag_c) = counting_control();
     let ctx_yes = CompileCtx {
         ir: &ir,
@@ -382,9 +393,11 @@ archmap MValFp using ValFp {
     let req = VerifyRequest {
         snapshot: Some("s1".to_owned()),
         targets: vec!["LValFp.val_inv".to_owned()],
-        all_words: true,
-        entity: Some("Counter".to_owned()),
-        param_vals: BTreeMap::from([("d".to_owned(), "0".to_owned())]),
+        mode: VerifyMode::SafeScheme {
+            entity: Some("Counter".to_owned()),
+            param_vals: BTreeMap::from([("d".to_owned(), "0".to_owned())]),
+            dual_probe: false,
+        },
         ..VerifyRequest::default()
     };
 

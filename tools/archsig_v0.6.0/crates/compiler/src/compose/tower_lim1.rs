@@ -17,7 +17,6 @@ use archsig_shigure::algebra::tower_lim1::{
 };
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum MigrateTowerOutcome {
@@ -85,14 +84,16 @@ pub(crate) fn check_migrate_correspondence_tower(
                     None,
                     keys,
                     Vec::new(),
-                    format!("unobserved slots in correspondence tower: {}", slots.join(", ")),
+                    format!(
+                        "unobserved slots in correspondence tower: {}",
+                        slots.join(", ")
+                    ),
                 ),
             ))
         }
         Ok(Err(other)) => {
             let code = match other {
-                AlgebraError::DomainMismatch { .. }
-                | AlgebraError::InvalidPrimeModulus { .. } => {
+                AlgebraError::DomainMismatch { .. } | AlgebraError::InvalidPrimeModulus { .. } => {
                     UndeterminedCode::UnsupportedCoeffRing
                 }
                 _ => UndeterminedCode::ApplicabilityConditionNotMet,
@@ -236,17 +237,15 @@ fn fatal_tower_lower_err(err: PolyLowerError) -> Result<(), MigrateTowerOutcome>
         PolyLowerError::Cancelled { signal, detail } => {
             Err(MigrateTowerOutcome::Interrupted(signal, detail))
         }
-        PolyLowerError::ResourceLimitExceeded { info, detail } => {
-            Err(MigrateTowerOutcome::Undetermined(
-                crate::compose::ComposeUndetPayload::from_eval(
-                    UndeterminedCode::ResourceLimitExceeded,
-                    Some(info),
-                    BTreeSet::new(),
-                    Vec::new(),
-                    detail,
-                ),
-            ))
-        }
+        PolyLowerError::ResourceLimitExceeded { info, detail } => Err(
+            MigrateTowerOutcome::Undetermined(crate::compose::ComposeUndetPayload::from_eval(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(info),
+                BTreeSet::new(),
+                Vec::new(),
+                detail,
+            )),
+        ),
         PolyLowerError::Unobserved(slots) => {
             let detail = format!(
                 "unobserved slot(s) in correspondence tower: {}",
@@ -263,14 +262,12 @@ fn fatal_tower_lower_err(err: PolyLowerError) -> Result<(), MigrateTowerOutcome>
                 ),
             ))
         }
-        PolyLowerError::UnsupportedCoeffDomain(msg) => {
-            Err(MigrateTowerOutcome::Undetermined(
-                crate::compose::ComposeUndetPayload::simple(
-                    UndeterminedCode::UnsupportedCoeffRing,
-                    msg,
-                ),
-            ))
-        }
+        PolyLowerError::UnsupportedCoeffDomain(msg) => Err(MigrateTowerOutcome::Undetermined(
+            crate::compose::ComposeUndetPayload::simple(
+                UndeterminedCode::UnsupportedCoeffRing,
+                msg,
+            ),
+        )),
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_) => Ok(()),
@@ -443,7 +440,7 @@ fn extract_step_from_corr(
         return Ok(None);
     };
     let bindings = ExprBindings::params_only(&var_order);
-    let Some(zero_lit) = zero_lit_for_domain(domain) else {
+    let Ok(zero_lit) = ScalarLit::zero_for(domain) else {
         return Ok(None);
     };
     let mut matrix = vec![vec![zero_lit.clone(); d]; d];
@@ -458,13 +455,13 @@ fn extract_step_from_corr(
                 return Ok(None);
             }
         };
-        let left_nz: Vec<usize> = (0..d).filter(|&i| !is_zero_lit(&row[i])).collect();
+        let left_nz: Vec<usize> = (0..d).filter(|&i| !row[i].is_zero()).collect();
         let [coord] = left_nz.as_slice() else {
             return Ok(None);
         };
-        let sign = if is_one_lit(&row[*coord], domain) {
+        let sign = if row[*coord].is_one_in(domain) {
             1i8
-        } else if is_neg_one_lit(&row[*coord], domain) {
+        } else if row[*coord].is_neg_one_in(domain) {
             -1i8
         } else {
             return Ok(None);
@@ -478,12 +475,12 @@ fn extract_step_from_corr(
         forcing[*coord] = if sign == 1 {
             rhs
         } else {
-            neg_lit_val(&rhs, domain)
+            rhs.neg_in(domain).unwrap_or(rhs)
         };
         for j in 0..d {
             let rj = &row[d + j];
             matrix[*coord][j] = if sign == 1 {
-                neg_lit_val(rj, domain)
+                rj.neg_in(domain).unwrap_or_else(|_| rj.clone())
             } else {
                 rj.clone()
             };
@@ -495,60 +492,4 @@ fn extract_step_from_corr(
 
     let _ = bindings;
     Ok(Some(TowerStepSpec { matrix, forcing }))
-}
-
-pub(crate) fn zero_lit_for_domain(domain: &CoeffDomain) -> Option<ScalarLit> {
-    match domain {
-        CoeffDomain::Z => Some(ScalarLit::int(BigInt::from(0))),
-        CoeffDomain::Q => ScalarLit::rat(BigInt::from(0), BigInt::from(1)),
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone()),
-    }
-}
-
-pub(crate) fn is_zero_lit(s: &ScalarLit) -> bool {
-    match s {
-        ScalarLit::Z(n) => n == &BigInt::from(0),
-        ScalarLit::Q { num, .. } => num == &BigInt::from(0),
-        ScalarLit::Fp { value, .. } => value == &num_bigint::BigUint::from(0u32),
-    }
-}
-
-pub(crate) fn is_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(1),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            num == &BigInt::from(1) && den == &BigInt::from(1)
-        }
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
-            modulus == p && value == &num_bigint::BigUint::from(1u32)
-        }
-        _ => false,
-    }
-}
-
-pub(crate) fn is_neg_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => n == &BigInt::from(-1),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            num == &BigInt::from(-1) && den == &BigInt::from(1)
-        }
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
-            modulus == p
-                && (BigInt::from(value.clone()) + BigInt::from(1)) == BigInt::from(p.clone())
-        }
-        _ => false,
-    }
-}
-
-pub(crate) fn neg_lit_val(s: &ScalarLit, domain: &CoeffDomain) -> ScalarLit {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => ScalarLit::int(-n),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
-            ScalarLit::rat(-num, den.clone()).unwrap_or_else(|| s.clone())
-        }
-        (ScalarLit::Fp { value, modulus: _ }, CoeffDomain::Fp(p)) => {
-            ScalarLit::fp(-BigInt::from(value.clone()), p.clone()).unwrap_or_else(|| s.clone())
-        }
-        _ => s.clone(),
-    }
 }

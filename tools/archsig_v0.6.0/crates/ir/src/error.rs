@@ -86,8 +86,7 @@ impl IrError {
     }
 
     pub fn symlink_rejected(path: &str) -> Self {
-        Self::invalid("symlink_rejected", format!("symlink `{path}` is forbidden"))
-            .with_path(path)
+        Self::invalid("symlink_rejected", format!("symlink `{path}` is forbidden")).with_path(path)
     }
 
     pub fn io_error(message: impl Into<String>) -> Self {

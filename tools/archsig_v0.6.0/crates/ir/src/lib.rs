@@ -15,6 +15,7 @@ pub mod lower_laws;
 pub mod model;
 pub mod overlay;
 pub mod provenance;
+pub mod resolve;
 pub mod store;
 pub mod subgraph_cache;
 pub mod typed;
@@ -54,6 +55,7 @@ pub use overlay::{
 pub use provenance::{
     ProvenanceRef, SourceLocation, byte_span_to_line_range, provenance_to_location,
 };
+pub use resolve::{resolve_named_decl, resolve_named_decl_fmt, resolve_named_decl_in_module};
 pub use store::{
     CommandCacheKey, HandleRef, LoadedHandle, StoredHandle, compute_handle_id,
     load_cached_response, load_evidence, load_handle, load_handle_checked, save_cached_response,

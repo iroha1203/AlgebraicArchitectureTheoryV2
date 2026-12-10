@@ -4,8 +4,8 @@ use crate::common;
 
 use archsig_common::control::{Control, Signal};
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
-    SolveRequest, TriageRequest, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
+    CompileCtx, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    TriageRequest, VerifyMode, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
     compile_and_run_verify,
 };
@@ -151,12 +151,12 @@ archmap MQ using SQ {
     let ctrl = Control::unlimited();
     let (env_q, _) = compile_and_run_compose(
         &mk_ctx(&ir_q, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseMod".to_owned()),
             fine: Some("FineMod".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["v1".to_owned()],
-            ..Default::default()
+            coeff_target: None,
         },
     )
     .unwrap();
@@ -193,13 +193,12 @@ archmap MFp using SFp {
     let ir_fp = compile_inline(schema_fp, law_fp, map_fp);
     let (env_fp, _) = compile_and_run_compose(
         &mk_ctx(&ir_fp, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseMod".to_owned()),
             fine: Some("FineMod".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["v1".to_owned()],
             coeff_target: Some("Fp(5)".to_owned()),
-            ..Default::default()
         },
     )
     .unwrap();
@@ -235,13 +234,12 @@ archmap MZ using SZ {
     let ir_z = compile_inline(schema_z, law_z, map_z);
     let (env_z, _) = compile_and_run_compose(
         &mk_ctx(&ir_z, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseMod".to_owned()),
             fine: Some("FineMod".to_owned()),
+            correspondences: Vec::new(),
             snapshots: vec!["v1".to_owned()],
             coeff_target: Some("Z".to_owned()),
-            ..Default::default()
         },
     )
     .unwrap();
@@ -299,12 +297,10 @@ archmap M using S {
     // Unobserved `when` guard slot `e1.mode` inside affine visibility -> UnobservedDependency with missing_slots
     let (env_u, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["L.ex_when".to_owned()],
-            change: Some("L.ch".to_owned()),
             snapshots: vec!["v_unobs_when".to_owned()],
-            ..Default::default()
+            change: Some("L.ch".to_owned()),
         },
     )
     .unwrap();
@@ -319,12 +315,10 @@ archmap M using S {
     // `when` guard = false (`mode = 0`) disables `ex_when`, so `dx` effect on `ok` (`e.x + e.k == 1`) is NOT observable -> Refuted
     let (env_off, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["L.ex_when".to_owned()],
-            change: Some("L.ch".to_owned()),
             snapshots: vec!["v_when_off".to_owned()],
-            ..Default::default()
+            change: Some("L.ch".to_owned()),
         },
     )
     .unwrap();
@@ -333,12 +327,10 @@ archmap M using S {
     // Control: `when` guard = true (`mode = 1`) enables `ex_when` (`reads e.x`) -> `Established`
     let (env_on, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["L.ex_when".to_owned()],
-            change: Some("L.ch".to_owned()),
             snapshots: vec!["v_when_on".to_owned()],
-            ..Default::default()
+            change: Some("L.ch".to_owned()),
         },
     )
     .unwrap();
@@ -347,12 +339,10 @@ archmap M using S {
     // `ex_mut` references mutable `e.x` inside `when` guard -> must be rejected as Undetermined (ApplicabilityConditionNotMet)
     let (env_mut, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
+        &ComposeRequest::Visibility {
             exposes: vec!["L.ex_mut".to_owned()],
-            change: Some("L.ch".to_owned()),
             snapshots: vec!["v_when_on".to_owned()],
-            ..Default::default()
+            change: Some("L.ch".to_owned()),
         },
     )
     .unwrap();
@@ -395,8 +385,12 @@ archmap M using S {
         &mk_ctx(&ir_zero, &ctrl),
         &VerifyRequest {
             snapshot: Some("v1".to_owned()),
-            all_words: true,
-            ..Default::default()
+            mode: VerifyMode::SafeScheme {
+                entity: None,
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe: false,
+            },
+            ..VerifyRequest::default()
         },
     )
     .unwrap();
@@ -432,8 +426,12 @@ archmap M using S {
         &mk_ctx(&ir_dup, &ctrl),
         &VerifyRequest {
             snapshot: Some("v1".to_owned()),
-            all_words: true,
-            ..Default::default()
+            mode: VerifyMode::SafeScheme {
+                entity: None,
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe: false,
+            },
+            ..VerifyRequest::default()
         },
     )
     .unwrap();
@@ -545,23 +543,19 @@ archmap MA using SA {
     let ir_asm = compile_inline(schema_asm, law_asm, map_asm);
     let (env_fwd, _ev_fwd) = compile_and_run_compose(
         &mk_ctx(&ir_asm, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s1".to_owned(), "s2".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["LA.match_nodes".to_owned()],
+            snapshots: vec!["s1".to_owned(), "s2".to_owned()],
             joins: vec!["Node.id == Node.id".to_owned()],
-            ..Default::default()
         },
     )
     .unwrap();
     let (env_rev, _ev_rev) = compile_and_run_compose(
         &mk_ctx(&ir_asm, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
-            snapshots: vec!["s2".to_owned(), "s1".to_owned()],
+        &ComposeRequest::Assemble {
             correspondences: vec!["LA.match_nodes".to_owned()],
+            snapshots: vec!["s2".to_owned(), "s1".to_owned()],
             joins: vec!["Node.id == Node.id".to_owned()],
-            ..Default::default()
         },
     )
     .unwrap();
@@ -620,11 +614,10 @@ archmap MH using SH {
     let ir_hol = compile_inline(schema_hol, law_hol, map_hol);
     let (env_hol, _) = compile_and_run_compose(
         &mk_ctx(&ir_hol, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
+        &ComposeRequest::Assemble {
             correspondences: vec!["LH.c_sym".to_owned()],
             snapshots: vec!["v1".to_owned(), "v2".to_owned()],
-            ..Default::default()
+            joins: Vec::new(),
         },
     )
     .unwrap();
@@ -675,14 +668,13 @@ archmap MRS using SRS {
     let ir_rep_shared = compile_inline(schema_rep_shared, law_rep_shared, map_rep_shared);
     let (env_rep_shared, _) = compile_and_run_compose(
         &mk_ctx(&ir_rep_shared, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
-            before_law: Some("BM".to_owned()),
-            after_law: Some("AM".to_owned()),
+        &ComposeRequest::InternalReplace {
             exposes: vec!["BM.pub_b".to_owned(), "AM.pub_a".to_owned()],
             correspondences: vec!["LRS.lift_shared".to_owned()],
             snapshots: vec!["v1".to_owned()],
-            ..Default::default()
+            change: None,
+            before_law: Some("BM".to_owned()),
+            after_law: Some("AM".to_owned()),
         },
     )
     .unwrap();
@@ -727,14 +719,13 @@ archmap MR using SR {
     let ir_rep = compile_inline(schema_rep, law_rep, map_rep);
     let (env_rep, _) = compile_and_run_compose(
         &mk_ctx(&ir_rep, &ctrl),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
-            before_law: Some("BM".to_owned()),
-            after_law: Some("AM".to_owned()),
+        &ComposeRequest::InternalReplace {
             exposes: vec!["BM.pub_b".to_owned(), "AM.pub_a".to_owned()],
             correspondences: vec!["LR.lift_part".to_owned()],
             snapshots: vec!["v1".to_owned()],
-            ..Default::default()
+            change: None,
+            before_law: Some("BM".to_owned()),
+            after_law: Some("AM".to_owned()),
         },
     )
     .unwrap();

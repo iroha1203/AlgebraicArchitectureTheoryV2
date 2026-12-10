@@ -218,7 +218,7 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     };
 
     let mut findings = Vec::new();
-    if dctx.req.diagnose {
+    if dctx.req.is_diagnose() {
         if let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
             dctx.ctx,
             dctx.prob,

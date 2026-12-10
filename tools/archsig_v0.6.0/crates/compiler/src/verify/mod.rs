@@ -23,13 +23,13 @@ use crate::shigure_bridge::{
     try_load_cached_compute,
 };
 use crate::verify::open_repair::run_verify_open_repair;
-use crate::verify::partial::run_verify_partial_with_jobs;
+use crate::verify::partial::{PartialVerifyArgs, run_verify_partial_with_jobs};
 use crate::verify::safe_scheme::run_verify_safe_scheme;
+pub use archsig_eval::ViolationLimit;
 use archsig_eval::{
     DEFAULT_MAX_VIOLATIONS, EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus,
-    VerifyEvalOptions, ViolationLimit, evaluate_invariants_with_limit, evaluate_view,
-    extract_overlay_from_handle, format_ir_value, resolve_invariant, resolve_target_snapshot,
-    slot_key_to_ir_type,
+    VerifyEvalOptions, evaluate_invariants_with_limit, evaluate_view, extract_overlay_from_handle,
+    format_ir_value, resolve_invariant, resolve_target_snapshot, slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
@@ -38,27 +38,106 @@ use archsig_ir::{
 };
 use std::collections::BTreeMap;
 
+/// `archsig verify` 実行モード（排他 4 モード）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VerifyMode {
+    Invariants {
+        violation_limit: Option<ViolationLimit>,
+    },
+    EvalView {
+        view: String,
+    },
+    SafeScheme {
+        entity: Option<String>,
+        param_vals: BTreeMap<String, String>,
+        dual_probe: bool,
+    },
+    ClosedScope {
+        exposes: Vec<String>,
+        change: Option<String>,
+    },
+}
+
+impl Default for VerifyMode {
+    fn default() -> Self {
+        Self::Invariants {
+            violation_limit: None,
+        }
+    }
+}
+
 /// `archsig verify` 実行要求。
 #[derive(Clone, Debug, Default)]
 pub struct VerifyRequest {
     pub snapshot: Option<String>,
     pub targets: Vec<String>,
-    pub eval_view: Option<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub on_handle: Option<String>,
-    pub all_words: bool,
-    pub entity: Option<String>,
-    pub param_vals: BTreeMap<String, String>,
-    pub dual_probe: bool,
-    pub closed_scope: bool,
-    pub exposes: Vec<String>,
-    pub change: Option<String>,
-    pub max_violations: Option<usize>,
-    pub all_violations: bool,
+    pub mode: VerifyMode,
 }
 
 impl VerifyRequest {
     pub fn canonical_args(&self, snap_id: &str) -> String {
+        let (
+            eval_view,
+            all_words,
+            entity,
+            param_vals,
+            dual_probe,
+            closed_scope,
+            exposes,
+            change,
+            violation_limit,
+        ) = match &self.mode {
+            VerifyMode::Invariants { violation_limit } => (
+                None,
+                false,
+                None,
+                None,
+                false,
+                false,
+                &[][..],
+                None,
+                *violation_limit,
+            ),
+            VerifyMode::EvalView { view } => (
+                Some(view.as_str()),
+                false,
+                None,
+                None,
+                false,
+                false,
+                &[][..],
+                None,
+                None,
+            ),
+            VerifyMode::SafeScheme {
+                entity,
+                param_vals,
+                dual_probe,
+            } => (
+                None,
+                true,
+                entity.as_deref(),
+                Some(param_vals),
+                *dual_probe,
+                false,
+                &[][..],
+                None,
+                None,
+            ),
+            VerifyMode::ClosedScope { exposes, change } => (
+                None,
+                false,
+                None,
+                None,
+                false,
+                true,
+                exposes.as_slice(),
+                change.as_deref(),
+                None,
+            ),
+        };
         let mut pairs = vec![
             ("snapshot", WireJson::Str(snap_id.to_owned())),
             (
@@ -67,9 +146,7 @@ impl VerifyRequest {
             ),
             (
                 "eval",
-                self.eval_view
-                    .as_ref()
-                    .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
+                eval_view.map_or(WireJson::Null, |v| WireJson::Str(v.to_owned())),
             ),
             (
                 "bindings",
@@ -86,40 +163,40 @@ impl VerifyRequest {
                     .as_ref()
                     .map_or(WireJson::Null, |h| WireJson::Str(h.clone())),
             ),
-            ("all_words", WireJson::Bool(self.all_words)),
+            ("all_words", WireJson::Bool(all_words)),
             (
                 "entity",
-                self.entity
-                    .as_ref()
-                    .map_or(WireJson::Null, |e| WireJson::Str(e.clone())),
+                entity.map_or(WireJson::Null, |e| WireJson::Str(e.to_owned())),
             ),
             (
                 "param_vals",
                 WireJson::Obj(
-                    self.param_vals
-                        .iter()
+                    param_vals
+                        .into_iter()
+                        .flatten()
                         .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
                         .collect(),
                 ),
             ),
-            ("dual_probe", WireJson::Bool(self.dual_probe)),
-            ("closed_scope", WireJson::Bool(self.closed_scope)),
+            ("dual_probe", WireJson::Bool(dual_probe)),
+            ("closed_scope", WireJson::Bool(closed_scope)),
             (
                 "exposes",
-                WireJson::Arr(self.exposes.iter().cloned().map(WireJson::Str).collect()),
+                WireJson::Arr(exposes.iter().cloned().map(WireJson::Str).collect()),
             ),
             (
                 "change",
-                self.change
-                    .as_ref()
-                    .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
+                change.map_or(WireJson::Null, |c| WireJson::Str(c.to_owned())),
             ),
         ];
-        if self.all_violations {
-            pairs.push(("all_violations", WireJson::Bool(true)));
-        }
-        if let Some(mv) = self.max_violations {
-            pairs.push(("max_violations", WireJson::Nat(mv as u64)));
+        match violation_limit {
+            Some(ViolationLimit::All) => {
+                pairs.push(("all_violations", WireJson::Bool(true)));
+            }
+            Some(ViolationLimit::UpTo(mv)) => {
+                pairs.push(("max_violations", WireJson::Nat(mv as u64)));
+            }
+            Some(ViolationLimit::FirstOnly) | None => {}
         }
         WireJson::obj(pairs).to_canonical_json_line()
     }
@@ -165,60 +242,41 @@ pub fn compile_and_run_verify_with_jobs(
         return Ok(hit);
     }
 
-    if req.all_words && req.closed_scope {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "cannot combine `--all-words` and `--closed-scope`",
-        ));
-    }
-    if req.max_violations == Some(0) {
-        return Err(IrError::usage(
-            "invalid_flag_value",
-            "`--max-violations` must be >= 1",
-        ));
-    }
-    if req.max_violations.is_some() && req.all_violations {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "cannot combine `--max-violations` and `--all-violations`",
-        ));
-    }
-    if (req.max_violations.is_some() || req.all_violations)
-        && (req.eval_view.is_some() || req.all_words || req.closed_scope)
-    {
-        return Err(IrError::usage(
-            "conflicting_flags",
-            "`--max-violations` / `--all-violations` cannot be combined with `--eval`, `--all-words`, or `--closed-scope`",
-        ));
-    }
-    let violation_limit = if req.all_violations {
-        ViolationLimit::All
-    } else {
-        ViolationLimit::UpTo(req.max_violations.unwrap_or(DEFAULT_MAX_VIOLATIONS))
+    let violation_limit = match &req.mode {
+        VerifyMode::SafeScheme { .. } => {
+            return run_verify_safe_scheme(ctx, &snap_id, &canon, Some(&cache_key), req);
+        }
+        VerifyMode::ClosedScope { .. } => {
+            return run_verify_open_repair(ctx, &snap_id, &canon, Some(&cache_key), req);
+        }
+        VerifyMode::EvalView { view } => {
+            return run_verify_eval_view(
+                ctx,
+                &snap_id,
+                view,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.clone()),
+                    targets: req.targets.clone(),
+                    bindings: req.bindings.clone(),
+                    overlay,
+                    excluded_subjects: None,
+                },
+                &canon,
+                Some(&cache_key),
+            );
+        }
+        VerifyMode::Invariants {
+            violation_limit: Some(ViolationLimit::UpTo(0)),
+        } => {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                "`--max-violations` must be >= 1",
+            ));
+        }
+        VerifyMode::Invariants { violation_limit } => {
+            violation_limit.unwrap_or(ViolationLimit::UpTo(DEFAULT_MAX_VIOLATIONS))
+        }
     };
-    if req.all_words {
-        return run_verify_safe_scheme(ctx, &snap_id, &canon, Some(&cache_key), req);
-    }
-    if req.closed_scope {
-        return run_verify_open_repair(ctx, &snap_id, &canon, Some(&cache_key), req);
-    }
-
-    if let Some(view_target) = &req.eval_view {
-        return run_verify_eval_view(
-            ctx,
-            &snap_id,
-            view_target,
-            &VerifyEvalOptions {
-                snapshot: Some(snap_id.clone()),
-                targets: req.targets.clone(),
-                bindings: req.bindings.clone(),
-                overlay,
-                excluded_subjects: None,
-            },
-            &canon,
-            Some(&cache_key),
-        );
-    }
 
     let opts = VerifyEvalOptions {
         snapshot: Some(snap_id.clone()),
@@ -528,23 +586,24 @@ pub fn compile_and_run_verify_with_jobs(
                                     detail,
                                 ));
                             } else if extra_actions.is_empty() {
-                                extra_actions
-                                    .extend(actions_for_undetermined(*code, None, detail));
+                                extra_actions.extend(actions_for_undetermined(*code, None, detail));
                             }
                         }
                     }
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
-                        &snap_id,
-                        &canon,
-                        Some(&cache_key),
-                        report,
-                        BTreeMap::new(),
-                        Vec::new(),
-                        vec![BackendKind::BasicEval, BackendKind::Partial],
-                        Vec::new(),
-                        non_missing_undet_findings,
-                        extra_actions,
+                        crate::verify::open_domain::OpenDomainUndetArgs {
+                            snap_id: &snap_id,
+                            canonical_args: &canon,
+                            cache_key: Some(&cache_key),
+                            open_report: report,
+                            certificates: BTreeMap::new(),
+                            extra_checks: Vec::new(),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
+                            missing_slots: Vec::new(),
+                            extra_findings: non_missing_undet_findings,
+                            extra_next_actions: extra_actions,
+                        },
                     );
                 }
             }
@@ -666,14 +725,16 @@ pub fn compile_and_run_verify_with_jobs(
     if has_missing {
         return run_verify_partial_with_jobs(
             ctx,
-            &snap_id,
-            &canon,
-            Some(&cache_key),
-            &eval_res,
-            &opts,
-            &non_missing_undet_findings,
-            unpreserved_open_refutation,
-            jobs,
+            PartialVerifyArgs {
+                snap_id: &snap_id,
+                canonical_args: &canon,
+                cache_key: Some(&cache_key),
+                eval_outcomes: &eval_res,
+                opts: &opts,
+                non_missing_undet: &non_missing_undet_findings,
+                unpreserved_open_refutation,
+                jobs,
+            },
         );
     }
 
@@ -766,16 +827,20 @@ pub fn compile_and_run_verify_with_jobs(
     if open_report.undetermined.is_some()
         || (open_report.has_type_wide_forall && !open_report.all_covered)
     {
-        return crate::verify::open_domain::finalize_open_domain_undetermined(
+        return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
             ctx,
-            &snap_id,
-            &canon,
-            Some(&cache_key),
-            open_report,
-            certificates,
-            Vec::new(),
-            vec![BackendKind::BasicEval, BackendKind::Partial],
-            Vec::new(),
+            crate::verify::open_domain::OpenDomainUndetArgs {
+                snap_id: &snap_id,
+                canonical_args: &canon,
+                cache_key: Some(&cache_key),
+                open_report,
+                certificates,
+                extra_checks: Vec::new(),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
+                missing_slots: Vec::new(),
+                extra_findings: Vec::new(),
+                extra_next_actions: Vec::new(),
+            },
         );
     }
     let mut backends_used = vec![BackendKind::BasicEval];

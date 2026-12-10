@@ -850,7 +850,10 @@ fn formula_to_poly_eqs_and_invs(
     match &expr.kind {
         TypedExprKind::Bool(true) => Ok(()),
         TypedExprKind::Bool(false) => {
-            eqs.push(PolyExpr::Const(int_to_scalar(&BigInt::from(1), &env.domain)?));
+            eqs.push(PolyExpr::Const(int_to_scalar(
+                &BigInt::from(1),
+                &env.domain,
+            )?));
             Ok(())
         }
         TypedExprKind::Binary {
@@ -876,7 +879,10 @@ fn formula_to_poly_eqs_and_invs(
                 rhs,
             } => push_diff(*op == BinaryOp::NotEq, lhs, rhs, env, eqs, invs),
             TypedExprKind::Bool(true) => {
-                eqs.push(PolyExpr::Const(int_to_scalar(&BigInt::from(1), &env.domain)?));
+                eqs.push(PolyExpr::Const(int_to_scalar(
+                    &BigInt::from(1),
+                    &env.domain,
+                )?));
                 Ok(())
             }
             TypedExprKind::Bool(false) => Ok(()),

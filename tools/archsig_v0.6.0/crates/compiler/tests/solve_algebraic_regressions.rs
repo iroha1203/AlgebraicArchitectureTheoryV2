@@ -3,7 +3,7 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{SolveRequest, compile_and_run_solve};
+use archsig_compiler::{SolveMode, SolveRequest, compile_and_run_solve};
 use archsig_ir::{
     BackendKind, NextAction, UndeterminedCode, UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
@@ -74,7 +74,10 @@ archmap OptAbsQMap using OptAbsQ {
         &SolveRequest {
             change: "OptAbsQLaw.abs_rep".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -129,7 +132,10 @@ law OptNlLaw using OptAbsQ {
         &SolveRequest {
             change: "OptNlLaw.fix_x".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -172,7 +178,10 @@ archmap OptMultiMap using OptAbsQ {
         &SolveRequest {
             change: "OptViewLaw.reb_shared".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -194,7 +203,10 @@ archmap OptMultiMap using OptAbsQ {
             change: "OptViewLaw.reb_indep".to_owned(),
             snapshot: Some("s1".to_owned()),
             bindings: bind_multi,
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -244,7 +256,10 @@ archmap OptZ2Map using OptZ2 {
         &SolveRequest {
             change: "OptZ2Law.adj".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -561,8 +576,11 @@ archmap FutMap using F4S {
             change: "FutM1.prep_free".to_owned(),
             snapshot: Some("s1".to_owned()),
             bindings: bind_a1,
-            future_req: Some("FutM1.req_tag".to_owned()),
-            req_dirs: dirs_t1.clone(),
+            mode: SolveMode::FutureReq {
+                target: "FutM1.req_tag".to_owned(),
+                req_dirs: dirs_t1.clone(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -578,8 +596,11 @@ archmap FutMap using F4S {
             change: "FutM1.prep_free".to_owned(),
             snapshot: Some("s1".to_owned()),
             bindings: bind_a2.clone(),
-            future_req: Some("FutM1.req_tag".to_owned()),
-            req_dirs: dirs_t1.clone(),
+            mode: SolveMode::FutureReq {
+                target: "FutM1.req_tag".to_owned(),
+                req_dirs: dirs_t1.clone(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -593,8 +614,11 @@ archmap FutMap using F4S {
             change: "FutM1.prep_fix".to_owned(),
             snapshot: Some("s1".to_owned()),
             bindings: bind_a2,
-            future_req: Some("FutM1.req_tag".to_owned()),
-            req_dirs: dirs_t1,
+            mode: SolveMode::FutureReq {
+                target: "FutM1.req_tag".to_owned(),
+                req_dirs: dirs_t1,
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );
@@ -607,7 +631,11 @@ archmap FutMap using F4S {
         &SolveRequest {
             change: "FutM1.prep_inv".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("FutM1.req_tag".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "FutM1.req_tag".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );

@@ -7,8 +7,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, TriageRequest, compile_and_run_compose,
-    compile_and_run_triage,
+    CompileCtx, ComposeRequest, TriageRequest, compile_and_run_compose, compile_and_run_triage,
 };
 use archsig_ir::{SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
 use common::{TempDir, compile_inline};
@@ -51,11 +50,12 @@ fn run_merge_sym(
         no_fsync: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let req = ComposeRequest {
-        mode: ComposeMode::Merge,
+    let req = ComposeRequest::Merge {
+        handles: Vec::new(),
+        exposes: Vec::new(),
         correspondences: vec![corr.to_owned()],
         snapshots: vec![snap.to_owned()],
-        ..ComposeRequest::default()
+        change: None,
     };
     let (env, ev) = compile_and_run_compose(&ctx, &req).expect("compose run");
     env.validate(true).expect("envelope valid");
@@ -459,11 +459,10 @@ archmap CompMap using CompoundSch {
     };
     let (env_asm_bad, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
+        &ComposeRequest::Assemble {
             correspondences: vec!["CompLaw.c_sym".to_owned()],
             snapshots: vec!["v_sym_ok".to_owned(), "v_sym_ok_b".to_owned()],
-            ..ComposeRequest::default()
+            joins: Vec::new(),
         },
     )
     .expect("assemble bad");
@@ -478,11 +477,10 @@ archmap CompMap using CompoundSch {
 
     let (env_asm_miss, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Assemble,
+        &ComposeRequest::Assemble {
             correspondences: vec!["CompLaw.c_sym".to_owned()],
             snapshots: vec!["v_sym_ok_b".to_owned(), "v_sym_miss".to_owned()],
-            ..ComposeRequest::default()
+            joins: Vec::new(),
         },
     )
     .expect("assemble missing slot must not crash validate");
@@ -501,13 +499,14 @@ archmap CompMap using CompoundSch {
     // compose --migrate with symmetry (Refuted and Missing -> clean Undetermined)
     let (env_mig_bad, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("CompLaw.roll".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["CompLaw.c_sym".to_owned()],
             snapshots: vec!["v_sym_ok".to_owned()],
+            migration: Some("CompLaw.roll".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate bad");
@@ -516,13 +515,14 @@ archmap CompMap using CompoundSch {
 
     let (env_mig_miss, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("CompLaw.roll".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["CompLaw.c_sym".to_owned()],
             snapshots: vec!["v_sym_miss".to_owned()],
+            migration: Some("CompLaw.roll".to_owned()),
             max_steps: Some(2),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .expect("migrate missing slot must not crash validate");

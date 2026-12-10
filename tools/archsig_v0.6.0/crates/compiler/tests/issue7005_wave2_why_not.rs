@@ -8,7 +8,9 @@
 use crate::common;
 
 use archsig_common::control::Control;
-use archsig_compiler::{CompileCtx, SolveRequest, WhyNotAssignment, compile_and_run_solve};
+use archsig_compiler::{
+    CompileCtx, SolveMode, SolveRequest, WhyNotAssignment, compile_and_run_solve,
+};
 use archsig_ir::{IrRat, IrValue, Verdict, WireJson, validate_finding_detail};
 use common::{TempDir, compile_inline};
 use std::path::Path;
@@ -84,12 +86,14 @@ archmap M using Alg {
             &SolveRequest {
                 change: "L.c_eq".to_owned(),
                 snapshot: Some("s0".to_owned()),
-                why_not: vec![WhyNotAssignment {
-                    subject: "a1".to_owned(),
-                    field: "x".to_owned(),
-                    value: Some(IrValue::Int(val.into())),
-                    raw_repr: format!("a1.x={val}"),
-                }],
+                mode: SolveMode::WhyNot {
+                    assignments: vec![WhyNotAssignment {
+                        subject: "a1".to_owned(),
+                        field: "x".to_owned(),
+                        value: Some(IrValue::Int(val.into())),
+                        raw_repr: format!("a1.x={val}"),
+                    }],
+                },
                 ..SolveRequest::default()
             },
         )
@@ -122,12 +126,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.c_eq".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(3.into())),
-                raw_repr: "a1.x=3".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(3.into())),
+                    raw_repr: "a1.x=3".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -160,12 +166,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.c_ineq".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -199,15 +207,17 @@ archmap M using Alg {
         &SolveRequest {
             change: "Fp5Law.c_fp".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "c1".to_owned(),
-                field: "f".to_owned(),
-                value: Some(IrValue::Fp {
-                    value: 4u32.into(),
-                    modulus: 5u32.into(),
-                }),
-                raw_repr: "c1.f=4 mod 5".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "c1".to_owned(),
+                    field: "f".to_owned(),
+                    value: Some(IrValue::Fp {
+                        value: 4u32.into(),
+                        modulus: 5u32.into(),
+                    }),
+                    raw_repr: "c1.f=4 mod 5".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -267,12 +277,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.coupled".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "y".to_owned(),
-                value: Some(IrValue::Int(3.into())),
-                raw_repr: "a1.y=3".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "y".to_owned(),
+                    value: Some(IrValue::Int(3.into())),
+                    raw_repr: "a1.y=3".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -305,12 +317,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.coupled".to_owned(),
             snapshot: Some("s_miss_y".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -337,12 +351,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.coupled".to_owned(),
             snapshot: Some("s_miss_y".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(1.into())),
-                raw_repr: "a1.x=1".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(1.into())),
+                    raw_repr: "a1.x=1".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -356,12 +372,14 @@ archmap M using Alg {
         &SolveRequest {
             change: "L.coupled".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: None,
-                raw_repr: "a1.x=missing".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: None,
+                    raw_repr: "a1.x=missing".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -401,15 +419,17 @@ archmap FpMap using FpSch {
         &SolveRequest {
             change: "FpLimLaw.big_fp".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "c1".to_owned(),
-                field: "f".to_owned(),
-                value: Some(IrValue::Fp {
-                    value: 1u32.into(),
-                    modulus: 7u32.into(),
-                }),
-                raw_repr: "c1.f=1 mod 7".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "c1".to_owned(),
+                    field: "f".to_owned(),
+                    value: Some(IrValue::Fp {
+                        value: 1u32.into(),
+                        modulus: 7u32.into(),
+                    }),
+                    raw_repr: "c1.f=1 mod 7".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -432,12 +452,14 @@ archmap FpMap using FpSch {
         &SolveRequest {
             change: "L.guarded".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "y".to_owned(),
-                value: Some(IrValue::Int(99.into())),
-                raw_repr: "a1.y=99".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "y".to_owned(),
+                    value: Some(IrValue::Int(99.into())),
+                    raw_repr: "a1.y=99".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -501,12 +523,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "QLaw.q_ineq".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "b1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::try_new(2.into(), 1.into()).unwrap())),
-                raw_repr: "b1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "b1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Rat(IrRat::try_new(2.into(), 1.into()).unwrap())),
+                    raw_repr: "b1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -528,12 +552,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "QLaw.q_joint".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "b1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::try_new(3.into(), 1.into()).unwrap())),
-                raw_repr: "b1.x=3".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "b1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Rat(IrRat::try_new(3.into(), 1.into()).unwrap())),
+                    raw_repr: "b1.x=3".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -553,12 +579,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "QLaw.q_inv_unique".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "b1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::try_new(0.into(), 1.into()).unwrap())),
-                raw_repr: "b1.x=0".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "b1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Rat(IrRat::try_new(0.into(), 1.into()).unwrap())),
+                    raw_repr: "b1.x=0".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -581,12 +609,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "QLaw.q_inv_free".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "b1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Rat(IrRat::try_new(4.into(), 1.into()).unwrap())),
-                raw_repr: "b1.x=4".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "b1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Rat(IrRat::try_new(4.into(), 1.into()).unwrap())),
+                    raw_repr: "b1.x=4".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -623,12 +653,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "MixLaw.c_mix".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(3.into())),
-                raw_repr: "a1.x=3".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(3.into())),
+                    raw_repr: "a1.x=3".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -717,7 +749,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
             &SolveRequest {
                 change: ch.to_owned(),
                 snapshot: Some("s0".to_owned()),
-                why_not: wn,
+                mode: SolveMode::WhyNot { assignments: wn },
                 ..SolveRequest::default()
             },
         )
@@ -790,12 +822,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "SwLaw.fin_p".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "s1".to_owned(),
-                field: "on".to_owned(),
-                value: Some(IrValue::Bool(true)),
-                raw_repr: "s1.on=true".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "s1".to_owned(),
+                    field: "on".to_owned(),
+                    value: Some(IrValue::Bool(true)),
+                    raw_repr: "s1.on=true".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -820,12 +854,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "ZLaw.c_nl_pin".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )
@@ -850,12 +886,14 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         &SolveRequest {
             change: "ZLaw.c_multi_pin".to_owned(),
             snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(2.into())),
-                raw_repr: "a1.x=2".to_owned(),
-            }],
+            mode: SolveMode::WhyNot {
+                assignments: vec![WhyNotAssignment {
+                    subject: "a1".to_owned(),
+                    field: "x".to_owned(),
+                    value: Some(IrValue::Int(2.into())),
+                    raw_repr: "a1.x=2".to_owned(),
+                }],
+            },
             ..SolveRequest::default()
         },
     )

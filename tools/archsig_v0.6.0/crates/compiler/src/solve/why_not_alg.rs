@@ -457,7 +457,7 @@ fn check_zero_param_allow(
             ctx.ir.limits.max_bigint_bits,
             ctx.control,
         ) {
-            Ok(val) if !is_zero_scalar(&val) => {
+            Ok(val) if !val.is_zero() => {
                 let is_pinned = pinned_eqs
                     .iter()
                     .any(|p| p.subject == eq.subject && p.field == eq.field);
@@ -802,13 +802,5 @@ fn map_algebra_err(err: AlgebraError) -> AlgReachability {
             missing_slots: Vec::new(),
         },
         _ => unreachable!(),
-    }
-}
-
-fn is_zero_scalar(s: &ScalarLit) -> bool {
-    match s {
-        ScalarLit::Z(n) => n == &num_bigint::BigInt::default(),
-        ScalarLit::Q { num, .. } => num == &num_bigint::BigInt::default(),
-        ScalarLit::Fp { value, .. } => value == &num_bigint::BigUint::default(),
     }
 }

@@ -5,7 +5,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
-use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
+use archsig_compiler::{ComposeRequest, compile_and_run_compose};
 use archsig_ir::{
     NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt,
     resolve_exit_code,
@@ -96,13 +96,13 @@ archmap RepMap using RepSch {
     let (env_eq, ev_eq) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
+        &ComposeRequest::InternalReplace {
             exposes: vec!["Boundary.api".to_owned()],
+            correspondences: Vec::new(),
+            snapshots: vec!["s1".to_owned()],
+            change: None,
             before_law: Some("ImplBefore".to_owned()),
             after_law: Some("ImplAfterEq".to_owned()),
-            snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env_eq.verdict, Verdict::Established);
@@ -112,13 +112,13 @@ archmap RepMap using RepSch {
     let (env_diff, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
+        &ComposeRequest::InternalReplace {
             exposes: vec!["Boundary.api".to_owned()],
+            correspondences: Vec::new(),
+            snapshots: vec!["s1".to_owned()],
+            change: None,
             before_law: Some("ImplBefore".to_owned()),
             after_law: Some("ImplAfterDiff".to_owned()),
-            snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env_diff.verdict, Verdict::Refuted);
@@ -146,13 +146,13 @@ archmap RepZMap using RepZ {
     let (env_z, _) = run_compose(
         &ir_z,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
+        &ComposeRequest::InternalReplace {
             exposes: vec!["BndZ.api".to_owned()],
+            correspondences: Vec::new(),
+            snapshots: vec!["s1".to_owned()],
+            change: None,
             before_law: Some("BefZ".to_owned()),
             after_law: Some("AftZ".to_owned()),
-            snapshots: vec!["s1".to_owned()],
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(env_z.verdict, Verdict::Undetermined);
@@ -244,12 +244,14 @@ archmap MigMap using MigSch {
     let (env_ok, ev_ok) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("MigLaw.rollout_bounded".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["MigLaw.v1_to_v2".to_owned(), "MigLaw.v2_to_v3".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("MigLaw.rollout_bounded".to_owned()),
+            max_steps: None,
+            from_phase: None,
+            to_phase: None,
             require_full_domain: true,
-            ..ComposeRequest::default()
         },
     );
     assert_eq!(
@@ -271,10 +273,14 @@ archmap MigMap using MigSch {
     let (env_ref, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MigLaw.rollout_tight_budget".to_owned()),
-            ..ComposeRequest::default()
+            max_steps: None,
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     );
     assert_eq!(env_ref.verdict, Verdict::Refuted);
@@ -283,10 +289,14 @@ archmap MigMap using MigSch {
     let (env_unb, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
+        &ComposeRequest::Migrate {
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
             migration: Some("MigLaw.rollout_unbounded".to_owned()),
-            ..ComposeRequest::default()
+            max_steps: None,
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     );
     assert_eq!(env_unb.verdict, Verdict::Undetermined);
@@ -364,13 +374,12 @@ archmap CmpMap using CmpSch {
     );
 
     // 6a. --coarse / --fine / --correspondence / --coeff-target Fp(2)
-    let req_cmp = ComposeRequest {
-        mode: ComposeMode::CompareReading,
+    let req_cmp = ComposeRequest::CompareReading {
         coarse: Some("CoarseLaw".to_owned()),
         fine: Some("FineLaw".to_owned()),
         correspondences: vec!["CmpCorr.fine_to_coarse".to_owned()],
+        snapshots: Vec::new(),
         coeff_target: Some("Fp(2)".to_owned()),
-        ..ComposeRequest::default()
     };
     let (env_1, ev_1) =
         run_compose_ctl(&ir, Some(&tmp.path), &req_cmp, &Control::unlimited(), false);
@@ -399,11 +408,12 @@ archmap CmpMap using CmpSch {
     let (env_disc, _) = run_compose(
         &ir,
         Some(&tmp.path),
-        &ComposeRequest {
-            mode: ComposeMode::CompareReading,
+        &ComposeRequest::CompareReading {
             coarse: Some("CoarseLaw".to_owned()),
             fine: Some("FineDisconn".to_owned()),
-            ..ComposeRequest::default()
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
+            coeff_target: None,
         },
     );
     assert_eq!(env_disc.verdict, Verdict::Undetermined);

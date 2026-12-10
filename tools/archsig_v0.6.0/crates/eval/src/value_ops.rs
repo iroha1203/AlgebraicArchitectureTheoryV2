@@ -386,9 +386,7 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
     if items.is_empty() {
         return Ok(match expected_ty {
             Some(ResolvedType::Z) => EvalVal::Known(IrValue::Int(BigInt::zero())),
-            Some(ResolvedType::Q) => {
-                EvalVal::Known(IrValue::Rat(IrRat::from_int(BigInt::zero())))
-            }
+            Some(ResolvedType::Q) => EvalVal::Known(IrValue::Rat(IrRat::from_int(BigInt::zero()))),
             Some(ResolvedType::Fp(p)) => EvalVal::Known(IrValue::Fp {
                 value: BigInt::zero(),
                 modulus: p.clone(),
@@ -405,11 +403,8 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
         acc = match (acc, item) {
             (IrValue::Int(a), IrValue::Int(b)) => IrValue::Int(a + b),
             (IrValue::Rat(a), IrValue::Rat(b)) => IrValue::Rat(
-                IrRat::try_new(
-                    a.num() * b.den() + b.num() * a.den(),
-                    a.den() * b.den(),
-                )
-                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
+                IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
+                    .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?,
             ),
             (
                 IrValue::Fp {
@@ -531,14 +526,12 @@ fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
         }
         (IrValue::Rat(a), IrValue::Rat(b)) => {
             let res = match op {
-                BinaryOp::Add => IrRat::try_new(
-                    a.num() * b.den() + b.num() * a.den(),
-                    a.den() * b.den(),
-                ),
-                BinaryOp::Sub => IrRat::try_new(
-                    a.num() * b.den() - b.num() * a.den(),
-                    a.den() * b.den(),
-                ),
+                BinaryOp::Add => {
+                    IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
+                }
+                BinaryOp::Sub => {
+                    IrRat::try_new(a.num() * b.den() - b.num() * a.den(), a.den() * b.den())
+                }
                 BinaryOp::Mul => IrRat::try_new(a.num() * b.num(), a.den() * b.den()),
                 _ => return Err(EvalError::invalid("unexpected arith op")),
             }

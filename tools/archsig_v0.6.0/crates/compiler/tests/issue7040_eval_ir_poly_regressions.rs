@@ -4,14 +4,13 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    CompileCtx, ComposeRequest, PlanObsMode, PlanObsRequest, SolveRequest, VerifyMode,
     VerifyRequest, compile_and_run_compose, compile_and_run_plan_obs, compile_and_run_solve,
     compile_and_run_verify,
 };
 use archsig_eval::{SlotKey, plan_needed_observations};
 use archsig_ir::{
-    FieldState, IrRat, IrValue, NextAction, SourceFreshness, UndeterminedCode, Verdict,
-    WireJsonExt,
+    FieldState, IrRat, IrValue, NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt,
 };
 use common::compile_inline;
 use num_bigint::BigInt;
@@ -83,10 +82,7 @@ archmap M using S {
         ]
     );
 
-    let missing = BTreeSet::from([
-        SlotKey::new("v1", "e1", "a"),
-        SlotKey::new("v1", "e1", "b"),
-    ]);
+    let missing = BTreeSet::from([SlotKey::new("v1", "e1", "a"), SlotKey::new("v1", "e1", "b")]);
     let plan = plan_needed_observations(&ir, Some("v1"), &missing, &[], None).unwrap();
     assert_eq!(plan.missing_slots.len(), 2);
     assert_eq!(plan.missing_slots[0].field, "b");
@@ -306,12 +302,13 @@ archmap M using S {
     let (env, _) = compile_and_run_verify(
         &mk_ctx(&ir, &ctrl),
         &VerifyRequest {
-            closed_scope: true,
             snapshot: Some("v1".to_owned()),
             targets: vec!["L.sec_ok".to_owned()],
-            exposes: vec!["L.ex".to_owned()],
-            change: Some("L.ch".to_owned()),
-            ..Default::default()
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["L.ex".to_owned()],
+                change: Some("L.ch".to_owned()),
+            },
+            ..VerifyRequest::default()
         },
     )
     .unwrap();
@@ -808,12 +805,10 @@ archmap MV using SV {
     let ctx = mk_ctx(&ir, &ctrl);
     let (env, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
-            snapshots: vec!["v1".to_owned()],
+        &ComposeRequest::Visibility {
             exposes: vec!["LV.ex".to_owned()],
+            snapshots: vec!["v1".to_owned()],
             change: Some("LV.adj".to_owned()),
-            ..Default::default()
         },
     )
     .unwrap();
@@ -875,12 +870,10 @@ archmap MNP using SNP {
     let ctx = mk_ctx(&ir, &ctrl);
     let (env, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
-            snapshots: vec!["v1".to_owned()],
+        &ComposeRequest::Visibility {
             exposes: vec!["LNP.ex".to_owned()],
+            snapshots: vec!["v1".to_owned()],
             change: Some("LNP.adj".to_owned()),
-            ..Default::default()
         },
     )
     .unwrap();
@@ -940,12 +933,10 @@ archmap MVLim using SVLim {
     let ctx = mk_ctx(&ir, &ctrl);
     let (env, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Visibility,
-            snapshots: vec!["v1".to_owned()],
+        &ComposeRequest::Visibility {
             exposes: vec!["LVLim.ex".to_owned()],
+            snapshots: vec!["v1".to_owned()],
             change: Some("LVLim.set_flag".to_owned()),
-            ..Default::default()
         },
     )
     .unwrap();
@@ -1097,12 +1088,13 @@ archmap MIR using SIR {
     let ctx = mk_ctx(&ir, &ctrl);
     let (env, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::InternalReplace,
+        &ComposeRequest::InternalReplace {
+            exposes: vec!["LIRBefore.boundary".to_owned()],
+            correspondences: Vec::new(),
+            snapshots: Vec::new(),
+            change: None,
             before_law: Some("LIRBefore".to_owned()),
             after_law: Some("LIRAfter".to_owned()),
-            exposes: vec!["LIRBefore.boundary".to_owned()],
-            ..Default::default()
         },
     )
     .unwrap();
@@ -1470,13 +1462,10 @@ archmap MMapObs using SMapObs {
         .expect("verify envelope with missing map key must validate");
     assert_eq!(env_verify.verdict, Verdict::Undetermined);
     assert!(
-        env_verify
-            .missing_slots
-            .iter()
-            .any(|ms| ms.snapshot == "v2"
-                && ms.subject == "e1"
-                && ms.field == "weights[e2]"
-                && ms.field_type == "Z"),
+        env_verify.missing_slots.iter().any(|ms| ms.snapshot == "v2"
+            && ms.subject == "e1"
+            && ms.field == "weights[e2]"
+            && ms.field_type == "Z"),
         "expected verify missing_slots to preserve weights[e2] and field_type Z, got {:?}",
         env_verify.missing_slots
     );
@@ -1500,13 +1489,10 @@ archmap MMapObs using SMapObs {
         .validate(true)
         .expect("plan-obs envelope from map-key handle must validate");
     assert!(
-        env_obs
-            .missing_slots
-            .iter()
-            .any(|ms| ms.snapshot == "v2"
-                && ms.subject == "e1"
-                && ms.field == "weights[e2]"
-                && ms.field_type == "Z"),
+        env_obs.missing_slots.iter().any(|ms| ms.snapshot == "v2"
+            && ms.subject == "e1"
+            && ms.field == "weights[e2]"
+            && ms.field_type == "Z"),
         "expected plan-obs missing_slots to retain weights[e2] with field_type Z after --target filter, got {:?}",
         env_obs.missing_slots
     );
@@ -1534,13 +1520,10 @@ archmap MMapObs using SMapObs {
         .validate(true)
         .expect("direct plan-obs envelope with missing_map_keys must validate");
     assert!(
-        env_direct
-            .missing_slots
-            .iter()
-            .any(|ms| ms.snapshot == "v2"
-                && ms.subject == "e1"
-                && ms.field == "weights[e2]"
-                && ms.field_type == "Z"),
+        env_direct.missing_slots.iter().any(|ms| ms.snapshot == "v2"
+            && ms.subject == "e1"
+            && ms.field == "weights[e2]"
+            && ms.field_type == "Z"),
         "expected direct plan-obs missing_slots to include weights[e2] with field_type Z, got {:?}",
         env_direct.missing_slots
     );
@@ -1596,10 +1579,11 @@ archmap MComplexLim using SComplexLim {
         &ctx,
         &VerifyRequest {
             snapshot: Some("v1".to_owned()),
-            closed_scope: true,
-            exposes: vec!["LComplexLim.ex".to_owned()],
-            change: Some("LComplexLim.chg".to_owned()),
-            ..Default::default()
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["LComplexLim.ex".to_owned()],
+                change: Some("LComplexLim.chg".to_owned()),
+            },
+            ..VerifyRequest::default()
         },
     )
     .unwrap();
@@ -1673,10 +1657,11 @@ archmap MAmbLim using SAmbLim {
             &VerifyRequest {
                 snapshot: Some("v1".to_owned()),
                 targets: vec!["LAmbLim.local_ok".to_owned()],
-                closed_scope: true,
-                exposes: vec!["LAmbLim.ex".to_owned()],
-                change: Some("LAmbLim.chg".to_owned()),
-                ..Default::default()
+                mode: VerifyMode::ClosedScope {
+                    exposes: vec!["LAmbLim.ex".to_owned()],
+                    change: Some("LAmbLim.chg".to_owned()),
+                },
+                ..VerifyRequest::default()
             },
         )
         .unwrap();
@@ -1868,12 +1853,10 @@ archmap MEmptyOrig using SEmptyOrig {
         let ctx = mk_ctx(&ir, &ctrl);
         let (env, _) = compile_and_run_compose(
             &ctx,
-            &ComposeRequest {
-                mode: ComposeMode::Visibility,
+            &ComposeRequest::Visibility {
                 exposes: vec!["LEmptyOrig.ex".to_owned()],
-                change: Some("LEmptyOrig.chg".to_owned()),
                 snapshots: vec!["v1".to_owned()],
-                ..Default::default()
+                change: Some("LEmptyOrig.chg".to_owned()),
             },
         )
         .expect("empty origins in compose visibility must not error with exit 65");

@@ -6,17 +6,16 @@ use crate::shigure_bridge::{
     finalize_interrupted, handle_eval_err_or_undet, map_silence_reason, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir,
 };
-use crate::verify::VerifyRequest;
 use crate::verify::open_repair_complex::{ComplexBuildOutcome, build_closed_complex};
+use crate::verify::{VerifyMode, VerifyRequest};
 use archsig_eval::{SlotKey, slot_key_to_ir_type};
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingCode, FindingKind,
-    InvariantRole,
-    IrChange, IrChangeClause, IrError, IrInvariant, IrResult, MissingSlot, NextAction,
-    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    provenance_to_location,
+    InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrResult, MissingSlot,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict,
+    WireJson, provenance_to_location,
 };
 use archsig_shigure::ir::open_repair::{OpenRepairTaskSpec, validate_open_repair_task};
 use archsig_shigure::ir::provenance::MathClause;
@@ -32,13 +31,23 @@ pub fn run_verify_open_repair(
     cache_key: Option<&CommandCacheKey>,
     req: &VerifyRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    if req.exposes.is_empty() {
+    let VerifyMode::ClosedScope {
+        exposes: req_exposes,
+        change,
+    } = &req.mode
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected closed-scope verify mode",
+        ));
+    };
+    if req_exposes.is_empty() {
         return Err(IrError::usage(
             "missing_flag",
             "`--closed-scope` requires one or more `--expose <ExposeDecl>`",
         ));
     }
-    let change_name = req.change.as_deref().ok_or_else(|| {
+    let change_name = change.as_deref().ok_or_else(|| {
         IrError::usage(
             "missing_flag",
             "`--closed-scope` requires `--change <ChangeDecl>`",
@@ -47,9 +56,9 @@ pub fn run_verify_open_repair(
     let ch = resolve_change(ctx.ir, change_name)?;
 
     // `exposed_fields` には確定公開の `reads_fields` のみを入れ、`optional_reads` は絶対に含めない。
-    let mut exposes = Vec::with_capacity(req.exposes.len());
+    let mut exposes = Vec::with_capacity(req_exposes.len());
     let mut exposed_fields = BTreeSet::new();
-    for en in &req.exposes {
+    for en in req_exposes {
         let ex = resolve_expose(ctx.ir, en)?;
         exposed_fields.extend(ex.reads_fields.iter().cloned());
         exposes.push(ex);
@@ -70,14 +79,16 @@ pub fn run_verify_open_repair(
         Err(reason) => {
             return finalize_closed_scope_undet(
                 ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                ch,
-                UndeterminedCode::UnsupportedCoeffRing,
-                reason,
-                "unsupported_coeff_ring",
-                "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+                ClosedScopeUndetArgs {
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    ch,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    reason,
+                    check_name: "unsupported_coeff_ring",
+                    check_detail: "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+                },
             );
         }
     };
@@ -93,14 +104,16 @@ pub fn run_verify_open_repair(
         ComplexBuildOutcome::UnsupportedRing(reason) => {
             return finalize_closed_scope_undet(
                 ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                ch,
-                UndeterminedCode::UnsupportedCoeffRing,
-                reason,
-                "unsupported_coeff_ring",
-                "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+                ClosedScopeUndetArgs {
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    ch,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    reason,
+                    check_name: "unsupported_coeff_ring",
+                    check_detail: "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+                },
             );
         }
         ComplexBuildOutcome::Unobserved(missing_slots) => {
@@ -240,7 +253,7 @@ pub fn run_verify_open_repair(
                     summary: format!(
                         "closed-scope repair under `{}` and expose [{}] is provably impossible (dual functional exists)",
                         ch.qname,
-                        req.exposes.join(", ")
+                        req_exposes.join(", ")
                     ),
                     findings: vec![Finding {
                         id: "f_open_imposs".to_owned(),
@@ -290,7 +303,7 @@ pub fn run_verify_open_repair(
                     summary: format!(
                         "closed-scope repair admissible under `{}` and expose [{}]",
                         ch.qname,
-                        req.exposes.join(", ")
+                        req_exposes.join(", ")
                     ),
                     findings: Vec::new(),
                     candidates: Vec::new(),
@@ -348,8 +361,7 @@ pub fn run_verify_open_repair(
                     code: FindingCode::Undetermined(code),
                     title: detail.clone(),
                     detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                        reason,
-                        &mslots,
+                        reason, &mslots,
                     ),
                     locations: Vec::new(),
                 }
@@ -484,29 +496,44 @@ fn finalize_inapplicable(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_closed_scope_undet(
         ctx,
+        ClosedScopeUndetArgs {
+            snap_id,
+            canonical_args,
+            cache_key,
+            ch,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            reason,
+            check_name: "linear_closed_cover_boundary",
+            check_detail: "nonlinear, inequality, or external boundary leak",
+        },
+    )
+}
+
+struct ClosedScopeUndetArgs<'a> {
+    snap_id: &'a str,
+    canonical_args: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    ch: &'a IrChange,
+    code: UndeterminedCode,
+    reason: String,
+    check_name: &'a str,
+    check_detail: &'a str,
+}
+
+fn finalize_closed_scope_undet(
+    ctx: &CompileCtx<'_>,
+    args: ClosedScopeUndetArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ClosedScopeUndetArgs {
         snap_id,
         canonical_args,
         cache_key,
         ch,
-        UndeterminedCode::ApplicabilityConditionNotMet,
+        code,
         reason,
-        "linear_closed_cover_boundary",
-        "nonlinear, inequality, or external boundary leak",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn finalize_closed_scope_undet(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    ch: &IrChange,
-    code: UndeterminedCode,
-    reason: String,
-    check_name: &str,
-    check_detail: &str,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+        check_name,
+        check_detail,
+    } = args;
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -653,49 +680,13 @@ fn infer_open_repair_domain(
 }
 
 fn resolve_expose<'a>(ir: &'a UnifiedIr, name: &str) -> IrResult<&'a IrExpose> {
-    if let Some(ex) = ir.visibility_cover.exposes.get(name) {
-        return Ok(ex);
-    }
-    let matches: Vec<&IrExpose> = ir
-        .visibility_cover
-        .exposes
-        .values()
-        .filter(|e| e.name == name)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(IrError::usage(
-            "unknown_target",
-            format!("unknown expose `{name}`"),
-        )),
-        _ => Err(IrError::usage(
-            "ambiguous_target",
-            format!("ambiguous expose `{name}`"),
-        )),
-    }
+    archsig_ir::resolve_named_decl_fmt(&ir.visibility_cover.exposes, name, "target", "expose", None)
+        .map(|(_, ex)| ex)
 }
 
 fn resolve_change<'a>(ir: &'a UnifiedIr, name: &str) -> IrResult<&'a IrChange> {
-    if let Some(ch) = ir.change_model.changes.get(name) {
-        return Ok(ch);
-    }
-    let matches: Vec<&IrChange> = ir
-        .change_model
-        .changes
-        .values()
-        .filter(|c| c.name == name)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(IrError::usage(
-            "unknown_target",
-            format!("unknown change `{name}`"),
-        )),
-        _ => Err(IrError::usage(
-            "ambiguous_target",
-            format!("ambiguous change `{name}`"),
-        )),
-    }
+    archsig_ir::resolve_named_decl_fmt(&ir.change_model.changes, name, "target", "change", None)
+        .map(|(_, ch)| ch)
 }
 
 fn collect_target_invs<'a>(
@@ -720,31 +711,14 @@ fn collect_target_invs<'a>(
     let mut out = Vec::with_capacity(targets.len());
     let mut seen = BTreeSet::new();
     for t in targets {
-        let inv = if let Some(exact) = ir.constraint_system.invariants.get(t) {
-            exact
-        } else {
-            let matches: Vec<&IrInvariant> = ir
-                .constraint_system
-                .invariants
-                .values()
-                .filter(|inv| inv.name == *t)
-                .collect();
-            match matches.len() {
-                1 => matches[0],
-                0 => {
-                    return Err(IrError::usage(
-                        "unknown_target",
-                        format!("unknown invariant `{t}` for `--closed-scope`"),
-                    ));
-                }
-                _ => {
-                    return Err(IrError::usage(
-                        "ambiguous_target",
-                        format!("ambiguous invariant `{t}` for `--closed-scope`"),
-                    ));
-                }
-            }
-        };
+        let (_, inv) = archsig_ir::resolve_named_decl_fmt(
+            &ir.constraint_system.invariants,
+            t,
+            "target",
+            "invariant",
+            None,
+        )
+        .map_err(|e| IrError::usage(e.code, format!("{} for `--closed-scope`", e.message)))?;
         if seen.insert(inv.qname.as_str()) {
             out.push(inv);
         }

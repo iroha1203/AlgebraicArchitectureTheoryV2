@@ -8,7 +8,6 @@ use crate::shigure_bridge::{
 };
 use crate::solve::SolveRequest;
 use crate::solve::diagnose::{DiagnoseInput, DiagnoseOutcome, diagnose_refuted};
-use crate::solve::halfspace::{HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace};
 use crate::solve::lower::LoweredSolveProblem;
 use crate::solve::restore::{
     rat_slice_to_param_map, restore_and_reeval_candidate, sort_and_reindex_candidates,
@@ -21,6 +20,9 @@ use archsig_ir::{
     SourceLocation, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::ExprBindings;
+use archsig_shigure::algebra::halfspace::{
+    HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace,
+};
 use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::result::SilenceReason;
@@ -173,7 +175,7 @@ pub(crate) fn finalize_candidates_established(
         Vec::new()
     };
 
-    if dctx.req.diagnose
+    if dctx.req.is_diagnose()
         && let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
             dctx.ctx,
             dctx.prob,
@@ -185,7 +187,7 @@ pub(crate) fn finalize_candidates_established(
     {
         return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
     }
-    if dctx.req.diagnose
+    if dctx.req.is_diagnose()
         && let Err(eval_err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
             dctx.ctx,
             dctx.prob,
@@ -252,7 +254,7 @@ pub(crate) fn finalize_refuted_with_diagnosis(
             z_affine,
             has_open_conditions,
             has_ineq,
-            explicit_diagnose: dctx.req.diagnose,
+            explicit_diagnose: dctx.req.is_diagnose(),
         },
     )? {
         DiagnoseOutcome::Done(d) => d,
@@ -711,10 +713,7 @@ pub(crate) fn algebra_err_to_eval_err_in_snapshot(
             limit,
             observed,
             detail,
-        } => EvalError::resource_limit(
-            ResourceLimitInfo::new(limit_name, limit, observed),
-            detail,
-        ),
+        } => EvalError::resource_limit(ResourceLimitInfo::new(limit_name, limit, observed), detail),
         AlgebraError::UnobservedDependency { slots } => EvalError::undetermined_with_missing(
             UndeterminedCode::UnobservedDependency,
             format!("unobserved slots: {}", slots.join(", ")),
@@ -902,7 +901,7 @@ pub(crate) fn solve_q_halfspace(
         &dctx.ctx.ir.limits,
         dctx.ctx.control,
     ) {
-        HalfspaceOutcome::Interrupted { signal, detail } => finalize_interrupted(
+        Err(AlgebraError::Cancelled { signal, detail }) => finalize_interrupted(
             dctx.ctx,
             "solve",
             dctx.canon,
@@ -911,11 +910,24 @@ pub(crate) fn solve_q_halfspace(
             vec![BackendKind::RationalHalfspace],
             dctx.inputs_doc.clone(),
         ),
-        HalfspaceOutcome::Undetermined {
-            code,
-            limit_info,
-            detail,
-        } => {
+        Err(err) => {
+            let (code, limit_info, detail) = match err {
+                AlgebraError::ResourceLimitExceeded {
+                    limit_name,
+                    limit,
+                    observed,
+                    detail,
+                } => (
+                    UndeterminedCode::ResourceLimitExceeded,
+                    Some(ResourceLimitInfo::new(limit_name, limit, observed)),
+                    detail,
+                ),
+                other => (
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    None,
+                    other.to_string(),
+                ),
+            };
             let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
             finalize_silence(SilenceArgs {
                 ctx: dctx.ctx,
@@ -930,11 +942,11 @@ pub(crate) fn solve_q_halfspace(
                 inputs_doc: dctx.inputs_doc.clone(),
             })
         }
-        HalfspaceOutcome::Feasible {
+        Ok(HalfspaceOutcome::Feasible {
             points,
             has_freedom,
             verified,
-        } => {
+        }) => {
             let param_sets: Vec<_> = points
                 .iter()
                 .map(|p| rat_slice_to_param_map(dctx.var_order.vars(), p))
@@ -964,7 +976,7 @@ pub(crate) fn solve_q_halfspace(
                 },
             )
         }
-        HalfspaceOutcome::Infeasible { certificate } => {
+        Ok(HalfspaceOutcome::Infeasible { certificate }) => {
             let mut certs = BTreeMap::new();
             let farkas_wire = WireJson::obj([
                 (
@@ -1017,9 +1029,7 @@ pub(crate) fn solve_q_halfspace(
                 id: "f_farkas".to_owned(),
                 kind: FindingKind::Obstruction,
                 severity: Severity::Blocking,
-                code: FindingCode::Domain(
-                    archsig_ir::DomainFindingCode::FarkasHalfspaceInfeasible,
-                ),
+                code: FindingCode::Domain(archsig_ir::DomainFindingCode::FarkasHalfspaceInfeasible),
                 title: format!(
                     "有理半空間制約は矛盾しています（IIS: {}）",
                     certificate.iis_labels.join(", ")

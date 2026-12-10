@@ -8,7 +8,6 @@ use crate::shigure_bridge::{
     finalize_compute_outcome, finalize_undetermined_outcome, handle_eval_error,
     slot_keys_to_missing_slots,
 };
-use crate::triage::resolve_named_decl;
 use archsig_common::control::Checkpoint;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
@@ -18,7 +17,7 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate, IrError,
     IrExposeClause, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, Verdict, WireJson,
+    SourceLocation, UndeterminedCode, Verdict, WireJson, resolve_named_decl,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

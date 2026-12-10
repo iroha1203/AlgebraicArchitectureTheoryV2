@@ -9,7 +9,7 @@ use crate::shigure_bridge::{
     handle_eval_err_or_undet, handle_eval_error, map_shigure_verdict, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
-use crate::triage::{TriageRequest, resolve_named_decl};
+use crate::triage::TriageRequest;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{EvalVal, SlotKey, format_ir_value};
@@ -17,9 +17,9 @@ use archsig_ir::model::{FieldState, IrExpose, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, HumanGate,
-    IrExposeClause,
-    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
-    TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
+    IrExposeClause, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson,
+    provenance_to_location, resolve_named_decl,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::congruence::{OpOutputRecord, PredicateRecord};

@@ -11,8 +11,8 @@ use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, handle_eval_err_or_undet,
-    run_shigure_guarded, run_shigure_validated,
+    CompileCtx, eval_err_to_ir, handle_eval_err_or_undet, run_shigure_guarded,
+    run_shigure_validated,
 };
 use crate::solve::lower_expr::{
     MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
@@ -29,9 +29,8 @@ use archsig_shigure::ir::multi_lift::{
     validate_multi_lift_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_multi_lift_task;
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_merge_triple_lift_with_preloaded(
@@ -41,19 +40,31 @@ pub fn run_merge_triple_lift_with_preloaded(
     req: &ComposeRequest,
     preloaded: Option<(Vec<SnapshotOverlay>, String)>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let ComposeRequest::Merge {
+        handles,
+        snapshots,
+        change,
+        ..
+    } = req
+    else {
+        return Err(archsig_ir::IrError::usage(
+            "invalid_mode",
+            "expected Merge compose mode",
+        ));
+    };
     let backends = vec![BackendKind::MultiLift];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("merge_triple_lift".to_owned())),
         (
             "handles",
-            WireJson::Arr(req.handles.iter().cloned().map(WireJson::Str).collect()),
+            WireJson::Arr(handles.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
     let (overlays, auto_snap) = match preloaded {
         Some(v) => v,
-        None => load_overlays_from_handles(ctx, &req.handles)?,
+        None => load_overlays_from_handles(ctx, handles)?,
     };
-    let snap_id = if let Some(explicit) = req.snapshots.first() {
+    let snap_id = if let Some(explicit) = snapshots.first() {
         resolve_target_snapshot(ctx.ir, Some(explicit)).map_err(eval_err_to_ir)?
     } else {
         auto_snap
@@ -63,7 +74,7 @@ pub fn run_merge_triple_lift_with_preloaded(
     // 周囲調整空間: --change があれば its allows 対象、無ければ全 PR の変更フィールド和集合
     let mut ambient_type_fields: BTreeSet<(String, String)> = BTreeSet::new();
     let mut ambient_slots: BTreeSet<(String, String)> = BTreeSet::new();
-    if let Some(ch_name) = &req.change {
+    if let Some(ch_name) = change {
         let ch = resolve_change_ir(ctx.ir, ch_name)?;
         for a in &ch.allows {
             ambient_type_fields.insert(a.type_field.clone());
@@ -218,8 +229,7 @@ pub fn run_merge_triple_lift_with_preloaded(
 
     if vars.is_empty() {
         if !unobserved.is_empty() {
-            let key_set =
-                crate::shigure_bridge::raw_slots_to_keys(Some(&snap_id), &unobserved);
+            let key_set = crate::shigure_bridge::raw_slots_to_keys(Some(&snap_id), &unobserved);
             let missing_slots =
                 crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap_id, &key_set);
             let detail = format!(
@@ -348,7 +358,11 @@ pub fn run_merge_triple_lift_with_preloaded(
                     WhenEvalResult::False => continue,
                     WhenEvalResult::Missing { slots, .. } => {
                         for k in slots {
-                            unobserved.push(format!("{snap_id}.{}.{}", k.subject, k.display_field()));
+                            unobserved.push(format!(
+                                "{snap_id}.{}.{}",
+                                k.subject,
+                                k.display_field()
+                            ));
                         }
                         continue;
                     }
@@ -510,7 +524,8 @@ pub fn run_merge_triple_lift_with_preloaded(
                     if let Some(ty) = slot_tys.get(slot_key)
                         && let Some(lit) = scalar_from_typed_ir_value(val, ty, &domain)
                     {
-                        sub_scalar(&lit, &b, &domain)
+                        lit.sub_in(&b, &domain)
+                            .unwrap_or_else(|_| zero_lit_domain(&domain))
                     } else {
                         return finalize_compose_undet(
                             ctx,
@@ -608,7 +623,8 @@ pub fn run_merge_triple_lift_with_preloaded(
             return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }
     };
-    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)) {
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    {
         Ok(o) => o,
         Err(e) => {
             return crate::compose::eval_err_to_compose_interrupted_or_ir(
@@ -619,7 +635,7 @@ pub fn run_merge_triple_lift_with_preloaded(
     let cand_payload = sh_out.to_json();
     let summary = format!(
         "triple_lift merge across {} PR handle(s): {}",
-        req.handles.len(),
+        handles.len(),
         sh_out.verdict.wire()
     );
     let cands = if matches!(
@@ -658,24 +674,4 @@ pub fn run_merge_triple_lift_with_preloaded(
         },
         &sh_out,
     )
-}
-
-fn sub_scalar(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> ScalarLit {
-    match (a, b, domain) {
-        (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z) => ScalarLit::Z(x - y),
-        (ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }, CoeffDomain::Q) => {
-            ScalarLit::rat(an * bd - bn * ad, ad * bd).unwrap_or_else(|| zero_lit_domain(domain))
-        }
-        (ScalarLit::Fp { value: av, .. }, ScalarLit::Fp { value: bv, .. }, CoeffDomain::Fp(p)) => {
-            let diff =
-                (BigInt::from(av.clone()) - BigInt::from(bv.clone())) % BigInt::from(p.clone());
-            let norm = if diff < BigInt::from(0) {
-                diff + BigInt::from(p.clone())
-            } else {
-                diff
-            };
-            ScalarLit::fp(norm, p.clone()).unwrap_or_else(|| zero_lit_domain(domain))
-        }
-        _ => zero_lit_domain(domain),
-    }
 }

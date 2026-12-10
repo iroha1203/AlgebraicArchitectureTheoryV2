@@ -11,14 +11,13 @@ use archsig_ir::{
     UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::{
     IdempotentChoiceSpec, build_idempotent_constraints_polyexpr, linearize_branch_polyexpr,
     unique_indicator_names, verify_idempotent_point,
 };
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_bigint::{BigInt, BigUint};
-use num_traits::{One, Zero};
+use num_bigint::BigInt;
+use num_traits::One;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 有限離散探索変数（`Bool` / 有限 `data` / `Unit`）の直交冪等指示変数メタデータ。
@@ -74,20 +73,6 @@ fn is_discrete_finite_ty_depth(ty: &ResolvedType, ir: &UnifiedIr, depth: usize) 
             .iter()
             .all(|t| is_discrete_finite_ty_depth(t, ir, depth + 1)),
         _ => false,
-    }
-}
-
-pub(crate) fn zero_lit_for(domain: &CoeffDomain) -> ScalarLit {
-    match domain {
-        CoeffDomain::Z => ScalarLit::Z(BigInt::zero()),
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::zero(),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => ScalarLit::Fp {
-            value: BigUint::zero(),
-            modulus: m.clone(),
-        },
     }
 }
 
@@ -370,7 +355,7 @@ pub(crate) fn linearize_branch_polys_weighted(
     single_indicators: Option<&[String]>,
     domain: &CoeffDomain,
 ) -> PolyExpr {
-    let zero_lit = zero_lit_for(domain);
+    let zero_lit = ScalarLit::zero_for(domain).unwrap_or_else(|_| ScalarLit::int(0));
     if let Some(inds) = single_indicators
         && inds.len() == branch_polys.len()
     {
@@ -399,7 +384,8 @@ pub(crate) fn linearize_branch_constraints(
     if max_len == 0 {
         return Vec::new();
     }
-    let zero_poly = PolyExpr::Const(zero_lit_for(domain));
+    let zero_poly =
+        PolyExpr::Const(ScalarLit::zero_for(domain).unwrap_or_else(|_| ScalarLit::int(0)));
     let mut out = Vec::with_capacity(max_len);
     for m in 0..max_len {
         let polys: Vec<PolyExpr> = branch_lists
@@ -438,7 +424,7 @@ pub(crate) fn reconstruct_discrete_assignments(
             let lit = param_lits
                 .get(iv)
                 .ok_or_else(|| EvalError::invalid(format!("missing discrete indicator `{iv}`")))?;
-            rats.push(scalar_lit_to_rat(lit)?);
+            rats.push(lit.to_rat_lossless());
         }
         let active = verify_idempotent_point(&rats).ok_or_else(|| {
             EvalError::invalid(format!(
@@ -469,14 +455,4 @@ pub(crate) fn format_discrete_param_assignments(
         .iter()
         .map(|(k, v)| (k.clone(), format_ir_value(v)))
         .collect()
-}
-
-fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, EvalError> {
-    match lit {
-        ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
-        ScalarLit::Q { num, den } => {
-            Rat::new(num.clone(), den.clone()).ok_or_else(|| EvalError::invalid("zero den"))
-        }
-        ScalarLit::Fp { value, modulus: _ } => Ok(Rat::from_int(BigInt::from(value.clone()))),
-    }
 }

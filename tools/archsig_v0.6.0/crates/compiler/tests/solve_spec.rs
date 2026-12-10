@@ -5,7 +5,7 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
-    SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
+    SolveMode, SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
 use archsig_ir::{
     BackendKind, InterruptKind, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict,
@@ -200,7 +200,11 @@ archmap ZMap using IntDom {
         &SolveRequest {
             change: "ZLaw.shift".to_owned(),
             snapshot: Some("s1".to_owned()),
-            max_candidates: Some(4),
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                max_candidates: Some(4),
+            },
             ..SolveRequest::default()
         },
         false,
@@ -238,7 +242,11 @@ law ZObs using IntDom {
         &SolveRequest {
             change: "ZObs.nudge".to_owned(),
             snapshot: Some("s1".to_owned()),
-            rational_relax: true,
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: true,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
         false,
@@ -294,7 +302,11 @@ fn path3_rational_halfspace_billing_e2e_farkas_iis_and_quantifier() {
         &SolveRequest {
             change: "BillingRules.adjust_discount".to_owned(),
             snapshot: Some("v1".to_owned()),
-            max_candidates: Some(3),
+            mode: SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                max_candidates: Some(3),
+            },
             ..SolveRequest::default()
         },
         false,

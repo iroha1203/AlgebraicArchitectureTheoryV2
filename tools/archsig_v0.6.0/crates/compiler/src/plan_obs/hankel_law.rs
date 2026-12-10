@@ -7,10 +7,11 @@ use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
     run_shigure_validated, slot_keys_to_missing_slots,
 };
-use crate::triage::resolve_named_decl;
 use archsig_common::control::Signal;
 use archsig_ir::model::{FieldState, IrTrace};
-use archsig_ir::{IrError, IrExposeClause, MissingSlot, NextAction, UndeterminedCode};
+use archsig_ir::{
+    IrError, IrExposeClause, MissingSlot, NextAction, UndeterminedCode, resolve_named_decl,
+};
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::HankelSynthesisDetail;
@@ -21,7 +22,6 @@ use archsig_shigure::ir::provenance::Provenance;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_shigure::solve_hankel_realization_task;
 use num_bigint::BigInt;
-use num_integer::Integer;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,54 +94,7 @@ pub(crate) fn mat_vec_mul(
     vec: &[ScalarLit],
     domain: &CoeffDomain,
 ) -> Option<Vec<ScalarLit>> {
-    let zero = int_to_scalar(&BigInt::zero(), domain).ok()?;
-    let mut res = Vec::with_capacity(mat.len());
-    for row in mat {
-        if row.len() != vec.len() {
-            return None;
-        }
-        let mut acc = zero.clone();
-        for (a, x) in row.iter().zip(vec) {
-            let prod = scalar_mul(a, x, domain)?;
-            acc = scalar_add(&acc, &prod, domain)?;
-        }
-        res.push(acc);
-    }
-    Some(res)
-}
-
-fn scalar_add(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Option<ScalarLit> {
-    match (domain, a, b) {
-        (CoeffDomain::Z, ScalarLit::Z(x), ScalarLit::Z(y)) => Some(ScalarLit::Z(x + y)),
-        (CoeffDomain::Q, ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
-            ScalarLit::rat(n1 * d2 + n2 * d1, d1 * d2)
-        }
-        (CoeffDomain::Fp(p), ScalarLit::Fp { value: v1, .. }, ScalarLit::Fp { value: v2, .. }) => {
-            let m = BigInt::from(p.clone());
-            ScalarLit::fp(
-                (BigInt::from(v1.clone()) + BigInt::from(v2.clone())).mod_floor(&m),
-                p.clone(),
-            )
-        }
-        _ => None,
-    }
-}
-
-fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Option<ScalarLit> {
-    match (domain, a, b) {
-        (CoeffDomain::Z, ScalarLit::Z(x), ScalarLit::Z(y)) => Some(ScalarLit::Z(x * y)),
-        (CoeffDomain::Q, ScalarLit::Q { num: n1, den: d1 }, ScalarLit::Q { num: n2, den: d2 }) => {
-            ScalarLit::rat(n1 * n2, d1 * d2)
-        }
-        (CoeffDomain::Fp(p), ScalarLit::Fp { value: v1, .. }, ScalarLit::Fp { value: v2, .. }) => {
-            let m = BigInt::from(p.clone());
-            ScalarLit::fp(
-                (BigInt::from(v1.clone()) * BigInt::from(v2.clone())).mod_floor(&m),
-                p.clone(),
-            )
-        }
-        _ => None,
-    }
+    archsig_shigure::algebra::mat_vec_mul_lits(mat, vec, domain).ok()
 }
 
 pub(crate) struct CompareTargetUndet {

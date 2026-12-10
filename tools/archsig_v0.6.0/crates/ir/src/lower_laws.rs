@@ -785,11 +785,13 @@ fn expr_has_rem(expr: &TypedExpr) -> bool {
 fn try_lower_rat(r: &RatOrIntLit) -> crate::error::IrResult<IrRat> {
     match r {
         RatOrIntLit::Int(n) => Ok(IrRat::from_int(n.clone())),
-        RatOrIntLit::Rat { num, den } => IrRat::try_new(num.clone(), den.clone()).ok_or_else(|| {
-            crate::error::IrError::invalid(
-                "zero_denominator",
-                format!("rational literal `{num}/{den}` has zero denominator"),
-            )
-        }),
+        RatOrIntLit::Rat { num, den } => {
+            IrRat::try_new(num.clone(), den.clone()).ok_or_else(|| {
+                crate::error::IrError::invalid(
+                    "zero_denominator",
+                    format!("rational literal `{num}/{den}` has zero denominator"),
+                )
+            })
+        }
     }
 }

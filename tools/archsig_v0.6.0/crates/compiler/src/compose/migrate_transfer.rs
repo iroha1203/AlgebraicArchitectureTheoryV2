@@ -6,8 +6,7 @@ use crate::poly_lower::{
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, run_shigure_guarded,
-    run_shigure_validated,
+    CompileCtx, eval_err_to_ir, run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
@@ -46,7 +45,9 @@ fn poly_lower_err_to_migrate_corr(
 ) -> MigrateCorrOutcome {
     use crate::poly_lower::PolyLowerError;
     match err {
-        PolyLowerError::Cancelled { signal, detail } => MigrateCorrOutcome::Interrupted(signal, detail),
+        PolyLowerError::Cancelled { signal, detail } => {
+            MigrateCorrOutcome::Interrupted(signal, detail)
+        }
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
             MigrateCorrOutcome::Undetermined(ComposeUndetPayload::from_eval(
                 UndeterminedCode::ResourceLimitExceeded,
@@ -65,20 +66,14 @@ fn poly_lower_err_to_migrate_corr(
                 msg,
             ))
         }
-        PolyLowerError::UnsupportedCoeffDomain(_) => {
-            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::simple(
-                UndeterminedCode::UnsupportedCoeffRing,
-                msg,
-            ))
-        }
+        PolyLowerError::UnsupportedCoeffDomain(_) => MigrateCorrOutcome::Undetermined(
+            ComposeUndetPayload::simple(UndeterminedCode::UnsupportedCoeffRing, msg),
+        ),
         PolyLowerError::NonPolynomial(_)
         | PolyLowerError::EqualityExpected(_)
-        | PolyLowerError::Nonlinear(_) => {
-            MigrateCorrOutcome::Undetermined(ComposeUndetPayload::simple(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                msg,
-            ))
-        }
+        | PolyLowerError::Nonlinear(_) => MigrateCorrOutcome::Undetermined(
+            ComposeUndetPayload::simple(UndeterminedCode::ApplicabilityConditionNotMet, msg),
+        ),
     }
 }
 
@@ -87,11 +82,22 @@ pub(crate) fn run_transfer_and_path(
     req: &ComposeRequest,
     max_steps_eff: Option<u64>,
 ) -> IrResult<Option<MigrateCorrOutcome>> {
-    if req.correspondences.is_empty() {
+    let ComposeRequest::Migrate {
+        correspondences,
+        require_full_domain,
+        ..
+    } = req
+    else {
+        return Err(archsig_ir::IrError::usage(
+            "invalid_mode",
+            "expected Migrate compose mode",
+        ));
+    };
+    if correspondences.is_empty() {
         return Ok(None);
     }
-    let mut corrs: Vec<&IrCorrespondence> = Vec::with_capacity(req.correspondences.len());
-    for c in &req.correspondences {
+    let mut corrs: Vec<&IrCorrespondence> = Vec::with_capacity(correspondences.len());
+    for c in correspondences {
         corrs.push(resolve_correspondence_ir(ctx.ir, c)?);
     }
 
@@ -511,7 +517,7 @@ pub(crate) fn run_transfer_and_path(
         old_word_lifts,
         change_spec: change_spec.clone(),
         eval_condition: None,
-        require_full_domain: req.require_full_domain,
+        require_full_domain: *require_full_domain,
         provenance: prov.clone(),
     };
     let transfer_out =
@@ -851,28 +857,14 @@ fn resolve_operation_ir<'a>(
     module_name: &str,
     target: &str,
 ) -> Result<&'a IrOperation, String> {
-    if let Some(op) = ir.operation_system.operations.get(target) {
-        return Ok(op);
-    }
-    let qn = format!("{module_name}.{target}");
-    if let Some(op) = ir.operation_system.operations.get(&qn) {
-        return Ok(op);
-    }
-    let matches: Vec<&IrOperation> = ir
-        .operation_system
-        .operations
-        .values()
-        .filter(|o| o.name == target)
-        .collect();
-    match matches.len() {
-        1 => Ok(matches[0]),
-        0 => Err(format!(
-            "unknown operation `{target}` in correspondence transfer"
-        )),
-        _ => Err(format!(
-            "ambiguous operation `{target}` in correspondence transfer"
-        )),
-    }
+    archsig_ir::resolve_named_decl_in_module(
+        &ir.operation_system.operations,
+        module_name,
+        target,
+        "operation",
+    )
+    .map(|(_, op)| op)
+    .map_err(|e| format!("{} in correspondence transfer", e.message))
 }
 
 fn resolve_invariant_for_preserve<'a>(
@@ -880,20 +872,14 @@ fn resolve_invariant_for_preserve<'a>(
     module_name: &str,
     target: &str,
 ) -> Option<&'a IrInvariant> {
-    if let Some(inv) = ir.constraint_system.invariants.get(target) {
-        return Some(inv);
-    }
-    let qn = format!("{module_name}.{target}");
-    if let Some(inv) = ir.constraint_system.invariants.get(&qn) {
-        return Some(inv);
-    }
-    let matches: Vec<_> = ir
-        .constraint_system
-        .invariants
-        .values()
-        .filter(|i| i.name == target)
-        .collect();
-    (matches.len() == 1).then(|| matches[0])
+    archsig_ir::resolve_named_decl_in_module(
+        &ir.constraint_system.invariants,
+        module_name,
+        target,
+        "invariant",
+    )
+    .ok()
+    .map(|(_, inv)| inv)
 }
 
 fn infer_corr_domain(ir: &UnifiedIr, corrs: &[&IrCorrespondence]) -> Result<CoeffDomain, String> {

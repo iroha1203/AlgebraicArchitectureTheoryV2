@@ -8,23 +8,23 @@ use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, finalize_interrupted, handle_eval_err_or_undet,
     parse_scalar_lit_str, run_shigure_guarded, run_shigure_validated,
 };
-use crate::verify::VerifyRequest;
 use crate::verify::safe_scheme::{
-    collect_target_entity_invariants, finalize_applicability_undet,
+    SafeSchemeUndetArgs, collect_target_entity_invariants, finalize_applicability_undet,
     finalize_applicability_undet_with_code, is_domain_scalar_ty,
 };
 use crate::verify::safe_scheme_control_replay::{
-    TransitionMeta, build_control_outcome, finalize_limit_exceeded, finalize_prop24_7_guarded,
-    scalar_lit_to_ir_value,
+    ControlOutcomeArgs, ControlOutcomeHeader, TransitionMeta, build_control_outcome,
+    finalize_limit_exceeded, finalize_prop24_7_guarded, scalar_lit_to_ir_value,
 };
 use crate::verify::safe_scheme_control_spec::{
-    ControlEnumError, StratifyOutcome, bounded_cartesian_product, canonicalize_control_value,
-    enumerate_finite_control_values, format_control_location_id, op_entity_param,
+    StratifyOutcome, canonicalize_control_value, format_control_location_id, op_entity_param,
     stratify_safe_scheme_system,
 };
 use crate::verify::safe_scheme_control_specialize::{
     specialize_expr_for_control, typed_expr_to_ir_value,
 };
+use crate::verify::{VerifyMode, VerifyRequest};
+use archsig_eval::{EvalError, bounded_cartesian_product, enumerate_domain_values};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, FieldState, IrError, IrInvariant, IrOperation, IrResult, IrValue,
@@ -51,11 +51,21 @@ pub(super) fn try_run_finite_control_safe_scheme(
     entity_qname: &str,
     ops: &[&IrOperation],
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let VerifyMode::SafeScheme {
+        param_vals,
+        dual_probe,
+        ..
+    } = &req.mode
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected safe-scheme verify mode",
+        ));
+    };
     let target_invs = collect_target_entity_invariants(ctx.ir, entity_qname, &req.targets)?;
 
     let control_fields =
-        match stratify_safe_scheme_system(ctx.ir, entity_qname, ops, &target_invs, &req.param_vals)
-        {
+        match stratify_safe_scheme_system(ctx.ir, entity_qname, ops, &target_invs, param_vals) {
             StratifyOutcome::NotFiniteControl => return Ok(None),
             StratifyOutcome::Prop24_7Guarded {
                 offending_ops,
@@ -63,11 +73,13 @@ pub(super) fn try_run_finite_control_safe_scheme(
             } => {
                 return finalize_prop24_7_guarded(
                     ctx,
-                    snap_id,
-                    canonical_args,
-                    cache_key,
-                    entity_qname,
-                    ops[0].module.as_str(),
+                    ControlOutcomeHeader {
+                        snap_id,
+                        canonical_args,
+                        cache_key,
+                        entity_qname,
+                        law_module: ops[0].module.as_str(),
+                    },
                     offending_ops,
                     reason,
                 )
@@ -93,13 +105,15 @@ pub(super) fn try_run_finite_control_safe_scheme(
         Err(detail) => {
             return finalize_applicability_undet_with_code(
                 ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                entity_qname,
-                ops[0].module.as_str(),
-                UndeterminedCode::UnsupportedCoeffRing,
-                detail,
+                SafeSchemeUndetArgs {
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    entity_qname,
+                    law_module: ops[0].module.as_str(),
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    reason: detail,
+                },
             )
             .map(Some);
         }
@@ -125,47 +139,25 @@ pub(super) fn try_run_finite_control_safe_scheme(
         .map(Some);
     }
 
-    let limit = ctx.ir.limits.max_enum_points;
+    let limit = ctx.ir.limits.max_enum_points.max(1);
+    let enum_err_ctx = ControlEnumErrCtx {
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        entity_qname,
+        limit,
+    };
     let loc_tuples = match control_fields
         .iter()
-        .map(|(_, ty)| enumerate_finite_control_values(ctx.ir, ty, limit, Some(ctx.control)))
+        .map(|(_, ty)| enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)))
         .collect::<Result<Vec<_>, _>>()
-        .and_then(|axes| bounded_cartesian_product(&axes, limit, Some(ctx.control)))
-    {
+        .and_then(|axes| {
+            bounded_cartesian_product(&axes, limit, "control location", Some(ctx.control))
+        }) {
         Ok(t) => t,
-        Err(ControlEnumError::Interrupted(sig, detail)) => {
-            return finalize_interrupted(
-                ctx,
-                "verify",
-                canonical_args,
-                sig,
-                detail,
-                vec![BackendKind::SafeScheme],
-                WireJson::obj([
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                    ("entity", WireJson::Str(entity_qname.to_owned())),
-                ]),
-            )
-            .map(Some);
-        }
-        Err(ControlEnumError::LimitExceeded {
-            limit_name,
-            limit,
-            observed,
-            detail,
-        }) => {
-            return finalize_limit_exceeded(
-                ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                entity_qname,
-                limit_name,
-                limit,
-                observed,
-                detail,
-            )
-            .map(Some);
+        Err(err) => {
+            return map_control_enum_error(&enum_err_ctx, true, err).map(Some);
         }
     };
 
@@ -324,81 +316,18 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 })
                 .cloned()
                 .collect();
-            let fin_arg_axes: Vec<Vec<IrValue>> = match finite_param_defs
+            let fin_arg_combos = match finite_param_defs
                 .iter()
-                .map(|(_, ty)| {
-                    enumerate_finite_control_values(ctx.ir, ty, limit, Some(ctx.control))
-                })
+                .map(|(_, ty)| enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)))
                 .collect::<Result<Vec<_>, _>>()
-            {
-                Ok(a) => a,
-                Err(ControlEnumError::Interrupted(sig, detail)) => {
-                    return finalize_interrupted(
-                        ctx,
-                        "verify",
-                        canonical_args,
-                        sig,
-                        detail,
-                        vec![BackendKind::SafeScheme],
-                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-                    )
-                    .map(Some);
-                }
-                Err(ControlEnumError::LimitExceeded {
-                    limit_name,
-                    limit,
-                    observed,
-                    detail,
-                }) => {
-                    return finalize_limit_exceeded(
-                        ctx,
-                        snap_id,
-                        canonical_args,
-                        cache_key,
-                        entity_qname,
-                        limit_name,
-                        limit,
-                        observed,
-                        detail,
-                    )
-                    .map(Some);
+                .and_then(|axes| {
+                    bounded_cartesian_product(&axes, limit, "control location", Some(ctx.control))
+                }) {
+                Ok(c) => c,
+                Err(err) => {
+                    return map_control_enum_error(&enum_err_ctx, false, err).map(Some);
                 }
             };
-            let fin_arg_combos =
-                match bounded_cartesian_product(&fin_arg_axes, limit, Some(ctx.control)) {
-                    Ok(c) => c,
-                    Err(ControlEnumError::Interrupted(sig, detail)) => {
-                        return finalize_interrupted(
-                            ctx,
-                            "verify",
-                            canonical_args,
-                            sig,
-                            detail,
-                            vec![BackendKind::SafeScheme],
-                            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-                        )
-                        .map(Some);
-                    }
-                    Err(ControlEnumError::LimitExceeded {
-                        limit_name,
-                        limit,
-                        observed,
-                        detail,
-                    }) => {
-                        return finalize_limit_exceeded(
-                            ctx,
-                            snap_id,
-                            canonical_args,
-                            cache_key,
-                            entity_qname,
-                            limit_name,
-                            limit,
-                            observed,
-                            detail,
-                        )
-                        .map(Some);
-                    }
-                };
 
             let mut arg_vars_map = BTreeMap::new();
             let mut sym_arg_names = Vec::new();
@@ -407,7 +336,7 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 if pn == &ep || finite_param_defs.iter().any(|(fnm, _)| fnm == pn) {
                     continue;
                 }
-                if let Some(raw_val) = lookup_param_val(op, pn, &req.param_vals) {
+                if let Some(raw_val) = lookup_param_val(op, pn, param_vals) {
                     let lit = parse_scalar_lit_str(raw_val, &domain).ok_or_else(|| {
                         IrError::usage(
                             "invalid_param_val",
@@ -458,11 +387,13 @@ pub(super) fn try_run_finite_control_safe_scheme(
                         _ => {
                             return finalize_prop24_7_guarded(
                                 ctx,
-                                snap_id,
-                                canonical_args,
-                                cache_key,
-                                entity_qname,
-                                &op.module,
+                                ControlOutcomeHeader {
+                                    snap_id,
+                                    canonical_args,
+                                    cache_key,
+                                    entity_qname,
+                                    law_module: &op.module,
+                                },
                                 vec![op.qname.clone()],
                                 format!(
                                     "operation `{}` `when` guard could not be reduced on finite control location `{from_id}`",
@@ -708,7 +639,7 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 })?
                 .clone();
             subject_locs.insert(sid.clone(), cf_vals);
-            if req.dual_probe {
+            if *dual_probe {
                 let one = int_to_scalar(&1.into(), &domain)
                     .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
                 let zero = int_to_scalar(&0.into(), &domain)
@@ -781,16 +712,20 @@ pub(super) fn try_run_finite_control_safe_scheme(
 
     build_control_outcome(
         ctx,
-        snap_id,
-        canonical_args,
-        cache_key,
-        entity_qname,
-        ops[0].module.as_str(),
-        &domain,
-        &sh_out,
-        &trans_meta,
-        &loc_law_sources,
-        missing_entries,
+        ControlOutcomeArgs {
+            header: ControlOutcomeHeader {
+                snap_id,
+                canonical_args,
+                cache_key,
+                entity_qname,
+                law_module: ops[0].module.as_str(),
+            },
+            domain: &domain,
+            sh_out: &sh_out,
+            trans_meta: &trans_meta,
+            loc_law_sources: &loc_law_sources,
+            missing_entries,
+        },
     )
     .map(Some)
 }
@@ -807,6 +742,80 @@ fn lookup_param_val<'a>(
         .or_else(|| param_vals.get(&q))
         .or_else(|| param_vals.get(pn))
         .map(String::as_str)
+}
+
+struct ControlEnumErrCtx<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    canonical_args: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    entity_qname: &'a str,
+    limit: usize,
+}
+
+fn map_control_enum_error(
+    ec: &ControlEnumErrCtx<'_>,
+    include_entity_in_interrupt: bool,
+    err: EvalError,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let inputs_doc = if include_entity_in_interrupt {
+        WireJson::obj([
+            ("snapshot", WireJson::Str(ec.snap_id.to_owned())),
+            ("entity", WireJson::Str(ec.entity_qname.to_owned())),
+        ])
+    } else {
+        WireJson::obj([("snapshot", WireJson::Str(ec.snap_id.to_owned()))])
+    };
+    match err {
+        EvalError::Interrupted { signal, detail } => finalize_interrupted(
+            ec.ctx,
+            "verify",
+            ec.canonical_args,
+            signal,
+            detail,
+            vec![BackendKind::SafeScheme],
+            inputs_doc,
+        ),
+        EvalError::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail,
+            limit_info,
+            ..
+        } => {
+            let (limit_name, limit_val, observed_val) = match limit_info {
+                Some(li) => {
+                    let name: &'static str = match li.limit_name.as_str() {
+                        "max_fp_points" => "max_fp_points",
+                        _ => "max_enum_points",
+                    };
+                    (name, li.limit as usize, li.observed as usize)
+                }
+                None => ("max_enum_points", ec.limit, 0),
+            };
+            finalize_limit_exceeded(
+                ec.ctx,
+                ControlOutcomeHeader {
+                    snap_id: ec.snap_id,
+                    canonical_args: ec.canonical_args,
+                    cache_key: ec.cache_key,
+                    entity_qname: ec.entity_qname,
+                    law_module: "",
+                },
+                limit_name,
+                limit_val,
+                observed_val,
+                detail,
+            )
+        }
+        other => handle_eval_err_or_undet(
+            ec.ctx,
+            "verify",
+            ec.canonical_args,
+            vec![BackendKind::SafeScheme],
+            inputs_doc,
+            other,
+        ),
+    }
 }
 
 fn infer_control_safe_scheme_domain(

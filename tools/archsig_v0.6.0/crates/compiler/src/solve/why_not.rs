@@ -95,13 +95,19 @@ pub(crate) fn run_solve_why_not(
     cache_key: Option<&CommandCacheKey>,
     req: &SolveRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let crate::solve::SolveMode::WhyNot { assignments } = &req.mode else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected `--why-not` solve mode",
+        ));
+    };
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(ch.qname.clone())),
         ("snapshot", WireJson::Str(snap_id.to_owned())),
         (
             "why_not",
             WireJson::Arr(
-                req.why_not
+                assignments
                     .iter()
                     .map(|a| WireJson::Str(a.raw_repr.clone()))
                     .collect(),
@@ -113,7 +119,7 @@ pub(crate) fn run_solve_why_not(
         IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
     })?;
 
-    let inputs = normalize_why_not_assignments(snap_id, snap, &req.why_not)?;
+    let inputs = normalize_why_not_assignments(snap_id, snap, assignments)?;
     let is_alg = crate::solve::needs_algebraic_solver(ch);
     let mut backends = vec![BackendKind::BasicEval];
     if is_alg {
@@ -302,11 +308,9 @@ fn collect_slot_info_and_check_fix_allow(
             let f = if code == UndeterminedCode::ResourceLimitExceeded
                 && let Some(info) = &limit_info
             {
-                state.next_actions.extend(actions_for_undetermined(
-                    code,
-                    Some(info),
-                    &detail,
-                ));
+                state
+                    .next_actions
+                    .extend(actions_for_undetermined(code, Some(info), &detail));
                 make_resource_limit_finding("f_whynot_slot_undet", detail.clone(), detail, info)
             } else {
                 make_undetermined_finding("f_whynot_slot_undet", code, detail.clone(), detail, &ms)
@@ -386,7 +390,9 @@ fn collect_slot_info_and_check_fix_allow(
                         id: format!("f_whynot_allow_range_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope,
+                        ),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail(
                             "value_out_of_range",
@@ -487,7 +493,9 @@ fn evaluate_algebraic_reachability(
                         id: format!("f_whynot_alg_slot_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope,
+                        ),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail(
                             "slot_not_allowed",
@@ -556,7 +564,9 @@ fn evaluate_algebraic_reachability(
                         id: format!("f_whynot_joint_{goal_kind}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotGoalViolated,
+                        ),
                         title: detail.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail(
                             goal_kind, expression, detail,
@@ -585,7 +595,9 @@ fn evaluate_algebraic_reachability(
                         id: "f_whynot_alg_unreach".to_owned(),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope,
+                        ),
                         title: cause.detail.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail_with_pinned(
                             "algebraic_allow_unreachable",
@@ -794,7 +806,9 @@ fn evaluate_fixed_views_and_goals(
                         id: format!("f_whynot_goal_{i}"),
                         kind: FindingKind::Violation,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotGoalViolated,
+                        ),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail("goal", gexpr, msg),
                         locations: Vec::new(),
@@ -888,7 +902,9 @@ fn evaluate_fixed_views_and_goals(
                             id: format!("f_whynot_goal_{i}"),
                             kind: FindingKind::Violation,
                             severity: Severity::Blocking,
-                            code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
+                            code: FindingCode::Domain(
+                                archsig_ir::DomainFindingCode::WhyNotGoalViolated,
+                            ),
                             title: msg.clone(),
                             detail: archsig_ir::finding_detail::why_not_goal_detail(
                                 "goal", gexpr, msg,
@@ -938,11 +954,9 @@ fn evaluate_fixed_views_and_goals(
                 let f = if code == UndeterminedCode::ResourceLimitExceeded
                     && let Some(info) = &limit_info
                 {
-                    state.next_actions.extend(actions_for_undetermined(
-                        code,
-                        Some(info),
-                        &detail,
-                    ));
+                    state
+                        .next_actions
+                        .extend(actions_for_undetermined(code, Some(info), &detail));
                     make_resource_limit_finding(
                         "f_whynot_goal_eval_undet",
                         detail.clone(),
@@ -1096,17 +1110,10 @@ fn evaluate_required_invariants(
             let f = if code == UndeterminedCode::ResourceLimitExceeded
                 && let Some(info) = &limit_info
             {
-                state.next_actions.extend(actions_for_undetermined(
-                    code,
-                    Some(info),
-                    &detail,
-                ));
-                make_resource_limit_finding(
-                    "f_whynot_inv_eval_undet",
-                    detail.clone(),
-                    detail,
-                    info,
-                )
+                state
+                    .next_actions
+                    .extend(actions_for_undetermined(code, Some(info), &detail));
+                make_resource_limit_finding("f_whynot_inv_eval_undet", detail.clone(), detail, info)
             } else {
                 make_undetermined_finding(
                     "f_whynot_inv_eval_undet",

@@ -9,13 +9,13 @@ use crate::shigure_bridge::{
     handle_eval_err_or_undet, map_silence_reason, parse_scalar_lit_str, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir,
 };
-use crate::verify::VerifyRequest;
+use crate::verify::{VerifyMode, VerifyRequest};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, EvidenceDoc, FieldState, Finding, FindingCode, FindingKind, InvariantRole,
-    IrError,
-    IrInvariant, IrOperation, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+    IrError, IrInvariant, IrOperation, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
@@ -81,7 +81,9 @@ pub(super) fn finalize_guarded_tla_guidance(
                 id: "f_guarded_op".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: FindingCode::Undetermined(UndeterminedCode::GuardedOperationRequiresModelCheck),
+                code: FindingCode::Undetermined(
+                    UndeterminedCode::GuardedOperationRequiresModelCheck,
+                ),
                 title: msg.clone(),
                 detail: archsig_ir::finding_detail::guarded_ops_detail(
                     msg,
@@ -128,7 +130,18 @@ pub fn run_verify_safe_scheme(
     cache_key: Option<&CommandCacheKey>,
     req: &VerifyRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let entity_qname = resolve_target_entity(ctx.ir, req.entity.as_deref())?;
+    let VerifyMode::SafeScheme {
+        entity,
+        param_vals,
+        dual_probe,
+    } = &req.mode
+    else {
+        return Err(IrError::usage(
+            "invalid_mode",
+            "expected safe-scheme verify mode",
+        ));
+    };
+    let entity_qname = resolve_target_entity(ctx.ir, entity.as_deref())?;
     let ops: Vec<&IrOperation> = ctx
         .ir
         .operation_system
@@ -198,13 +211,15 @@ pub fn run_verify_safe_scheme(
         Err(detail) => {
             return finalize_applicability_undet_with_code(
                 ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                &entity_qname,
-                &ops[0].module,
-                UndeterminedCode::UnsupportedCoeffRing,
-                detail,
+                SafeSchemeUndetArgs {
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    entity_qname: &entity_qname,
+                    law_module: &ops[0].module,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    reason: detail,
+                },
             );
         }
     };
@@ -321,11 +336,10 @@ pub fn run_verify_safe_scheme(
             }
             let full_key = format!("{}.{pn}", op.name);
             let q_key = format!("{}.{pn}", op.qname);
-            if let Some(raw_val) = req
-                .param_vals
+            if let Some(raw_val) = param_vals
                 .get(&full_key)
-                .or_else(|| req.param_vals.get(&q_key))
-                .or_else(|| req.param_vals.get(pn))
+                .or_else(|| param_vals.get(&q_key))
+                .or_else(|| param_vals.get(pn))
             {
                 let lit = parse_scalar_lit_str(raw_val, &domain).ok_or_else(|| {
                     IrError::usage(
@@ -442,7 +456,7 @@ pub fn run_verify_safe_scheme(
             }
         }
         if !missing_this && values.len() == vars.len() {
-            if req.dual_probe {
+            if *dual_probe {
                 let one = int_to_scalar(&1.into(), &domain)
                     .map_err(|e| IrError::invalid("invalid_coeff_domain", e.message()))?;
                 let zero = int_to_scalar(&0.into(), &domain)
@@ -732,27 +746,41 @@ pub(super) fn finalize_applicability_undet(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_applicability_undet_with_code(
         ctx,
+        SafeSchemeUndetArgs {
+            snap_id,
+            canonical_args,
+            cache_key,
+            entity_qname,
+            law_module,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            reason,
+        },
+    )
+}
+
+pub(super) struct SafeSchemeUndetArgs<'a> {
+    pub(super) snap_id: &'a str,
+    pub(super) canonical_args: &'a str,
+    pub(super) cache_key: Option<&'a CommandCacheKey>,
+    pub(super) entity_qname: &'a str,
+    pub(super) law_module: &'a str,
+    pub(super) code: UndeterminedCode,
+    pub(super) reason: String,
+}
+
+pub(super) fn finalize_applicability_undet_with_code(
+    ctx: &CompileCtx<'_>,
+    args: SafeSchemeUndetArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let SafeSchemeUndetArgs {
         snap_id,
         canonical_args,
         cache_key,
         entity_qname,
         law_module,
-        UndeterminedCode::ApplicabilityConditionNotMet,
+        code,
         reason,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn finalize_applicability_undet_with_code(
-    ctx: &CompileCtx<'_>,
-    snap_id: &str,
-    canonical_args: &str,
-    cache_key: Option<&CommandCacheKey>,
-    entity_qname: &str,
-    law_module: &str,
-    code: UndeterminedCode,
-    reason: String,
-) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    } = args;
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -804,26 +832,14 @@ pub(super) fn finalize_applicability_undet_with_code(
 
 pub(super) fn resolve_target_entity(ir: &UnifiedIr, explicit: Option<&str>) -> IrResult<String> {
     if let Some(raw) = explicit {
-        if ir.object_model.entities.contains_key(raw) {
-            return Ok(raw.to_owned());
-        }
-        let found: Vec<&String> = ir
-            .object_model
-            .entities
-            .keys()
-            .filter(|q| q.ends_with(&format!(".{raw}")))
-            .collect();
-        return match found.len() {
-            1 => Ok(found[0].clone()),
-            0 => Err(IrError::usage(
-                "unknown_entity",
-                format!("unknown entity `{raw}`"),
-            )),
-            _ => Err(IrError::usage(
-                "ambiguous_entity",
-                format!("ambiguous entity `{raw}`; use `Schema.Entity`"),
-            )),
-        };
+        return archsig_ir::resolve_named_decl_fmt(
+            &ir.object_model.entities,
+            raw,
+            "entity",
+            "entity",
+            Some("use `Schema.Entity`"),
+        )
+        .map(|(qname, _)| qname.clone());
     }
     if ir.object_model.entities.len() == 1 {
         return Ok(ir

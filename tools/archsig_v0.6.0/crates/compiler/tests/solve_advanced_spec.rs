@@ -5,7 +5,7 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
-    SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
+    SolveMode, SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
 use archsig_ir::{BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
 use common::{TempDir, compile_multi};
@@ -60,7 +60,11 @@ archmap DiagMap using DiagS {
         &SolveRequest {
             change: "DiagLaw.c_diag".to_owned(),
             snapshot: Some("s1".to_owned()),
-            diagnose: true,
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -85,7 +89,6 @@ archmap DiagMap using DiagS {
         &SolveRequest {
             change: "DiagLaw.c_diag".to_owned(),
             snapshot: Some("s1".to_owned()),
-            diagnose: false,
             ..SolveRequest::default()
         },
     );
@@ -138,7 +141,10 @@ archmap OptQMap using OptQ {
         &SolveRequest {
             change: "OptQLaw.rebalance".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -184,7 +190,10 @@ archmap OptZMap using OptZ {
         &SolveRequest {
             change: "OptZLaw.step_n".to_owned(),
             snapshot: Some("s1".to_owned()),
-            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            mode: SolveMode::Optimize {
+                axes: vec!["scope".to_owned(), "cost".to_owned()],
+                max_candidates: None,
+            },
             ..SolveRequest::default()
         },
     );
@@ -243,8 +252,11 @@ archmap LiftMap using LiftS {
         &SolveRequest {
             change: "BaseLaw.adjust".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("BaseLaw.smooth_req".to_owned()),
-            compare_laws: vec!["TightLaw".to_owned()],
+            mode: SolveMode::FutureReq {
+                target: "BaseLaw.smooth_req".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: vec!["TightLaw".to_owned()],
+            },
             ..SolveRequest::default()
         },
     );
@@ -268,9 +280,11 @@ archmap LiftMap using LiftS {
         &SolveRequest {
             change: "BaseLaw.adjust".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("BaseLaw.blocked_req".to_owned()),
-            req_dirs,
-            compare_laws: vec!["TightLaw".to_owned()],
+            mode: SolveMode::FutureReq {
+                target: "BaseLaw.blocked_req".to_owned(),
+                req_dirs,
+                compare_laws: vec!["TightLaw".to_owned()],
+            },
             ..SolveRequest::default()
         },
     );
@@ -293,7 +307,11 @@ law ZFreq using LiftS {
         &SolveRequest {
             change: "ZFreq.adj_z".to_owned(),
             snapshot: Some("s1".to_owned()),
-            future_req: Some("ZFreq.req_z".to_owned()),
+            mode: SolveMode::FutureReq {
+                target: "ZFreq.req_z".to_owned(),
+                req_dirs: std::collections::BTreeMap::new(),
+                compare_laws: Vec::new(),
+            },
             ..SolveRequest::default()
         },
     );

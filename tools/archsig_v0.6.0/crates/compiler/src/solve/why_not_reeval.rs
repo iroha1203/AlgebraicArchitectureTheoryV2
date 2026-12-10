@@ -51,7 +51,6 @@ pub(super) enum FpMultiGoalOutcome {
     },
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn eval_fp_multi_solution_goals(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -66,7 +65,8 @@ pub(super) fn eval_fp_multi_solution_goals(
     let mut any_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
 
     for sol_lits in fp_sols {
-        let cand_env = build_scalar_env(ch, sol_lits).map_err(crate::shigure_bridge::eval_err_to_ir)?;
+        let cand_env =
+            build_scalar_env(ch, sol_lits).map_err(crate::shigure_bridge::eval_err_to_ir)?;
         match check_fixed_views_and_goals_on_overlay(OverlayGoalCheckArgs {
             ir: ctx.ir,
             snap_id,
@@ -573,7 +573,9 @@ pub(super) fn check_invertibles_on_sample(
                         id: format!("f_whynot_invertible_{idx}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
-                        code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
+                        code: FindingCode::Domain(
+                            archsig_ir::DomainFindingCode::WhyNotGoalViolated,
+                        ),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_goal_detail(
                             "invertible",

@@ -1,22 +1,32 @@
 //! Stage B-4 `diff` 制約低下・SNF 構築ヘルパ（Finding 5・6 対応）。
 
-use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
     DepAnalysisMode, InvSupportInfo, analyze_invariant_support, entity_matches_qname,
     field_matches_support_set, subject_matches_inv,
 };
-use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
-use crate::snapshot_ref_graph::SnapshotRefGraph;
-use crate::triage::scalar_to_ir_value;
+use crate::revision_lowerer::{
+    AllowedTupleEvalSpec, MissingTuplePolicy, RevisionConstraintLowerer,
+};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::{IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_traits::Zero;
+use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};
+
+impl<'a> SnfBuildInput<'a> {
+    fn revision_lowerer(&self) -> RevisionConstraintLowerer<'a> {
+        RevisionConstraintLowerer {
+            ir: self.ir,
+            domain: self.domain,
+            field_types: self.field_types,
+            dep_mode: self.dep_mode,
+            control: self.control,
+        }
+    }
+}
 
 pub(crate) struct SnfBuildInput<'a> {
     pub ir: &'a UnifiedIr,
@@ -61,21 +71,26 @@ fn lower_linear_rows_for_snap(
     snap_id: &str,
     inv_infos: &BTreeMap<String, InvSupportInfo>,
 ) -> LoweredLinearRows {
+    let lowerer = inp.revision_lowerer();
     let mut rows = Vec::new();
     let mut fully_linear_invs = BTreeSet::new();
+    let empty_info = InvSupportInfo::default();
 
     for inv in inp.invs {
-        let info = inv_infos.get(&inv.qname);
+        let info = inv_infos.get(&inv.qname).unwrap_or(&empty_info);
         if inp.dep_mode == DepAnalysisMode::NaiveOracle
             || inv.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
-            || info.is_some_and(|i| i.has_quant)
+            || info.has_quant
         {
             continue;
         }
-        let support_fields = info.map_or(&inv.support_fields, |i| &i.support_fields);
-        let (pname, _) = &inv.entity_params[0];
+        let support_fields = if inv_infos.contains_key(&inv.qname) {
+            &info.support_fields
+        } else {
+            &inv.support_fields
+        };
         let mut matched_any = false;
         let mut all_homog_linear = true;
 
@@ -91,14 +106,13 @@ fn lower_linear_rows_for_snap(
                 all_homog_linear = false;
                 continue;
             }
-            let mut field_vars = BTreeMap::new();
+            let mut field_to_var = Vec::new();
             let mut all_fields_in_vars = true;
             for (ent, fname) in support_fields {
                 if entity_matches_qname(&subj.type_qname, ent) {
                     let coord = format!("{}.{fname}", subj.id);
                     if inp.var_names.contains(&coord) {
-                        field_vars
-                            .insert((pname.clone(), fname.clone()), PolyExpr::StateVar(coord));
+                        field_to_var.push((fname.clone(), coord));
                     } else {
                         all_fields_in_vars = false;
                     }
@@ -108,32 +122,20 @@ fn lower_linear_rows_for_snap(
                 all_homog_linear = false;
                 continue;
             }
-            let mut ep = BTreeSet::new();
-            ep.insert(pname.clone());
-            let env = PolyLowerEnv {
-                ir: inp.ir,
-                snapshot_id: Some(snap_id),
-                module_name: &inv.module,
-                domain: inp.domain.clone(),
-                var_polys: BTreeMap::new(),
-                entity_params: ep,
-                field_vars,
-                post_field_vars: BTreeMap::new(),
-                arg_vars: BTreeMap::new(),
-            };
-            match formula_to_poly_equations(&inv.body, &env) {
-                Ok(polys) if !polys.is_empty() => {
-                    for (idx, poly) in polys.iter().enumerate() {
-                        if let Ok((coeffs, rhs)) =
-                            poly_to_affine_row(poly, inp.var_names, inp.domain)
-                        {
-                            if !is_scalar_zero(&rhs) {
-                                all_homog_linear = false;
-                            }
-                            rows.push((coeffs, rhs, format!("{}:{}:{idx}", inv.qname, subj.id)));
-                        } else {
+            match lowerer.try_lower_1param_subject_affine_rows(
+                snap_id,
+                inv,
+                info,
+                subj,
+                &field_to_var,
+                inp.var_names,
+            ) {
+                Ok(Some(aff_rows)) => {
+                    for (idx, (coeffs, rhs)) in aff_rows.into_iter().enumerate() {
+                        if !rhs.is_zero() {
                             all_homog_linear = false;
                         }
+                        rows.push((coeffs, rhs, format!("{}:{}:{idx}", inv.qname, subj.id)));
                     }
                 }
                 _ => {
@@ -157,11 +159,11 @@ fn rows_to_linear_constraints(
 ) -> Vec<RevisionConstraintSpec> {
     let mut out = Vec::new();
     for (coeffs, rhs, id_tag) in rows {
-        if is_scalar_zero(rhs) {
+        if rhs.is_zero() {
             let terms: Vec<(ScalarLit, String)> = coeffs
                 .iter()
                 .zip(var_names)
-                .filter(|(c, _)| !is_scalar_zero(c))
+                .filter(|(c, _)| !c.is_zero())
                 .map(|(c, v)| (c.clone(), v.clone()))
                 .collect();
             let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
@@ -211,43 +213,15 @@ fn lower_subject_or_snap_tuples(
         return Ok(Ok(None));
     }
     let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
-    let mut prod = 1usize;
-    for name in &sup_names {
-        let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
-        prod = prod.saturating_mul(sz.max(1));
-        if prod > inp.ir.limits.max_enum_points {
-            return Ok(Err((
-                UndeterminedCode::ResourceLimitExceeded,
-                Some(ResourceLimitInfo::new(
-                    "max_enum_points",
-                    inp.ir.limits.max_enum_points as u64,
-                    prod as u64,
-                )),
-                BTreeSet::new(),
-                format!(
-                    "diff finite constraint enumeration exceeds max_enum_points ({})",
-                    inp.ir.limits.max_enum_points
-                ),
-            )));
-        }
-    }
-    let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
-    for name in &sup_names {
-        let vals: Vec<ScalarLit> = inp
-            .coord_domains
-            .get(name)
-            .map(|s| s.iter().cloned().collect())
-            .unwrap_or_default();
-        let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
-        for base in &tuples {
-            for v in &vals {
-                let mut row = base.clone();
-                row.push(v.clone());
-                next.push(row);
-            }
-        }
-        tuples = next;
-    }
+    let per_coord_vals: Vec<Vec<ScalarLit>> = sup_names
+        .iter()
+        .map(|name| {
+            inp.coord_domains
+                .get(name)
+                .map(|s| s.iter().cloned().collect())
+                .unwrap_or_default()
+        })
+        .collect();
     let mut actual_ov = base_overlay.cloned();
     if let Some(ov) = actual_ov.as_mut() {
         ov.snapshot_id = Some(snap_id.to_owned());
@@ -276,58 +250,34 @@ fn lower_subject_or_snap_tuples(
         return Ok(Err((code, limit_info, missing_slots, detail)));
     }
 
-    let mut valid_tuples = Vec::new();
-    for tup in tuples {
-        let mut ov = base_overlay.cloned().unwrap_or_default();
-        ov.snapshot_id = Some(snap_id.to_owned());
-        for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
-            let coord = format!("{subj_id}.{fname}");
-            let ty = inp
-                .field_types
-                .get(&coord)
-                .cloned()
-                .unwrap_or(ResolvedType::Z);
-            ov.insert_known(
-                (subj_id.clone(), fname.clone()),
-                scalar_to_ir_value(lit, &ty)?,
-            );
+    let lowerer = inp.revision_lowerer();
+    let mut unused_missing = BTreeSet::new();
+    let valid_tuples = match lowerer.eval_allowed_tuples(
+        &AllowedTupleEvalSpec {
+            snap_id,
+            inv,
+            base_overlay,
+            insert_as_opt: false,
+            bindings: &bindings,
+            related_coords: &rel_coords,
+            per_coord_vals: &per_coord_vals,
+            limit_label: "diff",
+            missing_policy: MissingTuplePolicy::SkipMissing,
+            suppress_other_undetermined: is_before || inp.after_has_refuted,
+        },
+        &mut unused_missing,
+    )? {
+        Ok(Some(res)) => res.valid_tuples,
+        Ok(None) => return Ok(Ok(None)),
+        Err(stop) => {
+            return Ok(Err((
+                stop.code,
+                stop.limit_info,
+                stop.missing_slots,
+                stop.detail,
+            )));
         }
-        let opts = VerifyEvalOptions {
-            snapshot: Some(snap_id.to_owned()),
-            targets: vec![inv.qname.clone()],
-            bindings: bindings.clone(),
-            overlay: Some(ov),
-            excluded_subjects: None,
-        };
-        let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
-        if let Some(first) = outcomes.first() {
-            match &first.status {
-                InvariantStatus::Established { .. } => valid_tuples.push(tup),
-                InvariantStatus::Refuted { .. } => {}
-                InvariantStatus::Undetermined {
-                    code,
-                    limit_info,
-                    missing_slots,
-                    detail,
-                    ..
-                } => {
-                    if *code == UndeterminedCode::UnobservedDependency || !missing_slots.is_empty()
-                    {
-                        continue;
-                    }
-                    if is_before || inp.after_has_refuted {
-                        return Ok(Ok(None));
-                    }
-                    return Ok(Err((
-                        *code,
-                        limit_info.clone(),
-                        missing_slots.clone(),
-                        detail.clone(),
-                    )));
-                }
-            }
-        }
-    }
+    };
     Ok(Ok(Some(RevisionConstraintSpec {
         id: spec_id,
         support: sup_names.clone(),
@@ -381,35 +331,27 @@ fn lower_allowed_tuples_for_snap(
         is_before,
     } = args;
     if inv.entity_params.len() == 1 {
-        let mut ref_graph = SnapshotRefGraph::build(snap, base_overlay);
-        let root_types: BTreeSet<String> = snap
-            .subjects
-            .values()
-            .filter(|subj| subject_matches_inv(subj, inv))
-            .map(|subj| subj.type_qname.clone())
-            .collect();
-        ref_graph.precompute_for_root_types(snap, root_types);
+        let lowerer = inp.revision_lowerer();
+        let ref_graph = lowerer.precompute_1param_ref_graph(snap, inv, base_overlay);
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
         for (subj_id, subj) in &snap.subjects {
             if !subject_matches_inv(subj, inv) {
                 continue;
             }
-            let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
-                ir: inp.ir,
-                control: inp.control,
-                snap,
-                snap_id,
-                inv,
-                root_id: subj_id,
-                info,
-                overlay: base_overlay,
-                ref_graph: Some(&ref_graph),
-                varying_coords,
-                coord_domains: inp.coord_domains,
-                field_types: inp.field_types,
-                dep_mode: inp.dep_mode,
-            })?;
+            let reachable_ids = lowerer.collect_1param_reachable_ids(
+                crate::revision_lowerer::Reachable1ParamQuery {
+                    snap,
+                    snap_id,
+                    inv,
+                    root_id: subj_id,
+                    info,
+                    overlay: base_overlay,
+                    ref_graph: &ref_graph,
+                    varying_coords,
+                    coord_domains: inp.coord_domains,
+                },
+            )?;
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();
             for rid in &reachable_ids {
@@ -751,12 +693,4 @@ pub(crate) fn build_revision_constraints_and_snf(
         snf_spec,
         stop: None,
     })
-}
-
-fn is_scalar_zero(lit: &ScalarLit) -> bool {
-    match lit {
-        ScalarLit::Z(n) => n.is_zero(),
-        ScalarLit::Q { num, .. } => num.is_zero(),
-        ScalarLit::Fp { value, .. } => value.is_zero(),
-    }
 }

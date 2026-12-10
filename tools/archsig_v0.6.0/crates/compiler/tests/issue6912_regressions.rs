@@ -5,7 +5,7 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
-    ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest,
     TriageRequest, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
     compile_and_run_verify,
@@ -541,12 +541,10 @@ archmap M using S {
             Box::new(|c| {
                 compile_and_run_compose(
                     c,
-                    &ComposeRequest {
-                        mode: ComposeMode::Visibility,
+                    &ComposeRequest::Visibility {
                         exposes: vec!["R.pub".to_owned()],
-                        change: Some("R.adj".to_owned()),
                         snapshots: vec!["v1".to_owned()],
-                        ..ComposeRequest::default()
+                        change: Some("R.adj".to_owned()),
                     },
                 )
                 .unwrap()

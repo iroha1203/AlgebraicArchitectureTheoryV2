@@ -9,7 +9,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, PlanObsMode, PlanObsRequest, SolveRequest,
+    CompileCtx, ComposeRequest, PlanObsMode, PlanObsRequest, SolveMode, SolveRequest,
     compile_and_run_compose, compile_and_run_plan_obs, compile_and_run_solve,
 };
 use archsig_ir::{Severity, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
@@ -76,13 +76,12 @@ archmap ModMap using ModSch {
     let ctx = ctx_for(&ir, &ctrl);
 
     // 1. 例 14.14: Z 上で U \cap V = 0 だが Fp(2) では (1, 0) が同時成立にリーク
-    let req_fp2 = ComposeRequest {
-        mode: ComposeMode::CompareReading,
+    let req_fp2 = ComposeRequest::CompareReading {
         coarse: Some("CoarsePair".to_owned()),
         fine: Some("FinePair".to_owned()),
+        correspondences: Vec::new(),
         snapshots: vec!["v0".to_owned()],
         coeff_target: Some("Fp(2)".to_owned()),
-        ..ComposeRequest::default()
     };
     let (env_fp2, ev_fp2) = compile_and_run_compose(&ctx, &req_fp2).expect("fp2 run");
     env_fp2.validate(true).expect("env valid");
@@ -102,9 +101,12 @@ archmap ModMap using ModSch {
     assert!(ev_fp2.certificates.contains_key("modular_domain_transport"));
 
     // 2. 平坦変更 Z -> Q（命題 14.16）では増分・リークともに 0
-    let req_q = ComposeRequest {
+    let req_q = ComposeRequest::CompareReading {
+        coarse: Some("CoarsePair".to_owned()),
+        fine: Some("FinePair".to_owned()),
+        correspondences: Vec::new(),
+        snapshots: vec!["v0".to_owned()],
         coeff_target: Some("Q".to_owned()),
-        ..req_fp2
     };
     let (env_q, ev_q) = compile_and_run_compose(&ctx, &req_q).expect("q run");
     env_q.validate(true).expect("env valid");
@@ -114,13 +116,12 @@ archmap ModMap using ModSch {
     assert!(cert_q.contains("\"intersection_growth_dim\":0"), "{cert_q}");
 
     // 3. 命題 14.15 反例: s.x = 2k, s.out' = k は mod 2 で一意降下失敗
-    let req_vfail = ComposeRequest {
-        mode: ComposeMode::CompareReading,
+    let req_vfail = ComposeRequest::CompareReading {
         coarse: Some("EvenBad".to_owned()),
         fine: Some("EvenBad".to_owned()),
+        correspondences: Vec::new(),
         snapshots: vec!["v0".to_owned()],
         coeff_target: Some("Fp(2)".to_owned()),
-        ..ComposeRequest::default()
     };
     let (env_vf, _) = compile_and_run_compose(&ctx, &req_vfail).expect("vfail run");
     env_vf.validate(true).expect("env valid");
@@ -138,17 +139,22 @@ archmap ModMap using ModSch {
     );
 
     // 4. 命題 14.15 通過: s.out' = 2k は mod 2 でも一意に降下可能 + 平坦 Q では half_bad も通過
-    let req_vok = ComposeRequest {
+    let req_vok = ComposeRequest::CompareReading {
         coarse: Some("EvenGood".to_owned()),
         fine: Some("EvenGood".to_owned()),
-        ..req_vfail.clone()
+        correspondences: Vec::new(),
+        snapshots: vec!["v0".to_owned()],
+        coeff_target: Some("Fp(2)".to_owned()),
     };
     let (env_ok, _) = compile_and_run_compose(&ctx, &req_vok).expect("vok run");
     assert_eq!(env_ok.verdict, Verdict::Established);
 
-    let req_vq = ComposeRequest {
+    let req_vq = ComposeRequest::CompareReading {
+        coarse: Some("EvenBad".to_owned()),
+        fine: Some("EvenBad".to_owned()),
+        correspondences: Vec::new(),
+        snapshots: vec!["v0".to_owned()],
         coeff_target: Some("Q".to_owned()),
-        ..req_vfail
     };
     let (env_vq, _) = compile_and_run_compose(&ctx, &req_vq).expect("vq run");
     assert_eq!(env_vq.verdict, Verdict::Established);
@@ -190,7 +196,11 @@ archmap TorMap using TorSch {
     let req_deg = SolveRequest {
         change: "ModA.fix_deg".to_owned(),
         snapshot: Some("v0".to_owned()),
-        diagnose: true,
+        mode: SolveMode::Standard {
+            diagnose: true,
+            rational_relax: false,
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let (env_deg, ev_deg) = compile_and_run_solve(&ctx_deg, &req_deg).expect("solve diag deg");
@@ -225,7 +235,11 @@ law ModY using TorSch {
     let req_k = SolveRequest {
         change: "ModX.fix_koszul".to_owned(),
         snapshot: Some("v0".to_owned()),
-        diagnose: true,
+        mode: SolveMode::Standard {
+            diagnose: true,
+            rational_relax: false,
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let (env_k, ev_k) = compile_and_run_solve(&ctx_k, &req_k).expect("solve diag koszul");
@@ -257,7 +271,11 @@ law ModDiscB using TorSch {
     let req_disc = SolveRequest {
         change: "ModDiscA.fix_disc".to_owned(),
         snapshot: Some("v0".to_owned()),
-        diagnose: true,
+        mode: SolveMode::Standard {
+            diagnose: true,
+            rational_relax: false,
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let (env_disc, _) = compile_and_run_solve(&ctx_disc, &req_disc).expect("solve diag disc");
@@ -314,12 +332,12 @@ archmap SpecMap using SpecSch {
     let ctrl = Control::unlimited();
     let ctx_sp = ctx_for(&ir_sp, &ctrl);
 
-    let req_match = ComposeRequest {
-        mode: ComposeMode::CompareReading,
+    let req_match = ComposeRequest::CompareReading {
         coarse: Some("PatchA".to_owned()),
         fine: Some("PatchConj".to_owned()),
+        correspondences: Vec::new(),
         snapshots: vec!["v0".to_owned()],
-        ..ComposeRequest::default()
+        coeff_target: None,
     };
     let (env_m, ev_m) = compile_and_run_compose(&ctx_sp, &req_match).expect("conj spectral");
     env_m.validate(true).expect("env valid");
@@ -328,9 +346,12 @@ archmap SpecMap using SpecSch {
     let cm = ev_m.certificates["spectral_comparison"].to_canonical_json_line();
     assert!(cm.contains("\"spectra_matched\":true"), "{cm}");
 
-    let req_diff = ComposeRequest {
+    let req_diff = ComposeRequest::CompareReading {
+        coarse: Some("PatchA".to_owned()),
         fine: Some("PatchMismatch".to_owned()),
-        ..req_match
+        correspondences: Vec::new(),
+        snapshots: vec!["v0".to_owned()],
+        coeff_target: None,
     };
     let (env_d, _) = compile_and_run_compose(&ctx_sp, &req_diff).expect("mismatch spectral");
     env_d.validate(true).expect("env valid");

@@ -4,7 +4,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
-use archsig_compiler::{VerifyRequest, compile_and_run_verify};
+use archsig_compiler::{VerifyMode, VerifyRequest, compile_and_run_verify};
 use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, load_evidence, save_handle};
 use archsig_ir::{
@@ -73,8 +73,10 @@ fn path1_basic_eval_refuted_on_handle_overlay_and_stale_handle() {
         Some(&tmp.path),
         &VerifyRequest {
             snapshot: Some("v1".to_owned()),
-            eval_view: Some("BillingRules.net_amount".to_owned()),
             bindings,
+            mode: VerifyMode::EvalView {
+                view: "BillingRules.net_amount".to_owned(),
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -359,10 +361,11 @@ archmap M using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.val_inv".to_owned()],
-            all_words: true,
-            entity: Some("Counter".to_owned()),
-            param_vals: p_zero.clone(),
-            dual_probe: false,
+            mode: VerifyMode::SafeScheme {
+                entity: Some("Counter".to_owned()),
+                param_vals: p_zero.clone(),
+                dual_probe: false,
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -382,10 +385,11 @@ archmap M using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.val_inv".to_owned()],
-            all_words: true,
-            entity: Some("Counter".to_owned()),
-            param_vals: p_zero.clone(),
-            dual_probe: true,
+            mode: VerifyMode::SafeScheme {
+                entity: Some("Counter".to_owned()),
+                param_vals: p_zero.clone(),
+                dual_probe: true,
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -411,10 +415,11 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.double_root".to_owned()],
-            all_words: true,
-            entity: Some("Counter".to_owned()),
-            param_vals: p_zero,
-            dual_probe: true,
+            mode: VerifyMode::SafeScheme {
+                entity: Some("Counter".to_owned()),
+                param_vals: p_zero,
+                dual_probe: true,
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -431,9 +436,11 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.val_inv".to_owned()],
-            all_words: true,
-            entity: Some("Counter".to_owned()),
-            param_vals: p_one,
+            mode: VerifyMode::SafeScheme {
+                entity: Some("Counter".to_owned()),
+                param_vals: p_one,
+                dual_probe: false,
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -464,8 +471,11 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.val_inv".to_owned()],
-            all_words: true,
-            entity: Some("Counter".to_owned()),
+            mode: VerifyMode::SafeScheme {
+                entity: Some("Counter".to_owned()),
+                param_vals: std::collections::BTreeMap::new(),
+                dual_probe: false,
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -528,9 +538,10 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.target_eq".to_owned()],
-            closed_scope: true,
-            exposes: vec!["L.obs".to_owned()],
-            change: Some("L.fixed_chg".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["L.obs".to_owned()],
+                change: Some("L.fixed_chg".to_owned()),
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -565,9 +576,10 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.target_eq".to_owned()],
-            closed_scope: true,
-            exposes: vec!["L.obs".to_owned()],
-            change: Some("L.allow_chg".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["L.obs".to_owned()],
+                change: Some("L.allow_chg".to_owned()),
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -594,9 +606,10 @@ schema S version 1 {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.target_eq".to_owned()],
-            closed_scope: true,
-            exposes: vec!["L.obs".to_owned()],
-            change: Some("L.fixed_chg".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["L.obs".to_owned()],
+                change: Some("L.fixed_chg".to_owned()),
+            },
             ..VerifyRequest::default()
         },
         false,
@@ -631,9 +644,10 @@ law L using S {
         &VerifyRequest {
             snapshot: Some("s1".to_owned()),
             targets: vec!["L.target_sq".to_owned()],
-            closed_scope: true,
-            exposes: vec!["L.obs".to_owned()],
-            change: Some("L.fixed_chg".to_owned()),
+            mode: VerifyMode::ClosedScope {
+                exposes: vec!["L.obs".to_owned()],
+                change: Some("L.fixed_chg".to_owned()),
+            },
             ..VerifyRequest::default()
         },
         false,

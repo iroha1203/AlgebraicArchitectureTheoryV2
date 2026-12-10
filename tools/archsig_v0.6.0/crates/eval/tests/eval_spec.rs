@@ -309,10 +309,7 @@ archmap M using S {
             assert_eq!(minimal_scopes.len(), 2);
             assert!(solutions.len() >= 2);
             assert!(solutions.iter().all(|s| s.reevaluation_verified));
-            assert_eq!(
-                solutions[0].total_cost,
-                IrRat::from_int(BigInt::from(2))
-            );
+            assert_eq!(solutions[0].total_cost, IrRat::from_int(BigInt::from(2)));
             assert_eq!(
                 solutions[0].changed_scope,
                 BTreeSet::from([("svc".to_owned(), "backup".to_owned())])
@@ -768,10 +765,7 @@ archmap M using S {
             );
             assert_eq!(solutions.len(), 1);
             assert!(solutions[0].changed_scope.is_empty());
-            assert_eq!(
-                solutions[0].total_cost,
-                IrRat::from_int(BigInt::from(0))
-            );
+            assert_eq!(solutions[0].total_cost, IrRat::from_int(BigInt::from(0)));
             assert_eq!(minimal_scopes, vec![BTreeSet::new()]);
         }
         other => panic!("expected FiniteRepairStatus::Established, got {other:?}"),

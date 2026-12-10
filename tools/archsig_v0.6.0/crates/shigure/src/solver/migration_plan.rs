@@ -31,8 +31,9 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
             "unbounded_paths",
         );
         return runner.undetermined(SilenceReason::UnboundedSearchOutOfScope {
-            detail: "Problem E.1: length-unbounded local path reconstruction is outside decidable scope"
-                .to_owned(),
+            detail:
+                "Problem E.1: length-unbounded local path reconstruction is outside decidable scope"
+                    .to_owned(),
         });
     }
     if spec.infinite_candidates {
@@ -152,7 +153,11 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         verified: true,
     });
 
-    runner.finish_with(verdict, SolverDetail::MigrationPlan(Box::new(detail)), |out| {
-        out.empty_witness = empty_witness;
-    })
+    runner.finish_with(
+        verdict,
+        SolverDetail::MigrationPlan(Box::new(detail)),
+        |out| {
+            out.empty_witness = empty_witness;
+        },
+    )
 }

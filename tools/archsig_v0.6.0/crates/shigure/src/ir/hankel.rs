@@ -312,7 +312,10 @@ pub fn validate_hankel_task(
             return Err(err(format!("law `{}` references unknown sort", law.name)));
         }
         for (tidx, term) in law.terms.iter().enumerate() {
-            vctx.check_scalar(&term.coeff, &format!("law `{}`.terms[{tidx}].coeff", law.name))?;
+            vctx.check_scalar(
+                &term.coeff,
+                &format!("law `{}`.terms[{tidx}].coeff", law.name),
+            )?;
             validate_path(
                 &term.path,
                 &law.src,
@@ -358,8 +361,20 @@ pub fn validate_hankel_task(
         validate_body(&vctx, body, &sort_map, &op_map, "minimality_check")?;
     }
     if let Some(cmp) = &spec.compare_realizations {
-        validate_body(&vctx, &cmp.left, &sort_map, &op_map, "compare_realizations.left")?;
-        validate_body(&vctx, &cmp.right, &sort_map, &op_map, "compare_realizations.right")?;
+        validate_body(
+            &vctx,
+            &cmp.left,
+            &sort_map,
+            &op_map,
+            "compare_realizations.left",
+        )?;
+        validate_body(
+            &vctx,
+            &cmp.right,
+            &sort_map,
+            &op_map,
+            "compare_realizations.right",
+        )?;
     }
     if spec.hankel_table.is_none()
         && spec.minimality_check.is_none()

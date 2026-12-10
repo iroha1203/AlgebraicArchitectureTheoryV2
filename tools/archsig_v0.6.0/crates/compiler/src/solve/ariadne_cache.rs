@@ -383,18 +383,27 @@ impl From<AlgebraError> for AriadneCacheError {
     }
 }
 
+pub(crate) struct AriadneCacheCtx<'a, C> {
+    pub(crate) ctx: &'a CompileCtx<'a>,
+    pub(crate) var_names: &'a [String],
+    pub(crate) zero: &'a C,
+    pub(crate) limits: &'a ShigureLimits,
+}
+
 /// 第 2 段キャッシュ付き葉パッチ局所消去（`no_cache` 時は一切 I/O せず計算結果と同一）。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
-    ctx: &CompileCtx<'_>,
+    ac: &AriadneCacheCtx<'_, C>,
     patch: &AriadnePatchInput<C>,
     internal_vars: &[usize],
     public_vars: &[usize],
-    var_names: &[String],
-    zero: &C,
-    limits: &ShigureLimits,
     stats: &mut SubgraphCacheStats,
 ) -> Result<AriadneLocalSummary<C>, AriadneCacheError> {
+    let &AriadneCacheCtx {
+        ctx,
+        var_names,
+        zero,
+        limits,
+    } = ac;
     let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
         stats.leaf_misses += 1;
         return eliminate_local_patch(patch, internal_vars, public_vars, zero, limits)
@@ -434,18 +443,20 @@ pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
 }
 
 /// 第 2 段キャッシュ付き合併ノード消去。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
-    ctx: &CompileCtx<'_>,
+    ac: &AriadneCacheCtx<'_, C>,
     merge_id: &str,
     children: &[AriadneLocalSummary<C>],
     eliminated_vars: &[usize],
     public_vars: &[usize],
-    var_names: &[String],
-    zero: &C,
-    limits: &ShigureLimits,
     stats: &mut SubgraphCacheStats,
 ) -> Result<AriadneLocalSummary<C>, AriadneCacheError> {
+    let &AriadneCacheCtx {
+        ctx,
+        var_names,
+        zero,
+        limits,
+    } = ac;
     let (false, Some(state_dir)) = (ctx.no_cache, ctx.state_dir) else {
         stats.merge_misses += 1;
         return synthesize_merge_children(
@@ -586,16 +597,19 @@ mod tests {
             section_verified: true,
         };
         let limits = ShigureLimits::default();
+        let ac = AriadneCacheCtx {
+            ctx: &ctx,
+            var_names: &var_names,
+            zero: &zero,
+            limits: &limits,
+        };
         let mut s1 = SubgraphCacheStats::default();
         let m1 = match synthesize_merge_cached(
-            &ctx,
+            &ac,
             "merge_A",
             std::slice::from_ref(&leaf_sum),
             &[],
             &[1],
-            &var_names,
-            &zero,
-            &limits,
             &mut s1,
         ) {
             Ok(v) => v,
@@ -605,17 +619,7 @@ mod tests {
         assert_eq!(s1.merge_misses, 1);
 
         let mut s2 = SubgraphCacheStats::default();
-        let m2 = match synthesize_merge_cached(
-            &ctx,
-            "merge_B",
-            &[leaf_sum],
-            &[],
-            &[1],
-            &var_names,
-            &zero,
-            &limits,
-            &mut s2,
-        ) {
+        let m2 = match synthesize_merge_cached(&ac, "merge_B", &[leaf_sum], &[], &[1], &mut s2) {
             Ok(v) => v,
             Err(_) => panic!("merge_B must hit cache"),
         };

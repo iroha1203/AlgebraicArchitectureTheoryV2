@@ -14,6 +14,7 @@ pub mod value_ops;
 pub mod verify_eval;
 
 pub use assemble::{AssembleOutcome, AssembleStatus, AssembledSubject, assemble_snapshots};
+pub use domain_enum::bounded_cartesian_product;
 pub use error::{EvalError, EvalResult};
 pub use expr::{
     EvalCtx, GuardedEval, eval_expr, eval_guarded_formula, eval_guarded_formula_classified,
@@ -34,7 +35,9 @@ pub use repair::{
 };
 pub use repair_helpers::{
     ChangeSlotInfoOutcome, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, OverlayGoalCheckArgs,
-    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
+    WhenTuples, check_fixed_views_and_goals_on_overlay,
+    check_fixed_views_and_goals_with_bound_views, collect_change_slot_info,
+    collect_effective_targets, collect_finite_entity_tuples, evaluate_change_when,
 };
 pub use value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,

@@ -25,10 +25,12 @@ pub mod groebner;
 pub mod groebner_field;
 mod groebner_ops;
 pub mod groebner_z;
+pub mod halfspace;
 pub mod hensel;
 pub mod hitting_set;
 pub mod holonomy_h2;
 mod holonomy_h2_abelian;
+pub mod ideal_compare;
 pub mod interaction;
 pub mod linear;
 pub mod modular_domain_tor;
@@ -39,10 +41,12 @@ pub mod poly_expr;
 pub mod quotient;
 pub mod quotient_norm;
 pub mod scalar;
+pub mod scalar_lit;
 pub mod snf;
 pub(crate) mod snf_inv;
 pub mod spectral_monodromy;
 mod spectral_monodromy_poly;
+pub mod system_solve;
 pub mod syzygy;
 pub mod tower_lim1;
 mod tower_lim1_z;
@@ -116,6 +120,9 @@ pub use groebner_field::{
     rabinowitsch_solve_field_with_limits,
 };
 pub use groebner_z::{MembershipResultZ, StrongGroebnerBasisZ, TrackedPolyZ};
+pub use halfspace::{
+    FarkasCertificate, HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace,
+};
 pub use hensel::{
     HenselLocalObstruction, HenselNewtonWitness, try_hensel_newton_root_q,
     try_hensel_newton_root_z, try_prime_power_refutation_z,
@@ -127,6 +134,11 @@ pub use hitting_set::{
 pub use holonomy_h2::{
     ComponentHolonomySummary, GroupSectionStatus, HolonomyH2Report, LiftedElementWitness,
     ProtocolEdgeSpec, ReversibleProtocolSpec, VisibleSymGenSpec, analyze_holonomy_and_h2,
+};
+pub use ideal_compare::{
+    AffineSpacePair, SpaceDiffKind, SpaceEquivOutcome, canonical_poly_key_z,
+    compare_affine_field_spaces, compare_affine_z_spaces, compare_nonlinear_field_ideals,
+    compare_nonlinear_z_sets_equivalent,
 };
 pub use interaction::{
     analyze_coordinate_interaction, analyze_interaction_on_face, require_closed_for_interaction,
@@ -155,10 +167,20 @@ pub use quotient_norm::{
     TotalizedQuotientReport, analyze_normalization_section, analyze_totalized_quotient,
 };
 pub use scalar::{FpElem, Rat, RingCoeff};
+pub use scalar_lit::{
+    PolyVarRef, compute_field_kernel_lits, eval_poly_expr_at_checked, map_poly_vars,
+    mat_vec_mul_lits, subst_poly_lits, subst_poly_params, subst_poly_state_vars,
+};
 pub use snf::{SnfFactorizationQ, SnfFactorizationZ, SnfRhsSolutionQ, SnfRhsSolutionZ};
 pub use spectral_monodromy::{
     MonodromySelectionReport, SpectralComparisonReport, analyze_parametric_monodromy_q,
     char_poly_ring, compare_spectral_patches, prod_char_poly_q,
+};
+pub use system_solve::{
+    FpSolveMode, SystemCascadeOptions, SystemCascadeOutcome, SystemEmptyWitness,
+    SystemQSuccessWitness, SystemZSuccessWitness, sample_affine_points_q, sample_affine_points_z,
+    solve_fp_system_cascade, solve_poly_expr_system_cascade, solve_q_system_cascade,
+    solve_z_system_cascade,
 };
 pub use syzygy::{
     DEFAULT_MAX_SYZYGY_PAIRS, FieldCoeff, SyzygyModule, compute_syzygies_field, compute_syzygies_z,

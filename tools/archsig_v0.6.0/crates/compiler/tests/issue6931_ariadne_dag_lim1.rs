@@ -6,7 +6,7 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, ComposeMode, ComposeRequest, SolveRequest, compile_and_run_compose,
+    CompileCtx, ComposeRequest, SolveMode, SolveRequest, compile_and_run_compose,
     compile_and_run_solve, run_ariadne_optimize_scope_with_stats,
 };
 use archsig_ir::{
@@ -114,7 +114,10 @@ fn issue6931_compiler_12_patch_ariadne_dual_and_dag_cache_byte_exact() {
     let req_opt = SolveRequest {
         change: "CoupledLaw.fix_all".to_owned(),
         snapshot: Some("s1".to_owned()),
-        optimize: vec!["scope".to_owned()],
+        mode: SolveMode::Optimize {
+            axes: vec!["scope".to_owned()],
+            max_candidates: None,
+        },
         ..SolveRequest::default()
     };
     let canon = req_opt.canonical_args("s1", &ch1.qname);
@@ -315,12 +318,14 @@ archmap TowerM using TowerS {
 
     let (mig_ref, ev_ref) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("TowerL.rollout".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["TowerL.step_even".to_owned(), "TowerL.step_odd".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("TowerL.rollout".to_owned()),
             max_steps: Some(4),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .unwrap();
@@ -336,12 +341,14 @@ archmap TowerM using TowerS {
     // 2. 命題13.9型 ユニモジュラ単射遷移: Established + finite_determination_stage = 0
     let (mig_ok, ev_ok) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("TowerL.rollout".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["TowerL.step_unimod".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("TowerL.rollout".to_owned()),
             max_steps: Some(4),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .unwrap();
@@ -366,8 +373,11 @@ archmap TowerM using TowerS {
             snapshot: Some("v0".to_owned()),
             targets: vec!["TowerL.chain_step".to_owned()],
             bindings: chain_bindings,
-            diagnose: true,
-            ..SolveRequest::default()
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
         },
     )
     .unwrap();
@@ -491,8 +501,11 @@ archmap StrictTowerM using StrictTowerS {
                 "StrictTowerL.start_zero".to_owned(),
             ],
             bindings: b_bnd,
-            diagnose: true,
-            ..SolveRequest::default()
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
         },
     )
     .unwrap();
@@ -511,8 +524,11 @@ archmap StrictTowerM using StrictTowerS {
             snapshot: Some("v_cyc".to_owned()),
             targets: vec!["StrictTowerL.chain_step".to_owned()],
             bindings: b_cyc,
-            diagnose: true,
-            ..SolveRequest::default()
+            mode: SolveMode::Standard {
+                diagnose: true,
+                rational_relax: false,
+                max_candidates: None,
+            },
         },
     )
     .unwrap();
@@ -527,12 +543,14 @@ archmap StrictTowerM using StrictTowerS {
     // 2. domain 制限つき correspondence は tower_lim1 で Refuted 誤適用しない
     let (_, dom_ev) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("StrictTowerL.rollout_c".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["StrictTowerL.domain_restricted".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("StrictTowerL.rollout_c".to_owned()),
             max_steps: Some(4),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .unwrap();
@@ -541,12 +559,14 @@ archmap StrictTowerM using StrictTowerS {
     // 3. 2D 対称非 ML 系 (lim1_status = Undetermined) は Established にせず Undetermined で停止
     let (und_env, _) = compile_and_run_compose(
         &ctx,
-        &ComposeRequest {
-            mode: ComposeMode::Migrate,
-            migration: Some("StrictTowerL.rollout".to_owned()),
+        &ComposeRequest::Migrate {
             correspondences: vec!["StrictTowerL.sym_non_ml".to_owned()],
+            snapshots: Vec::new(),
+            migration: Some("StrictTowerL.rollout".to_owned()),
             max_steps: Some(4),
-            ..ComposeRequest::default()
+            from_phase: None,
+            to_phase: None,
+            require_full_domain: false,
         },
     )
     .unwrap();

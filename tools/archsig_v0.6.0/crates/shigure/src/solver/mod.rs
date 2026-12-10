@@ -194,7 +194,9 @@ pub use multisource::solve_multisource_task;
 pub use observation::{solve_observation_task, solve_observation_task_with_pair_cap};
 pub use occurrence::solve_occurrence_task;
 pub use open_repair::solve_open_repair_task;
-pub use partial_eval::solve_partial_task;
+pub use partial_eval::{
+    solve_open_domain_task, solve_partial_task, solve_quantifier_hierarchy_task,
+};
 pub use path::solve_path_task;
 pub use repair_obs::solve_repair_obs_task;
 pub use revision::solve_revision_task;
