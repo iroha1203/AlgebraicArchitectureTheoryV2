@@ -952,3 +952,93 @@ fn issue7087_ref_owned_arrow_cow_and_compressed_dep_graph_candidate_interp_propa
     assert!(dep_anchors.contains("interp.rs:9-9"));
     assert!(dep_anchors.contains("base.rs:1-1"));
 }
+
+#[test]
+fn issue7087_invalidation_cone_exact_equivalence_without_child_pollution() {
+    // 辞書順逆転（子 `alpha` < 親 `release`）および起源側のみの interpretation に対して、
+    // `invalidation_cone` が起源/子スロット間を誤汚染せず、Anchor 経由のみ両方を展開することを検証する。
+    let schema = r#"schema S version 1 {
+  entity Node "node" { v: Z "v"; next: Option<Ref<Node>> "next"; }
+}
+"#;
+    let law = r#"law L using S {
+  invariant required ok(n: Node) { n.v >= 0 }
+}
+"#;
+    let map = r#"archmap M using S {
+  origin o_base observed via static_analysis @ "base.rs:1-1";
+  origin o_interp proposed via llm_candidate @ "interp_rel.rs:7-7";
+  snapshot release by o_base {
+    subject n0: Node { v = 1; next = none; }
+    subject n1: Node { v = 2; next = some(n0); }
+  }
+  snapshot alpha extends release by o_base {
+    update n0 { v = 10; }
+  }
+  interpretation it_rel on release {
+    branch b1 by o_interp {
+      n1.v = 99;
+    }
+  }
+}
+"#;
+    let bundle = check_inline(schema, law, map);
+    let ir = lower_bundle(&bundle, None).unwrap();
+
+    // 1. 確定事実由来の Anchor 起点は release と alpha の両方の継承スロットへ到達する
+    let base_cone = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("base.rs:1-1".to_owned())]);
+    assert!(base_cone.contains(&IrNode::Slot {
+        snapshot: "release".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+    assert!(base_cone.contains(&IrNode::Slot {
+        snapshot: "alpha".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+
+    // 2. Slot 直接シード（alpha でも release でも）は相手スナップショットの Slot を巻き込まない
+    let alpha_slot_cone = ir.dependency_graph.invalidation_cone(&[IrNode::Slot {
+        snapshot: "alpha".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }]);
+    assert!(!alpha_slot_cone.contains(&IrNode::Slot {
+        snapshot: "release".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+    assert!(alpha_slot_cone.contains(&IrNode::LawDecl {
+        kind: IrDeclKind::Invariant,
+        qname: "L.ok".to_owned(),
+    }));
+
+    let release_slot_cone = ir.dependency_graph.invalidation_cone(&[IrNode::Slot {
+        snapshot: "release".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }]);
+    assert!(!release_slot_cone.contains(&IrNode::Slot {
+        snapshot: "alpha".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+
+    // 3. release 側のみの interpretation アンカーは alpha の Slot を巻き込まない
+    let interp_cone = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("interp_rel.rs:7-7".to_owned())]);
+    assert!(interp_cone.contains(&IrNode::Slot {
+        snapshot: "release".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+    assert!(!interp_cone.contains(&IrNode::Slot {
+        snapshot: "alpha".to_owned(),
+        subject: "n1".to_owned(),
+        field: "v".to_owned(),
+    }));
+}

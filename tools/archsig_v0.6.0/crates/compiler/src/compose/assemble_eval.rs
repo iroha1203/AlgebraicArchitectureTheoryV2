@@ -385,6 +385,7 @@ fn unify_by_key_pair(
                 let Some(FieldState::Known { value: v1, .. }) = subj1.fields.get(pair.lf) else {
                     continue;
                 };
+                let v1_res = v1.resolve_self_snap(s1);
                 for (id2, subj2) in &snap2.subjects {
                     if let Some(ctl) = control {
                         ctl.checkpoint(Checkpoint::FiniteIteration)
@@ -397,7 +398,8 @@ fn unify_by_key_pair(
                     else {
                         continue;
                     };
-                    if values_equal(v1, v2) {
+                    let v2_res = v2.resolve_self_snap(s2);
+                    if values_equal(&v1_res, &v2_res) {
                         uf.union(
                             index_of[&(s1.clone(), id1.clone())],
                             index_of[&(s2.clone(), id2.clone())],

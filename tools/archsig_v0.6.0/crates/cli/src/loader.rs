@@ -25,6 +25,12 @@ pub(crate) struct LoadedContext {
 }
 
 impl LoadedContext {
+    /// `CheckedBundle` を `UnifiedIr` へ lowering する one-shot メソッド。
+    ///
+    /// ピーク RSS 重畳を抑えるため、lowering 完了直後に `self.bundle.archmap` 内の
+    /// `snapshots` / `interpretations` / `traces` を解放する（`bundle.schemas` と
+    /// `bundle.workspace` は後続処理向けに保持する）。同一 `LoadedContext` に対して
+    /// 2 回呼び出さないこと。
     pub(crate) fn lower_ir(&mut self, control: &Control) -> IrResult<UnifiedIr> {
         let ir = lower_bundle_with_control(
             &self.bundle,
@@ -32,7 +38,6 @@ impl LoadedContext {
             &mut self.source_cache,
             control,
         )?;
-        // IR 構築完了後は CheckedBundle 側のスナップショット実体群は不要のため即時解放し、ピーク RSS 重畳を抑える。
         self.bundle.archmap.snapshots.clear();
         self.bundle.archmap.interpretations.clear();
         self.bundle.archmap.traces.clear();

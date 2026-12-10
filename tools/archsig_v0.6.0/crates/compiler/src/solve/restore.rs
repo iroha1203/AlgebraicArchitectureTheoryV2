@@ -249,7 +249,9 @@ fn independent_reevaluate(
                 let post_v = overlay.lookup_field(ctx.ir, &prob.snapshot_id, sid, fname);
                 match (subj.fields.get(fname), post_v.known_value()) {
                     (Some(archsig_ir::FieldState::Known { value: pre_v, .. }), Some(pv)) => {
-                        if !values_equal(pre_v, pv) {
+                        let pre_res = pre_v.resolve_self_snap(&prob.snapshot_id);
+                        let post_res = pv.resolve_self_snap(&prob.snapshot_id);
+                        if !values_equal(&pre_res, &post_res) {
                             return Ok((
                                 false,
                                 format!("fixed field `{sid}.{fname}` changed value during solve"),

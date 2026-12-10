@@ -527,11 +527,14 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
             }
             let baseline = SnapshotOverlay::lookup_field_opt(base_overlay, ir, snap_id, sid, field)
                 .known_value()
-                .map(|v| match subj.fields.get(field) {
-                    Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
-                        normalize_value_for_type(v, ty)
+                .map(|v| {
+                    let resolved = v.resolve_self_snap(snap_id);
+                    match subj.fields.get(field) {
+                        Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                            normalize_value_for_type(&resolved, ty)
+                        }
+                        None => resolved.into_owned(),
                     }
-                    None => v.clone(),
                 });
             let key = (sid.clone(), field.clone());
             let mut choices = Vec::new();

@@ -413,7 +413,9 @@ fn lower_allow_slots(
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
             };
             let baseline = match fstate {
-                FieldState::Known { value: v, .. } => Some(v.clone()),
+                FieldState::Known { value: v, .. } => {
+                    Some(v.resolve_self_snap(snap_id).into_owned())
+                }
                 _ => None,
             };
             let slot_prov = match fstate {

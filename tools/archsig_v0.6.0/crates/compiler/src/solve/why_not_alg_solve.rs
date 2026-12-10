@@ -217,11 +217,11 @@ pub(super) fn build_overlay_goals_and_invertibles(
             .get(&k.0)
             .and_then(|s| s.fields.get(&k.1))
             .and_then(|fs| match fs {
-                FieldState::Known { value, .. } => Some(value),
+                FieldState::Known { value, .. } => Some(value.resolve_self_snap(&prob.snapshot_id)),
                 FieldState::Missing { .. } => None,
             });
         match (baseline, opt_val) {
-            (Some(b), Some(v)) => !values_equal(b, v),
+            (Some(b), Some(v)) => !values_equal(&b, v),
             (None, None) => false,
             _ => true,
         }

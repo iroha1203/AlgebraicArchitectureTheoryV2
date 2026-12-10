@@ -770,7 +770,8 @@ fn collect_occurrence_signature(
                     }
                 }
                 FieldState::Known { value, .. } => {
-                    let mapped = match value {
+                    let resolved = value.resolve_self_snap(&snap.id);
+                    let mapped = match resolved.as_ref() {
                         IrValue::None => None,
                         other => Some(format_ir_value(other)),
                     };

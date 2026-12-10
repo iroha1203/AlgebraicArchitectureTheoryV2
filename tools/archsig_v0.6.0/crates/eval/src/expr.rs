@@ -703,7 +703,7 @@ fn eval_field_access(
                 trace.record(provenance);
                 Ok(EvalVal::Known(normalize_value_for_type(&resolved, ty)))
             } else {
-                Ok(EvalVal::Known(value.clone()))
+                Ok(EvalVal::Known(resolved.into_owned()))
             }
         }
         OverlayFieldState::BaselineMissing => {
