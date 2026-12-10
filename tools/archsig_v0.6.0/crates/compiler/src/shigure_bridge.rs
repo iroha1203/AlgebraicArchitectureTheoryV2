@@ -205,6 +205,21 @@ pub fn build_shigure_provenance(ir: &UnifiedIr, clauses: Vec<MathClause>) -> Pro
     Provenance::new(origins, clauses)
 }
 
+/// `origins` が空の場合は指定スナップショット（または先頭スナップショット） provenance で補完する。
+pub fn build_shigure_provenance_or_fallback(
+    ir: &UnifiedIr,
+    snap_opt: Option<&archsig_ir::model::IrSnapshot>,
+    clauses: Vec<MathClause>,
+) -> Provenance {
+    let mut prov = build_shigure_provenance(ir, clauses);
+    if prov.origins.is_empty()
+        && let Some(s) = snap_opt.or_else(|| ir.object_model.snapshots.values().next())
+    {
+        prov.origins.push(provenance_to_source_ref(&s.provenance));
+    }
+    prov
+}
+
 pub fn shigure_checks_to_ir(checks: &[ShApplicabilityCheck]) -> Vec<ApplicabilityCheck> {
     checks
         .iter()

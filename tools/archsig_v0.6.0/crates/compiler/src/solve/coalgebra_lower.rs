@@ -313,6 +313,21 @@ pub(crate) fn eval_discrete_slot_post(
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Err(SolveLowerOutcome::Interrupted { signal, detail });
             }
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                ..
+            }) => {
+                return Err(SolveLowerOutcome::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    locations: Vec::new(),
+                });
+            }
             Err(e) => {
                 return Err(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::ApplicabilityConditionNotMet,

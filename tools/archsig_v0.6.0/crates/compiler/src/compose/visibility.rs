@@ -11,7 +11,7 @@ use crate::compose::{
 };
 use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
+    CompileCtx, eval_err_to_ir, finalize_interrupted,
     handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
 };
 use archsig_common::control::{Checkpoint, Signal};
@@ -169,10 +169,11 @@ pub fn run_visibility(
             );
         }
     };
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh20Set20Dot18]);
-    if prov.origins.is_empty() {
-        prov = archsig_shigure::ir::provenance::Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        Some(snap),
+        vec![MathClause::AatCh20Set20Dot18],
+    );
 
     let task_spec = if !unobserved_slots.is_empty() {
         VisibilityTaskSpec {
@@ -352,6 +353,22 @@ pub fn run_visibility(
         validate_visibility_task(task_spec)
     }) {
         Ok(c) => c,
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("visibility task validation failed: {detail}"),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
         Err(e) => {
             return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
         }

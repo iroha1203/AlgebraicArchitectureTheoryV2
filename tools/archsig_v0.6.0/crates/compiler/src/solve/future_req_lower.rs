@@ -51,6 +51,42 @@ fn freq_undet(code: UndeterminedCode, detail: String) -> FreqErrKind {
     }
 }
 
+fn poly_lower_err_to_freq_err(
+    snap_id: &str,
+    err: crate::poly_lower::PolyLowerError,
+    context: &str,
+) -> FreqErrKind {
+    use crate::poly_lower::PolyLowerError;
+    match err {
+        PolyLowerError::Cancelled { signal, detail } => FreqErrKind::Interrupted(signal, detail),
+        PolyLowerError::ResourceLimitExceeded { info, detail } => FreqErrKind::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(info),
+            detail,
+            missing_slots: BTreeSet::new(),
+        },
+        PolyLowerError::Unobserved(slots) => {
+            let joined = slots.iter().cloned().collect::<Vec<_>>().join(", ");
+            FreqErrKind::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                limit_info: None,
+                detail: format!("{context}: unobserved slot(s): {joined}"),
+                missing_slots: crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &slots),
+            }
+        }
+        PolyLowerError::UnsupportedCoeffDomain(detail) => freq_undet(
+            UndeterminedCode::UnsupportedCoeffRing,
+            format!("{context}: {detail}"),
+        ),
+        PolyLowerError::NonPolynomial(detail)
+        | PolyLowerError::EqualityExpected(detail)
+        | PolyLowerError::Nonlinear(detail) => freq_undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("{context}: {detail}"),
+        ),
+    }
+}
+
 fn map_freq_tuples(
     res: Result<Vec<BTreeMap<String, String>>, EntityTupleError>,
     owner: &str,
@@ -521,10 +557,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
                 let p = expr_to_poly(value, &pre_env, 0).map_err(|e| {
-                    freq_undet(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!("allow `{target}.{field}`: {}", e.message()),
-                    )
+                    poly_lower_err_to_freq_err(ac.snap_id, e, &format!("allow `{target}.{field}`"))
                 })?;
                 let mut missing = BTreeSet::new();
                 collect_poly_missing(ac.snap_id, &p, &mut missing);
@@ -579,10 +612,7 @@ fn lower_change_goals_into_laws(
         });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
             let polys = formula_to_poly_equations(gexpr, &env).map_err(|e| {
-                freq_undet(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!("goal lowering: {}", e.message()),
-                )
+                poly_lower_err_to_freq_err(inv_ctx.snap_id, e, "goal lowering")
             })?;
             for (ei, p) in polys.into_iter().enumerate() {
                 let mut missing = BTreeSet::new();
@@ -678,16 +708,10 @@ fn lower_one_fixed_view(
             separate_pre_post: false,
         });
         let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
-            freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("fixed view `{}`: {}", vw.qname, e.message()),
-            )
+            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
         })?;
         let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
-            freq_undet(
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("fixed view `{}`: {}", vw.qname, e.message()),
-            )
+            poly_lower_err_to_freq_err(inv_ctx.snap_id, e, &format!("fixed view `{}`", vw.qname))
         })?;
         let diff = PolyExpr::diff(p_post, p_pre);
         let mut missing = BTreeSet::new();
@@ -817,8 +841,13 @@ fn lower_inv_into_laws(
             post_field_vars: BTreeMap::new(),
             arg_vars: inv_ctx.arg_vars.clone(),
         };
-        let polys = formula_to_poly_equations(&inv.body, &env)
-            .map_err(|e| freq_undet(UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
+        let polys = formula_to_poly_equations(&inv.body, &env).map_err(|e| {
+            poly_lower_err_to_freq_err(
+                inv_ctx.snap_id,
+                e,
+                &format!("future_req invariant `{}`", inv.qname),
+            )
+        })?;
         for (ei, p) in polys.into_iter().enumerate() {
             let mut missing = BTreeSet::new();
             collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);

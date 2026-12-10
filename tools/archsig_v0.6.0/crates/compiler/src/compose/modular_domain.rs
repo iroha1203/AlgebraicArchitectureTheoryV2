@@ -849,13 +849,14 @@ fn poly_lower_err_to_eval_opt(err: PolyLowerError) -> archsig_eval::EvalResult<(
         PolyLowerError::ResourceLimitExceeded { info, detail } => {
             Err(EvalError::resource_limit(info, detail))
         }
-        PolyLowerError::Unobserved(slots) => Err(EvalError::undetermined(
-            UndeterminedCode::UnobservedDependency,
-            format!(
-                "unobserved dependency: {}",
-                slots.into_iter().collect::<Vec<_>>().join(", ")
-            ),
-        )),
+        PolyLowerError::Unobserved(slots) => {
+            Err(crate::shigure_bridge::poly_lower_err_to_eval_err(
+                None,
+                PolyLowerError::Unobserved(slots),
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                "modular_domain",
+            ))
+        }
         PolyLowerError::UnsupportedCoeffDomain(msg) => {
             Err(EvalError::undetermined(UndeterminedCode::UnsupportedCoeffRing, msg))
         }

@@ -6,7 +6,7 @@ use crate::poly_lower::{
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
+    CompileCtx, eval_err_to_ir, run_shigure_guarded,
     run_shigure_validated,
 };
 use archsig_common::control::Signal;
@@ -119,10 +119,11 @@ pub(crate) fn run_transfer_and_path(
             )));
         }
     };
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::G140G1]);
-    if prov.origins.is_empty() {
-        prov = Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        None,
+        vec![MathClause::G140G1],
+    );
     let sref = prov.origins.first().cloned();
 
     let mut steps = Vec::with_capacity(corrs.len());

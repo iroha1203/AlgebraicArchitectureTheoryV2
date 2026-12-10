@@ -10,7 +10,7 @@ use crate::compose::{
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, actions_for_undetermined,
-    build_shigure_provenance, finalize_compute_outcome, finalize_interrupted,
+    finalize_compute_outcome, finalize_interrupted,
     finalize_undetermined_outcome, handle_eval_err_or_undet, map_shigure_verdict,
     map_silence_reason, raw_slots_to_keys, run_shigure_guarded, run_shigure_validated,
     shigure_checks_to_ir, silence_reason_guarded_operations, silence_reason_limit_info,
@@ -395,10 +395,11 @@ pub fn run_migrate(
         }
         None
     } else {
-        let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatAppEProbEDot1]);
-        if prov.origins.is_empty() {
-            prov = archsig_shigure::ir::provenance::Provenance::default();
-        }
+        let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+            ctx.ir,
+            None,
+            vec![MathClause::AatAppEProbEDot1],
+        );
         let mp_spec = MigrationPlanTaskSpec {
             name: mig.qname.clone(),
             coeff_domain: CoeffDomain::Q,
@@ -410,17 +411,41 @@ pub fn run_migrate(
             provenance: prov,
             undeclared_unobserved_slots: Vec::new(),
         };
-        match run_shigure_validated(ctx.ir, ctx.control, "migration_plan_validation", || {
-            validate_migration_plan_task(mp_spec)
-        })
-        .and_then(|checked_mp| {
-            run_shigure_guarded(ctx.ir, ctx.control, || {
-                solve_migration_plan_task(&checked_mp)
-            })
+        let checked_mp = match run_shigure_validated(
+            ctx.ir,
+            ctx.control,
+            "migration_plan_validation",
+            || validate_migration_plan_task(mp_spec),
+        ) {
+            Ok(c) => c,
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::BoundedModelCheck,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("migration_plan validation failed: {detail}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+            Err(e) => {
+                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+            }
+        };
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_migration_plan_task(&checked_mp)
         }) {
             Ok(o) => Some(o),
             Err(e) => {
-                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+                return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                    ctx, canon, backends, inputs_doc, e,
+                );
             }
         }
     };

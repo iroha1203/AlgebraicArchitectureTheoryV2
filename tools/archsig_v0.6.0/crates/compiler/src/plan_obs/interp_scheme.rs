@@ -935,13 +935,7 @@ fn check_poly_unobserved(polys: &[PolyExpr], snap_id: &str) -> Result<(), Interp
 }
 
 fn stop_unobs(snap_id: &str, raw: BTreeSet<String>) -> InterpLowerStop {
-    let missing_slots: BTreeSet<SlotKey> = raw
-        .iter()
-        .filter_map(|s| {
-            s.split_once('.')
-                .map(|(su, fl)| SlotKey::new(snap_id, su, fl))
-        })
-        .collect();
+    let missing_slots = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), &raw);
     InterpLowerStop::Undetermined {
         code: UndeterminedCode::UnobservedDependency,
         limit_info: None,

@@ -565,6 +565,19 @@ fn eval_ground_collection(
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(SolveLowerOutcome::Interrupted { signal, detail })
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Err(SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            locations: trace.to_locations(),
+        }),
         _ => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::RationalChangeQuantification,
             limit_info: None,

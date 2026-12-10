@@ -312,7 +312,48 @@ pub fn run_verify_open_repair(
             )
         }
         ShVerdict::Undetermined(reason) => {
+            let limit_info = crate::shigure_bridge::silence_reason_limit_info(reason);
+            let raw_slots = crate::shigure_bridge::silence_reason_unobserved_slots(reason);
+            let keys = crate::shigure_bridge::raw_slots_to_keys(Some(snap_id), raw_slots);
+            let mslots = crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, &keys);
+            let g_ops = crate::shigure_bridge::silence_reason_guarded_operations(reason);
             let (code, detail, acts) = map_silence_reason(reason);
+            let finding = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                crate::shigure_bridge::make_resource_limit_finding(
+                    "f_open_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    info,
+                )
+            } else if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+                let ops = if g_ops.is_empty() {
+                    crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir)
+                } else {
+                    g_ops.to_vec()
+                };
+                crate::shigure_bridge::make_guarded_undetermined_finding(
+                    "f_open_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    ops,
+                    Some(snap_id),
+                )
+            } else {
+                Finding {
+                    id: "f_open_undet".to_owned(),
+                    kind: FindingKind::UndeterminedReason,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Undetermined(code),
+                    title: detail.clone(),
+                    detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                        reason,
+                        &mslots,
+                    ),
+                    locations: Vec::new(),
+                }
+            };
             finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -321,21 +362,10 @@ pub fn run_verify_open_repair(
                     canonical_args,
                     verdict: Verdict::Undetermined,
                     interrupt_kind: None,
-                    summary: detail.clone(),
-                    findings: vec![Finding {
-                        id: "f_open_undet".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Blocking,
-                        code: FindingCode::Undetermined(code),
-                        title: detail,
-                        detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                            reason,
-                            &[],
-                        ),
-                        locations: Vec::new(),
-                    }],
+                    summary: detail,
+                    findings: vec![finding],
                     candidates: Vec::new(),
-                    missing_slots: Vec::new(),
+                    missing_slots: mslots,
                     next_actions: acts,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: vec![BackendKind::OpenRepair],

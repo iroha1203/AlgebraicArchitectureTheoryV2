@@ -60,27 +60,62 @@ pub(crate) struct PartialPrepUndet {
     pub(crate) guarded_operations: Vec<String>,
 }
 
-fn eval_err_to_partial_prep(err: archsig_eval::EvalError) -> Result<PartialSubjectPrep, String> {
-    match err {
-        archsig_eval::EvalError::Interrupted { signal, detail } => {
-            Ok(PartialSubjectPrep::Interrupted { signal, detail })
-        }
-        archsig_eval::EvalError::Undetermined {
-            code,
-            limit_info,
-            detail,
-            missing_slots,
-            guarded_operations,
-        } => Ok(PartialSubjectPrep::Undetermined(Box::new(
-            PartialPrepUndet {
+enum PartialLowerErr {
+    Unsupported(String),
+    Interrupted(archsig_common::control::Signal, String),
+    Undetermined(Box<PartialPrepUndet>),
+}
+
+impl PartialLowerErr {
+    fn from_eval(err: archsig_eval::EvalError) -> Self {
+        match err {
+            archsig_eval::EvalError::Interrupted { signal, detail } => {
+                Self::Interrupted(signal, detail)
+            }
+            archsig_eval::EvalError::Undetermined {
                 code,
                 limit_info,
                 detail,
                 missing_slots,
                 guarded_operations,
-            },
-        ))),
-        other => Err(other.to_string()),
+            } => Self::Undetermined(Box::new(PartialPrepUndet {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+                guarded_operations,
+            })),
+            other => Self::Unsupported(other.to_string()),
+        }
+    }
+
+    fn from_poly_lower(
+        snap_id: &str,
+        err: crate::poly_lower::PolyLowerError,
+        context: &str,
+    ) -> Self {
+        use crate::poly_lower::PolyLowerError;
+        match err {
+            PolyLowerError::NonPolynomial(_)
+            | PolyLowerError::EqualityExpected(_)
+            | PolyLowerError::Nonlinear(_) => Self::Unsupported(err.message()),
+            other => Self::from_eval(crate::shigure_bridge::poly_lower_err_to_eval_err(
+                Some(snap_id),
+                other,
+                archsig_ir::UndeterminedCode::UnsupportedCompletionClass,
+                context,
+            )),
+        }
+    }
+}
+
+fn eval_err_to_partial_prep(err: archsig_eval::EvalError) -> Result<PartialSubjectPrep, String> {
+    match PartialLowerErr::from_eval(err) {
+        PartialLowerErr::Interrupted(signal, detail) => {
+            Ok(PartialSubjectPrep::Interrupted { signal, detail })
+        }
+        PartialLowerErr::Undetermined(u) => Ok(PartialSubjectPrep::Undetermined(u)),
+        PartialLowerErr::Unsupported(s) => Err(s),
     }
 }
 
@@ -220,7 +255,14 @@ pub(crate) fn prepare_invariant_for_subject(
         }
     }
 
-    compile_subject_spec(ctx, snap_id, inv, subject_bind, opts)
+    match compile_subject_spec(ctx, snap_id, inv, subject_bind, opts) {
+        Ok(p) => Ok(p),
+        Err(PartialLowerErr::Interrupted(signal, detail)) => {
+            Ok(PartialSubjectPrep::Interrupted { signal, detail })
+        }
+        Err(PartialLowerErr::Undetermined(u)) => Ok(PartialSubjectPrep::Undetermined(u)),
+        Err(PartialLowerErr::Unsupported(s)) => Err(s),
+    }
 }
 
 fn compile_subject_spec(
@@ -229,7 +271,7 @@ fn compile_subject_spec(
     inv: &IrInvariant,
     subject_bind: Option<&(String, String)>,
     opts: &VerifyEvalOptions,
-) -> Result<PartialSubjectPrep, String> {
+) -> Result<PartialSubjectPrep, PartialLowerErr> {
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Def18Dot1]);
     let snap = &ctx.ir.object_model.snapshots[snap_id];
 
@@ -263,7 +305,7 @@ fn compile_subject_spec(
                                 Some(ctx.control),
                             ) {
                                 Ok(v) => v,
-                                Err(e) => return eval_err_to_partial_prep(e),
+                                Err(e) => return Err(PartialLowerErr::from_eval(e)),
                             };
                         let sort_name = format!("{pname}_{fname}_sort");
                         let str_vals: Vec<String> = vals
@@ -334,20 +376,21 @@ fn compile_subject_spec(
                 .cloned()
                 .collect();
             let domain = detect_coeff_domain(&[&inv.body], &all_params, ctx.ir, &inv.module)
-                .map_err(|e| e.message())?;
+                .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
             let Some((pname, sid)) = subject_bind else {
-                return Err("affine partial requires concrete entity subject".to_owned());
+                return Err(PartialLowerErr::Unsupported(
+                    "affine partial requires concrete entity subject".to_owned(),
+                ));
             };
-            let subj = snap
-                .subjects
-                .get(sid)
-                .ok_or_else(|| format!("unknown subject `{sid}` in `{snap_id}`"))?;
+            let subj = snap.subjects.get(sid).ok_or_else(|| {
+                PartialLowerErr::Unsupported(format!("unknown subject `{sid}` in `{snap_id}`"))
+            })?;
 
             let mut coord_names = Vec::new();
             let mut field_vars = BTreeMap::new();
             let mut known_facts: Vec<(String, ScalarLit)> = Vec::new();
-            let zero_lit =
-                crate::poly_lower::int_to_scalar(&0.into(), &domain).map_err(|e| e.message())?;
+            let zero_lit = crate::poly_lower::int_to_scalar(&0.into(), &domain)
+                .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
 
             for fname in subj.fields.keys() {
                 let Some(eff) = effective_field_state(snap_id, subj, fname, opts) else {
@@ -372,11 +415,13 @@ fn compile_subject_spec(
                 }
             }
             if coord_names.is_empty() {
-                return Err("no affine coordinates found".to_owned());
+                return Err(PartialLowerErr::Unsupported(
+                    "no affine coordinates found".to_owned(),
+                ));
             }
 
-            let one_lit =
-                crate::poly_lower::int_to_scalar(&1.into(), &domain).map_err(|e| e.message())?;
+            let one_lit = crate::poly_lower::int_to_scalar(&1.into(), &domain)
+                .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
             let mut record_rows = Vec::new();
             // 例 18.2: 補完レコードには確定済みの観測値のみを入れ、評価対象 Law は絶対に入れない
             for (var_name, lit) in known_facts {
@@ -398,31 +443,12 @@ fn compile_subject_spec(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = match formula_to_poly_equations(&inv.body, &p_env) {
-                Ok(p) => p,
-                Err(e) => {
-                    if !matches!(
-                        e,
-                        crate::poly_lower::PolyLowerError::NonPolynomial(_)
-                            | crate::poly_lower::PolyLowerError::EqualityExpected(_)
-                            | crate::poly_lower::PolyLowerError::Nonlinear(_)
-                    ) {
-                        return eval_err_to_partial_prep(
-                            crate::shigure_bridge::poly_lower_err_to_eval_err(
-                                Some(snap_id),
-                                e,
-                                archsig_ir::UndeterminedCode::UnsupportedCompletionClass,
-                                &format!("invariant `{}`", inv.qname),
-                            ),
-                        );
-                    }
-                    return Err(e.message());
-                }
-            };
+            let polys = formula_to_poly_equations(&inv.body, &p_env)
+                .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
             let mut eval_equations = Vec::new();
             for (ei, p) in polys.iter().enumerate() {
-                let (coeffs, rhs) =
-                    poly_to_affine_row(p, &coord_names, &domain).map_err(|e| e.message())?;
+                let (coeffs, rhs) = poly_to_affine_row(p, &coord_names, &domain)
+                    .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
                 eval_equations.push((format!("eval_{ei}"), coeffs, rhs));
             }
             let affine_restriction = crate::verify::open_domain::build_affine_restriction_spec(
@@ -479,7 +505,7 @@ fn lower_finite_law(
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
-) -> Result<PartialEvalLawSpec, String> {
+) -> Result<PartialEvalLawSpec, PartialLowerErr> {
     let ant = match &inv.when_expr {
         Some(w) => Some(expr_to_partial_formula(
             ctx,
@@ -517,7 +543,7 @@ fn expr_to_partial_formula(
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
-) -> Result<PartialFormula, String> {
+) -> Result<PartialFormula, PartialLowerErr> {
     match &expr.kind {
         TypedExprKind::Unary {
             op: UnaryOp::Not,
@@ -632,7 +658,9 @@ fn expr_to_partial_formula(
                     opts,
                 )?,
             )))),
-            _ => Err("unsupported binary op in finite partial formula".to_owned()),
+            _ => Err(PartialLowerErr::Unsupported(
+                "unsupported binary op in finite partial formula".to_owned(),
+            )),
         },
         _ => {
             let t = expr_to_partial_term(
@@ -657,7 +685,7 @@ fn expr_to_partial_term(
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
-) -> Result<PartialTerm, String> {
+) -> Result<PartialTerm, PartialLowerErr> {
     if let TypedExprKind::FieldAccess { target, field, .. } = &expr.kind
         && let TypedExprKind::Var(pname) = &target.kind
     {
@@ -695,10 +723,13 @@ fn expr_to_partial_term(
         );
     }
     let mut trace = EvalTrace::default();
-    let val = eval_expr(&eval_ctx, expr, &env, &mut trace, 0).map_err(|e| e.to_string())?;
+    let val = eval_expr(&eval_ctx, expr, &env, &mut trace, 0)
+        .map_err(PartialLowerErr::from_eval)?;
     match val.into_ir_value() {
         Some(iv) => Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, &iv))),
-        None => Err("expression resolved to unknown without slot mapping".to_owned()),
+        None => Err(PartialLowerErr::Unsupported(
+            "expression resolved to unknown without slot mapping".to_owned(),
+        )),
     }
 }
 

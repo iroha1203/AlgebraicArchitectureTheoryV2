@@ -359,6 +359,33 @@ pub fn run_verify_safe_scheme(
                 let poly = match expr_to_poly(&pa.value, &p_env, 0) {
                     Ok(p) => p,
                     Err(e) => {
+                        if !matches!(
+                            e,
+                            crate::poly_lower::PolyLowerError::NonPolynomial(_)
+                                | crate::poly_lower::PolyLowerError::EqualityExpected(_)
+                                | crate::poly_lower::PolyLowerError::Nonlinear(_)
+                        ) {
+                            return crate::shigure_bridge::handle_eval_error(
+                                ctx,
+                                crate::shigure_bridge::EvalErrorHandleArgs {
+                                    command: "verify",
+                                    canonical_args,
+                                    cache_key,
+                                    snap_id: Some(snap_id),
+                                    backends_used: vec![BackendKind::SafeScheme],
+                                    inputs_doc: WireJson::obj([
+                                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                                        ("operation", WireJson::Str(op.qname.clone())),
+                                    ]),
+                                },
+                                crate::shigure_bridge::poly_lower_err_to_eval_err(
+                                    Some(snap_id),
+                                    e,
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    &format!("operation `{}`", op.qname),
+                                ),
+                            );
+                        }
                         return finalize_applicability_undet(
                             ctx,
                             snap_id,

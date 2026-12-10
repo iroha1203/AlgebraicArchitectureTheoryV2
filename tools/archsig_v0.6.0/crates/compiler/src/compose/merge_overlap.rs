@@ -6,7 +6,7 @@ use crate::compose::{
 };
 use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, handle_eval_err_or_undet, run_shigure_guarded,
+    CompileCtx, handle_eval_err_or_undet, run_shigure_guarded,
     run_shigure_validated,
 };
 use archsig_common::control::Checkpoint;
@@ -19,7 +19,7 @@ use archsig_ir::{
 use archsig_shigure::ir::multi_lift::{
     MultiLiftOverlapSpec, MultiLiftTaskSpec, validate_multi_lift_task,
 };
-use archsig_shigure::ir::provenance::{MathClause, Provenance};
+use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::solve_multi_lift_task;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -414,10 +414,11 @@ pub fn run_merge_nonabelian_overlap(
         }
     }
 
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh12Prop12Dot18]);
-    if prov.origins.is_empty() {
-        prov = Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        None,
+        vec![MathClause::AatCh12Prop12Dot18],
+    );
     let spec = MultiLiftTaskSpec {
         name: "compose_nonabelian_overlap".to_owned(),
         coeff_domain: CoeffDomain::Q,
@@ -437,18 +438,41 @@ pub fn run_merge_nonabelian_overlap(
         future_req: None,
         unobserved_slots: Vec::new(),
     };
-    let sh_out =
-        match run_shigure_validated(ctx.ir, ctx.control, "nonabelian_overlap_validation", || {
-            validate_multi_lift_task(spec)
-        })
-        .and_then(|checked| {
-            run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
-        }) {
-            Ok(o) => o,
-            Err(e) => {
-                return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
-            }
-        };
+    let checked = match run_shigure_validated(
+        ctx.ir,
+        ctx.control,
+        "nonabelian_overlap_validation",
+        || validate_multi_lift_task(spec),
+    ) {
+        Ok(c) => c,
+        Err(archsig_eval::EvalError::Invalid(detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("nonabelian_overlap task validation failed: {detail}"),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        Err(e) => {
+            return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
+        }
+    };
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked)) {
+        Ok(o) => o,
+        Err(e) => {
+            return crate::compose::eval_err_to_compose_interrupted_or_ir(
+                ctx, canon, backends, inputs_doc, e,
+            );
+        }
+    };
     let cand_payload = sh_out.to_json();
     let summary = format!(
         "nonabelian overlap descent across {} patch(es) (|G|={g_size}): {}",

@@ -346,6 +346,7 @@ pub fn collect_change_slot_info(
             }
             AllowSlotsResult::Undetermined {
                 code,
+                limit_info: _,
                 detail,
                 missing_slots,
             } => {

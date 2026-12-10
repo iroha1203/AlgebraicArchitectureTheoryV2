@@ -811,12 +811,13 @@ fn map_lower_early(early: SolveLowerOutcome) -> AlgReachability {
     match early {
         SolveLowerOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
             ..
         } => AlgReachability::Undetermined {
             code,
-            limit_info: None,
+            limit_info,
             detail,
             missing_slots: missing_slots.into_iter().collect(),
         },

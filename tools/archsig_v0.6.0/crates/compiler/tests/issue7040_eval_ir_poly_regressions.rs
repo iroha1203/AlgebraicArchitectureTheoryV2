@@ -1624,3 +1624,260 @@ archmap MComplexLim using SComplexLim {
         env.next_actions
     );
 }
+
+#[test]
+fn issue7060_round11_ambient_partial_finite_repair_and_empty_origins_preserve_limits() {
+    // 1. open_repair_complex ambient_mode hitting max_enum_points must NOT unsoundly return Established
+    {
+        let schema = r#"
+schema SAmbLim version 1 {
+  entity E "e" {
+    x: Q "x";
+    a: Q "a";
+  }
+}
+"#;
+        let law = r#"
+law LAmbLim using SAmbLim {
+  expose ex(e: E) {
+    reads e.x;
+  }
+  invariant required local_ok(e: E) {
+    e.x == 1
+  }
+  invariant required amb_pair(p: E, q: E) {
+    p.a == q.a
+  }
+  change chg(e: E, dx: Q) {
+    allow e.x = e.x + dx;
+  }
+}
+"#;
+        let map = r#"
+archmap MAmbLim using SAmbLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E { x = 1; a = 1; }
+    subject e2: E { x = 1; a = 1; }
+    subject e3: E { x = 1; a = 1; }
+    subject e4: E { x = 1; a = 1; }
+  }
+}
+"#;
+        let mut ir = compile_inline(schema, law, map);
+        ir.limits.max_enum_points = 4;
+        let ctrl = Control::unlimited();
+        let ctx = mk_ctx(&ir, &ctrl);
+        let (env, _) = compile_and_run_verify(
+            &ctx,
+            &VerifyRequest {
+                snapshot: Some("v1".to_owned()),
+                targets: vec!["LAmbLim.local_ok".to_owned()],
+                closed_scope: true,
+                exposes: vec!["LAmbLim.ex".to_owned()],
+                change: Some("LAmbLim.chg".to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        env.validate(true)
+            .expect("ambient limit envelope must validate");
+        assert_eq!(env.verdict, Verdict::Undetermined);
+        assert!(
+            env.findings
+                .iter()
+                .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str()),
+            "expected ResourceLimitExceeded from ambient_mode, got {:?}",
+            env.findings
+        );
+        assert!(
+            env.next_actions.iter().any(|a| matches!(
+                a,
+                NextAction::AdjustLimit { limit_name, .. } if limit_name == "max_enum_points"
+            )),
+            "expected AdjustLimit for ambient_mode max_enum_points, got {:?}",
+            env.next_actions
+        );
+    }
+
+    // 2. partial_lower eval_expr hitting max_bigint_bits must emit ResourceLimitExceeded (not UnsupportedCompletionClass)
+    {
+        let schema = r#"
+schema SPowLim version 1 {
+  entity E "e" {
+    x: Z "x";
+    b: Bool "b";
+  }
+}
+"#;
+        let law = r#"
+law LPowLim using SPowLim {
+  invariant required big_pow(e: E) {
+    (e.x ^ 100 == 0) implies e.b
+  }
+}
+"#;
+        let map = r#"
+archmap MPowLim using SPowLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 2;
+      b = missing;
+    }
+  }
+}
+"#;
+        let mut ir = compile_inline(schema, law, map);
+        ir.limits.max_bigint_bits = 16;
+        let ctrl = Control::unlimited();
+        let ctx = mk_ctx(&ir, &ctrl);
+        let (env, _) = compile_and_run_verify(
+            &ctx,
+            &VerifyRequest {
+                snapshot: Some("v1".to_owned()),
+                targets: vec!["LPowLim.big_pow".to_owned()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        env.validate(true)
+            .expect("partial_lower resource limit envelope must validate");
+        assert_eq!(env.verdict, Verdict::Undetermined);
+        assert_eq!(env.exit_code, 2);
+        assert!(
+            env.findings
+                .iter()
+                .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str()),
+            "expected ResourceLimitExceeded in partial_lower, got {:?}",
+            env.findings
+        );
+        assert!(
+            env.next_actions.iter().any(|a| matches!(
+                a,
+                NextAction::AdjustLimit { limit_name, current: 16, .. }
+                    if limit_name == "max_bigint_bits"
+            )),
+            "expected AdjustLimit for max_bigint_bits in partial_lower, got {:?}",
+            env.next_actions
+        );
+    }
+
+    // 3. Finite repair InvariantStatus::Undetermined preserves limit_info & AdjustLimit in solve
+    {
+        let schema = r#"
+schema SFinLim version 1 {
+  entity Item "i" {
+    x: Z "x";
+    b: Bool "b";
+  }
+}
+"#;
+        let law = r#"
+law LFinLim using SFinLim {
+  invariant required quant_lim(i: Item) {
+    i.b and ((i.x ^ 100) == 0)
+  }
+  change chg(i: Item, flag: Bool) {
+    allow i.b = flag;
+  }
+}
+"#;
+        let map = r#"
+archmap MFinLim using SFinLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject i1: Item { x = 2; b = false; }
+  }
+}
+"#;
+        let mut ir = compile_inline(schema, law, map);
+        ir.limits.max_bigint_bits = 16;
+        let ctrl = Control::unlimited();
+        let ctx = mk_ctx(&ir, &ctrl);
+        let mut bindings = std::collections::BTreeMap::new();
+        bindings.insert("i".to_owned(), ("v1".to_owned(), "i1".to_owned()));
+        let (env, _) = compile_and_run_solve(
+            &ctx,
+            &SolveRequest {
+                change: "LFinLim.chg".to_owned(),
+                targets: vec!["LFinLim.quant_lim".to_owned()],
+                snapshot: Some("v1".to_owned()),
+                bindings,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        env.validate(true)
+            .expect("finite repair limit envelope must validate");
+        assert_eq!(env.verdict, Verdict::Undetermined);
+        assert_eq!(env.exit_code, 2);
+        assert!(
+            env.findings
+                .iter()
+                .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str()),
+            "expected ResourceLimitExceeded in finite repair solve, got {:?}",
+            env.findings
+        );
+        assert!(
+            env.next_actions.iter().any(|a| matches!(
+                a,
+                NextAction::AdjustLimit { limit_name, current: 16, .. }
+                    if limit_name == "max_bigint_bits"
+            )),
+            "expected AdjustLimit for max_bigint_bits in finite repair solve, got {:?}",
+            env.next_actions
+        );
+    }
+
+    // 4. compose --visibility with empty origins must not fail with exit 65
+    {
+        let schema = r#"
+schema SEmptyOrig version 1 {
+  entity E "e" {
+    x: Z "x";
+  }
+}
+"#;
+        let law = r#"
+law LEmptyOrig using SEmptyOrig {
+  expose ex(e: E) {
+    reads e.x;
+  }
+  invariant required pos(e: E) {
+    e.x >= 0
+  }
+  change chg(e: E, dx: Z) {
+    allow e.x = e.x + dx;
+  }
+}
+"#;
+        let map = r#"
+archmap MEmptyOrig using SEmptyOrig {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 1;
+    }
+  }
+}
+"#;
+        let mut ir = compile_inline(schema, law, map);
+        ir.object_model.origins.clear();
+        let ctrl = Control::unlimited();
+        let ctx = mk_ctx(&ir, &ctrl);
+        let (env, _) = compile_and_run_compose(
+            &ctx,
+            &ComposeRequest {
+                mode: ComposeMode::Visibility,
+                exposes: vec!["LEmptyOrig.ex".to_owned()],
+                change: Some("LEmptyOrig.chg".to_owned()),
+                snapshots: vec!["v1".to_owned()],
+                ..Default::default()
+            },
+        )
+        .expect("empty origins in compose visibility must not error with exit 65");
+        env.validate(true)
+            .expect("empty origins visibility envelope must validate");
+    }
+}

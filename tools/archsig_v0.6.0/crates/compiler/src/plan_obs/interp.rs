@@ -270,6 +270,25 @@ pub(crate) fn run_plan_obs_interpretation(
             CheckedRobustnessTask::validate(rob_spec)
         }) {
             Ok(c) => c,
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
+                return finalize_undetermined_outcome(
+                    ctx,
+                    Some(cache_key),
+                    UndeterminedOutcomeArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("robustness task validation failed: {detail}"),
+                        backends_used: vec![BackendKind::Robustness],
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        vacuously_true_empty_fiber: false,
+                        missing_slots: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                        limit_info: None,
+                    },
+                );
+            }
             Err(e) => {
                 return handle_eval_err_or_undet(
                     ctx,
@@ -452,6 +471,25 @@ pub(crate) fn run_plan_obs_interpretation(
             CheckedObservationTask::validate(obs_spec)
         }) {
             Ok(c) => c,
+            Err(archsig_eval::EvalError::Invalid(detail)) => {
+                return finalize_undetermined_outcome(
+                    ctx,
+                    Some(cache_key),
+                    UndeterminedOutcomeArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("observation task validation failed: {detail}"),
+                        backends_used,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        vacuously_true_empty_fiber: false,
+                        missing_slots: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                        limit_info: None,
+                    },
+                );
+            }
             Err(e) => {
                 return handle_eval_err_or_undet(
                     ctx,

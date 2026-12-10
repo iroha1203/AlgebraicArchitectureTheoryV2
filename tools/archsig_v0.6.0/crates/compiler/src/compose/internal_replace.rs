@@ -11,7 +11,7 @@ use crate::poly_lower::{
     formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
-    CompileCtx, UndeterminedOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
+    CompileCtx, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_interrupted, finalize_undetermined_outcome, handle_eval_err_or_undet,
     run_shigure_guarded, run_shigure_validated, slot_keys_to_missing_slots,
 };
@@ -365,10 +365,11 @@ pub fn run_internal_replace(
         }
     };
 
-    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh11Cor11Dot25]);
-    if prov.origins.is_empty() {
-        prov = archsig_shigure::ir::provenance::Provenance::default();
-    }
+    let prov = crate::shigure_bridge::build_shigure_provenance_or_fallback(
+        ctx.ir,
+        None,
+        vec![MathClause::AatCh11Cor11Dot25],
+    );
     let spec = OpenRepairTaskSpec {
         name: format!("replace:{before_mod}->{after_mod}"),
         coeff_domain: domain,
@@ -401,6 +402,22 @@ pub fn run_internal_replace(
             validate_open_repair_task(spec)
         }) {
             Ok(c) => c,
+            Err(EvalError::Invalid(detail)) => {
+                return crate::compose::finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("internal_replace task validation failed: {detail}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
             Err(e) => {
                 return handle_eval_err_or_undet(ctx, "compose", canon, backends, inputs_doc, e);
             }

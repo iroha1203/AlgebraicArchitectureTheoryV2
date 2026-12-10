@@ -495,6 +495,7 @@ fn run_finite_repair_path(
         }
         FiniteRepairStatus::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
         } => finalize_finite_undetermined(FiniteUndetArgs {
@@ -506,7 +507,7 @@ fn run_finite_repair_path(
             targets: &req.targets,
             bindings: &req.bindings,
             code,
-            limit_info: None,
+            limit_info,
             detail,
             missing_slots: &missing_slots,
             inputs_doc,
