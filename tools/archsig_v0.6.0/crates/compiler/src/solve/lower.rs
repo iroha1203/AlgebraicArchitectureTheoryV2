@@ -603,7 +603,13 @@ fn lower_change_and_invariant_constraints(
                 invertibles: &mut acc.invertibles,
                 missing_acc: &mut acc.missing_acc,
             };
-            if let Some(early) = lower_change_branches_tup(&branch_cfg, ch, ti, tup, &mut bout) {
+            let included_goals = match scope {
+                SolveLowerScope::Full => None,
+                SolveLowerScope::WhyNot(set) => Some(set),
+            };
+            if let Some(early) =
+                lower_change_branches_tup(&branch_cfg, ch, ti, tup, included_goals, &mut bout)
+            {
                 return Ok(Err(early));
             }
             continue;

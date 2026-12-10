@@ -638,7 +638,7 @@ fn ir_value_fn_roundtrip_and_zero_candidate_handle_exit_65() {
 fn fs_err_to_ir_write_lock_busy_maps_to_exit_70() {
     let tmp = TempDir::new("ir_7044_wlock");
     let _g1 = WriteLockGuard::acquire(&tmp.path).unwrap();
-    let busy_err = WriteLockGuard::acquire(&tmp.path)
+    let busy_err = WriteLockGuard::try_acquire(&tmp.path)
         .err()
         .expect("second lock acquisition must return WriteLockBusy");
     let ir_err = fs_err_to_ir(busy_err);

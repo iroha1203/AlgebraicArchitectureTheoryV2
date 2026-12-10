@@ -913,6 +913,10 @@ fn check_overlay_only_invertibles(
         BTreeMap::new();
     for ((subj, field), opt_val) in &inputs.assign_map {
         let Some(val) = opt_val else {
+            post_overrides.insert(
+                (subj.clone(), field.clone()),
+                archsig_shigure::ir::term::PolyExpr::unobserved(format!("{subj}.{field}"), None),
+            );
             continue;
         };
         let fty = wctx
@@ -1918,6 +1922,34 @@ archmap M using S {
         assert!(
             codes.contains("why_not_invariant_violated"),
             "missing invariant violation: {codes:?}"
+        );
+
+        // 5. `=missing` on algebraic allow slot must NOT fall back to baseline `0` and fabricate
+        //    a false `why_not_goal_violated` for `invertible e.even_x'`.
+        let parsed_miss = parse_why_not_assignments(&["e1.even_x=missing".to_owned()]).unwrap();
+        let assigns_miss =
+            typecheck_why_not_assignments(&parsed_miss, Some("v1"), &ir, &checked.schemas).unwrap();
+        let req_miss = SolveRequest {
+            change: "L.step2_inv".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::WhyNot {
+                assignments: assigns_miss,
+            },
+        };
+        let (env_miss, _) = crate::solve::compile_and_run_solve(&ctx, &req_miss).unwrap();
+        assert_eq!(env_miss.verdict, Verdict::Refuted);
+        let miss_codes: BTreeSet<&str> =
+            env_miss.findings.iter().map(|f| f.code.as_str()).collect();
+        assert!(
+            miss_codes.contains("why_not_allow_out_of_scope"),
+            "missing allow violation for =missing: {miss_codes:?}"
+        );
+        assert!(
+            !miss_codes.contains("why_not_goal_violated"),
+            "=missing must not fall back to baseline 0 for invertible check: {:?}",
+            env_miss.findings
         );
     }
 }
