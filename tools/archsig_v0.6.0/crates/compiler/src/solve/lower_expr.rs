@@ -353,6 +353,82 @@ pub(crate) fn lower_constraint_formula(
             }
             None
         }
+        TypedExprKind::Binary { op, lhs, rhs }
+            if depth == 0
+                && env.var_polys.is_empty()
+                && matches!(
+                    op,
+                    BinaryOp::LtEq | BinaryOp::GtEq | BinaryOp::Lt | BinaryOp::Gt
+                )
+                && acc.collector.is_none()
+                && !expr_touches_mutable_or_search(
+                    expr,
+                    &MutableScanCtx {
+                        ir: acc.ir,
+                        module_name: acc.module_name,
+                        using_schemas: &acc.snap.using_schemas,
+                        entity_params: acc.entity_params,
+                        search_vars: acc.search_vars,
+                        mutable_type_fields: acc.mutable_type_fields,
+                    },
+                ) =>
+        {
+            match eval_fixed_when(
+                acc.ir,
+                acc.snap_id,
+                acc.module_name,
+                acc.snap,
+                expr,
+                acc.tup,
+                control,
+            ) {
+                WhenEvalResult::True => None,
+                WhenEvalResult::False => {
+                    let one = match int_to_scalar(&BigInt::from(1), acc.domain) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            return Some(poly_err_to_solve_outcome(
+                                &e,
+                                Some(acc.snap_id),
+                                None,
+                                acc.locs.clone(),
+                            ));
+                        }
+                    };
+                    acc.equalities.push(LoweredConstraint {
+                        label: format!("{}_{}", acc.label_prefix, acc.equalities.len()),
+                        poly: PolyExpr::constant(one),
+                        locations: acc.locs.clone(),
+                    });
+                    None
+                }
+                WhenEvalResult::Missing { slots, .. } => {
+                    acc.missing_acc.extend(slots);
+                    None
+                }
+                WhenEvalResult::Interrupted(signal, detail) => {
+                    Some(SolveLowerOutcome::Interrupted { signal, detail })
+                }
+                WhenEvalResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                } => Some(SolveLowerOutcome::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                }),
+                WhenEvalResult::Invalid(msg) => Some(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    limit_info: None,
+                    detail: msg,
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                }),
+            }
+        }
         TypedExprKind::Binary { op, lhs, rhs } => lower_binary_constraint(*op, lhs, rhs, env, acc),
         TypedExprKind::Quant {
             kind,
@@ -406,17 +482,20 @@ pub(crate) fn lower_constraint_formula(
             }
         }
         _ => {
-            if !expr_touches_mutable_or_search(
-                expr,
-                &MutableScanCtx {
-                    ir: acc.ir,
-                    module_name: acc.module_name,
-                    using_schemas: &acc.snap.using_schemas,
-                    entity_params: acc.entity_params,
-                    search_vars: acc.search_vars,
-                    mutable_type_fields: acc.mutable_type_fields,
-                },
-            ) {
+            if depth == 0
+                && env.var_polys.is_empty()
+                && !expr_touches_mutable_or_search(
+                    expr,
+                    &MutableScanCtx {
+                        ir: acc.ir,
+                        module_name: acc.module_name,
+                        using_schemas: &acc.snap.using_schemas,
+                        entity_params: acc.entity_params,
+                        search_vars: acc.search_vars,
+                        mutable_type_fields: acc.mutable_type_fields,
+                    },
+                )
+            {
                 match eval_fixed_when(
                     acc.ir,
                     acc.snap_id,

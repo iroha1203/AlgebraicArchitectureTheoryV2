@@ -788,3 +788,364 @@ archmap M using App {
     );
     Ok(())
 }
+
+#[test]
+fn issue7071_wave2_all_regressions() -> TRes {
+    // --- S-1 + P-2: LowerIdent subject ref normalization & Entity/Ref/Owned transparency ---
+    let ws_s1 = TempWs::new("i7071_s1_p2")?;
+    let schema_s1 = r#"
+schema S version 1 {
+  entity Account "account" {
+    primary: Ref<Entry> "primary entry";
+    entries: Set<Ref<Entry>> "entry set";
+    rates: Map<Ref<Entry>, Z> "entry rates";
+  }
+  entity Entry owned by acc: Account "owned entry" {
+    delta: Z "delta";
+  }
+  arrow Transfer owned by acc: Account "transfer" {
+    from: Entry;
+    to: Entry;
+  }
+}
+"#;
+    let law_s1 = r#"
+law L using S {
+  view get_delta(e: Entry): Z = e.delta;
+
+  invariant required ref_and_owned_ok(a: Account, e: Entry, t: Transfer) {
+    a.primary.delta == 10
+    and t.from.delta + t.to.delta == 30
+    and (forall oe in owned<Entry>(a). oe in a.entries and a.rates[oe] >= 1 and get_delta(oe) >= 10)
+    and (exists r: Ref<Entry>. r == a.primary)
+    and (a.primary == e or a.primary != e)
+    and e in a.entries
+    and a.rates[e] >= 1
+    and get_delta(a.primary) == 10
+  }
+
+  invariant optional neg_ref_check(a: Account) {
+    forall r: Ref<Entry>. r != a.primary
+  }
+}
+"#;
+    let map_s1 = r#"
+archmap M using S {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot v1 by sa {
+    subject acc1: Account {
+      primary = e1;
+      entries = {e1, e2};
+      rates = map {e1 => 1, e2 => 2};
+    }
+    subject e1: Entry owned by acc1 {
+      delta = 10;
+    }
+    subject e2: Entry owned by acc1 {
+      delta = 20;
+    }
+    subject t1: Transfer owned by acc1 {
+      from = e1;
+      to = e2;
+    }
+    complete Entry by sa;
+  }
+  snapshot v2 extends v1 by sa {
+    update e2 {
+      delta = 20;
+    }
+  }
+}
+"#;
+    ws_s1.setup_ws(schema_s1, law_s1, map_s1)?;
+    for snap in ["v1", "v2"] {
+        let out = run_cli_in(&ws_s1.root, &["verify", "--snapshot", snap, "--no-cache"]);
+        assert_eq!(
+            out.exit_code, 0,
+            "S-1/P-2 verify on {snap} must be established (0): {}",
+            out.stdout
+        );
+        let neg = run_cli_in(
+            &ws_s1.root,
+            &[
+                "verify",
+                "--snapshot",
+                snap,
+                "--target",
+                "L.neg_ref_check",
+                "--no-cache",
+            ],
+        );
+        assert_eq!(
+            neg.exit_code, 1,
+            "S-1 neg_ref_check on {snap} must be refuted (1): {}",
+            neg.stdout
+        );
+    }
+    // `record --set primary=e2` with bare LowerIdent works and updates v2
+    let rec = run_cli_in(
+        &ws_s1.root,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v2",
+            "--origin",
+            "sa",
+            "--set",
+            "acc1.primary=e2",
+        ],
+    );
+    assert_eq!(
+        rec.exit_code, 0,
+        "record --set primary=e2 failed: {}",
+        rec.stdout
+    );
+
+    // Failure case S-1: nonexistent subject ID LowerIdent -> exit 65
+    let ws_bad_id = TempWs::new("i7071_bad_id")?;
+    let map_bad_id = map_s1.replace("primary = e1;", "primary = nonexistent_e;");
+    ws_bad_id.setup_ws(schema_s1, law_s1, &map_bad_id)?;
+    let out_bad_id = run_cli_in(&ws_bad_id.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_bad_id.exit_code, 65,
+        "unknown subject must exit 65: {}",
+        out_bad_id.stdout
+    );
+
+    // Failure case P-2: Ref<Account> == Ref<Entry> -> exit 65
+    let ws_bad_cmp = TempWs::new("i7071_bad_cmp")?;
+    let law_bad_cmp = r#"
+law L using S {
+  invariant required bad_cmp(a: Account, e: Entry) {
+    a == e
+  }
+}
+"#;
+    ws_bad_cmp.setup_ws(schema_s1, law_bad_cmp, map_s1)?;
+    let out_bad_cmp = run_cli_in(&ws_bad_cmp.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_bad_cmp.exit_code, 65,
+        "Account == Entry must exit 65: {}",
+        out_bad_cmp.stdout
+    );
+
+    let ws_bad_narrow = TempWs::new("i7071_bad_narrow")?;
+    let law_bad_narrow = r#"
+law L using S {
+  view need_owned(a: Account, oe: Owned<Entry, a>): Z = oe.delta;
+  invariant required bad_narrow(a: Account) {
+    need_owned(a, a.primary) >= 0
+  }
+}
+"#;
+    ws_bad_narrow.setup_ws(schema_s1, law_bad_narrow, map_s1)?;
+    let out_bad_narrow = run_cli_in(&ws_bad_narrow.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_bad_narrow.exit_code, 65,
+        "Ref<Entry> must NOT narrow to Owned<Entry, a>: {}",
+        out_bad_narrow.stdout
+    );
+
+    // --- S-2: Fn<(...) -> ...> literal retention & pure evaluation ---
+    let ws_fn = TempWs::new("i7071_s2_fn")?;
+    let schema_fn = r#"
+schema S version 1 {
+  entity Policy "policy" {
+    calc: Fn<(Z) -> Z> "pure calculator";
+  }
+}
+"#;
+    let law_fn = r#"
+law L using S {
+  invariant required ok_calc(p: Policy) {
+    p.calc(10) == 15
+  }
+  invariant optional bad_calc(p: Policy) {
+    p.calc(10) == 99
+  }
+}
+"#;
+    let map_fn = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject p1: Policy {
+      calc = fn (x: Z) => x + 5;
+    }
+  }
+}
+"#;
+    ws_fn.setup_ws(schema_fn, law_fn, map_fn)?;
+    let out_fn_ok = run_cli_in(&ws_fn.root, &["verify", "--no-root", "--no-cache"]);
+    assert_eq!(
+        out_fn_ok.exit_code, 0,
+        "FnCall established expected: {}",
+        out_fn_ok.stdout
+    );
+    let out_fn_bad = run_cli_in(
+        &ws_fn.root,
+        &[
+            "verify",
+            "--target",
+            "L.bad_calc",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_fn_bad.exit_code, 1,
+        "FnCall refuted expected: {}",
+        out_fn_bad.stdout
+    );
+
+    // --- P-1: MAX_VIEW_DEPTH -> exit 2 (resource_limit_exceeded) & eval_if propagation ---
+    let ws_p1 = TempWs::new("i7071_p1_depth")?;
+    let schema_p1 = r#"
+schema S version 1 {
+  data NatList "nat list" {
+    Nil "empty";
+    Cons(Z, NatList) "cons";
+  }
+  entity Holder "holder" {
+    xs: NatList "list";
+    flag: Bool "optional flag";
+  }
+}
+"#;
+    let law_p1 = r#"
+law L using S {
+  view len(l: NatList): Z = match l {
+    NatList.Nil => 0;
+    NatList.Cons(h, t) => 1 + len(t);
+  };
+  invariant required deep_len(h: Holder) {
+    len(h.xs) == 80
+  }
+  invariant optional if_unknown_propagates(h: Holder) {
+    if h.flag then len(h.xs) == 80 else true
+  }
+}
+"#;
+    let mut list_lit = "NatList.Nil".to_owned();
+    for i in 0..80 {
+        list_lit = format!("NatList.Cons({i}, {list_lit})");
+    }
+    let map_p1 = format!(
+        "archmap M using S {{\n  origin sa specification via human_adopted note \"spec\";\n  snapshot v1 by sa {{\n    subject h1: Holder {{\n      xs = {list_lit};\n      flag = missing;\n    }}\n  }}\n}}\n"
+    );
+    ws_p1.setup_ws(schema_p1, law_p1, &map_p1)?;
+    let out_p1 = run_cli_in(&ws_p1.root, &["verify", "--no-root", "--no-cache"]);
+    assert_eq!(
+        out_p1.exit_code, 2,
+        "MAX_VIEW_DEPTH must exit 2 (undetermined), not 65: {}",
+        out_p1.stdout
+    );
+    assert!(
+        out_p1.stdout.contains("resource_limit_exceeded"),
+        "expected resource_limit_exceeded: {}",
+        out_p1.stdout
+    );
+    assert!(
+        !out_p1.stdout.contains("--limit max_view_depth"),
+        "fixed max_view_depth must not suggest unknown --limit flag: {}",
+        out_p1.stdout
+    );
+    let out_p1_if = run_cli_in(
+        &ws_p1.root,
+        &[
+            "verify",
+            "--target",
+            "L.if_unknown_propagates",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_p1_if.exit_code, 2,
+        "if <unknown> then <limit_err> must exit 2: {}",
+        out_p1_if.stdout
+    );
+    assert!(
+        out_p1_if.stdout.contains("resource_limit_exceeded"),
+        "eval_if must propagate resource_limit_exceeded instead of swallowing to Unknown: {}",
+        out_p1_if.stdout
+    );
+
+    // Failure case P-1: non-structural recursive view -> exit 65
+    let ws_bad_rec = TempWs::new("i7071_bad_rec")?;
+    let law_bad_rec = r#"
+law L using S {
+  view loop_inf(n: Z): Z = loop_inf(n);
+  invariant required bad(h: Holder) { loop_inf(1) == 0 }
+}
+"#;
+    ws_bad_rec.setup_ws(schema_p1, law_bad_rec, &map_p1)?;
+    let out_bad_rec = run_cli_in(&ws_bad_rec.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_bad_rec.exit_code, 65,
+        "non-structural recursion must exit 65: {}",
+        out_bad_rec.stdout
+    );
+
+    // --- M-1: solve --rational-relax with unrelated immutable Z inequality invariant ---
+    let ws_m1 = TempWs::new("i7071_m1_relax")?;
+    let schema_m1 = r#"
+schema S version 1 {
+  entity State "state" {
+    budget: Z "immutable budget";
+    x: Z "mutable x";
+  }
+}
+"#;
+    let law_m1 = r#"
+law L using S {
+  invariant required nonneg_budget(s: State) {
+    s.budget >= 0
+  }
+  invariant required even_target(s: State) {
+    s.x == 1
+  }
+  change step2(s: State, k: Z) {
+    allow s.x = s.x + 2 * k;
+  }
+}
+"#;
+    let map_m1 = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject s1: State {
+      budget = 100;
+      x = 0;
+    }
+  }
+}
+"#;
+    ws_m1.setup_ws(schema_m1, law_m1, map_m1)?;
+    let out_m1 = run_cli_in(
+        &ws_m1.root,
+        &[
+            "solve",
+            "--change",
+            "L.step2",
+            "--snapshot",
+            "v1",
+            "--rational-relax",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_m1.exit_code, 1,
+        "solve --rational-relax with unrelated immutable Z inequality must decide refuted (1), not integer_inequality_out_of_scope (2): {}",
+        out_m1.stdout
+    );
+    assert!(
+        out_m1.stdout.contains("rational_relaxation"),
+        "expected rational_relaxation comparison in output: {}",
+        out_m1.stdout
+    );
+    Ok(())
+}

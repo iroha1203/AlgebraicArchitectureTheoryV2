@@ -569,6 +569,7 @@ fn ir_value_fn_roundtrip_and_zero_candidate_handle_exit_65() {
     let val = IrValue::Fn {
         params: vec!["x".to_owned(), "y".to_owned()],
         body_repr: "x + y".to_owned(),
+        body: None,
     };
     let wire = encode_ir_value(&val);
     let decoded = decode_wire_ir_value(&wire).unwrap();

@@ -1,6 +1,6 @@
 //! `Expr` 型検査：添字・二項演算検査。
 
-use super::{ExprCheckEnv, check_expr, is_int_literal};
+use super::{ExprCheckEnv, check_expr, is_int_literal, types_ref_compatible};
 use crate::ast::expr::{BinaryOp, Expr};
 use crate::check::schema::{ResolvedType, span_err};
 use crate::digest::format_resolved_type as fmt_ty;
@@ -40,7 +40,7 @@ pub(crate) fn check_index(
         }
         ResolvedType::Map(k, v) => {
             let typed_index = check_expr(index, Some(&k), env, files)?;
-            if typed_index.ty != *k {
+            if !types_ref_compatible(&typed_index.ty, &k) {
                 return Err(span_err(
                     files,
                     index.span,
@@ -121,7 +121,7 @@ pub(crate) fn check_binary(
                 }
             };
             let typed_lhs = check_expr(lhs, Some(&expected_elem), env, files)?;
-            if typed_lhs.ty != expected_elem {
+            if !types_ref_compatible(&typed_lhs.ty, &expected_elem) {
                 return Err(span_err(
                     files,
                     lhs.span,
@@ -150,7 +150,16 @@ pub(crate) fn check_binary(
         | BinaryOp::GtEq => {
             let (typed_lhs, typed_rhs) =
                 check_pair_with_q_literal_inference(lhs, rhs, None, env, files)?;
-            if typed_lhs.ty != typed_rhs.ty {
+            let is_order = matches!(
+                op,
+                BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq
+            );
+            let types_ok = if is_order {
+                typed_lhs.ty == typed_rhs.ty
+            } else {
+                types_ref_compatible(&typed_lhs.ty, &typed_rhs.ty)
+            };
+            if !types_ok {
                 return Err(span_err(
                     files,
                     span,
@@ -162,10 +171,6 @@ pub(crate) fn check_binary(
                     ),
                 ));
             }
-            let is_order = matches!(
-                op,
-                BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq
-            );
             if is_order {
                 match &typed_lhs.ty {
                     ResolvedType::Z | ResolvedType::Q => Ok(TypedExpr {

@@ -376,7 +376,9 @@ fn format_ir_value_human(val: &IrValue) -> String {
                 format!("{path}({})", parts.join(", "))
             }
         }
-        IrValue::Fn { params, body_repr } => format!("fn({}) => {body_repr}", params.join(", ")),
+        IrValue::Fn {
+            params, body_repr, ..
+        } => format!("fn({}) => {body_repr}", params.join(", ")),
     }
 }
 

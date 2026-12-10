@@ -86,6 +86,31 @@ pub fn is_int_literal(expr: &Expr) -> bool {
     }
 }
 
+pub(crate) fn types_ref_compatible(a: &ResolvedType, b: &ResolvedType) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a, b) {
+        // 異なる所有者に属する `Owned<E, o1>` と `Owned<E, o2>` の混同は引き続き禁止する。
+        (ResolvedType::Owned { .. }, ResolvedType::Owned { .. }) => false,
+        _ => a.target_qname().is_some() && a.target_qname() == b.target_qname(),
+    }
+}
+
+/// 関数・`view` 実引数から仮引数への有向な参照互換性検査。
+///
+/// `Owned<E, owner>` → `Ref<E>` / `Entity(E)` / `Arrow(E)` の widening は許可するが、
+/// 所有者未検証の `Ref<E>` / `Entity(E)` / 別所有者 `Owned` から `Owned<E, owner>` への narrowing は禁止する。
+pub(crate) fn is_ref_assignable(actual: &ResolvedType, expected: &ResolvedType) -> bool {
+    if actual == expected {
+        return true;
+    }
+    if matches!(expected, ResolvedType::Owned { .. }) {
+        return false;
+    }
+    actual.target_qname().is_some() && actual.target_qname() == expected.target_qname()
+}
+
 pub fn check_expr(
     expr: &Expr,
     expected: Option<&ResolvedType>,

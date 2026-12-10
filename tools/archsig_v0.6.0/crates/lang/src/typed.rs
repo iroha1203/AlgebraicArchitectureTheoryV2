@@ -108,6 +108,32 @@ impl Ord for CheckedRat {
     }
 }
 
+/// 型検査済み `fn (...) => body` の純粋式本体ラッパ（`CheckedValue` の順序・ハッシュ実装を維持）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedFnBody(pub Box<TypedExpr>);
+
+impl PartialOrd for CheckedFnBody {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CheckedFnBody {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        if self.0 == other.0 {
+            std::cmp::Ordering::Equal
+        } else {
+            format!("{:?}", self.0).cmp(&format!("{:?}", other.0))
+        }
+    }
+}
+
+impl std::hash::Hash for CheckedFnBody {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        format!("{:?}", self.0).hash(state);
+    }
+}
+
 /// 検査・正規化済みの観測値（`Missing` バリアントを持たず、`Option<CheckedValue>` で欠測と厳密分離）。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CheckedValue {
@@ -138,6 +164,7 @@ pub enum CheckedValue {
     Fn {
         params: Vec<String>,
         body_repr: String,
+        body: Option<CheckedFnBody>,
     },
 }
 
