@@ -33,7 +33,7 @@ pub fn parse_law_file(file: &SourceFile) -> LangResult<LawFile> {
 }
 
 fn parse_law_module(p: &mut Parser<'_>) -> LangResult<LawModule> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     let start = p.peek().span.start;
     p.expect_kw("law")?;
     let (name, _) = p.expect_upper()?;
@@ -66,7 +66,7 @@ fn parse_law_module(p: &mut Parser<'_>) -> LangResult<LawModule> {
     while *p.peek_kind() != TokenKind::RBrace {
         decls.push(parse_law_decl(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(LawModule {
         doc_comments,
@@ -79,7 +79,7 @@ fn parse_law_module(p: &mut Parser<'_>) -> LangResult<LawModule> {
 }
 
 fn parse_law_decl(p: &mut Parser<'_>) -> LangResult<LawDecl> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     if p.at_kw("view") {
         Ok(LawDecl::View(parse_view_decl(p, doc_comments)?))
     } else if p.at_kw("expose") {

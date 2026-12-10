@@ -287,9 +287,13 @@ pub(crate) fn lower_constraint_formula(
 ) -> Option<SolveLowerOutcome> {
     if depth > 64 {
         return Some(SolveLowerOutcome::Undetermined {
-            code: UndeterminedCode::ApplicabilityConditionNotMet,
-            limit_info: None,
-            detail: "constraint lowering recursion limit exceeded".to_owned(),
+            code: UndeterminedCode::ResourceLimitExceeded,
+            limit_info: Some(ResourceLimitInfo::new(
+                "constraint_lowering_depth",
+                64,
+                depth as u64,
+            )),
+            detail: "constraint lowering recursion limit exceeded (max depth 64 for nested quantifiers/lets/views)".to_owned(),
             missing_slots: BTreeSet::new(),
             locations: acc.locs.clone(),
         });
@@ -326,10 +330,28 @@ pub(crate) fn lower_constraint_formula(
             lhs,
             rhs,
         } => {
-            if let Some(stop) = lower_constraint_formula(lhs, env, acc, control, depth + 1) {
-                return Some(stop);
+            let mut stack = vec![rhs.as_ref(), lhs.as_ref()];
+            while let Some(node) = stack.pop() {
+                if let Err(sig) = control.checkpoint(Checkpoint::Expression) {
+                    return Some(SolveLowerOutcome::Interrupted {
+                        signal: sig,
+                        detail: "solve formula lowering cancelled".to_owned(),
+                    });
+                }
+                if let TypedExprKind::Binary {
+                    op: BinaryOp::And,
+                    lhs: l,
+                    rhs: r,
+                } = &node.kind
+                {
+                    stack.push(r.as_ref());
+                    stack.push(l.as_ref());
+                } else if let Some(stop) = lower_constraint_formula(node, env, acc, control, depth)
+                {
+                    return Some(stop);
+                }
             }
-            lower_constraint_formula(rhs, env, acc, control, depth + 1)
+            None
         }
         TypedExprKind::Binary { op, lhs, rhs } => lower_binary_constraint(*op, lhs, rhs, env, acc),
         TypedExprKind::Quant {
@@ -1488,6 +1510,101 @@ archmap M using S {
         assert!(
             !expr_touches_mutable_or_search(&shadowed_match, &mctx),
             "Match pattern binder `p` must shadow outer search_var `p`"
+        );
+    }
+
+    #[test]
+    fn issue7069_p1_hundred_flat_and_conjuncts_decide_established_and_refuted() {
+        let mut fields_decl = String::new();
+        let mut assigns = String::new();
+        let mut inv_conjuncts = Vec::new();
+        let mut goal_conjuncts = Vec::new();
+        for i in 0..100 {
+            fields_decl.push_str(&format!("    x{i}: Z \"x{i}\";\n"));
+            assigns.push_str(&format!("      x{i} = {i};\n"));
+            inv_conjuncts.push(format!("e.x{i} == {i}"));
+            if i == 0 {
+                goal_conjuncts.push("e.x0' == 0".to_owned());
+            } else {
+                goal_conjuncts.push(format!("e.x{i} == {i}"));
+            }
+        }
+        let schema = format!("schema S version 1 {{\n  entity E \"e\" {{\n{fields_decl}  }}\n}}\n");
+        let law = format!(
+            "law L using S {{\n  invariant required all_eq(e: E) {{\n    {}\n  }}\n  change adj_ok(e: E, k: Z) {{\n    allow e.x0 = e.x0 + k;\n    goal {};\n  }}\n  change adj_unsat(e: E, k: Z) {{\n    allow e.x0 = e.x0 + 2 * k;\n    goal e.x0' == 1 and {};\n  }}\n}}\n",
+            inv_conjuncts.join(" and "),
+            goal_conjuncts.join(" and "),
+            inv_conjuncts[1..].join(" and "),
+        );
+        let map = format!(
+            "archmap M using S {{\n  origin o1 specification via human_adopted note \"spec\";\n  snapshot v1 by o1 {{\n    subject e1: E {{\n{assigns}    }}\n  }}\n}}\n"
+        );
+        let ws_src = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
+        let f_ws = archsig_lang::span::SourceFile::new(
+            0,
+            "archsig.workspace".to_owned(),
+            ws_src.to_owned(),
+        );
+        let f_sc = archsig_lang::span::SourceFile::new(1, "a.atoms".to_owned(), schema);
+        let f_lw = archsig_lang::span::SourceFile::new(2, "a.law".to_owned(), law);
+        let f_mp = archsig_lang::span::SourceFile::new(3, "a.archmap".to_owned(), map);
+        let p_ws = archsig_lang::parser::workspace::parse_workspace_file(&f_ws).unwrap();
+        let p_sc = archsig_lang::parser::schema::parse_schema_file(&f_sc).unwrap();
+        let p_lw = archsig_lang::parser::law::parse_law_file(&f_lw).unwrap();
+        let p_mp = archsig_lang::parser::archmap::parse_archmap_file(&f_mp).unwrap();
+        let checked = archsig_lang::check::check_bundle(
+            vec![f_ws, f_sc, f_lw, f_mp],
+            &p_ws,
+            &[p_sc],
+            &[p_lw],
+            &[p_mp],
+            None,
+        )
+        .expect("check IR with 100 flat `and` clauses");
+        let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
+        let ctrl = Control::unlimited();
+        let ctx = crate::shigure_bridge::CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &ctrl,
+            no_cache: true,
+            no_fsync: true,
+            source_freshness: archsig_ir::SourceFreshness::Unchecked,
+        };
+        let req_ok = crate::solve::SolveRequest {
+            change: "L.adj_ok".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                max_candidates: None,
+            },
+        };
+        let (env_ok, _) = crate::solve::compile_and_run_solve(&ctx, &req_ok).unwrap();
+        assert_eq!(
+            env_ok.verdict,
+            archsig_ir::Verdict::Established,
+            "100 flat `and` clauses in invariant+goal must decide Established: {env_ok:?}"
+        );
+
+        let req_unsat = crate::solve::SolveRequest {
+            change: "L.adj_unsat".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::Standard {
+                diagnose: false,
+                rational_relax: false,
+                max_candidates: None,
+            },
+        };
+        let (env_unsat, _) = crate::solve::compile_and_run_solve(&ctx, &req_unsat).unwrap();
+        assert_eq!(
+            env_unsat.verdict,
+            archsig_ir::Verdict::Refuted,
+            "100 flat `and` clauses with unsat parity must decide Refuted: {env_unsat:?}"
         );
     }
 }

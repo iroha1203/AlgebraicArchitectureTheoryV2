@@ -134,13 +134,20 @@ impl<'a> Parser<'a> {
     }
 
     /// 現在のトークン直前の空白隙間に現れた未回収の `///` ドキュメントコメントを取得する。
-    pub fn take_doc_comments(&mut self) -> Vec<String> {
+    ///
+    /// 直前トークンより前（非対応位置）に未回収の `///` が残っている場合は `misplaced_doc_comment`
+    /// エラー（exit 65）を返し、無言消失を防ぐ。
+    pub fn take_doc_comments(&mut self) -> LangResult<Vec<String>> {
         let prev_end = self.prev_end();
         let cur_start = self.peek().span.start;
-        while self.next_doc_idx < self.doc_comments.len()
-            && self.doc_comments[self.next_doc_idx].span.start < prev_end
+        if let Some(doc) = self.doc_comments.get(self.next_doc_idx)
+            && doc.span.start < prev_end
         {
-            self.next_doc_idx += 1;
+            return Err(self.err_at(
+                doc.span,
+                "misplaced_doc_comment",
+                "doc comment `///` is only allowed immediately before a declaration; use `//` for inline or non-declaration comments",
+            ));
         }
         let mut docs = Vec::new();
         while self.next_doc_idx < self.doc_comments.len()
@@ -149,17 +156,22 @@ impl<'a> Parser<'a> {
             docs.push(self.doc_comments[self.next_doc_idx].text.clone());
             self.next_doc_idx += 1;
         }
-        docs
+        Ok(docs)
     }
 
-    /// 宣言に紐付かない余剰ドキュメントコメントをスキップする。
-    pub fn skip_doc_comments_before_current(&mut self) {
+    /// 現在のトークン以前に未回収の `///` ドキュメントコメントが存在しないことを検証する。
+    pub fn reject_unattached_doc_comments_before_current(&self) -> LangResult<()> {
         let cur_start = self.peek().span.start;
-        while self.next_doc_idx < self.doc_comments.len()
-            && self.doc_comments[self.next_doc_idx].span.end <= cur_start
+        if let Some(doc) = self.doc_comments.get(self.next_doc_idx)
+            && doc.span.end <= cur_start
         {
-            self.next_doc_idx += 1;
+            return Err(self.err_at(
+                doc.span,
+                "misplaced_doc_comment",
+                "doc comment `///` is only allowed immediately before a declaration; use `//` for inline or non-declaration comments",
+            ));
         }
+        Ok(())
     }
 
     pub fn err_at(&self, span: Span, code: &str, message: impl Into<String>) -> LangError {
@@ -280,13 +292,19 @@ impl<'a> Parser<'a> {
     }
 
     pub fn expect_eof(&self) -> LangResult<()> {
-        if self.at_eof() {
-            Ok(())
-        } else {
-            Err(self.err_here(
+        if !self.at_eof() {
+            return Err(self.err_here(
                 "syntax_error",
                 format!("unexpected trailing token {}", self.peek_kind().describe()),
-            ))
+            ));
         }
+        if let Some(doc) = self.doc_comments.get(self.next_doc_idx) {
+            return Err(self.err_at(
+                doc.span,
+                "misplaced_doc_comment",
+                "doc comment `///` is only allowed immediately before a declaration; use `//` for inline or non-declaration comments",
+            ));
+        }
+        Ok(())
     }
 }

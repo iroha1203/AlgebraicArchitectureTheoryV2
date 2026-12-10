@@ -384,10 +384,9 @@ archmap M using S12 {
     );
     assert!(!ws8.root.join("never_created").exists());
 
-    // `.archsig/write.lock` blocks concurrent record cleanly (exit 70) without modifying map
-    ws8.write(".archsig/write.lock", "pid=99999\n")?;
-    let map_before = fs::read_to_string(ws8.root.join("maps/m.archmap"))?;
-    let locked_rec = run_bin(
+    // Stale unheld `.archsig/write.lock` (e.g. from SIGKILL) recovers automatically
+    ws8.write(".archsig/write.lock", "pid=99999999\n")?;
+    let stale_rec = run_bin(
         &ws8,
         &[
             "record",
@@ -404,17 +403,86 @@ archmap M using S12 {
             "--at",
             "src/main.rs:1-1",
             "--subject",
-            "a2:Acct",
+            "a_stale:Acct",
             "--set",
-            "bal=1",
+            "bal=2",
         ],
     )?;
-    assert_eq!(locked_rec.exit_code, 70);
-    assert_eq!(
-        fs::read_to_string(ws8.root.join("maps/m.archmap"))?,
-        map_before
-    );
-    let _ = fs::remove_file(ws8.root.join(".archsig/write.lock"));
+    assert_eq!(stale_rec.exit_code, 0, "stale write.lock must auto-recover");
+
+    // Active `.archsig/write.lock` blocks concurrent record cleanly (exit 70) without modifying map
+    let map_before = fs::read_to_string(ws8.root.join("maps/m.archmap"))?;
+    {
+        let _active_lock = archsig_common::fs::WriteLockGuard::acquire(&ws8.root)
+            .map_err(|e| format!("acquire active lock: {}", e.message))?;
+        let locked_rec = run_bin(
+            &ws8,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "v1",
+                "--origin",
+                "o1",
+                "--mode",
+                "observed",
+                "--via",
+                "static_analysis",
+                "--at",
+                "src/main.rs:1-1",
+                "--subject",
+                "a2:Acct",
+                "--set",
+                "bal=1",
+            ],
+        )?;
+        assert_eq!(locked_rec.exit_code, 70);
+        assert_eq!(
+            fs::read_to_string(ws8.root.join("maps/m.archmap"))?,
+            map_before
+        );
+    }
+
+    // Concurrent multi-process `archsig record` serializes cleanly via OS lock wait without loss
+    let mut children = Vec::new();
+    for idx in 0..6 {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_archsig"));
+        cmd.current_dir(&ws8.root).args([
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--origin",
+            "o1",
+            "--mode",
+            "observed",
+            "--via",
+            "static_analysis",
+            "--at",
+            "src/main.rs:1-1",
+            "--subject",
+            &format!("p{idx}:Acct"),
+            "--set",
+            &format!("bal={}", idx + 10),
+        ]);
+        children.push(cmd.spawn()?);
+    }
+    for (idx, mut child) in children.into_iter().enumerate() {
+        let st = child.wait()?;
+        assert!(
+            st.success(),
+            "concurrent record #{idx} must succeed via lock wait, got {st}"
+        );
+    }
+    let map_after = fs::read_to_string(ws8.root.join("maps/m.archmap"))?;
+    for idx in 0..6 {
+        assert!(
+            map_after.contains(&format!("subject p{idx}: Acct")),
+            "concurrent record #{idx} must not be lost:\n{map_after}"
+        );
+    }
 
     #[cfg(unix)]
     {

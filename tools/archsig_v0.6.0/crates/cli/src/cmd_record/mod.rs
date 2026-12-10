@@ -662,6 +662,7 @@ fn append_record_actions(
         actions.push(RecordAction::UpsertSubject {
             snapshot_id: snap_id.to_owned(),
             subject: SubjectDecl {
+                doc_comments: Vec::new(),
                 id: sid,
                 ty,
                 owned_by: spec.owned_by,

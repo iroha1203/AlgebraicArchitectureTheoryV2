@@ -59,7 +59,7 @@
 * 新規ワークスペースを初期化する。`archsig.workspace` と空の `schemas/` / `laws/` / `maps/` を生成し、`.archsig/` を `.gitignore` へ案内する。
 
 #### `archsig fmt [--check] [PATHS...]`
-* 対象ワークスペース（または指定ファイル）の `.workspace` / `.atoms` / `.law` / `.archmap` を唯一の正規書式へ整形する。
+* 対象ワークスペース（または指定ファイル）の `.workspace` / `.atoms` / `.law` / `.archmap` を唯一の正規書式へ整形する（宣言に紐付く `///` ドキュメントコメントは冪等に保持し、非保持トリビアである `//` 行コメントは正規書式化時に除去される）。
 * `--check` 指定時はファイルを書き換えず、1 箇所でも差分があれば exit `1` を返す（CI 用）。
 
 #### `archsig lock [--check | --relocate | --rehash [--anchor "path:L1-L2"]]`

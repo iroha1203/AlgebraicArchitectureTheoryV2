@@ -133,6 +133,7 @@ pub enum SnapshotItem {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubjectDecl {
+    pub doc_comments: Vec<String>,
     pub id: String,
     pub ty: TypeRef,
     pub owned_by: Option<String>,

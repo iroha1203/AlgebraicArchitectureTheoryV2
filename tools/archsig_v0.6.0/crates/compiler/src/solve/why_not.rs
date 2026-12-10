@@ -5,6 +5,7 @@
 //! - 未指定 `allow` スロットの baseline が欠測で到達可能性判定に影響する場合は `undetermined`（`unobserved_dependency` + `missing_slots`）を返す。
 //! - 自由パラメータが残る場合は単一特殊解での誤った `refuted` を防ぎ、`goal` 等式の連立求解または `undetermined` を返す。
 
+use crate::poly_lower::{expr_to_poly, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, actions_for_undetermined, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, make_resource_limit_finding,
@@ -17,8 +18,11 @@ use crate::solve::finite_repair_helpers::{
     check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
 };
 use crate::solve::lower::{
-    LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem,
+    LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem_for_why_not,
+    resolve_entity_tuples,
 };
+use crate::solve::lower_expr::{TupleEnvArgs, build_tuple_poly_env};
+use crate::solve::restore::{eval_poly_expr_at_checked, is_unit_scalar};
 use crate::solve::why_not_alg::{
     AlgReachability, WhyNotAlgArgs, check_algebraic_allow_reachability,
 };
@@ -616,12 +620,13 @@ fn evaluate_algebraic_reachability(
         return StageStep::Continue;
     }
     let ctx = wctx.ctx;
-    match lower_solve_problem(
+    match lower_solve_problem_for_why_not(
         ctx.ir,
         wctx.snap_id,
         wctx.ch,
         &wctx.req.targets,
         &wctx.req.bindings,
+        &wctx.param_dependent_goal_indices,
         ctx.control,
     ) {
         Ok(SolveLowerOutcome::Ready(prob)) => {
@@ -779,6 +784,13 @@ fn evaluate_algebraic_reachability(
                         ),
                         locations: Vec::new(),
                     });
+                    check_overlay_only_invertibles(
+                        wctx,
+                        &prob,
+                        inputs,
+                        when_tuples,
+                        &mut state.violation_findings,
+                    );
                 }
                 AlgReachability::Undetermined {
                     code,
@@ -851,6 +863,122 @@ fn evaluate_algebraic_reachability(
         },
     });
     StageStep::Continue
+}
+
+/// `allow` が到達不能であっても、探索パラメータに依存せずターゲットオーバーレイ上で直接定数評価できる
+/// `invertible` 制約（例: `invertible e.even_x'`）の単元違反を短絡せず検出する。
+fn check_overlay_only_invertibles(
+    wctx: &WhyNotCtx<'_>,
+    prob: &LoweredSolveProblem,
+    inputs: &NormalizedWhyNotInputs,
+    when_tuples: Option<&[BTreeMap<String, IrValue>]>,
+    violation_findings: &mut Vec<Finding>,
+) {
+    if wctx.ch.invertible_exprs.is_empty() {
+        return;
+    }
+    let tuples: Vec<BTreeMap<String, String>> = match when_tuples {
+        Some(ts) => ts
+            .iter()
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(k, v)| match v {
+                        IrValue::SubjectRef { subject, .. } => Some((k.clone(), subject.clone())),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .collect(),
+        None => {
+            let entity_params: Vec<(String, archsig_lang::check::schema::ResolvedType)> = wctx
+                .ch
+                .params
+                .iter()
+                .filter(|(_, ty)| ty.target_qname().is_some())
+                .cloned()
+                .collect();
+            match resolve_entity_tuples(
+                wctx.snap_id,
+                wctx.snap,
+                &entity_params,
+                &prob.explicit_bindings,
+                wctx.ctx.ir.limits.max_enum_points,
+            ) {
+                Ok(t) => t,
+                Err(_) => return,
+            }
+        }
+    };
+    let mut post_overrides: BTreeMap<(String, String), archsig_shigure::ir::term::PolyExpr> =
+        BTreeMap::new();
+    for ((subj, field), opt_val) in &inputs.assign_map {
+        let Some(val) = opt_val else {
+            continue;
+        };
+        let fty = wctx
+            .snap
+            .subjects
+            .get(subj)
+            .and_then(|s| s.fields.get(field))
+            .map(|fs| match fs {
+                archsig_ir::FieldState::Known { ty, .. }
+                | archsig_ir::FieldState::Missing { ty } => ty,
+            });
+        if let Some(lit) = fty.and_then(|ty| scalar_from_typed_ir_value(val, ty, &prob.domain)) {
+            post_overrides.insert(
+                (subj.clone(), field.clone()),
+                archsig_shigure::ir::term::PolyExpr::constant(lit),
+            );
+        }
+    }
+    let empty_args = BTreeMap::new();
+    let empty_params: BTreeMap<String, ScalarLit> = BTreeMap::new();
+    let max_bits = wctx.ctx.ir.limits.max_bigint_bits;
+    for (ti, tup) in tuples.iter().enumerate() {
+        let env = build_tuple_poly_env(TupleEnvArgs {
+            ir: wctx.ctx.ir,
+            snap_id: wctx.snap_id,
+            snap: wctx.snap,
+            domain: &prob.domain,
+            tup,
+            arg_vars: &empty_args,
+            post_overrides: &post_overrides,
+            separate_pre_post: true,
+        });
+        for (ii, iexpr) in wctx.ch.invertible_exprs.iter().enumerate() {
+            let Ok(poly) = expr_to_poly(iexpr, &env, 0) else {
+                continue;
+            };
+            if let Ok(val) = eval_poly_expr_at_checked(
+                &poly,
+                &empty_params,
+                &prob.domain,
+                max_bits,
+                wctx.ctx.control,
+            ) && !is_unit_scalar(&val, &prob.domain)
+            {
+                let label = format!("invertible_{ii}_t{ti}");
+                let expr_s = format_typed_expr(iexpr);
+                let msg = format!(
+                    "`invertible` clause `{label}` ({expr_s}) evaluates to non-unit `{val}` in {:?}",
+                    prob.domain
+                );
+                violation_findings.push(Finding {
+                    id: format!("f_whynot_inv_overlay_{ii}_t{ti}"),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotGoalViolated),
+                    title: msg.clone(),
+                    detail: archsig_ir::finding_detail::why_not_goal_detail(
+                        "invertible",
+                        expr_s,
+                        msg,
+                    ),
+                    locations: Vec::new(),
+                });
+            }
+        }
+    }
 }
 
 fn evaluate_fixed_views_and_goals(
@@ -1616,5 +1744,180 @@ archmap M using S {
                 ..
             } if info.limit_name == "max_enum_points"
         ));
+    }
+
+    #[test]
+    fn issue7069_s1_why_not_ignores_non_poly_invariants_and_enumerates_all_violations() {
+        let schema = r#"
+schema S version 1 {
+  entity E "e" {
+    even_x: Z "even";
+    other_y: Z "other";
+    pinned_z: Z "pinned";
+    q_rate: Q "rate";
+  }
+}
+"#;
+        let law = r#"
+law L using S {
+  invariant required bounds(e: E) {
+    e.even_x >= -100 and e.other_y <= 0 and rem(e.even_x, 2) >= -1 and (if e.other_y <= 0 then e.q_rate >= 0 else false)
+  }
+  change step2_inv(e: E, k: Z) {
+    fix e.pinned_z;
+    allow e.even_x = e.even_x + 2 * k;
+    invertible e.even_x';
+  }
+  change step2_ok(e: E, k: Z) {
+    allow e.even_x = e.even_x + 2 * k;
+  }
+  change q_shift(e: E, dq: Q) {
+    allow e.q_rate = e.q_rate + dq;
+  }
+}
+"#;
+        let map = r#"
+archmap M using S {
+  origin o1 specification via human_adopted note "spec";
+  snapshot v1 by o1 {
+    subject e1: E {
+      even_x = 0;
+      other_y = 0;
+      pinned_z = 7;
+      q_rate = 1/2;
+    }
+  }
+}
+"#;
+        let ws_src = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
+        let f_ws = SourceFile::new(0, "archsig.workspace".to_owned(), ws_src.to_owned());
+        let f_sc = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
+        let f_lw = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
+        let f_mp = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
+        let p_ws = parse_workspace_file(&f_ws).unwrap();
+        let p_sc = parse_schema_file(&f_sc).unwrap();
+        let p_lw = parse_law_file(&f_lw).unwrap();
+        let p_mp = parse_archmap_file(&f_mp).unwrap();
+        let checked = check_bundle(
+            vec![f_ws, f_sc, f_lw, f_mp],
+            &p_ws,
+            &[p_sc],
+            &[p_lw],
+            &[p_mp],
+            None,
+        )
+        .unwrap();
+        let ir = lower_bundle(&checked, None).unwrap();
+        let ctrl = Control::unlimited();
+        let ctx = CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &ctrl,
+            no_cache: true,
+            no_fsync: true,
+            source_freshness: SourceFreshness::Unchecked,
+        };
+
+        // 1. Valid patch on Z change with non-poly required invariant -> Established
+        let parsed_ok = parse_why_not_assignments(&["e1.even_x=-2".to_owned()]).unwrap();
+        let assigns_ok =
+            typecheck_why_not_assignments(&parsed_ok, Some("v1"), &ir, &checked.schemas).unwrap();
+        let req_ok = SolveRequest {
+            change: "L.step2_ok".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::WhyNot {
+                assignments: assigns_ok,
+            },
+        };
+        let (env_ok, _) = crate::solve::compile_and_run_solve(&ctx, &req_ok).unwrap();
+        assert_eq!(
+            env_ok.verdict,
+            Verdict::Established,
+            "valid Z patch must be established: {env_ok:?}"
+        );
+
+        // 2. Valid patch on Q change with Z inequality / rem / if-else required invariant -> Established
+        let parsed_q = parse_why_not_assignments(&["e1.q_rate=3/2".to_owned()]).unwrap();
+        let assigns_q =
+            typecheck_why_not_assignments(&parsed_q, Some("v1"), &ir, &checked.schemas).unwrap();
+        let req_q = SolveRequest {
+            change: "L.q_shift".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::WhyNot {
+                assignments: assigns_q,
+            },
+        };
+        let (env_q, _) = crate::solve::compile_and_run_solve(&ctx, &req_q).unwrap();
+        assert_eq!(
+            env_q.verdict,
+            Verdict::Established,
+            "valid Q patch with Z invariant must be established: {env_q:?}"
+        );
+
+        // 3. Parity mismatch patch -> Refuted with why_not_allow_out_of_scope (NOT undetermined)
+        let parsed_odd = parse_why_not_assignments(&["e1.even_x=-1".to_owned()]).unwrap();
+        let assigns_odd =
+            typecheck_why_not_assignments(&parsed_odd, Some("v1"), &ir, &checked.schemas).unwrap();
+        let req_odd = SolveRequest {
+            change: "L.step2_inv".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::WhyNot {
+                assignments: assigns_odd,
+            },
+        };
+        let (env_odd, _) = crate::solve::compile_and_run_solve(&ctx, &req_odd).unwrap();
+        assert_eq!(env_odd.verdict, Verdict::Refuted);
+        assert!(
+            env_odd.findings.iter().any(|f| f.code
+                == FindingCode::Domain(archsig_ir::DomainFindingCode::WhyNotAllowOutOfScope)),
+            "odd even_x must report why_not_allow_out_of_scope: {:?}",
+            env_odd.findings
+        );
+
+        // 4. Multi-violation patch: fix + non-allow slot + unreachable allow + invertible + invariant
+        //    must ALL be enumerated without short-circuiting.
+        let parsed_multi = parse_why_not_assignments(&[
+            "e1.even_x=3".to_owned(),
+            "e1.other_y=5".to_owned(),
+            "e1.pinned_z=9".to_owned(),
+        ])
+        .unwrap();
+        let assigns_multi =
+            typecheck_why_not_assignments(&parsed_multi, Some("v1"), &ir, &checked.schemas)
+                .unwrap();
+        let req_multi = SolveRequest {
+            change: "L.step2_inv".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            targets: Vec::new(),
+            bindings: BTreeMap::new(),
+            mode: crate::solve::SolveMode::WhyNot {
+                assignments: assigns_multi,
+            },
+        };
+        let (env_multi, _) = crate::solve::compile_and_run_solve(&ctx, &req_multi).unwrap();
+        assert_eq!(env_multi.verdict, Verdict::Refuted);
+        let codes: BTreeSet<&str> = env_multi.findings.iter().map(|f| f.code.as_str()).collect();
+        assert!(
+            codes.contains("why_not_fix_violated"),
+            "missing fix violation: {codes:?}"
+        );
+        assert!(
+            codes.contains("why_not_allow_out_of_scope"),
+            "missing allow violation: {codes:?}"
+        );
+        assert!(
+            codes.contains("why_not_goal_violated"),
+            "missing invertible/goal violation: {codes:?}"
+        );
+        assert!(
+            codes.contains("why_not_invariant_violated"),
+            "missing invariant violation: {codes:?}"
+        );
     }
 }

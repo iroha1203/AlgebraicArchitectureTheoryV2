@@ -35,7 +35,7 @@ pub fn parse_archmap_file(file: &SourceFile) -> LangResult<ArchMapFile> {
 }
 
 fn parse_archmap_module(p: &mut Parser<'_>) -> LangResult<ArchMapModule> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     let start = p.peek().span.start;
     p.expect_kw("archmap")?;
     let (name, _) = p.expect_upper()?;
@@ -49,7 +49,7 @@ fn parse_archmap_module(p: &mut Parser<'_>) -> LangResult<ArchMapModule> {
     while *p.peek_kind() != TokenKind::RBrace {
         items.push(parse_archmap_item(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(ArchMapModule {
         doc_comments,
@@ -61,7 +61,7 @@ fn parse_archmap_module(p: &mut Parser<'_>) -> LangResult<ArchMapModule> {
 }
 
 fn parse_archmap_item(p: &mut Parser<'_>) -> LangResult<ArchMapItem> {
-    let doc_comments = p.take_doc_comments();
+    let doc_comments = p.take_doc_comments()?;
     if p.at_kw("origin") {
         Ok(ArchMapItem::Origin(parse_origin_decl(p, doc_comments)?))
     } else if p.at_kw("snapshot") {
@@ -250,7 +250,7 @@ fn parse_snapshot_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangRes
     while *p.peek_kind() != TokenKind::RBrace {
         items.push(parse_snapshot_item(p)?);
     }
-    p.skip_doc_comments_before_current();
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(SnapshotDecl {
         doc_comments,
@@ -263,16 +263,20 @@ fn parse_snapshot_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangRes
 }
 
 fn parse_snapshot_item(p: &mut Parser<'_>) -> LangResult<SnapshotItem> {
-    p.skip_doc_comments_before_current();
     if p.at_kw("subject") {
-        Ok(SnapshotItem::Subject(parse_subject_decl(p)?))
+        let doc_comments = p.take_doc_comments()?;
+        Ok(SnapshotItem::Subject(parse_subject_decl(p, doc_comments)?))
     } else if p.at_kw("update") {
+        p.reject_unattached_doc_comments_before_current()?;
         Ok(SnapshotItem::Update(parse_update_decl(p)?))
     } else if p.at_kw("remove") {
+        p.reject_unattached_doc_comments_before_current()?;
         Ok(SnapshotItem::Remove(parse_remove_decl(p)?))
     } else if p.at_kw("candidate") {
+        p.reject_unattached_doc_comments_before_current()?;
         Ok(SnapshotItem::Candidate(parse_candidate_decl(p)?))
     } else if matches!(p.peek_kind(), TokenKind::LowerIdent(s) if s == "complete") {
+        p.reject_unattached_doc_comments_before_current()?;
         Ok(SnapshotItem::Complete(parse_complete_decl(p)?))
     } else {
         Err(p.err_here(
@@ -357,7 +361,7 @@ fn parse_field_assign(p: &mut Parser<'_>) -> LangResult<FieldAssign> {
     })
 }
 
-fn parse_subject_decl(p: &mut Parser<'_>) -> LangResult<SubjectDecl> {
+fn parse_subject_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult<SubjectDecl> {
     let start = p.peek().span.start;
     p.expect_kw("subject")?;
     let (id, _) = p.expect_lower()?;
@@ -375,8 +379,10 @@ fn parse_subject_decl(p: &mut Parser<'_>) -> LangResult<SubjectDecl> {
     while *p.peek_kind() != TokenKind::RBrace {
         assigns.push(parse_field_assign(p)?);
     }
+    p.reject_unattached_doc_comments_before_current()?;
     p.expect(&TokenKind::RBrace)?;
     Ok(SubjectDecl {
+        doc_comments,
         id,
         ty,
         owned_by,

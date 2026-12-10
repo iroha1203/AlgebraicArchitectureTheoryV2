@@ -439,11 +439,11 @@ fn conclusion_injection_precision_and_archmap_scope() {
 
 #[test]
 fn issue7047_fmt_comments_pow_paren_lock_and_utf8_lexer() {
-    // 1. `////` 区切り線・ブロック内 `///`・`(-x)^2` の fmt 冪等性
+    // 1. `////` 区切り線・`(-x)^2` の fmt 冪等性、およびブロック内 `///` の明示拒否（#7069 P-2）
     let law_src = r#"law FmtTest using S {
   //// top delimiter should not become doc comment
   invariant required first(a: A) {
-    /// inner comment inside block must NOT drift to `second`
+    // inner line comment is non-retained trivia
     a.x >= 0
   }
 
@@ -460,13 +460,29 @@ fn issue7047_fmt_comments_pow_paren_lock_and_utf8_lexer() {
         "`////` must not become doc comment: {fmt1}"
     );
     assert!(
-        !fmt1.contains("inner comment inside block"),
-        "in-block `///` must not drift onto `second`: {fmt1}"
+        !fmt1.contains("inner line comment"),
+        "`//` line comment must not drift onto `second`: {fmt1}"
     );
     assert!(fmt1.contains("/// top doc directly on second"), "{fmt1}");
     assert!(fmt1.contains("(-a.x)^2"), "{fmt1}");
     assert!(fmt1.contains("-(a.x^2)"), "{fmt1}");
     assert!(fmt1.contains("a.x^2"), "{fmt1}");
+
+    let law_with_inner_doc = r#"law FmtTest using S {
+  invariant required first(a: A) {
+    /// inner doc comment inside block must be rejected (no silent loss or drift)
+    a.x >= 0
+  }
+}
+"#;
+    let err_inner = parse_law_file(&SourceFile::new(
+        0,
+        "fmt_inner.law",
+        law_with_inner_doc.to_owned(),
+    ))
+    .expect_err("in-block `///` must be rejected with misplaced_doc_comment");
+    assert_eq!(err_inner.code, "misplaced_doc_comment");
+    assert_eq!(err_inner.exit, LangExitKind::Invalid);
 
     let ast2 = parse_law_file(&SourceFile::new(0, "fmt.law", fmt1.clone())).unwrap();
     let fmt2 = format_law_file(&ast2);
@@ -925,4 +941,81 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
         check_value_expr(&ve, &rty, &vctx, &files),
         "synthetic check_value_expr 200",
     );
+}
+
+#[test]
+fn issue7069_p2_doc_comments_preserved_on_subject_and_rejected_elsewhere() {
+    // 1. `///` before `subject` in `.archmap` survives `archsig fmt` idempotently.
+    let map_src = r#"/// module doc
+archmap M using S {
+  /// origin doc
+  origin o1 observed via static_analysis @ "src/a.rs:1-2";
+
+  /// snapshot doc
+  snapshot v1 by o1 {
+    /// subject doc line 1
+    /// subject doc line 2
+    subject e1: E {
+      x = 1;
+    }
+  }
+}
+"#;
+    let sf = SourceFile::new(0, "maps/m.archmap", map_src.to_owned());
+    let parsed = parse_archmap_file(&sf).expect("subject doc comment must parse");
+    let formatted = format_archmap_file(&parsed);
+    assert!(formatted.contains("/// subject doc line 1\n"));
+    assert!(formatted.contains("/// subject doc line 2\n"));
+    let reparsed = parse_archmap_file(&SourceFile::new(1, "maps/m.archmap", formatted.clone()))
+        .expect("formatted archmap must reparse");
+    assert_eq!(format_archmap_file(&reparsed), formatted);
+
+    // 2. `///` before non-declaration items (e.g. `allow` in `.law`, field assign in `subject`, trailing `}`)
+    //    must be rejected with `misplaced_doc_comment` (exit 65) — zero silent loss.
+    let bad_law = r#"law L using S {
+  change c(e: E, k: Z) {
+    /// misplaced before allow
+    allow e.x = e.x + k;
+  }
+}
+"#;
+    let err_law = parse_law_file(&SourceFile::new(2, "laws/l.law", bad_law.to_owned()))
+        .expect_err("/// before allow must be rejected");
+    assert_eq!(err_law.code, "misplaced_doc_comment");
+    assert_eq!(err_law.exit, LangExitKind::Invalid);
+
+    let bad_assign = r#"archmap M using S {
+  origin o1 observed via static_analysis @ "src/a.rs:1-2";
+  snapshot v1 by o1 {
+    subject e1: E {
+      /// misplaced before field assign
+      x = 1;
+    }
+  }
+}
+"#;
+    let err_assign =
+        parse_archmap_file(&SourceFile::new(3, "maps/m.archmap", bad_assign.to_owned()))
+            .expect_err("/// before field assign must be rejected");
+    assert_eq!(err_assign.code, "misplaced_doc_comment");
+    assert_eq!(err_assign.exit, LangExitKind::Invalid);
+
+    let bad_trailing = r#"archmap M using S {
+  origin o1 observed via static_analysis @ "src/a.rs:1-2";
+  snapshot v1 by o1 {
+    subject e1: E {
+      x = 1;
+    }
+    /// trailing doc before closing brace
+  }
+}
+"#;
+    let err_trailing = parse_archmap_file(&SourceFile::new(
+        4,
+        "maps/m.archmap",
+        bad_trailing.to_owned(),
+    ))
+    .expect_err("trailing /// before `}` must be rejected");
+    assert_eq!(err_trailing.code, "misplaced_doc_comment");
+    assert_eq!(err_trailing.exit, LangExitKind::Invalid);
 }

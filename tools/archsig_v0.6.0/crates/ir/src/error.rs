@@ -136,6 +136,7 @@ pub fn fs_err_to_ir(err: archsig_common::fs::FsError) -> IrError {
         FsErrorKind::InvalidUtf8 => IrError::invalid("invalid_utf8", err.message),
         FsErrorKind::TooLarge => IrError::invalid("input_too_large", err.message),
         FsErrorKind::WriteLockBusy => IrError::internal("write_lock_busy", err.message),
+        FsErrorKind::Interrupted => IrError::internal("write_lock_interrupted", err.message),
         FsErrorKind::Io => IrError::io_error(err.message),
     };
     if let Some(path) = err.path {
