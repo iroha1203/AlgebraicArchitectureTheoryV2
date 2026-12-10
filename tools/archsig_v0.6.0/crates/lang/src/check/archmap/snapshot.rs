@@ -19,6 +19,7 @@ use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::CheckedValue;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 pub(super) fn subject_expected_owner(
     s: &MaterializedSubject,
@@ -50,6 +51,21 @@ pub(super) fn resolve_subject_field_type(
         span,
         files,
     )
+}
+
+fn value_has_snap_ref(val: &CheckedValue, from_snap: &str) -> bool {
+    match val {
+        CheckedValue::SubjectRef { snapshot, .. } => snapshot == from_snap,
+        CheckedValue::Some(inner) => value_has_snap_ref(inner, from_snap),
+        CheckedValue::Tuple(vs) | CheckedValue::List(vs) | CheckedValue::Set(vs) => {
+            vs.iter().any(|v| value_has_snap_ref(v, from_snap))
+        }
+        CheckedValue::Map(es) => es
+            .iter()
+            .any(|(k, v)| value_has_snap_ref(k, from_snap) || value_has_snap_ref(v, from_snap)),
+        CheckedValue::Ctor { args, .. } => args.iter().any(|v| value_has_snap_ref(v, from_snap)),
+        _ => false,
+    }
 }
 
 pub(crate) fn transport_self_snap_ref(
@@ -117,7 +133,7 @@ pub(super) struct AssignApplyCtx<'a> {
     pub snap_mode: OriginMode,
     pub snap_id: &'a str,
     pub origins: &'a BTreeMap<String, CheckedOrigin>,
-    pub subjects: &'a mut BTreeMap<String, MaterializedSubject>,
+    pub subjects: &'a mut BTreeMap<String, Arc<MaterializedSubject>>,
     pub candidates: &'a mut Vec<MaterializedCandidateField>,
     pub updated_map_fields: &'a mut HashSet<(String, String)>,
     pub anchored_origins: &'a mut HashSet<String>,
@@ -167,7 +183,7 @@ pub(super) fn apply_assigns(
         let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
         let checked_val = check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
 
-        let Some(subj) = ctx.subjects.get_mut(ctx.subj_id) else {
+        let Some(subj_arc) = ctx.subjects.get_mut(ctx.subj_id) else {
             return Err(span_err(
                 ctx.files,
                 a.span,
@@ -175,6 +191,7 @@ pub(super) fn apply_assigns(
                 format!("unknown subject `{}`", ctx.subj_id),
             ));
         };
+        let subj = Arc::make_mut(subj_arc);
         if checked_val.is_none() {
             subj.fields.remove(&a.field);
         } else {
@@ -230,14 +247,18 @@ impl<'a> VctxBase<'a> {
 }
 
 pub(super) fn populate_extends_missing_map_keys(
-    subjects: &mut BTreeMap<String, MaterializedSubject>,
+    subjects: &mut BTreeMap<String, Arc<MaterializedSubject>>,
     newly_added_subjects: &[(String, String, Option<String>)],
     updated_map_fields: &HashSet<(String, String)>,
     catalog: &CheckedSchemaCatalog,
 ) {
-    for (subj_id, subj) in subjects {
-        let subj_exp_owner = subject_expected_owner(subj, catalog);
-        for (fname, mf) in &mut subj.fields {
+    if newly_added_subjects.is_empty() {
+        return;
+    }
+    for (subj_id, subj_arc) in subjects {
+        let subj_exp_owner = subject_expected_owner(subj_arc, catalog);
+        let mut to_add: Vec<(String, String)> = Vec::new();
+        for (fname, mf) in &subj_arc.fields {
             if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
                 continue;
             }
@@ -246,20 +267,14 @@ pub(super) fn populate_extends_missing_map_keys(
                     ResolvedType::Ref(kq) => {
                         for (new_id, new_ty, _) in newly_added_subjects {
                             if new_ty == kq {
-                                subj.missing_map_keys
-                                    .entry(fname.clone())
-                                    .or_default()
-                                    .insert(new_id.clone());
+                                to_add.push((fname.clone(), new_id.clone()));
                             }
                         }
                     }
                     ResolvedType::Owned { target: kq, .. } => {
                         for (new_id, new_ty, new_owner) in newly_added_subjects {
                             if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref() {
-                                subj.missing_map_keys
-                                    .entry(fname.clone())
-                                    .or_default()
-                                    .insert(new_id.clone());
+                                to_add.push((fname.clone(), new_id.clone()));
                             }
                         }
                     }
@@ -267,11 +282,20 @@ pub(super) fn populate_extends_missing_map_keys(
                 }
             }
         }
+        if !to_add.is_empty() {
+            let subj = Arc::make_mut(subj_arc);
+            for (fname, new_id) in to_add {
+                subj.missing_map_keys
+                    .entry(fname)
+                    .or_default()
+                    .insert(new_id);
+            }
+        }
     }
 }
 
 type ParentSnapshotState = (
-    BTreeMap<String, MaterializedSubject>,
+    BTreeMap<String, Arc<MaterializedSubject>>,
     Vec<MaterializedCandidateField>,
     Vec<MaterializedAlias>,
     Vec<super::MaterializedComplete>,
@@ -306,10 +330,20 @@ fn extend_from_parent(
         }
     }
     let mut s = parent.subjects.clone();
-    for subj in s.values_mut() {
-        for fld in subj.fields.values_mut() {
-            if let Some(val) = &fld.value {
-                fld.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
+    for subj_arc in s.values_mut() {
+        let needs_transport = subj_arc.fields.values().any(|fld| {
+            fld.value
+                .as_ref()
+                .is_some_and(|val| value_has_snap_ref(val, parent_id))
+        });
+        if needs_transport {
+            let subj = Arc::make_mut(subj_arc);
+            for fld in subj.fields.values_mut() {
+                if let Some(val) = &fld.value
+                    && value_has_snap_ref(val, parent_id)
+                {
+                    fld.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
+                }
             }
         }
     }
@@ -328,7 +362,7 @@ fn stage_and_validate_owners(
     decl: &SnapshotDecl,
     snap_mode: OriginMode,
     env: &SnapshotSchemaEnv<'_>,
-    base_subjects: &BTreeMap<String, MaterializedSubject>,
+    base_subjects: &BTreeMap<String, Arc<MaterializedSubject>>,
     cross_refs: &mut SnapshotCrossRefs<'_>,
 ) -> LangResult<StagedSubjectMaps> {
     let SnapshotSchemaEnv {
@@ -385,7 +419,7 @@ fn stage_and_validate_owners(
                     missing_map_keys: BTreeMap::new(),
                     span: subj.span,
                 };
-                staged_subjects.insert(subj.id.clone(), mat_s);
+                staged_subjects.insert(subj.id.clone(), Arc::new(mat_s));
                 staged_types.insert(subj.id.clone(), type_q);
                 staged_owners.insert(subj.id.clone(), subj.owned_by.clone());
             }
@@ -542,7 +576,7 @@ pub(super) fn materialize_snapshot(
                     span: subj.span,
                 };
                 let exp_owner = subject_expected_owner(&mat_s, catalog);
-                subjects.insert(subj.id.clone(), mat_s);
+                subjects.insert(subj.id.clone(), Arc::new(mat_s));
                 live_types.insert(subj.id.clone(), type_q.clone());
                 live_owners.insert(subj.id.clone(), subj.owned_by.clone());
                 newly_added_subjects.push((subj.id.clone(), type_q, subj.owned_by.clone()));
@@ -628,9 +662,11 @@ pub(super) fn materialize_snapshot(
                     live_types.remove(subject);
                     live_owners.remove(subject);
                     newly_added_subjects.retain(|(id, _, _)| id != subject);
-                    for s in subjects.values_mut() {
-                        for missing in s.missing_map_keys.values_mut() {
-                            missing.remove(subject);
+                    for s_arc in subjects.values_mut() {
+                        if s_arc.missing_map_keys.values().any(|m| m.contains(subject)) {
+                            for missing in Arc::make_mut(s_arc).missing_map_keys.values_mut() {
+                                missing.remove(subject);
+                            }
                         }
                     }
                     candidates.retain(|c| &c.subject != subject);
@@ -641,7 +677,7 @@ pub(super) fn materialize_snapshot(
                     field,
                     span,
                 } => {
-                    let Some(s) = subjects.get_mut(subject) else {
+                    let Some(s_arc) = subjects.get_mut(subject) else {
                         return Err(span_err(
                             files,
                             *span,
@@ -649,8 +685,8 @@ pub(super) fn materialize_snapshot(
                             format!("unknown subject `{subject}` in `remove`"),
                         ));
                     };
-                    let _ = resolve_subject_field_type(s, field, *span, catalog, files)?;
-                    s.fields.remove(field);
+                    let _ = resolve_subject_field_type(s_arc, field, *span, catalog, files)?;
+                    Arc::make_mut(s_arc).fields.remove(field);
                 }
                 RemoveDecl::CandidateField {
                     subject,

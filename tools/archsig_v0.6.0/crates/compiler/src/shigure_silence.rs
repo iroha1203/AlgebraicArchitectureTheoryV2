@@ -26,6 +26,27 @@ pub(crate) fn build_adjust_limit_action(
             ),
         };
     }
+    if matches!(
+        limit_name,
+        "max_cech_simplices" | "max_eval_steps" | "max_expand_rounds"
+    ) {
+        let guidance = match limit_name {
+            "max_cech_simplices" => {
+                "reduce overlapping `expose` patches or split the workspace scope"
+            }
+            "max_eval_steps" => {
+                "simplify expression complexity or reduce non-memoizable recursive/Fn evaluation volume"
+            }
+            _ => "reduce constraint complexity or split the workspace scope",
+        };
+        return NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec!["simplify_scope".to_owned()],
+            reason: format!(
+                "fixed guard `{limit_name}` ({current}) exceeded (observed {observed}); {guidance}"
+            ),
+        };
+    }
     let suggested = observed.max(current.saturating_mul(2)).max(2);
     NextAction::AdjustLimit {
         limit_name: limit_name.to_owned(),

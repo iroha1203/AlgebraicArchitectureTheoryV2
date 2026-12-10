@@ -18,6 +18,7 @@ use anchor::verify_origin_anchor_coverage;
 use branch::{ArchMapSharedCtx, check_interpretation, check_trace};
 use snapshot::materialize_snapshot;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedOrigin {
@@ -88,7 +89,7 @@ pub struct MaterializedSnapshot {
     pub extends: Option<String>,
     pub by_origin: String,
     pub using_schemas: Vec<String>,
-    pub subjects: BTreeMap<String, MaterializedSubject>,
+    pub subjects: BTreeMap<String, Arc<MaterializedSubject>>,
     pub candidates: Vec<MaterializedCandidateField>,
     pub aliases: Vec<MaterializedAlias>,
     pub completes: Vec<MaterializedComplete>,

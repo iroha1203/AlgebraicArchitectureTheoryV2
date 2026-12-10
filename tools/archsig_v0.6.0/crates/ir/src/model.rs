@@ -18,6 +18,7 @@ pub use archsig_lang::typed::{
 };
 use num_bigint::BigUint;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// フィールドの観測状態（未観測 `Missing` と観測済み `Known` を厳密分離）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,7 +119,7 @@ pub struct IrSnapshot {
     pub extends: Option<String>,
     pub provenance: ProvenanceRef,
     pub using_schemas: Vec<String>,
-    pub subjects: BTreeMap<String, IrSubject>,
+    pub subjects: BTreeMap<String, Arc<IrSubject>>,
     pub subjects_by_type: BTreeMap<String, Vec<String>>,
     pub completes: Vec<IrCompleteDecl>,
 }
@@ -126,7 +127,7 @@ pub struct IrSnapshot {
 impl IrSnapshot {
     /// `subjects`（ソート済みキー順）から型別 subject ID インデックスを構築する。
     pub fn build_subjects_by_type(
-        subjects: &BTreeMap<String, IrSubject>,
+        subjects: &BTreeMap<String, Arc<IrSubject>>,
     ) -> BTreeMap<String, Vec<String>> {
         let mut by_type: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (id, subj) in subjects {

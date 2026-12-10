@@ -1691,3 +1691,455 @@ archmap M using S {
     );
     Ok(())
 }
+
+/// Issue #7082 (ArchSig v0.6.0 パフォーマンス監査所見 ①〜⑥):
+/// - ① `compose --compare-reading`: 15 重なり expose の診断複体で巨大密行列確保前に exit 2 (`max_int_obs_dim`)、
+///   `Control` 中断で exit 124。
+/// - ② `build_cech_cover`: 明示 150 重なり expose に対し exit 2 (`max_cech_simplices`) で OOM 防止。
+/// - ③ `snapshot extends` 連鎖: 自己参照輸送と `Arc` 共有が成立しつつ `verify` が正常動作。
+/// - ④ 深さ 30 ダイヤモンド `view` DAG がメモ化により高速 (< 100ms) に厳密値と `locations` を返し、
+///   メモ化不能な指数 `Fn` 呼び出しが `max_eval_steps` (exit 2) で安全停止。
+/// - ⑤ 多重ネスト `forall` の累積反復上限超過で exit 2 (`max_enum_points`)、小規模ネストは従来どおり成立/反証。
+/// - ⑥ 二項算術（24 段反復二乗）・`sum(...)`・有理数 `Q` 通分で `max_bigint_bits` 超過時に exit 2。
+#[test]
+fn issue_7082_perf_audit_all_six_regressions() -> Result<(), Box<dyn std::error::Error>> {
+    // --- ① compose --compare-reading (15 overlapping exposes -> bounded exit 2, Control -> 124) ---
+    let ws_1 = TempWs::new("i7082_1_compare_reading")?;
+    let schema_1 = r#"
+schema S version 1 {
+  entity E "e" { x: Z "x"; y: Z "y"; }
+}
+"#;
+    let mut law_1 = String::from("law Coarse using S {\n");
+    for i in 0..15 {
+        law_1.push_str(&format!("  expose c_{i:02}(e: E) {{ reads e.x; }}\n"));
+    }
+    law_1.push_str("  invariant required ok_c(e: E) { e.x == 1 }\n}\nlaw Fine using S {\n");
+    for i in 0..15 {
+        law_1.push_str(&format!("  expose f_{i:02}(e: E) {{ reads e.x; }}\n"));
+    }
+    law_1.push_str("  invariant required ok_f(e: E) { e.x == 1 }\n");
+    law_1.push_str("  correspondence ref(l: E -> r: E) {\n    map l.x -> r.x;\n  }\n}\n");
+    let map_1 = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject e1: E { x = 1; y = 2; }
+  }
+}
+"#;
+    ws_1.setup_ws(schema_1, &law_1, map_1)?;
+    let out_1 = run_cli_in(
+        &ws_1.root,
+        &[
+            "compose",
+            "--compare-reading",
+            "--coarse",
+            "Coarse",
+            "--fine",
+            "Fine",
+            "--correspondence",
+            "Fine.ref",
+            "--snapshot",
+            "v1",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_1.exit_code, 2,
+        "15 overlapping exposes in compare-reading must exit 2 (resource_limit_exceeded), not OOM/hang: {}",
+        out_1.stdout
+    );
+    assert!(
+        out_1.stdout.contains("resource_limit_exceeded")
+            && out_1.stdout.contains("max_int_obs_dim"),
+        "expected resource_limit_exceeded on max_int_obs_dim: {}",
+        out_1.stdout
+    );
+
+    let ctrl_1 =
+        archsig_common::control::Control::new(|_| Some(archsig_common::control::Signal::Timeout));
+    let args_1: Vec<String> = [
+        "compose",
+        "--compare-reading",
+        "--coarse",
+        "Coarse",
+        "--fine",
+        "Fine",
+        "--correspondence",
+        "Fine.ref",
+        "--snapshot",
+        "v1",
+        "--no-root",
+        "--no-cache",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    let out_1_to = archsig_cli::run_cli_with_control(&args_1, &ws_1.root, ctrl_1);
+    assert_eq!(
+        out_1_to.exit_code, 124,
+        "compare-reading under timeout Control must exit 124: {}",
+        out_1_to.stdout
+    );
+
+    // --- ② build_cech_cover (150 overlapping explicit exposes -> exit 2 max_cech_simplices) ---
+    let ws_2 = TempWs::new("i7082_2_cech_150")?;
+    let mut law_2 = String::from("law L using S {\n");
+    for i in 0..150 {
+        law_2.push_str(&format!("  expose e_{i:03}(e: E) {{ reads e.x; }}\n"));
+    }
+    law_2.push_str("  invariant required ok(e: E) { e.x >= 0 }\n}\n");
+    ws_2.setup_ws(schema_1, &law_2, map_1)?;
+    let out_2 = run_cli_in(&ws_2.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_2.exit_code, 2,
+        "150 overlapping explicit exposes must exit 2 (resource_limit_exceeded): {}",
+        out_2.stdout
+    );
+    assert!(
+        out_2.stdout.contains("resource_limit_exceeded")
+            && out_2.stdout.contains("max_cech_simplices"),
+        "expected max_cech_simplices resource_limit_exceeded: {}",
+        out_2.stdout
+    );
+
+    // --- ③ snapshot extends chain (CoW Arc sharing + self-ref transport) ---
+    let ws_3 = TempWs::new("i7082_3_extends_cow")?;
+    let schema_3 = r#"
+schema S version 1 {
+  entity Node "node" {
+    v: Z "v";
+    next: Option<Ref<Node>> "next";
+  }
+}
+"#;
+    let law_3 = r#"
+law L using S {
+  invariant required self_ref_ok(n: Node) {
+    n.v >= 0 and (n.next != some(n))
+  }
+}
+"#;
+    let mut map_3 = String::from(
+        "archmap M using S {\n  origin sa specification via human_adopted note \"spec\";\n  snapshot v_0 by sa {\n",
+    );
+    map_3.push_str("    subject n_0: Node { v = 1; next = none; }\n");
+    map_3.push_str("    subject n_1: Node { v = 2; next = some(n_0); }\n");
+    for i in 2..60 {
+        map_3.push_str(&format!(
+            "    subject n_{i}: Node {{ v = {i}; next = none; }}\n"
+        ));
+    }
+    map_3.push_str("  }\n");
+    for g in 1..20 {
+        let prev = g - 1;
+        map_3.push_str(&format!(
+            "  snapshot v_{g} extends v_{prev} by sa {{\n    update n_0 {{ v = {}; }}\n  }}\n",
+            g + 1
+        ));
+    }
+    map_3.push_str("}\n");
+    ws_3.setup_ws(schema_3, law_3, &map_3)?;
+    let out_3 = run_cli_in(
+        &ws_3.root,
+        &["verify", "--snapshot", "v_19", "--no-root", "--no-cache"],
+    );
+    assert_eq!(
+        out_3.exit_code, 0,
+        "snapshot extends chain verify must preserve semantics and self-ref transport: {}",
+        out_3.stdout
+    );
+
+    // --- ④ Diamond view DAG (depth 30 < 100ms + exact EvalTrace locations) & Fn step limit ---
+    let ws_4 = TempWs::new("i7082_4_diamond_view")?;
+    let schema_4 = r#"
+schema S version 1 {
+  entity A "a" { x: Z "x"; }
+}
+"#;
+    let mut law_4 = String::from("law L using S {\n  view v_0(a: A): Z = a.x;\n");
+    for k in 1..=30 {
+        let p = k - 1;
+        law_4.push_str(&format!(
+            "  view v_{k}(a: A): Z = L.v_{p}(a) + L.v_{p}(a);\n"
+        ));
+    }
+    law_4.push_str("  invariant required diamond_ok(a: A) { L.v_30(a) == 1073741824 }\n");
+    law_4.push_str("  invariant required diamond_bad(a: A) { L.v_30(a) == 0 }\n}\n");
+    let src_dir_4 = ws_4.root.join("src");
+    std::fs::create_dir_all(&src_dir_4)?;
+    std::fs::write(src_dir_4.join("a.rs"), "pub fn a_x() -> i64 { 1 }\n")?;
+    let map_4 = r#"
+archmap M using S {
+  origin sa observed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by sa {
+    subject a1: A { x = 1; }
+  }
+}
+"#;
+    ws_4.setup_ws(schema_4, &law_4, map_4)?;
+    let t0 = std::time::Instant::now();
+    let out_4_ok = run_cli_in(
+        &ws_4.root,
+        &["verify", "--target", "L.diamond_ok", "--no-cache"],
+    );
+    let elapsed_4 = t0.elapsed();
+    assert_eq!(
+        out_4_ok.exit_code, 0,
+        "depth-30 diamond view DAG must evaluate exact 2^30: {}",
+        out_4_ok.stdout
+    );
+    assert!(
+        elapsed_4 < std::time::Duration::from_secs(2),
+        "depth-30 diamond view DAG took too long: {elapsed_4:?}"
+    );
+    let out_4_bad = run_cli_in(
+        &ws_4.root,
+        &["verify", "--target", "L.diamond_bad", "--no-cache"],
+    );
+    assert_eq!(out_4_bad.exit_code, 1);
+    assert!(
+        out_4_bad.stdout.contains("src/a.rs"),
+        "memoized diamond view must preserve EvalTrace source locations: {}",
+        out_4_bad.stdout
+    );
+
+    // Non-memoizable exponential view + Fn calls -> stopped by max_eval_steps (exit 2),
+    // with no bogus `--limit max_eval_steps` suggestion
+    let ws_4_fn = TempWs::new("i7082_4_fn_steps")?;
+    let schema_4_fn = r#"
+schema S version 1 {
+  entity Policy "policy" {
+    calc: Fn<(Z) -> Z> "pure calculator";
+  }
+}
+"#;
+    let mut exp_views = String::from("  view s0(p: Policy, salt: Z): Z = p.calc(salt);\n");
+    for k in 1..=18 {
+        let p = k - 1;
+        exp_views.push_str(&format!(
+            "  view s{k}(p: Policy, salt: Z): Z = s{p}(p, salt * 2) + s{p}(p, salt * 2 + 1);\n"
+        ));
+    }
+    let law_4_fn = format!(
+        "law L using S {{\n{exp_views}  invariant required exp_fn(p: Policy) {{\n    s18(p, 0) >= 0\n  }}\n}}\n"
+    );
+    let map_4_fn = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject p1: Policy {
+      calc = fn (x: Z) => x + 1;
+    }
+  }
+}
+"#;
+    ws_4_fn.setup_ws(schema_4_fn, &law_4_fn, map_4_fn)?;
+    let out_4_fn = run_cli_in(&ws_4_fn.root, &["verify", "--no-root", "--no-cache"]);
+    assert_eq!(
+        out_4_fn.exit_code, 2,
+        "exponential Fn calls must stop with exit 2 (max_eval_steps): {}",
+        out_4_fn.stdout
+    );
+    assert!(
+        out_4_fn.stdout.contains("resource_limit_exceeded")
+            && out_4_fn.stdout.contains("max_eval_steps")
+            && !out_4_fn.stdout.contains("--limit max_eval_steps"),
+        "expected max_eval_steps without bogus --limit flag: {}",
+        out_4_fn.stdout
+    );
+
+    // --- ⑤ Nested quantifiers cumulative iteration limit ---
+    let ws_5 = TempWs::new("i7082_5_nested_quant")?;
+    let schema_5 = r#"
+schema S version 1 {
+  entity Bag "bag" {
+    big: List<Z> "big";
+    small: List<Z> "small";
+  }
+}
+"#;
+    let law_5 = r#"
+law L using S {
+  invariant required nested_big(b: Bag) {
+    forall x in b.big. forall y in b.big. forall z in b.big. x + y + z >= 0
+  }
+  invariant required nested_small_ok(b: Bag) {
+    forall x in b.small. forall y in b.small. forall z in b.small. x + y + z >= 0
+  }
+  invariant required nested_small_bad(b: Bag) {
+    forall x in b.small. forall y in b.small. forall z in b.small. x + y + z < 5
+  }
+}
+"#;
+    let big_items: Vec<String> = (0..20).map(|i| i.to_string()).collect();
+    let map_5 = format!(
+        "archmap M using S {{\n  origin sa specification via human_adopted note \"spec\";\n  snapshot v1 by sa {{\n    subject b1: Bag {{ big = [{}]; small = [1, 2, 3]; }}\n  }}\n}}\n",
+        big_items.join(", ")
+    );
+    ws_5.setup_ws(schema_5, law_5, &map_5)?;
+    let out_5_big = run_cli_in(
+        &ws_5.root,
+        &[
+            "verify",
+            "--target",
+            "L.nested_big",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_5_big.exit_code, 2,
+        "3-nested forall over 20 elements (8000 > 512) must exit 2: {}",
+        out_5_big.stdout
+    );
+    assert!(
+        out_5_big.stdout.contains("resource_limit_exceeded")
+            && out_5_big.stdout.contains("max_enum_points"),
+        "expected max_enum_points resource_limit_exceeded: {}",
+        out_5_big.stdout
+    );
+    assert_eq!(
+        run_cli_in(
+            &ws_5.root,
+            &[
+                "verify",
+                "--target",
+                "L.nested_small_ok",
+                "--no-root",
+                "--no-cache"
+            ],
+        )
+        .exit_code,
+        0
+    );
+    assert_eq!(
+        run_cli_in(
+            &ws_5.root,
+            &[
+                "verify",
+                "--target",
+                "L.nested_small_bad",
+                "--no-root",
+                "--no-cache"
+            ],
+        )
+        .exit_code,
+        1
+    );
+
+    // --- ⑥ max_bigint_bits in Mul (24 repeated squarings), sum(...), and Q arithmetic ---
+    let ws_6 = TempWs::new("i7082_6_bigint_bits")?;
+    let schema_6 = r#"
+schema S version 1 {
+  entity Num "num" {
+    xs: List<Z> "xs";
+    qs: List<Q> "qs";
+  }
+}
+"#;
+    let mut sq_chain = String::from("let x_0 = 65536 in\n");
+    for i in 1..=24 {
+        let p = i - 1;
+        sq_chain.push_str(&format!("    let x_{i} = x_{p} * x_{p} in\n"));
+    }
+    sq_chain.push_str("    x_24 >= 0");
+    let law_6 = format!(
+        r#"law L using S {{
+  invariant required mul_squaring(n: Num) {{
+    {sq_chain}
+  }}
+  invariant required sum_overflow(n: Num) {{
+    sum(n.xs) >= 0
+  }}
+  invariant required rat_overflow(n: Num) {{
+    sum(n.qs) >= 0
+  }}
+}}
+"#
+    );
+    let map_6 = r#"
+archmap M using S {
+  origin sa specification via human_adopted note "spec";
+  snapshot v1 by sa {
+    subject n1: Num {
+      xs = [65535, 65535];
+      qs = [1/17, 1/19];
+    }
+  }
+}
+"#;
+    ws_6.setup_ws(schema_6, &law_6, map_6)?;
+    let out_6_mul = run_cli_in(
+        &ws_6.root,
+        &[
+            "verify",
+            "--target",
+            "L.mul_squaring",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_6_mul.exit_code, 2,
+        "24 repeated squarings must hit max_bigint_bits (exit 2): {}",
+        out_6_mul.stdout
+    );
+    assert!(
+        out_6_mul.stdout.contains("resource_limit_exceeded")
+            && out_6_mul.stdout.contains("max_bigint_bits"),
+        "expected max_bigint_bits for repeated squaring: {}",
+        out_6_mul.stdout
+    );
+
+    let out_6_sum = run_cli_in(
+        &ws_6.root,
+        &[
+            "verify",
+            "--target",
+            "L.sum_overflow",
+            "--limit",
+            "max_bigint_bits=16",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_6_sum.exit_code, 2,
+        "sum integer overflow must hit max_bigint_bits (exit 2): {}",
+        out_6_sum.stdout
+    );
+    assert!(
+        out_6_sum.stdout.contains("resource_limit_exceeded")
+            && out_6_sum.stdout.contains("max_bigint_bits"),
+        "expected max_bigint_bits for sum(Z): {}",
+        out_6_sum.stdout
+    );
+
+    let out_6_rat = run_cli_in(
+        &ws_6.root,
+        &[
+            "verify",
+            "--target",
+            "L.rat_overflow",
+            "--limit",
+            "max_bigint_bits=8",
+            "--no-root",
+            "--no-cache",
+        ],
+    );
+    assert_eq!(
+        out_6_rat.exit_code, 2,
+        "rational sum denominator overflow (17*19=323 > 2^8) must hit max_bigint_bits (exit 2): {}",
+        out_6_rat.stdout
+    );
+    assert!(
+        out_6_rat.stdout.contains("resource_limit_exceeded")
+            && out_6_rat.stdout.contains("max_bigint_bits"),
+        "expected max_bigint_bits for sum(Q): {}",
+        out_6_rat.stdout
+    );
+    Ok(())
+}

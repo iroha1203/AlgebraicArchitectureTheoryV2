@@ -472,7 +472,7 @@ fn collect_invariant_faces(
                     .subjects
                     .iter()
                     .filter(|(_, s)| s.type_qname == tq)
-                    .map(|(sid, s)| (sid.as_str(), s))
+                    .map(|(sid, s)| (sid.as_str(), s.as_ref()))
                     .collect();
                 let next_len = acc.len().saturating_mul(candidates.len());
                 if next_len > ctx.ir.limits.max_enum_points {

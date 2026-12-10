@@ -7,7 +7,7 @@ use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
 use archsig_ir::{
-    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, ResourceLimitInfo,
+    IrCorrClause, IrCorrespondence, IrError, IrInvariant, IrSnapshot, IrValue, ResourceLimitInfo,
     TypedExprKind, UndeterminedCode, UnifiedIr,
 };
 use archsig_shigure::algebra::ideal_compare::{
@@ -63,7 +63,15 @@ pub(crate) fn build_module_nerve(
     module_name: &str,
     invs: &[&IrInvariant],
     prefix: &str,
-) -> SupportedNerveSpec {
+    control: &archsig_common::control::Control,
+) -> Result<SupportedNerveSpec, IrError> {
+    use archsig_common::control::Checkpoint;
+    use archsig_ir::{MAX_CECH_SIMPLICES, ResourceLimitInfo};
+
+    control
+        .checkpoint(Checkpoint::FiniteIteration)
+        .map_err(|sig| IrError::interrupted(sig, "module nerve construction interrupted"))?;
+
     let mut charts = Vec::new();
     let mod_exposes: Vec<_> = ir
         .visibility_cover
@@ -86,6 +94,7 @@ pub(crate) fn build_module_nerve(
         });
     }
     if charts.is_empty() {
+        let mut seen_supports: BTreeSet<Vec<String>> = BTreeSet::new();
         for (ii, inv) in invs.iter().enumerate() {
             let mut sup: Vec<String> = inv
                 .support_fields
@@ -95,10 +104,12 @@ pub(crate) fn build_module_nerve(
             if sup.is_empty() {
                 sup.push(format!("{prefix}_inv_{ii}"));
             }
-            charts.push(ChartSupportSpec {
-                name: inv.name.clone(),
-                support: sup,
-            });
+            if seen_supports.insert(sup.clone()) {
+                charts.push(ChartSupportSpec {
+                    name: inv.name.clone(),
+                    support: sup,
+                });
+            }
         }
     }
     if charts.is_empty() {
@@ -112,26 +123,71 @@ pub(crate) fn build_module_nerve(
         .iter()
         .map(|c| c.support.iter().map(String::as_str).collect())
         .collect();
-    let mut edges = Vec::new();
+    let mut slot_to_charts: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (idx, set) in chart_sets.iter().enumerate() {
+        for &slot in set {
+            slot_to_charts.entry(slot).or_default().push(idx);
+        }
+    }
+    let mut adj: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); charts.len()];
+    let mut unique_edges: usize = 0;
+    let mut ticks: usize = 0;
+    for idxs in slot_to_charts.values() {
+        for (p, &i) in idxs.iter().enumerate() {
+            for &j in &idxs[(p + 1)..] {
+                if ticks.is_multiple_of(256) {
+                    control
+                        .checkpoint(Checkpoint::FiniteIteration)
+                        .map_err(|sig| {
+                            IrError::interrupted(sig, "module nerve construction interrupted")
+                        })?;
+                }
+                ticks += 1;
+                if adj[i].insert(j) {
+                    unique_edges += 1;
+                    if unique_edges > MAX_CECH_SIMPLICES {
+                        return Err(IrError::resource_limit_exceeded(
+                            ResourceLimitInfo::new(
+                                "max_cech_simplices",
+                                MAX_CECH_SIMPLICES as u64,
+                                unique_edges as u64,
+                            ),
+                            format!(
+                                "module nerve simplex count exceeds maximum ({MAX_CECH_SIMPLICES})"
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    let mut edges = Vec::with_capacity(unique_edges);
     let mut edge_lookup: BTreeMap<(usize, usize), String> = BTreeMap::new();
     for i in 0..charts.len() {
-        for j in (i + 1)..charts.len() {
-            if !chart_sets[i].is_disjoint(&chart_sets[j]) {
-                let ename = format!("e_{i}_{j}");
-                edge_lookup.insert((i, j), ename.clone());
-                edges.push(NerveEdgeSpec {
-                    name: ename,
-                    left: charts[i].name.clone(),
-                    right: charts[j].name.clone(),
-                });
-            }
+        for &j in &adj[i] {
+            let ename = format!("e_{i}_{j}");
+            edge_lookup.insert((i, j), ename.clone());
+            edges.push(NerveEdgeSpec {
+                name: ename,
+                left: charts[i].name.clone(),
+                right: charts[j].name.clone(),
+            });
         }
     }
 
     let mut faces = Vec::new();
     for i in 0..charts.len() {
-        for j in (i + 1)..charts.len() {
-            for k in (j + 1)..charts.len() {
+        for &j in &adj[i] {
+            for &k in adj[i].intersection(&adj[j]) {
+                if ticks.is_multiple_of(256) {
+                    control
+                        .checkpoint(Checkpoint::FiniteIteration)
+                        .map_err(|sig| {
+                            IrError::interrupted(sig, "module nerve construction interrupted")
+                        })?;
+                }
+                ticks += 1;
                 if let (Some(e0), Some(e1), Some(e2)) = (
                     edge_lookup.get(&(i, j)),
                     edge_lookup.get(&(i, k)),
@@ -142,6 +198,19 @@ pub(crate) fn build_module_nerve(
                         .copied()
                         .collect();
                     if !common_ij.is_disjoint(&chart_sets[k]) {
+                        let total = edges.len() + faces.len() + 1;
+                        if total > MAX_CECH_SIMPLICES {
+                            return Err(IrError::resource_limit_exceeded(
+                                ResourceLimitInfo::new(
+                                    "max_cech_simplices",
+                                    MAX_CECH_SIMPLICES as u64,
+                                    total as u64,
+                                ),
+                                format!(
+                                    "module nerve simplex count exceeds maximum ({MAX_CECH_SIMPLICES})"
+                                ),
+                            ));
+                        }
                         faces.push(NerveFaceSpec {
                             name: format!("f_{i}_{j}_{k}"),
                             e0: e0.clone(),
@@ -154,11 +223,11 @@ pub(crate) fn build_module_nerve(
         }
     }
 
-    SupportedNerveSpec {
+    Ok(SupportedNerveSpec {
         charts,
         edges,
         faces,
-    }
+    })
 }
 
 pub(crate) fn build_nerve_graph_edges(nerve: &SupportedNerveSpec) -> Vec<GraphEdgeSpec> {

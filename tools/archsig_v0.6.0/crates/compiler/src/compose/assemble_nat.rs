@@ -424,7 +424,7 @@ pub(crate) fn build_assembled_ir(
             }
             subjects.insert(
                 subj_key.clone(),
-                IrSubject {
+                std::sync::Arc::new(IrSubject {
                     id: subj_key,
                     type_qname,
                     is_arrow: false,
@@ -434,7 +434,7 @@ pub(crate) fn build_assembled_ir(
                     provenance,
                     fields,
                     missing_map_keys: BTreeMap::new(),
-                },
+                }),
             );
         }
     }

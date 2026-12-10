@@ -472,7 +472,7 @@ fn build_partition_complex(
     }
     let mut target_law_values = BTreeMap::new();
     target_law_values.insert("law".to_owned(), vals);
-    Ok(build_diagnostic_complex(nerve, &target_law_values))
+    build_diagnostic_complex(nerve, &target_law_values)
 }
 
 fn fine_to_coarse_block_map(
@@ -850,7 +850,7 @@ where
 
         let mut law_map = BTreeMap::new();
         law_map.insert("d1_law".to_owned(), src_vals);
-        let cpx = build_diagnostic_complex(nerve, &law_map);
+        let cpx = build_diagnostic_complex(nerve, &law_map)?;
         let sum = evaluate_complex_over_domain(&cpx, diag_coeff)?;
 
         let matched = sum.h1_free_rank == expected_indicator && sum.h1_torsion.is_empty();
