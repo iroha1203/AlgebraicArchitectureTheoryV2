@@ -368,7 +368,7 @@ fn stratify_over_field<B: StratifyFieldBackend>(
 
     for (parts, eqs, invs) in active {
         let target_law_values = partition_to_law_values(&law_polys, &parts);
-        let cpx_data = build_diagnostic_complex(input.nerve, &target_law_values);
+        let cpx_data = build_diagnostic_complex(input.nerve, &target_law_values)?;
         let sum = evaluate_complex_over_domain(&cpx_data, input.diag_coeff)?;
         let partition_display = format_partition_display(&law_polys, &parts);
         let eq_strs: Vec<String> = eqs
@@ -744,7 +744,7 @@ fn r_point_contrast_field<A: FieldRingAdapter>(
             geom_target_vals.insert(law_name.clone(), g_inner);
         }
 
-        let stalk_cpx = build_diagnostic_complex(input.nerve, &geom_target_vals);
+        let stalk_cpx = build_diagnostic_complex(input.nerve, &geom_target_vals)?;
         let stalk_sum = evaluate_complex_over_domain(&stalk_cpx, input.diag_coeff)?;
         geometric_stalk_h1_dims.insert(pt.label.clone(), stalk_sum.h1_free_rank);
         r_values_by_point.insert(pt.label.clone(), pt_r_vals);

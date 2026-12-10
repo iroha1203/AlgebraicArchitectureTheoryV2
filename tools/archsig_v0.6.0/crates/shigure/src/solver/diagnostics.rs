@@ -644,7 +644,7 @@ pub(crate) fn compute_nerve(spec: &SupportedNerveSpec) -> Result<ComputedNerve, 
 pub(crate) fn build_diagnostic_complex(
     nerve: &ComputedNerve,
     target_law_values: &BTreeMap<String, BTreeMap<String, String>>,
-) -> DiagnosticComplexData {
+) -> Result<DiagnosticComplexData, SilenceReason> {
     let mut coords0 = Vec::new();
     let mut idx0: BTreeMap<(usize, String, String), usize> = BTreeMap::new();
     for (ci, sup) in nerve.chart_supports.iter().enumerate() {
@@ -699,15 +699,7 @@ pub(crate) fn build_diagnostic_complex(
     let dim0 = coords0.len();
     let dim1 = coords1.len();
     let dim2 = coords2.len();
-    if check_diag_complex_dims("diagnostic_complex", dim0, dim1, dim2).is_err() {
-        return DiagnosticComplexData {
-            coords0,
-            coords1,
-            coords2,
-            d0_z: Vec::new(),
-            d1_z: Vec::new(),
-        };
-    }
+    check_diag_complex_dims("diagnostic_complex", dim0, dim1, dim2)?;
     let mut d0_z = vec![vec![BigInt::zero(); dim0]; dim1];
     for (row, (ei, law, val)) in coords1.iter().enumerate() {
         let edge = &nerve.edges[*ei];
@@ -733,13 +725,13 @@ pub(crate) fn build_diagnostic_complex(
         }
     }
 
-    DiagnosticComplexData {
+    Ok(DiagnosticComplexData {
         coords0,
         coords1,
         coords2,
         d0_z,
         d1_z,
-    }
+    })
 }
 
 pub(crate) type BlockComplexRaw = (
@@ -1059,5 +1051,34 @@ mod tests {
         assert_eq!(combined.h2_free_rank, 1);
         assert_eq!(combined.h2_torsion, vec!["6".to_owned()]);
         assert_eq!(combined.h2_summary, "Z + Z/6");
+    }
+
+    #[test]
+    fn build_diagnostic_complex_propagates_max_int_obs_dim_limit_error() {
+        let mut chart_names = Vec::new();
+        let mut chart_supports = Vec::new();
+        let mut vals = BTreeMap::new();
+        for i in 0..40 {
+            let t = format!("t_{i}");
+            chart_names.push(format!("c_{i}"));
+            chart_supports.push(BTreeSet::from([t.clone()]));
+            vals.insert(t, format!("v_{i}"));
+        }
+        let nerve = ComputedNerve {
+            chart_names,
+            chart_supports,
+            edges: Vec::new(),
+            faces: Vec::new(),
+        };
+        let mut target_law_values = BTreeMap::new();
+        target_law_values.insert("law".to_owned(), vals);
+        let err = build_diagnostic_complex(&nerve, &target_law_values)
+            .expect_err("dim0=40 > default max_int_obs_dim=32 must return Err");
+        match err {
+            SilenceReason::ResourceLimitExceeded { limit_name, .. } => {
+                assert_eq!(limit_name, "max_int_obs_dim");
+            }
+            other => panic!("expected ResourceLimitExceeded(max_int_obs_dim), got {other:?}"),
+        }
     }
 }

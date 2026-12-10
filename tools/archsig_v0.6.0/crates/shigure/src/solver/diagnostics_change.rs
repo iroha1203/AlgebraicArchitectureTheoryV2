@@ -189,7 +189,7 @@ pub(crate) fn compute_coeff_change(
                 });
             };
             let regen_values = regenerate_law_values(lits, &cc.target_domain)?;
-            let regen_complex = build_diagnostic_complex(nerve, &regen_values);
+            let regen_complex = build_diagnostic_complex(nerve, &regen_values)?;
             let regen_sum = evaluate_complex_over_domain(&regen_complex, &cc.target_domain)?;
             let map_desc = describe_label_collision_map(
                 fixed_complex,

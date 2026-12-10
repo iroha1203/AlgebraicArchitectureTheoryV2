@@ -297,7 +297,7 @@ pub(crate) fn compute_graph_diagnostic_h1_rank<C: RingCoeff>(
         inner.insert(e.name.clone(), pv_str.clone());
     }
     law_vals.insert("p_of_v".to_owned(), inner);
-    let cpx = build_diagnostic_complex(&nerve, &law_vals);
+    let cpx = build_diagnostic_complex(&nerve, &law_vals)?;
     let sum = evaluate_complex_over_domain(&cpx, coeff_domain)?;
     Ok(sum.h1_free_rank)
 }

@@ -13,11 +13,7 @@ pub(crate) fn build_adjust_limit_action(
 ) -> NextAction {
     if matches!(
         limit_name,
-        "max_cech_simplices"
-            | "max_view_depth"
-            | "max_eval_expr_depth"
-            | "max_eval_steps"
-            | "constraint_lowering_depth"
+        "max_view_depth" | "max_eval_expr_depth" | "constraint_lowering_depth"
     ) {
         return NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,
@@ -27,6 +23,20 @@ pub(crate) fn build_adjust_limit_action(
             ],
             reason: format!(
                 "fixed recursion guard `{limit_name}` ({current}) exceeded (observed {observed}); reduce expression or data nesting depth"
+            ),
+        };
+    }
+    if matches!(limit_name, "max_cech_simplices" | "max_eval_steps") {
+        let guidance = if limit_name == "max_cech_simplices" {
+            "reduce overlapping `expose` patches or split the workspace scope"
+        } else {
+            "simplify expression complexity or reduce non-memoizable recursive/Fn evaluation volume"
+        };
+        return NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec!["simplify_scope".to_owned()],
+            reason: format!(
+                "fixed guard `{limit_name}` ({current}) exceeded (observed {observed}); {guidance}"
             ),
         };
     }
