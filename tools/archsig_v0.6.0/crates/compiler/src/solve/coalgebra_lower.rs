@@ -6,7 +6,7 @@ use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, enumerate_domain_values, eval_expr, format_ir_value,
 };
 use archsig_ir::{
-    IrError, IrSnapshot, IrValue, ResourceLimitInfo, SnapshotOverlay, SourceLocation, TypedExpr,
+    IrError, IrValue, ResourceLimitInfo, SnapshotOverlay, SourceLocation, TypedExpr,
     UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
@@ -23,8 +23,6 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug)]
 pub struct DiscreteParamMeta {
     pub param_name: String,
-    #[allow(dead_code)]
-    pub param_ty: ResolvedType,
     pub variants: Vec<IrValue>,
     pub indicator_vars: Vec<String>,
 }
@@ -179,7 +177,6 @@ pub(crate) fn collect_discrete_params(
         }
         params.push(DiscreteParamMeta {
             param_name: pname.clone(),
-            param_ty: pty.clone(),
             variants,
             indicator_vars,
         });
@@ -245,8 +242,6 @@ pub(crate) fn build_discrete_branches(
 pub(crate) struct DiscreteSlotEvalCtx<'a> {
     pub(crate) ir: &'a UnifiedIr,
     pub(crate) snap_id: &'a str,
-    pub(crate) module_name: &'a str,
-    pub(crate) snap: &'a IrSnapshot,
     pub(crate) tup: &'a BTreeMap<String, String>,
     pub(crate) control: &'a Control,
 }
@@ -265,8 +260,6 @@ pub(crate) fn eval_discrete_slot_post(
             snapshot_id: ctx.snap_id,
             overlay: None,
             post_overlay: Some(&br.post_overlay),
-            module_name: ctx.module_name,
-            using_schemas: &ctx.snap.using_schemas,
             control: Some(ctx.control),
             excluded_subjects: None,
         };

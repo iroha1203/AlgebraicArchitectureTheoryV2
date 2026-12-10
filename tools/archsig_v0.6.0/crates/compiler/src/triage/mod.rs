@@ -826,14 +826,14 @@ fn collect_triage_active_support(
     let mut fields = BTreeSet::new();
     for inv in selected_invs {
         fields.extend(
-            analyze_invariant_support(ir, &snap.using_schemas, inv)
+            analyze_invariant_support(ir, inv)
                 .support_fields
                 .into_iter(),
         );
     }
     for e in &req.exposes {
         let (_, exp) = resolve_named_decl(&ir.visibility_cover.exposes, e, "expose")?;
-        fields.extend(analyze_expose_support(ir, &snap.using_schemas, exp));
+        fields.extend(analyze_expose_support(ir, exp));
     }
     for c in cands {
         if let Some(subj) = snap.subjects.get(&c.subject) {

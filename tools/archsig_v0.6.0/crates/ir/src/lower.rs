@@ -213,21 +213,23 @@ fn build_object_model(
             };
             for (fname, fty) in schema_fields {
                 if let Some(mf) = msubj.fields.get(&fname) {
-                    let prov = resolve_fact_provenance(
-                        &mf.origin_id,
-                        mf.anchor.as_ref(),
-                        origins,
-                        bundle,
-                        root_dir,
-                        fact_cache,
-                        source_cache,
-                    )?;
                     let state = match &mf.value {
-                        Some(value) => FieldState::Known {
-                            value: value.clone(),
-                            ty: mf.ty.clone(),
-                            provenance: prov,
-                        },
+                        Some(value) => {
+                            let prov = resolve_fact_provenance(
+                                &mf.origin_id,
+                                mf.anchor.as_ref(),
+                                origins,
+                                bundle,
+                                root_dir,
+                                fact_cache,
+                                source_cache,
+                            )?;
+                            FieldState::Known {
+                                value: value.clone(),
+                                ty: mf.ty.clone(),
+                                provenance: prov,
+                            }
+                        }
                         None => FieldState::Missing { ty: mf.ty.clone() },
                     };
                     fields.insert(fname, state);

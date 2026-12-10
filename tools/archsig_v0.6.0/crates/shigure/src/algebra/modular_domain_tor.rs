@@ -11,7 +11,6 @@ use crate::control::check_cancelled;
 use crate::ir::provenance::MathClause;
 use crate::ir::term::CoeffDomain;
 use crate::limits::{ShigureLimits, with_active_limits};
-use archsig_common::canonical::{Json, JsonObject};
 use num_bigint::{BigInt, BigUint};
 use num_traits::{Signed, Zero};
 
@@ -54,74 +53,6 @@ pub struct ModularDomainReport {
 impl ModularDomainReport {
     pub fn is_obstructed(&self) -> bool {
         self.intersection_growth_dim > 0 || (self.value_map_checked && !self.value_map_descends)
-    }
-
-    pub fn to_json(&self) -> Json {
-        let mut obj = JsonObject::new();
-        obj.insert("target_domain".into(), self.target_domain.wire());
-        obj.insert("flat_change".into(), Json::Bool(self.flat_change));
-        obj.insert(
-            "intersection_growth_dim".into(),
-            Json::Nat(self.intersection_growth_dim as u64),
-        );
-        obj.insert(
-            "tor1_coker_dim".into(),
-            Json::Nat(self.tor1_coker_dim as u64),
-        );
-        obj.insert(
-            "leaked_witness_vectors".into(),
-            Json::Arr(
-                self.leaked_witness_vectors
-                    .iter()
-                    .map(|v| Json::Arr(v.iter().map(|x| Json::str(x.to_string())).collect()))
-                    .collect(),
-            ),
-        );
-        obj.insert(
-            "value_map_checked".into(),
-            Json::Bool(self.value_map_checked),
-        );
-        obj.insert(
-            "value_map_descends".into(),
-            Json::Bool(self.value_map_descends),
-        );
-        if let Some(vf) = &self.value_descent_failure {
-            obj.insert(
-                "value_descent_failure".into(),
-                Json::obj([
-                    (
-                        "u_generator_coeffs",
-                        Json::Arr(
-                            vf.u_generator_coeffs
-                                .iter()
-                                .map(|x| Json::str(x.to_string()))
-                                .collect(),
-                        ),
-                    ),
-                    (
-                        "f_image_mod_p",
-                        Json::Arr(
-                            vf.f_image_mod_p
-                                .iter()
-                                .map(|x| Json::str(x.to_string()))
-                                .collect(),
-                        ),
-                    ),
-                    ("detail", Json::str(&vf.detail)),
-                ]),
-            );
-        }
-        obj.insert("verified".into(), Json::Bool(self.verified));
-        obj.insert(
-            "math_clauses".into(),
-            Json::Arr(
-                self.math_clauses
-                    .iter()
-                    .map(|c| Json::str(c.stable_id()))
-                    .collect(),
-            ),
-        );
-        Json::Obj(obj)
     }
 }
 

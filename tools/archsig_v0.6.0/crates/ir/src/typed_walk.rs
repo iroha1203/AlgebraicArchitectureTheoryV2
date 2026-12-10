@@ -11,7 +11,7 @@ use archsig_lang::ast::expr::{BinaryOp, QuantKind, UnaryOp};
 use archsig_lang::typed::{
     TypedExpr, TypedExprKind, TypedPattern, TypedPatternKind, TypedQuantDomain,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// 式の評価文脈における極性。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -410,7 +410,7 @@ pub fn collect_free_var_polarities(
 ) -> BTreeMap<String, ExprPolarity> {
     let mut view_memo = BTreeMap::new();
     let mut view_stack = Vec::new();
-    collect_fvp_inner(expr, views, mode, &mut view_memo, &mut view_stack)
+    collect_fvp_inner(expr, views, mode, &mut view_memo, &mut view_stack, None)
 }
 
 /// メモ化キャッシュを共有するボトムアップ自由変数極性解析。
@@ -422,7 +422,29 @@ pub fn collect_free_var_polarities_memo(
     view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 ) -> BTreeMap<String, ExprPolarity> {
     let mut view_stack = Vec::new();
-    collect_fvp_inner(expr, views, mode, view_memo, &mut view_stack)
+    collect_fvp_inner(expr, views, mode, view_memo, &mut view_stack, None)
+}
+
+/// 式中の全 `Let` ノード（ノードアドレス `expr as *const TypedExpr as usize`）に対する
+/// 束縛変数極性マップをボトムアップ 1 パスで収集する。
+#[must_use]
+pub fn collect_let_bound_polarities(
+    expr: &TypedExpr,
+    views: &BTreeMap<String, IrView>,
+    mode: PolarityMode,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
+) -> HashMap<usize, Option<ExprPolarity>> {
+    let mut let_pols = HashMap::new();
+    let mut view_stack = Vec::new();
+    let _ = collect_fvp_inner(
+        expr,
+        views,
+        mode,
+        view_memo,
+        &mut view_stack,
+        Some(&mut let_pols),
+    );
+    let_pols
 }
 
 fn collect_fvp_inner(
@@ -431,12 +453,23 @@ fn collect_fvp_inner(
     mode: PolarityMode,
     view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
     view_stack: &mut Vec<String>,
+    mut let_out: Option<&mut HashMap<usize, Option<ExprPolarity>>>,
 ) -> BTreeMap<String, ExprPolarity> {
     match &expr.kind {
         TypedExprKind::Var(name) => BTreeMap::from([(name.clone(), ExprPolarity::Positive)]),
         TypedExprKind::Let { name, value, body } => {
-            let mut body_map = collect_fvp_inner(body, views, mode, view_memo, view_stack);
+            let mut body_map = collect_fvp_inner(
+                body,
+                views,
+                mode,
+                view_memo,
+                view_stack,
+                let_out.as_deref_mut(),
+            );
             let name_pol = body_map.remove(name);
+            if let Some(out) = let_out.as_deref_mut() {
+                out.insert(expr as *const TypedExpr as usize, name_pol);
+            }
             let val_outer = match (mode, name_pol) {
                 (PolarityMode::Logical, None) => return body_map,
                 (PolarityMode::Logical, Some(p)) => p,
@@ -449,7 +482,7 @@ fn collect_fvp_inner(
                     }
                 }
             };
-            let val_map = collect_fvp_inner(value, views, mode, view_memo, view_stack);
+            let val_map = collect_fvp_inner(value, views, mode, view_memo, view_stack, let_out);
             merge_pol_map(&mut body_map, val_map, val_outer);
             body_map
         }
@@ -462,7 +495,8 @@ fn collect_fvp_inner(
                 Some(cached.clone())
             } else if let Some(view) = views.get(view_qname) {
                 view_stack.push(view_qname.clone());
-                let body_map = collect_fvp_inner(&view.body, views, mode, view_memo, view_stack);
+                let body_map =
+                    collect_fvp_inner(&view.body, views, mode, view_memo, view_stack, None);
                 view_stack.pop();
                 view_memo.insert(memo_key, body_map.clone());
                 Some(body_map)
@@ -471,7 +505,14 @@ fn collect_fvp_inner(
             };
             let Some(view) = views.get(view_qname) else {
                 for a in args {
-                    let am = collect_fvp_inner(a, views, mode, view_memo, view_stack);
+                    let am = collect_fvp_inner(
+                        a,
+                        views,
+                        mode,
+                        view_memo,
+                        view_stack,
+                        let_out.as_deref_mut(),
+                    );
                     merge_pol_map(&mut out, am, ExprPolarity::Both);
                 }
                 return out;
@@ -493,7 +534,14 @@ fn collect_fvp_inner(
                     _ => Some(ExprPolarity::Both),
                 };
                 if let Some(p) = param_pol {
-                    let am = collect_fvp_inner(a, views, mode, view_memo, view_stack);
+                    let am = collect_fvp_inner(
+                        a,
+                        views,
+                        mode,
+                        view_memo,
+                        view_stack,
+                        let_out.as_deref_mut(),
+                    );
                     merge_pol_map(&mut out, am, p);
                 }
             }
@@ -508,10 +556,17 @@ fn collect_fvp_inner(
         } => {
             let mut out = BTreeMap::new();
             if let TypedQuantDomain::Collection(col) = domain {
-                let cm = collect_fvp_inner(col, views, mode, view_memo, view_stack);
+                let cm = collect_fvp_inner(
+                    col,
+                    views,
+                    mode,
+                    view_memo,
+                    view_stack,
+                    let_out.as_deref_mut(),
+                );
                 merge_pol_map(&mut out, cm, ExprPolarity::Both);
             }
-            let mut bm = collect_fvp_inner(body, views, mode, view_memo, view_stack);
+            let mut bm = collect_fvp_inner(body, views, mode, view_memo, view_stack, let_out);
             bm.remove(var);
             let body_rel = match mode {
                 PolarityMode::Logical => ExprPolarity::Positive,
@@ -531,7 +586,7 @@ fn collect_fvp_inner(
             expr: inner,
         } => {
             let mut out = BTreeMap::new();
-            let im = collect_fvp_inner(inner, views, mode, view_memo, view_stack);
+            let im = collect_fvp_inner(inner, views, mode, view_memo, view_stack, let_out);
             let rel = match mode {
                 PolarityMode::Logical => ExprPolarity::Negative,
                 PolarityMode::StrictPositiveForall => ExprPolarity::Both,
@@ -545,8 +600,15 @@ fn collect_fvp_inner(
             rhs,
         } if mode == PolarityMode::StrictPositiveForall => {
             let mut out = BTreeMap::new();
-            let lm = collect_fvp_inner(lhs, views, mode, view_memo, view_stack);
-            let rm = collect_fvp_inner(rhs, views, mode, view_memo, view_stack);
+            let lm = collect_fvp_inner(
+                lhs,
+                views,
+                mode,
+                view_memo,
+                view_stack,
+                let_out.as_deref_mut(),
+            );
+            let rm = collect_fvp_inner(rhs, views, mode, view_memo, view_stack, let_out);
             merge_pol_map(&mut out, lm, ExprPolarity::Both);
             merge_pol_map(&mut out, rm, ExprPolarity::Both);
             out
@@ -557,8 +619,15 @@ fn collect_fvp_inner(
             rhs,
         } if mode == PolarityMode::StrictPositiveForall => {
             let mut out = BTreeMap::new();
-            let lm = collect_fvp_inner(lhs, views, mode, view_memo, view_stack);
-            let rm = collect_fvp_inner(rhs, views, mode, view_memo, view_stack);
+            let lm = collect_fvp_inner(
+                lhs,
+                views,
+                mode,
+                view_memo,
+                view_stack,
+                let_out.as_deref_mut(),
+            );
+            let rm = collect_fvp_inner(rhs, views, mode, view_memo, view_stack, let_out);
             merge_pol_map(&mut out, lm, ExprPolarity::Both);
             merge_pol_map(&mut out, rm, ExprPolarity::Positive);
             out
@@ -566,7 +635,14 @@ fn collect_fvp_inner(
         _ => {
             let mut out = BTreeMap::new();
             for_each_scoped_child(expr, &mut |child| {
-                let mut cm = collect_fvp_inner(child.expr, views, mode, view_memo, view_stack);
+                let mut cm = collect_fvp_inner(
+                    child.expr,
+                    views,
+                    mode,
+                    view_memo,
+                    view_stack,
+                    let_out.as_deref_mut(),
+                );
                 for b in &child.newly_bound {
                     cm.remove(b);
                 }
@@ -709,5 +785,48 @@ mod tests {
         let map = collect_free_var_polarities(&expr, &BTreeMap::new(), PolarityMode::Logical);
         assert_eq!(map.get("x"), Some(&ExprPolarity::Negative));
         assert!(!map.contains_key("b"));
+    }
+
+    #[test]
+    fn collect_let_bound_polarities_handles_deep_chain_in_single_pass() {
+        let mut chain = var_bool("v0");
+        for i in 1..=200usize {
+            let name = format!("v{i}");
+            let mut next_body = TypedExpr {
+                kind: TypedExprKind::Let {
+                    name: name.clone(),
+                    value: Box::new(var_bool(&format!("v{}", i - 1))),
+                    body: Box::new(chain),
+                },
+                ty: ResolvedType::Bool,
+            };
+            if i == 200 {
+                next_body = TypedExpr {
+                    kind: TypedExprKind::Let {
+                        name: name.clone(),
+                        value: Box::new(var_bool("x")),
+                        body: Box::new(TypedExpr {
+                            kind: TypedExprKind::Unary {
+                                op: UnaryOp::Not,
+                                expr: Box::new(var_bool(&name)),
+                            },
+                            ty: ResolvedType::Bool,
+                        }),
+                    },
+                    ty: ResolvedType::Bool,
+                };
+            }
+            chain = next_body;
+        }
+        let mut memo = BTreeMap::new();
+        let let_map = collect_let_bound_polarities(
+            &chain,
+            &BTreeMap::new(),
+            PolarityMode::Logical,
+            &mut memo,
+        );
+        let root_addr = &chain as *const TypedExpr as usize;
+        assert_eq!(let_map.get(&root_addr), Some(&Some(ExprPolarity::Negative)));
+        assert!(!let_map.is_empty());
     }
 }

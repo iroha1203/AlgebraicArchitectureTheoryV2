@@ -8,7 +8,7 @@ use crate::solve::lower::{
 };
 use crate::solve::lower_expr::{
     FormulaLowerAcc, TupleEnvArgs, build_tuple_poly_env, collect_poly_missing,
-    entity_or_arrow_qname, lower_constraint_formula, poly_err_to_solve_outcome,
+    lower_constraint_formula, poly_err_to_solve_outcome,
 };
 use crate::solve::restore::{
     bigint_slice_to_param_map, fp_elems_to_param_map, rat_slice_to_param_map,
@@ -292,7 +292,7 @@ pub(super) fn build_overlay_goals_and_invertibles(
         .ch
         .params
         .iter()
-        .filter(|(_, ty)| entity_or_arrow_qname(ty).is_some())
+        .filter(|(_, ty)| ty.target_qname().is_some())
         .cloned()
         .collect();
     let active_tuples: Vec<BTreeMap<String, String>> = match args.when_tuples {
@@ -361,7 +361,6 @@ pub(super) fn build_overlay_goals_and_invertibles(
         let goal_env = build_tuple_poly_env(TupleEnvArgs {
             ir: ctx.ir,
             snap_id: &prob.snapshot_id,
-            module_name: &args.ch.module,
             snap,
             domain: &prob.domain,
             tup,

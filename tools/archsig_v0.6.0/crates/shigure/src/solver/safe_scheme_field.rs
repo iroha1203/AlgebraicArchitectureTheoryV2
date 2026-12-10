@@ -1,77 +1,101 @@
-//! 第24章 `safe_scheme` 体係数（$\mathbb{Q}$・$\mathbb{F}_p$）バックエンド。
+//! 第24章 `safe_scheme` 共通バックエンドトレイト・体係数（$\mathbb{Q}$・$\mathbb{F}_p$）統一実装・単一位置引き戻し飽和ループ。
 
-use super::safe_scheme::map_algebra_err;
-use super::safe_scheme_eval::{
+use super::safe_scheme::{
     GenEntry, OpRepls, build_vars_and_bindings, evaluate_dual_states, evaluate_initial_states,
-    verify_and_build_closure_identity,
+    map_algebra_err, verify_and_build_closure_identity,
 };
 use crate::algebra::MonomialOrder;
-use crate::algebra::groebner::GroebnerBasis;
+use crate::algebra::groebner_field::GroebnerBasisField;
 use crate::algebra::poly::{Poly, VarOrder};
-use crate::algebra::scalar::{FpElem, Rat};
-use crate::algebra::syzygy::{FieldCoeff, FieldTracked, compute_tracked_gb, divide_field};
+use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
+use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
 use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ReevalCheck, SilenceReason};
 use crate::ir::safe_scheme::SafeSchemeTaskSpec;
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use crate::limits::ShigureLimits;
-use crate::limits::ShigureLimitsExt;
-use num_bigint::{BigInt, BigUint};
+use crate::limits::{ShigureLimits, ShigureLimitsExt};
+use num_bigint::BigUint;
 
-pub(super) trait FieldIdealBackend<C: FieldCoeff>: Sized {
+/// `Q` / `Fp` / `Z` および単一位置・有限制御位置付き `safe_scheme` で共有するイデアル計算バックエンド。
+pub(super) trait SafeSchemeBackend<C: RingCoeff>: Sized {
     type Basis;
     fn build_basis(
         &self,
         polys: &[Poly<C>],
         vars: &VarOrder,
         limits: &ShigureLimits,
-    ) -> Result<Self::Basis, SilenceReason>;
+    ) -> Result<Option<Self::Basis>, SilenceReason>;
     fn membership_cofactors(
         &self,
-        basis: &Self::Basis,
+        basis: Option<&Self::Basis>,
+        gens: &[Poly<C>],
         target: &Poly<C>,
-        gens_len: usize,
         vars: &VarOrder,
         limits: &ShigureLimits,
     ) -> Result<Option<Vec<Poly<C>>>, SilenceReason>;
-    fn basis_displays(&self, basis: &Self::Basis, vars: &VarOrder) -> Vec<String>;
+    fn basis_displays(
+        &self,
+        basis: Option<&Self::Basis>,
+        gens: &[Poly<C>],
+        vars: &VarOrder,
+    ) -> Vec<String>;
     fn empty_witness(
         &self,
-        basis: &Self::Basis,
+        basis: Option<&Self::Basis>,
         gens: &[Poly<C>],
         vars: &VarOrder,
         limits: &ShigureLimits,
     ) -> Result<Option<EmptyWitness>, SilenceReason>;
+    fn normalize_dedup_key(&self, p: &Poly<C>) -> Poly<C>;
 }
 
-pub(super) struct QBackend;
-pub(super) struct FpBackend {
-    pub(super) zero_fp: FpElem,
+/// `Q` と `Fp(p)` を一元的に担う `GroebnerBasisField<F>` バックエンド。
+pub(super) struct FieldGroebnerBackend<F: FieldCoeff> {
+    pub(super) zero: F,
 }
 
-impl FieldIdealBackend<Rat> for QBackend {
-    type Basis = GroebnerBasis;
+impl<F: FieldCoeff> SafeSchemeBackend<F> for FieldGroebnerBackend<F> {
+    type Basis = GroebnerBasisField<F>;
 
     fn build_basis(
         &self,
-        polys: &[Poly<Rat>],
+        polys: &[Poly<F>],
         vars: &VarOrder,
         limits: &ShigureLimits,
-    ) -> Result<GroebnerBasis, SilenceReason> {
-        GroebnerBasis::compute_with_limits(polys, vars.clone(), MonomialOrder::Grevlex, limits)
-            .map_err(map_algebra_err)
+    ) -> Result<Option<GroebnerBasisField<F>>, SilenceReason> {
+        if polys.is_empty() {
+            return Ok(None);
+        }
+        GroebnerBasisField::compute_with_limits(
+            polys,
+            vars.clone(),
+            MonomialOrder::Grevlex,
+            self.zero.clone(),
+            limits,
+        )
+        .map(Some)
+        .map_err(map_algebra_err)
     }
 
     fn membership_cofactors(
         &self,
-        basis: &GroebnerBasis,
-        target: &Poly<Rat>,
-        _gens_len: usize,
-        _vars: &VarOrder,
+        basis: Option<&GroebnerBasisField<F>>,
+        gens: &[Poly<F>],
+        target: &Poly<F>,
+        vars: &VarOrder,
         limits: &ShigureLimits,
-    ) -> Result<Option<Vec<Poly<Rat>>>, SilenceReason> {
-        let res = basis
+    ) -> Result<Option<Vec<Poly<F>>>, SilenceReason> {
+        if target.is_zero() {
+            return Ok(Some(vec![
+                Poly::zero(vars.len(), self.zero.clone());
+                gens.len()
+            ]));
+        }
+        let Some(gb) = basis else {
+            return Ok(None);
+        };
+        let res = gb
             .membership_with_limits(target, limits)
             .map_err(map_algebra_err)?;
         if !res.is_member {
@@ -85,159 +109,77 @@ impl FieldIdealBackend<Rat> for QBackend {
         Ok(Some(res.cofactors))
     }
 
-    fn basis_displays(&self, basis: &GroebnerBasis, vars: &VarOrder) -> Vec<String> {
+    fn basis_displays(
+        &self,
+        basis: Option<&GroebnerBasisField<F>>,
+        _gens: &[Poly<F>],
+        vars: &VarOrder,
+    ) -> Vec<String> {
         basis
-            .basis_polys()
             .into_iter()
-            .map(|p| p.display(vars, MonomialOrder::Grevlex))
+            .flat_map(|gb| {
+                gb.basis_polys()
+                    .iter()
+                    .map(|p| p.display(vars, MonomialOrder::Grevlex))
+            })
             .collect()
     }
 
     fn empty_witness(
         &self,
-        basis: &GroebnerBasis,
-        _gens: &[Poly<Rat>],
+        basis: Option<&GroebnerBasisField<F>>,
+        gens: &[Poly<F>],
         _vars: &VarOrder,
         limits: &ShigureLimits,
     ) -> Result<Option<EmptyWitness>, SilenceReason> {
-        basis
-            .empty_witness_with_limits(limits)
-            .map_err(map_algebra_err)
-    }
-}
-
-impl FieldIdealBackend<FpElem> for FpBackend {
-    type Basis = Vec<FieldTracked<FpElem>>;
-
-    fn build_basis(
-        &self,
-        polys: &[Poly<FpElem>],
-        vars: &VarOrder,
-        limits: &ShigureLimits,
-    ) -> Result<Vec<FieldTracked<FpElem>>, SilenceReason> {
-        let mut syz_limits = limits.clone();
-        syz_limits.max_syzygy_pairs = limits.max_syzygy_pairs.min(limits.max_buchberger_pairs);
-        compute_tracked_gb(
-            polys,
-            vars.len(),
-            &self.zero_fp,
-            MonomialOrder::Grevlex,
-            &syz_limits,
-        )
-        .map_err(map_algebra_err)
-    }
-
-    fn membership_cofactors(
-        &self,
-        basis: &Vec<FieldTracked<FpElem>>,
-        target: &Poly<FpElem>,
-        gens_len: usize,
-        vars: &VarOrder,
-        limits: &ShigureLimits,
-    ) -> Result<Option<Vec<Poly<FpElem>>>, SilenceReason> {
-        let n = vars.len();
-        if target.is_zero() {
-            return Ok(Some(vec![Poly::zero(n, self.zero_fp.clone()); gens_len]));
-        }
-        let (rem, q_row) =
-            divide_field(target, basis, &self.zero_fp, MonomialOrder::Grevlex, limits)
-                .map_err(map_algebra_err)?;
-        if !rem.is_zero() {
+        let Some(gb) = basis else {
             return Ok(None);
-        }
-        let mut cofactors = vec![Poly::zero(n, self.zero_fp.clone()); gens_len];
-        for (q_a, g_a) in q_row.iter().zip(basis) {
-            if q_a.is_zero() {
-                continue;
-            }
-            for (dst, a_aj) in cofactors.iter_mut().zip(&g_a.cofactors) {
-                if !a_aj.is_zero() {
-                    let prod = q_a
-                        .checked_mul_bounded(a_aj, limits, "safe_scheme_fp_cofactor")
-                        .map_err(map_algebra_err)?;
-                    *dst = dst.add(&prod);
-                    limits
-                        .check_poly(dst, "safe_scheme_fp_cofactor")
-                        .map_err(map_algebra_err)?;
-                }
-            }
-        }
-        Ok(Some(cofactors))
-    }
-
-    fn basis_displays(&self, basis: &Vec<FieldTracked<FpElem>>, vars: &VarOrder) -> Vec<String> {
-        basis
-            .iter()
-            .map(|t| t.poly.display(vars, MonomialOrder::Grevlex))
-            .collect()
-    }
-
-    fn empty_witness(
-        &self,
-        basis: &Vec<FieldTracked<FpElem>>,
-        gens: &[Poly<FpElem>],
-        vars: &VarOrder,
-        limits: &ShigureLimits,
-    ) -> Result<Option<EmptyWitness>, SilenceReason> {
+        };
         if gens.is_empty() {
             return Ok(None);
         }
-        let one = Poly::one(vars.len(), self.zero_fp.clone());
-        let Some(cofactors) = self.membership_cofactors(basis, &one, gens.len(), vars, limits)?
-        else {
-            return Ok(None);
-        };
-        let mut acc = Poly::zero(vars.len(), self.zero_fp.clone());
-        for (c, g) in cofactors.iter().zip(gens) {
-            if !c.is_zero() && !g.is_zero() {
-                let term = c
-                    .checked_mul_bounded(g, limits, "safe_scheme_fp_empty_verify")
-                    .map_err(map_algebra_err)?;
-                acc = acc.add(&term);
-                limits
-                    .check_poly(&acc, "safe_scheme_fp_empty_verify")
-                    .map_err(map_algebra_err)?;
-            }
-        }
-        let order = MonomialOrder::Grevlex;
-        Ok(Some(EmptyWitness {
-            generators: gens.iter().map(|p| p.display(vars, order)).collect(),
-            cofactors: cofactors.iter().map(|p| p.display(vars, order)).collect(),
-            verified: acc == one,
-        }))
+        gb.empty_witness_with_limits(limits)
+            .map_err(map_algebra_err)
     }
+
+    fn normalize_dedup_key(&self, p: &Poly<F>) -> Poly<F> {
+        monic_field(p)
+    }
+}
+
+pub(super) fn monic_field<C: FieldCoeff>(p: &Poly<C>) -> Poly<C> {
+    let Some((_, lc)) = p.leading_term(MonomialOrder::Grevlex) else {
+        return p.clone();
+    };
+    let Some(inv) = lc.coeff_inv() else {
+        return p.clone();
+    };
+    p.scale(&inv)
 }
 
 pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
-    match lit {
-        ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
-        ScalarLit::Q { num, den } => {
-            Rat::new(num.clone(), den.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+    Rat::from_scalar_lit_in_domain(lit, &CoeffDomain::Q).map_err(|err| match err {
+        crate::algebra::poly::AlgebraError::DomainMismatch { .. } => {
+            SilenceReason::UnsupportedCoeffRing {
                 domain: CoeffDomain::Q,
-                detail: "invalid rational denominator".to_owned(),
-            })
+                detail: "unexpected Fp literal in Q safe_scheme".to_owned(),
+            }
         }
-        ScalarLit::Fp { .. } => Err(SilenceReason::UnsupportedCoeffRing {
-            domain: CoeffDomain::Q,
-            detail: "unexpected Fp literal in Q safe_scheme".to_owned(),
-        }),
-    }
+        crate::algebra::poly::AlgebraError::OutOfScope { detail } => {
+            SilenceReason::UnsupportedCoeffRing {
+                domain: CoeffDomain::Q,
+                detail,
+            }
+        }
+        other => map_algebra_err(other),
+    })
 }
 
 pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
-    let val = match lit {
-        ScalarLit::Z(n) => n.clone(),
-        ScalarLit::Fp { value, modulus } if modulus == p => BigInt::from(value.clone()),
-        _ => {
-            return Err(SilenceReason::UnsupportedCoeffRing {
-                domain: CoeffDomain::Fp(p.clone()),
-                detail: "scalar literal incompatible with Fp modulus".to_owned(),
-            });
-        }
-    };
-    FpElem::try_new(val, p.clone()).map_err(|e| {
+    let domain = CoeffDomain::Fp(p.clone());
+    FpElem::from_scalar_lit_in_domain(lit, &domain).map_err(|e| {
         SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
-            domain: CoeffDomain::Fp(p.clone()),
+            domain: domain.clone(),
             detail: "scalar literal incompatible with Fp modulus".to_owned(),
         })
     })
@@ -245,11 +187,11 @@ pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, S
 
 pub(super) fn solve_safe_scheme_q(
     spec: &SafeSchemeTaskSpec,
-    clauses: &mut Vec<MathClause>,
+    _clauses: &mut Vec<MathClause>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
     let (vars, bindings) = build_vars_and_bindings(spec)?;
-    let limits = crate::limits::active_limits();
+    let limits = crate::control::active_limits_rc();
     let laws: Vec<Poly<Rat>> = spec
         .laws
         .iter()
@@ -290,19 +232,30 @@ pub(super) fn solve_safe_scheme_q(
         }
         dual_vecs.push((st.id.clone(), a, b));
     }
-    solve_field_generic(
-        spec, &QBackend, &vars, laws, ops, init_vecs, dual_vecs, &limits, clauses, checks,
+    solve_single_location_generic(
+        SingleLocationSolveCtx {
+            spec,
+            backend: &FieldGroebnerBackend { zero: Rat::zero() },
+            vars: &vars,
+            laws,
+            ops,
+            init_vecs,
+            dual_vecs,
+            limits: &limits,
+            domain_label: "",
+        },
+        checks,
     )
 }
 
 pub(super) fn solve_safe_scheme_fp(
     spec: &SafeSchemeTaskSpec,
     modulus: &BigUint,
-    clauses: &mut Vec<MathClause>,
+    _clauses: &mut Vec<MathClause>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
     let (vars, bindings) = build_vars_and_bindings(spec)?;
-    let limits = crate::limits::active_limits();
+    let limits = crate::control::active_limits_rc();
     let zero_fp = FpElem::try_zero(modulus.clone()).map_err(|e| {
         SilenceReason::from_algebra_with(e, |_| SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Fp(modulus.clone()),
@@ -351,43 +304,50 @@ pub(super) fn solve_safe_scheme_fp(
         }
         dual_vecs.push((st.id.clone(), a, b));
     }
-    solve_field_generic(
-        spec,
-        &FpBackend { zero_fp },
-        &vars,
-        laws,
-        ops,
-        init_vecs,
-        dual_vecs,
-        &limits,
-        clauses,
+    solve_single_location_generic(
+        SingleLocationSolveCtx {
+            spec,
+            backend: &FieldGroebnerBackend { zero: zero_fp },
+            vars: &vars,
+            laws,
+            ops,
+            init_vecs,
+            dual_vecs,
+            limits: &limits,
+            domain_label: "",
+        },
         checks,
     )
 }
 
-pub(super) fn monic_field<C: FieldCoeff>(p: &Poly<C>) -> Poly<C> {
-    let Some((_, lc)) = p.leading_term(MonomialOrder::Grevlex) else {
-        return p.clone();
-    };
-    let Some(inv) = lc.coeff_inv() else {
-        return p.clone();
-    };
-    p.scale(&inv)
+pub(super) struct SingleLocationSolveCtx<'a, C: RingCoeff, B: SafeSchemeBackend<C>> {
+    pub(super) spec: &'a SafeSchemeTaskSpec,
+    pub(super) backend: &'a B,
+    pub(super) vars: &'a VarOrder,
+    pub(super) laws: Vec<Poly<C>>,
+    pub(super) ops: Vec<OpRepls<C>>,
+    pub(super) init_vecs: Vec<(String, Vec<C>)>,
+    pub(super) dual_vecs: Vec<(String, Vec<C>, Vec<C>)>,
+    pub(super) limits: &'a ShigureLimits,
+    pub(super) domain_label: &'a str,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
-    spec: &SafeSchemeTaskSpec,
-    backend: &B,
-    vars: &VarOrder,
-    laws: Vec<Poly<C>>,
-    ops: Vec<OpRepls<C>>,
-    init_vecs: Vec<(String, Vec<C>)>,
-    dual_vecs: Vec<(String, Vec<C>, Vec<C>)>,
-    limits: &ShigureLimits,
-    _clauses: &mut Vec<MathClause>,
+pub(super) fn solve_single_location_generic<C: RingCoeff, B: SafeSchemeBackend<C>>(
+    ctx: SingleLocationSolveCtx<'_, C, B>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<SafeSchemeOutcomeDetail, SilenceReason> {
+    let SingleLocationSolveCtx {
+        spec,
+        backend,
+        vars,
+        laws,
+        ops,
+        init_vecs,
+        dual_vecs,
+        limits,
+        domain_label,
+    } = ctx;
+
     for l in &laws {
         limits
             .check_poly(l, "safe_scheme_law_input")
@@ -451,11 +411,14 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
                     .check_poly(&pulled, "safe_scheme_pullback")
                     .map_err(map_algebra_err)?;
                 if backend
-                    .membership_cofactors(&basis, &pulled, gens.len(), vars, limits)?
+                    .membership_cofactors(basis.as_ref(), &polys, &pulled, vars, limits)?
                     .is_none()
                 {
-                    let monic = monic_field(&pulled);
-                    if added.iter().any(|e| monic_field(&e.poly) == monic) {
+                    let key = backend.normalize_dedup_key(&pulled);
+                    if added
+                        .iter()
+                        .any(|e| backend.normalize_dedup_key(&e.poly) == key)
+                    {
                         continue;
                     }
                     let next_word_len = stage + 1;
@@ -519,6 +482,7 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
         MathClause::AatCh24Thm24Dot4,
     ));
 
+    let gen_polys: Vec<Poly<C>> = gens.iter().map(|g| g.poly.clone()).collect();
     let mut closure_identities = Vec::new();
     for (g_idx, g) in gens.iter().enumerate() {
         for op in &ops {
@@ -527,7 +491,7 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
                 .check_poly(&pulled, "safe_scheme_closure")
                 .map_err(map_algebra_err)?;
             let cofactors = backend
-                .membership_cofactors(&final_basis, &pulled, gens.len(), vars, limits)?
+                .membership_cofactors(final_basis.as_ref(), &gen_polys, &pulled, vars, limits)?
                 .ok_or_else(|| SilenceReason::FiniteEnumerationOutOfScope {
                     detail: format!(
                         "internal error: generator {g_idx} pullback not in stabilized ideal"
@@ -539,8 +503,7 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
         }
     }
 
-    let gen_polys: Vec<Poly<C>> = gens.iter().map(|g| g.poly.clone()).collect();
-    let empty_witness = backend.empty_witness(&final_basis, &gen_polys, vars, limits)?;
+    let empty_witness = backend.empty_witness(final_basis.as_ref(), &gen_polys, vars, limits)?;
     let scheme_is_empty = empty_witness.is_some();
 
     let initial_state_results =
@@ -554,10 +517,24 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
     let matched = all_closures_ok && all_init_ok && all_dual_ok && empty_ok;
 
     let order = MonomialOrder::Grevlex;
+    let detail_msg = if domain_label.is_empty() {
+        format!(
+            "independently verified {} closure identity(ies) and {} state probe(s) without radical reduction",
+            spec.operations.len() * gens.len(),
+            spec.initial_states.len() + spec.dual_states.len()
+        )
+    } else {
+        format!(
+            "independently verified {} {domain_label} closure identity(ies) and {} state probe(s)",
+            spec.operations.len() * gens.len(),
+            spec.initial_states.len() + spec.dual_states.len()
+        )
+    };
+
     Ok(SafeSchemeOutcomeDetail {
         stabilizing_word_length: stage,
         ideal_generators: gens.iter().map(|g| g.poly.display(vars, order)).collect(),
-        groebner_basis: backend.basis_displays(&final_basis, vars),
+        groebner_basis: backend.basis_displays(final_basis.as_ref(), &gen_polys, vars),
         non_reduced_preserved: true,
         scheme_is_empty,
         empty_witness,
@@ -567,11 +544,7 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
         reevaluation: ReevalCheck {
             checked: true,
             matched,
-            detail: format!(
-                "independently verified {} closure identity(ies) and {} state probe(s) without radical reduction",
-                spec.operations.len() * gens.len(),
-                spec.initial_states.len() + spec.dual_states.len()
-            ),
+            detail: detail_msg,
         },
         control_location_count: None,
         control_transition_count: None,

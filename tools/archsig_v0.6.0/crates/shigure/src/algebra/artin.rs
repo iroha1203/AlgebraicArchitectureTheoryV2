@@ -51,7 +51,7 @@ pub fn rref_field<C: FieldCoeff>(
     num_cols: usize,
     zero_c: &C,
 ) -> Result<RrefResult<C>, AlgebraError> {
-    let limits = crate::limits::active_limits();
+    let limits = crate::control::active_limits_rc();
     let m = matrix.len();
     for row in matrix {
         if row.len() != num_cols {
@@ -116,7 +116,7 @@ pub fn solve_affine_field<C: FieldCoeff>(
     num_vars: usize,
     zero_c: &C,
 ) -> Result<AffineSolutionField<C>, AlgebraError> {
-    let limits = crate::limits::active_limits();
+    let limits = crate::control::active_limits_rc();
     let m = matrix.len();
     if rhs.len() != m {
         return Err(AlgebraError::ArityMismatch {
@@ -330,7 +330,7 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
                 detail: "truncated_univariate max_deg overflow".to_owned(),
             });
         };
-        let max_artin_dim = crate::limits::active_limits().max_artin_dim;
+        let max_artin_dim = crate::control::limit_get(|l| l.max_artin_dim);
         if dim > max_artin_dim {
             return Err(AlgebraError::ResourceLimitExceeded {
                 limit_name: "max_artin_dim".to_owned(),
@@ -430,7 +430,7 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
     }
 
     pub fn pow(&self, base: &[C], mut exp: u32) -> Result<Vec<C>, AlgebraError> {
-        let limits = crate::limits::active_limits();
+        let limits = crate::control::active_limits_rc();
         let check_vec = |v: &[C]| -> Result<(), AlgebraError> {
             for c in v {
                 limits.check_coeff(c, "artin_pow")?;
@@ -471,7 +471,7 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
             });
         }
         check_same_ring(&self.zero_coeff, poly.zero_coeff())?;
-        let limits = crate::limits::active_limits();
+        let limits = crate::control::active_limits_rc();
         for v in values {
             if v.len() != self.dim() {
                 return Err(AlgebraError::ArityMismatch {

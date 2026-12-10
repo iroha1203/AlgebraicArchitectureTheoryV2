@@ -3,10 +3,11 @@
 use super::family_eval::{ScalarVal, univariate_rational_roots};
 use super::int_obs_math::factor_prime_powers;
 use super::safe_scheme_control_eval::{ControlDomainOps, FpDomainOps};
-use super::visibility_table::solve_finite_table;
+use super::visibility::solve_finite_table;
 use crate::algebra::ariadne::{AriadneMergeNode, synthesize_ariadne_with_tree};
-use crate::algebra::fp_solve::{FpAlgebraicOutcome, solve_fp_algebraic};
-use crate::algebra::fp_univariate::{as_univariate_in, fp_roots_via_frobenius};
+use crate::algebra::fp_solve::{
+    FpAlgebraicOutcome, as_univariate_in, fp_roots_via_frobenius, solve_fp_algebraic,
+};
 use crate::algebra::hensel::{try_hensel_newton_root_q, try_hensel_newton_root_z};
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::quotient_norm::{

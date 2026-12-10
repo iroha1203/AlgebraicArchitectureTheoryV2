@@ -1,5 +1,6 @@
 //! SHIGURE 計算結果・適用条件検査・判定不能理由（SilenceReason）・復元と再評価検算型。
 
+pub mod algebra_reports;
 pub mod deformation_artin;
 pub mod diagnostics_atlas;
 pub mod family_robustness;

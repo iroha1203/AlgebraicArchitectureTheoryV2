@@ -7,9 +7,7 @@ use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, extend_inv_params,
     finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir, zero_lit_domain,
 };
-use crate::poly_lower::{
-    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
-};
+use crate::poly_lower::{PolyLowerEnv, detect_coeff_domain, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{
     CompileCtx, eval_err_to_ir, handle_eval_err_or_undet, run_shigure_guarded,
     run_shigure_validated,
@@ -142,11 +140,10 @@ pub fn run_merge_triple_lift_with_preloaded(
     let inv_bodies: Vec<_> = req_invs.iter().map(|i| &i.body).collect();
     let mut inv_params = Vec::new();
     extend_inv_params(&req_invs, &mut inv_params);
-    let mod_name = req_invs.first().map_or("", |i| i.module.as_str());
     let domain = if inv_bodies.is_empty() {
         CoeffDomain::Q
     } else {
-        match detect_coeff_domain(&inv_bodies, &inv_params, ctx.ir, mod_name) {
+        match detect_coeff_domain(&inv_bodies, &inv_params, ctx.ir) {
             Ok(d) => d,
             Err(e) => {
                 return finalize_compose_undet(
@@ -290,7 +287,7 @@ pub fn run_merge_triple_lift_with_preloaded(
     let mut laws = Vec::new();
     for inv in &req_invs {
         let (ep_name, ep_ty) = &inv.entity_params[0];
-        let Some(tq) = entity_or_arrow_qname(ep_ty) else {
+        let Some(tq) = ep_ty.target_qname() else {
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -440,7 +437,6 @@ pub fn run_merge_triple_lift_with_preloaded(
             let env = PolyLowerEnv {
                 ir: ctx.ir,
                 snapshot_id: Some(&snap_id),
-                module_name: &inv.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: BTreeSet::from([ep_name.clone()]),

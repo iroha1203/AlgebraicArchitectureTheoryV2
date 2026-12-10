@@ -294,10 +294,6 @@ struct AmbientBuilderCheckpoint {
     extra_edges_len: usize,
 }
 
-pub(crate) fn param_type_qname(ty: &ResolvedType) -> Option<&str> {
-    type_qname(ty)
-}
-
 pub(crate) fn build_closed_complex(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -466,7 +462,7 @@ fn collect_invariant_faces(
         } else {
             let mut acc: Vec<Vec<(&str, &str, &archsig_ir::IrSubject)>> = vec![Vec::new()];
             for (pn, pt) in &inv.entity_params {
-                let Some(tq) = type_qname(pt) else {
+                let Some(tq) = pt.target_qname() else {
                     return Ok(Some(ComplexBuildOutcome::Inapplicable(format!(
                         "invariant `{}` has non-entity parameter",
                         inv.qname
@@ -524,8 +520,6 @@ fn collect_invariant_faces(
                 snapshot_id: snap_id,
                 overlay: None,
                 post_overlay: None,
-                module_name: &inv.module,
-                using_schemas: &snap.using_schemas,
                 control: Some(ctx.control),
                 excluded_subjects: None,
             };
@@ -658,16 +652,6 @@ fn is_matching_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {
     }
 }
 
-fn type_qname(ty: &ResolvedType) -> Option<&str> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => Some(q.as_str()),
-        _ => None,
-    }
-}
-
 fn collect_view_field_refs(
     view: &IrView,
     ir: &UnifiedIr,
@@ -769,7 +753,6 @@ fn append_subject_equation_faces(
     let p_env = PolyLowerEnv {
         ir: b.ctx.ir,
         snapshot_id: Some(b.snap_id),
-        module_name: &b.inv.module,
         domain: b.domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: b.inv.entity_params.iter().map(|(n, _)| n.clone()).collect(),
@@ -790,7 +773,28 @@ fn append_subject_equation_faces(
             .join("_")
     };
     for (eq_idx, eq) in polys.iter().enumerate() {
-        let (coeffs_lit, rhs_lit) = poly_to_affine_row(eq, &coord_names, b.domain)
+        let (coeffs_lit, rhs_lit) =
+            crate::shigure_bridge::run_shigure_guarded(b.ctx.ir, b.ctx.control, || {
+                poly_to_affine_row(eq, &coord_names, b.domain)
+            })
+            .map_err(|e| match e {
+                EvalError::Interrupted { signal, detail } => DefectErr::Interrupted(signal, detail),
+                EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    guarded_operations,
+                    ..
+                } => DefectErr::Undetermined(Box::new(ComplexBuildUndet {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    guarded_operations,
+                })),
+                other => DefectErr::Inapplicable(other.to_string()),
+            })?
             .map_err(|e| poly_lower_err_to_defect_err(b.snap_id, e))?;
         let rhs = FieldScalar::from_lit(&rhs_lit, b.domain).map_err(DefectErr::Inapplicable)?;
         let mut lhs_eval = FieldScalar::zero(b.domain);

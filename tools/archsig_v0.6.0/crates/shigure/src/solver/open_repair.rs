@@ -11,7 +11,6 @@ use crate::ir::provenance::MathClause;
 use crate::ir::result::open_repair::OpenRepairOutcomeDetail;
 use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
-use num_bigint::BigInt;
 
 pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
     SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
@@ -19,85 +18,23 @@ pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
     })
 }
 
-pub(super) trait OpenRepairField: FieldCoeff {
-    fn from_lit(lit: &ScalarLit) -> Result<Self, SilenceReason>;
-    fn fmt_elem(&self) -> String;
-}
-
-impl OpenRepairField for Rat {
-    fn from_lit(lit: &ScalarLit) -> Result<Self, SilenceReason> {
-        match lit {
-            ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()).ok_or_else(|| {
-                SilenceReason::FiniteEnumerationOutOfScope {
-                    detail: "zero denominator in rational literal".to_owned(),
-                }
-            }),
-            ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
-            ScalarLit::Fp { .. } => Err(SilenceReason::UnsupportedCoeffRing {
-                domain: CoeffDomain::Q,
-                detail: "finite-field literal in Q open_repair task".to_owned(),
-            }),
-        }
-    }
-
-    fn fmt_elem(&self) -> String {
-        if self.den() == &BigInt::from(1) {
-            self.num().to_string()
-        } else {
-            format!("{}/{}", self.num(), self.den())
-        }
-    }
-}
-
-impl OpenRepairField for FpElem {
-    fn from_lit(lit: &ScalarLit) -> Result<Self, SilenceReason> {
-        match lit {
-            ScalarLit::Fp { value, modulus } => {
-                FpElem::try_new(BigInt::from(value.clone()), modulus.clone())
-                    .map_err(map_algebra_err)
-            }
-            ScalarLit::Z(_) | ScalarLit::Q { .. } => {
-                Err(SilenceReason::FiniteEnumerationOutOfScope {
-                    detail: "internal Fp conversion requires explicit modulus".to_owned(),
-                })
-            }
-        }
-    }
-
-    fn fmt_elem(&self) -> String {
-        self.value().to_string()
-    }
-}
-
-pub(super) fn convert_lit<C: OpenRepairField>(
+pub(super) fn convert_lit<C: FieldCoeff>(
     lit: &ScalarLit,
     domain: &CoeffDomain,
 ) -> Result<C, SilenceReason> {
-    match domain {
-        CoeffDomain::Q => C::from_lit(lit),
-        CoeffDomain::Fp(p) => match lit {
-            ScalarLit::Fp { value, modulus } if modulus == p => C::from_lit(lit),
-            ScalarLit::Z(n) => {
-                let mut rem = n % BigInt::from(p.clone());
-                if rem < BigInt::from(0) {
-                    rem += BigInt::from(p.clone());
-                }
-                let (_, mag) = rem.into_parts();
-                C::from_lit(&ScalarLit::Fp {
-                    value: mag,
-                    modulus: p.clone(),
-                })
-            }
-            _ => Err(SilenceReason::UnsupportedCoeffRing {
-                domain: CoeffDomain::Fp(p.clone()),
-                detail: "incompatible scalar literal in Fp open_repair task".to_owned(),
-            }),
-        },
-        CoeffDomain::Z => Err(SilenceReason::UnsupportedCoeffRing {
+    if matches!(domain, CoeffDomain::Z) {
+        return Err(SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Z,
             detail: "open_repair requires field coefficients (Q or Fp(p))".to_owned(),
-        }),
+        });
     }
+    C::from_scalar_lit_in_domain(lit, domain).map_err(|err| match err {
+        AlgebraError::DomainMismatch { .. } => SilenceReason::UnsupportedCoeffRing {
+            domain: domain.clone(),
+            detail: format!("incompatible scalar literal in {domain:?} open_repair task"),
+        },
+        other => map_algebra_err(other),
+    })
 }
 
 pub(super) fn nonzero_rref_rows<C: FieldCoeff>(
@@ -164,10 +101,7 @@ pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> SolverOutcome {
     }
 
     match &domain {
-        CoeffDomain::Q => {
-            let zero = Rat::from_int(BigInt::from(0));
-            run_with_field::<Rat>(spec, &domain, runner, &zero)
-        }
+        CoeffDomain::Q => run_with_field::<Rat>(spec, &domain, runner, &Rat::zero()),
         CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
             Ok(zero) => run_with_field::<FpElem>(spec, &domain, runner, &zero),
             Err(err) => runner.undetermined(map_algebra_err(err)),
@@ -176,7 +110,7 @@ pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> SolverOutcome {
     }
 }
 
-fn run_with_field<C: OpenRepairField>(
+fn run_with_field<C: FieldCoeff>(
     spec: &crate::ir::open_repair::OpenRepairTaskSpec,
     domain: &CoeffDomain,
     mut runner: crate::solver::runner::TaskRunner,

@@ -1,6 +1,6 @@
 //! SHIGURE 計算核の全リソース上限を集約する `ShigureLimits`（`ShigureLimitConfig` エイリアス）と暴走検査。
 //!
-//! 50 項目の上限キー・既定値定義の本体は `archsig_common::shigure_limits` に一元配置し、
+//! 50 項目の上限キー・既定値定義の本体は `archsig_common::limits` に一元配置し、
 //! 本モジュールではソルバ計算用の実行時検査トレイト（`ShigureLimitsExt`）を提供する。
 
 use crate::algebra::poly::{AlgebraError, Poly};

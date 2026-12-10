@@ -124,15 +124,17 @@ where
                 intermediate_laws,
             } => {
                 let res = eval_protocol_sequence(
-                    name,
-                    extended_state_vars,
-                    initial_state,
-                    before_steps,
-                    after_steps,
-                    before_read,
-                    after_read,
-                    intermediate_laws,
-                    &empty_bindings,
+                    ProtocolSequenceEval {
+                        name,
+                        extended_state_vars,
+                        initial_state,
+                        before_steps,
+                        after_steps,
+                        before_read,
+                        after_read,
+                        intermediate_laws,
+                        empty_bindings: &empty_bindings,
+                    },
                     expand,
                 )?;
                 extended_check_results.push(res);
@@ -144,15 +146,17 @@ where
                 sample_state,
             } => {
                 let res = eval_runtime_arg_op(
-                    name,
-                    &ext.state_vars,
-                    &state_order,
-                    &adapter_state_polys,
-                    before_updates,
-                    after_updates,
-                    sample_state,
-                    &state_bindings,
-                    &empty_bindings,
+                    RuntimeArgOpEval {
+                        name,
+                        state_vars: &ext.state_vars,
+                        state_order: &state_order,
+                        adapter_polys: &adapter_state_polys,
+                        before_updates,
+                        after_updates,
+                        sample_state,
+                        state_bindings: &state_bindings,
+                        empty_bindings: &empty_bindings,
+                    },
                     expand,
                 )?;
                 extended_check_results.push(res);
@@ -170,23 +174,37 @@ where
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ProtocolSequenceEval<'a> {
+    name: &'a str,
+    extended_state_vars: &'a [String],
+    initial_state: &'a [(String, PolyExpr)],
+    before_steps: &'a [Vec<(String, PolyExpr)>],
+    after_steps: &'a [Vec<(String, PolyExpr)>],
+    before_read: &'a PolyExpr,
+    after_read: &'a PolyExpr,
+    intermediate_laws: &'a [crate::ir::change::NamedPoly],
+    empty_bindings: &'a ExprBindings,
+}
+
 fn eval_protocol_sequence<C, FE>(
-    name: &str,
-    extended_state_vars: &[String],
-    initial_state: &[(String, PolyExpr)],
-    before_steps: &[Vec<(String, PolyExpr)>],
-    after_steps: &[Vec<(String, PolyExpr)>],
-    before_read: &PolyExpr,
-    after_read: &PolyExpr,
-    intermediate_laws: &[crate::ir::change::NamedPoly],
-    empty_bindings: &ExprBindings,
+    input: ProtocolSequenceEval<'_>,
     expand: &FE,
 ) -> Result<ExtendedCheckOutcome, SilenceReason>
 where
     C: RingCoeff,
     FE: Fn(&PolyExpr, &ExprBindings) -> Result<Poly<C>, AlgebraError>,
 {
+    let ProtocolSequenceEval {
+        name,
+        extended_state_vars,
+        initial_state,
+        before_steps,
+        after_steps,
+        before_read,
+        after_read,
+        intermediate_laws,
+        empty_bindings,
+    } = input;
     let (_, ext_bindings) =
         ExprBindings::from_slices(extended_state_vars, &[], &[]).map_err(map_atlas_alg_err)?;
 
@@ -268,23 +286,37 @@ where
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+struct RuntimeArgOpEval<'a, C: RingCoeff> {
+    name: &'a str,
+    state_vars: &'a [String],
+    state_order: &'a VarOrder,
+    adapter_polys: &'a [Poly<C>],
+    before_updates: &'a [(String, PolyExpr)],
+    after_updates: &'a [(String, PolyExpr)],
+    sample_state: &'a [(String, PolyExpr)],
+    state_bindings: &'a ExprBindings,
+    empty_bindings: &'a ExprBindings,
+}
+
 fn eval_runtime_arg_op<C, FE>(
-    name: &str,
-    state_vars: &[String],
-    state_order: &VarOrder,
-    adapter_polys: &[Poly<C>],
-    before_updates: &[(String, PolyExpr)],
-    after_updates: &[(String, PolyExpr)],
-    sample_state: &[(String, PolyExpr)],
-    state_bindings: &ExprBindings,
-    empty_bindings: &ExprBindings,
+    input: RuntimeArgOpEval<'_, C>,
     expand: &FE,
 ) -> Result<ExtendedCheckOutcome, SilenceReason>
 where
     C: RingCoeff,
     FE: Fn(&PolyExpr, &ExprBindings) -> Result<Poly<C>, AlgebraError>,
 {
+    let RuntimeArgOpEval {
+        name,
+        state_vars,
+        state_order,
+        adapter_polys,
+        before_updates,
+        after_updates,
+        sample_state,
+        state_bindings,
+        empty_bindings,
+    } = input;
     let sample_map: BTreeMap<&str, &PolyExpr> =
         sample_state.iter().map(|(v, e)| (v.as_str(), e)).collect();
     let mut x = Vec::with_capacity(state_vars.len());

@@ -1,8 +1,9 @@
 //! AAT 第11章 §11.6–11.8・§11.12 内部辺分割（定理 11.12）および厳密表示同型（定理 11.9）の検算。
 
-use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
+use super::open_repair::{convert_lit, map_algebra_err};
 use super::open_repair_replace::{canonical_rref_aug, extract_affine_linear};
 use crate::ShigureLimits;
+use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::open_repair::{InternalReplaceSpec, StrictIsoWitnessSpec, SubdivisionWitnessSpec};
 use crate::ir::result::SilenceReason;
 use crate::ir::term::{CoeffDomain, PolyExpr};
@@ -12,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) type LinearSys<C> = (Vec<Vec<C>>, Vec<C>);
 pub(super) type ScopePairSys<C> = (Vec<Vec<C>>, Vec<C>, Vec<Vec<C>>, Vec<C>);
 
-pub(super) fn verify_subdivision_witness<C: OpenRepairField>(
+pub(super) fn verify_subdivision_witness<C: FieldCoeff>(
     ir: &InternalReplaceSpec,
     sub: &SubdivisionWitnessSpec,
     before_sys: &LinearSys<C>,
@@ -172,7 +173,7 @@ pub(super) fn verify_subdivision_witness<C: OpenRepairField>(
     }
 }
 
-fn build_affine_substitution_matrix<C: OpenRepairField>(
+fn build_affine_substitution_matrix<C: FieldCoeff>(
     map: &BTreeMap<String, PolyExpr>,
     target_vars: &[String],
     src_vars: &[String],
@@ -240,7 +241,7 @@ fn build_affine_substitution_matrix<C: OpenRepairField>(
     Ok(Some((rows, consts)))
 }
 
-fn compose_affine<C: OpenRepairField>(
+fn compose_affine<C: FieldCoeff>(
     outer: &LinearSys<C>,
     inner: &LinearSys<C>,
     n_in: usize,
@@ -270,7 +271,7 @@ fn compose_affine<C: OpenRepairField>(
     Ok((out_mat, out_const))
 }
 
-fn is_identity_affine<C: OpenRepairField>(map: &LinearSys<C>, zero: &C) -> bool {
+fn is_identity_affine<C: FieldCoeff>(map: &LinearSys<C>, zero: &C) -> bool {
     let n = map.0.len();
     if map.1.len() != n {
         return false;
@@ -293,7 +294,7 @@ fn is_identity_affine<C: OpenRepairField>(map: &LinearSys<C>, zero: &C) -> bool 
     true
 }
 
-fn pullback_system<C: OpenRepairField>(
+fn pullback_system<C: FieldCoeff>(
     sys: &LinearSys<C>,
     sub: &LinearSys<C>,
     n_src: usize,
@@ -323,7 +324,7 @@ fn pullback_system<C: OpenRepairField>(
     Ok((out_mat, out_rhs))
 }
 
-pub(super) fn verify_strict_iso_witness<C: OpenRepairField>(
+pub(super) fn verify_strict_iso_witness<C: FieldCoeff>(
     ir: &InternalReplaceSpec,
     iso: &StrictIsoWitnessSpec,
     scope_systems: &[ScopePairSys<C>],

@@ -6,7 +6,9 @@ use crate::ir::morphism::StateMorphism;
 use crate::ir::path::{CheckedPathTask, ProtocolExecutionSpec};
 use crate::ir::presentation::{ComparisonPair, CoordValue, OperationDecl, Presentation};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::morphism_flow::{PathOutcomeKind, RejectedPathCandidate, RestoredPath};
+use crate::ir::result::morphism_flow::{
+    PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
+};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_format::{
@@ -54,13 +56,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 vec![],
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 map_algebra_silence(e),
             );
         }
@@ -84,13 +88,15 @@ pub(crate) fn solve_enlarged_protocol_path(
             checks,
             provenance,
             vec![],
-            PathOutcomeKind::EnlargedProtocolExecutionPath,
-            spec.direction,
-            mode_wire,
-            Some(length),
-            Some(false),
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: Some(length),
+                protocol_preservation_verified: Some(false),
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             SilenceReason::ApplicabilityConditionNotMet {
                 condition: "before_presentation_must_be_parameter_free".to_owned(),
                 detail,
@@ -111,13 +117,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 vec![],
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -141,13 +149,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -159,12 +169,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 provenance,
                 proto_solve.residual_display,
                 proto_solve.empty_witness,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
             );
         }
         Verdict::Established => proto_solve.witness.expect("witness present"),
@@ -191,13 +204,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -223,13 +238,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(false),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(false),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -241,13 +258,15 @@ pub(crate) fn solve_enlarged_protocol_path(
             checks,
             provenance,
             proto_solve.residual_display,
-            PathOutcomeKind::EnlargedProtocolExecutionPath,
-            spec.direction,
-            mode_wire,
-            Some(length),
-            Some(false),
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: Some(length),
+                protocol_preservation_verified: Some(false),
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             SilenceReason::ApplicabilityConditionNotMet {
                 condition: "protocol_reevaluation_matched".to_owned(),
                 detail: proto_reeval.detail,
@@ -268,13 +287,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(true),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(true),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -290,13 +311,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(true),
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(true),
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 map_algebra_silence(e),
             );
         }
@@ -312,13 +335,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                 checks,
                 provenance,
                 proto_solve.residual_display,
-                PathOutcomeKind::EnlargedProtocolExecutionPath,
-                spec.direction,
-                mode_wire,
-                Some(length),
-                Some(true),
-                valid_paths,
-                rejected,
+                PathOutcomeDetail {
+                    path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: Some(length),
+                    protocol_preservation_verified: Some(true),
+                    valid_paths,
+                    rejected_candidates: rejected,
+                },
                 SilenceReason::cancelled(
                     sig,
                     format!("protocol path evaluation interrupted ({})", sig.wire()),
@@ -326,16 +351,18 @@ pub(crate) fn solve_enlarged_protocol_path(
             );
         }
         match evaluate_execution_sequence(
-            &restored_after,
-            &restored_morph,
-            proto,
+            &ExecutionSeqEvalCtx {
+                after_pres: &restored_after,
+                restored_morph: &restored_morph,
+                proto,
+                param_vars: &param_vars,
+                param_subst: &param_subst,
+                witness: &witness,
+                free_vars: &free_vars,
+                eval_cond: re_eval_owned.as_ref(),
+                point_domain,
+            },
             seq,
-            &param_vars,
-            &param_subst,
-            &witness,
-            &free_vars,
-            re_eval_owned.as_ref(),
-            point_domain,
         ) {
             Ok(Ok(rp)) => valid_paths.push(rp),
             Ok(Err(rej)) => rejected.push(rej),
@@ -346,13 +373,15 @@ pub(crate) fn solve_enlarged_protocol_path(
                     checks,
                     provenance,
                     proto_solve.residual_display,
-                    PathOutcomeKind::EnlargedProtocolExecutionPath,
-                    spec.direction,
-                    mode_wire,
-                    Some(length),
-                    Some(true),
-                    valid_paths,
-                    rejected,
+                    PathOutcomeDetail {
+                        path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                        direction: spec.direction,
+                        query_mode: mode_wire,
+                        length: Some(length),
+                        protocol_preservation_verified: Some(true),
+                        valid_paths,
+                        rejected_candidates: rejected,
+                    },
                     reason,
                 );
             }
@@ -371,12 +400,15 @@ pub(crate) fn solve_enlarged_protocol_path(
             provenance,
             proto_solve.residual_display,
             None,
-            PathOutcomeKind::EnlargedProtocolExecutionPath,
-            spec.direction,
-            mode_wire,
-            Some(length),
-            Some(true),
-            rejected,
+            PathOutcomeDetail {
+                path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: Some(length),
+                protocol_preservation_verified: Some(true),
+                valid_paths: vec![],
+                rejected_candidates: rejected,
+            },
         );
     }
 
@@ -390,13 +422,15 @@ pub(crate) fn solve_enlarged_protocol_path(
         checks,
         provenance,
         proto_solve.residual_display,
-        PathOutcomeKind::EnlargedProtocolExecutionPath,
-        spec.direction,
-        mode_wire,
-        Some(length),
-        Some(true),
-        valid_paths,
-        rejected,
+        PathOutcomeDetail {
+            path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+            direction: spec.direction,
+            query_mode: mode_wire,
+            length: Some(length),
+            protocol_preservation_verified: Some(true),
+            valid_paths,
+            rejected_candidates: rejected,
+        },
     )
 }
 
@@ -418,7 +452,7 @@ fn enumerate_op_sequences<'a>(
         .map(|name| after.operation(name).expect("checked allowed op"))
         .collect();
     let mut results = Vec::new();
-    let max_candidates = crate::limits::active_limits().max_path_candidates;
+    let max_candidates = crate::control::limit_get(|l| l.max_path_candidates);
     let mut stack: Vec<(&str, Vec<&'a OperationDecl>)> =
         vec![(proto.start_phase.as_str(), Vec::new())];
     while let Some((cur_ph, seq)) = stack.pop() {
@@ -458,19 +492,35 @@ fn enumerate_op_sequences<'a>(
     Ok(results)
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+struct ExecutionSeqEvalCtx<'a> {
+    after_pres: &'a Presentation,
+    restored_morph: &'a StateMorphism,
+    proto: &'a ProtocolExecutionSpec,
+    param_vars: &'a VarOrder,
+    param_subst: &'a BTreeMap<String, PolyExpr>,
+    witness: &'a ParamWitness,
+    free_vars: &'a VarOrder,
+    eval_cond: Option<&'a EvalCondition>,
+    point_domain: &'a PointDomain,
+}
+
+type ExecutionSeqOutcome = Result<RestoredPath, RejectedPathCandidate>;
+
 fn evaluate_execution_sequence(
-    after_pres: &Presentation,
-    restored_morph: &StateMorphism,
-    proto: &ProtocolExecutionSpec,
+    ctx: &ExecutionSeqEvalCtx<'_>,
     seq: &[&OperationDecl],
-    param_vars: &VarOrder,
-    param_subst: &BTreeMap<String, PolyExpr>,
-    witness: &ParamWitness,
-    free_vars: &VarOrder,
-    eval_cond: Option<&EvalCondition>,
-    point_domain: &PointDomain,
-) -> Result<Result<RestoredPath, RejectedPathCandidate>, SilenceReason> {
+) -> Result<ExecutionSeqOutcome, SilenceReason> {
+    let ExecutionSeqEvalCtx {
+        after_pres,
+        restored_morph,
+        proto,
+        param_vars,
+        param_subst,
+        witness,
+        free_vars,
+        eval_cond,
+        point_domain,
+    } = *ctx;
     let domain = &after_pres.coeff_domain;
     let empty = BTreeMap::new();
     let seq_names: Vec<String> = seq.iter().map(|o| o.name.clone()).collect();

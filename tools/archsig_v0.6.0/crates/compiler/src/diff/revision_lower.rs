@@ -541,10 +541,7 @@ pub(crate) fn build_revision_constraints_and_snf(
 
     let mut inv_infos = BTreeMap::new();
     for inv in inp.invs {
-        inv_infos.insert(
-            inv.qname.clone(),
-            analyze_invariant_support(inp.ir, &inp.base_snap.using_schemas, inv),
-        );
+        inv_infos.insert(inv.qname.clone(), analyze_invariant_support(inp.ir, inv));
     }
 
     let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id, &inv_infos);

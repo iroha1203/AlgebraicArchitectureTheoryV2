@@ -35,6 +35,17 @@ pub fn run_bin(ws: &TempWs, args: &[&str]) -> TRes<BinOutput> {
     run_bin_in(&ws.root, args)
 }
 
+#[allow(dead_code)]
+pub fn run_cli_in(dir: &Path, args: &[&str]) -> BinOutput {
+    let owned: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+    let out = archsig_cli::run_cli(&owned, dir);
+    BinOutput {
+        exit_code: i32::from(out.exit_code),
+        stdout: out.stdout,
+        stderr: out.stderr,
+    }
+}
+
 pub fn field<'a>(node: &'a JNode, key: &str) -> Result<&'a JNode, String> {
     let JValue::Obj(entries) = &node.value else {
         return Err("expected JSON object".to_owned());

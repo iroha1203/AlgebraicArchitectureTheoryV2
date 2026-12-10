@@ -1,5 +1,6 @@
-use crate::algebra::constructible::{ConstructibleSet, LocallyClosedStratum};
-use crate::algebra::constructible_image::{project_constructible_set, project_stratum_image};
+use crate::algebra::constructible::{
+    ConstructibleSet, LocallyClosedStratum, project_constructible_set, project_stratum_image,
+};
 use crate::algebra::poly::{Poly, VarOrder};
 use crate::algebra::scalar::Rat;
 use crate::ir::result::SilenceReason;

@@ -3,7 +3,6 @@
 use crate::poly_lower::{PolyLowerEnv, PolyLowerError, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, run_shigure_guarded};
 use crate::solve::lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
-use crate::solve::lower_expr::entity_or_arrow_qname;
 use crate::solve::optimize_lower::{
     OptimizeLowerErr, SymbolicOptimizeModel, add_lits, div_lit, is_zero_lit, lit_to_rat_lossless,
     lit_to_z_lossless, lit_with_fp_ring, mul_lits_pub, sanitize_ident, sub_lit, subst_map_lits,
@@ -90,7 +89,7 @@ pub(crate) fn collect_optimize_queries(
     }
 
     let mut covered_single_slots = BTreeSet::new();
-    for (qi, (src, cost_rat, mod_name)) in raw_obs.into_iter().enumerate() {
+    for (qi, (src, cost_rat, _mod_name)) in raw_obs.into_iter().enumerate() {
         let (cost_num, cost_den) = cost_rat.into_parts();
         let rat_cost =
             Rat::new(cost_num, cost_den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
@@ -100,7 +99,7 @@ pub(crate) fn collect_optimize_queries(
         };
         let ent_params: Vec<_> = params
             .into_iter()
-            .filter(|(_, ty)| entity_or_arrow_qname(ty).is_some())
+            .filter(|(_, ty)| ty.target_qname().is_some())
             .collect();
         let tuples = match resolve_entity_tuples(
             &qc.prob.snapshot_id,
@@ -145,7 +144,6 @@ pub(crate) fn collect_optimize_queries(
             let env = PolyLowerEnv {
                 ir: qc.ctx.ir,
                 snapshot_id: Some(&qc.prob.snapshot_id),
-                module_name: &mod_name,
                 domain: qc.prob.domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: tup.keys().cloned().collect(),
@@ -166,12 +164,15 @@ pub(crate) fn collect_optimize_queries(
                         .into());
                 }
                 let poly_opt = match expr_to_poly(inner, &env, 0) {
-                    Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
-                        Ok((row_lits, _)) => Some(row_lits),
-                        Err(e) => {
+                    Ok(poly) => match run_shigure_guarded(qc.ctx.ir, qc.ctx.control, || {
+                        poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
+                    }) {
+                        Ok(Ok((row_lits, _))) => Some(row_lits),
+                        Ok(Err(e)) => {
                             opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
                             None
                         }
+                        Err(e) => return Err(eval_err_to_opt_lower(e)),
                     },
                     Err(e) => {
                         opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
@@ -198,12 +199,15 @@ pub(crate) fn collect_optimize_queries(
                 }
             }
             let lin_opt = match expr_to_poly(body_expr, &env, 0) {
-                Ok(poly) => match poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain) {
-                    Ok((row_lits, _)) => Some(row_lits),
-                    Err(e) => {
+                Ok(poly) => match run_shigure_guarded(qc.ctx.ir, qc.ctx.control, || {
+                    poly_to_affine_row(&poly, qc.input_vars, &qc.prob.domain)
+                }) {
+                    Ok(Ok((row_lits, _))) => Some(row_lits),
+                    Ok(Err(e)) => {
                         opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
                         None
                     }
+                    Err(e) => return Err(eval_err_to_opt_lower(e)),
                 },
                 Err(e) => {
                     opt_poly_lower_err(&qc.prob.snapshot_id, e)?;
@@ -252,6 +256,32 @@ pub(crate) fn collect_optimize_queries(
     }
 
     Ok(queries)
+}
+
+fn eval_err_to_opt_lower(err: EvalError) -> OptimizeLowerErr {
+    match err {
+        EvalError::Interrupted { signal, detail } => {
+            OptimizeLowerErr::Interrupted { signal, detail }
+        }
+        EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        } => OptimizeLowerErr::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_info,
+        },
+        other => OptimizeLowerErr::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: other.to_string(),
+            missing_slots: BTreeSet::new(),
+            limit_info: None,
+        },
+    }
 }
 
 fn opt_poly_lower_err(snap_id: &str, err: PolyLowerError) -> Result<(), OptimizeLowerErr> {
@@ -657,17 +687,17 @@ fn solve_concrete_slot_point(
 
     let m = subst_eqs.len();
     let active_k = active_indices.len();
+    let rows = match lower_slot_point_rows(ctx, &subst_eqs, active_w_names, domain) {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
     match domain {
         CoeffDomain::Z => {
             let mut mat = Vec::with_capacity(m);
             let mut rhs = Vec::with_capacity(m);
-            for eq in &subst_eqs {
-                let (r, b) = match poly_to_affine_row(eq, active_w_names, domain) {
-                    Ok(v) => v,
-                    Err(e) => return SlotPointResult::Error(e.message()),
-                };
+            for (r, b) in &rows {
                 mat.push(r.iter().map(lit_to_z_lossless).collect());
-                rhs.push(lit_to_z_lossless(&b));
+                rhs.push(lit_to_z_lossless(b));
             }
             map_slot_solve_res(
                 run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_z(&mat, &rhs, active_k)),
@@ -685,13 +715,9 @@ fn solve_concrete_slot_point(
         CoeffDomain::Q => {
             let mut mat = Vec::with_capacity(m);
             let mut rhs = Vec::with_capacity(m);
-            for eq in &subst_eqs {
-                let (r, b) = match poly_to_affine_row(eq, active_w_names, domain) {
-                    Ok(v) => v,
-                    Err(e) => return SlotPointResult::Error(e.message()),
-                };
+            for (r, b) in &rows {
                 mat.push(r.iter().map(lit_to_rat_lossless).collect());
-                rhs.push(lit_to_rat_lossless(&b));
+                rhs.push(lit_to_rat_lossless(b));
             }
             map_slot_solve_res(
                 run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, active_k)),
@@ -746,13 +772,9 @@ fn solve_concrete_slot_point(
             };
             let mut mat = Vec::with_capacity(m);
             let mut rhs = Vec::with_capacity(m);
-            for eq in &subst_eqs {
-                let (r, b) = match poly_to_affine_row(eq, active_w_names, domain) {
-                    Ok(v) => v,
-                    Err(e) => return SlotPointResult::Error(e.message()),
-                };
+            for (r, b) in &rows {
                 mat.push(r.iter().map(|l| lit_with_fp_ring(l, &z)).collect());
-                rhs.push(lit_with_fp_ring(&b, &z));
+                rhs.push(lit_with_fp_ring(b, &z));
             }
             map_slot_solve_res(
                 run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -775,4 +797,39 @@ fn solve_concrete_slot_point(
             )
         }
     }
+}
+
+fn lower_slot_point_rows(
+    ctx: &CompileCtx<'_>,
+    subst_eqs: &[PolyExpr],
+    active_w_names: &[String],
+    domain: &CoeffDomain,
+) -> Result<Vec<(Vec<ScalarLit>, ScalarLit)>, SlotPointResult> {
+    let mut out = Vec::with_capacity(subst_eqs.len());
+    for eq in subst_eqs {
+        let pair = match run_shigure_guarded(ctx.ir, ctx.control, || {
+            poly_to_affine_row(eq, active_w_names, domain)
+        }) {
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) => return Err(SlotPointResult::Error(e.message())),
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Err(SlotPointResult::Interrupted { signal, detail });
+            }
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                detail,
+                ..
+            }) => {
+                return Err(SlotPointResult::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                });
+            }
+            Err(e) => return Err(SlotPointResult::Error(eval_err_to_ir(e).message)),
+        };
+        out.push(pair);
+    }
+    Ok(out)
 }

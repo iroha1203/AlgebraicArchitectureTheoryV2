@@ -260,15 +260,17 @@ pub fn compile_and_run_diff_with_dep_mode(
                 })?;
             run_diff_snapshots(
                 &eff_ctx,
-                base_id,
-                base_snap,
-                target_label,
-                after_snap_opt,
-                after_overlay_opt,
-                req,
-                &cache_key,
-                &canonical_args,
-                dep_mode,
+                DiffSnapshotsArgs {
+                    base_id,
+                    base_snap,
+                    target_label,
+                    after_snap_opt,
+                    after_overlay_opt,
+                    req,
+                    cache_key: &cache_key,
+                    canonical_args: &canonical_args,
+                    dep_mode,
+                },
             )
         }
     }
@@ -543,19 +545,33 @@ fn prepare_diff_snapshots_target<'a>(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct DiffSnapshotsArgs<'a> {
+    base_id: &'a str,
+    base_snap: &'a IrSnapshot,
+    target_label: String,
+    after_snap_opt: Option<&'a IrSnapshot>,
+    after_overlay_opt: Option<SnapshotOverlay>,
+    req: &'a DiffRequest,
+    cache_key: &'a archsig_ir::store::CommandCacheKey,
+    canonical_args: &'a str,
+    dep_mode: DepAnalysisMode,
+}
+
 fn run_diff_snapshots(
     ctx: &CompileCtx<'_>,
-    base_id: &str,
-    base_snap: &IrSnapshot,
-    target_label: String,
-    after_snap_opt: Option<&IrSnapshot>,
-    after_overlay_opt: Option<SnapshotOverlay>,
-    req: &DiffRequest,
-    cache_key: &archsig_ir::store::CommandCacheKey,
-    canonical_args: &str,
-    dep_mode: DepAnalysisMode,
+    args: DiffSnapshotsArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let DiffSnapshotsArgs {
+        base_id,
+        base_snap,
+        target_label,
+        after_snap_opt,
+        after_overlay_opt,
+        req,
+        cache_key,
+        canonical_args,
+        dep_mode,
+    } = args;
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("snapshots".to_owned())),
         ("base", WireJson::Str(base_id.to_owned())),

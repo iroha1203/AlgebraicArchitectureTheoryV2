@@ -1,7 +1,7 @@
 //! アリアドネ局所消去の解復元・独立再評価・診断/複数解出力仕上げヘルパ。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
 };
 use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, EvalUndetArgs, RefutedDiagArgs, SilenceArgs,
@@ -17,11 +17,8 @@ use archsig_ir::{
     ResponseEnvelope, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::algebra::ariadne::{
-    AriadneTreeResult, recover_global_kernel_basis, recover_global_solution,
-    verify_ariadne_global_solution,
-};
-use archsig_shigure::algebra::ariadne_dual::{
-    AriadneDualClassification, compute_dual_minimal_scopes,
+    AriadneDualClassification, AriadneTreeResult, compute_dual_minimal_scopes,
+    recover_global_kernel_basis, recover_global_solution, verify_ariadne_global_solution,
 };
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::poly::{AlgebraError, Poly};
@@ -607,6 +604,3 @@ pub(super) fn ariadne_cert_json<C: AriadneCoeff>(
     }
     WireJson::obj(fields)
 }
-
-#[allow(dead_code)]
-pub(super) fn _keep_ctx_ref(_: &CompileCtx<'_>) {}

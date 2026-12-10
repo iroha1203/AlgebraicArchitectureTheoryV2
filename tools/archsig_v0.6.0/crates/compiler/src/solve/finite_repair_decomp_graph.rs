@@ -1,7 +1,7 @@
 //! 大規模有限修復向けの参照グラフ連結成分解析と保守的型結合。
 
 use crate::solve::finite_repair_decomp::DecomposedRepairArgs;
-use crate::solve::finite_repair_helpers::{FixedViewBaseline, type_qname};
+use crate::solve::finite_repair_helpers::FixedViewBaseline;
 use archsig_ir::{
     IrChange, IrInvariant, IrSnapshot, IrValue, SnapshotOverlay, TypedExpr, TypedExprKind,
     TypedQuantDomain, UnifiedIr, visit_typed_expr,
@@ -75,8 +75,8 @@ fn collect_quant_domain_types(
             domain: TypedQuantDomain::Type(rty),
             ..
         } => {
-            if let Some(tq) = type_qname(rty) {
-                out_types.insert(tq);
+            if let Some(tq) = rty.target_qname() {
+                out_types.insert(tq.to_owned());
             }
         }
         TypedExprKind::ViewCall { view_qname, .. } => {
@@ -113,7 +113,7 @@ pub(crate) fn invariant_support_types(
     let param_types: BTreeSet<String> = inv
         .entity_params
         .iter()
-        .filter_map(|(_, ty)| type_qname(ty))
+        .filter_map(|(_, ty)| ty.target_qname().map(str::to_owned))
         .collect();
     (param_types, quant_types)
 }
@@ -161,7 +161,7 @@ fn collect_coupled_type_groups(
     let ch_param_types: Vec<String> = ch
         .params
         .iter()
-        .filter_map(|(_, ty)| type_qname(ty))
+        .filter_map(|(_, ty)| ty.target_qname().map(str::to_owned))
         .collect();
     if !ch.goal_exprs.is_empty() && ch_param_types.len() != 1 {
         merge_all_mutable = true;
@@ -180,7 +180,7 @@ fn collect_coupled_type_groups(
             .view
             .params
             .iter()
-            .filter_map(|(_, ty)| type_qname(ty))
+            .filter_map(|(_, ty)| ty.target_qname().map(str::to_owned))
             .collect();
         if fv.view.params.len() != 1 {
             let mut group = fv_param_types.clone();

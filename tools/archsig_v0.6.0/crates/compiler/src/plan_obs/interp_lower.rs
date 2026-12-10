@@ -2,8 +2,9 @@
 
 use crate::plan_obs::PlanObsRequest;
 use crate::plan_obs::interp_candidates::{
-    build_base_and_candidates, build_candidate_observations, collect_allowed_change_coords,
-    extract_single_candidate_overrides, try_lower_target_equations_with_change,
+    TargetEqLowerArgs, build_base_and_candidates, build_candidate_observations,
+    collect_allowed_change_coords, extract_single_candidate_overrides,
+    try_lower_target_equations_with_change,
 };
 use crate::poly_lower::{
     coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
@@ -66,7 +67,7 @@ pub(crate) fn infer_interp_coeff_domain(
 
     for inv in target_invs {
         for (_, pty) in &inv.entity_params {
-            if let Some(tq) = crate::poly_lower::entity_or_arrow_qname(pty) {
+            if let Some(tq) = pty.target_qname() {
                 active_types.insert(tq.to_owned());
             }
         }
@@ -282,15 +283,16 @@ pub(crate) fn build_interp_family_spec(
             .any(|c| matches!(c, IrChangeClause::Allow { .. }))
     });
     let symbolic_eqs_opt = if has_real_change {
-        try_lower_target_equations_with_change(
-            inp.ir,
-            inp.snap_id,
-            inp.snap,
-            inp.domain,
-            inp.target_invs,
-            &branch_coords,
-            &allowed_change_coords,
-        )?
+        try_lower_target_equations_with_change(TargetEqLowerArgs {
+            ir: inp.ir,
+            snap_id: inp.snap_id,
+            snap: inp.snap,
+            domain: inp.domain,
+            target_invs: inp.target_invs,
+            branch_coords: &branch_coords,
+            allowed_change_coords: &allowed_change_coords,
+            control: inp.control,
+        })?
     } else {
         None
     };
@@ -572,8 +574,6 @@ fn eval_ground_branch_val(
                 snapshot_id: inp.snap_id,
                 overlay: Some(&ov),
                 post_overlay: None,
-                module_name: "",
-                using_schemas: &inp.snap.using_schemas,
                 control: Some(inp.control),
                 excluded_subjects: None,
             };
@@ -616,8 +616,6 @@ pub(crate) fn eval_expr_to_scalar(
         snapshot_id: inp.snap_id,
         overlay: None,
         post_overlay: None,
-        module_name: "",
-        using_schemas: &inp.snap.using_schemas,
         control: Some(inp.control),
         excluded_subjects: None,
     };
@@ -656,8 +654,6 @@ fn eval_ground_where(
         snapshot_id: inp.snap_id,
         overlay: Some(&ov),
         post_overlay: None,
-        module_name: "",
-        using_schemas: &inp.snap.using_schemas,
         control: Some(inp.control),
         excluded_subjects: None,
     };

@@ -4,14 +4,22 @@ use super::hankel_field::{
     check_minimality_field, compare_realizations_field, synthesize_hankel_field,
 };
 use super::hankel_z::{check_minimality_z, compare_realizations_z, synthesize_hankel_z};
-use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err, push_clause_unique};
+use super::open_repair::map_algebra_err;
+use super::open_repair::push_clause_unique;
 use crate::ShigureLimits;
-use crate::algebra::scalar::{FpElem, Rat};
+use crate::algebra::matrix::{
+    fmt_mat, mat_add_bounded, mat_id, mat_is_zero, mat_mul_bounded, mat_scale_bounded, mat_zero,
+};
+use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
+use crate::algebra::syzygy::FieldCoeff;
 use crate::control::check_cancelled;
 use crate::ir::change::PointDomain;
-use crate::ir::hankel::{CheckedHankelTask, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec};
+use crate::ir::hankel::{
+    CheckedHankelTask, HankelLawKind, HankelLawSpec, HankelRealizationBodySpec, HankelSortSpec,
+    HankelTableEntrySpec, HankelTaskSpec,
+};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::hankel::HankelOutcomeDetail;
+use crate::ir::result::hankel::{HankelOutcomeDetail, HankelSeparatingWord};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::limits::ShigureLimitsExt;
@@ -35,27 +43,6 @@ pub(super) struct HankelWordAtlas {
     pub max_word_len: usize,
     pub words_all: Vec<TypedWord>,
     pub sort_map: BTreeMap<String, HankelSortSpec>,
-}
-
-pub(super) fn convert_z_lit(
-    lit: &ScalarLit,
-    limits: &ShigureLimits,
-) -> Result<BigInt, SilenceReason> {
-    let val = match lit {
-        ScalarLit::Z(n) => n.clone(),
-        ScalarLit::Q { num, den } if *den == BigInt::from(1) => num.clone(),
-        ScalarLit::Q { .. } | ScalarLit::Fp { .. } => {
-            return Err(SilenceReason::UnsupportedCoeffRing {
-                domain: CoeffDomain::Z,
-                detail: "incompatible non-integer scalar literal in Z hankel_realization task"
-                    .to_owned(),
-            });
-        }
-    };
-    limits
-        .check_bigint_bits(&val, "hankel_realization z literal")
-        .map_err(map_algebra_err)?;
-    Ok(val)
 }
 
 pub(super) fn check_dim_limit(
@@ -306,78 +293,63 @@ pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome 
     }
 
     let (point_domain, _, checks, provenance) = runner.into_parts();
-    let origins = provenance.origins;
-    let clauses = provenance.clauses;
+    let ctx = HankelRunCtx {
+        spec,
+        atlas: &atlas,
+        domain: &domain,
+        point_domain,
+        provenance,
+        checks,
+        limits: &limits,
+    };
 
     match &domain {
-        CoeffDomain::Z => run_z(
-            spec,
-            &atlas,
-            &domain,
-            point_domain,
-            origins,
-            clauses,
-            checks,
-            &limits,
-        ),
+        CoeffDomain::Z => run_z(ctx),
         CoeffDomain::Q => {
             let zero = Rat::from_int(BigInt::from(0));
-            run_field(
-                spec,
-                &atlas,
-                &domain,
-                point_domain,
-                origins,
-                clauses,
-                checks,
-                &zero,
-                &limits,
-            )
+            run_field(ctx, &zero)
         }
         CoeffDomain::Fp(p) => match FpElem::try_zero(p.clone()) {
-            Ok(zero) => run_field(
-                spec,
-                &atlas,
-                &domain,
-                point_domain,
-                origins,
-                clauses,
-                checks,
-                &zero,
-                &limits,
-            ),
+            Ok(zero) => run_field(ctx, &zero),
             Err(err) => build_outcome(
                 Verdict::Undetermined(map_algebra_err(err)),
-                domain,
-                point_domain,
-                checks,
-                Provenance::new(origins, clauses),
+                domain.clone(),
+                ctx.point_domain,
+                ctx.checks,
+                ctx.provenance,
                 None,
             ),
         },
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn run_field<C: OpenRepairField>(
-    spec: &HankelTaskSpec,
-    atlas: &HankelWordAtlas,
-    domain: &CoeffDomain,
+struct HankelRunCtx<'a> {
+    spec: &'a HankelTaskSpec,
+    atlas: &'a HankelWordAtlas,
+    domain: &'a CoeffDomain,
     point_domain: PointDomain,
-    origins: Vec<crate::ir::provenance::SourceRef>,
-    mut clauses: Vec<MathClause>,
-    mut checks: Vec<ApplicabilityCheck>,
-    zero: &C,
-    limits: &ShigureLimits,
-) -> SolverOutcome {
+    provenance: Provenance,
+    checks: Vec<ApplicabilityCheck>,
+    limits: &'a ShigureLimits,
+}
+
+fn run_field<C: FieldCoeff>(mut ctx: HankelRunCtx<'_>, zero: &C) -> SolverOutcome {
     let mut all_ok = true;
     let mut minimality = None;
     let mut synthesis = None;
     let mut comparison = None;
 
-    if let Some(body) = &spec.minimality_check {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        match check_minimality_field(spec, body, atlas, domain, zero, limits, &mut checks) {
+    if let Some(body) = &ctx.spec.minimality_check {
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
+        match check_minimality_field(
+            ctx.spec,
+            body,
+            ctx.atlas,
+            ctx.domain,
+            zero,
+            ctx.limits,
+            &mut ctx.checks,
+        ) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
@@ -387,25 +359,25 @@ fn run_field<C: OpenRepairField>(
             Err(reason) => {
                 return build_outcome(
                     Verdict::Undetermined(reason),
-                    domain.clone(),
-                    point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.domain.clone(),
+                    ctx.point_domain,
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
         }
     }
 
-    if let Some(table) = &spec.hankel_table {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Thm23Dot10);
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        match synthesize_hankel_field(spec, table, atlas, domain, zero, limits) {
+    if let Some(table) = &ctx.spec.hankel_table {
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Thm23Dot10);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
+        match synthesize_hankel_field(ctx.spec, table, ctx.atlas, ctx.domain, zero, ctx.limits) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
                 }
-                checks.push(if detail.condition1_satisfied {
+                ctx.checks.push(if detail.condition1_satisfied {
                     ApplicabilityCheck::passed(
                         "hankel_condition1_rank_minor",
                         MathClause::AatCh23Thm23Dot10,
@@ -422,23 +394,31 @@ fn run_field<C: OpenRepairField>(
             Err(reason) => {
                 return build_outcome(
                     Verdict::Undetermined(reason),
-                    domain.clone(),
-                    point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.domain.clone(),
+                    ctx.point_domain,
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
         }
     }
 
-    if let Some(cmp) = &spec.compare_realizations {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Thm23Dot9);
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        if atlas.total_n >= 1 && spec.ops.len() == 1 && spec.sorts.len() == 1 {
-            push_clause_unique(&mut clauses, MathClause::AatCh23Ex23Dot11);
+    if let Some(cmp) = &ctx.spec.compare_realizations {
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Thm23Dot9);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
+        if ctx.atlas.total_n >= 1 && ctx.spec.ops.len() == 1 && ctx.spec.sorts.len() == 1 {
+            push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Ex23Dot11);
         }
-        match compare_realizations_field(spec, cmp, atlas, domain, zero, limits, &mut checks) {
+        match compare_realizations_field(
+            ctx.spec,
+            cmp,
+            ctx.atlas,
+            ctx.domain,
+            zero,
+            ctx.limits,
+            &mut ctx.checks,
+        ) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
@@ -448,10 +428,10 @@ fn run_field<C: OpenRepairField>(
             Err(reason) => {
                 return build_outcome(
                     Verdict::Undetermined(reason),
-                    domain.clone(),
-                    point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.domain.clone(),
+                    ctx.point_domain,
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
@@ -470,33 +450,28 @@ fn run_field<C: OpenRepairField>(
     };
     build_outcome(
         verdict,
-        domain.clone(),
-        point_domain,
-        checks,
-        Provenance::new(origins, clauses),
+        ctx.domain.clone(),
+        ctx.point_domain,
+        ctx.checks,
+        ctx.provenance,
         Some(detail),
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-fn run_z(
-    spec: &HankelTaskSpec,
-    atlas: &HankelWordAtlas,
-    domain: &CoeffDomain,
-    point_domain: PointDomain,
-    origins: Vec<crate::ir::provenance::SourceRef>,
-    mut clauses: Vec<MathClause>,
-    mut checks: Vec<ApplicabilityCheck>,
-    limits: &ShigureLimits,
-) -> SolverOutcome {
+fn run_z(mut ctx: HankelRunCtx<'_>) -> SolverOutcome {
+    let spec = ctx.spec;
+    let atlas = ctx.atlas;
+    let domain = ctx.domain;
+    let point_domain = ctx.point_domain;
+    let limits = ctx.limits;
     let mut all_ok = true;
     let mut minimality = None;
     let mut synthesis = None;
     let mut comparison = None;
 
     if let Some(body) = &spec.minimality_check {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        match check_minimality_z(spec, body, atlas, limits, &mut checks) {
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
+        match check_minimality_z(spec, body, atlas, limits, &mut ctx.checks) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
@@ -508,8 +483,8 @@ fn run_z(
                     Verdict::Undetermined(reason),
                     domain.clone(),
                     point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
@@ -517,14 +492,14 @@ fn run_z(
     }
 
     if let Some(table) = &spec.hankel_table {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Thm23Dot10);
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Thm23Dot10);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
         match synthesize_hankel_z(spec, table, atlas, limits) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
                 }
-                checks.push(if detail.condition1_satisfied {
+                ctx.checks.push(if detail.condition1_satisfied {
                     ApplicabilityCheck::passed(
                         "hankel_condition1_rank_minor",
                         MathClause::AatCh23Thm23Dot10,
@@ -543,8 +518,8 @@ fn run_z(
                     Verdict::Undetermined(reason),
                     domain.clone(),
                     point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
@@ -552,12 +527,12 @@ fn run_z(
     }
 
     if let Some(cmp) = &spec.compare_realizations {
-        push_clause_unique(&mut clauses, MathClause::AatCh23Thm23Dot9);
-        push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Thm23Dot9);
+        push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Lem23Dot8);
         if atlas.total_n >= 1 && spec.ops.len() == 1 && spec.sorts.len() == 1 {
-            push_clause_unique(&mut clauses, MathClause::AatCh23Ex23Dot11);
+            push_clause_unique(&mut ctx.provenance.clauses, MathClause::AatCh23Ex23Dot11);
         }
-        match compare_realizations_z(spec, cmp, atlas, limits, &mut checks) {
+        match compare_realizations_z(spec, cmp, atlas, limits, &mut ctx.checks) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
@@ -569,8 +544,8 @@ fn run_z(
                     Verdict::Undetermined(reason),
                     domain.clone(),
                     point_domain,
-                    checks,
-                    Provenance::new(origins, clauses),
+                    ctx.checks,
+                    ctx.provenance,
                     None,
                 );
             }
@@ -591,10 +566,253 @@ fn run_z(
         verdict,
         domain.clone(),
         point_domain,
-        checks,
-        Provenance::new(origins, clauses),
+        ctx.checks,
+        ctx.provenance,
         Some(detail),
     )
+}
+
+pub(super) struct LinearRealization<C: RingCoeff> {
+    pub inputs: BTreeMap<String, Vec<Vec<C>>>,
+    pub outputs: BTreeMap<String, Vec<Vec<C>>>,
+    pub ops: BTreeMap<String, Vec<Vec<C>>>,
+}
+
+pub(super) fn convert_scalar_in_domain<C: RingCoeff>(
+    lit: &ScalarLit,
+    domain: &CoeffDomain,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<C, SilenceReason> {
+    let val = if matches!(domain, CoeffDomain::Z) {
+        zero.cast_scalar_lit_integral(lit)
+    } else {
+        zero.cast_scalar_lit(lit)
+    }
+    .map_err(|err| match err {
+        crate::algebra::poly::AlgebraError::DomainMismatch { .. } => {
+            SilenceReason::UnsupportedCoeffRing {
+                domain: domain.clone(),
+                detail: format!(
+                    "incompatible scalar literal in {domain:?} hankel_realization task"
+                ),
+            }
+        }
+        other => map_algebra_err(other),
+    })?;
+    limits
+        .check_coeff(&val, "hankel_realization literal")
+        .map_err(map_algebra_err)?;
+    Ok(val)
+}
+
+pub(super) fn convert_matrix<C: RingCoeff>(
+    raw: &[Vec<ScalarLit>],
+    domain: &CoeffDomain,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Vec<Vec<C>>, SilenceReason> {
+    let mut out = Vec::with_capacity(raw.len());
+    for row in raw {
+        let mut r = Vec::with_capacity(row.len());
+        for lit in row {
+            r.push(convert_scalar_in_domain(lit, domain, zero, limits)?);
+        }
+        out.push(r);
+    }
+    Ok(out)
+}
+
+pub(super) fn lower_body<C: RingCoeff>(
+    body: &HankelRealizationBodySpec,
+    domain: &CoeffDomain,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<LinearRealization<C>, SilenceReason> {
+    let mut inputs = BTreeMap::new();
+    for (k, mat) in &body.inputs {
+        inputs.insert(k.clone(), convert_matrix(mat, domain, zero, limits)?);
+    }
+    let mut outputs = BTreeMap::new();
+    for (k, mat) in &body.outputs {
+        outputs.insert(k.clone(), convert_matrix(mat, domain, zero, limits)?);
+    }
+    let mut ops = BTreeMap::new();
+    for (k, mat) in &body.op_matrices {
+        ops.insert(k.clone(), convert_matrix(mat, domain, zero, limits)?);
+    }
+    Ok(LinearRealization {
+        inputs,
+        outputs,
+        ops,
+    })
+}
+
+pub(super) fn h_mat_mul<C: RingCoeff>(
+    a: &[Vec<C>],
+    b: &[Vec<C>],
+    b_cols: usize,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Vec<Vec<C>>, SilenceReason> {
+    mat_mul_bounded(a, b, b_cols, zero, limits, "hankel mat_mul").map_err(map_algebra_err)
+}
+
+pub(super) fn eval_word_op<C: RingCoeff>(
+    real: &LinearRealization<C>,
+    atlas: &HankelWordAtlas,
+    src: &str,
+    path: &[String],
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Vec<Vec<C>>, SilenceReason> {
+    let n_src = atlas.sort_map[src].state_dim;
+    let mut cur = mat_id(n_src, zero);
+    for op_name in path.iter().rev() {
+        let cur_cols = cur.first().map_or(n_src, Vec::len);
+        cur = h_mat_mul(&real.ops[op_name], &cur, cur_cols, zero, limits)?;
+    }
+    Ok(cur)
+}
+
+pub(super) fn eval_word_action<C: RingCoeff>(
+    real: &LinearRealization<C>,
+    atlas: &HankelWordAtlas,
+    src: &str,
+    dst: &str,
+    path: &[String],
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Vec<Vec<C>>, SilenceReason> {
+    let t_w = eval_word_op(real, atlas, src, path, zero, limits)?;
+    let p_src = atlas.sort_map[src].input_dim;
+    let t_i = h_mat_mul(&t_w, &real.inputs[src], p_src, zero, limits)?;
+    h_mat_mul(&real.outputs[dst], &t_i, p_src, zero, limits)
+}
+
+pub(super) type HankelBlocks<C> = (Vec<Vec<C>>, usize, Vec<Vec<C>>, usize);
+
+pub(super) fn build_r_and_o<C: RingCoeff>(
+    real: &LinearRealization<C>,
+    atlas: &HankelWordAtlas,
+    sort: &str,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<HankelBlocks<C>, SilenceReason> {
+    let n_s = atlas.sort_map[sort].state_dim;
+    let col_words = col_words_for_sort(atlas, sort);
+    let total_c: usize = col_words
+        .iter()
+        .map(|w| atlas.sort_map[&w.src].input_dim)
+        .sum();
+    check_dim_limit(total_c, limits, &format!("R_{{{sort},d}} column count"))?;
+    let mut r_mat = mat_zero(n_s, total_c, zero);
+    let mut c_off = 0usize;
+    for w in col_words {
+        let p_u = atlas.sort_map[&w.src].input_dim;
+        let t_w = eval_word_op(real, atlas, &w.src, &w.path, zero, limits)?;
+        let blk = h_mat_mul(&t_w, &real.inputs[&w.src], p_u, zero, limits)?;
+        for r in 0..n_s {
+            for c in 0..p_u {
+                r_mat[r][c_off + c] = blk[r][c].clone();
+            }
+        }
+        c_off += p_u;
+    }
+
+    let row_words = row_words_for_sort(atlas, sort);
+    let total_r: usize = row_words
+        .iter()
+        .map(|v| atlas.sort_map[&v.dst].output_dim)
+        .sum();
+    check_dim_limit(total_r, limits, &format!("O_{{{sort},d}} row count"))?;
+    let mut o_mat = mat_zero(total_r, n_s, zero);
+    let mut r_off = 0usize;
+    for v in row_words {
+        let q_t = atlas.sort_map[&v.dst].output_dim;
+        let t_v = eval_word_op(real, atlas, &v.src, &v.path, zero, limits)?;
+        let blk = h_mat_mul(&real.outputs[&v.dst], &t_v, n_s, zero, limits)?;
+        for r in 0..q_t {
+            for c in 0..n_s {
+                o_mat[r_off + r][c] = blk[r][c].clone();
+            }
+        }
+        r_off += q_t;
+    }
+    Ok((r_mat, total_c, o_mat, total_r))
+}
+
+pub(super) fn eval_laws<C: RingCoeff>(
+    laws: &[HankelLawSpec],
+    real: &LinearRealization<C>,
+    atlas: &HankelWordAtlas,
+    domain: &CoeffDomain,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<Vec<String>, SilenceReason> {
+    let mut failures = Vec::new();
+    for law in laws {
+        check_cancelled("hankel_eval_laws").map_err(map_algebra_err)?;
+        let n_src = atlas.sort_map[&law.src].state_dim;
+        let n_dst = atlas.sort_map[&law.dst].state_dim;
+        let mut t_comb = mat_zero(n_dst, n_src, zero);
+        for term in &law.terms {
+            let mut scalar = convert_scalar_in_domain(&term.coeff, domain, zero, limits)?;
+            if term.negated {
+                scalar = scalar.neg_ref();
+            }
+            let t_w = eval_word_op(real, atlas, &law.src, &term.path, zero, limits)?;
+            let scaled = mat_scale_bounded(&scalar, &t_w, limits, "hankel mat_scale")
+                .map_err(map_algebra_err)?;
+            t_comb = mat_add_bounded(&t_comb, &scaled, limits, "hankel mat_add")
+                .map_err(map_algebra_err)?;
+        }
+        let res = match law.kind {
+            HankelLawKind::State => t_comb,
+            HankelLawKind::Input => {
+                let p_src = atlas.sort_map[&law.src].input_dim;
+                h_mat_mul(&t_comb, &real.inputs[&law.src], p_src, zero, limits)?
+            }
+            HankelLawKind::Output => {
+                h_mat_mul(&real.outputs[&law.dst], &t_comb, n_src, zero, limits)?
+            }
+            HankelLawKind::Io => {
+                let p_src = atlas.sort_map[&law.src].input_dim;
+                let t_i = h_mat_mul(&t_comb, &real.inputs[&law.src], p_src, zero, limits)?;
+                h_mat_mul(&real.outputs[&law.dst], &t_i, p_src, zero, limits)?
+            }
+        };
+        if !mat_is_zero(&res) {
+            failures.push(format!("law `{}` has nonzero residual", law.name));
+        }
+    }
+    Ok(failures)
+}
+
+pub(super) fn find_separating_word<C: RingCoeff>(
+    left_real: &LinearRealization<C>,
+    right_real: &LinearRealization<C>,
+    atlas: &HankelWordAtlas,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<(usize, Option<HankelSeparatingWord>), SilenceReason> {
+    for w in &atlas.words_all {
+        let l_val = eval_word_action(left_real, atlas, &w.src, &w.dst, &w.path, zero, limits)?;
+        let r_val = eval_word_action(right_real, atlas, &w.src, &w.dst, &w.path, zero, limits)?;
+        if l_val != r_val {
+            let agrees_up_to = w.len.saturating_sub(1);
+            let sep_word = HankelSeparatingWord {
+                path: w.path.clone(),
+                src: w.src.clone(),
+                dst: w.dst.clone(),
+                length: w.len,
+                left_value: fmt_mat(&l_val),
+                right_value: fmt_mat(&r_val),
+            };
+            return Ok((agrees_up_to, Some(sep_word)));
+        }
+    }
+    Ok((0, None))
 }
 
 pub(super) fn check_matrix_limits_z(
@@ -608,26 +826,6 @@ pub(super) fn check_matrix_limits_z(
         }
     }
     Ok(())
-}
-
-pub(super) fn convert_field_matrix<C: OpenRepairField>(
-    raw: &[Vec<ScalarLit>],
-    domain: &CoeffDomain,
-    limits: &ShigureLimits,
-) -> Result<Vec<Vec<C>>, SilenceReason> {
-    let mut out = Vec::with_capacity(raw.len());
-    for row in raw {
-        let mut r = Vec::with_capacity(row.len());
-        for lit in row {
-            let v = convert_lit::<C>(lit, domain)?;
-            limits
-                .check_coeff(&v, "hankel_realization matrix entry")
-                .map_err(map_algebra_err)?;
-            r.push(v);
-        }
-        out.push(r);
-    }
-    Ok(out)
 }
 
 pub(super) fn build_outcome(

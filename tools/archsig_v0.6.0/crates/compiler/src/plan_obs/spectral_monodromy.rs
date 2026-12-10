@@ -1,7 +1,6 @@
 //! `plan-obs --interpretation` 用：パラメータ付き線形操作系のモノドロミー大域選択診断
 //! （AAT 付録D §D.5–D.6 補題D.6・定理D.8・命題D.9・例D.10）。
 
-use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, finalize_compute_outcome,
     finalize_interrupted, finalize_undetermined_outcome, run_shigure_guarded,
@@ -229,7 +228,7 @@ pub(crate) fn append_interpretation_spectral_monodromy(
             let [(ent_param, ent_ty)] = op.params.as_slice() else {
                 continue;
             };
-            let Some(ent_qname) = entity_or_arrow_qname(ent_ty) else {
+            let Some(ent_qname) = ent_ty.target_qname() else {
                 continue;
             };
             let Some(subj_ids) = snap.subjects_by_type.get(ent_qname) else {

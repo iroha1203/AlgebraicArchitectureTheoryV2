@@ -199,14 +199,12 @@ pub(crate) fn prepare_invariant_for_subject(
     subject_bind: Option<&(String, String)>,
     opts: &VerifyEvalOptions,
 ) -> Result<PartialSubjectPrep, String> {
-    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let _snap = &ctx.ir.object_model.snapshots[snap_id];
     let eval_ctx = EvalCtx {
         ir: ctx.ir,
         snapshot_id: snap_id,
         overlay: opts.overlay.as_ref(),
         post_overlay: None,
-        module_name: &inv.module,
-        using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };
@@ -371,7 +369,7 @@ fn compile_subject_spec(
                 .chain(inv.scalar_params.iter())
                 .cloned()
                 .collect();
-            let domain = detect_coeff_domain(&[&inv.body], &all_params, ctx.ir, &inv.module)
+            let domain = detect_coeff_domain(&[&inv.body], &all_params, ctx.ir)
                 .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
             let Some((pname, sid)) = subject_bind else {
                 return Err(PartialLowerErr::Unsupported(
@@ -431,7 +429,6 @@ fn compile_subject_spec(
             let p_env = PolyLowerEnv {
                 ir: ctx.ir,
                 snapshot_id: Some(snap_id),
-                module_name: &inv.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
                 entity_params: BTreeSet::new(),
@@ -443,7 +440,11 @@ fn compile_subject_spec(
                 .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
             let mut eval_equations = Vec::new();
             for (ei, p) in polys.iter().enumerate() {
-                let (coeffs, rhs) = poly_to_affine_row(p, &coord_names, &domain)
+                let (coeffs, rhs) =
+                    crate::shigure_bridge::run_shigure_guarded(ctx.ir, ctx.control, || {
+                        poly_to_affine_row(p, &coord_names, &domain)
+                    })
+                    .map_err(PartialLowerErr::from_eval)?
                     .map_err(|e| PartialLowerErr::from_poly_lower(snap_id, e, &inv.qname))?;
                 eval_equations.push((format!("eval_{ei}"), coeffs, rhs));
             }
@@ -676,7 +677,7 @@ fn expr_to_partial_formula(
 fn expr_to_partial_term(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
-    module_name: &str,
+    _module_name: &str,
     expr: &TypedExpr,
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
@@ -697,14 +698,12 @@ fn expr_to_partial_term(
             return Ok(PartialTerm::Const(format_partial_ir_value(ctx.ir, value)));
         }
     }
-    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let _snap = &ctx.ir.object_model.snapshots[snap_id];
     let eval_ctx = EvalCtx {
         ir: ctx.ir,
         snapshot_id: snap_id,
         overlay: opts.overlay.as_ref(),
         post_overlay: None,
-        module_name,
-        using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };

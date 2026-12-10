@@ -355,7 +355,7 @@ fn verify_counterexample_with_eval(
     let Some(word) = &st.counterexample_word else {
         return Ok(true);
     };
-    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let _snap = &ctx.ir.object_model.snapshots[snap_id];
     let mut working_overlay = SnapshotOverlay::for_snapshot(snap_id);
     let subj_ref = EvalVal::Known(IrValue::SubjectRef {
         snapshot: snap_id.to_owned(),
@@ -371,8 +371,6 @@ fn verify_counterexample_with_eval(
             snapshot_id: snap_id,
             overlay: Some(&working_overlay),
             post_overlay: None,
-            module_name: &meta.op.module,
-            using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
             excluded_subjects: None,
         };
@@ -427,8 +425,6 @@ fn verify_counterexample_with_eval(
         snapshot_id: snap_id,
         overlay: Some(&working_overlay),
         post_overlay: None,
-        module_name: &inv.module,
-        using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
         excluded_subjects: None,
     };

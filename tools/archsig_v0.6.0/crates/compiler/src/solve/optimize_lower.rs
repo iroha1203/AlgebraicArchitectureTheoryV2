@@ -11,7 +11,7 @@ use crate::solve::lower::{
 use crate::solve::lower_expr::{
     ChangeConstraintLowerer, FixedViewLowerCall, FormulaTupleLowerCall, SymbolicSlotCollector,
     TupleEnvArgs, WhenFilterPolicy, WhenFilterSpec, build_tuple_poly_env_with_collector,
-    collect_poly_missing, entity_or_arrow_qname,
+    collect_poly_missing,
 };
 use archsig_common::control::Signal;
 use archsig_eval::{SlotKey, resolve_view_decl};
@@ -276,11 +276,7 @@ where
     let mut fixed_view_tuples_list: Vec<(&IrView, Vec<BTreeMap<String, String>>)> = Vec::new();
     for decl in &ch.fixed_decls {
         if let Ok(vw) = resolve_view_decl(ctx.ir, decl) {
-            if vw
-                .params
-                .iter()
-                .any(|(_, t)| entity_or_arrow_qname(t).is_none())
-            {
+            if vw.params.iter().any(|(_, t)| t.target_qname().is_none()) {
                 return Err((
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!(
@@ -310,7 +306,7 @@ where
     let ent_params: Vec<(String, ResolvedType)> = ch
         .params
         .iter()
-        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| t.target_qname().is_some())
         .cloned()
         .collect();
     let ch_raw_tuples = map_opt_tuples(
@@ -778,7 +774,6 @@ fn lower_sym_allow_posts(
             TupleEnvArgs {
                 ir: base.lowerer.ir,
                 snap_id: &base.prob.snapshot_id,
-                module_name: &base.ch.module,
                 snap: base.snap,
                 domain: &base.prob.domain,
                 tup,
@@ -844,7 +839,7 @@ fn lower_constraints_symbolic(
         .ch
         .params
         .iter()
-        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| t.target_qname().is_some())
         .cloned()
         .collect();
     let mut eqs: Vec<LoweredConstraint> = Vec::new();

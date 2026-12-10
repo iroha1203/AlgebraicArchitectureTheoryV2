@@ -4,7 +4,6 @@ use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, finalize_compose_undet,
     handle_compose_shigure_outcome, resolve_correspondence_ir, resolve_expose,
 };
-use crate::poly_lower::entity_or_arrow_qname;
 use crate::shigure_bridge::{
     CompileCtx, handle_eval_err_or_undet, run_shigure_guarded, run_shigure_validated,
 };
@@ -525,31 +524,21 @@ fn match_corr_to_patch_pair(
     exposes: &[&IrExpose],
 ) -> Option<(usize, usize)> {
     // 1. distinct エンティティ型による一意照合
-    let l_tq = corr
-        .params
-        .first()
-        .and_then(|(_, t)| entity_or_arrow_qname(t));
-    let r_tq = corr
-        .params
-        .get(1)
-        .and_then(|(_, t)| entity_or_arrow_qname(t));
+    let l_tq = corr.params.first().and_then(|(_, t)| t.target_qname());
+    let r_tq = corr.params.get(1).and_then(|(_, t)| t.target_qname());
     if let (Some(lt), Some(rt)) = (l_tq, r_tq)
         && lt != rt
     {
         let lefts: Vec<usize> = exposes
             .iter()
             .enumerate()
-            .filter(|(_, e)| {
-                e.params.first().and_then(|(_, t)| entity_or_arrow_qname(t)) == Some(lt)
-            })
+            .filter(|(_, e)| e.params.first().and_then(|(_, t)| t.target_qname()) == Some(lt))
             .map(|(i, _)| i)
             .collect();
         let rights: Vec<usize> = exposes
             .iter()
             .enumerate()
-            .filter(|(_, e)| {
-                e.params.first().and_then(|(_, t)| entity_or_arrow_qname(t)) == Some(rt)
-            })
+            .filter(|(_, e)| e.params.first().and_then(|(_, t)| t.target_qname()) == Some(rt))
             .map(|(i, _)| i)
             .collect();
         if lefts.len() == 1 && rights.len() == 1 && lefts[0] != rights[0] {

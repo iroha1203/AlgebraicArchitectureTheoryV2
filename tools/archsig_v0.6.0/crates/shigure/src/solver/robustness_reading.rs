@@ -22,18 +22,30 @@ use crate::solver::family_eval::{
 use crate::solver::preservation::{map_algebra_silence, substitute_poly_expr};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[allow(clippy::too_many_arguments)]
+pub(super) struct ReadingComparisonCtx<'a> {
+    pub(super) real_enum: &'a RealizationFiberEnum,
+    pub(super) cand_enum: &'a CandidateFiberEnum,
+    pub(super) designated: Option<&'a EnumCandidate>,
+    pub(super) valid_des: &'a Option<DesignatedValidityResult>,
+    pub(super) common: &'a Option<CommonQuantifierResult>,
+    pub(super) common_cand: Option<&'a EnumCandidate>,
+    pub(super) point_domain: &'a PointDomain,
+}
+
 pub(super) fn compute_reading_comparison(
     task: &CheckedRobustnessTask,
     family: &CheckedFamilySpec,
-    real_enum: &RealizationFiberEnum,
-    cand_enum: &CandidateFiberEnum,
-    designated: Option<&EnumCandidate>,
-    valid_des: &Option<DesignatedValidityResult>,
-    common: &Option<CommonQuantifierResult>,
-    common_cand: Option<&EnumCandidate>,
-    point_domain: &PointDomain,
+    ctx: &ReadingComparisonCtx<'_>,
 ) -> Result<Option<ReadingComparisonResult>, SilenceReason> {
+    let ReadingComparisonCtx {
+        real_enum,
+        cand_enum,
+        designated,
+        valid_des,
+        common,
+        common_cand,
+        point_domain,
+    } = *ctx;
     let Some(rc) = family.reading_comparison() else {
         return Ok(None);
     };

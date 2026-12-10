@@ -16,7 +16,7 @@ use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::algebra::syzygy::FieldCoeff;
 use archsig_shigure::ir::term::{PolyExpr, ScalarLit};
 use archsig_shigure::limits::ShigureLimits;
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use std::str::FromStr;
 
 /// 内部検証用の第 2 段部分グラフ DAG キャッシュ命中統計（出力封筒へは非露出）。
@@ -34,7 +34,6 @@ pub(crate) trait AriadneCoeff: FieldCoeff {
     fn encode_scalar(&self) -> String;
     fn decode_scalar(&self, raw: &str) -> Option<Self>;
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Option<Self>;
-    fn to_scalar_lit(&self) -> ScalarLit;
     fn poly_from_expr(
         &self,
         pe: &PolyExpr,
@@ -64,10 +63,6 @@ impl AriadneCoeff for Rat {
             ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()),
             ScalarLit::Fp { .. } => None,
         }
-    }
-
-    fn to_scalar_lit(&self) -> ScalarLit {
-        Rat::to_scalar_lit(self)
     }
 
     fn poly_from_expr(
@@ -100,13 +95,6 @@ impl AriadneCoeff for FpElem {
                 Some(self.with_same_modulus(BigInt::from(value.clone())))
             }
             _ => None,
-        }
-    }
-
-    fn to_scalar_lit(&self) -> ScalarLit {
-        ScalarLit::Fp {
-            value: self.value().clone(),
-            modulus: self.modulus().clone(),
         }
     }
 
@@ -529,9 +517,6 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
     }
     Ok(computed)
 }
-
-#[allow(dead_code)]
-pub(crate) fn _parse_modulus_unused(_p: &BigUint) {}
 
 #[cfg(test)]
 mod tests {

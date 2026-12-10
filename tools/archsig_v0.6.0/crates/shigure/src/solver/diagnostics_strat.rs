@@ -74,7 +74,7 @@ pub(crate) fn compute_polynomial_stratification(
 
     let max_partitions = spec
         .max_partitions
-        .unwrap_or_else(|| crate::limits::active_limits().max_diagnostic_partitions);
+        .unwrap_or_else(|| crate::control::limit_get(|l| l.max_diagnostic_partitions));
     let (var_order, bindings) =
         ExprBindings::from_slices(base_vars, &[], &[]).map_err(map_diag_alg_err)?;
 
@@ -456,7 +456,7 @@ fn is_nonempty_fp(
         &gens,
         &all_vars,
         MonomialOrder::Grevlex,
-        crate::limits::active_limits().max_syzygy_pairs,
+        crate::control::limit_get(|l| l.max_syzygy_pairs),
     )
     .map_err(map_diag_alg_err)?;
     Ok(mem.is_none())

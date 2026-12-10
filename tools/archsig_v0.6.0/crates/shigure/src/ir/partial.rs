@@ -291,7 +291,6 @@ pub struct CheckedPartialTask {
 }
 
 impl CheckedPartialTask {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn from_validated(
         name: String,
         representation: PartialRepresentation,

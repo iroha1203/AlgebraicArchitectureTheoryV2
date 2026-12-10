@@ -77,9 +77,15 @@ pub fn try_prime_power_refutation_z(
 
         let mut layer: Vec<Vec<BigInt>> = Vec::new();
         let mut coord = vec![BigInt::zero(); num_vars];
-        if !enumerate_base_mod_p(
-            0, num_vars, p, &p_big, eqs_z, invs_z, node_cap, &mut coord, &mut layer,
-        )? {
+        let base_ctx = BaseModPEnumCtx {
+            num_vars,
+            p,
+            p_big: &p_big,
+            eqs_z,
+            invs_z,
+            node_cap,
+        };
+        if !enumerate_base_mod_p(&base_ctx, 0, &mut coord, &mut layer)? {
             continue;
         }
         let mut explored = pow_p_n as usize;
@@ -162,15 +168,17 @@ pub fn try_prime_power_refutation_z(
                             break;
                         }
                         if !push_kernel_lifts(
-                            a,
-                            &particular,
-                            &kernel_basis,
-                            p,
-                            &mod_pm,
-                            &next_mod,
-                            eqs_z,
-                            invs_z,
-                            node_cap,
+                            &KernelLiftCtx {
+                                base: a,
+                                particular: &particular,
+                                kernel_basis: &kernel_basis,
+                                p,
+                                mod_pm: &mod_pm,
+                                next_mod: &next_mod,
+                                eqs_z,
+                                invs_z,
+                                node_cap,
+                            },
                             &mut next_layer,
                         )? {
                             truncated = true;
@@ -209,22 +217,25 @@ pub fn try_prime_power_refutation_z(
     Ok(None)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn enumerate_base_mod_p(
-    idx: usize,
+struct BaseModPEnumCtx<'a> {
     num_vars: usize,
     p: u64,
-    p_big: &BigInt,
-    eqs_z: &[Poly<BigInt>],
-    invs_z: &[Poly<BigInt>],
+    p_big: &'a BigInt,
+    eqs_z: &'a [Poly<BigInt>],
+    invs_z: &'a [Poly<BigInt>],
     node_cap: usize,
+}
+
+fn enumerate_base_mod_p(
+    ctx: &BaseModPEnumCtx<'_>,
+    idx: usize,
     coord: &mut Vec<BigInt>,
     out: &mut Vec<Vec<BigInt>>,
 ) -> Result<bool, AlgebraError> {
-    if idx == num_vars {
+    if idx == ctx.num_vars {
         let mut eq_ok = true;
-        for eq in eqs_z {
-            if !(eq.eval_at(coord)? % p_big).is_zero() {
+        for eq in ctx.eqs_z {
+            if !(eq.eval_at(coord)? % ctx.p_big).is_zero() {
                 eq_ok = false;
                 break;
             }
@@ -233,82 +244,75 @@ fn enumerate_base_mod_p(
             return Ok(true);
         }
         let one = BigInt::from(1);
-        let minus_one = p_big - &one;
-        for g in invs_z {
-            let r = g.eval_at(coord)?.mod_floor(p_big);
+        let minus_one = ctx.p_big - &one;
+        for g in ctx.invs_z {
+            let r = g.eval_at(coord)?.mod_floor(ctx.p_big);
             if r != one && r != minus_one {
                 return Ok(true);
             }
         }
-        if out.len() >= node_cap {
+        if out.len() >= ctx.node_cap {
             return Ok(false);
         }
         out.push(coord.clone());
         return Ok(true);
     }
-    for d in 0..p {
+    for d in 0..ctx.p {
         coord[idx] = BigInt::from(d);
-        if !enumerate_base_mod_p(
-            idx + 1,
-            num_vars,
-            p,
-            p_big,
-            eqs_z,
-            invs_z,
-            node_cap,
-            coord,
-            out,
-        )? {
+        if !enumerate_base_mod_p(ctx, idx + 1, coord, out)? {
             return Ok(false);
         }
     }
     Ok(true)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn push_kernel_lifts(
-    base: &[BigInt],
-    particular: &[FpElem],
-    kernel_basis: &[Vec<FpElem>],
+struct KernelLiftCtx<'a> {
+    base: &'a [BigInt],
+    particular: &'a [FpElem],
+    kernel_basis: &'a [Vec<FpElem>],
     p: u64,
-    mod_pm: &BigInt,
-    next_mod: &BigInt,
-    eqs_z: &[Poly<BigInt>],
-    invs_z: &[Poly<BigInt>],
+    mod_pm: &'a BigInt,
+    next_mod: &'a BigInt,
+    eqs_z: &'a [Poly<BigInt>],
+    invs_z: &'a [Poly<BigInt>],
     node_cap: usize,
+}
+
+fn push_kernel_lifts(
+    ctx: &KernelLiftCtx<'_>,
     out: &mut Vec<Vec<BigInt>>,
 ) -> Result<bool, AlgebraError> {
-    let kdim = kernel_basis.len();
-    let total = checked_pow_u64(p, kdim as u32).unwrap_or(u64::MAX);
-    let n = base.len();
+    let kdim = ctx.kernel_basis.len();
+    let total = checked_pow_u64(ctx.p, kdim as u32).unwrap_or(u64::MAX);
+    let n = ctx.base.len();
     for code in 0..total {
         let mut tmp = code;
         let mut cand = Vec::with_capacity(n);
         for j in 0..n {
-            let mut t_j = BigInt::from(particular[j].value().clone());
+            let mut t_j = BigInt::from(ctx.particular[j].value().clone());
             let mut tmp2 = tmp;
-            for kv in kernel_basis {
-                let c = BigInt::from(tmp2 % p);
-                tmp2 /= p;
+            for kv in ctx.kernel_basis {
+                let c = BigInt::from(tmp2 % ctx.p);
+                tmp2 /= ctx.p;
                 t_j += &c * BigInt::from(kv[j].value().clone());
             }
-            t_j = t_j.mod_floor(&BigInt::from(p));
-            cand.push((&base[j] + &t_j * mod_pm).mod_floor(next_mod));
+            t_j = t_j.mod_floor(&BigInt::from(ctx.p));
+            cand.push((&ctx.base[j] + &t_j * ctx.mod_pm).mod_floor(ctx.next_mod));
         }
         tmp /= total.max(1);
         let _ = tmp;
         let mut ok = true;
-        for eq in eqs_z {
-            if !(eq.eval_at(&cand)? % next_mod).is_zero() {
+        for eq in ctx.eqs_z {
+            if !(eq.eval_at(&cand)? % ctx.next_mod).is_zero() {
                 ok = false;
                 break;
             }
         }
         if ok {
             let one = BigInt::from(1);
-            let minus_one = next_mod - &one;
-            for g in invs_z {
-                let r = g.eval_at(&cand)?.mod_floor(next_mod);
+            let minus_one = ctx.next_mod - &one;
+            for g in ctx.invs_z {
+                let r = g.eval_at(&cand)?.mod_floor(ctx.next_mod);
                 if r != one && r != minus_one {
                     ok = false;
                     break;
@@ -316,7 +320,7 @@ fn push_kernel_lifts(
             }
         }
         if ok {
-            if out.len() >= node_cap {
+            if out.len() >= ctx.node_cap {
                 return Ok(false);
             }
             out.push(cand);
@@ -689,13 +693,15 @@ where
     let mut base_roots = Vec::new();
     let mut coord = vec![BigInt::zero(); num_vars];
     let _ = enumerate_base_mod_p(
+        &BaseModPEnumCtx {
+            num_vars,
+            p,
+            p_big: &p_big,
+            eqs_z,
+            invs_z,
+            node_cap: 64,
+        },
         0,
-        num_vars,
-        p,
-        &p_big,
-        eqs_z,
-        invs_z,
-        64,
         &mut coord,
         &mut base_roots,
     )?;

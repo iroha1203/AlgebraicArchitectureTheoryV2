@@ -273,7 +273,6 @@ pub(crate) fn run_migrate_protocol(
         if let Some(w) = &ph.when_expr {
             let env = make_proto_env(&ProtoEnvArgs {
                 ir: ctx.ir,
-                module_name: &mig.module,
                 domain: &domain,
                 entity_params: &entity_params,
                 coord_map: &coord_map,
@@ -345,7 +344,6 @@ pub(crate) fn run_migrate_protocol(
             let op_param_tys = map_param_types(&op.params);
             let env = make_proto_env(&ProtoEnvArgs {
                 ir: ctx.ir,
-                module_name: &op.module,
                 domain: &domain,
                 entity_params: &op_entities,
                 coord_map: &coord_map,
@@ -863,7 +861,6 @@ fn resolve_mig_param(
 
 struct ProtoEnvArgs<'a> {
     ir: &'a UnifiedIr,
-    module_name: &'a str,
     domain: &'a CoeffDomain,
     entity_params: &'a BTreeSet<String>,
     coord_map: &'a BTreeMap<(String, String), String>,
@@ -875,7 +872,6 @@ struct ProtoEnvArgs<'a> {
 fn make_proto_env<'a>(args: &ProtoEnvArgs<'a>) -> PolyLowerEnv<'a> {
     let ProtoEnvArgs {
         ir,
-        module_name,
         domain,
         entity_params,
         coord_map,
@@ -897,7 +893,6 @@ fn make_proto_env<'a>(args: &ProtoEnvArgs<'a>) -> PolyLowerEnv<'a> {
     PolyLowerEnv {
         ir,
         snapshot_id: None,
-        module_name,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: entity_params.clone(),

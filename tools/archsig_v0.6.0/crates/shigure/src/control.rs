@@ -7,15 +7,21 @@ use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_common::prime::is_prime_controlled;
 use num_bigint::BigUint;
 use std::cell::RefCell;
+use std::rc::Rc;
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct ShigureRunContext {
-    limits: ShigureLimits,
+    limits: Rc<ShigureLimits>,
     control: Option<Control>,
 }
 
 thread_local! {
+    static DEFAULT_LIMITS: Rc<ShigureLimits> = Rc::new(ShigureLimits::default());
     static RUN_CONTEXT: RefCell<Vec<ShigureRunContext>> = const { RefCell::new(Vec::new()) };
+}
+
+fn default_limits_rc() -> Rc<ShigureLimits> {
+    DEFAULT_LIMITS.with(Rc::clone)
 }
 
 struct RunContextGuard;
@@ -32,7 +38,7 @@ impl Drop for RunContextGuard {
 pub fn run_with_context<T>(limits: &ShigureLimits, control: &Control, f: impl FnOnce() -> T) -> T {
     RUN_CONTEXT.with(|stack| {
         stack.borrow_mut().push(ShigureRunContext {
-            limits: limits.clone(),
+            limits: Rc::new(limits.clone()),
             control: Some(control.clone()),
         });
     });
@@ -46,7 +52,7 @@ pub fn with_active_limits<T>(limits: &ShigureLimits, f: impl FnOnce() -> T) -> T
         let mut s = stack.borrow_mut();
         let control = s.last().and_then(|c| c.control.clone());
         s.push(ShigureRunContext {
-            limits: limits.clone(),
+            limits: Rc::new(limits.clone()),
             control,
         });
     });
@@ -58,7 +64,10 @@ pub fn with_active_limits<T>(limits: &ShigureLimits, f: impl FnOnce() -> T) -> T
 pub fn with_active_control<T>(control: &Control, f: impl FnOnce() -> T) -> T {
     RUN_CONTEXT.with(|stack| {
         let mut s = stack.borrow_mut();
-        let limits = s.last().map(|c| c.limits.clone()).unwrap_or_default();
+        let limits = s
+            .last()
+            .map(|c| Rc::clone(&c.limits))
+            .unwrap_or_else(default_limits_rc);
         s.push(ShigureRunContext {
             limits,
             control: Some(control.clone()),
@@ -68,15 +77,39 @@ pub fn with_active_control<T>(control: &Control, f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// 現在のスレッド実行スコープで有効な `ShigureLimits` を取得する（未設定時は既定値）。
-pub fn active_limits() -> ShigureLimits {
+/// 現在のスレッドに明示的な `ShigureRunContext` がバインドされているかを返す。
+pub fn has_active_run_context() -> bool {
+    RUN_CONTEXT.with(|stack| !stack.borrow().is_empty())
+}
+
+/// 現在のスレッド実行スコープで有効な `ShigureLimits` の共有ハンドルを取得する（400B コピー回避）。
+pub fn active_limits_rc() -> Rc<ShigureLimits> {
     RUN_CONTEXT.with(|stack| {
         stack
             .borrow()
             .last()
-            .map(|c| c.limits.clone())
-            .unwrap_or_default()
+            .map(|c| Rc::clone(&c.limits))
+            .unwrap_or_else(default_limits_rc)
     })
+}
+
+/// 400 バイト構造体を複製せずに現在の `ShigureLimits` 参照へアクセスする。
+/// `RefCell` 借用を解放してから `f` を呼ぶため、ネストした `with_active_limits` でも安全。
+#[inline]
+pub fn with_current_limits<R>(f: impl FnOnce(&ShigureLimits) -> R) -> R {
+    let limits = active_limits_rc();
+    f(&limits)
+}
+
+/// 400 バイト構造体を複製せずに単一の上限フィールドを取得する。
+#[inline]
+pub fn limit_get<T: Copy>(f: impl FnOnce(&ShigureLimits) -> T) -> T {
+    with_current_limits(f)
+}
+
+/// 現在のスレッド実行スコープで有効な `ShigureLimits` を取得する（未設定時は既定値）。
+pub fn active_limits() -> ShigureLimits {
+    (*active_limits_rc()).clone()
 }
 
 /// 現在のスレッド実行スコープで有効な `Control` を取得する（未設定時は `Control::unlimited()`）。
@@ -105,7 +138,7 @@ pub fn check_cancelled_silence(context: &str) -> Result<(), SilenceReason> {
 /// ビット長上限（`max_bigint_bits`）および協調中断制御を伴って素数性を判定する。
 pub fn is_prime_checked(n: &BigUint, context: &str) -> Result<bool, AlgebraError> {
     check_cancelled(context)?;
-    active_limits().check_biguint_bits(n, context)?;
+    with_current_limits(|l| l.check_biguint_bits(n, context))?;
     match is_prime_controlled(n, &active_control(), Checkpoint::PrimeCheck) {
         Ok(prime) => Ok(prime),
         Err(signal) => Err(AlgebraError::Cancelled {
@@ -203,6 +236,31 @@ mod tests {
             assert_eq!(is_cancelled(), Some(Signal::Int));
         });
         assert_eq!(active_limits(), ShigureLimits::default());
+        assert!(!has_active_run_context());
         assert_eq!(is_cancelled(), None);
+    }
+
+    #[test]
+    fn with_current_limits_drops_borrow_before_nested_scope() {
+        let outer = ShigureLimits {
+            max_bigint_bits: 128,
+            ..ShigureLimits::default()
+        };
+        let inner = ShigureLimits {
+            max_bigint_bits: 256,
+            ..ShigureLimits::default()
+        };
+        with_active_limits(&outer, || {
+            assert!(has_active_run_context());
+            with_current_limits(|o| {
+                assert_eq!(o.max_bigint_bits, 128);
+                with_active_limits(&inner, || {
+                    assert_eq!(limit_get(|i| i.max_bigint_bits), 256);
+                });
+                assert_eq!(o.max_bigint_bits, 128);
+            });
+            assert_eq!(limit_get(|o| o.max_bigint_bits), 128);
+        });
+        assert!(!has_active_run_context());
     }
 }

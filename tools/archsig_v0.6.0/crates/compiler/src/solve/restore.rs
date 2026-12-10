@@ -113,7 +113,9 @@ pub(crate) fn restore_and_reeval_candidate(
             .is_some_and(|b| values_equal(b, &ir_val));
         if is_changed {
             changed_scope.insert(key);
-            total_cost = add_rat(&total_cost, &slot.cost)?;
+            total_cost = total_cost
+                .checked_add(&slot.cost)
+                .ok_or_else(|| EvalError::invalid("zero denominator in rational"))?;
         }
     }
 
@@ -350,8 +352,6 @@ fn independent_reevaluate(
             snapshot_id: &prob.snapshot_id,
             overlay: None,
             post_overlay: Some(overlay),
-            module_name: &ch.module,
-            using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
             excluded_subjects: None,
         };
@@ -490,11 +490,6 @@ pub(crate) fn scalar_to_typed_ir_value(
         },
     };
     Ok(normalize_value_for_type(&raw, ty))
-}
-
-fn add_rat(a: &IrRat, b: &IrRat) -> Result<IrRat, EvalError> {
-    IrRat::try_new(a.num() * b.den() + b.num() * a.den(), a.den() * b.den())
-        .ok_or_else(|| EvalError::invalid("zero denominator in rational"))
 }
 
 #[cfg(test)]

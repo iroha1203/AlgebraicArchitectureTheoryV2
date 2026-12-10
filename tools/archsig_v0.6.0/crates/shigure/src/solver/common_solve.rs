@@ -321,13 +321,15 @@ fn solve_fp_system(
     };
     let limits = crate::limits::active_limits();
     let (ambient_eqs, strata) = match collect_fp_strata(
-        obligations,
-        extra_param_eqs,
-        eval_conds,
-        param_vars,
-        modulus,
-        &fp_zero,
-        &limits,
+        &FpStrataInput {
+            obligations,
+            extra_param_eqs,
+            eval_conds,
+            param_vars,
+            modulus,
+            fp_zero: &fp_zero,
+            limits: &limits,
+        },
         &mut checks,
     ) {
         Ok(pair) => pair,
@@ -927,17 +929,29 @@ pub(crate) type FpStrataPair = (
     Vec<(Vec<Poly<FpElem>>, Vec<Poly<FpElem>>)>,
 );
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct FpStrataInput<'a> {
+    pub(crate) obligations: &'a [PreservationObligation],
+    pub(crate) extra_param_eqs: &'a [PolyExpr],
+    pub(crate) eval_conds: &'a [&'a EvalCondition],
+    pub(crate) param_vars: &'a VarOrder,
+    pub(crate) modulus: &'a BigUint,
+    pub(crate) fp_zero: &'a FpElem,
+    pub(crate) limits: &'a crate::limits::ShigureLimits,
+}
+
 pub(crate) fn collect_fp_strata(
-    obligations: &[PreservationObligation],
-    extra_param_eqs: &[PolyExpr],
-    eval_conds: &[&EvalCondition],
-    param_vars: &VarOrder,
-    modulus: &BigUint,
-    fp_zero: &FpElem,
-    limits: &crate::limits::ShigureLimits,
+    input: &FpStrataInput<'_>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<FpStrataPair, SilenceReason> {
+    let FpStrataInput {
+        obligations,
+        extra_param_eqs,
+        eval_conds,
+        param_vars,
+        modulus,
+        fp_zero,
+        limits,
+    } = *input;
     let param_bind = ExprBindings::params_only(param_vars);
     let mut ambient_eqs = Vec::new();
     let mut quotient_groups = Vec::new();

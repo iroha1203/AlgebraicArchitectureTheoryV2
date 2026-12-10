@@ -1,12 +1,9 @@
 //! 一段変更経路探索・連結・細分化ソルバ入口（`CheckedPathTask` -> `SolverOutcome`）。
 
 use crate::ir::change::EvalCondition;
-use crate::ir::morphism::MorphismDirection;
 use crate::ir::path::{CheckedPathTask, PathKind, PathQueryMode};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::morphism_flow::{
-    PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
-};
+use crate::ir::result::morphism_flow::{PathOutcomeDetail, PathOutcomeKind};
 use crate::ir::result::{
     ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
@@ -53,13 +50,15 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            path_kind,
-            spec.direction,
-            mode_wire,
-            spec.length,
-            None,
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: spec.length,
+                protocol_preservation_verified: None,
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             reason,
         );
     }
@@ -75,13 +74,15 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
                 checks,
                 provenance,
                 vec![],
-                path_kind,
-                spec.direction,
-                mode_wire,
-                spec.length,
-                None,
-                vec![],
-                vec![],
+                PathOutcomeDetail {
+                    path_kind,
+                    direction: spec.direction,
+                    query_mode: mode_wire,
+                    length: spec.length,
+                    protocol_preservation_verified: None,
+                    valid_paths: vec![],
+                    rejected_candidates: vec![],
+                },
                 reason,
             );
         }
@@ -96,13 +97,15 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            path_kind,
-            spec.direction,
-            mode_wire,
-            spec.length,
-            None,
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: spec.length,
+                protocol_preservation_verified: None,
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             reason,
         );
     }
@@ -135,13 +138,15 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            path_kind,
-            spec.direction,
-            mode_wire,
-            spec.length,
-            None,
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: spec.length,
+                protocol_preservation_verified: None,
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             SilenceReason::ApplicabilityConditionNotMet {
                 condition: "sort_rank_one_required".to_owned(),
                 detail,
@@ -172,13 +177,15 @@ pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
             checks,
             provenance,
             vec![],
-            path_kind,
-            spec.direction,
-            mode_wire,
-            None,
-            None,
-            vec![],
-            vec![],
+            PathOutcomeDetail {
+                path_kind,
+                direction: spec.direction,
+                query_mode: mode_wire,
+                length: None,
+                protocol_preservation_verified: None,
+                valid_paths: vec![],
+                rejected_candidates: vec![],
+            },
             reason,
         );
     }
@@ -265,20 +272,13 @@ pub(crate) fn build_path_provenance(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn undetermined_path(
     coeff_domain: &CoeffDomain,
     point_domain: &crate::ir::change::PointDomain,
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     residual_ideal: Vec<String>,
-    path_kind: PathOutcomeKind,
-    direction: MorphismDirection,
-    query_mode: String,
-    length: Option<usize>,
-    protocol_preservation_verified: Option<bool>,
-    valid_paths: Vec<RestoredPath>,
-    rejected_candidates: Vec<RejectedPathCandidate>,
+    detail: PathOutcomeDetail,
     reason: SilenceReason,
 ) -> SolverOutcome {
     SolverOutcome {
@@ -291,19 +291,10 @@ pub(crate) fn undetermined_path(
         empty_witness: None,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
-            path_kind,
-            direction,
-            query_mode,
-            length,
-            protocol_preservation_verified,
-            valid_paths,
-            rejected_candidates,
-        })),
+        detail: SolverDetail::Path(Box::new(detail)),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn refuted_path(
     coeff_domain: &CoeffDomain,
     point_domain: &crate::ir::change::PointDomain,
@@ -311,12 +302,7 @@ pub(crate) fn refuted_path(
     provenance: Provenance,
     residual_ideal: Vec<String>,
     empty_witness: Option<EmptyWitness>,
-    path_kind: PathOutcomeKind,
-    direction: MorphismDirection,
-    query_mode: String,
-    length: Option<usize>,
-    protocol_preservation_verified: Option<bool>,
-    rejected_candidates: Vec<RejectedPathCandidate>,
+    detail: PathOutcomeDetail,
 ) -> SolverOutcome {
     SolverOutcome {
         verdict: Verdict::Refuted,
@@ -328,32 +314,17 @@ pub(crate) fn refuted_path(
         empty_witness,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
-            path_kind,
-            direction,
-            query_mode,
-            length,
-            protocol_preservation_verified,
-            valid_paths: vec![],
-            rejected_candidates,
-        })),
+        detail: SolverDetail::Path(Box::new(detail)),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn established_path(
     coeff_domain: &CoeffDomain,
     point_domain: &crate::ir::change::PointDomain,
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     residual_ideal: Vec<String>,
-    path_kind: PathOutcomeKind,
-    direction: MorphismDirection,
-    query_mode: String,
-    length: Option<usize>,
-    protocol_preservation_verified: Option<bool>,
-    valid_paths: Vec<RestoredPath>,
-    rejected_candidates: Vec<RejectedPathCandidate>,
+    detail: PathOutcomeDetail,
 ) -> SolverOutcome {
     SolverOutcome {
         verdict: Verdict::Established,
@@ -365,14 +336,6 @@ pub(crate) fn established_path(
         empty_witness: None,
         restored: None,
         interaction: None,
-        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
-            path_kind,
-            direction,
-            query_mode,
-            length,
-            protocol_preservation_verified,
-            valid_paths,
-            rejected_candidates,
-        })),
+        detail: SolverDetail::Path(Box::new(detail)),
     }
 }

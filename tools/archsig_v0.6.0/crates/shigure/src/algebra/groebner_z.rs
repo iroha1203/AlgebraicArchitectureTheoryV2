@@ -1,7 +1,7 @@
 //! 整数多項式環 `Z[x_1, ..., x_n]` 上の cofactor 追跡付き Strong Gröbner 基底（Kandri-Rody–Kapur / Möller 法）。
 
 use crate::algebra::MonomialOrder;
-use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
+use crate::algebra::poly::{AlgebraError, Monomial, Poly, ReduciblePoly, VarOrder};
 use crate::ir::result::EmptyWitness;
 use crate::limits::{ShigureLimits, ShigureLimitsExt};
 use num_bigint::BigInt;
@@ -152,12 +152,8 @@ impl StrongGroebnerBasisZ {
             // 1. G-多項式（両先頭係数が互いに非整除なときのみ lt 係数を gcd へ下げる）。
             if d < lc_i && d < lc_j {
                 let g_poly = combine_tracked_z(
-                    &basis[i],
-                    &m_i,
-                    &s_factor,
-                    &basis[j],
-                    &m_j,
-                    &t_factor,
+                    (&basis[i], &m_i, &s_factor),
+                    (&basis[j], &m_j, &t_factor),
                     limits,
                     "strong_gb_z_gpoly",
                 )?;
@@ -173,12 +169,8 @@ impl StrongGroebnerBasisZ {
             // 2. S-多項式（(lcm == lm_i * lm_j かつ両方単元係数 1) のときのみ省略可能）。
             if !both_unit_coprime {
                 let s_poly = combine_tracked_z(
-                    &basis[i],
-                    &m_i,
-                    &q_i,
-                    &basis[j],
-                    &m_j,
-                    &(-q_j),
+                    (&basis[i], &m_i, &q_i),
+                    (&basis[j], &m_j, &(-q_j)),
                     limits,
                     "strong_gb_z_spoly",
                 )?;
@@ -354,14 +346,9 @@ fn normalize_positive_lc_z(mut tp: TrackedPolyZ, order: MonomialOrder) -> Tracke
     tp
 }
 
-#[allow(clippy::too_many_arguments)]
 fn combine_tracked_z(
-    a: &TrackedPolyZ,
-    m_a: &Monomial,
-    c_a: &BigInt,
-    b: &TrackedPolyZ,
-    m_b: &Monomial,
-    c_b: &BigInt,
+    (a, m_a, c_a): (&TrackedPolyZ, &Monomial, &BigInt),
+    (b, m_b, c_b): (&TrackedPolyZ, &Monomial, &BigInt),
     limits: &ShigureLimits,
     context: &str,
 ) -> Result<TrackedPolyZ, AlgebraError> {
@@ -380,27 +367,22 @@ fn combine_tracked_z(
 fn pick_d_divisor_z(
     lm_p: &Monomial,
     lc_p: &BigInt,
-    basis: &[TrackedPolyZ],
     basis_lms: &[Monomial],
-    order: MonomialOrder,
+    basis_lcs: &[Option<BigInt>],
 ) -> Option<(usize, Monomial, BigInt)> {
     let mut best_inexact: Option<(usize, Monomial, BigInt)> = None;
-    for (idx, (g, lm_g)) in basis.iter().zip(basis_lms).enumerate() {
+    for (idx, (lm_g, lc_opt)) in basis_lms.iter().zip(basis_lcs).enumerate() {
         let Some(q_mono) = lm_p.div_exact(lm_g) else {
             continue;
         };
-        let Some((_, lc_g)) = g.poly.leading_term(order) else {
+        let Some(lc_g) = lc_opt else {
             continue;
         };
-        let lc_g = lc_g.abs();
-        if lc_g.is_zero() {
-            continue;
-        }
-        let q = lc_p.div_floor(&lc_g);
+        let q = lc_p.div_floor(lc_g);
         if q.is_zero() {
             continue;
         }
-        if (lc_p % &lc_g).is_zero() {
+        if (lc_p % lc_g).is_zero() {
             return Some((idx, q_mono, q));
         }
         if best_inexact.is_none() {
@@ -419,34 +401,52 @@ fn d_reduce_tracked_z(
 ) -> Result<TrackedPolyZ, AlgebraError> {
     let mut work = normalize_positive_lc_z(target.clone(), order);
     let n = work.poly.num_vars();
-    let mut p = work.poly;
+    let basis_lcs: Vec<Option<BigInt>> = basis
+        .iter()
+        .map(|g| {
+            let (_, lc_g) = g.poly.leading_term(order)?;
+            let abs = lc_g.abs();
+            (!abs.is_zero()).then_some(abs)
+        })
+        .collect();
+    let mut p = ReduciblePoly::from_poly(&work.poly, order);
     let mut cofs = work.cofactors;
     let mut rem = Poly::zero(n, BigInt::zero());
     let mut steps = 0usize;
 
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+    while let Some((lm_p, lc_p)) = p.peek_leading_term() {
         steps += 1;
         if steps & 63 == 0 {
             crate::control::check_cancelled("strong_gb_z_reduce")?;
         }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
-        if let Some((idx, q_mono, q_coeff)) =
-            pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order)
+        if let Some((idx, q_mono, q_coeff)) = pick_d_divisor_z(&lm_p, &lc_p, basis_lms, &basis_lcs)
         {
             limits.check_bigint_bits(&q_coeff, "strong_gb_z_reduce_q")?;
-            let sub_p = basis[idx].poly.checked_mul_term(&q_mono, &q_coeff)?;
-            p = p.checked_sub_bounded(&sub_p, limits, "strong_gb_z_reduce")?;
+            p.sub_mul_term_bounded(
+                &basis[idx].poly,
+                &q_mono,
+                &q_coeff,
+                limits,
+                "strong_gb_z_reduce",
+            )?;
             for (dst, gc) in cofs.iter_mut().zip(&basis[idx].cofactors) {
                 if !gc.is_zero() {
-                    let sub_c = gc.checked_mul_term(&q_mono, &q_coeff)?;
-                    *dst = dst.checked_sub_bounded(&sub_c, limits, "strong_gb_z_reduce_cof")?;
+                    dst.checked_sub_mul_term_assign_bounded(
+                        gc,
+                        &q_mono,
+                        &q_coeff,
+                        limits,
+                        "strong_gb_z_reduce_cof",
+                    )?;
                 }
             }
         } else {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "strong_gb_z_reduce_rem")?;
+            let (popped_m, popped_c) = p.pop_leading_term().expect("peeked leading term exists");
+            limits.check_bigint_bits(&popped_c, "strong_gb_z_reduce_rem")?;
+            rem.add_term(popped_m, popped_c);
+            limits.check_poly_terms(rem.terms().len(), "strong_gb_z_reduce_rem")?;
         }
     }
     work.poly = rem;
@@ -462,30 +462,46 @@ fn d_divide_z(
     limits: &ShigureLimits,
 ) -> Result<(Poly<BigInt>, Vec<Poly<BigInt>>), AlgebraError> {
     let n = target.num_vars();
-    let mut p = target.clone();
+    let basis_lcs: Vec<Option<BigInt>> = basis
+        .iter()
+        .map(|g| {
+            let (_, lc_g) = g.poly.leading_term(order)?;
+            let abs = lc_g.abs();
+            (!abs.is_zero()).then_some(abs)
+        })
+        .collect();
+    let mut p = ReduciblePoly::from_poly(target, order);
     let mut rem = Poly::zero(n, BigInt::zero());
     let mut q_row = vec![Poly::zero(n, BigInt::zero()); basis.len()];
     let mut steps = 0usize;
 
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+    while let Some((lm_p, lc_p)) = p.peek_leading_term() {
         steps += 1;
         if steps & 63 == 0 {
             crate::control::check_cancelled("strong_gb_z_div")?;
         }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
-        if let Some((idx, q_mono, q_coeff)) =
-            pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order)
+        if let Some((idx, q_mono, q_coeff)) = pick_d_divisor_z(&lm_p, &lc_p, basis_lms, &basis_lcs)
         {
             limits.check_bigint_bits(&q_coeff, "strong_gb_z_div_q")?;
             q_row[idx].try_add_term(q_mono.clone(), q_coeff.clone())?;
-            limits.check_poly(&q_row[idx], "strong_gb_z_div_q")?;
-            let sub_p = basis[idx].poly.checked_mul_term(&q_mono, &q_coeff)?;
-            p = p.checked_sub_bounded(&sub_p, limits, "strong_gb_z_div")?;
+            if let Some(updated_q) = q_row[idx].terms().get(&q_mono) {
+                limits.check_bigint_bits(updated_q, "strong_gb_z_div_q")?;
+            }
+            limits.check_poly_terms(q_row[idx].terms().len(), "strong_gb_z_div_q")?;
+            p.sub_mul_term_bounded(
+                &basis[idx].poly,
+                &q_mono,
+                &q_coeff,
+                limits,
+                "strong_gb_z_div",
+            )?;
         } else {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "strong_gb_z_div_rem")?;
+            let (popped_m, popped_c) = p.pop_leading_term().expect("peeked leading term exists");
+            limits.check_bigint_bits(&popped_c, "strong_gb_z_div_rem")?;
+            rem.add_term(popped_m, popped_c);
+            limits.check_poly_terms(rem.terms().len(), "strong_gb_z_div_rem")?;
         }
     }
     Ok((rem, q_row))

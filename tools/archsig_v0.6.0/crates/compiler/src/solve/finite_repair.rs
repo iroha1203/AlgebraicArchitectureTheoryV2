@@ -1,9 +1,9 @@
 //! 有限修復核（部品表現＋`scopes`・費用計算・独立再評価検算）。
 
 use crate::solve::finite_repair_helpers::{
-    FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
+    FixedViewBaseline, check_fixed_views_preserved, collect_effective_targets,
     collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
-    evaluate_change_when_with_scalar, overlay_with_base, type_qname,
+    evaluate_change_when_with_scalar, overlay_with_base,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{
@@ -123,7 +123,7 @@ pub fn solve_finite_repair_with_options(
 
     for (pname, (bsnap, bsubj)) in bindings {
         if let Some((_, pty)) = ch.params.iter().find(|(n, _)| n == pname)
-            && let Some(expected_tq) = type_qname(pty)
+            && let Some(expected_tq) = pty.target_qname()
         {
             if bsnap != &snap_id {
                 return Err(EvalError::usage(format!(
@@ -183,7 +183,10 @@ pub fn solve_finite_repair_with_options(
         .clone()
         .unwrap_or_else(|| IrRat::from_int(1.into()));
 
-    let has_scalar_params = ch.params.iter().any(|(_, pty)| type_qname(pty).is_none());
+    let has_scalar_params = ch
+        .params
+        .iter()
+        .any(|(_, pty)| pty.target_qname().is_none());
     let scalar_envs = if has_scalar_params {
         collect_finite_scalar_envs(ir, &snap_id, ch, control)?
     } else {
@@ -489,8 +492,6 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
         snapshot_id: snap_id,
         overlay: base_overlay,
         post_overlay: None,
-        module_name: &ch.module,
-        using_schemas: &snap.using_schemas,
         control,
         excluded_subjects: None,
     };
@@ -509,7 +510,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
         let Some((_, param_ty)) = ch.params.iter().find(|(p, _)| p == target) else {
             continue;
         };
-        let Some(type_q) = type_qname(param_ty) else {
+        let Some(type_q) = param_ty.target_qname() else {
             continue;
         };
         let allow_cost = cost.clone().unwrap_or_else(|| default_cost.clone());
@@ -642,7 +643,9 @@ fn enumerate_repairs(
             assignments.insert(k.clone(), val.clone());
             if *is_changed {
                 changed_scope.insert(k.clone());
-                total_cost = add_rat(&total_cost, c);
+                total_cost = total_cost
+                    .checked_add(c)
+                    .expect("nonzero IrRat denominators");
             }
         }
 
@@ -801,8 +804,6 @@ pub(crate) fn check_goal_exprs(args: GoalExprCheckArgs<'_>) -> EvalResult<GoalCh
         snapshot_id: snap_id,
         overlay: base_overlay,
         post_overlay: opts.overlay.as_ref(),
-        module_name: &ch.module,
-        using_schemas: &snap.using_schemas,
         control,
         excluded_subjects: None,
     };
@@ -848,7 +849,7 @@ pub(crate) fn check_goal_exprs(args: GoalExprCheckArgs<'_>) -> EvalResult<GoalCh
     let max_pts = ir.limits.max_enum_points;
     let mut total_tuples = 1usize;
     for (pname, pty) in &ch.params {
-        let Some(tq) = type_qname(pty) else {
+        let Some(tq) = pty.target_qname() else {
             continue;
         };
         let matches: Vec<IrValue> = if let Some((bsnap, bsubj)) = opts.bindings.get(pname) {

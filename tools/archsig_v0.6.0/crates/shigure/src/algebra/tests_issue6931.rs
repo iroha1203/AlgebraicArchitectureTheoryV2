@@ -2,11 +2,10 @@
 //! 反復塔 Mittag-Leffler / lim^1 整合判定（定理13.5・命題13.7・例13.8・命題13.9）単体回帰テスト。
 
 use crate::algebra::ariadne::{
-    AriadneMergeNode, AriadnePatchInput, eliminate_local_patch, partition_patch_vars,
-    recover_global_kernel_basis, recover_global_solution, synthesize_ariadne_with_tree,
-    verify_ariadne_global_solution,
+    AriadneMergeNode, AriadnePatchInput, compute_dual_minimal_scopes, eliminate_local_patch,
+    partition_patch_vars, recover_global_kernel_basis, recover_global_solution,
+    synthesize_ariadne_with_tree, verify_ariadne_global_solution,
 };
-use crate::algebra::ariadne_dual::compute_dual_minimal_scopes;
 use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
 use crate::algebra::scalar::{FpElem, Rat};
 use crate::algebra::syzygy::FieldCoeff;

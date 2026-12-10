@@ -603,7 +603,7 @@ pub(crate) fn is_ideal_nonempty(
                 &invs_fp,
                 order.len(),
                 m,
-                crate::limits::active_limits().max_fp_points,
+                crate::control::limit_get(|l| l.max_fp_points),
             )?;
             Ok(!res.solutions.is_empty())
         }

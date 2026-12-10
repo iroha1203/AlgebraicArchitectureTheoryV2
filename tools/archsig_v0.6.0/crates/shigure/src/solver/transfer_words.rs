@@ -49,30 +49,39 @@ pub(crate) fn eval_poly_q_or_format(
     fmt_poly_expr(target, &bind, &order, domain)
 }
 
+pub(crate) struct TransferWordCtx<'a> {
+    pub(crate) restored_steps: &'a [TransferStepSpec],
+    pub(crate) composed_h: &'a StateMorphism,
+    pub(crate) composed_lift: &'a BTreeMap<String, PolyExpr>,
+    pub(crate) d0k_laws: &'a [PolyExpr],
+    pub(crate) free_vars: &'a VarOrder,
+    pub(crate) witness: &'a ParamWitness,
+    pub(crate) eval_conds: &'a [&'a EvalCondition],
+    pub(crate) coeff_domain: &'a CoeffDomain,
+    pub(crate) point_domain: &'a PointDomain,
+}
+
 /// 新側許可語 $w$ について共通定義域 $D_w$ 上の状態可換性と観測保存を検算する。
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn check_word_preservation(
+    ctx: &TransferWordCtx<'_>,
     wc: &WordCheckSpec,
-    restored_steps: &[TransferStepSpec],
-    composed_h: &StateMorphism,
-    composed_lift: &BTreeMap<String, PolyExpr>,
-    d0k_laws: &[PolyExpr],
     param_subst: &BTreeMap<String, PolyExpr>,
-    free_vars: &VarOrder,
-    witness: &ParamWitness,
-    eval_conds: &[&EvalCondition],
-    coeff_domain: &CoeffDomain,
-    point_domain: &PointDomain,
 ) -> Result<WordPreservationCheck, SilenceReason> {
     let steps_sub: Vec<WordStepExpr> = wc
         .steps
         .iter()
         .map(|st| substitute_word_step(st, param_subst))
         .collect();
-    check_word_steps_impl(
-        &wc.name,
-        &wc.args,
-        &steps_sub,
+    check_word_steps_impl(ctx, &wc.name, &wc.args, &steps_sub)
+}
+
+pub(crate) fn check_word_steps_impl(
+    ctx: &TransferWordCtx<'_>,
+    word_name: &str,
+    word_args: &[String],
+    steps: &[WordStepExpr],
+) -> Result<WordPreservationCheck, SilenceReason> {
+    let TransferWordCtx {
         restored_steps,
         composed_h,
         composed_lift,
@@ -82,24 +91,7 @@ pub(crate) fn check_word_preservation(
         eval_conds,
         coeff_domain,
         point_domain,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn check_word_steps_impl(
-    word_name: &str,
-    word_args: &[String],
-    steps: &[WordStepExpr],
-    restored_steps: &[TransferStepSpec],
-    composed_h: &StateMorphism,
-    composed_lift: &BTreeMap<String, PolyExpr>,
-    d0k_laws: &[PolyExpr],
-    free_vars: &VarOrder,
-    witness: &ParamWitness,
-    eval_conds: &[&EvalCondition],
-    coeff_domain: &CoeffDomain,
-    point_domain: &PointDomain,
-) -> Result<WordPreservationCheck, SilenceReason> {
+    } = *ctx;
     let empty = BTreeMap::new();
     let x0_pres = &restored_steps[0].comparison.before;
     let xk_pres = &restored_steps.last().expect("last").comparison.after;

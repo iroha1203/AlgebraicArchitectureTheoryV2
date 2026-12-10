@@ -2,6 +2,7 @@
 //! （定理 21.23, 補題 21.24, 定理 21.25, 例 21.26）。
 
 use crate::algebra::cochain::mat_vec;
+use crate::algebra::linear::identity_z;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::provenance::MathClause;
@@ -556,16 +557,6 @@ fn next_comb(indices: &mut [usize], n: usize) -> bool {
         }
     }
     false
-}
-
-fn identity_z(n: usize) -> Vec<Vec<BigInt>> {
-    (0..n)
-        .map(|i| {
-            let mut row = vec![BigInt::zero(); n];
-            row[i] = BigInt::one();
-            row
-        })
-        .collect()
 }
 
 fn dot_z(a: &[BigInt], b: &[BigInt]) -> BigInt {

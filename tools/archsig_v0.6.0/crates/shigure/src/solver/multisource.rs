@@ -8,9 +8,9 @@ use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, SupportGoalFormula, SupportGoalSpec,
 };
-use crate::ir::provenance::{MathClause, Provenance};
+use crate::ir::provenance::{MathClause, OriginKind, Provenance};
 use crate::ir::result::revision_multisource::{
-    MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail,
+    MultisourceOutcomeDetail, MultisourceTriageItem, SupportCostEntry, SupportGoalDetail,
 };
 use crate::ir::result::{
     ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
@@ -103,7 +103,7 @@ fn solve_multisource_inner(
             &forbids,
             &cons,
             domain,
-            crate::limits::active_limits().max_support_completions,
+            crate::control::limit_get(|l| l.max_support_completions),
             "max_support_completions",
         )
     };
@@ -126,17 +126,22 @@ fn solve_multisource_inner(
         if size == 0 || size == 1 {
             let mut current = Vec::with_capacity(size);
             let mut size_conflicts = Vec::new();
+            let mut state = SubsetEnumState {
+                cur: &mut current,
+                steps: &mut steps,
+                out: &mut size_conflicts,
+            };
             enumerate_size_subsets(
+                &SubsetEnumCfg {
+                    universe: &all_indices,
+                    max_steps,
+                    max_results,
+                    discovered: &minimal_conflict_idx,
+                    is_consistent: &check_subset_consistent,
+                },
                 0,
-                &all_indices,
                 size,
-                &mut current,
-                &mut steps,
-                max_steps,
-                max_results,
-                &minimal_conflict_idx,
-                &check_subset_consistent,
-                &mut size_conflicts,
+                &mut state,
             )?;
             minimal_conflict_idx.extend(size_conflicts);
             if size == 0 && !minimal_conflict_idx.is_empty() {
@@ -157,17 +162,22 @@ fn solve_multisource_inner(
             }
             let mut current = Vec::with_capacity(size);
             let mut size_conflicts = Vec::new();
+            let mut state = SubsetEnumState {
+                cur: &mut current,
+                steps: &mut steps,
+                out: &mut size_conflicts,
+            };
             enumerate_size_subsets(
+                &SubsetEnumCfg {
+                    universe: &eligible_indices,
+                    max_steps,
+                    max_results,
+                    discovered: &minimal_conflict_idx,
+                    is_consistent: &check_subset_consistent,
+                },
                 0,
-                &eligible_indices,
                 size,
-                &mut current,
-                &mut steps,
-                max_steps,
-                max_results,
-                &minimal_conflict_idx,
-                &check_subset_consistent,
-                &mut size_conflicts,
+                &mut state,
             )?;
             minimal_conflict_idx.extend(size_conflicts);
         }
@@ -221,11 +231,7 @@ fn solve_multisource_inner(
         sg.minimal_supports.is_empty() || !sg.reevaluation.as_ref().is_none_or(|r| r.matched)
     });
 
-    let triage_items = super::multisource_triage::build_triage_items(
-        task,
-        &minimal_conflict_sets,
-        support_goal.as_ref(),
-    );
+    let triage_items = build_triage_items(task, &minimal_conflict_sets, support_goal.as_ref());
 
     let verdict = if !all_sources_consistent || !minimal_conflicts_verified || support_failed {
         Verdict::Refuted
@@ -260,70 +266,76 @@ fn is_sorted_subset(needle: &[usize], haystack: &[usize]) -> bool {
     true
 }
 
-#[allow(clippy::too_many_arguments)]
-fn enumerate_size_subsets<F>(
-    start: usize,
-    universe: &[usize],
-    remaining: usize,
-    cur: &mut Vec<usize>,
-    steps: &mut usize,
+struct SubsetEnumCfg<'a, F> {
+    universe: &'a [usize],
     max_steps: usize,
     max_results: usize,
-    discovered: &[Vec<usize>],
-    is_consistent: &F,
-    out: &mut Vec<Vec<usize>>,
+    discovered: &'a [Vec<usize>],
+    is_consistent: &'a F,
+}
+
+struct SubsetEnumState<'a> {
+    cur: &'a mut Vec<usize>,
+    steps: &'a mut usize,
+    out: &'a mut Vec<Vec<usize>>,
+}
+
+fn enumerate_size_subsets<F>(
+    cfg: &SubsetEnumCfg<'_, F>,
+    start: usize,
+    remaining: usize,
+    state: &mut SubsetEnumState<'_>,
 ) -> Result<(), SilenceReason>
 where
     F: Fn(&[usize]) -> Result<bool, SilenceReason>,
 {
     // 既出の極小衝突集合を含む部分木はすべて非極小のため即枝刈り（ヒープ確保なし）
-    if discovered.iter().any(|prev| is_sorted_subset(prev, cur)) {
+    if cfg
+        .discovered
+        .iter()
+        .any(|prev| is_sorted_subset(prev, state.cur))
+    {
         return Ok(());
     }
-    *steps += 1;
-    if *steps & 63 == 0 {
+    *state.steps += 1;
+    if *state.steps & 63 == 0 {
         crate::control::check_cancelled_silence("source subset enumeration")?;
     }
-    if *steps > max_steps {
+    if *state.steps > cfg.max_steps {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_hitting_set_steps".to_owned(),
-            limit: max_steps as u64,
-            observed: *steps as u64,
-            detail: format!("source subset enumeration exceeded max_steps ({max_steps})"),
+            limit: cfg.max_steps as u64,
+            observed: *state.steps as u64,
+            detail: format!(
+                "source subset enumeration exceeded max_steps ({})",
+                cfg.max_steps
+            ),
         });
     }
     if remaining == 0 {
-        if !is_consistent(cur)? {
-            if discovered.len() + out.len() >= max_results {
+        if !(cfg.is_consistent)(state.cur)? {
+            if cfg.discovered.len() + state.out.len() >= cfg.max_results {
                 return Err(SilenceReason::ResourceLimitExceeded {
                     limit_name: "max_hitting_set_results".to_owned(),
-                    limit: max_results as u64,
-                    observed: (discovered.len() + out.len() + 1) as u64,
-                    detail: format!("minimal conflict sets exceeded max_results ({max_results})"),
+                    limit: cfg.max_results as u64,
+                    observed: (cfg.discovered.len() + state.out.len() + 1) as u64,
+                    detail: format!(
+                        "minimal conflict sets exceeded max_results ({})",
+                        cfg.max_results
+                    ),
                 });
             }
-            out.push(cur.clone());
+            state.out.push(state.cur.clone());
         }
         return Ok(());
     }
-    if start + remaining > universe.len() {
+    if start + remaining > cfg.universe.len() {
         return Ok(());
     }
-    for i in start..=(universe.len() - remaining) {
-        cur.push(universe[i]);
-        enumerate_size_subsets(
-            i + 1,
-            universe,
-            remaining - 1,
-            cur,
-            steps,
-            max_steps,
-            max_results,
-            discovered,
-            is_consistent,
-            out,
-        )?;
-        cur.pop();
+    for i in start..=(cfg.universe.len() - remaining) {
+        state.cur.push(cfg.universe[i]);
+        enumerate_size_subsets(cfg, i + 1, remaining - 1, state)?;
+        state.cur.pop();
     }
     Ok(())
 }
@@ -374,18 +386,18 @@ fn analyze_support_goal(
         insufficiency_witness,
         reeval_matched,
         reeval_detail,
-    ) = solve_support_instance(
-        task.coords(),
-        task.background_constraints(),
-        &trusted,
-        &cands,
-        &sg.goal,
-        sg.expected_truth,
-        sg.check_post_adoption_stability,
+    ) = solve_support_instance(SupportInstanceInput {
+        coords: task.coords(),
+        bg_constraints: task.background_constraints(),
+        trusted: &trusted,
+        cands: &cands,
+        goal: &sg.goal,
+        expected_truth: sg.expected_truth,
+        check_stability: sg.check_post_adoption_stability,
         domain,
         max_steps,
         max_results,
-    )?;
+    })?;
 
     checks.push(ApplicabilityCheck::passed(
         "minimal_provenance_support_computed",
@@ -416,18 +428,18 @@ fn analyze_support_goal(
     }
 
     let post_verification_minimal_supports = if post_verification_reeval_needed {
-        let (_, post_min, _, _, _, _) = solve_support_instance(
-            task.coords(),
-            task.background_constraints(),
-            &revised_trusted,
-            &remaining_cands,
-            &sg.goal,
-            sg.expected_truth,
-            sg.check_post_adoption_stability,
+        let (_, post_min, _, _, _, _) = solve_support_instance(SupportInstanceInput {
+            coords: task.coords(),
+            bg_constraints: task.background_constraints(),
+            trusted: &revised_trusted,
+            cands: &remaining_cands,
+            goal: &sg.goal,
+            expected_truth: sg.expected_truth,
+            check_stability: sg.check_post_adoption_stability,
             domain,
             max_steps,
             max_results,
-        )?;
+        })?;
         Some(post_min)
     } else {
         None
@@ -457,19 +469,34 @@ type SupportRunOutput = (
     String,
 );
 
-#[allow(clippy::too_many_arguments)]
-fn solve_support_instance(
-    coords: &[RevisionCoordSpec],
-    bg_constraints: &[RevisionConstraintSpec],
-    trusted: &[(String, NormScalar)],
-    cands: &[NormalizedCandidate],
-    goal: &SupportGoalFormula,
+struct SupportInstanceInput<'a> {
+    coords: &'a [RevisionCoordSpec],
+    bg_constraints: &'a [RevisionConstraintSpec],
+    trusted: &'a [(String, NormScalar)],
+    cands: &'a [NormalizedCandidate],
+    goal: &'a SupportGoalFormula,
     expected_truth: bool,
     check_stability: bool,
-    domain: &CoeffDomain,
+    domain: &'a CoeffDomain,
     max_steps: usize,
     max_results: usize,
+}
+
+fn solve_support_instance(
+    input: SupportInstanceInput<'_>,
 ) -> Result<SupportRunOutput, SilenceReason> {
+    let SupportInstanceInput {
+        coords,
+        bg_constraints,
+        trusted,
+        cands,
+        goal,
+        expected_truth,
+        check_stability,
+        domain,
+        max_steps,
+        max_results,
+    } = input;
     let cons_refs: Vec<&RevisionConstraintSpec> = bg_constraints.iter().collect();
 
     let comp_bg: &[&RevisionConstraintSpec] = match goal {
@@ -481,7 +508,7 @@ fn solve_support_instance(
     for c in cands {
         all_assigns.push((c.spec.coord.clone(), c.norm_val.clone()));
     }
-    let max_support_completions = crate::limits::active_limits().max_support_completions;
+    let max_support_completions = crate::control::limit_get(|l| l.max_support_completions);
     let comp_ti = enumerate_coord_completions_with_limit(
         coords,
         &all_assigns,
@@ -617,16 +644,18 @@ fn solve_support_instance(
 
         let stability_verified = if check_stability {
             verify_post_adoption_stability(
-                coords,
+                &StabilityCheckCtx {
+                    coords,
+                    cons_refs: comp_bg,
+                    goal,
+                    expected_truth,
+                    domain,
+                    max_steps,
+                },
                 trusted,
-                comp_bg,
                 cands,
                 &cand_by_id,
                 &s,
-                goal,
-                expected_truth,
-                domain,
-                max_steps,
             )?
         } else {
             goal_ok
@@ -687,18 +716,28 @@ fn solve_support_instance(
     ))
 }
 
-#[allow(clippy::too_many_arguments)]
+struct StabilityCheckCtx<'a> {
+    coords: &'a [RevisionCoordSpec],
+    cons_refs: &'a [&'a RevisionConstraintSpec],
+    goal: &'a SupportGoalFormula,
+    expected_truth: bool,
+    domain: &'a CoeffDomain,
+    max_steps: usize,
+}
+
+struct StabilityRecState<'a> {
+    states_checked: usize,
+    extra_pos: Vec<(String, NormScalar)>,
+    extra_neg: Vec<(String, NormScalar)>,
+    base_assigns: &'a [(String, NormScalar)],
+}
+
 fn verify_post_adoption_stability(
-    coords: &[RevisionCoordSpec],
+    ctx: &StabilityCheckCtx<'_>,
     trusted: &[(String, NormScalar)],
-    cons_refs: &[&RevisionConstraintSpec],
     cands: &[NormalizedCandidate],
     cand_by_id: &BTreeMap<&str, &NormalizedCandidate>,
     support: &[String],
-    goal: &SupportGoalFormula,
-    expected_truth: bool,
-    domain: &CoeffDomain,
-    max_steps: usize,
 ) -> Result<bool, SilenceReason> {
     let support_set: BTreeSet<&str> = support.iter().map(String::as_str).collect();
     let mut base_assigns = trusted.to_vec();
@@ -712,63 +751,47 @@ fn verify_post_adoption_stability(
         .collect();
 
     // 残余候補の 3 状態（不問 / 成立採用 / 不成立反証）について整合する範囲ですべて安定性を検証
-    let mut states_checked = 0usize;
-    let mut extra_pos = Vec::new();
-    let mut extra_neg = Vec::new();
-    check_stability_rec(
-        0,
-        &rem,
-        coords,
-        &base_assigns,
-        cons_refs,
-        goal,
-        expected_truth,
-        domain,
-        max_steps,
-        &mut states_checked,
-        &mut extra_pos,
-        &mut extra_neg,
-    )
+    let mut state = StabilityRecState {
+        states_checked: 0,
+        extra_pos: Vec::new(),
+        extra_neg: Vec::new(),
+        base_assigns: &base_assigns,
+    };
+    check_stability_rec(ctx, 0, &rem, &mut state)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn check_stability_rec(
+    ctx: &StabilityCheckCtx<'_>,
     idx: usize,
     rem: &[&NormalizedCandidate],
-    coords: &[RevisionCoordSpec],
-    base_assigns: &[(String, NormScalar)],
-    cons_refs: &[&RevisionConstraintSpec],
-    goal: &SupportGoalFormula,
-    expected_truth: bool,
-    domain: &CoeffDomain,
-    max_steps: usize,
-    states_checked: &mut usize,
-    extra_pos: &mut Vec<(String, NormScalar)>,
-    extra_neg: &mut Vec<(String, NormScalar)>,
+    state: &mut StabilityRecState<'_>,
 ) -> Result<bool, SilenceReason> {
-    *states_checked += 1;
-    if *states_checked > max_steps {
+    state.states_checked += 1;
+    if state.states_checked > ctx.max_steps {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_hitting_set_steps".to_owned(),
-            limit: max_steps as u64,
-            observed: *states_checked as u64,
-            detail: format!("post-adoption stability checks exceeded max_steps ({max_steps})"),
+            limit: ctx.max_steps as u64,
+            observed: state.states_checked as u64,
+            detail: format!(
+                "post-adoption stability checks exceeded max_steps ({})",
+                ctx.max_steps
+            ),
         });
     }
     if idx == rem.len() {
-        let mut assigns = base_assigns.to_vec();
-        assigns.extend(extra_pos.iter().cloned());
+        let mut assigns = state.base_assigns.to_vec();
+        assigns.extend(state.extra_pos.iter().cloned());
         let comps = enumerate_coord_completions_with_limit(
-            coords,
+            ctx.coords,
             &assigns,
-            extra_neg,
-            cons_refs,
-            domain,
-            crate::limits::active_limits().max_support_completions,
+            &state.extra_neg,
+            ctx.cons_refs,
+            ctx.domain,
+            crate::control::limit_get(|l| l.max_support_completions),
             "max_support_completions",
         )?;
         for a in &comps {
-            if eval_goal(goal, a, domain)? != expected_truth {
+            if eval_goal(ctx.goal, a, ctx.domain)? != ctx.expected_truth {
                 return Ok(false);
             }
         }
@@ -776,59 +799,24 @@ fn check_stability_rec(
     }
 
     // 0: 撤回・不問, 1: 成立確認, 2: 不成立反証
-    if !check_stability_rec(
-        idx + 1,
-        rem,
-        coords,
-        base_assigns,
-        cons_refs,
-        goal,
-        expected_truth,
-        domain,
-        max_steps,
-        states_checked,
-        extra_pos,
-        extra_neg,
-    )? {
+    if !check_stability_rec(ctx, idx + 1, rem, state)? {
         return Ok(false);
     }
     let c = rem[idx];
-    extra_pos.push((c.spec.coord.clone(), c.norm_val.clone()));
-    let pos_ok = check_stability_rec(
-        idx + 1,
-        rem,
-        coords,
-        base_assigns,
-        cons_refs,
-        goal,
-        expected_truth,
-        domain,
-        max_steps,
-        states_checked,
-        extra_pos,
-        extra_neg,
-    )?;
-    extra_pos.pop();
+    state
+        .extra_pos
+        .push((c.spec.coord.clone(), c.norm_val.clone()));
+    let pos_ok = check_stability_rec(ctx, idx + 1, rem, state)?;
+    state.extra_pos.pop();
     if !pos_ok {
         return Ok(false);
     }
 
-    extra_neg.push((c.spec.coord.clone(), c.norm_val.clone()));
-    let neg_ok = check_stability_rec(
-        idx + 1,
-        rem,
-        coords,
-        base_assigns,
-        cons_refs,
-        goal,
-        expected_truth,
-        domain,
-        max_steps,
-        states_checked,
-        extra_pos,
-        extra_neg,
-    )?;
-    extra_neg.pop();
+    state
+        .extra_neg
+        .push((c.spec.coord.clone(), c.norm_val.clone()));
+    let neg_ok = check_stability_rec(ctx, idx + 1, rem, state)?;
+    state.extra_neg.pop();
     Ok(neg_ok)
 }
 
@@ -861,4 +849,153 @@ fn with_ch19_multi_clauses(base: &Provenance) -> Provenance {
         }
     }
     prov
+}
+
+fn build_triage_items(
+    task: &CheckedMultisourceTask,
+    minimal_conflict_sets: &[Vec<String>],
+    support_goal: Option<&SupportGoalDetail>,
+) -> Vec<MultisourceTriageItem> {
+    let source_kind: BTreeMap<&str, OriginKind> = task
+        .sources()
+        .iter()
+        .map(|s| (s.source_id.as_str(), s.origin.kind))
+        .collect();
+    let mut cand_by_id: BTreeMap<&str, (&str, OriginKind)> = BTreeMap::new();
+    let mut cands_by_origin: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    if let Some(sg_spec) = task.support_goal() {
+        for c in &sg_spec.candidates {
+            cand_by_id.insert(c.id.as_str(), (c.origin.origin_id.as_str(), c.origin.kind));
+            cands_by_origin
+                .entry(c.origin.origin_id.as_str())
+                .or_default()
+                .push(c.id.as_str());
+        }
+    }
+
+    let mut items = Vec::new();
+    for cset in minimal_conflict_sets {
+        let mut kinds = BTreeSet::new();
+        let mut cand_ids = BTreeSet::new();
+        for sid in cset {
+            if let Some(&k) = source_kind.get(sid.as_str()) {
+                kinds.insert(k);
+            }
+            if let Some(list) = cands_by_origin.get(sid.as_str()) {
+                for &cid in list {
+                    cand_ids.insert(cid.to_owned());
+                }
+            } else if cand_by_id.contains_key(sid.as_str()) {
+                cand_ids.insert(sid.clone());
+            }
+        }
+        let has_llm = kinds.contains(&OriginKind::LlmCandidate);
+        let priority = if has_llm {
+            "high_llm_candidate"
+        } else {
+            "medium_conflict"
+        };
+        let reason = if has_llm {
+            format!(
+                "minimal conflict set involves unverified LLM candidate origin(s): {}",
+                cset.join(", ")
+            )
+        } else {
+            format!("minimal conflict set across sources: {}", cset.join(", "))
+        };
+        items.push(MultisourceTriageItem {
+            priority: priority.to_owned(),
+            kind: "conflict_set".to_owned(),
+            source_ids: cset.clone(),
+            candidate_ids: cand_ids.into_iter().collect(),
+            origin_kinds: kinds.into_iter().collect(),
+            reason,
+            locations: Vec::new(),
+        });
+    }
+
+    if let Some(sg) = support_goal {
+        for sup in &sg.minimal_supports {
+            if sup.support.is_empty() {
+                continue;
+            }
+            let mut origins = BTreeSet::new();
+            let mut kinds = BTreeSet::new();
+            for cid in &sup.support {
+                if let Some(&(oid, kind)) = cand_by_id.get(cid.as_str()) {
+                    origins.insert(oid.to_owned());
+                    kinds.insert(kind);
+                }
+            }
+            let has_llm = kinds.contains(&OriginKind::LlmCandidate);
+            let priority = if has_llm {
+                "high_llm_candidate"
+            } else {
+                "low_unverified"
+            };
+            items.push(MultisourceTriageItem {
+                priority: priority.to_owned(),
+                kind: "support_candidate".to_owned(),
+                source_ids: origins.into_iter().collect(),
+                candidate_ids: sup.support.clone(),
+                origin_kinds: kinds.into_iter().collect(),
+                reason: format!(
+                    "minimal candidate support requires verification: {}",
+                    sup.support.join(", ")
+                ),
+                locations: Vec::new(),
+            });
+        }
+        if let Some(witness) = &sg.insufficiency_witness {
+            let mut all_cand_ids = Vec::new();
+            let mut origins = BTreeSet::new();
+            let mut kinds = BTreeSet::new();
+            for (cid, (oid, kind)) in &cand_by_id {
+                all_cand_ids.push((*cid).to_owned());
+                origins.insert((*oid).to_owned());
+                kinds.insert(*kind);
+            }
+            let has_llm = kinds.contains(&OriginKind::LlmCandidate);
+            items.push(MultisourceTriageItem {
+                priority: if has_llm {
+                    "high_llm_candidate"
+                } else {
+                    "medium_conflict"
+                }
+                .to_owned(),
+                kind: "insufficient_candidates".to_owned(),
+                source_ids: origins.into_iter().collect(),
+                candidate_ids: all_cand_ids,
+                origin_kinds: kinds.into_iter().collect(),
+                reason: format!(
+                    "candidates are insufficient to support goal (witness has {} coord(s))",
+                    witness.len()
+                ),
+                locations: Vec::new(),
+            });
+        }
+    }
+
+    fn prio_rank(p: &str) -> u8 {
+        match p {
+            "high_llm_candidate" => 0,
+            "medium_conflict" => 1,
+            _ => 2,
+        }
+    }
+    items.sort_by(|a, b| {
+        (
+            prio_rank(&a.priority),
+            &a.kind,
+            &a.source_ids,
+            &a.candidate_ids,
+        )
+            .cmp(&(
+                prio_rank(&b.priority),
+                &b.kind,
+                &b.source_ids,
+                &b.candidate_ids,
+            ))
+    });
+    items
 }

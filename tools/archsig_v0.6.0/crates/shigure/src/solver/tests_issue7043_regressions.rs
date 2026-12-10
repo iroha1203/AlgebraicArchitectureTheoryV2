@@ -9,11 +9,11 @@ use super::open_repair_replace::extract_affine_linear;
 use super::partial_completions::{cartesian_args, enumerate_completions_for_records};
 use super::preservation::is_stratum_covered_by_union;
 use crate::algebra::QuotientStratum;
-use crate::algebra::ariadne::{AriadneMergeNode, AriadneTreeResult};
-use crate::algebra::ariadne_dual::compute_dual_minimal_scopes;
+use crate::algebra::ariadne::{AriadneMergeNode, AriadneTreeResult, compute_dual_minimal_scopes};
 use crate::algebra::artin::FiniteAlgebra;
-use crate::algebra::constructible::{ConstructibleSet, LocallyClosedStratum};
-use crate::algebra::constructible_image::project_stratum_image;
+use crate::algebra::constructible::{
+    ConstructibleSet, LocallyClosedStratum, project_stratum_image,
+};
 use crate::algebra::fp_solve::solve_fp_algebraic;
 use crate::algebra::linear::{
     smith_normal_form_z_with_inverses_and_limits, solve_fp_enumeration_with_limit_name,

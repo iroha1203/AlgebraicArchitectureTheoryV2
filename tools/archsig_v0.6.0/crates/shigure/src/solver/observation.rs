@@ -508,7 +508,7 @@ fn enumerate_all_minimal_hitting_sets(
             if visited & 63 == 0 {
                 crate::control::check_cancelled_silence("minimal observation subset search")?;
             }
-            let max_subset_steps = crate::limits::active_limits().max_subset_steps;
+            let max_subset_steps = crate::control::limit_get(|l| l.max_subset_steps);
             if visited > max_subset_steps {
                 return Err(SilenceReason::ResourceLimitExceeded {
                     limit_name: "max_subset_steps".to_owned(),

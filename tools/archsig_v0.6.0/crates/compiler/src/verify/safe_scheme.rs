@@ -248,7 +248,6 @@ pub fn run_verify_safe_scheme(
         let p_env = PolyLowerEnv {
             ir: ctx.ir,
             snapshot_id: Some(snap_id),
-            module_name: &inv.module,
             domain: domain.clone(),
             var_polys: BTreeMap::new(),
             entity_params: BTreeSet::from([pname.clone()]),
@@ -326,7 +325,7 @@ pub fn run_verify_safe_scheme(
         let ent_param = op
             .params
             .iter()
-            .find(|(_, t)| type_qname(t).as_deref() == Some(entity_qname.as_str()))
+            .find(|(_, t)| t.target_qname() == Some(entity_qname.as_str()))
             .map(|(n, _)| n.clone())
             .ok_or_else(|| IrError::invalid("missing_entity_param", "missing entity param"))?;
         let mut arg_vars = BTreeMap::new();
@@ -353,7 +352,6 @@ pub fn run_verify_safe_scheme(
         let p_env = PolyLowerEnv {
             ir: ctx.ir,
             snapshot_id: Some(snap_id),
-            module_name: &op.module,
             domain: domain.clone(),
             var_polys: BTreeMap::new(),
             entity_params: BTreeSet::from([ent_param.clone()]),
@@ -861,7 +859,7 @@ pub(super) fn operation_targets_entity(op: &IrOperation, entity_qname: &str) -> 
         || op
             .params
             .iter()
-            .any(|(_, t)| type_qname(t).as_deref() == Some(entity_qname))
+            .any(|(_, t)| t.target_qname() == Some(entity_qname))
 }
 
 pub(super) fn collect_target_entity_invariants<'a>(
@@ -883,7 +881,7 @@ pub(super) fn collect_target_entity_invariants<'a>(
         }
         if inv.entity_params.len() == 1
             && inv.scalar_params.is_empty()
-            && type_qname(&inv.entity_params[0].1).as_deref() == Some(entity_qname)
+            && inv.entity_params[0].1.target_qname() == Some(entity_qname)
         {
             out.push(inv);
         }
@@ -915,22 +913,7 @@ fn infer_safe_scheme_domain(
         params.extend(inv.scalar_params.iter().cloned());
         exprs.push(&inv.body);
     }
-    let mod_name = invs
-        .first()
-        .map(|i| i.module.as_str())
-        .or_else(|| ops.first().map(|o| o.module.as_str()))
-        .unwrap_or("");
-    detect_coeff_domain(&exprs, &params, ir, mod_name).map_err(|e| e.message())
-}
-
-pub(super) fn type_qname(ty: &ResolvedType) -> Option<String> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => Some(q.clone()),
-        _ => None,
-    }
+    detect_coeff_domain(&exprs, &params, ir).map_err(|e| e.message())
 }
 
 pub(super) fn is_domain_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {

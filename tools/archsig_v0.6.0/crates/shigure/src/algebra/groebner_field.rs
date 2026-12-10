@@ -2,7 +2,7 @@
 
 use super::groebner::CriticalPairQueue;
 use crate::algebra::MonomialOrder;
-use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
+use crate::algebra::poly::{AlgebraError, Monomial, Poly, ReduciblePoly, VarOrder};
 use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::result::EmptyWitness;
 use crate::limits::{ShigureLimits, ShigureLimitsExt};
@@ -97,12 +97,20 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
         &self.zero_coeff
     }
 
+    pub fn originals(&self) -> &[Poly<F>] {
+        &self.originals
+    }
+
     pub fn basis_polys(&self) -> &[Poly<F>] {
         &self.basis_polys
     }
 
+    pub fn basis_polys_refs(&self) -> Vec<&Poly<F>> {
+        self.basis_polys.iter().collect()
+    }
+
     pub fn contains_one(&self) -> bool {
-        self.basis_lms.len() == 1 && self.basis_lms[0].is_one()
+        self.basis_lms.iter().any(Monomial::is_one)
     }
 
     pub fn normal_form_with_limits(
@@ -238,8 +246,8 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
                     reconstructed.checked_add_bounded(&prod, limits, "groebner_field_verify")?;
             }
         }
-        let is_member = remainder.is_zero();
         let verified = &reconstructed == target;
+        let is_member = remainder.is_zero() && verified;
         Ok(MembershipResultField {
             is_member,
             remainder,
@@ -477,7 +485,40 @@ fn compute_tracked_basis_field<F: FieldCoeff>(
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<Vec<TrackedPolyField<F>>, AlgebraError> {
-    let max_pairs = limits.max_buchberger_pairs;
+    compute_tracked_basis_field_with_pair_limit(
+        originals,
+        n,
+        zero_coeff,
+        order,
+        limits,
+        TrackedBasisOpts {
+            max_pairs: limits.max_buchberger_pairs,
+            limit_name: "max_buchberger_pairs",
+            cancel_ctx: "groebner_field_tracked",
+        },
+    )
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct TrackedBasisOpts<'a> {
+    pub(crate) max_pairs: usize,
+    pub(crate) limit_name: &'a str,
+    pub(crate) cancel_ctx: &'a str,
+}
+
+pub(crate) fn compute_tracked_basis_field_with_pair_limit<F: FieldCoeff>(
+    originals: &[Poly<F>],
+    n: usize,
+    zero_coeff: &F,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+    opts: TrackedBasisOpts<'_>,
+) -> Result<Vec<TrackedPolyField<F>>, AlgebraError> {
+    let TrackedBasisOpts {
+        max_pairs,
+        limit_name,
+        cancel_ctx,
+    } = opts;
     let k = originals.len();
     let zero_p = Poly::zero(n, zero_coeff.clone());
     let one_p = Poly::one(n, zero_coeff.clone());
@@ -515,11 +556,11 @@ fn compute_tracked_basis_field<F: FieldCoeff>(
 
     let mut processed = 0usize;
     while let Some((i, j)) = pairs.pop_next() {
-        crate::control::check_cancelled("groebner_field_tracked")?;
+        crate::control::check_cancelled(cancel_ctx)?;
         processed += 1;
         if processed > max_pairs {
             return Err(AlgebraError::ResourceLimitExceeded {
-                limit_name: "max_buchberger_pairs".to_owned(),
+                limit_name: limit_name.to_owned(),
                 limit: max_pairs as u64,
                 observed: processed as u64,
                 detail: format!("tracked Groebner computation exceeded pair limit ({max_pairs})"),
@@ -590,6 +631,14 @@ fn make_monic_tracked_field<F: FieldCoeff>(
     Ok(tracked)
 }
 
+fn leading_inv_or_one<F: FieldCoeff>(c: &F) -> F {
+    if c.coeff_is_one() {
+        c.clone()
+    } else {
+        c.coeff_inv().expect("leading coefficient is nonzero")
+    }
+}
+
 fn s_polynomial_only_field<F: FieldCoeff>(
     a: &Poly<F>,
     lm_a: &Monomial,
@@ -603,8 +652,8 @@ fn s_polynomial_only_field<F: FieldCoeff>(
     let m_b = lcm.div_exact(lm_b).expect("lcm divisible");
     let (_, lc_a) = a.leading_term(order).expect("a nonzero");
     let (_, lc_b) = b.leading_term(order).expect("b nonzero");
-    let inv_a = lc_a.coeff_inv().expect("lc_a nonzero");
-    let inv_b = lc_b.coeff_inv().expect("lc_b nonzero");
+    let inv_a = leading_inv_or_one(lc_a);
+    let inv_b = leading_inv_or_one(lc_b);
     let mut out = a.checked_mul_term(&m_a, &inv_a)?;
     sub_mul_term_assign(&mut out, b, &m_b, &inv_b, limits, "groebner_field_s_poly")?;
     Ok(out)
@@ -623,8 +672,8 @@ fn s_polynomial_tracked_field<F: FieldCoeff>(
     let m_b = lcm.div_exact(lm_b).expect("lcm divisible");
     let (_, lc_a) = a.poly.leading_term(order).expect("a nonzero");
     let (_, lc_b) = b.poly.leading_term(order).expect("b nonzero");
-    let inv_a = lc_a.coeff_inv().expect("lc_a nonzero");
-    let inv_b = lc_b.coeff_inv().expect("lc_b nonzero");
+    let inv_a = leading_inv_or_one(lc_a);
+    let inv_b = leading_inv_or_one(lc_b);
     let mut poly = a.poly.checked_mul_term(&m_a, &inv_a)?;
     sub_mul_term_assign(
         &mut poly,
@@ -650,6 +699,15 @@ fn s_polynomial_tracked_field<F: FieldCoeff>(
     Ok(TrackedPolyField { poly, cofactors })
 }
 
+fn inv_lc_option<F: FieldCoeff>(poly: &Poly<F>, order: MonomialOrder) -> Option<Option<F>> {
+    let (_, lc) = poly.leading_term(order)?;
+    if lc.coeff_is_one() {
+        Some(None)
+    } else {
+        Some(Some(lc.coeff_inv().expect("lc_g nonzero")))
+    }
+}
+
 fn reduce_poly_only_field<F: FieldCoeff>(
     target: &Poly<F>,
     basis: &[Poly<F>],
@@ -659,10 +717,18 @@ fn reduce_poly_only_field<F: FieldCoeff>(
     limits: &ShigureLimits,
 ) -> Result<Poly<F>, AlgebraError> {
     let n = target.num_vars();
-    let mut p = target.clone();
+    let div_invs: Vec<Option<F>> = basis
+        .iter()
+        .map(|g| {
+            g.leading_term(order).and_then(|(_, lc)| {
+                (!lc.coeff_is_one()).then(|| lc.coeff_inv().expect("lc_g nonzero"))
+            })
+        })
+        .collect();
+    let mut p = ReduciblePoly::from_poly(target, order);
     let mut rem = Poly::zero(n, target.zero_coeff().clone());
     let mut steps = 0usize;
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+    while let Some((lm_p, lc_p)) = p.peek_leading_term() {
         steps += 1;
         if steps & 63 == 0 {
             crate::control::check_cancelled("groebner_field_reduce")?;
@@ -670,37 +736,32 @@ fn reduce_poly_only_field<F: FieldCoeff>(
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
-        for (idx, (g, lm_g)) in basis.iter().zip(basis_lms).enumerate() {
+        for (idx, ((g, lm_g), inv_g)) in basis.iter().zip(basis_lms).zip(&div_invs).enumerate() {
             if skip_idx == Some(idx) {
                 continue;
             }
             if let Some(q_mono) = lm_p.div_exact(lm_g) {
-                let lc_g = g.leading_term(order).map(|(_, c)| c).expect("g nonzero");
-                let inv_g = lc_g.coeff_inv().expect("lc_g nonzero");
-                let q_coeff = lc_p.mul_ref(&inv_g);
+                let q_coeff = match inv_g {
+                    Some(inv) => lc_p.mul_ref(inv),
+                    None => lc_p.clone(),
+                };
                 limits.check_coeff(&q_coeff, "groebner_field_reduce")?;
-                sub_mul_term_assign(
-                    &mut p,
-                    g,
-                    &q_mono,
-                    &q_coeff,
-                    limits,
-                    "groebner_field_reduce",
-                )?;
+                p.sub_mul_term_bounded(g, &q_mono, &q_coeff, limits, "groebner_field_reduce")?;
                 divided = true;
                 break;
             }
         }
         if !divided {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "groebner_field_reduce_rem")?;
+            let (popped_m, popped_c) = p.pop_leading_term().expect("peeked leading term exists");
+            limits.check_coeff(&popped_c, "groebner_field_reduce_rem")?;
+            rem.add_term(popped_m, popped_c);
+            limits.check_poly_terms(rem.terms().len(), "groebner_field_reduce_rem")?;
         }
     }
     Ok(rem)
 }
 
-fn divide_poly_tracked_field<F: FieldCoeff>(
+pub(crate) fn divide_poly_tracked_field<F: FieldCoeff>(
     target: &Poly<F>,
     basis: &[TrackedPolyField<F>],
     zero_coeff: &F,
@@ -708,11 +769,19 @@ fn divide_poly_tracked_field<F: FieldCoeff>(
     limits: &ShigureLimits,
 ) -> Result<(Poly<F>, Vec<Poly<F>>), AlgebraError> {
     let n = target.num_vars();
-    let mut p = target.clone();
+    let divs: Vec<Option<(Monomial, Option<F>)>> = basis
+        .iter()
+        .map(|g| {
+            let (lm_g, _) = g.poly.leading_term(order)?;
+            let inv = inv_lc_option(&g.poly, order)?;
+            Some((lm_g.clone(), inv))
+        })
+        .collect();
+    let mut p = ReduciblePoly::from_poly(target, order);
     let mut rem = Poly::zero(n, zero_coeff.clone());
     let mut q_row = vec![Poly::zero(n, zero_coeff.clone()); basis.len()];
     let mut steps = 0usize;
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+    while let Some((lm_p, lc_p)) = p.peek_leading_term() {
         steps += 1;
         if steps & 63 == 0 {
             crate::control::check_cancelled("groebner_field_div")?;
@@ -720,31 +789,30 @@ fn divide_poly_tracked_field<F: FieldCoeff>(
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
-        for (idx, g) in basis.iter().enumerate() {
-            if let Some((lm_g, lc_g)) = g.poly.leading_term(order)
+        for (idx, (g, div_info)) in basis.iter().zip(&divs).enumerate() {
+            if let Some((lm_g, inv_g)) = div_info
                 && let Some(q_mono) = lm_p.div_exact(lm_g)
             {
-                let inv_g = lc_g.coeff_inv().expect("lc_g nonzero");
-                let q_coeff = lc_p.mul_ref(&inv_g);
+                let q_coeff = match inv_g {
+                    Some(inv) => lc_p.mul_ref(inv),
+                    None => lc_p.clone(),
+                };
                 limits.check_coeff(&q_coeff, "groebner_field_div")?;
                 q_row[idx].try_add_term(q_mono.clone(), q_coeff.clone())?;
-                limits.check_poly(&q_row[idx], "groebner_field_div_q")?;
-                sub_mul_term_assign(
-                    &mut p,
-                    &g.poly,
-                    &q_mono,
-                    &q_coeff,
-                    limits,
-                    "groebner_field_div",
-                )?;
+                if let Some(updated_q) = q_row[idx].terms().get(&q_mono) {
+                    limits.check_coeff(updated_q, "groebner_field_div_q")?;
+                }
+                limits.check_poly_terms(q_row[idx].terms().len(), "groebner_field_div_q")?;
+                p.sub_mul_term_bounded(&g.poly, &q_mono, &q_coeff, limits, "groebner_field_div")?;
                 divided = true;
                 break;
             }
         }
         if !divided {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "groebner_field_div_rem")?;
+            let (popped_m, popped_c) = p.pop_leading_term().expect("peeked leading term exists");
+            limits.check_coeff(&popped_c, "groebner_field_div_rem")?;
+            rem.add_term(popped_m, popped_c);
+            limits.check_poly_terms(rem.terms().len(), "groebner_field_div_rem")?;
         }
     }
     Ok((rem, q_row))
@@ -759,11 +827,15 @@ fn reduce_tracked_field<F: FieldCoeff>(
     limits: &ShigureLimits,
 ) -> Result<TrackedPolyField<F>, AlgebraError> {
     let n = target.poly.num_vars();
-    let mut p = target.poly.clone();
+    let div_invs: Vec<Option<F>> = basis
+        .iter()
+        .map(|g| inv_lc_option(&g.poly, order).flatten())
+        .collect();
+    let mut p = ReduciblePoly::from_poly(&target.poly, order);
     let mut cofs = target.cofactors.clone();
     let mut rem = Poly::zero(n, zero_coeff.clone());
     let mut steps = 0usize;
-    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+    while let Some((lm_p, lc_p)) = p.peek_leading_term() {
         steps += 1;
         if steps & 63 == 0 {
             crate::control::check_cancelled("groebner_field_red_tr")?;
@@ -771,18 +843,14 @@ fn reduce_tracked_field<F: FieldCoeff>(
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
-        for (g, lm_g) in basis.iter().zip(basis_lms) {
+        for ((g, lm_g), inv_g) in basis.iter().zip(basis_lms).zip(&div_invs) {
             if let Some(q_mono) = lm_p.div_exact(lm_g) {
-                let lc_g = g
-                    .poly
-                    .leading_term(order)
-                    .map(|(_, c)| c)
-                    .expect("g nonzero");
-                let inv_g = lc_g.coeff_inv().expect("lc_g nonzero");
-                let q_coeff = lc_p.mul_ref(&inv_g);
+                let q_coeff = match inv_g {
+                    Some(inv) => lc_p.mul_ref(inv),
+                    None => lc_p.clone(),
+                };
                 limits.check_coeff(&q_coeff, "groebner_field_red_tr")?;
-                sub_mul_term_assign(
-                    &mut p,
+                p.sub_mul_term_bounded(
                     &g.poly,
                     &q_mono,
                     &q_coeff,
@@ -806,9 +874,10 @@ fn reduce_tracked_field<F: FieldCoeff>(
             }
         }
         if !divided {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-            limits.check_poly(&rem, "groebner_field_red_tr_rem")?;
+            let (popped_m, popped_c) = p.pop_leading_term().expect("peeked leading term exists");
+            limits.check_coeff(&popped_c, "groebner_field_red_tr_rem")?;
+            rem.add_term(popped_m, popped_c);
+            limits.check_poly_terms(rem.terms().len(), "groebner_field_red_tr_rem")?;
         }
     }
     Ok(TrackedPolyField {

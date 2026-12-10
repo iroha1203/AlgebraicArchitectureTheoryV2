@@ -50,8 +50,6 @@ pub struct EvalCtx<'a> {
     pub snapshot_id: &'a str,
     pub overlay: Option<&'a SnapshotOverlay>,
     pub post_overlay: Option<&'a SnapshotOverlay>,
-    pub module_name: &'a str,
-    pub using_schemas: &'a [String],
     pub control: Option<&'a Control>,
     pub excluded_subjects: Option<&'a BTreeSet<String>>,
 }
@@ -609,8 +607,6 @@ pub fn eval_view_call(
         snapshot_id: ctx.snapshot_id,
         overlay: ctx.overlay,
         post_overlay: ctx.post_overlay,
-        module_name: &view.module,
-        using_schemas: ctx.using_schemas,
         control: ctx.control,
         excluded_subjects: ctx.excluded_subjects,
     };

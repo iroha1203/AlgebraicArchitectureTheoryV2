@@ -500,7 +500,7 @@ pub(crate) fn detect_order_field<C: FieldCoeff>(
             let mut all_gens = Vec::with_capacity(extra_res.len() + obs_rels.len());
             all_gens.extend_from_slice(extra_res);
             all_gens.extend_from_slice(obs_rels);
-            let max_syzygy_pairs = crate::limits::active_limits().max_syzygy_pairs;
+            let max_syzygy_pairs = crate::control::limit_get(|l| l.max_syzygy_pairs);
             let syz = compute_syzygies_field(
                 &all_gens,
                 obs_order.clone(),
@@ -560,7 +560,7 @@ pub(crate) fn detect_order_field<C: FieldCoeff>(
                 obs_rels,
                 obs_order,
                 MonomialOrder::Grevlex,
-                crate::limits::active_limits().max_syzygy_pairs,
+                crate::control::limit_get(|l| l.max_syzygy_pairs),
             ) {
                 Ok(Some(_)) => {}
                 Ok(None) => {

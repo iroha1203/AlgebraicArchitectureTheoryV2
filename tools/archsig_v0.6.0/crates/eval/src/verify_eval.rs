@@ -148,7 +148,6 @@ pub fn evaluate_view(
 ) -> EvalResult<ViewEvalOutcome> {
     let snap_id = resolve_target_snapshot(ir, opts.snapshot.as_deref())?;
     let view = resolve_view_decl(ir, view_target)?;
-    let snap = &ir.object_model.snapshots[&snap_id];
     let mut trace = EvalTrace::default();
     let mut args = Vec::with_capacity(view.params.len());
     for (pname, pty) in &view.params {
@@ -178,8 +177,6 @@ pub fn evaluate_view(
         snapshot_id: &snap_id,
         overlay: opts.overlay.as_ref(),
         post_overlay: None,
-        module_name: &view.module,
-        using_schemas: &snap.using_schemas,
         control,
         excluded_subjects: opts.excluded_subjects.as_ref(),
     };
@@ -220,7 +217,6 @@ pub fn evaluate_invariants_with_limit(
     limit: ViolationLimit,
 ) -> EvalResult<Vec<InvariantEvalOutcome>> {
     let snap_id = resolve_target_snapshot(ir, opts.snapshot.as_deref())?;
-    let snap = &ir.object_model.snapshots[&snap_id];
     let selected: Vec<&IrInvariant> = if opts.targets.is_empty() {
         ir.constraint_system
             .invariants
@@ -245,7 +241,6 @@ pub fn evaluate_invariants_with_limit(
         let sctx = SingleInvariantCtx {
             ir,
             snap_id: &snap_id,
-            using_schemas: &snap.using_schemas,
             inv,
             opts,
             control,
@@ -265,7 +260,6 @@ pub fn evaluate_invariants_with_limit(
 struct SingleInvariantCtx<'a> {
     ir: &'a UnifiedIr,
     snap_id: &'a str,
-    using_schemas: &'a [String],
     inv: &'a IrInvariant,
     opts: &'a VerifyEvalOptions,
     control: Option<&'a Control>,
@@ -277,7 +271,6 @@ fn evaluate_single_invariant(sctx: &SingleInvariantCtx<'_>) -> EvalResult<Invari
     let SingleInvariantCtx {
         ir,
         snap_id,
-        using_schemas,
         inv,
         opts,
         control,
@@ -366,8 +359,6 @@ fn evaluate_single_invariant(sctx: &SingleInvariantCtx<'_>) -> EvalResult<Invari
         snapshot_id: snap_id,
         overlay: opts.overlay.as_ref(),
         post_overlay: None,
-        module_name: &inv.module,
-        using_schemas,
         control,
         excluded_subjects: opts.excluded_subjects.as_ref(),
     };
@@ -532,7 +523,6 @@ fn evaluate_single_invariant_parallel(
     let SingleInvariantCtx {
         ir,
         snap_id,
-        using_schemas,
         inv,
         opts,
         control,
@@ -564,8 +554,6 @@ fn evaluate_single_invariant_parallel(
                     snapshot_id: snap_id,
                     overlay: opts.overlay.as_ref(),
                     post_overlay: None,
-                    module_name: &inv.module,
-                    using_schemas,
                     control: worker_ctrl.as_ref(),
                     excluded_subjects: opts.excluded_subjects.as_ref(),
                 };

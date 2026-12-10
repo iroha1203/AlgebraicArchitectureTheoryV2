@@ -248,28 +248,28 @@ pub(super) fn solve_state_graph(
         detect_zero_cost_cycles(n_states, &opt_adj_edges);
 
     let below_unreachable = lo == 0 || !can_reach(levels[lo - 1]);
-    let witness_ok = verify_witness_path(
-        &spec.states,
-        &spec.edges,
-        &spec.start,
-        &spec.goal,
-        spec.max_width,
+    let witness_ok = verify_witness_path(WitnessPathVerifyInput {
+        states: &spec.states,
+        edges: &spec.edges,
+        start: &spec.start,
+        goal: &spec.goal,
+        max_width: spec.max_width,
         rho_star,
-        &d_star,
-        &witness_path_states,
-        &witness_path_edges,
-    );
-    let opt_graph_ok = verify_optimal_graph(
-        &filtered_edges,
-        &spec.states,
+        d_star: &d_star,
+        path_states: &witness_path_states,
+        path_edges: &witness_path_edges,
+    });
+    let opt_graph_ok = verify_optimal_graph(OptimalGraphVerifyInput {
+        filtered_edges: &filtered_edges,
+        states: &spec.states,
         start_i,
         goal_i,
         rho_star,
-        &forward.dist,
-        &backward.dist,
-        &d_star,
-        &opt_edges,
-    );
+        da: &forward.dist,
+        db: &backward.dist,
+        d_star: &d_star,
+        opt_edges: &opt_edges,
+    });
     let reeval_verified = below_unreachable && witness_ok && opt_graph_ok;
     checks.push(if reeval_verified {
         ApplicabilityCheck::passed(
@@ -377,7 +377,7 @@ fn detect_zero_cost_cycles(
     n_states: usize,
     opt_adj: &[Vec<(usize, &str, &Rat)>],
 ) -> (bool, Vec<String>) {
-    let mut index = 0usize;
+    let index = 0usize;
     let mut indices = vec![None; n_states];
     let mut lowlink = vec![0usize; n_states];
     let mut on_stack = vec![false; n_states];
@@ -385,61 +385,57 @@ fn detect_zero_cost_cycles(
     let mut comp_id = vec![0usize; n_states];
     let mut comps: Vec<Vec<usize>> = Vec::new();
 
-    #[allow(clippy::too_many_arguments)]
-    fn strongconnect(
-        v: usize,
-        opt_adj: &[Vec<(usize, &str, &Rat)>],
-        index: &mut usize,
-        indices: &mut [Option<usize>],
-        lowlink: &mut [usize],
-        on_stack: &mut [bool],
-        stack: &mut Vec<usize>,
-        comp_id: &mut [usize],
-        comps: &mut Vec<Vec<usize>>,
-    ) {
-        indices[v] = Some(*index);
-        lowlink[v] = *index;
-        *index += 1;
-        stack.push(v);
-        on_stack[v] = true;
+    struct TarjanState<'a> {
+        index: usize,
+        indices: &'a mut [Option<usize>],
+        lowlink: &'a mut [usize],
+        on_stack: &'a mut [bool],
+        stack: &'a mut Vec<usize>,
+        comp_id: &'a mut [usize],
+        comps: &'a mut Vec<Vec<usize>>,
+    }
+
+    fn strongconnect(v: usize, opt_adj: &[Vec<(usize, &str, &Rat)>], st: &mut TarjanState<'_>) {
+        st.indices[v] = Some(st.index);
+        st.lowlink[v] = st.index;
+        st.index += 1;
+        st.stack.push(v);
+        st.on_stack[v] = true;
         for &(w, _, _) in &opt_adj[v] {
-            if indices[w].is_none() {
-                strongconnect(
-                    w, opt_adj, index, indices, lowlink, on_stack, stack, comp_id, comps,
-                );
-                lowlink[v] = lowlink[v].min(lowlink[w]);
-            } else if on_stack[w] {
-                lowlink[v] = lowlink[v].min(indices[w].unwrap());
+            if st.indices[w].is_none() {
+                strongconnect(w, opt_adj, st);
+                st.lowlink[v] = st.lowlink[v].min(st.lowlink[w]);
+            } else if st.on_stack[w] {
+                st.lowlink[v] = st.lowlink[v].min(st.indices[w].unwrap());
             }
         }
-        if lowlink[v] == indices[v].unwrap() {
-            let cid = comps.len();
+        if st.lowlink[v] == st.indices[v].unwrap() {
+            let cid = st.comps.len();
             let mut comp = Vec::new();
-            while let Some(w) = stack.pop() {
-                on_stack[w] = false;
-                comp_id[w] = cid;
+            while let Some(w) = st.stack.pop() {
+                st.on_stack[w] = false;
+                st.comp_id[w] = cid;
                 comp.push(w);
                 if w == v {
                     break;
                 }
             }
-            comps.push(comp);
+            st.comps.push(comp);
         }
     }
 
+    let mut st = TarjanState {
+        index,
+        indices: &mut indices,
+        lowlink: &mut lowlink,
+        on_stack: &mut on_stack,
+        stack: &mut stack,
+        comp_id: &mut comp_id,
+        comps: &mut comps,
+    };
     for v in 0..n_states {
-        if indices[v].is_none() && !opt_adj[v].is_empty() {
-            strongconnect(
-                v,
-                opt_adj,
-                &mut index,
-                &mut indices,
-                &mut lowlink,
-                &mut on_stack,
-                &mut stack,
-                &mut comp_id,
-                &mut comps,
-            );
+        if st.indices[v].is_none() && !opt_adj[v].is_empty() {
+            strongconnect(v, opt_adj, &mut st);
         }
     }
 
@@ -459,18 +455,30 @@ fn detect_zero_cost_cycles(
     (has, cyc_edges.into_iter().collect())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn verify_witness_path(
-    states: &[crate::ir::migration_plan::StateGraphStateSpec],
-    edges: &[StateGraphEdgeSpec],
-    start: &str,
-    goal: &str,
+struct WitnessPathVerifyInput<'a> {
+    states: &'a [crate::ir::migration_plan::StateGraphStateSpec],
+    edges: &'a [StateGraphEdgeSpec],
+    start: &'a str,
+    goal: &'a str,
     max_width: u64,
     rho_star: u64,
-    d_star: &Rat,
-    path_states: &[String],
-    path_edges: &[String],
-) -> bool {
+    d_star: &'a Rat,
+    path_states: &'a [String],
+    path_edges: &'a [String],
+}
+
+fn verify_witness_path(input: WitnessPathVerifyInput<'_>) -> bool {
+    let WitnessPathVerifyInput {
+        states,
+        edges,
+        start,
+        goal,
+        max_width,
+        rho_star,
+        d_star,
+        path_states,
+        path_edges,
+    } = input;
     if path_states.first().map(String::as_str) != Some(start)
         || path_states.last().map(String::as_str) != Some(goal)
         || path_states.len() != path_edges.len() + 1
@@ -498,18 +506,30 @@ fn verify_witness_path(
     sum == *d_star
 }
 
-#[allow(clippy::too_many_arguments)]
-fn verify_optimal_graph(
-    filtered_edges: &[(usize, &StateGraphEdgeSpec, usize, usize)],
-    states: &[crate::ir::migration_plan::StateGraphStateSpec],
+struct OptimalGraphVerifyInput<'a> {
+    filtered_edges: &'a [(usize, &'a StateGraphEdgeSpec, usize, usize)],
+    states: &'a [crate::ir::migration_plan::StateGraphStateSpec],
     start_i: usize,
     goal_i: usize,
     rho_star: u64,
-    da: &[Option<Rat>],
-    db: &[Option<Rat>],
-    d_star: &Rat,
-    opt_edges: &[OptimalWordEdgeEntry],
-) -> bool {
+    da: &'a [Option<Rat>],
+    db: &'a [Option<Rat>],
+    d_star: &'a Rat,
+    opt_edges: &'a [OptimalWordEdgeEntry],
+}
+
+fn verify_optimal_graph(input: OptimalGraphVerifyInput<'_>) -> bool {
+    let OptimalGraphVerifyInput {
+        filtered_edges,
+        states,
+        start_i,
+        goal_i,
+        rho_star,
+        da,
+        db,
+        d_star,
+        opt_edges,
+    } = input;
     let zero = Rat::from_int(BigInt::from(0));
     if da[start_i].as_ref() != Some(&zero) || db[goal_i].as_ref() != Some(&zero) {
         return false;

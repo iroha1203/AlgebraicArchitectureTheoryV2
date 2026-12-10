@@ -5,7 +5,8 @@
 //! 反証時は普遍座標環反例に加え、1 変数重根での形式微分による双対数環反例も一般構成する。
 
 use crate::algebra::{
-    ExprBindings, FpElem, GroebnerBasis, Monomial, MonomialOrder, Poly, Rat, RingCoeff, VarOrder,
+    ExprBindings, FpElem, GroebnerBasis, GroebnerBasisField, Monomial, MonomialOrder, Poly, Rat,
+    VarOrder,
 };
 use crate::ir::family::{CheckedFamilySpec, GoodnessSpec, RealizationSpace};
 use crate::ir::result::SilenceReason;
@@ -22,7 +23,7 @@ use crate::solver::preservation::{
 };
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// 指定候補 $c$ が全係数移送安定集合 $\mathcal{R}(R)$・確定集合 $\mathcal{R}_{\mathrm{dec}}(R)$ に属するか判定する。
 pub(crate) fn evaluate_universal_ring(
@@ -428,45 +429,17 @@ fn check_dense_terms(len: usize, max_terms: usize) -> Result<(), SilenceReason> 
     Ok(())
 }
 
-fn check_fp_poly_limits(p: &Poly<FpElem>) -> Result<(), SilenceReason> {
-    let limits = crate::limits::active_limits();
-    let terms = p.terms().len();
-    if terms > limits.max_poly_terms {
-        return Err(SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_poly_terms".to_owned(),
-            limit: limits.max_poly_terms as u64,
-            observed: terms as u64,
-            detail: format!(
-                "Fp polynomial term count {terms} > {}",
-                limits.max_poly_terms
-            ),
-        });
-    }
-    let mod_bits = p.zero_coeff().modulus().bits();
-    if mod_bits > limits.max_bigint_bits {
-        return Err(SilenceReason::ResourceLimitExceeded {
-            limit_name: "max_bigint_bits".to_owned(),
-            limit: limits.max_bigint_bits,
-            observed: mod_bits,
-            detail: format!(
-                "Fp modulus bit length {mod_bits} > {}",
-                limits.max_bigint_bits
-            ),
-        });
-    }
-    Ok(())
-}
-
 fn poly_to_dense_q(p: &Poly<Rat>) -> Result<Vec<Rat>, SilenceReason> {
     if p.is_zero() {
         return Ok(vec![]);
     }
-    let limits = crate::limits::active_limits();
+    let (max_poly_terms, max_bigint_bits) =
+        crate::control::limit_get(|l| (l.max_poly_terms, l.max_bigint_bits));
     let deg = p.total_degree() as usize;
-    check_dense_terms(deg.saturating_add(1), limits.max_poly_terms)?;
+    check_dense_terms(deg.saturating_add(1), max_poly_terms)?;
     let mut coeffs = vec![Rat::zero(); deg + 1];
     for (m, c) in p.terms() {
-        check_rat_bits(c, limits.max_bigint_bits)?;
+        check_rat_bits(c, max_bigint_bits)?;
         coeffs[m.exps()[0] as usize] = c.clone();
     }
     while coeffs.last().is_some_and(Rat::is_zero) {
@@ -694,8 +667,16 @@ fn eval_universal_fp(
         );
     }
 
-    let gb = fp_groebner(&gens, MonomialOrder::Grevlex)?;
-    if fp_basis_contains_one(&gb, MonomialOrder::Grevlex) {
+    let limits = crate::control::active_limits_rc();
+    let gb = GroebnerBasisField::compute_with_limits(
+        &gens,
+        ext_vars.clone(),
+        MonomialOrder::Grevlex,
+        zero_fp.clone(),
+        &limits,
+    )
+    .map_err(map_algebra_silence)?;
+    if gb.contains_one() {
         return Ok(UniversalRingStabilityResult {
             evaluated: true,
             stable: Some(true),
@@ -711,7 +692,9 @@ fn eval_universal_fp(
     let mut nonzero_residuals = Vec::new();
     for eq_e in good_eq_exprs {
         let p = Poly::from_expr_fp(eq_e, &ext_bind, modulus).map_err(map_algebra_silence)?;
-        let rem = fp_reduce(&p, &gb, MonomialOrder::Grevlex)?;
+        let rem = gb
+            .normal_form_with_limits(&p, &limits)
+            .map_err(map_algebra_silence)?;
         if !rem.is_zero() {
             nonzero_residuals.push(rem.display(&ext_vars, MonomialOrder::Grevlex));
         }
@@ -720,8 +703,15 @@ fn eval_universal_fp(
         let h = Poly::from_expr_fp(inv_e, &ext_bind, modulus).map_err(map_algebra_silence)?;
         let mut with_h = gens.clone();
         with_h.push(h.clone());
-        let h_gb = fp_groebner(&with_h, MonomialOrder::Grevlex)?;
-        if !fp_basis_contains_one(&h_gb, MonomialOrder::Grevlex) {
+        let h_gb = GroebnerBasisField::compute_with_limits(
+            &with_h,
+            ext_vars.clone(),
+            MonomialOrder::Grevlex,
+            zero_fp.clone(),
+            &limits,
+        )
+        .map_err(map_algebra_silence)?;
+        if !h_gb.contains_one() {
             nonzero_residuals.push(format!(
                 "non_unit({})",
                 h.display(&ext_vars, MonomialOrder::Grevlex)
@@ -758,146 +748,10 @@ fn eval_universal_fp(
     })
 }
 
-fn fp_make_monic(poly: &Poly<FpElem>, order: MonomialOrder) -> Poly<FpElem> {
-    let Some((_, lc)) = poly.leading_term(order) else {
-        return poly.clone();
-    };
-    if lc.is_one() {
-        return poly.clone();
-    }
-    let inv = lc.inv().expect("leading coefficient in Fp is nonzero");
-    poly.scale(&inv)
-}
-
-fn fp_basis_contains_one(basis: &[Poly<FpElem>], order: MonomialOrder) -> bool {
-    basis
-        .iter()
-        .any(|p| p.leading_term(order).is_some_and(|(m, _)| m.is_one()))
-}
-
-fn fp_reduce(
-    target: &Poly<FpElem>,
-    basis: &[Poly<FpElem>],
-    order: MonomialOrder,
-) -> Result<Poly<FpElem>, SilenceReason> {
-    check_fp_poly_limits(target)?;
-    let mut cur = target.clone();
-    let mut rem = Poly::zero(target.num_vars(), target.zero_coeff().clone());
-    while let Some((lm_cur, lc_cur)) = cur.leading_term(order) {
-        crate::control::check_cancelled("robustness_fp_reduce").map_err(map_algebra_silence)?;
-        let lm_cur = lm_cur.clone();
-        let lc_cur = lc_cur.clone();
-        let mut divided = false;
-        for g in basis {
-            if let Some((lm_g, lc_g)) = g.leading_term(order)
-                && let Some(shift) = lm_cur.div_exact(lm_g)
-            {
-                let inv_g = lc_g.inv().expect("nonzero divisor lc");
-                let factor = lc_cur.mul_ref(&inv_g);
-                cur.checked_sub_mul_term_assign(g, &shift, &factor)
-                    .map_err(map_algebra_silence)?;
-                check_fp_poly_limits(&cur)?;
-                divided = true;
-                break;
-            }
-        }
-        if !divided {
-            cur.remove_term(&lm_cur);
-            rem.add_term(lm_cur, lc_cur);
-            check_fp_poly_limits(&rem)?;
-        }
-    }
-    Ok(rem)
-}
-
-fn fp_groebner(
-    generators: &[Poly<FpElem>],
-    order: MonomialOrder,
-) -> Result<Vec<Poly<FpElem>>, SilenceReason> {
-    let mut basis: Vec<Poly<FpElem>> = Vec::new();
-    let mut lms: Vec<Monomial> = Vec::new();
-    for g in generators {
-        crate::control::check_cancelled("robustness_fp_groebner").map_err(map_algebra_silence)?;
-        if g.is_zero() {
-            continue;
-        }
-        check_fp_poly_limits(g)?;
-        let m = fp_make_monic(g, order);
-        let Some((lm, _)) = m.leading_term(order) else {
-            continue;
-        };
-        let lm = lm.clone();
-        if lm.is_one() {
-            return Ok(vec![m]);
-        }
-        lms.push(lm);
-        basis.push(m);
-    }
-    let mut pairs: Vec<(usize, usize)> = Vec::new();
-    for i in 0..basis.len() {
-        for j in (i + 1)..basis.len() {
-            pairs.push((i, j));
-        }
-    }
-    let mut processed = 0usize;
-    let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
-    while let Some((i, j)) = pairs.pop() {
-        crate::control::check_cancelled("robustness_fp_groebner").map_err(map_algebra_silence)?;
-        let key = if i < j { (i, j) } else { (j, i) };
-        if !seen.insert(key) {
-            continue;
-        }
-        processed += 1;
-        let max_pairs = crate::limits::active_limits().max_buchberger_pairs;
-        if processed > max_pairs {
-            return Err(SilenceReason::ResourceLimitExceeded {
-                limit_name: "max_buchberger_pairs".to_owned(),
-                limit: max_pairs as u64,
-                observed: processed as u64,
-                detail: format!("Fp Buchberger ideal membership exceeded limit ({max_pairs})"),
-            });
-        }
-        let lm_i = &lms[i];
-        let lm_j = &lms[j];
-        if lm_i.gcd_is_one(lm_j) {
-            continue;
-        }
-        let lcm = lm_i.lcm(lm_j);
-        let shift_i = lcm.div_exact(lm_i).expect("lcm divisible");
-        let shift_j = lcm.div_exact(lm_j).expect("lcm divisible");
-        let one = basis[0].zero_coeff().one_like();
-        let mut s = basis[i]
-            .checked_mul_term(&shift_i, &one)
-            .map_err(map_algebra_silence)?;
-        s.checked_sub_mul_term_assign(&basis[j], &shift_j, &one)
-            .map_err(map_algebra_silence)?;
-        check_fp_poly_limits(&s)?;
-        let red = fp_reduce(&s, &basis, order)?;
-        if !red.is_zero() {
-            check_fp_poly_limits(&red)?;
-            let monic = fp_make_monic(&red, order);
-            let Some((new_lm, _)) = monic.leading_term(order) else {
-                continue;
-            };
-            let new_lm = new_lm.clone();
-            let is_unit = new_lm.is_one();
-            let new_idx = basis.len();
-            for prev in 0..new_idx {
-                pairs.push((prev, new_idx));
-            }
-            lms.push(new_lm);
-            basis.push(monic);
-            if is_unit {
-                return Ok(vec![basis.pop().expect("unit pushed")]);
-            }
-        }
-    }
-    Ok(basis)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::algebra::Monomial;
     use crate::control::{with_active_control, with_active_limits};
     use crate::limits::ShigureLimits;
     use archsig_common::control::Control;
@@ -930,19 +784,28 @@ mod tests {
                 if limit_name == "max_bigint_bits"
         ));
 
-        // 3. Fp Groebner cancellation & term limit
+        // 3. Fp Groebner cancellation & term limit (via unified GroebnerBasisField)
+        let vars = VarOrder::new(vec!["x".into(), "y".into()]).unwrap();
         let p = BigUint::from(7u32);
         let z = FpElem::zero(p.clone()).expect("prime 7");
         let one = FpElem::one(p).expect("prime 7");
         let mut g1 = Poly::zero(2, z.clone());
         g1.add_term(Monomial::from_exps(vec![2, 0]), one.clone());
         g1.add_term(Monomial::from_exps(vec![0, 1]), one.clone());
-        let mut g2 = Poly::zero(2, z);
+        let mut g2 = Poly::zero(2, z.clone());
         g2.add_term(Monomial::from_exps(vec![1, 1]), one.clone());
         g2.add_term(Monomial::from_exps(vec![0, 0]), one);
 
         let fp_cancel = with_active_control(&ctl, || {
-            fp_groebner(&[g1.clone(), g2.clone()], MonomialOrder::Grevlex)
+            let lim = crate::control::active_limits_rc();
+            GroebnerBasisField::compute_with_limits(
+                &[g1.clone(), g2.clone()],
+                vars.clone(),
+                MonomialOrder::Grevlex,
+                z.clone(),
+                &lim,
+            )
+            .map_err(map_algebra_silence)
         });
         assert!(matches!(
             fp_cancel,
@@ -955,12 +818,20 @@ mod tests {
             ..ShigureLimits::default()
         };
         let fp_terms = with_active_limits(&tight_terms, || {
-            fp_groebner(&[g1, g2], MonomialOrder::Grevlex)
+            let lim = crate::control::active_limits_rc();
+            GroebnerBasisField::compute_with_limits(
+                &[g1, g2],
+                vars,
+                MonomialOrder::Grevlex,
+                z,
+                &lim,
+            )
+            .map_err(map_algebra_silence)
         });
         assert!(matches!(
-            fp_terms,
-            Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
-                if limit_name == "max_poly_terms"
+        fp_terms,
+        Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_poly_terms"
         ));
     }
 }

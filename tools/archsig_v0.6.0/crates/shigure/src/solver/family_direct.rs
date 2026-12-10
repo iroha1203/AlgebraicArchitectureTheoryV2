@@ -12,12 +12,12 @@ use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::context::{collect_presentation_params, display_polys};
 use crate::solver::family_eval::{EnumCandidate, EnumRealization, ScalarVal, eval_expr_at};
-use crate::solver::family_existential::evaluate_existential_point;
+use crate::solver::family_existential::{ExistentialPointInput, evaluate_existential_point};
 use crate::solver::preservation::{
     build_preservation_obligations, compute_preservation_locus_q, extract_closed_residuals_fp,
     extract_closed_residuals_z, substitute_poly_expr,
 };
-use crate::solver::restore_format::substitute_comparison_pair;
+use crate::solver::restore::substitute_comparison_pair;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 単一組 $(u, c)$ 上で `GoodnessSpec`（`Direct` / `Existential`、raw 列評価含む）を実行する。
@@ -122,17 +122,17 @@ pub(crate) fn evaluate_goodness_at_point(
             invertibles,
             preservation,
             ..
-        } => evaluate_existential_point(
+        } => evaluate_existential_point(ExistentialPointInput {
             equations,
             invertibles,
-            preservation.as_ref(),
+            preservation: preservation.as_ref(),
             w_names,
-            &uc_subst,
+            uc_subst: &uc_subst,
             realization,
             candidate,
             domain,
             point_domain,
-        ),
+        }),
     }
 }
 

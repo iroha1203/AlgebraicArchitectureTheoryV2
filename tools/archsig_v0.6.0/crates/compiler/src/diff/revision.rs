@@ -81,7 +81,7 @@ pub(crate) fn run_diff_revision(
         let mut fields = BTreeSet::new();
         for inv in &invs {
             fields.extend(
-                analyze_invariant_support(ctx.ir, &base_snap.using_schemas, inv)
+                analyze_invariant_support(ctx.ir, inv)
                     .support_fields
                     .into_iter(),
             );

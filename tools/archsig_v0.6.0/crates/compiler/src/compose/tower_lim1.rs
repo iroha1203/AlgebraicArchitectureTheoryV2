@@ -384,7 +384,6 @@ fn extract_step_from_corr(
     let env = PolyLowerEnv {
         ir: ctx.ir,
         snapshot_id: None,
-        module_name: &corr.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: BTreeSet::new(),
@@ -448,11 +447,42 @@ fn extract_step_from_corr(
     let mut assigned_rows = vec![false; d];
 
     for eq in &relation_eqs {
-        let (row, rhs) = match poly_to_affine_row(eq, var_order.vars(), domain) {
-            Ok(pair) => pair,
-            Err(e) => {
+        let (row, rhs) = match run_shigure_guarded(ctx.ir, ctx.control, || {
+            poly_to_affine_row(eq, var_order.vars(), domain)
+        }) {
+            Ok(Ok(pair)) => pair,
+            Ok(Err(e)) => {
                 fatal_tower_lower_err(e)?;
                 return Ok(None);
+            }
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Err(MigrateTowerOutcome::Interrupted(signal, detail));
+            }
+            Err(EvalError::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                guarded_operations,
+                detail,
+                ..
+            }) => {
+                return Err(MigrateTowerOutcome::Undetermined(
+                    crate::compose::ComposeUndetPayload::from_eval(
+                        code,
+                        limit_info,
+                        missing_slots,
+                        guarded_operations,
+                        detail,
+                    ),
+                ));
+            }
+            Err(e) => {
+                return Err(MigrateTowerOutcome::Undetermined(
+                    crate::compose::ComposeUndetPayload::simple(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        e.to_string(),
+                    ),
+                ));
             }
         };
         let left_nz: Vec<usize> = (0..d).filter(|&i| !row[i].is_zero()).collect();

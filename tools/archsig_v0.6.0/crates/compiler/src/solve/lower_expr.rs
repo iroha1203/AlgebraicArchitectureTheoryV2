@@ -38,7 +38,7 @@ pub(crate) fn expr_touches_mutable_or_search(expr: &TypedExpr, ctx: &MutableScan
     let _ = (ctx.module_name, ctx.using_schemas);
     let mut param_types = BTreeMap::new();
     for (pname, pty) in ctx.entity_params {
-        if let Some(tq) = entity_or_arrow_qname(pty) {
+        if let Some(tq) = pty.target_qname() {
             param_types.insert(pname.as_str(), tq);
         }
     }
@@ -74,7 +74,7 @@ fn scan_expr_mutable(
             };
             let mut sub_pt = BTreeMap::new();
             for ((vp, vty), arg) in v.params.iter().zip(args) {
-                if let Some(tq) = entity_or_arrow_qname(vty) {
+                if let Some(tq) = vty.target_qname() {
                     sub_pt.insert(vp.as_str(), tq);
                 } else if let TypedExprKind::Var(orig) = &arg.kind
                     && let Some(&tq) = param_types.get(orig.as_str())
@@ -143,7 +143,7 @@ fn scan_expr_mutable(
             let mut next_sv = search_set.clone();
             next_sv.remove(var.as_str());
             if let TypedQuantDomain::Type(rty) = domain
-                && let Some(tq) = entity_or_arrow_qname(rty)
+                && let Some(tq) = rty.target_qname()
             {
                 next_pt.insert(var.as_str(), tq);
             } else {
@@ -786,8 +786,8 @@ fn lower_quant_constraint(
 fn eval_ground_collection(
     ir: &UnifiedIr,
     snap_id: &str,
-    module_name: &str,
-    snap: &IrSnapshot,
+    _module_name: &str,
+    _snap: &IrSnapshot,
     col_expr: &TypedExpr,
     control: &Control,
 ) -> Result<Vec<IrValue>, SolveLowerOutcome> {
@@ -796,8 +796,6 @@ fn eval_ground_collection(
         snapshot_id: snap_id,
         overlay: None,
         post_overlay: None,
-        module_name,
-        using_schemas: &snap.using_schemas,
         control: Some(control),
         excluded_subjects: None,
     };
@@ -841,7 +839,6 @@ fn eval_ground_collection(
 pub(crate) struct TupleEnvArgs<'a> {
     pub(crate) ir: &'a UnifiedIr,
     pub(crate) snap_id: &'a str,
-    pub(crate) module_name: &'a str,
     pub(crate) snap: &'a IrSnapshot,
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) tup: &'a BTreeMap<String, String>,
@@ -898,7 +895,6 @@ pub(crate) fn build_tuple_poly_env_with_collector<'a>(
     PolyLowerEnv {
         ir: args.ir,
         snapshot_id: Some(args.snap_id),
-        module_name: args.module_name,
         domain: args.domain.clone(),
         var_polys: BTreeMap::new(),
         entity_params: args.tup.keys().cloned().collect(),
@@ -956,8 +952,8 @@ pub(crate) enum WhenEvalResult {
 pub(crate) fn eval_fixed_when(
     ir: &UnifiedIr,
     snap_id: &str,
-    module_name: &str,
-    snap: &IrSnapshot,
+    _module_name: &str,
+    _snap: &IrSnapshot,
     wexpr: &TypedExpr,
     tup: &BTreeMap<String, String>,
     control: &Control,
@@ -967,8 +963,6 @@ pub(crate) fn eval_fixed_when(
         snapshot_id: snap_id,
         overlay: None,
         post_overlay: None,
-        module_name,
-        using_schemas: &snap.using_schemas,
         control: Some(control),
         excluded_subjects: None,
     };
@@ -1070,16 +1064,6 @@ pub(crate) fn map_poly_lower_code(e: &PolyLowerError) -> UndeterminedCode {
         | PolyLowerError::EqualityExpected(_)
         | PolyLowerError::Nonlinear(_)
         | PolyLowerError::Cancelled { .. } => UndeterminedCode::ApplicabilityConditionNotMet,
-    }
-}
-
-pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
-    match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => Some(q.as_str()),
-        _ => None,
     }
 }
 
@@ -1260,7 +1244,6 @@ impl<'a> ChangeConstraintLowerer<'a> {
             TupleEnvArgs {
                 ir: self.ir,
                 snap_id: self.snap_id,
-                module_name: call.module_name,
                 snap: self.snap,
                 domain: self.domain,
                 tup: call.tup,
@@ -1312,7 +1295,6 @@ impl<'a> ChangeConstraintLowerer<'a> {
                 TupleEnvArgs {
                     ir: self.ir,
                     snap_id: self.snap_id,
-                    module_name: &vw.module,
                     snap: self.snap,
                     domain: self.domain,
                     tup,
@@ -1326,7 +1308,6 @@ impl<'a> ChangeConstraintLowerer<'a> {
                 TupleEnvArgs {
                     ir: self.ir,
                     snap_id: self.snap_id,
-                    module_name: &vw.module,
                     snap: self.snap,
                     domain: self.domain,
                     tup,

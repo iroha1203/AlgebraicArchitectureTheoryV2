@@ -9,7 +9,6 @@ use crate::ir::result::migration::{
 use crate::solver::migration_tree_groupoid::{advance_tuple, verify_global_assignment};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn recover_and_verify_groupoid(
     spec: &TreeGroupoidSpec,
     g: &TreeGroupoidAlgoSpec,

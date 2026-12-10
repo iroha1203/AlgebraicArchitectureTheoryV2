@@ -279,71 +279,69 @@ pub(super) fn has_coord_completion(
     let mut env: Vec<Option<NormScalar>> = vec![None; reduced_space.names.len()];
     let mut steps = 0usize;
     backtrack_exists(
+        &BacktrackExistsCtx {
+            allowed_by_coord: &active_allowed,
+            by_depth: &by_depth,
+            domain,
+            max_backtrack_steps,
+            limit_name,
+        },
         0,
-        &active_allowed,
-        &by_depth,
-        domain,
-        max_backtrack_steps,
-        limit_name,
         &mut steps,
         &mut env,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-fn backtrack_exists(
-    idx: usize,
-    allowed_by_coord: &[Vec<NormScalar>],
-    by_depth: &[Vec<CompiledPredicate>],
-    domain: &CoeffDomain,
+struct BacktrackExistsCtx<'a> {
+    allowed_by_coord: &'a [Vec<NormScalar>],
+    by_depth: &'a [Vec<CompiledPredicate>],
+    domain: &'a CoeffDomain,
     max_backtrack_steps: usize,
     limit_name: &'static str,
+}
+
+fn backtrack_exists(
+    ctx: &BacktrackExistsCtx<'_>,
+    idx: usize,
     steps: &mut usize,
     env: &mut [Option<NormScalar>],
 ) -> Result<bool, SilenceReason> {
     crate::control::check_cancelled_silence("revision completion backtrack")?;
-    for pred in &by_depth[idx] {
-        if !pred.holds(env, domain) {
+    for pred in &ctx.by_depth[idx] {
+        if !pred.holds(env, ctx.domain) {
             *steps += 1;
-            if *steps > max_backtrack_steps {
+            if *steps > ctx.max_backtrack_steps {
                 return Err(SilenceReason::ResourceLimitExceeded {
-                    limit_name: limit_name.to_owned(),
-                    limit: max_backtrack_steps as u64,
+                    limit_name: ctx.limit_name.to_owned(),
+                    limit: ctx.max_backtrack_steps as u64,
                     observed: *steps as u64,
                     detail: format!(
-                        "consistency backtrack exceeded step limit ({max_backtrack_steps})"
+                        "consistency backtrack exceeded step limit ({})",
+                        ctx.max_backtrack_steps
                     ),
                 });
             }
             return Ok(false);
         }
     }
-    if idx == allowed_by_coord.len() {
+    if idx == ctx.allowed_by_coord.len() {
         *steps += 1;
-        if *steps > max_backtrack_steps {
+        if *steps > ctx.max_backtrack_steps {
             return Err(SilenceReason::ResourceLimitExceeded {
-                limit_name: limit_name.to_owned(),
-                limit: max_backtrack_steps as u64,
+                limit_name: ctx.limit_name.to_owned(),
+                limit: ctx.max_backtrack_steps as u64,
                 observed: *steps as u64,
                 detail: format!(
-                    "consistency backtrack exceeded step limit ({max_backtrack_steps})"
+                    "consistency backtrack exceeded step limit ({})",
+                    ctx.max_backtrack_steps
                 ),
             });
         }
         return Ok(true);
     }
-    for val in &allowed_by_coord[idx] {
+    for val in &ctx.allowed_by_coord[idx] {
         env[idx] = Some(val.clone());
-        if backtrack_exists(
-            idx + 1,
-            allowed_by_coord,
-            by_depth,
-            domain,
-            max_backtrack_steps,
-            limit_name,
-            steps,
-            env,
-        )? {
+        if backtrack_exists(ctx, idx + 1, steps, env)? {
             env[idx] = None;
             return Ok(true);
         }
@@ -369,35 +367,40 @@ pub(super) fn enumerate_coord_completions_with_limit(
     let by_depth = compile_constraints_by_depth(&space, constraints, domain)?;
     let mut env: Vec<Option<NormScalar>> = vec![None; space.names.len()];
     let mut out = Vec::new();
-    let max_steps = crate::limits::active_limits().max_subset_steps;
+    let max_steps = crate::control::limit_get(|l| l.max_subset_steps);
     let mut steps = 0usize;
     backtrack_all(
+        &BacktrackAllCtx {
+            names: &space.names,
+            allowed_by_coord: &allowed_by_coord,
+            by_depth: &by_depth,
+            domain,
+            max_completions,
+            max_steps,
+            limit_name,
+        },
         0,
-        &space.names,
-        &allowed_by_coord,
-        &by_depth,
-        domain,
-        max_completions,
-        max_steps,
         &mut steps,
-        limit_name,
         &mut env,
         &mut out,
     )?;
     Ok(out)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn backtrack_all(
-    idx: usize,
-    names: &[String],
-    allowed_by_coord: &[Vec<NormScalar>],
-    by_depth: &[Vec<CompiledPredicate>],
-    domain: &CoeffDomain,
+struct BacktrackAllCtx<'a> {
+    names: &'a [String],
+    allowed_by_coord: &'a [Vec<NormScalar>],
+    by_depth: &'a [Vec<CompiledPredicate>],
+    domain: &'a CoeffDomain,
     max_completions: usize,
     max_steps: usize,
-    steps: &mut usize,
     limit_name: &'static str,
+}
+
+fn backtrack_all(
+    ctx: &BacktrackAllCtx<'_>,
+    idx: usize,
+    steps: &mut usize,
     env: &mut [Option<NormScalar>],
     out: &mut Vec<BTreeMap<String, NormScalar>>,
 ) -> Result<(), SilenceReason> {
@@ -405,30 +408,36 @@ fn backtrack_all(
     if *steps & 63 == 1 {
         crate::control::check_cancelled_silence("revision completion backtrack")?;
     }
-    if *steps > max_steps {
+    if *steps > ctx.max_steps {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_subset_steps".to_owned(),
-            limit: max_steps as u64,
+            limit: ctx.max_steps as u64,
             observed: *steps as u64,
-            detail: format!("completion backtrack exceeded step limit ({max_steps})"),
+            detail: format!(
+                "completion backtrack exceeded step limit ({})",
+                ctx.max_steps
+            ),
         });
     }
-    for pred in &by_depth[idx] {
-        if !pred.holds(env, domain) {
+    for pred in &ctx.by_depth[idx] {
+        if !pred.holds(env, ctx.domain) {
             return Ok(());
         }
     }
-    if idx == allowed_by_coord.len() {
-        if out.len() >= max_completions {
+    if idx == ctx.allowed_by_coord.len() {
+        if out.len() >= ctx.max_completions {
             return Err(SilenceReason::ResourceLimitExceeded {
-                limit_name: limit_name.to_owned(),
-                limit: max_completions as u64,
+                limit_name: ctx.limit_name.to_owned(),
+                limit: ctx.max_completions as u64,
                 observed: (out.len() + 1) as u64,
-                detail: format!("completion count exceeds max_completions ({max_completions})"),
+                detail: format!(
+                    "completion count exceeds max_completions ({})",
+                    ctx.max_completions
+                ),
             });
         }
         let mut map = BTreeMap::new();
-        for (i, name) in names.iter().enumerate() {
+        for (i, name) in ctx.names.iter().enumerate() {
             if let Some(v) = &env[i] {
                 map.insert(name.clone(), v.clone());
             }
@@ -436,21 +445,9 @@ fn backtrack_all(
         out.push(map);
         return Ok(());
     }
-    for val in &allowed_by_coord[idx] {
+    for val in &ctx.allowed_by_coord[idx] {
         env[idx] = Some(val.clone());
-        backtrack_all(
-            idx + 1,
-            names,
-            allowed_by_coord,
-            by_depth,
-            domain,
-            max_completions,
-            max_steps,
-            steps,
-            limit_name,
-            env,
-            out,
-        )?;
+        backtrack_all(ctx, idx + 1, steps, env, out)?;
     }
     env[idx] = None;
     Ok(())

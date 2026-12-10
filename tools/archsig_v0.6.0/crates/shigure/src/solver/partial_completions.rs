@@ -206,13 +206,15 @@ pub(super) fn enumerate_completions_for_records(
     };
 
     backtrack_completions(
+        &CompletionBacktrackCtx {
+            vars: &vars,
+            fin,
+            records,
+            enforce_limit,
+            max_c,
+            max_steps,
+        },
         0,
-        &vars,
-        fin,
-        records,
-        enforce_limit,
-        max_c,
-        max_steps,
         &mut steps,
         &mut cur,
         &mut results,
@@ -224,7 +226,7 @@ fn build_decision_vars(
     fin: &FinitePartialPresentation,
     records: &[PartialRecordSpec],
 ) -> Result<Vec<DecisionVar>, SilenceReason> {
-    let max_tuples = crate::limits::active_limits().max_subset_steps;
+    let max_tuples = crate::control::limit_get(|l| l.max_subset_steps);
     let mut pinned_slots: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for rec in records {
         if let PartialRecordKind::SlotAssignment { slot, value } = &rec.kind {
@@ -330,15 +332,18 @@ fn build_decision_vars(
     Ok(vars)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn backtrack_completions(
-    idx: usize,
-    vars: &[DecisionVar],
-    fin: &FinitePartialPresentation,
-    records: &[PartialRecordSpec],
+struct CompletionBacktrackCtx<'a> {
+    vars: &'a [DecisionVar],
+    fin: &'a FinitePartialPresentation,
+    records: &'a [PartialRecordSpec],
     enforce_limit: bool,
     max_c: usize,
     max_steps: usize,
+}
+
+fn backtrack_completions(
+    ctx: &CompletionBacktrackCtx<'_>,
+    idx: usize,
     steps: &mut usize,
     cur: &mut CompleteFiniteWorld,
     out: &mut Vec<CompleteFiniteWorld>,
@@ -347,51 +352,43 @@ fn backtrack_completions(
     if *steps & 63 == 1 {
         crate::control::check_cancelled_silence("finite completions")?;
     }
-    if *steps > max_steps {
+    if *steps > ctx.max_steps {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_subset_steps".to_owned(),
-            limit: max_steps as u64,
+            limit: ctx.max_steps as u64,
             observed: *steps as u64,
-            detail: format!("finite completions backtrack exceeded step limit ({max_steps})"),
+            detail: format!(
+                "finite completions backtrack exceeded step limit ({})",
+                ctx.max_steps
+            ),
         });
     }
-    if !world_consistent_so_far(fin, records, cur) {
+    if !world_consistent_so_far(ctx.fin, ctx.records, cur) {
         return Ok(());
     }
-    if idx == vars.len() {
-        if !full_world_constraints_hold(fin, records, cur) {
+    if idx == ctx.vars.len() {
+        if !full_world_constraints_hold(ctx.fin, ctx.records, cur) {
             return Ok(());
         }
         out.push(cur.clone());
-        if enforce_limit && out.len() > max_c {
+        if ctx.enforce_limit && out.len() > ctx.max_c {
             return Err(SilenceReason::ResourceLimitExceeded {
                 limit_name: "max_completions".to_owned(),
-                limit: max_c as u64,
+                limit: ctx.max_c as u64,
                 observed: out.len() as u64,
-                detail: format!("finite completions exceed max_completions ({max_c})"),
+                detail: format!("finite completions exceed max_completions ({})", ctx.max_c),
             });
         }
         return Ok(());
     }
 
-    match &vars[idx] {
+    match &ctx.vars[idx] {
         DecisionVar::Slot { name, domain } => {
             for v in domain {
                 cur.slots.insert(name.clone(), v.clone());
-                backtrack_completions(
-                    idx + 1,
-                    vars,
-                    fin,
-                    records,
-                    enforce_limit,
-                    max_c,
-                    max_steps,
-                    steps,
-                    cur,
-                    out,
-                )?;
+                backtrack_completions(ctx, idx + 1, steps, cur, out)?;
                 cur.slots.remove(name);
-                if !enforce_limit && !out.is_empty() {
+                if !ctx.enforce_limit && !out.is_empty() {
                     return Ok(());
                 }
             }
@@ -406,23 +403,12 @@ fn backtrack_completions(
                     .get_mut(op_name)
                     .expect("op table")
                     .insert(args.clone(), opt.clone());
-                backtrack_completions(
-                    idx + 1,
-                    vars,
-                    fin,
-                    records,
-                    enforce_limit,
-                    max_c,
-                    max_steps,
-                    steps,
-                    cur,
-                    out,
-                )?;
+                backtrack_completions(ctx, idx + 1, steps, cur, out)?;
                 cur.op_tables
                     .get_mut(op_name)
                     .expect("op table")
                     .remove(args);
-                if !enforce_limit && !out.is_empty() {
+                if !ctx.enforce_limit && !out.is_empty() {
                     return Ok(());
                 }
             }
@@ -444,23 +430,12 @@ fn backtrack_completions(
                         .expect("rel table")
                         .remove(args);
                 }
-                backtrack_completions(
-                    idx + 1,
-                    vars,
-                    fin,
-                    records,
-                    enforce_limit,
-                    max_c,
-                    max_steps,
-                    steps,
-                    cur,
-                    out,
-                )?;
+                backtrack_completions(ctx, idx + 1, steps, cur, out)?;
                 cur.rel_tables
                     .get_mut(rel_name)
                     .expect("rel table")
                     .remove(args);
-                if !enforce_limit && !out.is_empty() {
+                if !ctx.enforce_limit && !out.is_empty() {
                     return Ok(());
                 }
             }
@@ -681,7 +656,7 @@ fn extract_and_verify_finite_mus(
     fin: &FinitePartialPresentation,
 ) -> Result<(Vec<Vec<String>>, bool), SilenceReason> {
     let n = fin.records.len();
-    let max_mus_records = crate::limits::active_limits().max_mus_records;
+    let max_mus_records = crate::control::limit_get(|l| l.max_mus_records);
     if n > max_mus_records {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_mus_records".to_owned(),

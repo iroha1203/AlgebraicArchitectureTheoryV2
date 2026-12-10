@@ -598,7 +598,7 @@ pub fn intersect_strata_lists(
                 if !next.contains(&candidate) {
                     crate::control::check_cancelled_silence("combined quotient strata")?;
                     next.push(candidate);
-                    let max_combined_strata = crate::limits::active_limits().max_combined_strata;
+                    let max_combined_strata = crate::control::limit_get(|l| l.max_combined_strata);
                     if next.len() > max_combined_strata {
                         return Err(SilenceReason::ResourceLimitExceeded {
                             limit_name: "max_combined_strata".to_owned(),
@@ -758,7 +758,7 @@ pub fn is_stratum_covered_by_union(
                     });
                 }
             }
-            let max_combined_strata = crate::limits::active_limits().max_combined_strata;
+            let max_combined_strata = crate::control::limit_get(|l| l.max_combined_strata);
             if next_rem.len() > max_combined_strata {
                 return Err(SilenceReason::ResourceLimitExceeded {
                     limit_name: "max_combined_strata".to_owned(),

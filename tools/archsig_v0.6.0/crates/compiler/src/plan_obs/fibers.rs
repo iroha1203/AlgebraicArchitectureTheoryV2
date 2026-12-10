@@ -210,8 +210,6 @@ pub(crate) fn run_plan_obs_check_fibers(
                 snapshot_id: &snap_id,
                 overlay: None,
                 post_overlay: None,
-                module_name: &inv.module,
-                using_schemas: &snap.using_schemas,
                 control: Some(ctx.control),
                 excluded_subjects: None,
             };
@@ -545,7 +543,7 @@ fn resolve_observers<'a>(
 fn eval_observers_for_subject(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
-    snap: &IrSnapshot,
+    _snap: &IrSnapshot,
     sid: &str,
     observers: &[ResolvedObserver<'_>],
     missing_slot_keys: &mut BTreeSet<SlotKey>,
@@ -564,8 +562,6 @@ fn eval_observers_for_subject(
                     snapshot_id: snap_id,
                     overlay: None,
                     post_overlay: None,
-                    module_name: &ex.module,
-                    using_schemas: &snap.using_schemas,
                     control: Some(ctx.control),
                     excluded_subjects: None,
                 };
@@ -605,8 +601,6 @@ fn eval_observers_for_subject(
                     snapshot_id: snap_id,
                     overlay: None,
                     post_overlay: None,
-                    module_name: &v.module,
-                    using_schemas: &snap.using_schemas,
                     control: Some(ctx.control),
                     excluded_subjects: None,
                 };
