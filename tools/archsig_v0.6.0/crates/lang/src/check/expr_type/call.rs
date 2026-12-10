@@ -1,6 +1,6 @@
 //! `Expr` 型検査：コンストラクタ値・関数/View 呼出検査。
 
-use super::{ExprCheckEnv, ViewSig, check_expr, types_ref_compatible};
+use super::{ExprCheckEnv, ViewSig, check_expr, is_ref_assignable};
 use crate::ast::expr::{Expr, ExprKind};
 use crate::ast::types::TypeRef;
 use crate::check::pattern::resolve_ctor_short_name;
@@ -283,7 +283,7 @@ fn check_call_args(
     for (idx, (arg_e, p_ty)) in args.iter().zip(params.iter()).enumerate() {
         let eff_p_ty = p_ty.map_owners(&mut |o| owner_subst.get(o).cloned());
         let typed_a = check_expr(arg_e, Some(&eff_p_ty), env, files)?;
-        if !types_ref_compatible(&typed_a.ty, &eff_p_ty) {
+        if !is_ref_assignable(&typed_a.ty, &eff_p_ty) {
             return Err(span_err(
                 files,
                 arg_e.span,

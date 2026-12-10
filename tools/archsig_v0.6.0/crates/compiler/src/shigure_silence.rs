@@ -11,6 +11,21 @@ pub(crate) fn build_adjust_limit_action(
     current: u64,
     observed: u64,
 ) -> NextAction {
+    if matches!(
+        limit_name,
+        "max_view_depth" | "max_eval_expr_depth" | "constraint_lowering_depth"
+    ) {
+        return NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "reduce_recursion_depth".to_owned(),
+                "simplify_scope".to_owned(),
+            ],
+            reason: format!(
+                "fixed recursion guard `{limit_name}` ({current}) exceeded (observed {observed}); reduce expression or data nesting depth"
+            ),
+        };
+    }
     let suggested = observed.max(current.saturating_mul(2)).max(2);
     NextAction::AdjustLimit {
         limit_name: limit_name.to_owned(),

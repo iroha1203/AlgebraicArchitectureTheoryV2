@@ -354,10 +354,13 @@ pub(crate) fn lower_constraint_formula(
             None
         }
         TypedExprKind::Binary { op, lhs, rhs }
-            if matches!(
-                op,
-                BinaryOp::LtEq | BinaryOp::GtEq | BinaryOp::Lt | BinaryOp::Gt
-            ) && acc.collector.is_none()
+            if depth == 0
+                && env.var_polys.is_empty()
+                && matches!(
+                    op,
+                    BinaryOp::LtEq | BinaryOp::GtEq | BinaryOp::Lt | BinaryOp::Gt
+                )
+                && acc.collector.is_none()
                 && !expr_touches_mutable_or_search(
                     expr,
                     &MutableScanCtx {

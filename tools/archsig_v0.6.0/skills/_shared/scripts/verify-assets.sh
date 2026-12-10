@@ -539,7 +539,6 @@ awk -v outdir="$ws_ref" '
         else if (idx == 3) target = outdir "/laws/layered.law"
         else if (idx == 4) target = outdir "/maps/layered.archmap"
         else target = ""
-        if (target != "") printf "" > target
         next
     }
     /^```[ \t]*$/ && in_blk {
@@ -548,7 +547,7 @@ awk -v outdir="$ws_ref" '
         next
     }
     in_blk && target != "" {
-        print >> target
+        print > target
     }
     END {
         if (idx != 4) exit 1

@@ -33,7 +33,7 @@ impl EvalDepthGuard {
                 archsig_ir::ResourceLimitInfo::new(
                     "max_eval_expr_depth",
                     MAX_EVAL_EXPR_DEPTH as u64,
-                    cur as u64,
+                    cur.saturating_add(1) as u64,
                 ),
                 format!(
                     "expression evaluation nesting depth exceeds maximum ({MAX_EVAL_EXPR_DEPTH})"
@@ -277,7 +277,7 @@ fn eval_expr_mut_inner(
                             archsig_ir::ResourceLimitInfo::new(
                                 "max_view_depth",
                                 MAX_VIEW_DEPTH as u64,
-                                depth as u64,
+                                depth.saturating_add(1) as u64,
                             ),
                             format!(
                                 "function call recursion depth exceeds maximum ({MAX_VIEW_DEPTH})"
@@ -291,14 +291,35 @@ fn eval_expr_mut_inner(
                             eval_args.len()
                         )));
                     }
+                    let (param_tys, ret_ty) = match &callee.ty {
+                        ResolvedType::Fn {
+                            params: ptys,
+                            ret: rty,
+                        } => (Some(ptys.as_slice()), Some(rty.as_ref())),
+                        _ => (None, None),
+                    };
                     let mut fn_env = BTreeMap::new();
-                    for (pname, aval) in params.iter().zip(eval_args.into_iter()) {
-                        fn_env.insert(pname.clone(), aval);
+                    for (idx, (pname, aval)) in params.iter().zip(eval_args.into_iter()).enumerate()
+                    {
+                        let coerced = match (aval, param_tys.and_then(|ts| ts.get(idx))) {
+                            (EvalVal::Known(iv), Some(pty)) => {
+                                EvalVal::Known(normalize_value_for_type(&iv, pty))
+                            }
+                            (v, _) => v,
+                        };
+                        fn_env.insert(pname.clone(), coerced);
                     }
-                    eval_expr_mut(ctx, &body_expr.0, &mut fn_env, trace, depth + 1)
+                    let res = eval_expr_mut(ctx, &body_expr.0, &mut fn_env, trace, depth + 1)?;
+                    Ok(match (res, ret_ty) {
+                        (EvalVal::Known(iv), Some(rty)) => {
+                            EvalVal::Known(normalize_value_for_type(&iv, rty))
+                        }
+                        (v, _) => v,
+                    })
                 }
-                EvalVal::Known(IrValue::Fn { body: None, .. }) => Err(EvalError::invalid(
-                    "fn literal is missing its typed body in evaluator",
+                EvalVal::Known(IrValue::Fn { body: None, .. }) => Err(EvalError::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "fn literal loaded from serialized handle overlay does not retain executable typed body",
                 )),
                 EvalVal::Known(_) => Err(EvalError::invalid("fn call target is not a function")),
             }
@@ -649,7 +670,7 @@ pub fn eval_view_call(
             archsig_ir::ResourceLimitInfo::new(
                 "max_view_depth",
                 MAX_VIEW_DEPTH as u64,
-                depth as u64,
+                depth.saturating_add(1) as u64,
             ),
             format!(
                 "view recursion limit exceeded ({MAX_VIEW_DEPTH}) at `{}`",

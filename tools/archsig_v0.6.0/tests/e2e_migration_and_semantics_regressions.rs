@@ -931,6 +931,23 @@ law L using S {
         out_bad_cmp.stdout
     );
 
+    let ws_bad_narrow = TempWs::new("i7071_bad_narrow")?;
+    let law_bad_narrow = r#"
+law L using S {
+  view need_owned(a: Account, oe: Owned<Entry, a>): Z = oe.delta;
+  invariant required bad_narrow(a: Account) {
+    need_owned(a, a.primary) >= 0
+  }
+}
+"#;
+    ws_bad_narrow.setup_ws(schema_s1, law_bad_narrow, map_s1)?;
+    let out_bad_narrow = run_cli_in(&ws_bad_narrow.root, &["status", "--no-root"]);
+    assert_eq!(
+        out_bad_narrow.exit_code, 65,
+        "Ref<Entry> must NOT narrow to Owned<Entry, a>: {}",
+        out_bad_narrow.stdout
+    );
+
     // --- S-2: Fn<(...) -> ...> literal retention & pure evaluation ---
     let ws_fn = TempWs::new("i7071_s2_fn")?;
     let schema_fn = r#"
@@ -1028,6 +1045,11 @@ law L using S {
     assert!(
         out_p1.stdout.contains("resource_limit_exceeded"),
         "expected resource_limit_exceeded: {}",
+        out_p1.stdout
+    );
+    assert!(
+        !out_p1.stdout.contains("--limit max_view_depth"),
+        "fixed max_view_depth must not suggest unknown --limit flag: {}",
         out_p1.stdout
     );
     let out_p1_if = run_cli_in(
