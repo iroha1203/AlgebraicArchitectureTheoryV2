@@ -461,7 +461,7 @@ pub fn compile_and_run_verify_with_jobs(
                     {
                         archsig_ir::finding_detail::guarded_ops_detail(
                             detail,
-                            Vec::new(),
+                            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
                             Some(&snap_id),
                         )
                     } else {
@@ -921,7 +921,7 @@ fn run_verify_eval_view(
                 .map(|k| MissingSlot {
                     snapshot: k.snapshot.clone(),
                     subject: k.subject.clone(),
-                    field: k.field.clone(),
+                    field: k.display_field(),
                     field_type: slot_key_to_ir_type(ctx.ir, k),
                     suggested_locations: out.locations.clone(),
                 })

@@ -445,7 +445,7 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             "f_sol_lower_undet",
             detail.clone(),
             detail.clone(),
-            Vec::new(),
+            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
             Some(snap_id),
         )
     } else {
@@ -654,7 +654,7 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
             "f_sol_undet",
             detail.clone(),
             detail.clone(),
-            Vec::new(),
+            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
             None,
         )
     } else {

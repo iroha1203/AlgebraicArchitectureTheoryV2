@@ -691,13 +691,25 @@ fn map_assembled_missing(
                     && let Some(subj) = s.subjects.get(oid)
                     && subj.fields.get(&key.field).is_some_and(FieldState::is_missing)
                 {
-                    out.insert(SlotKey::new(sid, oid, &key.field));
+                    out.insert(SlotKey {
+                        snapshot: sid.clone(),
+                        subject: oid.clone(),
+                        field: key.field.clone(),
+                        map_key: key.map_key.clone(),
+                    });
                 }
             }
-            if out.iter().all(|k| k.field != key.field)
+            if out
+                .iter()
+                .all(|k| k.field != key.field || k.map_key != key.map_key)
                 && let Some((sid, oid)) = asub.members.first()
             {
-                out.insert(SlotKey::new(sid, oid, &key.field));
+                out.insert(SlotKey {
+                    snapshot: sid.clone(),
+                    subject: oid.clone(),
+                    field: key.field.clone(),
+                    map_key: key.map_key.clone(),
+                });
             }
         }
     }

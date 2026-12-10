@@ -64,19 +64,7 @@ where
             } else {
                 (fallback_snap, "", s)
             };
-            if let Some(open) = fld.find('[')
-                && let Some(stripped) = fld.strip_suffix(']')
-                && open > 0
-            {
-                Some(SlotKey::with_map_key(
-                    snap,
-                    subj,
-                    &fld[..open],
-                    &stripped[open + 1..],
-                ))
-            } else {
-                Some(SlotKey::new(snap, subj, fld))
-            }
+            Some(SlotKey::from_display_field(snap, subj, fld))
         })
         .collect()
 }
@@ -660,7 +648,9 @@ pub fn finalize_undetermined_outcome(
     if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
         return finalize_guarded_undetermined_outcome(ctx, cache_key, args, Vec::new(), None);
     }
-    let finding = if let Some(info) = &args.limit_info {
+    let finding = if args.code == UndeterminedCode::ResourceLimitExceeded
+        && let Some(info) = &args.limit_info
+    {
         make_resource_limit_finding(
             format!("{}.undetermined.0", args.command),
             format!("{}: undetermined ({})", args.command, args.code.as_str()),

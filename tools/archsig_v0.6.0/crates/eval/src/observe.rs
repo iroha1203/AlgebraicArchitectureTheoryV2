@@ -93,7 +93,7 @@ pub fn plan_needed_observations(
                     && k.display_field() == sug.field
             })
             .cloned()
-            .unwrap_or_else(|| SlotKey::new(&sug.snapshot, &sug.subject, &sug.field))
+            .unwrap_or_else(|| SlotKey::from_display_field(&sug.snapshot, &sug.subject, &sug.field))
     };
     let minimal_for_feasibility: Vec<SlotKey> =
         suggestions.iter().take(1).map(key_for_suggestion).collect();

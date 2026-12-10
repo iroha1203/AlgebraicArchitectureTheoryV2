@@ -768,7 +768,7 @@ fn finalize_finite_undetermined(
             "f_fin_undet",
             detail.clone(),
             detail.clone(),
-            Vec::new(),
+            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
             Some(snap_id),
         )
     } else {

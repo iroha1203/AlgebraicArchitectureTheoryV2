@@ -1409,3 +1409,113 @@ archmap MKleene using SKleene {
         "expected UnobservedDependency Finding.detail to contain missing_slots, got {or_detail_json}"
     );
 }
+
+#[test]
+fn issue7060_map_key_missing_slot_verify_to_plan_obs_roundtrip() {
+    let schema = r#"
+schema SMapObs version 1 {
+  entity E "e" {
+    weights: Map<Ref<E>, Z> "weights";
+    flag: Bool "flag";
+  }
+}
+"#;
+    let law = r#"
+law LMapObs using SMapObs {
+  expose ex(e: E) {
+    reads e.weights;
+    observe_cost e.weights = 7;
+  }
+  invariant required check_w(e: E) {
+    forall o: Ref<E>. e.weights[o] == 0
+  }
+  invariant required ok_flag(e: E) {
+    e.flag
+  }
+}
+"#;
+    let map = r#"
+archmap MMapObs using SMapObs {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      weights = map { @v1/e1 => 0 };
+      flag = true;
+    }
+  }
+  snapshot v2 extends v1 by o0 {
+    subject e2: E {
+      weights = map { @v2/e1 => 0, @v2/e2 => 0 };
+      flag = true;
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let tmp = common::TempDir::new("issue7060_map_key_roundtrip");
+    let ctx = common::test_ctx_with_state(&ir, Some(&tmp.path), &ctrl);
+
+    let (env_verify, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v2".to_owned()),
+            targets: vec!["LMapObs.check_w".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    env_verify
+        .validate(true)
+        .expect("verify envelope with missing map key must validate");
+    assert_eq!(env_verify.verdict, Verdict::Undetermined);
+    assert!(
+        env_verify
+            .missing_slots
+            .iter()
+            .any(|ms| ms.snapshot == "v2"
+                && ms.subject == "e1"
+                && ms.field == "weights[e2]"
+                && ms.field_type == "Z"),
+        "expected verify missing_slots to preserve weights[e2] and field_type Z, got {:?}",
+        env_verify.missing_slots
+    );
+
+    let handle = env_verify
+        .handle
+        .as_deref()
+        .expect("verify undetermined envelope must emit handle")
+        .to_owned();
+    let (env_obs, _) = compile_and_run_plan_obs(
+        &ctx,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromHandle,
+            from_handle: Some(handle),
+            targets: vec!["LMapObs.check_w".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    env_obs
+        .validate(true)
+        .expect("plan-obs envelope from map-key handle must validate");
+    assert!(
+        env_obs
+            .missing_slots
+            .iter()
+            .any(|ms| ms.snapshot == "v2"
+                && ms.subject == "e1"
+                && ms.field == "weights[e2]"
+                && ms.field_type == "Z"),
+        "expected plan-obs missing_slots to retain weights[e2] with field_type Z after --target filter, got {:?}",
+        env_obs.missing_slots
+    );
+    assert!(
+        env_obs
+            .candidates
+            .iter()
+            .any(|c| c.label == "v2.e1.weights[e2]" && c.cost.as_deref() == Some("7")),
+        "expected custom observe_cost 7 for v2.e1.weights[e2], got {:?}",
+        env_obs.candidates
+    );
+}

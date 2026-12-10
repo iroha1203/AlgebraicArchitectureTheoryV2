@@ -514,7 +514,7 @@ fn finalize_unobserved(
         .map(|k| MissingSlot {
             snapshot: k.snapshot.clone(),
             subject: k.subject.clone(),
-            field: k.field.clone(),
+            field: k.display_field(),
             field_type: slot_key_to_ir_type(ctx.ir, k),
             suggested_locations: ctx
                 .ir

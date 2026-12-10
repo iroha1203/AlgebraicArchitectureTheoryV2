@@ -313,7 +313,7 @@ fn run_plan_obs_from_handle(
         .envelope
         .missing_slots
         .iter()
-        .map(|ms| SlotKey::new(&ms.snapshot, &ms.subject, &ms.field))
+        .map(|ms| SlotKey::from_display_field(&ms.snapshot, &ms.subject, &ms.field))
         .collect();
     let snap_from_handle = loaded
         .stored
@@ -502,7 +502,7 @@ fn finalize_needed_outcome(
             field: s.field.clone(),
             field_type: archsig_eval::slot_key_to_ir_type(
                 ctx.ir,
-                &SlotKey::new(&s.snapshot, &s.subject, &s.field),
+                &SlotKey::from_display_field(&s.snapshot, &s.subject, &s.field),
             ),
             suggested_locations: s.suggested_locations.clone(),
         })
@@ -591,7 +591,7 @@ fn finalize_needed_outcome(
     let slot_key_set: BTreeSet<SlotKey> = outcome
         .missing_slots
         .iter()
-        .map(|s| SlotKey::new(&s.snapshot, &s.subject, &s.field))
+        .map(|s| SlotKey::from_display_field(&s.snapshot, &s.subject, &s.field))
         .collect();
     let qh_exec = if let Some(ch) = effective_change {
         let ch_qname = resolve_named_decl(&ctx.ir.change_model.changes, ch, "change")?.0;

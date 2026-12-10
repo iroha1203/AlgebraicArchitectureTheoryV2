@@ -55,6 +55,26 @@ impl SlotKey {
             None => self.field.clone(),
         }
     }
+
+    pub fn from_display_field(
+        snapshot: impl Into<String>,
+        subject: impl Into<String>,
+        display_field: &str,
+    ) -> Self {
+        if let Some(open) = display_field.find('[')
+            && let Some(stripped) = display_field.strip_suffix(']')
+            && open > 0
+        {
+            Self::with_map_key(
+                snapshot,
+                subject,
+                &display_field[..open],
+                &stripped[open + 1..],
+            )
+        } else {
+            Self::new(snapshot, subject, display_field)
+        }
+    }
 }
 
 /// 三値・欠測分離評価値。`LitInt` は AST 上の型未確定整数リテラル（`Z` / `Q` 文脈型付け用）。

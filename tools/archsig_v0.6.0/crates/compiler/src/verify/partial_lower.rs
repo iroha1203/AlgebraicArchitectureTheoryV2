@@ -732,7 +732,7 @@ pub(crate) fn build_missing_slot_entries(
             MissingSlot {
                 snapshot: key.snapshot.clone(),
                 subject: key.subject.clone(),
-                field: key.field.clone(),
+                field: key.display_field(),
                 field_type: slot_key_to_ir_type(ir, key),
                 suggested_locations: locs,
             }
