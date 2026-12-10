@@ -421,9 +421,10 @@ fn lower_allowed_tuples_for_snap(
 
 fn ir_values_eq_mod_snap(a: &IrValue, b: &IrValue) -> bool {
     match (a, b) {
-        (IrValue::SubjectRef { subject: s1, .. }, IrValue::SubjectRef { subject: s2, .. }) => {
-            s1 == s2
-        }
+        (
+            IrValue::SubjectRef { subject: s1, .. } | IrValue::SelfSubjectRef(s1),
+            IrValue::SubjectRef { subject: s2, .. } | IrValue::SelfSubjectRef(s2),
+        ) => s1 == s2,
         (IrValue::Some(x), IrValue::Some(y)) => ir_values_eq_mod_snap(x, y),
         (IrValue::Tuple(xs), IrValue::Tuple(ys))
         | (IrValue::List(xs), IrValue::List(ys))

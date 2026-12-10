@@ -2,6 +2,7 @@
 
 use crate::ast::archmap::{ValueExpr, ValueExprKind};
 use crate::ast::types::TypeRef;
+use crate::check::archmap::MaterializedSnapshot;
 use crate::check::expr_type::{ExprCheckEnv, check_expr};
 use crate::check::pattern::resolve_ctor_short_name;
 use crate::check::schema::{CheckedData, CheckedSchemaCatalog, ResolvedType, span_err};
@@ -15,22 +16,56 @@ use num_integer::Integer;
 use num_traits::Zero;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+/// 他スナップショット内の subject 型・所有者を直接参照するための読み取りインターフェース。
+pub trait SnapshotSubjectLookup {
+    fn subject_type(&self, snap: &str, subj: &str) -> Option<&str>;
+    fn subject_owner(&self, snap: &str, subj: &str) -> Option<&str>;
+}
+
+impl SnapshotSubjectLookup for BTreeMap<String, MaterializedSnapshot> {
+    fn subject_type(&self, snap: &str, subj: &str) -> Option<&str> {
+        self.get(snap)
+            .and_then(|s| s.subjects.get(subj))
+            .map(|s| s.type_qname.as_str())
+    }
+
+    fn subject_owner(&self, snap: &str, subj: &str) -> Option<&str> {
+        self.get(snap)
+            .and_then(|s| s.subjects.get(subj))
+            .and_then(|s| s.owned_by.as_deref())
+    }
+}
+
 pub struct ValueTypeCtx<'a> {
     pub snapshot_id: Option<&'a str>,
     pub using_schemas: &'a [String],
     pub catalog: &'a CheckedSchemaCatalog,
     /// 現スナップショット内 subject_id -> 完全修飾型名（Entity / Arrow）
     pub snapshot_subjects: &'a BTreeMap<String, String>,
-    /// 別スナップショット内 (snapshot_id, subject_id) -> 完全修飾型名
-    pub all_snapshot_subjects: &'a HashMap<(String, String), String>,
+    /// 確定済み他スナップショット群（`@snap/subj` 解決時に直接参照し、横断複製マップを持たない）
+    pub all_snapshots: &'a dyn SnapshotSubjectLookup,
     /// 解釈分岐（`branch`）のパラメータ束縛
     pub branch_params: &'a HashMap<String, ResolvedType>,
     /// 自スナップショット参照（`subject -> (owner_subject_id)`）
     pub subject_owners: &'a BTreeMap<String, Option<String>>,
-    /// 全スナップショット横断の所有者（`(snapshot_id, subject_id) -> owner_subject_id`）
-    pub all_snapshot_owners: &'a HashMap<(String, String), Option<String>>,
     /// 所有者期待値検証用: 代入対象エンティティ/アローの期待所有者 subject ID
     pub expected_owner_subject: Option<&'a str>,
+}
+
+impl<'a> ValueTypeCtx<'a> {
+    fn lookup_snapshot_subject_type(&self, snap: &str, subj: &str) -> Option<&str> {
+        if self.snapshot_id == Some(snap) {
+            return self.snapshot_subjects.get(subj).map(String::as_str);
+        }
+        self.all_snapshots.subject_type(snap, subj)
+    }
+
+    fn lookup_snapshot_subject_owner(&self, snap: &str, subj: &str) -> Option<&str> {
+        if self.snapshot_id == Some(snap) {
+            return self.subject_owners.get(subj).and_then(|o| o.as_deref());
+        }
+        self.all_snapshots.subject_owner(snap, subj)
+    }
 }
 
 pub fn check_value_expr(
@@ -283,20 +318,14 @@ fn check_value_expr_depth_inner(
                 ));
             };
             check_subject_ref_compat(name, subj_type, None, exp, val.span, ctx, files)?;
-            if let Some(snap_id) = ctx.snapshot_id {
-                Ok(Some(CheckedValue::SubjectRef {
-                    snapshot: snap_id.to_owned(),
-                    subject: name.clone(),
-                }))
+            if ctx.snapshot_id.is_some() {
+                Ok(Some(CheckedValue::SelfSubjectRef(name.clone())))
             } else {
                 Ok(Some(CheckedValue::Ident(name.clone())))
             }
         }
         (ValueExprKind::SnapRef { snapshot, subject }, exp) => {
-            let Some(subj_type) = ctx
-                .all_snapshot_subjects
-                .get(&(snapshot.clone(), subject.clone()))
-            else {
+            let Some(subj_type) = ctx.lookup_snapshot_subject_type(snapshot, subject) else {
                 return Err(span_err(
                     files,
                     val.span,
@@ -313,10 +342,14 @@ fn check_value_expr_depth_inner(
                 ctx,
                 files,
             )?;
-            Ok(Some(CheckedValue::SubjectRef {
-                snapshot: snapshot.clone(),
-                subject: subject.clone(),
-            }))
+            if ctx.snapshot_id == Some(snapshot.as_str()) {
+                Ok(Some(CheckedValue::SelfSubjectRef(subject.clone())))
+            } else {
+                Ok(Some(CheckedValue::SubjectRef {
+                    snapshot: snapshot.clone(),
+                    subject: subject.clone(),
+                }))
+            }
         }
         (ValueExprKind::Ctor { path, args }, ResolvedType::Data(data_q)) => {
             let data = &ctx.catalog.data_types[data_q];
@@ -679,10 +712,7 @@ fn check_subject_ref_compat(
                 ));
             }
             let actual_owner = match snap_opt {
-                Some(snap_id) => ctx
-                    .all_snapshot_owners
-                    .get(&(snap_id.to_owned(), subj_name.to_owned()))
-                    .and_then(|o| o.as_deref()),
+                Some(snap_id) => ctx.lookup_snapshot_subject_owner(snap_id, subj_name),
                 None => ctx.subject_owners.get(subj_name).and_then(|o| o.as_deref()),
             };
             let Some(actual_owner) = actual_owner else {
@@ -815,19 +845,17 @@ mod tests {
             arrow_owners: HashMap::new(),
         };
         let empty_subs = BTreeMap::new();
-        let empty_all_subs = HashMap::new();
+        let empty_all_snaps = BTreeMap::new();
         let empty_params = HashMap::new();
         let empty_owners = BTreeMap::new();
-        let empty_all_owners = HashMap::new();
         let ctx = ValueTypeCtx {
             snapshot_id: None,
             using_schemas: &[],
             catalog: &catalog,
             snapshot_subjects: &empty_subs,
-            all_snapshot_subjects: &empty_all_subs,
+            all_snapshots: &empty_all_snaps,
             branch_params: &empty_params,
             subject_owners: &empty_owners,
-            all_snapshot_owners: &empty_all_owners,
             expected_owner_subject: None,
         };
 

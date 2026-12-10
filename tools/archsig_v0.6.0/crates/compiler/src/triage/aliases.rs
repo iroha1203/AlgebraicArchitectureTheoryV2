@@ -737,12 +737,8 @@ fn collect_occurrence_signature(
                     ));
                 }
                 FieldState::Known { value, .. } if is_ref_ty => {
-                    if let IrValue::SubjectRef {
-                        snapshot: target_snap,
-                        subject: target_id,
-                    } = value
-                    {
-                        if target_snap == &snap.id
+                    if let Some((target_snap, target_id)) = value.as_subject_ref(&snap.id) {
+                        if target_snap == snap.id
                             && let Some(target_subj) = snap.subjects.get(target_id)
                         {
                             let op_name = format!("{sort}.{fname}");
@@ -759,10 +755,10 @@ fn collect_occurrence_signature(
                                 arg_sorts: vec![sort.clone()],
                                 out_sort: target_subj.type_qname.clone(),
                                 args: vec![subj_id.clone()],
-                                output: target_id.clone(),
+                                output: target_id.to_owned(),
                                 positive: true,
                             });
-                        } else if target_snap != &snap.id {
+                        } else if target_snap != snap.id {
                             readings_map
                                 .entry((sort.clone(), fname.clone()))
                                 .or_default()

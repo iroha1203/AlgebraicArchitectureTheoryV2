@@ -17,7 +17,7 @@ use crate::typed::{CheckedTraceEntry, CheckedValue, TypedExpr};
 use anchor::verify_origin_anchor_coverage;
 use branch::{ArchMapSharedCtx, check_interpretation, check_trace};
 use snapshot::materialize_snapshot;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,14 +236,7 @@ pub fn check_archmap_files(
     }
 
     let snapshot_topo = check_snapshot_dag(&raw_snaps, files)?;
-    let mut all_snapshot_subjects: HashMap<(String, String), String> = HashMap::new();
-    let mut all_snapshot_owners: HashMap<(String, String), Option<String>> = HashMap::new();
     let mut snapshots = BTreeMap::new();
-
-    let mut cross_refs = SnapshotCrossRefs {
-        subjects: &mut all_snapshot_subjects,
-        owners: &mut all_snapshot_owners,
-    };
     let mut anchored_origins: HashSet<String> = HashSet::new();
 
     let env = SnapshotSchemaEnv {
@@ -258,13 +251,7 @@ pub fn check_archmap_files(
             using_schemas,
             ..env
         };
-        let mat = materialize_snapshot(
-            decl,
-            &snap_env,
-            &snapshots,
-            &mut cross_refs,
-            &mut anchored_origins,
-        )?;
+        let mat = materialize_snapshot(decl, &snap_env, &snapshots, &mut anchored_origins)?;
         snapshots.insert(snap_id.clone(), mat);
     }
 
@@ -274,8 +261,6 @@ pub fn check_archmap_files(
     let mut shared_ctx = ArchMapSharedCtx {
         origins: &origins,
         snapshots: &snapshots,
-        all_snapshot_subjects: &all_snapshot_subjects,
-        all_snapshot_owners: &all_snapshot_owners,
         catalog,
         anchored_origins: &mut anchored_origins,
         files,
@@ -418,11 +403,6 @@ pub(super) fn check_observed_snapshot_origin(
         ));
     }
     Ok(())
-}
-
-pub(crate) struct SnapshotCrossRefs<'a> {
-    pub(crate) subjects: &'a mut HashMap<(String, String), String>,
-    pub(crate) owners: &'a mut HashMap<(String, String), Option<String>>,
 }
 
 #[derive(Clone, Copy)]

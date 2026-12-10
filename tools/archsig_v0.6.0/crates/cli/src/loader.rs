@@ -26,12 +26,17 @@ pub(crate) struct LoadedContext {
 
 impl LoadedContext {
     pub(crate) fn lower_ir(&mut self, control: &Control) -> IrResult<UnifiedIr> {
-        lower_bundle_with_control(
+        let ir = lower_bundle_with_control(
             &self.bundle,
             Some(&self.root_dir),
             &mut self.source_cache,
             control,
-        )
+        )?;
+        // IR 構築完了後は CheckedBundle 側のスナップショット実体群は不要のため即時解放し、ピーク RSS 重畳を抑える。
+        self.bundle.archmap.snapshots.clear();
+        self.bundle.archmap.interpretations.clear();
+        self.bundle.archmap.traces.clear();
+        Ok(ir)
     }
 }
 

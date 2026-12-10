@@ -11,7 +11,8 @@ use crate::provenance::ProvenanceRef;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 /// Čech 被覆の単体総数（`edges.len() + faces.len()`）の既定上限。
 ///
@@ -100,9 +101,18 @@ pub struct DepGraphInputs<'a> {
 pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     let mut graph = DependencyGraph::default();
 
-    // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ）
+    // 1. Anchor <-> Slot <-> TypeField（確定事実・精密由来のみ。未変更継承対象は継承テーブルへ圧縮）
+    let mut origin_by_ptr: HashMap<usize, (&str, &str)> = HashMap::new();
     for (snap_id, snap) in &inp.object_model.snapshots {
         for (subj_id, subj) in &snap.subjects {
+            let ptr = Arc::as_ptr(subj) as usize;
+            if let Some(&(origin_snap, origin_subj)) = origin_by_ptr.get(&ptr)
+                && origin_subj == subj_id.as_str()
+            {
+                graph.register_inherited_subject(origin_snap, snap_id, subj_id);
+                continue;
+            }
+            origin_by_ptr.insert(ptr, (snap_id.as_str(), subj_id.as_str()));
             for (fname, fstate) in &subj.fields {
                 let slot_node = IrNode::Slot {
                     snapshot: snap_id.clone(),

@@ -808,6 +808,14 @@ fn snapshot_extends_chain_shares_unchanged_subjects_via_arc_and_transports_self_
         &ir.object_model.snapshots["v_0"].subjects["n_2"],
         &ir.object_model.snapshots["v_10"].subjects["n_2"],
     ));
+    assert!(std::sync::Arc::ptr_eq(
+        &bundle.archmap.snapshots["v_0"].subjects["n_1"],
+        &bundle.archmap.snapshots["v_10"].subjects["n_1"],
+    ));
+    assert!(std::sync::Arc::ptr_eq(
+        &ir.object_model.snapshots["v_0"].subjects["n_1"],
+        &ir.object_model.snapshots["v_10"].subjects["n_1"],
+    ));
     assert!(!std::sync::Arc::ptr_eq(
         &ir.object_model.snapshots["v_0"].subjects["n_0"],
         &ir.object_model.snapshots["v_10"].subjects["n_0"],
@@ -816,14 +824,17 @@ fn snapshot_extends_chain_shares_unchanged_subjects_via_arc_and_transports_self_
         FieldState::Known {
             value: IrValue::Some(inner),
             ..
-        } => assert_eq!(
-            inner.as_ref(),
-            &IrValue::SubjectRef {
-                snapshot: "v_10".to_owned(),
-                subject: "n_0".to_owned(),
-            }
-        ),
-        other => panic!("expected transported self-ref in v_10, got {other:?}"),
+        } => {
+            assert_eq!(inner.as_ref(), &IrValue::SelfSubjectRef("n_0".to_owned()));
+            assert_eq!(
+                inner.resolve_self_snap("v_10").as_ref(),
+                &IrValue::SubjectRef {
+                    snapshot: "v_10".to_owned(),
+                    subject: "n_0".to_owned(),
+                }
+            );
+        }
+        other => panic!("expected self-ref in v_10, got {other:?}"),
     }
     // 未変更継承 subject も DependencyGraph 上の子スナップショット Slot を保持し、
     // diff --impact や子スナップショット上の candidate/interpretation から TypeField へ到達可能であること。
@@ -838,4 +849,106 @@ fn snapshot_extends_chain_shares_unchanged_subjects_via_arc_and_transports_self_
         }),
         "inherited unchanged subject n_2 in v_10 must remain in invalidation_cone"
     );
+    // 子スナップショットの継承 Slot 起点でも LawDecl へ到達し、無関係な兄弟・起源 Slot は巻き込まないこと。
+    let child_seed = IrNode::Slot {
+        snapshot: "v_10".to_owned(),
+        subject: "n_2".to_owned(),
+        field: "v".to_owned(),
+    };
+    let child_cone = ir.dependency_graph.invalidation_cone(&[child_seed]);
+    assert!(child_cone.contains(&IrNode::LawDecl {
+        kind: IrDeclKind::Invariant,
+        qname: "L.ok".to_owned(),
+    }));
+    assert!(!child_cone.contains(&IrNode::Slot {
+        snapshot: "v_0".to_owned(),
+        subject: "n_2".to_owned(),
+        field: "v".to_owned(),
+    }));
+}
+
+#[test]
+fn issue7087_ref_owned_arrow_cow_and_compressed_dep_graph_candidate_interp_propagation() {
+    let schema = r#"schema S version 1 {
+  entity Sys "sys" { tag: Z "tag"; }
+  entity Mod owned by s: Sys "mod" {
+    w: Z "w";
+    peer: Option<Ref<Mod>> "peer";
+  }
+  arrow Dep owned by s: Sys "dep" {
+    from: Mod;
+    to: Mod;
+    weight: Z "weight";
+  }
+}
+"#;
+    let law = r#"law L using S {
+  invariant required ok_mod(m: Mod) { m.w >= 0 }
+  invariant required ok_dep(d: Dep) { d.weight >= 0 }
+}
+"#;
+    let map = r#"archmap M using S {
+  origin o_base observed via static_analysis @ "base.rs:1-1";
+  origin o_cand proposed via llm_candidate @ "cand.rs:5-5";
+  origin o_interp proposed via llm_candidate @ "interp.rs:9-9";
+  snapshot v_0 by o_base {
+    subject s0: Sys { tag = 1; }
+    subject m0: Mod owned by s0 { w = 10; peer = none; }
+    subject m1: Mod owned by s0 { w = 20; peer = some(m0); }
+    subject d0: Dep owned by s0 { from = m0; to = m1; weight = 3; }
+  }
+  snapshot v_1 extends v_0 by o_base {
+    update m0 { w = 11; }
+  }
+  snapshot v_2 extends v_1 by o_base {
+    candidate m1.w = 25 by o_cand;
+  }
+  interpretation it on v_2 {
+    branch b1 by o_interp {
+      d0.weight = 4;
+    }
+  }
+}
+"#;
+    let bundle = check_inline(schema, law, map);
+    let ir = lower_bundle(&bundle, None).unwrap();
+
+    // `Ref<Mod>` を持つ m1 および `arrow Dep` の d0 が v_0 -> v_1 -> v_2 で Arc 共有を維持
+    assert!(std::sync::Arc::ptr_eq(
+        &ir.object_model.snapshots["v_0"].subjects["m1"],
+        &ir.object_model.snapshots["v_2"].subjects["m1"],
+    ));
+    assert!(std::sync::Arc::ptr_eq(
+        &ir.object_model.snapshots["v_0"].subjects["d0"],
+        &ir.object_model.snapshots["v_2"].subjects["d0"],
+    ));
+
+    // DependencyGraph は未変更継承スロットを forward へ重複展開しない
+    assert!(!ir.dependency_graph.forward.contains_key(&IrNode::Slot {
+        snapshot: "v_2".to_owned(),
+        subject: "m1".to_owned(),
+        field: "w".to_owned(),
+    }));
+
+    // 子スナップショット v_2 上の candidate アンカーから L.ok_mod へ到達し、anchors_for_decl も逆引き可能
+    let cand_decls = ir
+        .dependency_graph
+        .affected_law_decls(&[IrNode::Anchor("cand.rs:5-5".to_owned())]);
+    assert!(cand_decls.contains(&(IrDeclKind::Invariant, "L.ok_mod".to_owned())));
+    let mod_anchors = ir
+        .dependency_graph
+        .anchors_for_decl(IrDeclKind::Invariant, "L.ok_mod");
+    assert!(mod_anchors.contains("cand.rs:5-5"));
+    assert!(mod_anchors.contains("base.rs:1-1"));
+
+    // 子スナップショット v_2 上の interpretation アンカーから L.ok_dep へ到達し、anchors_for_decl も逆引き可能
+    let interp_decls = ir
+        .dependency_graph
+        .affected_law_decls(&[IrNode::Anchor("interp.rs:9-9".to_owned())]);
+    assert!(interp_decls.contains(&(IrDeclKind::Invariant, "L.ok_dep".to_owned())));
+    let dep_anchors = ir
+        .dependency_graph
+        .anchors_for_decl(IrDeclKind::Invariant, "L.ok_dep");
+    assert!(dep_anchors.contains("interp.rs:9-9"));
+    assert!(dep_anchors.contains("base.rs:1-1"));
 }

@@ -719,20 +719,24 @@ fn compute_changed_slots(
             .get(&sid)
             .and_then(|s| s.fields.get(&f))
             .and_then(|fs| match fs {
-                FieldState::Known { value, .. } => Some(format_ir_value(value)),
+                FieldState::Known { value, .. } => {
+                    Some(format_ir_value(&value.resolve_self_snap(base_id)))
+                }
                 FieldState::Missing { .. } => None,
             });
         let after_str = if let Some(ov) = after_overlay_opt {
             ov.lookup_field(ir, base_id, &sid, &f)
                 .known_value()
-                .map(format_ir_value)
+                .map(|v| format_ir_value(&v.resolve_self_snap(base_id)))
         } else if let Some(after_s) = after_snap_opt {
             after_s
                 .subjects
                 .get(&sid)
                 .and_then(|s| s.fields.get(&f))
                 .and_then(|fs| match fs {
-                    FieldState::Known { value, .. } => Some(format_ir_value(value)),
+                    FieldState::Known { value, .. } => {
+                        Some(format_ir_value(&value.resolve_self_snap(&after_s.id)))
+                    }
                     FieldState::Missing { .. } => None,
                 })
         } else {

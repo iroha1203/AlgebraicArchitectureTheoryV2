@@ -373,7 +373,9 @@ fn endpoint_field_ty(ep: &str, owned_by: &(String, String)) -> ResolvedType {
 
 fn extract_subject_ref(v: &IrValue) -> Option<String> {
     match v {
-        IrValue::SubjectRef { subject, .. } | IrValue::Ident(subject) => Some(subject.clone()),
+        IrValue::SubjectRef { subject, .. }
+        | IrValue::SelfSubjectRef(subject)
+        | IrValue::Ident(subject) => Some(subject.clone()),
         _ => None,
     }
 }

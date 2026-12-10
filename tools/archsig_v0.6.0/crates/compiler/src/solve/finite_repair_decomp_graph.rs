@@ -39,6 +39,9 @@ impl DisjointSet {
 
 fn collect_subject_refs(val: &IrValue, snap_id: &str, out: &mut Vec<String>) {
     match val {
+        IrValue::SelfSubjectRef(subject) => {
+            out.push(subject.clone());
+        }
         IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
             out.push(subject.clone());
         }

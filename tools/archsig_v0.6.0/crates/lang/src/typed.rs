@@ -150,6 +150,8 @@ pub enum CheckedValue {
         snapshot: String,
         subject: String,
     },
+    /// 現在のスナップショット内の対象への相対参照（`snapshot extends` 間で `Arc` CoW を維持する）。
+    SelfSubjectRef(String),
     Ident(String),
     None,
     Some(Box<CheckedValue>),
@@ -166,6 +168,105 @@ pub enum CheckedValue {
         body_repr: String,
         body: Option<CheckedFnBody>,
     },
+}
+
+impl CheckedValue {
+    /// 値（入れ子コレクション・コンストラクタ含む）の中に相対自スナップショット参照が含まれるか。
+    pub fn has_self_snap_ref(&self) -> bool {
+        match self {
+            Self::SelfSubjectRef(_) => true,
+            Self::Some(inner) => inner.has_self_snap_ref(),
+            Self::Tuple(vs) | Self::List(vs) | Self::Set(vs) => {
+                vs.iter().any(Self::has_self_snap_ref)
+            }
+            Self::Map(es) => es
+                .iter()
+                .any(|(k, v)| k.has_self_snap_ref() || v.has_self_snap_ref()),
+            Self::Ctor { args, .. } => args.iter().any(Self::has_self_snap_ref),
+            _ => false,
+        }
+    }
+
+    /// 相対参照 `SelfSubjectRef(s)` を指定スナップショット `snap_id` の `SubjectRef` へ解決する。
+    /// `SelfSubjectRef` を含まない場合はアロケーションなしで借用を返す。
+    /// `Set` / `Map` 内で自スナップショット参照と外部参照が混在する場合は正規ソート順を再整列する。
+    pub fn resolve_self_snap<'a>(&'a self, snap_id: &str) -> std::borrow::Cow<'a, CheckedValue> {
+        if !self.has_self_snap_ref() {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        std::borrow::Cow::Owned(self.resolve_self_snap_owned(snap_id))
+    }
+
+    fn resolve_self_snap_owned(&self, snap_id: &str) -> CheckedValue {
+        match self {
+            Self::SelfSubjectRef(subject) => CheckedValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: subject.clone(),
+            },
+            Self::Some(inner) => {
+                CheckedValue::Some(Box::new(inner.resolve_self_snap_owned(snap_id)))
+            }
+            Self::Tuple(vs) => CheckedValue::Tuple(
+                vs.iter()
+                    .map(|v| v.resolve_self_snap_owned(snap_id))
+                    .collect(),
+            ),
+            Self::List(vs) => CheckedValue::List(
+                vs.iter()
+                    .map(|v| v.resolve_self_snap_owned(snap_id))
+                    .collect(),
+            ),
+            Self::Set(vs) => {
+                let mut out: Vec<_> = vs
+                    .iter()
+                    .map(|v| v.resolve_self_snap_owned(snap_id))
+                    .collect();
+                out.sort();
+                out.dedup();
+                CheckedValue::Set(out)
+            }
+            Self::Map(es) => {
+                let mut out: Vec<_> = es
+                    .iter()
+                    .map(|(k, v)| {
+                        (
+                            k.resolve_self_snap_owned(snap_id),
+                            v.resolve_self_snap_owned(snap_id),
+                        )
+                    })
+                    .collect();
+                out.sort();
+                CheckedValue::Map(out)
+            }
+            Self::Ctor { path, args } => CheckedValue::Ctor {
+                path: path.clone(),
+                args: args
+                    .iter()
+                    .map(|v| v.resolve_self_snap_owned(snap_id))
+                    .collect(),
+            },
+            other => other.clone(),
+        }
+    }
+
+    /// 対象参照であれば `(snapshot_id, subject_id)` を返す（`SelfSubjectRef` は `current_snap` へ解決）。
+    pub fn as_subject_ref<'a>(&'a self, current_snap: &'a str) -> Option<(&'a str, &'a str)> {
+        match self {
+            Self::SubjectRef { snapshot, subject } => Some((snapshot.as_str(), subject.as_str())),
+            Self::SelfSubjectRef(subject) => Some((current_snap, subject.as_str())),
+            _ => None,
+        }
+    }
+
+    /// 対象参照であれば `subject_id` のみを返す。
+    pub fn subject_ref_id(&self) -> Option<&str> {
+        match self {
+            Self::SubjectRef { subject, .. } | Self::SelfSubjectRef(subject) => {
+                Some(subject.as_str())
+            }
+            _ => None,
+        }
+    }
 }
 
 /// 検査・正規化済みの観測トレースステップ。

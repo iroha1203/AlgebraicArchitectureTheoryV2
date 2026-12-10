@@ -4,8 +4,8 @@ use super::anchor::check_fact_origin_anchor;
 use super::complete::{CompleteCheckCtx, check_complete_decl, upsert_materialized_complete};
 use super::{
     CheckedOrigin, MaterializedAlias, MaterializedCandidateField, MaterializedField,
-    MaterializedSnapshot, MaterializedSubject, SnapshotCrossRefs, SnapshotSchemaEnv,
-    check_observed_snapshot_origin, require_origin,
+    MaterializedSnapshot, MaterializedSubject, SnapshotSchemaEnv, check_observed_snapshot_origin,
+    require_origin,
 };
 use crate::ast::archmap::{
     CandidateDecl, FieldAssign, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, ValueExprKind,
@@ -17,7 +17,6 @@ use crate::check::schema::{
 use crate::check::value_type::{ValueTypeCtx, check_value_expr};
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
-use crate::typed::CheckedValue;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -51,79 +50,6 @@ pub(super) fn resolve_subject_field_type(
         span,
         files,
     )
-}
-
-fn value_has_snap_ref(val: &CheckedValue, from_snap: &str) -> bool {
-    match val {
-        CheckedValue::SubjectRef { snapshot, .. } => snapshot == from_snap,
-        CheckedValue::Some(inner) => value_has_snap_ref(inner, from_snap),
-        CheckedValue::Tuple(vs) | CheckedValue::List(vs) | CheckedValue::Set(vs) => {
-            vs.iter().any(|v| value_has_snap_ref(v, from_snap))
-        }
-        CheckedValue::Map(es) => es
-            .iter()
-            .any(|(k, v)| value_has_snap_ref(k, from_snap) || value_has_snap_ref(v, from_snap)),
-        CheckedValue::Ctor { args, .. } => args.iter().any(|v| value_has_snap_ref(v, from_snap)),
-        _ => false,
-    }
-}
-
-pub(crate) fn transport_self_snap_ref(
-    val: &CheckedValue,
-    from_snap: &str,
-    to_snap: &str,
-) -> CheckedValue {
-    match val {
-        CheckedValue::SubjectRef { snapshot, subject } if snapshot == from_snap => {
-            CheckedValue::SubjectRef {
-                snapshot: to_snap.to_owned(),
-                subject: subject.clone(),
-            }
-        }
-        CheckedValue::Some(inner) => {
-            CheckedValue::Some(Box::new(transport_self_snap_ref(inner, from_snap, to_snap)))
-        }
-        CheckedValue::Tuple(vs) => CheckedValue::Tuple(
-            vs.iter()
-                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
-                .collect(),
-        ),
-        CheckedValue::List(vs) => CheckedValue::List(
-            vs.iter()
-                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
-                .collect(),
-        ),
-        CheckedValue::Set(vs) => {
-            let mut out: Vec<_> = vs
-                .iter()
-                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
-                .collect();
-            out.sort();
-            out.dedup();
-            CheckedValue::Set(out)
-        }
-        CheckedValue::Map(es) => {
-            let mut out: Vec<_> = es
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        transport_self_snap_ref(k, from_snap, to_snap),
-                        transport_self_snap_ref(v, from_snap, to_snap),
-                    )
-                })
-                .collect();
-            out.sort();
-            CheckedValue::Map(out)
-        }
-        CheckedValue::Ctor { path, args } => CheckedValue::Ctor {
-            path: path.clone(),
-            args: args
-                .iter()
-                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
-                .collect(),
-        },
-        other => other.clone(),
-    }
 }
 
 pub(super) struct AssignApplyCtx<'a> {
@@ -221,7 +147,7 @@ pub(super) struct VctxBase<'a> {
     pub(crate) snapshot_id: &'a str,
     pub(crate) using_schemas: &'a [String],
     pub(crate) catalog: &'a CheckedSchemaCatalog,
-    pub(crate) cross_refs: &'a SnapshotCrossRefs<'a>,
+    pub(crate) prev_snapshots: &'a BTreeMap<String, MaterializedSnapshot>,
     pub(crate) branch_params: &'a HashMap<String, ResolvedType>,
 }
 
@@ -237,10 +163,9 @@ impl<'a> VctxBase<'a> {
             using_schemas: self.using_schemas,
             catalog: self.catalog,
             snapshot_subjects,
-            all_snapshot_subjects: self.cross_refs.subjects,
+            all_snapshots: self.prev_snapshots,
             branch_params: self.branch_params,
             subject_owners,
-            all_snapshot_owners: self.cross_refs.owners,
             expected_owner_subject,
         }
     }
@@ -329,31 +254,14 @@ fn extend_from_parent(
             ));
         }
     }
-    let mut s = parent.subjects.clone();
-    for subj_arc in s.values_mut() {
-        let needs_transport = subj_arc.fields.values().any(|fld| {
-            fld.value
-                .as_ref()
-                .is_some_and(|val| value_has_snap_ref(val, parent_id))
-        });
-        if needs_transport {
-            let subj = Arc::make_mut(subj_arc);
-            for fld in subj.fields.values_mut() {
-                if let Some(val) = &fld.value
-                    && value_has_snap_ref(val, parent_id)
-                {
-                    fld.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
-                }
-            }
-        }
-    }
-    let mut cands = parent.candidates.clone();
-    for cand in &mut cands {
-        if let Some(val) = &cand.value {
-            cand.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
-        }
-    }
-    Ok((s, cands, parent.aliases.clone(), parent.completes.clone()))
+    // 自スナップショット参照は `CheckedValue::SelfSubjectRef` として相対保持しているため、
+    // `Ref<E>` / `Owned<E, ...>` / `arrow` を持つ未変更対象も `Arc` CoW 共有を O(1) で維持できる。
+    Ok((
+        parent.subjects.clone(),
+        parent.candidates.clone(),
+        parent.aliases.clone(),
+        parent.completes.clone(),
+    ))
 }
 
 type StagedSubjectMaps = (BTreeMap<String, String>, BTreeMap<String, Option<String>>);
@@ -363,7 +271,6 @@ fn stage_and_validate_owners(
     snap_mode: OriginMode,
     env: &SnapshotSchemaEnv<'_>,
     base_subjects: &BTreeMap<String, Arc<MaterializedSubject>>,
-    cross_refs: &mut SnapshotCrossRefs<'_>,
 ) -> LangResult<StagedSubjectMaps> {
     let SnapshotSchemaEnv {
         using_schemas,
@@ -439,17 +346,6 @@ fn stage_and_validate_owners(
         }
     }
 
-    for (id, t) in &staged_types {
-        cross_refs
-            .subjects
-            .insert((decl.id.clone(), id.clone()), t.clone());
-    }
-    for (id, o) in &staged_owners {
-        cross_refs
-            .owners
-            .insert((decl.id.clone(), id.clone()), o.clone());
-    }
-
     for s in staged_subjects.values() {
         let expected_owner_ty = catalog.expected_owner_type(&s.type_qname);
         match (expected_owner_ty, &s.owned_by) {
@@ -506,7 +402,6 @@ pub(super) fn materialize_snapshot(
     decl: &SnapshotDecl,
     env: &SnapshotSchemaEnv<'_>,
     prev_snapshots: &BTreeMap<String, MaterializedSnapshot>,
-    cross_refs: &mut SnapshotCrossRefs<'_>,
     anchored_origins: &mut HashSet<String>,
 ) -> LangResult<MaterializedSnapshot> {
     let SnapshotSchemaEnv {
@@ -527,15 +422,14 @@ pub(super) fn materialize_snapshot(
     let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
 
     // パス 1: subject 宣言・削除の型/所有者検証とスナップショット内スコープ構築
-    let (staged_types, staged_owners) =
-        stage_and_validate_owners(decl, snap_mode, env, &subjects, cross_refs)?;
+    let (staged_types, staged_owners) = stage_and_validate_owners(decl, snap_mode, env, &subjects)?;
 
     let empty_branch_params = HashMap::new();
     let vbase = VctxBase {
         snapshot_id: &decl.id,
         using_schemas,
         catalog,
-        cross_refs,
+        prev_snapshots,
         branch_params: &empty_branch_params,
     };
     let mut live_types: BTreeMap<String, String> = subjects
@@ -868,38 +762,45 @@ pub(super) fn materialize_snapshot(
 
 #[cfg(test)]
 mod tests {
-    use super::transport_self_snap_ref;
     use crate::typed::CheckedValue;
     use num_bigint::BigInt;
+    use std::sync::Arc;
 
     #[test]
-    fn transport_self_snap_ref_resorts_set_and_map() {
-        let s_old = CheckedValue::SubjectRef {
-            snapshot: "v_z".to_owned(),
-            subject: "x".to_owned(),
-        };
+    fn resolve_self_snap_resorts_mixed_set_and_map() {
+        let s_self = CheckedValue::SelfSubjectRef("x".to_owned());
         let s_mid = CheckedValue::SubjectRef {
             snapshot: "v_m".to_owned(),
             subject: "y".to_owned(),
         };
-        let set = CheckedValue::Set(vec![s_mid.clone(), s_old.clone()]);
-        let transported_set = transport_self_snap_ref(&set, "v_z", "v_a");
+        let set = CheckedValue::Set(vec![s_mid.clone(), s_self.clone()]);
+        let resolved_z = set.resolve_self_snap("v_z").into_owned();
+        let expected_z = CheckedValue::SubjectRef {
+            snapshot: "v_z".to_owned(),
+            subject: "x".to_owned(),
+        };
+        assert_eq!(
+            resolved_z,
+            CheckedValue::Set(vec![s_mid.clone(), expected_z])
+        );
+
+        let resolved_a = set.resolve_self_snap("v_a").into_owned();
         let expected_a = CheckedValue::SubjectRef {
             snapshot: "v_a".to_owned(),
             subject: "x".to_owned(),
         };
         assert_eq!(
-            transported_set,
+            resolved_a,
             CheckedValue::Set(vec![expected_a.clone(), s_mid.clone()])
         );
 
         let map = CheckedValue::Map(vec![
             (s_mid.clone(), CheckedValue::Int(BigInt::from(2))),
-            (s_old, CheckedValue::Int(BigInt::from(1))),
+            (s_self, CheckedValue::Int(BigInt::from(1))),
         ]);
-        let transported_map = transport_self_snap_ref(&map, "v_z", "v_a");
+        let resolved_map_a = map.resolve_self_snap("v_a").into_owned();
         assert_eq!(
-            transported_map,
+            resolved_map_a,
             CheckedValue::Map(vec![
                 (expected_a, CheckedValue::Int(BigInt::from(1))),
                 (s_mid, CheckedValue::Int(BigInt::from(2))),
@@ -908,7 +809,7 @@ mod tests {
     }
 
     #[test]
-    fn bare_ident_subject_ref_normalizes_and_transports_while_branch_param_stays_ident() {
+    fn bare_ident_subject_ref_uses_self_ref_cow_while_branch_param_stays_ident() {
         let schema_src = r#"
 schema S version 1 {
   entity Node "n" { v: Z "v"; }
@@ -934,25 +835,33 @@ archmap M using S {
 "#;
         let bundle = crate::test_support::check_inline(schema_src, law_src, map_src);
 
+        // `arrow Edge` with bare self-snapshot refs keeps Arc CoW across `snapshot extends`
+        assert!(Arc::ptr_eq(
+            &bundle.archmap.snapshots["s1"].subjects["e1"],
+            &bundle.archmap.snapshots["s2"].subjects["e1"],
+        ));
         let s1_from = bundle.archmap.snapshots["s1"].subjects["e1"].fields["from"]
             .value
-            .as_ref();
+            .as_ref()
+            .unwrap();
+        assert_eq!(s1_from, &CheckedValue::SelfSubjectRef("n1".to_owned()));
         assert_eq!(
-            s1_from,
-            Some(&CheckedValue::SubjectRef {
+            s1_from.resolve_self_snap("s1").as_ref(),
+            &CheckedValue::SubjectRef {
                 snapshot: "s1".to_owned(),
                 subject: "n1".to_owned(),
-            })
+            }
         );
         let s2_from = bundle.archmap.snapshots["s2"].subjects["e1"].fields["from"]
             .value
-            .as_ref();
+            .as_ref()
+            .unwrap();
         assert_eq!(
-            s2_from,
-            Some(&CheckedValue::SubjectRef {
+            s2_from.resolve_self_snap("s2").as_ref(),
+            &CheckedValue::SubjectRef {
                 snapshot: "s2".to_owned(),
                 subject: "n1".to_owned(),
-            })
+            }
         );
         let br_val = &bundle.archmap.interpretations["it"].branches[0].assigns[0].2;
         assert_eq!(

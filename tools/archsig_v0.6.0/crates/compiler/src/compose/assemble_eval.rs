@@ -157,18 +157,22 @@ pub fn assemble_snapshots(
                 else {
                     continue;
                 };
+                let resolved_val = value.resolve_self_snap(sid);
                 if let Some((prev_val, prev_prov)) = merged_fields.get(fname) {
-                    if !values_equal(prev_val, value) {
+                    if !values_equal(prev_val, &resolved_val) {
                         conflicts.push(format!(
                             "field `{fname}` conflict across merged `{rep}`: {} vs {}",
                             format_ir_value(prev_val),
-                            format_ir_value(value)
+                            format_ir_value(&resolved_val)
                         ));
                         conflict_locs.insert(prev_prov.clone());
                         conflict_locs.insert(provenance.clone());
                     }
                 } else {
-                    merged_fields.insert(fname.clone(), (value.clone(), provenance.clone()));
+                    merged_fields.insert(
+                        fname.clone(),
+                        (resolved_val.into_owned(), provenance.clone()),
+                    );
                 }
             }
         }

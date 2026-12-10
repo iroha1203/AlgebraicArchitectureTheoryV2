@@ -59,7 +59,7 @@ impl ObservedFactEntry {
                 value, provenance, ..
             } => (
                 ObservedFactState::Observed {
-                    value: format_ir_value(value),
+                    value: format_ir_value(&value.resolve_self_snap(snap_id)),
                 },
                 provenance,
             ),

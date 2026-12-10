@@ -808,7 +808,9 @@ fn build_open_domain_spec_from_quantifiers(
                             .and_then(|s| s.fields.get(&ff.field))
                             .and_then(|fs| match fs {
                                 archsig_ir::FieldState::Known {
-                                    value: IrValue::SubjectRef { subject, .. },
+                                    value:
+                                        IrValue::SubjectRef { subject, .. }
+                                        | IrValue::SelfSubjectRef(subject),
                                     ..
                                 } if sub_carriers
                                     .get(target_sort)

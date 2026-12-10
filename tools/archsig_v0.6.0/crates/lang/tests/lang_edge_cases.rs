@@ -288,7 +288,7 @@ fn round3_f3_candidate_transport_remove_order_and_fix_preserve_targets() {
         panic!("expected candidate Option::Some");
     };
     assert!(matches!(
-        inner.as_ref(),
+        inner.resolve_self_snap("v2").as_ref(),
         archsig_lang::typed::CheckedValue::SubjectRef { snapshot, subject }
             if snapshot == "v2" && subject == "b"
     ));
