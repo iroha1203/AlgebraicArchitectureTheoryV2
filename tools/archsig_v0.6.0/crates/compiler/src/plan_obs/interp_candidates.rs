@@ -486,7 +486,7 @@ pub(crate) fn build_candidate_observations(
     branch_coords: &BTreeSet<String>,
     known_map: &BTreeMap<String, ScalarLit>,
     origin: &SourceRef,
-) -> Vec<CandidateObservationDecl> {
+) -> Result<Vec<CandidateObservationDecl>, InterpLowerStop> {
     let costs: FieldObserveCosts = collect_field_observe_costs(ir);
     let subj_types: BTreeMap<String, String> = snap
         .subjects
@@ -554,19 +554,35 @@ pub(crate) fn build_candidate_observations(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            if let Ok(poly) = expr_to_poly(&view.body, &env, 0) {
-                let id = format!("view:{}:{}", view.qname, subj.id);
-                decls.push(CandidateObservationDecl {
-                    id: id.clone(),
-                    components: vec![NamedPoly::new(id, poly)],
-                    cost: Some(cost.clone()),
-                    origin: origin.clone(),
-                });
+            match expr_to_poly(&view.body, &env, 0) {
+                Ok(poly) => {
+                    let id = format!("view:{}:{}", view.qname, subj.id);
+                    decls.push(CandidateObservationDecl {
+                        id: id.clone(),
+                        components: vec![NamedPoly::new(id, poly)],
+                        cost: Some(cost.clone()),
+                        origin: origin.clone(),
+                    });
+                }
+                Err(PolyLowerError::Cancelled { signal, detail }) => {
+                    return Err(InterpLowerStop::Interrupted(
+                        archsig_eval::EvalError::interrupted(signal, detail),
+                    ));
+                }
+                Err(PolyLowerError::ResourceLimitExceeded { info, detail }) => {
+                    return Err(InterpLowerStop::Undetermined {
+                        code: UndeterminedCode::ResourceLimitExceeded,
+                        limit_info: Some(info),
+                        detail,
+                        missing_slots: BTreeSet::new(),
+                    });
+                }
+                Err(_) => {}
             }
         }
     }
 
-    decls
+    Ok(decls)
 }
 
 pub(crate) fn ceil_ir_rat(r: &archsig_ir::model::IrRat) -> BigInt {

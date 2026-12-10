@@ -469,7 +469,7 @@ pub(crate) fn build_interp_family_spec(
         &branch_coords,
         &known_map,
         &default_origin,
-    );
+    )?;
 
     let mut prov = Provenance::new(
         inp.ir

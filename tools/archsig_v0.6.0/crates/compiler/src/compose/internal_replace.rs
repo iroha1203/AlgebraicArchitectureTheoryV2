@@ -733,17 +733,85 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Result<Vec<OpenRepairLawSpec>, Lo
 }
 
 fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
-    fn degree(e: &PolyExpr) -> usize {
-        match e {
-            PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => 0,
-            PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::ParamVar(_) => 1,
-            PolyExpr::Neg(a) => degree(a),
-            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => degree(a).max(degree(b)),
-            PolyExpr::Mul(a, b) => degree(a) + degree(b),
-            PolyExpr::Pow(a, k) => degree(a) * (*k as usize),
+    enum DegFrame<'a> {
+        Visit(&'a PolyExpr),
+        Memoize(usize),
+        Max2,
+        Add2,
+        MulConst(usize),
+    }
+    let mut work = vec![DegFrame::Visit(pe)];
+    let mut vals: Vec<usize> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    while let Some(frame) = work.pop() {
+        match frame {
+            DegFrame::Visit(node) => match node {
+                PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => vals.push(0),
+                PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::ParamVar(_) => vals.push(1),
+                PolyExpr::Neg(a) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(&d) = memo.get(&ptr) {
+                        vals.push(d);
+                    } else {
+                        work.push(DegFrame::Memoize(ptr));
+                        work.push(DegFrame::Visit(a));
+                    }
+                }
+                PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(&d) = memo.get(&ptr) {
+                        vals.push(d);
+                    } else {
+                        work.push(DegFrame::Memoize(ptr));
+                        work.push(DegFrame::Max2);
+                        work.push(DegFrame::Visit(b));
+                        work.push(DegFrame::Visit(a));
+                    }
+                }
+                PolyExpr::Mul(a, b) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(&d) = memo.get(&ptr) {
+                        vals.push(d);
+                    } else {
+                        work.push(DegFrame::Memoize(ptr));
+                        work.push(DegFrame::Add2);
+                        work.push(DegFrame::Visit(b));
+                        work.push(DegFrame::Visit(a));
+                    }
+                }
+                PolyExpr::Pow(a, k) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(&d) = memo.get(&ptr) {
+                        vals.push(d);
+                    } else {
+                        work.push(DegFrame::Memoize(ptr));
+                        work.push(DegFrame::MulConst(*k as usize));
+                        work.push(DegFrame::Visit(a));
+                    }
+                }
+            },
+            DegFrame::Memoize(ptr) => {
+                if let Some(&d) = vals.last() {
+                    memo.insert(ptr, d);
+                }
+            }
+            DegFrame::Max2 => {
+                let b = vals.pop().unwrap_or(0);
+                let a = vals.pop().unwrap_or(0);
+                vals.push(a.max(b));
+            }
+            DegFrame::Add2 => {
+                let b = vals.pop().unwrap_or(0);
+                let a = vals.pop().unwrap_or(0);
+                vals.push(a.saturating_add(b));
+            }
+            DegFrame::MulConst(k) => {
+                let a = vals.pop().unwrap_or(0);
+                vals.push(a.saturating_mul(k));
+            }
         }
     }
-    degree(pe) > 1
+    vals.pop().unwrap_or(0) > 1
 }
 
 fn build_strict_iso_from_corrs(

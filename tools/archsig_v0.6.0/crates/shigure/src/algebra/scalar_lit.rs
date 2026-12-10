@@ -448,6 +448,7 @@ pub fn map_poly_vars(
 ) -> PolyExpr {
     enum Frame<'a> {
         Visit(&'a PolyExpr),
+        Memoize(usize),
         Neg,
         Add,
         Sub,
@@ -457,6 +458,7 @@ pub fn map_poly_vars(
 
     let mut work = vec![Frame::Visit(expr)];
     let mut vals: Vec<PolyExpr> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, PolyExpr> = std::collections::HashMap::new();
     while let Some(frame) = work.pop() {
         match frame {
             Frame::Visit(node) => match node {
@@ -475,29 +477,64 @@ pub fn map_poly_vars(
                     vals.push(f(PolyVarRef::Param(v)).unwrap_or_else(|| node.clone()));
                 }
                 PolyExpr::Neg(a) => {
-                    work.push(Frame::Neg);
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Neg);
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Add(a, b) => {
-                    work.push(Frame::Add);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Add);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Sub(a, b) => {
-                    work.push(Frame::Sub);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Sub);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Mul(a, b) => {
-                    work.push(Frame::Mul);
-                    work.push(Frame::Visit(b));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Mul);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
                 }
                 PolyExpr::Pow(a, e) => {
-                    work.push(Frame::Pow(*e));
-                    work.push(Frame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Pow(*e));
+                        work.push(Frame::Visit(a));
+                    }
                 }
             },
+            Frame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
+            }
             Frame::Neg => {
                 if let Some(a) = vals.pop() {
                     vals.push(PolyExpr::negate(a));
@@ -559,6 +596,7 @@ pub fn eval_poly_expr_at_checked(
 ) -> Result<ScalarLit, AlgebraError> {
     enum EvalFrame<'a> {
         Visit(&'a PolyExpr),
+        Memoize(usize),
         Neg,
         Add,
         Sub,
@@ -568,6 +606,7 @@ pub fn eval_poly_expr_at_checked(
 
     let mut work = vec![EvalFrame::Visit(poly)];
     let mut vals: Vec<ScalarLit> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, ScalarLit> = std::collections::HashMap::new();
     while let Some(frame) = work.pop() {
         if let Err(signal) = control.checkpoint(Checkpoint::Work) {
             return Err(AlgebraError::Cancelled {
@@ -594,23 +633,47 @@ pub fn eval_poly_expr_at_checked(
                     });
                 }
                 PolyExpr::Neg(a) => {
-                    work.push(EvalFrame::Neg);
-                    work.push(EvalFrame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(EvalFrame::Memoize(ptr));
+                        work.push(EvalFrame::Neg);
+                        work.push(EvalFrame::Visit(a));
+                    }
                 }
                 PolyExpr::Add(a, b) => {
-                    work.push(EvalFrame::Add);
-                    work.push(EvalFrame::Visit(b));
-                    work.push(EvalFrame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(EvalFrame::Memoize(ptr));
+                        work.push(EvalFrame::Add);
+                        work.push(EvalFrame::Visit(b));
+                        work.push(EvalFrame::Visit(a));
+                    }
                 }
                 PolyExpr::Sub(a, b) => {
-                    work.push(EvalFrame::Sub);
-                    work.push(EvalFrame::Visit(b));
-                    work.push(EvalFrame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(EvalFrame::Memoize(ptr));
+                        work.push(EvalFrame::Sub);
+                        work.push(EvalFrame::Visit(b));
+                        work.push(EvalFrame::Visit(a));
+                    }
                 }
                 PolyExpr::Mul(a, b) => {
-                    work.push(EvalFrame::Mul);
-                    work.push(EvalFrame::Visit(b));
-                    work.push(EvalFrame::Visit(a));
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(cached) = memo.get(&ptr) {
+                        vals.push(cached.clone());
+                    } else {
+                        work.push(EvalFrame::Memoize(ptr));
+                        work.push(EvalFrame::Mul);
+                        work.push(EvalFrame::Visit(b));
+                        work.push(EvalFrame::Visit(a));
+                    }
                 }
                 PolyExpr::Pow(a, e) => {
                     if *e == 0 {
@@ -618,11 +681,22 @@ pub fn eval_poly_expr_at_checked(
                         acc.check_bits(max_bits, "poly_eval")?;
                         vals.push(acc);
                     } else {
-                        work.push(EvalFrame::Pow(*e));
-                        work.push(EvalFrame::Visit(a));
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(cached) = memo.get(&ptr) {
+                            vals.push(cached.clone());
+                        } else {
+                            work.push(EvalFrame::Memoize(ptr));
+                            work.push(EvalFrame::Pow(*e));
+                            work.push(EvalFrame::Visit(a));
+                        }
                     }
                 }
             },
+            EvalFrame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
+            }
             EvalFrame::Neg => {
                 let a = vals.pop().ok_or_else(|| AlgebraError::OutOfScope {
                     detail: "poly eval stack underflow (neg)".to_owned(),

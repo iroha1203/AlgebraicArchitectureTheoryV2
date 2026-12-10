@@ -25,21 +25,28 @@ pub(super) struct AffineLinear<C> {
 }
 
 fn collect_vars_in_expr(expr: &PolyExpr, out: &mut BTreeSet<String>) {
-    match expr {
-        PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
-            out.insert(v.clone());
+    let mut stack = vec![expr];
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    while let Some(node) = stack.pop() {
+        if !seen.insert(node as *const PolyExpr as usize) {
+            continue;
         }
-        PolyExpr::Neg(a) => collect_vars_in_expr(a, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            collect_vars_in_expr(a, out);
-            collect_vars_in_expr(b, out);
-        }
-        PolyExpr::Pow(a, exp) => {
-            if *exp > 0 {
-                collect_vars_in_expr(a, out);
+        match node {
+            PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
+                out.insert(v.clone());
             }
+            PolyExpr::Neg(a) => stack.push(a),
+            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+                stack.push(b);
+                stack.push(a);
+            }
+            PolyExpr::Pow(a, exp) => {
+                if *exp > 0 {
+                    stack.push(a);
+                }
+            }
+            PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
         }
-        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
     }
 }
 
@@ -51,164 +58,224 @@ pub(super) fn extract_affine_linear<C: FieldCoeff>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Option<AffineLinear<C>>, SilenceReason> {
+    enum Frame<'a> {
+        Visit(&'a PolyExpr),
+        Memoize(usize),
+        Neg,
+        Add,
+        Sub,
+        Mul,
+        Pow(u32),
+    }
+
     let z = zero.zero_like();
-    match expr {
-        PolyExpr::Const(lit) => {
-            let c: C = convert_lit(lit, domain)?;
-            limits
-                .check_coeff(&c, "open_repair affine const")
-                .map_err(map_algebra_err)?;
-            Ok(Some(AffineLinear {
-                coeffs: vec![z; n_vars],
-                constant: c,
-            }))
-        }
-        PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
-            let mut coeffs = vec![z.clone(); n_vars];
-            let Some(&idx) = var_index.get(v) else {
-                return Err(SilenceReason::ApplicabilityConditionNotMet {
-                    condition: "closed_cover_law_dependency".to_owned(),
-                    detail: format!("variable `{v}` is not in scope of local presentation"),
-                });
-            };
-            coeffs[idx] = zero.one_like();
-            Ok(Some(AffineLinear {
-                coeffs,
-                constant: z,
-            }))
-        }
-        PolyExpr::Unobserved { slot, .. } => Err(SilenceReason::UnobservedDependency {
-            slots: vec![slot.clone()],
-        }),
-        PolyExpr::Neg(inner) => {
-            let Some(mut a) =
-                extract_affine_linear(inner, var_index, n_vars, domain, zero, limits)?
-            else {
-                return Ok(None);
-            };
-            for x in &mut a.coeffs {
-                *x = x.neg_ref();
+    let mut work = vec![Frame::Visit(expr)];
+    let mut vals: Vec<AffineLinear<C>> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, AffineLinear<C>> =
+        std::collections::HashMap::new();
+
+    while let Some(frame) = work.pop() {
+        match frame {
+            Frame::Visit(node) => match node {
+                PolyExpr::Const(lit) => {
+                    let c: C = convert_lit(lit, domain)?;
+                    limits
+                        .check_coeff(&c, "open_repair affine const")
+                        .map_err(map_algebra_err)?;
+                    vals.push(AffineLinear {
+                        coeffs: vec![z.clone(); n_vars],
+                        constant: c,
+                    });
+                }
+                PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
+                    let mut coeffs = vec![z.clone(); n_vars];
+                    let Some(&idx) = var_index.get(v) else {
+                        return Err(SilenceReason::ApplicabilityConditionNotMet {
+                            condition: "closed_cover_law_dependency".to_owned(),
+                            detail: format!("variable `{v}` is not in scope of local presentation"),
+                        });
+                    };
+                    coeffs[idx] = zero.one_like();
+                    vals.push(AffineLinear {
+                        coeffs,
+                        constant: z.clone(),
+                    });
+                }
+                PolyExpr::Unobserved { slot, .. } => {
+                    return Err(SilenceReason::UnobservedDependency {
+                        slots: vec![slot.clone()],
+                    });
+                }
+                PolyExpr::Neg(inner) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Neg);
+                        work.push(Frame::Visit(inner));
+                    }
+                }
+                PolyExpr::Add(l, r) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Add);
+                        work.push(Frame::Visit(r));
+                        work.push(Frame::Visit(l));
+                    }
+                }
+                PolyExpr::Sub(l, r) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Sub);
+                        work.push(Frame::Visit(r));
+                        work.push(Frame::Visit(l));
+                    }
+                }
+                PolyExpr::Mul(l, r) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Mul);
+                        work.push(Frame::Visit(r));
+                        work.push(Frame::Visit(l));
+                    }
+                }
+                PolyExpr::Pow(base, exp) => {
+                    if *exp == 0 {
+                        vals.push(AffineLinear {
+                            coeffs: vec![z.clone(); n_vars],
+                            constant: zero.one_like(),
+                        });
+                    } else if *exp == 1 {
+                        work.push(Frame::Visit(base));
+                    } else {
+                        let ptr = node as *const PolyExpr as usize;
+                        if let Some(c) = memo.get(&ptr) {
+                            vals.push(c.clone());
+                        } else {
+                            work.push(Frame::Memoize(ptr));
+                            work.push(Frame::Pow(*exp));
+                            work.push(Frame::Visit(base));
+                        }
+                    }
+                }
+            },
+            Frame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
             }
-            a.constant = a.constant.neg_ref();
-            Ok(Some(a))
-        }
-        PolyExpr::Add(l, r) => {
-            let (Some(a), Some(b)) = (
-                extract_affine_linear(l, var_index, n_vars, domain, zero, limits)?,
-                extract_affine_linear(r, var_index, n_vars, domain, zero, limits)?,
-            ) else {
-                return Ok(None);
-            };
-            let coeffs: Vec<C> = a
-                .coeffs
-                .into_iter()
-                .zip(b.coeffs)
-                .map(|(x, y)| x.add_ref(&y))
-                .collect();
-            for x in &coeffs {
-                limits
-                    .check_coeff(x, "open_repair affine add")
-                    .map_err(map_algebra_err)?;
+            Frame::Neg => {
+                let mut a = vals.pop().expect("open_repair neg");
+                for x in &mut a.coeffs {
+                    *x = x.neg_ref();
+                }
+                a.constant = a.constant.neg_ref();
+                vals.push(a);
             }
-            let constant = a.constant.add_ref(&b.constant);
-            limits
-                .check_coeff(&constant, "open_repair affine add")
-                .map_err(map_algebra_err)?;
-            Ok(Some(AffineLinear { coeffs, constant }))
-        }
-        PolyExpr::Sub(l, r) => {
-            let (Some(a), Some(b)) = (
-                extract_affine_linear(l, var_index, n_vars, domain, zero, limits)?,
-                extract_affine_linear(r, var_index, n_vars, domain, zero, limits)?,
-            ) else {
-                return Ok(None);
-            };
-            let coeffs: Vec<C> = a
-                .coeffs
-                .into_iter()
-                .zip(b.coeffs)
-                .map(|(x, y)| x.sub_ref(&y))
-                .collect();
-            for x in &coeffs {
-                limits
-                    .check_coeff(x, "open_repair affine sub")
-                    .map_err(map_algebra_err)?;
-            }
-            let constant = a.constant.sub_ref(&b.constant);
-            limits
-                .check_coeff(&constant, "open_repair affine sub")
-                .map_err(map_algebra_err)?;
-            Ok(Some(AffineLinear { coeffs, constant }))
-        }
-        PolyExpr::Mul(l, r) => {
-            let (Some(a), Some(b)) = (
-                extract_affine_linear(l, var_index, n_vars, domain, zero, limits)?,
-                extract_affine_linear(r, var_index, n_vars, domain, zero, limits)?,
-            ) else {
-                return Ok(None);
-            };
-            let a_is_const = a.coeffs.iter().all(|c| c.coeff_is_zero());
-            let b_is_const = b.coeffs.iter().all(|c| c.coeff_is_zero());
-            if a_is_const {
-                crate::control::check_cancelled_silence("open_repair affine mul")?;
-                let coeffs: Vec<C> = b
-                    .coeffs
-                    .into_iter()
-                    .map(|c| {
-                        let prod = c.mul_ref(&a.constant);
-                        limits
-                            .check_coeff(&prod, "open_repair affine mul")
-                            .map_err(map_algebra_err)?;
-                        Ok(prod)
-                    })
-                    .collect::<Result<_, SilenceReason>>()?;
-                let constant = a.constant.mul_ref(&b.constant);
-                limits
-                    .check_coeff(&constant, "open_repair affine mul")
-                    .map_err(map_algebra_err)?;
-                Ok(Some(AffineLinear { coeffs, constant }))
-            } else if b_is_const {
-                crate::control::check_cancelled_silence("open_repair affine mul")?;
+            Frame::Add => {
+                let b = vals.pop().expect("open_repair add rhs");
+                let a = vals.pop().expect("open_repair add lhs");
                 let coeffs: Vec<C> = a
                     .coeffs
                     .into_iter()
-                    .map(|c| {
-                        let prod = c.mul_ref(&b.constant);
-                        limits
-                            .check_coeff(&prod, "open_repair affine mul")
-                            .map_err(map_algebra_err)?;
-                        Ok(prod)
-                    })
-                    .collect::<Result<_, SilenceReason>>()?;
-                let constant = a.constant.mul_ref(&b.constant);
+                    .zip(b.coeffs)
+                    .map(|(x, y)| x.add_ref(&y))
+                    .collect();
+                for x in &coeffs {
+                    limits
+                        .check_coeff(x, "open_repair affine add")
+                        .map_err(map_algebra_err)?;
+                }
+                let constant = a.constant.add_ref(&b.constant);
                 limits
-                    .check_coeff(&constant, "open_repair affine mul")
+                    .check_coeff(&constant, "open_repair affine add")
                     .map_err(map_algebra_err)?;
-                Ok(Some(AffineLinear { coeffs, constant }))
-            } else {
-                Ok(None)
+                vals.push(AffineLinear { coeffs, constant });
             }
-        }
-        PolyExpr::Pow(base, exp) => {
-            if *exp == 0 {
-                Ok(Some(AffineLinear {
-                    coeffs: vec![z; n_vars],
-                    constant: zero.one_like(),
-                }))
-            } else if *exp == 1 {
-                extract_affine_linear(base, var_index, n_vars, domain, zero, limits)
-            } else {
-                let Some(a) = extract_affine_linear(base, var_index, n_vars, domain, zero, limits)?
-                else {
+            Frame::Sub => {
+                let b = vals.pop().expect("open_repair sub rhs");
+                let a = vals.pop().expect("open_repair sub lhs");
+                let coeffs: Vec<C> = a
+                    .coeffs
+                    .into_iter()
+                    .zip(b.coeffs)
+                    .map(|(x, y)| x.sub_ref(&y))
+                    .collect();
+                for x in &coeffs {
+                    limits
+                        .check_coeff(x, "open_repair affine sub")
+                        .map_err(map_algebra_err)?;
+                }
+                let constant = a.constant.sub_ref(&b.constant);
+                limits
+                    .check_coeff(&constant, "open_repair affine sub")
+                    .map_err(map_algebra_err)?;
+                vals.push(AffineLinear { coeffs, constant });
+            }
+            Frame::Mul => {
+                let b = vals.pop().expect("open_repair mul rhs");
+                let a = vals.pop().expect("open_repair mul lhs");
+                let a_is_const = a.coeffs.iter().all(|c| c.coeff_is_zero());
+                let b_is_const = b.coeffs.iter().all(|c| c.coeff_is_zero());
+                if a_is_const {
+                    crate::control::check_cancelled_silence("open_repair affine mul")?;
+                    let coeffs: Vec<C> = b
+                        .coeffs
+                        .into_iter()
+                        .map(|c| {
+                            let prod = c.mul_ref(&a.constant);
+                            limits
+                                .check_coeff(&prod, "open_repair affine mul")
+                                .map_err(map_algebra_err)?;
+                            Ok(prod)
+                        })
+                        .collect::<Result<_, SilenceReason>>()?;
+                    let constant = a.constant.mul_ref(&b.constant);
+                    limits
+                        .check_coeff(&constant, "open_repair affine mul")
+                        .map_err(map_algebra_err)?;
+                    vals.push(AffineLinear { coeffs, constant });
+                } else if b_is_const {
+                    crate::control::check_cancelled_silence("open_repair affine mul")?;
+                    let coeffs: Vec<C> = a
+                        .coeffs
+                        .into_iter()
+                        .map(|c| {
+                            let prod = c.mul_ref(&b.constant);
+                            limits
+                                .check_coeff(&prod, "open_repair affine mul")
+                                .map_err(map_algebra_err)?;
+                            Ok(prod)
+                        })
+                        .collect::<Result<_, SilenceReason>>()?;
+                    let constant = a.constant.mul_ref(&b.constant);
+                    limits
+                        .check_coeff(&constant, "open_repair affine mul")
+                        .map_err(map_algebra_err)?;
+                    vals.push(AffineLinear { coeffs, constant });
+                } else {
                     return Ok(None);
-                };
+                }
+            }
+            Frame::Pow(exp) => {
+                let a = vals.pop().expect("open_repair pow");
                 if a.coeffs.iter().all(|c| c.coeff_is_zero()) {
                     limits
                         .check_coeff(&a.constant, "open_repair affine pow")
                         .map_err(map_algebra_err)?;
                     let mut acc = zero.one_like();
                     let mut cur = a.constant;
-                    let mut rem = *exp;
+                    let mut rem = exp;
                     while rem > 0 {
                         crate::control::check_cancelled_silence("open_repair affine pow")?;
                         if rem & 1 == 1 {
@@ -225,16 +292,17 @@ pub(super) fn extract_affine_linear<C: FieldCoeff>(
                                 .map_err(map_algebra_err)?;
                         }
                     }
-                    Ok(Some(AffineLinear {
-                        coeffs: vec![z; n_vars],
+                    vals.push(AffineLinear {
+                        coeffs: vec![z.clone(); n_vars],
                         constant: acc,
-                    }))
+                    });
                 } else {
-                    Ok(None)
+                    return Ok(None);
                 }
             }
         }
     }
+    Ok(vals.pop())
 }
 
 fn laws_to_system<C: FieldCoeff>(

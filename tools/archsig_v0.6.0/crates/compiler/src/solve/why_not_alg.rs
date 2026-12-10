@@ -734,20 +734,13 @@ fn join_invertible_labels(invertibles: &[LoweredConstraint]) -> String {
 }
 
 fn collect_poly_vars(expr: &PolyExpr, out: &mut BTreeSet<String>) {
-    let mut stack = vec![expr];
-    while let Some(cur) = stack.pop() {
-        match cur {
-            PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}
-            PolyExpr::ParamVar(n) | PolyExpr::StateVar(n) | PolyExpr::ArgVar(n) => {
-                out.insert(n.clone());
-            }
-            PolyExpr::Neg(inner) | PolyExpr::Pow(inner, _) => stack.push(inner),
-            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-                stack.push(a);
-                stack.push(b);
-            }
-        }
-    }
+    let mut states = BTreeSet::new();
+    let mut args = BTreeSet::new();
+    let mut params = BTreeSet::new();
+    expr.collect_vars(&mut states, &mut args, &mut params);
+    out.extend(states);
+    out.extend(args);
+    out.extend(params);
 }
 
 fn connected_pinned_eqs<'a>(

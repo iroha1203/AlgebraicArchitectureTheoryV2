@@ -275,6 +275,7 @@ fn same_expr_shallow(a: &PolyExpr, b: &PolyExpr) -> bool {
 }
 
 /// `Mul(a, a)`（共有二乗）および `Pow(e, k)` の連鎖を `(base, total_exp)` へ畳む。
+/// `u64` 乗算がオーバーフローする段で打ち切り、`node == cur^{exp}` の厳密等式を常に維持する。
 fn extract_power_chain(node: &PolyExpr) -> Option<(&PolyExpr, u64)> {
     let mut cur = node;
     let mut exp: u64 = 1;
@@ -282,12 +283,18 @@ fn extract_power_chain(node: &PolyExpr) -> Option<(&PolyExpr, u64)> {
     loop {
         match cur {
             PolyExpr::Mul(a, b) if same_expr_shallow(a, b) => {
-                exp = exp.saturating_mul(2);
+                let Some(next) = exp.checked_mul(2) else {
+                    break;
+                };
+                exp = next;
                 cur = a;
                 matched = true;
             }
             PolyExpr::Pow(e, k) if *k >= 1 => {
-                exp = exp.saturating_mul(u64::from(*k));
+                let Some(next) = exp.checked_mul(u64::from(*k)) else {
+                    break;
+                };
+                exp = next;
                 cur = e;
                 matched = true;
             }
@@ -592,5 +599,43 @@ mod issue7086_expand_tests {
             elapsed.as_millis() < 2_000,
             "memoized DAG expansion took too long: {elapsed:?}"
         );
+    }
+
+    #[test]
+    fn power_chain_over_64_squarings_and_fp_frobenius_stay_exact() {
+        // (-1)^(2^64) = +1 (must NOT saturate exponent to odd u64::MAX and return -1)
+        let mut neg_one = Arc::new(PolyExpr::int(-1));
+        for _ in 0..64 {
+            neg_one = Arc::new(PolyExpr::Mul(Arc::clone(&neg_one), Arc::clone(&neg_one)));
+        }
+        let (_, b0) = ExprBindings::from_slices(&[], &[], &[]).unwrap();
+        let p_z = Poly::<BigInt>::from_expr_z(&neg_one, &b0).unwrap();
+        assert_eq!(p_z.constant_value(), BigInt::from(1));
+
+        // In Fp(5): 2^(2^64) == 2^(2^64 mod 4) == 2^0 == 1 (mod 5)
+        let mod5 = BigUint::from(5u32);
+        let mut two_fp = Arc::new(PolyExpr::Const(
+            ScalarLit::fp(BigInt::from(2), mod5.clone()).unwrap(),
+        ));
+        for _ in 0..64 {
+            two_fp = Arc::new(PolyExpr::Mul(Arc::clone(&two_fp), Arc::clone(&two_fp)));
+        }
+        let p_fp5 = Poly::<FpElem>::from_expr_fp(&two_fp, &b0, &mod5).unwrap();
+        assert_eq!(*p_fp5.constant_value().value(), BigUint::from(1u32));
+
+        // In Fp(2): (x + 1)^(2^15) = x^32768 + 1 has only 2 terms (< max_poly_terms = 16384)
+        let mod2 = BigUint::from(2u32);
+        let one_fp2 = PolyExpr::Const(ScalarLit::fp(BigInt::from(1), mod2.clone()).unwrap());
+        let mut binom_fp2 = Arc::new(PolyExpr::sum(PolyExpr::state("x"), one_fp2));
+        for _ in 0..15 {
+            binom_fp2 = Arc::new(PolyExpr::Mul(
+                Arc::clone(&binom_fp2),
+                Arc::clone(&binom_fp2),
+            ));
+        }
+        let (_, bx) = ExprBindings::from_slices(&["x".to_owned()], &[], &[]).unwrap();
+        let p_fp2 = Poly::<FpElem>::from_expr_fp(&binom_fp2, &bx, &mod2).unwrap();
+        assert_eq!(p_fp2.terms().len(), 2);
+        assert_eq!(p_fp2.total_degree(), 32768);
     }
 }

@@ -959,23 +959,36 @@ pub(crate) enum WhenEvalResult {
 const MAX_CONST_POLY_BITS: u64 = 4_096;
 
 fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit> {
+    let mut memo: std::collections::HashMap<usize, ScalarLit> = std::collections::HashMap::new();
+    poly_expr_to_const_scalar_memo(poly, depth, &mut memo)
+}
+
+fn poly_expr_to_const_scalar_memo(
+    poly: &PolyExpr,
+    depth: usize,
+    memo: &mut std::collections::HashMap<usize, ScalarLit>,
+) -> Option<ScalarLit> {
     if depth > 64 {
         return None;
     }
-    match poly {
+    let ptr = poly as *const PolyExpr as usize;
+    if let Some(cached) = memo.get(&ptr) {
+        return Some(cached.clone());
+    }
+    let res = match poly {
         PolyExpr::Const(lit) => Some(lit.clone()),
         PolyExpr::StateVar(_)
         | PolyExpr::ArgVar(_)
         | PolyExpr::ParamVar(_)
         | PolyExpr::Unobserved { .. } => None,
-        PolyExpr::Neg(inner) => match poly_expr_to_const_scalar(inner, depth + 1)? {
+        PolyExpr::Neg(inner) => match poly_expr_to_const_scalar_memo(inner, depth + 1, memo)? {
             ScalarLit::Z(n) => Some(ScalarLit::Z(-n)),
             ScalarLit::Q { num, den } => ScalarLit::rat(-num, den),
             ScalarLit::Fp { value, modulus } => ScalarLit::fp(-BigInt::from(value), modulus),
         },
         PolyExpr::Add(a, b) => {
-            let la = poly_expr_to_const_scalar(a, depth + 1)?;
-            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
+            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
             match (la, lb) {
                 (ScalarLit::Z(x), ScalarLit::Z(y)) => {
                     let s = x + y;
@@ -1003,8 +1016,8 @@ fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit>
             }
         }
         PolyExpr::Sub(a, b) => {
-            let la = poly_expr_to_const_scalar(a, depth + 1)?;
-            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
+            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
             match (la, lb) {
                 (ScalarLit::Z(x), ScalarLit::Z(y)) => {
                     let s = x - y;
@@ -1032,8 +1045,8 @@ fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit>
             }
         }
         PolyExpr::Mul(a, b) => {
-            let la = poly_expr_to_const_scalar(a, depth + 1)?;
-            let lb = poly_expr_to_const_scalar(b, depth + 1)?;
+            let la = poly_expr_to_const_scalar_memo(a, depth + 1, memo)?;
+            let lb = poly_expr_to_const_scalar_memo(b, depth + 1, memo)?;
             match (la, lb) {
                 (ScalarLit::Z(x), ScalarLit::Z(y)) => {
                     let p = x * y;
@@ -1064,7 +1077,7 @@ fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit>
             if *exp > 64 {
                 return None;
             }
-            let b = poly_expr_to_const_scalar(base, depth + 1)?;
+            let b = poly_expr_to_const_scalar_memo(base, depth + 1, memo)?;
             match b {
                 ScalarLit::Z(x) => {
                     let p = x.pow(*exp);
@@ -1085,7 +1098,9 @@ fn poly_expr_to_const_scalar(poly: &PolyExpr, depth: usize) -> Option<ScalarLit>
                 }
             }
         }
-    }
+    }?;
+    memo.insert(ptr, res.clone());
+    Some(res)
 }
 
 fn scalar_lit_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> Option<IrValue> {
@@ -1149,26 +1164,25 @@ fn collect_free_vars(
 /// `true` を返して未観測スロット名を収集する。
 fn poly_expr_unobserved_only(
     poly: &PolyExpr,
-    depth: usize,
+    _depth: usize,
     out: &mut BTreeSet<String>,
 ) -> Option<bool> {
-    if depth > 64 {
+    let mut states = BTreeSet::new();
+    let mut args = BTreeSet::new();
+    let mut params = BTreeSet::new();
+    poly.collect_vars(&mut states, &mut args, &mut params);
+    if !states.is_empty() || !args.is_empty() || !params.is_empty() {
         return None;
     }
-    match poly {
-        PolyExpr::Const(_) => Some(false),
-        PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::ParamVar(_) => None,
-        PolyExpr::Unobserved { slot, .. } => {
-            out.insert(slot.clone());
-            Some(true)
-        }
-        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => poly_expr_unobserved_only(a, depth + 1, out),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
-            let ha = poly_expr_unobserved_only(a, depth + 1, out)?;
-            let hb = poly_expr_unobserved_only(b, depth + 1, out)?;
-            Some(ha || hb)
-        }
-    }
+    let before = out.len();
+    poly.collect_unobserved(out);
+    Some(
+        out.len() > before || {
+            let mut check = BTreeSet::new();
+            poly.collect_unobserved(&mut check);
+            !check.is_empty()
+        },
+    )
 }
 
 fn collect_fixed_eval_bindings(

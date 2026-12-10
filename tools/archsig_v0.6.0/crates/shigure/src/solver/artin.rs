@@ -706,20 +706,56 @@ pub(crate) fn compute_syntactic_degree_bound(
 }
 
 fn syntactic_expr_deg(expr: &PolyExpr, deg_map: &BTreeMap<&str, u64>) -> u64 {
-    match expr {
-        PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => 0,
-        PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
-            deg_map.get(v.as_str()).copied().unwrap_or(1)
+    let mut stack = vec![(expr, false)];
+    let mut vals: Vec<u64> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, u64> = std::collections::HashMap::new();
+    while let Some((node, visited)) = stack.pop() {
+        let ptr = node as *const PolyExpr as usize;
+        if !visited {
+            if let Some(&d) = memo.get(&ptr) {
+                vals.push(d);
+                continue;
+            }
+            match node {
+                PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => vals.push(0),
+                PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
+                    vals.push(deg_map.get(v.as_str()).copied().unwrap_or(1));
+                }
+                PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => {
+                    stack.push((node, true));
+                    stack.push((a, false));
+                }
+                PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+                    stack.push((node, true));
+                    stack.push((b, false));
+                    stack.push((a, false));
+                }
+            }
+        } else {
+            let res = match node {
+                PolyExpr::Neg(_) => vals.pop().unwrap_or(0),
+                PolyExpr::Add(_, _) | PolyExpr::Sub(_, _) => {
+                    let b = vals.pop().unwrap_or(0);
+                    let a = vals.pop().unwrap_or(0);
+                    a.max(b)
+                }
+                PolyExpr::Mul(_, _) => {
+                    let b = vals.pop().unwrap_or(0);
+                    let a = vals.pop().unwrap_or(0);
+                    a.saturating_add(b)
+                }
+                PolyExpr::Pow(_, exp) => vals.pop().unwrap_or(0).saturating_mul(u64::from(*exp)),
+                PolyExpr::Const(_)
+                | PolyExpr::StateVar(_)
+                | PolyExpr::ArgVar(_)
+                | PolyExpr::ParamVar(_)
+                | PolyExpr::Unobserved { .. } => vals.pop().unwrap_or(0),
+            };
+            memo.insert(ptr, res);
+            vals.push(res);
         }
-        PolyExpr::Neg(a) => syntactic_expr_deg(a, deg_map),
-        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => {
-            syntactic_expr_deg(a, deg_map).max(syntactic_expr_deg(b, deg_map))
-        }
-        PolyExpr::Mul(a, b) => {
-            syntactic_expr_deg(a, deg_map).saturating_add(syntactic_expr_deg(b, deg_map))
-        }
-        PolyExpr::Pow(a, exp) => syntactic_expr_deg(a, deg_map).saturating_mul(u64::from(*exp)),
     }
+    vals.pop().unwrap_or(0)
 }
 
 pub(crate) fn verify_base_point_vanishing<C: RingCoeff>(

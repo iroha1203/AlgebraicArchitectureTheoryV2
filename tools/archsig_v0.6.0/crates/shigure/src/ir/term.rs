@@ -510,7 +510,7 @@ impl PartialEq for PolyExpr {
     }
 }
 
-/// 共有 DAG 上で O(|V|) の構造的ハッシュをボトムアップ計算する（`PartialEq` 契約と完全一致）。
+/// 共有 DAG 上で O(|V|) の構造的ハッシュをボトムアップ計算する（`PartialEq` の同値条件と完全一致）。
 impl Hash for PolyExpr {
     fn hash<H: Hasher>(&self, state: &mut H) {
         use std::collections::hash_map::DefaultHasher;

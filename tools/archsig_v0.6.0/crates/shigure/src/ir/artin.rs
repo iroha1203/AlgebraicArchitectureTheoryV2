@@ -318,7 +318,11 @@ pub(crate) fn check_expr_refs(
     context: &str,
 ) -> Result<(), ValidationError> {
     let mut stack = vec![expr];
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
     while let Some(node) = stack.pop() {
+        if !seen.insert(node as *const PolyExpr as usize) {
+            continue;
+        }
         match node {
             PolyExpr::Const(lit) => validate_lit_for_domain(lit, expected_domain, context)?,
             PolyExpr::Unobserved { slot, origin } => {

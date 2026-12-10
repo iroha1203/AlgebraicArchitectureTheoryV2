@@ -221,8 +221,14 @@ fn enumerate_matching_skeletons<'a>(
 fn poly_expr_degree(expr: &PolyExpr) -> u64 {
     let mut stack = vec![(expr, false)];
     let mut vals: Vec<u64> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, u64> = std::collections::HashMap::new();
     while let Some((node, visited)) = stack.pop() {
+        let ptr = node as *const PolyExpr as usize;
         if !visited {
+            if let Some(&d) = memo.get(&ptr) {
+                vals.push(d);
+                continue;
+            }
             match node {
                 PolyExpr::Const(_) | PolyExpr::ParamVar(_) | PolyExpr::Unobserved { .. } => {
                     vals.push(0);
@@ -241,28 +247,27 @@ fn poly_expr_degree(expr: &PolyExpr) -> u64 {
                 }
             }
         } else {
-            match node {
-                PolyExpr::Neg(_) => {}
-                PolyExpr::Pow(_, k) => {
-                    let top = vals.pop().expect("degree");
-                    vals.push(top.saturating_mul(u64::from(*k)));
-                }
+            let res = match node {
+                PolyExpr::Neg(_) => vals.pop().expect("degree"),
+                PolyExpr::Pow(_, k) => vals.pop().expect("degree").saturating_mul(u64::from(*k)),
                 PolyExpr::Add(_, _) | PolyExpr::Sub(_, _) => {
                     let b = vals.pop().expect("rhs");
                     let a = vals.pop().expect("lhs");
-                    vals.push(a.max(b));
+                    a.max(b)
                 }
                 PolyExpr::Mul(_, _) => {
                     let b = vals.pop().expect("rhs");
                     let a = vals.pop().expect("lhs");
-                    vals.push(a.saturating_add(b));
+                    a.saturating_add(b)
                 }
                 PolyExpr::Const(_)
                 | PolyExpr::StateVar(_)
                 | PolyExpr::ArgVar(_)
                 | PolyExpr::ParamVar(_)
-                | PolyExpr::Unobserved { .. } => {}
-            }
+                | PolyExpr::Unobserved { .. } => vals.pop().unwrap_or(0),
+            };
+            memo.insert(ptr, res);
+            vals.push(res);
         }
     }
     vals.pop().unwrap_or(0)

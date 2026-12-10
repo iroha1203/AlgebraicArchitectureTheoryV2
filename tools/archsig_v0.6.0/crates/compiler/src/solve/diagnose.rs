@@ -601,32 +601,117 @@ fn run_lift_and_artin_diagnosis(
 }
 
 fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
-    match p {
-        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => {
-            PolyExpr::Const(ScalarLit::Q {
-                num: n.clone(),
-                den: BigInt::from(1),
-            })
-        }
-        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
-            PolyExpr::StateVar(v.clone())
-        }
-        PolyExpr::Neg(a) => PolyExpr::negate(lift_poly_expr_domain(a, target)),
-        PolyExpr::Add(a, b) => PolyExpr::sum(
-            lift_poly_expr_domain(a, target),
-            lift_poly_expr_domain(b, target),
-        ),
-        PolyExpr::Sub(a, b) => PolyExpr::diff(
-            lift_poly_expr_domain(a, target),
-            lift_poly_expr_domain(b, target),
-        ),
-        PolyExpr::Mul(a, b) => PolyExpr::prod(
-            lift_poly_expr_domain(a, target),
-            lift_poly_expr_domain(b, target),
-        ),
-        PolyExpr::Pow(a, e) => PolyExpr::pow(lift_poly_expr_domain(a, target), *e),
-        other => other.clone(),
+    enum Frame<'a> {
+        Visit(&'a PolyExpr),
+        Memoize(usize),
+        Neg,
+        Add,
+        Sub,
+        Mul,
+        Pow(u32),
     }
+
+    let mut work = vec![Frame::Visit(p)];
+    let mut vals: Vec<PolyExpr> = Vec::new();
+    let mut memo: std::collections::HashMap<usize, PolyExpr> = std::collections::HashMap::new();
+    while let Some(frame) = work.pop() {
+        match frame {
+            Frame::Visit(node) => match node {
+                PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => {
+                    vals.push(PolyExpr::Const(ScalarLit::Q {
+                        num: n.clone(),
+                        den: BigInt::from(1),
+                    }));
+                }
+                PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
+                    vals.push(PolyExpr::StateVar(v.clone()));
+                }
+                PolyExpr::Neg(a) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Neg);
+                        work.push(Frame::Visit(a));
+                    }
+                }
+                PolyExpr::Add(a, b) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Add);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
+                }
+                PolyExpr::Sub(a, b) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Sub);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
+                }
+                PolyExpr::Mul(a, b) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Mul);
+                        work.push(Frame::Visit(b));
+                        work.push(Frame::Visit(a));
+                    }
+                }
+                PolyExpr::Pow(a, e) => {
+                    let ptr = node as *const PolyExpr as usize;
+                    if let Some(c) = memo.get(&ptr) {
+                        vals.push(c.clone());
+                    } else {
+                        work.push(Frame::Memoize(ptr));
+                        work.push(Frame::Pow(*e));
+                        work.push(Frame::Visit(a));
+                    }
+                }
+                other => vals.push(other.clone()),
+            },
+            Frame::Memoize(ptr) => {
+                if let Some(top) = vals.last() {
+                    memo.insert(ptr, top.clone());
+                }
+            }
+            Frame::Neg => {
+                let a = vals.pop().expect("lift neg");
+                vals.push(PolyExpr::negate(a));
+            }
+            Frame::Add => {
+                let b = vals.pop().expect("lift add rhs");
+                let a = vals.pop().expect("lift add lhs");
+                vals.push(PolyExpr::sum(a, b));
+            }
+            Frame::Sub => {
+                let b = vals.pop().expect("lift sub rhs");
+                let a = vals.pop().expect("lift sub lhs");
+                vals.push(PolyExpr::diff(a, b));
+            }
+            Frame::Mul => {
+                let b = vals.pop().expect("lift mul rhs");
+                let a = vals.pop().expect("lift mul lhs");
+                vals.push(PolyExpr::prod(a, b));
+            }
+            Frame::Pow(e) => {
+                let a = vals.pop().expect("lift pow");
+                vals.push(PolyExpr::pow(a, e));
+            }
+        }
+    }
+    vals.pop().unwrap_or_else(|| p.clone())
 }
 
 fn compute_affine_mus_labels(

@@ -714,7 +714,11 @@ pub(crate) fn grad_vanishes_on_basis<C: RingCoeff>(
 
 fn collect_state_vars<'a>(expr: &'a PolyExpr, out: &mut BTreeSet<&'a str>) {
     let mut stack = vec![expr];
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
     while let Some(node) = stack.pop() {
+        if !seen.insert(node as *const PolyExpr as usize) {
+            continue;
+        }
         match node {
             PolyExpr::StateVar(v) => {
                 out.insert(v.as_str());
