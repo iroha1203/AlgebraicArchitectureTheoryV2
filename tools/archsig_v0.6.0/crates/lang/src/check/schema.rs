@@ -5,6 +5,7 @@ use crate::ast::schema::{
 };
 use crate::ast::types::TypeRef;
 use crate::check::conclusion_injection::reject_conclusion_injection;
+use crate::check::dag::topo_sort_dag;
 use crate::check::type_resolve::{
     OwnerContext, ResolveTypeCtx, TypeDeclKind, check_recursive_data_types, resolve_type_expr,
     validate_all_map_keys,
@@ -108,6 +109,100 @@ pub struct CheckedSchemaCatalog {
     pub(crate) decl_kinds: HashMap<String, TypeDeclKind>,
     pub(crate) entity_owners: HashMap<String, Option<String>>,
     pub(crate) arrow_owners: HashMap<String, String>,
+}
+
+impl CheckedSchemaCatalog {
+    /// `type_qname`（entity または arrow）の所有者型完全修飾名を返す。
+    pub(crate) fn expected_owner_type(&self, type_qname: &str) -> Option<&str> {
+        if let Some(arr) = self.arrows.get(type_qname) {
+            Some(arr.owned_by.1.as_str())
+        } else if let Some(ent) = self.entities.get(type_qname) {
+            ent.owned_by.as_ref().map(|(_, o)| o.as_str())
+        } else {
+            None
+        }
+    }
+
+    /// entity / arrow のフィールドまたは arrow 端点（`.from` / `.to`）の型を解決する。
+    ///
+    /// `owners = Some((self_owner, parent_owner))` を渡すと arrow 端点を `Ref` / `Owned` へ解決し
+    /// フィールド型内の `self`・親所有者パラメータを再束縛する。`owners = None` なら未束縛の raw 型を返す。
+    pub(crate) fn resolve_member_type(
+        &self,
+        type_qname: &str,
+        field: &str,
+        owners: Option<(&str, &str)>,
+        span: Span,
+        files: &[SourceFile],
+    ) -> LangResult<ResolvedType> {
+        if let Some(ent) = self.entities.get(type_qname) {
+            if field == "from" || field == "to" {
+                return Err(span_err(
+                    files,
+                    span,
+                    "invalid_field_access",
+                    format!(
+                        "`.{field}` endpoint access is only allowed on `arrow` types, not `{type_qname}`"
+                    ),
+                ));
+            }
+            let Some(f) = ent.fields.iter().find(|f| f.name == field) else {
+                return Err(span_err(
+                    files,
+                    span,
+                    "unknown_field",
+                    format!("entity `{type_qname}` has no field `{field}`"),
+                ));
+            };
+            if let Some((self_owner, parent_owner)) = owners {
+                let mut pairs = vec![("self", self_owner)];
+                if let Some((param_name, _)) = &ent.owned_by {
+                    pairs.push((param_name.as_str(), parent_owner));
+                }
+                return Ok(f.ty.rebind_owners(&pairs));
+            }
+            return Ok(f.ty.clone());
+        }
+        if let Some(arr) = self.arrows.get(type_qname) {
+            if field == "from" || field == "to" {
+                let ep = if field == "from" {
+                    &arr.from_entity
+                } else {
+                    &arr.to_entity
+                };
+                return Ok(match owners {
+                    Some((_, parent_owner)) if ep != &arr.owned_by.1 => ResolvedType::Owned {
+                        target: ep.clone(),
+                        owner: parent_owner.to_owned(),
+                    },
+                    Some(_) => ResolvedType::Ref(ep.clone()),
+                    None => ResolvedType::Entity(ep.clone()),
+                });
+            }
+            let Some(f) = arr.fields.iter().find(|f| f.name == field) else {
+                return Err(span_err(
+                    files,
+                    span,
+                    "unknown_field",
+                    format!("arrow `{type_qname}` has no field `{field}`"),
+                ));
+            };
+            if let Some((self_owner, parent_owner)) = owners {
+                let pairs = [
+                    ("self", self_owner),
+                    (arr.owned_by.0.as_str(), parent_owner),
+                ];
+                return Ok(f.ty.rebind_owners(&pairs));
+            }
+            return Ok(f.ty.clone());
+        }
+        Err(span_err(
+            files,
+            span,
+            "invalid_field_access",
+            format!("`{type_qname}` is not an entity or arrow"),
+        ))
+    }
 }
 
 struct OwnershipTables {
@@ -454,52 +549,32 @@ fn check_schema_use_dag(
     schemas: &BTreeMap<String, SchemaDecl>,
     files: &[SourceFile],
 ) -> LangResult<Vec<String>> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Done,
-    }
-    fn visit(
-        name: &str,
-        schemas: &BTreeMap<String, SchemaDecl>,
-        marks: &mut HashMap<String, Mark>,
-        order: &mut Vec<String>,
-        files: &[SourceFile],
-    ) -> LangResult<()> {
-        if let Some(&m) = marks.get(name) {
-            return match m {
-                Mark::Done => Ok(()),
-                Mark::Visiting => Err(span_err(
-                    files,
-                    schemas[name].span,
-                    "cyclic_schema_use",
-                    format!("cyclic `use` dependency involving schema `{name}`"),
-                )),
-            };
-        }
-        marks.insert(name.to_owned(), Mark::Visiting);
-        for u in &schemas[name].uses {
-            if !schemas.contains_key(&u.target) {
-                return Err(span_err(
-                    files,
-                    u.span,
-                    "unknown_schema",
-                    format!("schema `{name}` uses unknown schema `{}`", u.target),
-                ));
+    topo_sort_dag(
+        schemas.keys().map(String::as_str),
+        |name| {
+            let mut nexts = Vec::with_capacity(schemas[name].uses.len());
+            for u in &schemas[name].uses {
+                if !schemas.contains_key(&u.target) {
+                    return Err(span_err(
+                        files,
+                        u.span,
+                        "unknown_schema",
+                        format!("schema `{name}` uses unknown schema `{}`", u.target),
+                    ));
+                }
+                nexts.push(u.target.as_str());
             }
-            visit(&u.target, schemas, marks, order, files)?;
-        }
-        marks.insert(name.to_owned(), Mark::Done);
-        order.push(name.to_owned());
-        Ok(())
-    }
-
-    let mut marks = HashMap::new();
-    let mut order = Vec::new();
-    for name in schemas.keys() {
-        visit(name, schemas, &mut marks, &mut order, files)?;
-    }
-    Ok(order)
+            Ok(nexts)
+        },
+        |name| {
+            span_err(
+                files,
+                schemas[name].span,
+                "cyclic_schema_use",
+                format!("cyclic `use` dependency involving schema `{name}`"),
+            )
+        },
+    )
 }
 
 fn check_non_empty_meaning(

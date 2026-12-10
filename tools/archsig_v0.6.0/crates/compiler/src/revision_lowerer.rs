@@ -10,10 +10,9 @@ use crate::poly_lower::{
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use archsig_common::control::{Checkpoint, Control};
-use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{IrSnapshot, IrSubject};
-use archsig_ir::{IrInvariant, ResourceLimitInfo, UndeterminedCode, UnifiedIr};
+use archsig_ir::{IrInvariant, ResourceLimitInfo, SnapshotOverlay, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use std::collections::{BTreeMap, BTreeSet};

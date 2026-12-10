@@ -1,7 +1,7 @@
 //! スナップショット単位の事前計算参照グラフ（`SubjectRef` / `owned_by` / ルート到達可能性）。
 
 use crate::inv_support::entity_matches_qname;
-use archsig_eval::overlay::SnapshotOverlay;
+use archsig_ir::SnapshotOverlay;
 use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 

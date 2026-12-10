@@ -248,7 +248,7 @@ pub fn make_cache_key(
         ir_digest: ctx.ir.ir_digest.clone(),
         command: command.to_owned(),
         canonical_args: canonical_args.to_owned(),
-        limits_digest: archsig_lang::lock::digest_bytes(
+        limits_digest: archsig_common::canonical::sha256_digest(
             ctx.ir.limits.to_json().canonical().as_bytes(),
         ),
         backend_version: COMPILER_BACKEND_VERSION.to_owned(),
@@ -258,7 +258,7 @@ pub fn make_cache_key(
 /// 結果封筒生成前に確定するハンドル ID を計算する。
 pub fn compute_outcome_handle(ctx: &CompileCtx<'_>, command: &str, canonical_args: &str) -> String {
     let limits_digest =
-        archsig_lang::lock::digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
+        archsig_common::canonical::sha256_digest(ctx.ir.limits.to_json().canonical().as_bytes());
     compute_handle_id(command, &ctx.ir.ir_digest, canonical_args, &limits_digest)
 }
 

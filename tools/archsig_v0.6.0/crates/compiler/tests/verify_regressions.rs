@@ -4,11 +4,10 @@ use crate::common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{VerifyMode, VerifyRequest, compile_and_run_verify};
-use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
 use archsig_ir::{
     BackendKind, CandidateEntry, InterruptKind, IrValue, UndeterminedCode, UnifiedIr, Verdict,
-    WireJson, resolve_exit_code,
+    WireJson, encode_ir_value, resolve_exit_code,
 };
 use archsig_lang::error::LangExitKind;
 use common::{TempDir, compile_inline};

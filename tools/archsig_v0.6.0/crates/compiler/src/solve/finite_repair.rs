@@ -1,22 +1,19 @@
 //! 有限修復核（部品表現＋`scopes`・費用計算・独立再評価検算）。
 
-use crate::error::{EvalError, EvalResult};
-use crate::expr::{EvalCtx, eval_expr};
-use crate::overlay::SnapshotOverlay;
-use crate::repair_helpers::{
+use crate::solve::finite_repair_helpers::{
     FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
     collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
-    evaluate_change_when_with_scalar, type_qname,
-};
-use crate::value_ops::{
-    EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
-};
-use crate::verify_eval::{
-    InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_target_snapshot,
+    evaluate_change_when_with_scalar, overlay_with_base, type_qname,
 };
 use archsig_common::control::{Checkpoint, Control};
+use archsig_eval::{
+    EvalCtx, EvalError, EvalResult, EvalTrace, EvalVal, InvariantStatus, SlotKey,
+    VerifyEvalOptions, eval_expr, evaluate_invariants, format_ir_value, normalize_value_for_type,
+    resolve_target_snapshot, values_equal,
+};
 use archsig_ir::{
-    FieldState, IrChange, IrChangeClause, IrRat, IrValue, UndeterminedCode, UnifiedIr,
+    FieldState, IrChange, IrChangeClause, IrRat, IrValue, SnapshotOverlay, UndeterminedCode,
+    UnifiedIr,
 };
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,8 +75,9 @@ pub fn resolve_change_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'
 
 /// 有限修復探索オプション。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct FiniteRepairOptions {
+pub struct FiniteRepairOptions<'a> {
     pub max_candidates: Option<usize>,
+    pub base_overlay: Option<&'a SnapshotOverlay>,
 }
 
 /// 変更可能スロット定義。
@@ -90,31 +88,12 @@ pub(crate) struct AllowedSlotChoice {
     pub(crate) baseline: Option<IrValue>,
 }
 
-/// 有限域の `change` に対して包含極小変更範囲 `scopes`・全解・独立再評価検算を計算する。
-pub fn solve_finite_repair(
+#[cfg(test)]
+pub(crate) fn solve_finite_repair(
     ir: &UnifiedIr,
     change_target: &str,
     snapshot_opt: Option<&str>,
     targets: &[String],
-    control: Option<&Control>,
-) -> EvalResult<FiniteRepairOutcome> {
-    solve_finite_repair_with_bindings(
-        ir,
-        change_target,
-        snapshot_opt,
-        targets,
-        &BTreeMap::new(),
-        control,
-    )
-}
-
-/// `--bind` 指定付きで有限修復を計算する。
-pub fn solve_finite_repair_with_bindings(
-    ir: &UnifiedIr,
-    change_target: &str,
-    snapshot_opt: Option<&str>,
-    targets: &[String],
-    bindings: &BTreeMap<String, (String, String)>,
     control: Option<&Control>,
 ) -> EvalResult<FiniteRepairOutcome> {
     solve_finite_repair_with_options(
@@ -122,7 +101,7 @@ pub fn solve_finite_repair_with_bindings(
         change_target,
         snapshot_opt,
         targets,
-        bindings,
+        &BTreeMap::new(),
         FiniteRepairOptions::default(),
         control,
     )
@@ -135,7 +114,7 @@ pub fn solve_finite_repair_with_options(
     snapshot_opt: Option<&str>,
     targets: &[String],
     bindings: &BTreeMap<String, (String, String)>,
-    options: FiniteRepairOptions,
+    options: FiniteRepairOptions<'_>,
     control: Option<&Control>,
 ) -> EvalResult<FiniteRepairOutcome> {
     let snap_id = resolve_target_snapshot(ir, snapshot_opt)?;
@@ -180,7 +159,8 @@ pub fn solve_finite_repair_with_options(
     }
 
     let effective_targets = collect_effective_targets(ir, ch, targets)?;
-    let (fixed_views, view_missing) = collect_fixed_views(ir, &snap_id, ch, control)?;
+    let (fixed_views, view_missing) =
+        collect_fixed_views(ir, &snap_id, ch, options.base_overlay, control)?;
     if !view_missing.is_empty() {
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
@@ -227,8 +207,15 @@ pub fn solve_finite_repair_with_options(
 
     for senv in &scalar_envs {
         let senv_opt = if has_scalar_params { Some(senv) } else { None };
-        let (when_active_tuples, when_missing) =
-            evaluate_change_when_with_scalar(ir, &snap_id, ch, bindings, senv, control)?;
+        let (when_active_tuples, when_missing) = evaluate_change_when_with_scalar(
+            ir,
+            &snap_id,
+            ch,
+            bindings,
+            senv,
+            options.base_overlay,
+            control,
+        )?;
         if !when_missing.is_empty() {
             if first_undet.is_none() {
                 first_undet = Some((
@@ -258,6 +245,7 @@ pub fn solve_finite_repair_with_options(
             active_when_tuples: when_active_tuples.as_deref(),
             scalar_env: senv_opt,
             bindings,
+            base_overlay: options.base_overlay,
             default_cost: &default_cost,
             control,
         })? {
@@ -284,13 +272,14 @@ pub fn solve_finite_repair_with_options(
             .try_fold(1usize, |acc, s| acc.checked_mul(s.choices.len()))
             .unwrap_or(usize::MAX);
         if total_cartesian > max_pts {
-            let dec = crate::repair_decomp::solve_decomposed_finite_repair(
-                crate::repair_decomp::DecomposedRepairArgs {
+            let dec = crate::solve::finite_repair_decomp::solve_decomposed_finite_repair(
+                crate::solve::finite_repair_decomp::DecomposedRepairArgs {
                     ir,
                     snap_id: &snap_id,
                     ch,
                     effective_targets: &effective_targets,
                     bindings,
+                    base_overlay: options.base_overlay,
                     when_active_tuples: when_active_tuples.as_deref(),
                     scalar_env: senv_opt,
                     fixed_views: &fixed_views,
@@ -325,6 +314,7 @@ pub fn solve_finite_repair_with_options(
             ch,
             targets: &effective_targets,
             bindings,
+            base_overlay: options.base_overlay,
             when_active_tuples: when_active_tuples.as_deref(),
             scalar_env: senv_opt,
             fixed_views: &fixed_views,
@@ -447,6 +437,7 @@ pub(crate) struct AllowSlotsArgs<'a> {
     pub(crate) active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
     pub(crate) scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     pub(crate) bindings: &'a BTreeMap<String, (String, String)>,
+    pub(crate) base_overlay: Option<&'a SnapshotOverlay>,
     pub(crate) default_cost: &'a IrRat,
     pub(crate) control: Option<&'a Control>,
 }
@@ -470,6 +461,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
         active_when_tuples,
         scalar_env,
         bindings,
+        base_overlay,
         default_cost,
         control,
     } = args;
@@ -495,7 +487,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
-        overlay: None,
+        overlay: base_overlay,
         post_overlay: None,
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
@@ -532,12 +524,14 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
             if subj.type_qname != type_q || fixed_slots.contains(&(sid.clone(), field.clone())) {
                 continue;
             }
-            let baseline = match subj.fields.get(field) {
-                Some(FieldState::Known { value: v, ty, .. }) => {
-                    Some(normalize_value_for_type(v, ty))
-                }
-                _ => None,
-            };
+            let baseline = SnapshotOverlay::lookup_field_opt(base_overlay, ir, snap_id, sid, field)
+                .known_value()
+                .map(|v| match subj.fields.get(field) {
+                    Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                        normalize_value_for_type(v, ty)
+                    }
+                    None => v.clone(),
+                });
             let key = (sid.clone(), field.clone());
             let mut choices = Vec::new();
             for senv in scalar_envs {
@@ -556,15 +550,6 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
                                 normalize_value_for_type(&v, ty)
                             }
                             None => v,
-                        };
-                        choices.push((norm, allow_cost.clone()));
-                    }
-                    EvalVal::LitInt(n) => {
-                        let norm = match subj.fields.get(field) {
-                            Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
-                                normalize_value_for_type(&IrValue::Int(n), ty)
-                            }
-                            None => IrValue::Int(n),
                         };
                         choices.push((norm, allow_cost.clone()));
                     }
@@ -610,6 +595,7 @@ struct RepairSearchCtx<'a> {
     ch: &'a IrChange,
     targets: &'a [String],
     bindings: &'a BTreeMap<String, (String, String)>,
+    base_overlay: Option<&'a SnapshotOverlay>,
     when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
     scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     fixed_views: &'a [FixedViewBaseline<'a>],
@@ -646,7 +632,7 @@ fn enumerate_repairs(
             ));
         }
 
-        let mut overlay = SnapshotOverlay::for_snapshot(rctx.snap_id);
+        let mut overlay = overlay_with_base(rctx.snap_id, rctx.base_overlay);
         let mut assignments = BTreeMap::new();
         let mut changed_scope = BTreeSet::new();
         let mut total_cost = IrRat::from_int(BigInt::from(0));
@@ -695,15 +681,16 @@ fn enumerate_repairs(
             return Ok(());
         }
 
-        match check_goal_exprs(
-            rctx.ir,
-            rctx.snap_id,
-            rctx.ch,
-            &opts,
-            rctx.when_active_tuples,
-            rctx.scalar_env,
-            rctx.control,
-        )? {
+        match check_goal_exprs(GoalExprCheckArgs {
+            ir: rctx.ir,
+            snap_id: rctx.snap_id,
+            ch: rctx.ch,
+            base_overlay: rctx.base_overlay,
+            opts: &opts,
+            when_active_tuples: rctx.when_active_tuples,
+            scalar_env: rctx.scalar_env,
+            control: rctx.control,
+        })? {
             GoalCheck::True => {}
             GoalCheck::False => return Ok(()),
             GoalCheck::Unknown(missing) => {
@@ -783,15 +770,28 @@ pub(crate) enum GoalCheck {
     Unknown(BTreeSet<SlotKey>),
 }
 
-pub(crate) fn check_goal_exprs(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    opts: &VerifyEvalOptions,
-    when_active_tuples: Option<&[BTreeMap<String, IrValue>]>,
-    scalar_env: Option<&BTreeMap<String, IrValue>>,
-    control: Option<&Control>,
-) -> EvalResult<GoalCheck> {
+pub(crate) struct GoalExprCheckArgs<'a> {
+    pub(crate) ir: &'a UnifiedIr,
+    pub(crate) snap_id: &'a str,
+    pub(crate) ch: &'a IrChange,
+    pub(crate) base_overlay: Option<&'a SnapshotOverlay>,
+    pub(crate) opts: &'a VerifyEvalOptions,
+    pub(crate) when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    pub(crate) scalar_env: Option<&'a BTreeMap<String, IrValue>>,
+    pub(crate) control: Option<&'a Control>,
+}
+
+pub(crate) fn check_goal_exprs(args: GoalExprCheckArgs<'_>) -> EvalResult<GoalCheck> {
+    let GoalExprCheckArgs {
+        ir,
+        snap_id,
+        ch,
+        base_overlay,
+        opts,
+        when_active_tuples,
+        scalar_env,
+        control,
+    } = args;
     if ch.goal_exprs.is_empty() {
         return Ok(GoalCheck::True);
     }
@@ -799,7 +799,7 @@ pub(crate) fn check_goal_exprs(
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
-        overlay: None,
+        overlay: base_overlay,
         post_overlay: opts.overlay.as_ref(),
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
@@ -977,3 +977,7 @@ pub fn format_repair_assignments(assigns: &BTreeMap<(String, String), IrValue>) 
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+#[cfg(test)]
+#[path = "finite_repair_tests.rs"]
+mod tests;

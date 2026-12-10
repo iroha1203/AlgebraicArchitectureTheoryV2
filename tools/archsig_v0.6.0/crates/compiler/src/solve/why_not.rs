@@ -11,6 +11,11 @@ use crate::shigure_bridge::{
     make_undetermined_finding, slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
+use crate::solve::finite_repair::collect_fixed_slots;
+use crate::solve::finite_repair_helpers::{
+    ChangeSlotInfoOutcome, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, OverlayGoalCheckArgs,
+    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
+};
 use crate::solve::lower::{
     LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem,
 };
@@ -24,10 +29,8 @@ use crate::solve::why_not_reeval::{
     reevaluate_established_candidate,
 };
 use archsig_eval::{
-    ChangeSlotInfoOutcome, EvalError, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome,
-    InvariantStatus, OverlayGoalCheckArgs, SlotKey, VerifyEvalOptions,
-    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
-    collect_fixed_slots, evaluate_invariants, format_ir_value, values_equal,
+    EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants, format_ir_value,
+    values_equal,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::typed_walk::{PolarityMode, collect_free_var_polarities};

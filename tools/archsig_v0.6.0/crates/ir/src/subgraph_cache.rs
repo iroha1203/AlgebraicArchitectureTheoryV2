@@ -7,10 +7,9 @@
 
 use crate::error::{IrError, IrResult};
 use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
+use archsig_common::canonical::sha256_digest;
 use archsig_common::fs::{self as cfs, FsErrorKind};
-use archsig_lang::lock::{
-    digest_bytes, read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts,
-};
+use archsig_lang::lock::{read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts};
 use std::path::{Path, PathBuf};
 
 /// 第 2 段 IR 部分グラフ単位決定論キャッシュのキー（`computations.md §4.3`）。
@@ -34,7 +33,7 @@ impl SubgraphCacheKey {
             ("limits_digest", WireJson::Str(self.limits_digest.clone())),
             ("solver_version", WireJson::Str(self.solver_version.clone())),
         ]);
-        let full = digest_bytes(wire.to_canonical_json_line().as_bytes());
+        let full = sha256_digest(wire.to_canonical_json_line().as_bytes());
         full.strip_prefix("sha256:").unwrap_or(&full).to_owned()
     }
 }

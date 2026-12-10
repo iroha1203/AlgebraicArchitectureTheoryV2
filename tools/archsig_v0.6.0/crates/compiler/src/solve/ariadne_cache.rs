@@ -4,10 +4,10 @@
 //! `ResponseEnvelope` / `EvidenceDoc` へ出力してはならない（`--no-cache` バイト完全一致不変条件）。
 
 use crate::shigure_bridge::{COMPILER_BACKEND_VERSION, CompileCtx};
+use archsig_common::canonical::sha256_digest;
 use archsig_ir::{
     IrError, SubgraphCacheKey, WireJson, WireJsonExt, load_subgraph_cache, save_subgraph_cache,
 };
-use archsig_lang::lock::digest_bytes;
 use archsig_shigure::algebra::ariadne::{
     AriadneLocalSummary, AriadnePatchInput, eliminate_local_patch, synthesize_merge_children,
 };
@@ -120,7 +120,7 @@ impl AriadneCoeff for FpElem {
 }
 
 fn limits_digest(limits: &ShigureLimits) -> String {
-    digest_bytes(limits.to_json().canonical().as_bytes())
+    sha256_digest(limits.to_json().canonical().as_bytes())
 }
 
 /// 葉パッチ `patch` と `(internal_vars, public_vars)` の正規部分グラフ SHA-256 ダイジェストを算出する。
@@ -184,7 +184,7 @@ pub(crate) fn compute_leaf_subgraph_digest<C: AriadneCoeff>(
             WireJson::Arr(eq_tags.into_iter().map(WireJson::Str).collect()),
         ),
     ]);
-    digest_bytes(wire.to_canonical_json_line().as_bytes())
+    sha256_digest(wire.to_canonical_json_line().as_bytes())
 }
 
 /// 部分木要約の正規ダイジェスト（合併ノードのキャッシュキー入力および同型比較用）。
@@ -216,7 +216,7 @@ pub(crate) fn summary_public_digest<C: AriadneCoeff>(
         ("inconsistent", WireJson::Bool(summary.public_inconsistent)),
         ("public_equations", WireJson::Arr(eq_wire)),
     ]);
-    digest_bytes(wire.to_canonical_json_line().as_bytes())
+    sha256_digest(wire.to_canonical_json_line().as_bytes())
 }
 
 fn encode_summary<C: AriadneCoeff>(
@@ -494,7 +494,7 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
     ]);
     let key = SubgraphCacheKey {
         kind: "ariadne_merge".to_owned(),
-        subgraph_digest: digest_bytes(merge_wire.to_canonical_json_line().as_bytes()),
+        subgraph_digest: sha256_digest(merge_wire.to_canonical_json_line().as_bytes()),
         limits_digest: limits_digest(limits),
         solver_version: COMPILER_BACKEND_VERSION.to_owned(),
     };

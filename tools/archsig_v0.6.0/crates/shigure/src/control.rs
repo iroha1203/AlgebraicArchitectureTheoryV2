@@ -3,8 +3,7 @@
 use crate::algebra::poly_expr::AlgebraError;
 use crate::ir::result::SilenceReason;
 use crate::limits::{ShigureLimits, ShigureLimitsExt};
-use archsig_common::control::{CheckFailure, Checkpoint, Control, Signal};
-use archsig_common::issue::Issue;
+use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_common::prime::is_prime_controlled;
 use num_bigint::BigUint;
 use std::cell::RefCell;
@@ -107,21 +106,14 @@ pub fn check_cancelled_silence(context: &str) -> Result<(), SilenceReason> {
 pub fn is_prime_checked(n: &BigUint, context: &str) -> Result<bool, AlgebraError> {
     check_cancelled(context)?;
     active_limits().check_biguint_bits(n, context)?;
-    match is_prime_controlled::<CheckFailure<Box<Issue>>>(
-        n,
-        &active_control(),
-        Checkpoint::PrimeCheck,
-    ) {
+    match is_prime_controlled(n, &active_control(), Checkpoint::PrimeCheck) {
         Ok(prime) => Ok(prime),
-        Err(CheckFailure::Stopped(signal)) => Err(AlgebraError::Cancelled {
+        Err(signal) => Err(AlgebraError::Cancelled {
             signal,
             detail: format!(
                 "{context} interrupted during prime check ({})",
                 signal.wire()
             ),
-        }),
-        Err(CheckFailure::Input(issue)) => Err(AlgebraError::OutOfScope {
-            detail: format!("{context}: prime check failed: {}", issue.message),
         }),
     }
 }

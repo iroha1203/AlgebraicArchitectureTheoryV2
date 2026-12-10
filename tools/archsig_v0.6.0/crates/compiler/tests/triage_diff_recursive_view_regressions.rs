@@ -6,9 +6,10 @@ use archsig_common::control::Control;
 use archsig_compiler::{
     DiffMode, DiffRequest, TriageRequest, compile_and_run_diff, compile_and_run_triage,
 };
-use archsig_eval::overlay::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
-use archsig_ir::{CandidateEntry, IrValue, Verdict, WireJson, WireJsonExt};
+use archsig_ir::{
+    CandidateEntry, IrValue, Verdict, WireJson, WireJsonExt, encode_ir_value, encode_opt_ir_value,
+};
 use common::TempDir;
 use common::{compile_inline, cone_strs, mus_sets};
 use num_bigint::BigInt;
@@ -390,7 +391,7 @@ archmap R3F3Map using R3F3Sch {
                 WireJson::obj([
                     ("subject", WireJson::Str("p1".to_owned())),
                     ("field", WireJson::Str("gate".to_owned())),
-                    ("value", archsig_eval::encode_opt_ir_value(None)),
+                    ("value", encode_opt_ir_value(None)),
                 ]),
                 WireJson::obj([
                     ("subject", WireJson::Str("p1".to_owned())),

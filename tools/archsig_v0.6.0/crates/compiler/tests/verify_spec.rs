@@ -5,12 +5,11 @@ use crate::common;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{VerifyMode, VerifyRequest, compile_and_run_verify};
-use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, load_evidence, save_handle};
 use archsig_ir::{
     BackendKind, CandidateEntry, InterruptKind, IrValue, NextAction, ProofScopeKind,
     RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SourceFreshness, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson, lower_bundle, resolve_exit_code,
+    UnifiedIr, Verdict, WireJson, encode_ir_value, lower_bundle, resolve_exit_code,
 };
 use archsig_lang::check::load_workspace;
 use common::{TempDir, compile_inline};

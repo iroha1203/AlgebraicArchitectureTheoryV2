@@ -10,16 +10,17 @@ use crate::shigure_bridge::{
     handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use archsig_eval::{
-    InvariantEvalOutcome, InvariantStatus, SlotKey, SnapshotOverlay, VerifyEvalOptions,
-    evaluate_invariants, extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
+    EvalError, InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions,
+    evaluate_invariants, format_ir_value, resolve_target_snapshot,
 };
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
 use archsig_ir::provenance::provenance_to_location;
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrError, IrResult,
-    NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation,
-    UndeterminedCode, Verdict, WireJson, WireJsonExt, resolve_named_decl,
+    NextAction, ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SnapshotOverlay,
+    SourceLocation, UndeterminedCode, Verdict, WireJson, WireJsonExt, extract_overlay_from_handle,
+    resolve_named_decl,
 };
 use archsig_lang::lock::{AnchorStatus, LockCheckReport};
 use std::collections::{BTreeMap, BTreeSet};
@@ -494,6 +495,10 @@ fn prepare_diff_snapshots_target<'a>(
         let mut ov = match extract_overlay_from_handle(&loaded, &href) {
             Ok(v) => v,
             Err(e) => {
+                let ee = match e.exit {
+                    archsig_lang::error::LangExitKind::Usage => EvalError::usage(e.message),
+                    _ => EvalError::invalid(e.message),
+                };
                 return handle_eval_error(
                     ctx,
                     EvalErrorHandleArgs {
@@ -504,7 +509,7 @@ fn prepare_diff_snapshots_target<'a>(
                         backends_used: vec![BackendKind::Revision],
                         inputs_doc: WireJson::obj([("on", WireJson::Str(hraw.clone()))]),
                     },
-                    e,
+                    ee,
                 )
                 .map(Err);
             }
@@ -660,7 +665,7 @@ fn compute_changed_slots(
     base_id: &str,
     base_snap: &IrSnapshot,
     after_snap_opt: Option<&IrSnapshot>,
-    after_overlay_opt: Option<&archsig_eval::overlay::SnapshotOverlay>,
+    after_overlay_opt: Option<&archsig_ir::SnapshotOverlay>,
 ) -> Vec<(String, String, Option<String>, Option<String>)> {
     let mut keys = BTreeSet::new();
     for (sid, subj) in &base_snap.subjects {

@@ -3,12 +3,13 @@
 use crate::error::{IrError, IrResult};
 pub use archsig_common::canonical::{Json as WireJson, JsonObject as WireJsonObject};
 use archsig_common::json::{JNode, JValue, parse as parse_strict_json};
-use std::fmt::Write as _;
 
-/// `archsig-ir` の出力規約（`\b/\f/\n/\r/\t` エスケープ・pretty 末尾 `\n`・型検査付き参照）を提供する拡張トレイト。
+/// `archsig-ir` の正規 JSON 出力規約（`common::canonical` 準拠の `\u00xx` 制御文字エスケープ・深度制限・pretty 末尾 `\n`・型検査付き参照）を提供する拡張トレイト。
 pub trait WireJsonExt {
     fn to_canonical_json_line(&self) -> String;
+    fn try_to_canonical_json_line(&self) -> IrResult<String>;
     fn to_pretty_json(&self) -> String;
+    fn try_to_pretty_json(&self) -> IrResult<String>;
     fn as_obj(&self, ctx: &str) -> IrResult<&WireJsonObject>;
     fn as_str(&self, ctx: &str) -> IrResult<&str>;
     fn as_bool(&self, ctx: &str) -> IrResult<bool>;
@@ -18,19 +19,31 @@ pub trait WireJsonExt {
 }
 
 impl WireJsonExt for WireJson {
-    /// 空白・改行なしの 1 行正規 JSON へ直列化する。
+    /// 空白・改行なしの 1 行正規 JSON へ直列化する（`common::canonical` に一元化）。
     fn to_canonical_json_line(&self) -> String {
-        let mut out = String::new();
-        write_compact(self, &mut out);
+        self.canonical()
+    }
+
+    /// 既定深度上限を超えた場合に `IrError::invalid` を返す 1 行正規 JSON 出力。
+    fn try_to_canonical_json_line(&self) -> IrResult<String> {
+        self.try_canonical()
+            .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))
+    }
+
+    /// 2 スペース字下げの整形正規 JSON（末尾単一 LF 付き）へ直列化する。
+    fn to_pretty_json(&self) -> String {
+        let mut out = self.pretty();
+        out.push('\n');
         out
     }
 
-    /// 2 スペース字下げの整形正規 JSON（末尾 LF 付き）へ直列化する。
-    fn to_pretty_json(&self) -> String {
-        let mut out = String::new();
-        write_pretty(self, 0, &mut out);
+    /// 既定深度上限を超えた場合に `IrError::invalid` を返す整形正規 JSON 出力（末尾単一 LF 付き）。
+    fn try_to_pretty_json(&self) -> IrResult<String> {
+        let mut out = self
+            .try_pretty()
+            .map_err(|iss| IrError::invalid("json_depth_exceeded", iss.message))?;
         out.push('\n');
-        out
+        Ok(out)
     }
 
     fn as_obj(&self, ctx: &str) -> IrResult<&WireJsonObject> {
@@ -92,85 +105,6 @@ impl WireJsonExt for WireJson {
                 format!("expected JSON array at {ctx}"),
             )),
         }
-    }
-}
-
-fn write_compact(val: &WireJson, out: &mut String) {
-    match val {
-        WireJson::Null => out.push_str("null"),
-        WireJson::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        WireJson::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        WireJson::Nat(n) => {
-            let _ = write!(out, "{n}");
-        }
-        WireJson::Str(s) => write_json_str(s, out),
-        WireJson::Arr(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_compact(item, out);
-            }
-            out.push(']');
-        }
-        WireJson::Obj(map) => {
-            out.push('{');
-            for (i, (k, v)) in map.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_json_str(k, out);
-                out.push(':');
-                write_compact(v, out);
-            }
-            out.push('}');
-        }
-    }
-}
-
-fn write_pretty(val: &WireJson, indent: usize, out: &mut String) {
-    match val {
-        WireJson::Arr(items) => {
-            if items.is_empty() {
-                out.push_str("[]");
-                return;
-            }
-            out.push_str("[\n");
-            for (i, item) in items.iter().enumerate() {
-                push_spaces(out, indent + 2);
-                write_pretty(item, indent + 2, out);
-                if i + 1 < items.len() {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            push_spaces(out, indent);
-            out.push(']');
-        }
-        WireJson::Obj(map) => {
-            if map.is_empty() {
-                out.push_str("{}");
-                return;
-            }
-            out.push_str("{\n");
-            let len = map.len();
-            for (i, (k, v)) in map.iter().enumerate() {
-                push_spaces(out, indent + 2);
-                write_json_str(k, out);
-                out.push_str(": ");
-                write_pretty(v, indent + 2, out);
-                if i + 1 < len {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            push_spaces(out, indent);
-            out.push('}');
-        }
-        _ => write_compact(val, out),
     }
 }
 
@@ -240,30 +174,4 @@ fn jnode_to_wire(node: &JNode) -> IrResult<WireJson> {
             Ok(WireJson::Obj(map))
         }
     }
-}
-
-fn push_spaces(out: &mut String, count: usize) {
-    for _ in 0..count {
-        out.push(' ');
-    }
-}
-
-fn write_json_str(s: &str, out: &mut String) {
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0C}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
 }

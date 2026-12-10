@@ -1,15 +1,16 @@
 //! `*.law` `migration` 宣言静的検査（phase / bridge / step DAG）。
 
-use crate::ast::law::{MigrationClause, MigrationDecl};
-use crate::check::law::{
+use super::{
     LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_param_field, make_expr_env,
     resolve_decl_ref, resolve_params,
 };
+use crate::ast::law::{MigrationClause, MigrationDecl};
+use crate::check::dag::topo_sort_dag;
 use crate::check::schema::{CheckedSchemaCatalog, span_err};
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
 use crate::typed::{CheckedMigration, CheckedMigrationClause};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub(crate) fn check_migration_decl(
     mig: &MigrationDecl,
@@ -168,9 +169,10 @@ pub(crate) fn check_migration_decl(
                     )?;
                     typed_changes.push((fref.target.clone(), owner_type_qname, fref.field.clone()));
                 }
-                if let Some(c) = cost {
-                    check_nonneg_cost(c, *span, files)?;
-                }
+                let checked_cost = cost
+                    .as_ref()
+                    .map(|c| check_nonneg_cost(c, *span, files))
+                    .transpose()?;
                 for dep in after {
                     if !step_ids.contains(dep) {
                         return Err(span_err(
@@ -187,7 +189,7 @@ pub(crate) fn check_migration_decl(
                     to_phase: to_phase.clone(),
                     via: via_qname,
                     changes: typed_changes,
-                    cost: cost.clone(),
+                    cost: checked_cost,
                     width: *width,
                     after: after.clone(),
                 });
@@ -208,39 +210,19 @@ fn check_step_dag(
     edges: &HashMap<String, (Span, Vec<String>)>,
     files: &[SourceFile],
 ) -> LangResult<()> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Visited,
-    }
-    fn dfs(
-        id: &str,
-        edges: &HashMap<String, (Span, Vec<String>)>,
-        marks: &mut HashMap<String, Mark>,
-        files: &[SourceFile],
-    ) -> LangResult<()> {
-        match marks.get(id) {
-            Some(Mark::Visited) => return Ok(()),
-            Some(Mark::Visiting) => {
-                return Err(span_err(
-                    files,
-                    edges[id].0,
-                    "migration_step_cycle",
-                    format!("cyclic `after` dependency involving step `{id}`"),
-                ));
-            }
-            None => {}
-        }
-        marks.insert(id.to_owned(), Mark::Visiting);
-        for dep in &edges[id].1 {
-            dfs(dep, edges, marks, files)?;
-        }
-        marks.insert(id.to_owned(), Mark::Visited);
-        Ok(())
-    }
-    let mut marks = HashMap::new();
-    for id in edges.keys() {
-        dfs(id, edges, &mut marks, files)?;
-    }
+    let ordered: BTreeMap<&str, &(Span, Vec<String>)> =
+        edges.iter().map(|(k, v)| (k.as_str(), v)).collect();
+    topo_sort_dag(
+        ordered.keys().copied(),
+        |id| Ok(ordered[id].1.iter().map(String::as_str).collect()),
+        |id| {
+            span_err(
+                files,
+                ordered[id].0,
+                "migration_step_cycle",
+                format!("cyclic `after` dependency involving step `{id}`"),
+            )
+        },
+    )?;
     Ok(())
 }

@@ -8,12 +8,12 @@ use crate::shigure_bridge::{
 };
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
-use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value};
+use archsig_eval::{EvalError, EvalVal, SlotKey, format_ir_value};
 use archsig_ir::model::{FieldState, IrAliasCandidate, IrExpose, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::{
     CandidateEntry, Finding, FindingCode, FindingKind, IrExposeClause, IrResult, MissingSlot,
-    ResourceLimitInfo, Severity, SourceLocation, TypedExpr, UndeterminedCode, Verdict, WireJson,
-    provenance_to_location,
+    ResourceLimitInfo, Severity, SnapshotOverlay, SourceLocation, TypedExpr, UndeterminedCode,
+    Verdict, WireJson, provenance_to_location,
 };
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::quotient_norm::{

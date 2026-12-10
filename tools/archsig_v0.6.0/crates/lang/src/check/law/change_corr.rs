@@ -1,332 +1,20 @@
-//! `*.law` 検査補助（`view` 再帰・`change`・`correspondence`・`migration`）。
+//! `*.law` `change`・`correspondence` 宣言検査。
 
-use crate::ast::expr::{Expr, ExprKind, Pattern, PatternKind};
-use crate::ast::law::{
-    ChangeClause, ChangeDecl, CorrClause, CorrespondenceDecl, FixTarget, LawDecl, LawModule,
-    ViewDecl,
-};
-use crate::check::expr_type::check_expr;
-use crate::check::law::{
+use super::{
     LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref, check_param_field,
     make_expr_env, resolve_decl_ref, resolve_params,
 };
-pub(crate) use crate::check::law_migration::check_migration_decl;
+use crate::ast::law::{ChangeClause, ChangeDecl, CorrClause, CorrespondenceDecl, FixTarget};
+use crate::check::expr_type::check_expr;
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
 use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
 use crate::span::SourceFile;
 use crate::typed::{
-    CheckedChange, CheckedChangeClause, CheckedCorrClause, CheckedCorrespondence, CheckedParam,
-    CheckedSymRule, CheckedWordStep,
+    CheckedChange, CheckedChangeClause, CheckedCorrClause, CheckedCorrespondence, CheckedSymRule,
+    CheckedWordStep,
 };
-use std::collections::{HashMap, HashSet};
-
-pub(crate) fn check_view_recursion_graph(
-    m: &LawModule,
-    scope: &ModuleScope,
-    files: &[SourceFile],
-) -> LangResult<()> {
-    let local_views: HashSet<&str> = m
-        .decls
-        .iter()
-        .filter_map(|d| match d {
-            LawDecl::View(v) => Some(v.name.as_str()),
-            _ => None,
-        })
-        .collect();
-    let mut adj: HashMap<String, HashSet<String>> = HashMap::new();
-    for d in &m.decls {
-        if let LawDecl::View(v) = d {
-            let mut calls = HashSet::new();
-            let bound: HashSet<String> = v.params.iter().map(|p| p.name.clone()).collect();
-            collect_local_view_calls(
-                &v.body,
-                m.name.as_str(),
-                &bound,
-                &local_views,
-                scope,
-                &mut calls,
-            );
-            calls.remove(&v.name);
-            adj.insert(v.name.clone(), calls);
-        }
-    }
-
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Visited,
-    }
-    fn has_cycle(
-        node: &str,
-        adj: &HashMap<String, HashSet<String>>,
-        marks: &mut HashMap<String, Mark>,
-    ) -> bool {
-        match marks.get(node) {
-            Some(Mark::Visited) => return false,
-            Some(Mark::Visiting) => return true,
-            None => {}
-        }
-        marks.insert(node.to_owned(), Mark::Visiting);
-        if let Some(nexts) = adj.get(node) {
-            for next in nexts {
-                if has_cycle(next, adj, marks) {
-                    return true;
-                }
-            }
-        }
-        marks.insert(node.to_owned(), Mark::Visited);
-        false
-    }
-
-    let mut marks = HashMap::new();
-    for d in &m.decls {
-        if let LawDecl::View(v) = d
-            && has_cycle(&v.name, &adj, &mut marks)
-        {
-            return Err(span_err(
-                files,
-                v.span,
-                "view_mutual_recursion_forbidden",
-                format!(
-                    "mutual recursion between views involving `{}` is forbidden",
-                    v.name
-                ),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn collect_local_view_calls(
-    expr: &Expr,
-    mod_name: &str,
-    bound: &HashSet<String>,
-    local_views: &HashSet<&str>,
-    scope: &ModuleScope,
-    out: &mut HashSet<String>,
-) {
-    let mut inspect_call = |callee: &Expr| match &callee.kind {
-        ExprKind::Var(name) if !bound.contains(name) && local_views.contains(name.as_str()) => {
-            out.insert(name.clone());
-        }
-        ExprKind::QualDecl(dref) => {
-            let resolved_mod = dref
-                .module
-                .as_deref()
-                .map(|m| scope.view_aliases.get(m).map(String::as_str).unwrap_or(m));
-            if (resolved_mod == Some(mod_name) || resolved_mod.is_none())
-                && local_views.contains(dref.name.as_str())
-            {
-                out.insert(dref.name.clone());
-            }
-        }
-        _ => {}
-    };
-
-    match &expr.kind {
-        ExprKind::Call { callee, args } => {
-            inspect_call(callee);
-            collect_local_view_calls(callee, mod_name, bound, local_views, scope, out);
-            for a in args {
-                collect_local_view_calls(a, mod_name, bound, local_views, scope, out);
-            }
-        }
-        ExprKind::QualDecl(_) => inspect_call(expr),
-        ExprKind::Let { name, value, body } => {
-            collect_local_view_calls(value, mod_name, bound, local_views, scope, out);
-            let mut next = bound.clone();
-            next.insert(name.clone());
-            collect_local_view_calls(body, mod_name, &next, local_views, scope, out);
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            collect_local_view_calls(scrutinee, mod_name, bound, local_views, scope, out);
-            for arm in arms {
-                let mut next = bound.clone();
-                collect_pattern_vars(&arm.pattern, &mut next);
-                collect_local_view_calls(&arm.body, mod_name, &next, local_views, scope, out);
-            }
-        }
-        ExprKind::Quant {
-            var, domain, body, ..
-        } => {
-            if let crate::ast::expr::QuantDomain::Collection(col) = domain {
-                collect_local_view_calls(col, mod_name, bound, local_views, scope, out);
-            }
-            let mut next = bound.clone();
-            next.insert(var.clone());
-            collect_local_view_calls(body, mod_name, &next, local_views, scope, out);
-        }
-        ExprKind::ListComp {
-            elem,
-            var,
-            iter,
-            filter,
-        }
-        | ExprKind::SetComp {
-            elem,
-            var,
-            iter,
-            filter,
-        } => {
-            collect_local_view_calls(iter, mod_name, bound, local_views, scope, out);
-            let mut next = bound.clone();
-            next.insert(var.clone());
-            if let Some(f) = filter {
-                collect_local_view_calls(f, mod_name, &next, local_views, scope, out);
-            }
-            collect_local_view_calls(elem, mod_name, &next, local_views, scope, out);
-        }
-        _ => visit_expr_children(expr, |sub| {
-            collect_local_view_calls(sub, mod_name, bound, local_views, scope, out);
-        }),
-    }
-}
-
-fn collect_pattern_vars(pat: &Pattern, out: &mut HashSet<String>) {
-    match &pat.kind {
-        PatternKind::Var(v) => {
-            out.insert(v.clone());
-        }
-        PatternKind::Some(inner) => collect_pattern_vars(inner, out),
-        PatternKind::Tuple(items) | PatternKind::Ctor { args: items, .. } => {
-            for item in items {
-                collect_pattern_vars(item, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-pub(crate) fn check_structural_self_recursion(
-    v: &ViewDecl,
-    params: &[CheckedParam],
-    mod_name: &str,
-    view_aliases: &HashMap<String, String>,
-    files: &[SourceFile],
-) -> LangResult<()> {
-    let first_param = params.first().map(|p| (&p.name, &p.ty));
-    let can_struct_rec = matches!(first_param, Some((_, ResolvedType::Data(_))));
-    let rec_param_name = first_param.map(|(n, _)| n.as_str());
-    let ctx = SelfRecCtx {
-        mod_name,
-        view_name: &v.name,
-        rec_param: rec_param_name,
-        can_struct_rec,
-        view_aliases,
-        files,
-    };
-    check_expr_self_recursion(&v.body, &ctx, &HashSet::new(), false)
-}
-
-struct SelfRecCtx<'a> {
-    mod_name: &'a str,
-    view_name: &'a str,
-    rec_param: Option<&'a str>,
-    can_struct_rec: bool,
-    view_aliases: &'a HashMap<String, String>,
-    files: &'a [SourceFile],
-}
-
-fn check_expr_self_recursion(
-    expr: &Expr,
-    ctx: &SelfRecCtx<'_>,
-    subterms: &HashSet<String>,
-    shadowed: bool,
-) -> LangResult<()> {
-    match &expr.kind {
-        ExprKind::QualDecl(d) => {
-            let resolved_mod = d
-                .module
-                .as_deref()
-                .map(|m| ctx.view_aliases.get(m).map(String::as_str).unwrap_or(m));
-            if d.name == ctx.view_name
-                && (resolved_mod.is_none() || resolved_mod == Some(ctx.mod_name))
-            {
-                return Err(span_err(
-                    ctx.files,
-                    expr.span,
-                    "non_structural_view_recursion",
-                    format!(
-                        "zero-argument recursive reference to `view {}` is non-structural",
-                        ctx.view_name
-                    ),
-                ));
-            }
-            Ok(())
-        }
-        ExprKind::Call { callee, args } => {
-            let is_self = match &callee.kind {
-                ExprKind::Var(n) => n == ctx.view_name,
-                ExprKind::QualDecl(d) => {
-                    let resolved_mod = d
-                        .module
-                        .as_deref()
-                        .map(|m| ctx.view_aliases.get(m).map(String::as_str).unwrap_or(m));
-                    d.name == ctx.view_name
-                        && (resolved_mod.is_none() || resolved_mod == Some(ctx.mod_name))
-                }
-                _ => false,
-            };
-            if is_self {
-                let valid = ctx.can_struct_rec
-                    && args.first().is_some_and(|a0| match &a0.kind {
-                        ExprKind::Var(name) => subterms.contains(name),
-                        _ => false,
-                    });
-                if !valid {
-                    return Err(span_err(
-                        ctx.files,
-                        expr.span,
-                        "non_structural_view_recursion",
-                        format!(
-                            "recursive call to `view {}` must pass a strict constructor subterm of the first `data` parameter",
-                            ctx.view_name
-                        ),
-                    ));
-                }
-            }
-            for a in args {
-                check_expr_self_recursion(a, ctx, subterms, shadowed)?;
-            }
-            Ok(())
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            check_expr_self_recursion(scrutinee, ctx, subterms, shadowed)?;
-            let matched_param = match &scrutinee.kind {
-                ExprKind::Var(n) if !shadowed && Some(n.as_str()) == ctx.rec_param => true,
-                ExprKind::Var(n) if subterms.contains(n) => true,
-                _ => false,
-            };
-            for arm in arms {
-                let mut next_subterms = subterms.clone();
-                if matched_param && let PatternKind::Ctor { args, .. } = &arm.pattern.kind {
-                    for arg in args {
-                        collect_pattern_vars(arg, &mut next_subterms);
-                    }
-                }
-                let next_shadow = shadowed
-                    || ctx.rec_param.is_some_and(|rp| {
-                        let mut pvars = HashSet::new();
-                        collect_pattern_vars(&arm.pattern, &mut pvars);
-                        pvars.contains(rp)
-                    });
-                check_expr_self_recursion(&arm.body, ctx, &next_subterms, next_shadow)?;
-            }
-            Ok(())
-        }
-        ExprKind::Let { name, value, body } => {
-            check_expr_self_recursion(value, ctx, subterms, shadowed)?;
-            let mut next_sub = subterms.clone();
-            next_sub.remove(name);
-            let next_shadow = shadowed || Some(name.as_str()) == ctx.rec_param;
-            check_expr_self_recursion(body, ctx, &next_sub, next_shadow)
-        }
-        _ => try_visit_expr_children(expr, |sub| {
-            check_expr_self_recursion(sub, ctx, subterms, shadowed)
-        }),
-    }
-}
+use std::collections::HashSet;
 
 pub(crate) fn check_change_decl(
     ch: &ChangeDecl,
@@ -337,9 +25,11 @@ pub(crate) fn check_change_decl(
     files: &[SourceFile],
 ) -> LangResult<CheckedChange> {
     let params = resolve_params(&ch.params, using_schemas, schemas, files)?;
-    if let Some(cost) = &ch.default_cost {
-        check_nonneg_cost(cost, ch.span, files)?;
-    }
+    let default_cost = ch
+        .default_cost
+        .as_ref()
+        .map(|cost| check_nonneg_cost(cost, ch.span, files))
+        .transpose()?;
     let mut base_env = make_expr_env(&params, using_schemas, schemas, scope, false);
     let when_expr = ch
         .when_expr
@@ -408,9 +98,10 @@ pub(crate) fn check_change_decl(
                     ));
                 }
                 allowed_fields.insert(key);
-                if let Some(c) = cost {
-                    check_nonneg_cost(c, *span, files)?;
-                }
+                let checked_cost = cost
+                    .as_ref()
+                    .map(|c| check_nonneg_cost(c, *span, files))
+                    .transpose()?;
                 let typed_val = check_expr(value, Some(&fty), &mut base_env, files)?;
                 if typed_val.ty != fty {
                     return Err(span_err(
@@ -429,15 +120,15 @@ pub(crate) fn check_change_decl(
                     owner_type_qname,
                     field: field.clone(),
                     value: typed_val,
-                    cost: cost.clone(),
+                    cost: checked_cost,
                 });
             }
             ChangeClause::ObserveCost { expr, cost, span } => {
                 let typed_expr = check_expr(expr, None, &mut base_env, files)?;
-                check_nonneg_cost(cost, *span, files)?;
+                let checked_cost = check_nonneg_cost(cost, *span, files)?;
                 checked_clauses.push(CheckedChangeClause::ObserveCost {
                     expr: typed_expr,
-                    cost: cost.clone(),
+                    cost: checked_cost,
                 });
             }
             ChangeClause::Goal { expr, .. } => {
@@ -470,7 +161,7 @@ pub(crate) fn check_change_decl(
         qname: format!("{mod_name}.{}", ch.name),
         short_name: ch.name.clone(),
         params,
-        default_cost: ch.default_cost.clone(),
+        default_cost,
         when_expr,
         clauses: checked_clauses,
     })
@@ -581,13 +272,15 @@ pub(crate) fn check_correspondence_decl(
                 to_ops,
                 span,
             } => {
-                check_op_ref(from_op, scope, *span, files)?;
+                let (resolved_from, _) = check_op_ref(from_op, scope, *span, files)?;
+                let mut resolved_tos = Vec::with_capacity(to_ops.len());
                 for to in to_ops {
-                    check_op_ref(to, scope, *span, files)?;
+                    let (resolved_to, _) = check_op_ref(to, scope, *span, files)?;
+                    resolved_tos.push(resolved_to);
                 }
                 checked_clauses.push(CheckedCorrClause::Translate {
-                    from_op: from_op.clone(),
-                    to_ops: to_ops.clone(),
+                    from_op: resolved_from,
+                    to_ops: resolved_tos,
                 });
             }
             CorrClause::CheckWord {
@@ -647,20 +340,27 @@ pub(crate) fn check_correspondence_decl(
                 });
             }
             CorrClause::Transition { name, span } => {
-                if !symmetries.contains(name)
-                    && let Err(e) = check_op_ref(name, scope, *span, files)
-                {
-                    if e.code == "ambiguous_operation" {
-                        return Err(e);
+                let resolved_name = if symmetries.contains(name) {
+                    name.clone()
+                } else {
+                    match check_op_ref(name, scope, *span, files) {
+                        Ok((op_qname, _)) => op_qname,
+                        Err(e) => {
+                            if e.code == "ambiguous_operation" {
+                                return Err(e);
+                            }
+                            return Err(span_err(
+                                files,
+                                *span,
+                                "unknown_transition",
+                                format!("unknown symmetry/operation `{name}` in `transition`"),
+                            ));
+                        }
                     }
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "unknown_transition",
-                        format!("unknown symmetry/operation `{name}` in `transition`"),
-                    ));
-                }
-                checked_clauses.push(CheckedCorrClause::Transition { name: name.clone() });
+                };
+                checked_clauses.push(CheckedCorrClause::Transition {
+                    name: resolved_name,
+                });
             }
             CorrClause::AllowSymmetry { names, span } => {
                 for n in names {
@@ -688,6 +388,8 @@ pub(crate) fn check_correspondence_decl(
     })
 }
 
+type CheckedWordData = (Vec<(String, ResolvedType)>, Vec<CheckedWordStep>);
+
 fn check_word_steps(
     combined_ast_params: &[crate::ast::types::Param],
     wparams: &[crate::ast::types::Param],
@@ -696,15 +398,18 @@ fn check_word_steps(
     schemas: &CheckedSchemaCatalog,
     scope: &ModuleScope,
     files: &[SourceFile],
-) -> LangResult<(Vec<CheckedParam>, Vec<CheckedWordStep>)> {
+) -> LangResult<CheckedWordData> {
     let mut combined = combined_ast_params.to_vec();
     combined.extend(wparams.iter().cloned());
     let resolved = resolve_params(&combined, using_schemas, schemas, files)?;
-    let checked_wparams = resolved[combined_ast_params.len()..].to_vec();
+    let checked_wparams: Vec<(String, ResolvedType)> = resolved[combined_ast_params.len()..]
+        .iter()
+        .map(|p| (p.name.clone(), p.ty.clone()))
+        .collect();
     let mut w_env = make_expr_env(&resolved, using_schemas, schemas, scope, false);
     let mut checked_steps = Vec::with_capacity(steps.len());
     for step in steps {
-        let ptys = check_op_ref(&step.op, scope, step.span, files)?;
+        let (op_qname, ptys) = check_op_ref(&step.op, scope, step.span, files)?;
         if ptys.len() != step.args.len() {
             return Err(span_err(
                 files,
@@ -737,94 +442,9 @@ fn check_word_steps(
             typed_args.push(act);
         }
         checked_steps.push(CheckedWordStep {
-            op: step.op.clone(),
+            op: op_qname,
             args: typed_args,
         });
     }
     Ok((checked_wparams, checked_steps))
-}
-
-fn visit_expr_children(expr: &Expr, mut f: impl FnMut(&Expr)) {
-    let _ = try_visit_expr_children(expr, |sub| {
-        f(sub);
-        Ok(())
-    });
-}
-
-fn try_visit_expr_children(
-    expr: &Expr,
-    mut f: impl FnMut(&Expr) -> LangResult<()>,
-) -> LangResult<()> {
-    match &expr.kind {
-        ExprKind::Some(e)
-        | ExprKind::Annotated { expr: e, .. }
-        | ExprKind::OwnedAll { owner: e, .. }
-        | ExprKind::Count(e)
-        | ExprKind::Sum(e)
-        | ExprKind::Rem { expr: e, .. }
-        | ExprKind::FieldAccess { target: e, .. }
-        | ExprKind::TupleIndex { target: e, .. }
-        | ExprKind::Pow { base: e, .. }
-        | ExprKind::Unary { expr: e, .. } => f(e),
-        ExprKind::Tuple(es) | ExprKind::ListLit(es) | ExprKind::SetLit(es) => {
-            for e in es {
-                f(e)?;
-            }
-            Ok(())
-        }
-        ExprKind::Call { callee, args } => {
-            f(callee)?;
-            for a in args {
-                f(a)?;
-            }
-            Ok(())
-        }
-        ExprKind::Index { target, index } => {
-            f(target)?;
-            f(index)
-        }
-        ExprKind::Binary { lhs, rhs, .. } => {
-            f(lhs)?;
-            f(rhs)
-        }
-        ExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            f(cond)?;
-            f(then_branch)?;
-            f(else_branch)
-        }
-        ExprKind::ListComp {
-            elem, iter, filter, ..
-        }
-        | ExprKind::SetComp {
-            elem, iter, filter, ..
-        } => {
-            f(iter)?;
-            if let Some(flt) = filter {
-                f(flt)?;
-            }
-            f(elem)
-        }
-        ExprKind::Let { value, body, .. } => {
-            f(value)?;
-            f(body)
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            f(scrutinee)?;
-            for arm in arms {
-                f(&arm.body)?;
-            }
-            Ok(())
-        }
-        ExprKind::Quant { domain, body, .. } => {
-            if let crate::ast::expr::QuantDomain::Collection(col) = domain {
-                f(col)?;
-            }
-            f(body)
-        }
-        _ => Ok(()),
-    }
 }

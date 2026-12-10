@@ -1,9 +1,9 @@
 //! 担当別スナップショット統合（`assemble` / `assemble_map`、3 担当以上・複数 correspondence・`--join` 対応）。
 
-use crate::error::{EvalError, EvalResult};
-use crate::expr::{EvalCtx, eval_expr};
-use crate::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
 use archsig_common::control::{Checkpoint, Control};
+use archsig_eval::{
+    EvalCtx, EvalError, EvalResult, EvalTrace, EvalVal, eval_expr, format_ir_value, values_equal,
+};
 use archsig_ir::{
     FieldState, IrCorrClause, IrCorrespondence, IrValue, ProvenanceRef, SourceLocation,
     UndeterminedCode, UnifiedIr, provenance_to_location,
@@ -75,6 +75,10 @@ pub fn resolve_correspondence<'a>(
     .map(|(_, c)| c)
     .map_err(|e| EvalError::usage(e.message))
 }
+
+#[cfg(test)]
+#[path = "assemble_eval_tests.rs"]
+mod tests;
 
 /// 2 つ以上（3 担当以上含む）のスナップショットと複数 `correspondence` から全体モデルを組立てる。
 pub fn assemble_snapshots(

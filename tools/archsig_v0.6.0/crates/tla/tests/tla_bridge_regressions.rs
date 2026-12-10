@@ -2,12 +2,12 @@
 
 use crate::common;
 
+use archsig_common::canonical::sha256_digest;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{SolveRequest, compile_and_run_solve};
 use archsig_ir::store::{StoredHandle, load_handle_checked, save_handle};
 use archsig_ir::{HandleRef, IrResult, SourceFreshness, Verdict, WireJson};
-use archsig_lang::lock::digest_bytes;
 use archsig_lang::parser::lock::parse_lock_file;
 use archsig_lang::span::SourceFile;
 use archsig_tla::{
@@ -111,7 +111,7 @@ fn finding1_root_override_updates_lock_with_custom_root_digest() -> TRes {
         .iter()
         .find(|s| s.path == "tla_out/tlc.log")
         .ok_or("missing custom_root tlc.log entry in archsig.lock")?;
-    assert_eq!(entry.digest, digest_bytes(log_text.as_bytes()));
+    assert_eq!(entry.digest, sha256_digest(log_text.as_bytes()));
     Ok(())
 }
 

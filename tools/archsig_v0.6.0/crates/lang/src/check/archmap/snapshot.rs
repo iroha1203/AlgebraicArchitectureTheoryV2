@@ -1,516 +1,341 @@
-//! Observation DSL（`*.archmap`）静的検査・スナップショット継承展開（`inputs.md §3`）。
+//! Observation DSL スナップショット継承・実体化・代入適用・`extends` 欠測追跡。
 
-use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, CandidateDecl, OriginKind, OriginMode, RemoveDecl, SnapshotDecl,
-    SnapshotItem, SourceAnchor, ValueExpr,
+use super::anchor::check_fact_origin_anchor;
+use super::complete::{CompleteCheckCtx, check_complete_decl, upsert_materialized_complete};
+use super::{
+    CheckedOrigin, MaterializedAlias, MaterializedCandidateField, MaterializedField,
+    MaterializedSnapshot, MaterializedSubject, SnapshotCrossRefs, SnapshotSchemaEnv,
+    check_observed_snapshot_origin, require_origin,
 };
-use crate::check::archmap_anchor::{check_fact_origin_anchor, verify_origin_anchor_coverage};
-use crate::check::archmap_branch::{
-    ArchMapSharedCtx, AssignApplyCtx, VctxBase, apply_assigns, check_interpretation, check_trace,
-    compute_default_snapshot, populate_extends_missing_map_keys, resolve_subject_field_type,
-    subject_expected_owner, transport_self_snap_ref,
+use crate::ast::archmap::{
+    CandidateDecl, FieldAssign, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, ValueExprKind,
 };
 use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_ref_in_schemas, span_err,
 };
-use crate::check::value_type::check_value_expr;
-use crate::error::{LangError, LangResult};
+use crate::check::value_type::{ValueTypeCtx, check_value_expr};
+use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
-use crate::typed::TypedExpr;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use crate::typed::CheckedValue;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedOrigin {
-    pub id: String,
-    pub mode: OriginMode,
-    pub kind: OriginKind,
-    pub anchor: Option<SourceAnchor>,
-    pub note: Option<String>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedField {
-    pub value: ValueExpr,
-    pub origin_id: String,
-    pub anchor: Option<SourceAnchor>,
-    pub ty: ResolvedType,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedSubject {
-    pub id: String,
-    pub type_qname: String,
-    pub is_arrow: bool,
-    pub owned_by: Option<String>,
-    pub origin_id: String,
-    pub anchor: Option<SourceAnchor>,
-    pub fields: BTreeMap<String, MaterializedField>,
-    pub missing_map_keys: BTreeMap<String, BTreeSet<String>>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedCandidateField {
-    pub subject: String,
-    pub field: String,
-    pub value: ValueExpr,
-    pub origin_id: String,
-    pub anchor: Option<SourceAnchor>,
-    pub from_snapshot: String,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedAlias {
-    pub lhs: String,
-    pub rhs: String,
-    pub origin_id: String,
-    pub anchor: Option<SourceAnchor>,
-    pub from_snapshot: String,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedComplete {
-    pub type_qname: String,
-    pub filter: Option<(String, String)>,
-    pub origin_id: String,
-    pub anchor: Option<SourceAnchor>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MaterializedSnapshot {
-    pub id: String,
-    pub mode: OriginMode,
-    pub extends: Option<String>,
-    pub by_origin: String,
-    pub using_schemas: Vec<String>,
-    pub subjects: BTreeMap<String, MaterializedSubject>,
-    pub candidates: Vec<MaterializedCandidateField>,
-    pub aliases: Vec<MaterializedAlias>,
-    pub completes: Vec<MaterializedComplete>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CheckedBranchVal {
-    Value(ValueExpr),
-    Expr(TypedExpr),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedBranch {
-    pub id: String,
-    pub params: Vec<(String, ResolvedType)>,
-    pub where_expr: Option<TypedExpr>,
-    pub by_origin: String,
-    pub anchor: Option<SourceAnchor>,
-    pub assigns: Vec<(String, String, CheckedBranchVal, Option<SourceAnchor>, Span)>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedInterpretation {
-    pub id: String,
-    pub on_snapshot: String,
-    pub using_schemas: Vec<String>,
-    pub branches: Vec<CheckedBranch>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedTrace {
-    pub id: String,
-    pub on_types: Vec<String>,
-    pub subject: Option<String>,
-    pub observing: ResolvedType,
-    pub by_origin: String,
-    pub anchor: Option<SourceAnchor>,
-    pub using_schemas: Vec<String>,
-    pub entries: Vec<crate::ast::archmap::TraceEntry>,
-    pub span: Span,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DefaultSnapshotResolution {
-    Unique(String),
-    Ambiguous(Vec<String>),
-    None,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedArchMap {
-    pub origins: BTreeMap<String, CheckedOrigin>,
-    pub snapshots: BTreeMap<String, MaterializedSnapshot>,
-    pub snapshot_topo: Vec<String>,
-    pub default_snapshot: DefaultSnapshotResolution,
-    pub interpretations: BTreeMap<String, CheckedInterpretation>,
-    pub traces: BTreeMap<String, CheckedTrace>,
-}
-
-impl CheckedArchMap {
-    /// `--snapshot` 省略時の既定スナップショット解決（分岐 DAG 時は exit `64`）。
-    pub fn resolve_snapshot_id(&self, explicit: Option<&str>) -> LangResult<&str> {
-        if let Some(id) = explicit {
-            return self
-                .snapshots
-                .get(id)
-                .map(|s| s.id.as_str())
-                .ok_or_else(|| {
-                    LangError::invalid("unknown_snapshot", format!("unknown snapshot `{id}`"))
-                });
-        }
-        match &self.default_snapshot {
-            DefaultSnapshotResolution::Unique(id) => Ok(id.as_str()),
-            DefaultSnapshotResolution::Ambiguous(maximals) => Err(LangError::usage(
-                "ambiguous_default_snapshot",
-                format!(
-                    "multiple maximal snapshots exist in branching DAG ({}); pass `--snapshot` or set `default_snapshot`",
-                    maximals.join(", ")
-                ),
-            )),
-            DefaultSnapshotResolution::None => Err(LangError::usage(
-                "missing_snapshot",
-                "no snapshots declared in archmap",
-            )),
-        }
-    }
-}
-
-pub fn check_archmap_files(
-    archmap_files: &[ArchMapFile],
+pub(super) fn subject_expected_owner(
+    s: &MaterializedSubject,
     catalog: &CheckedSchemaCatalog,
-    workspace_default_snapshot: Option<&str>,
-    files: &[SourceFile],
-) -> LangResult<CheckedArchMap> {
-    let mut origins = BTreeMap::new();
-    let mut raw_snaps: BTreeMap<String, (&SnapshotDecl, Vec<String>)> = BTreeMap::new();
-    let mut raw_interps = Vec::new();
-    let mut raw_traces = Vec::new();
-
-    for af in archmap_files {
-        for m in &af.modules {
-            reject_conclusion_injection(&m.name, "archmap", m.span, files)?;
-            for s in &m.using_schemas {
-                if !catalog.schemas.contains_key(s) {
-                    return Err(span_err(
-                        files,
-                        m.span,
-                        "unknown_schema",
-                        format!("archmap `{}` references unknown schema `{s}`", m.name),
-                    ));
-                }
-            }
-            for item in &m.items {
-                match item {
-                    ArchMapItem::Origin(o) => {
-                        check_origin_decl(o, &mut origins, files)?;
-                    }
-                    ArchMapItem::Snapshot(s) => {
-                        reject_conclusion_injection(&s.id, "snapshot", s.span, files)?;
-                        if raw_snaps.contains_key(&s.id) {
-                            return Err(span_err(
-                                files,
-                                s.span,
-                                "duplicate_snapshot",
-                                format!("duplicate snapshot `{}` across workspace", s.id),
-                            ));
-                        }
-                        raw_snaps.insert(s.id.clone(), (s, m.using_schemas.clone()));
-                    }
-                    ArchMapItem::Interpretation(it) => {
-                        reject_conclusion_injection(&it.id, "interpretation", it.span, files)?;
-                        raw_interps.push((it, m.using_schemas.clone()));
-                    }
-                    ArchMapItem::Trace(tr) => {
-                        reject_conclusion_injection(&tr.id, "trace", tr.span, files)?;
-                        raw_traces.push((tr, m.using_schemas.clone()));
-                    }
-                }
-            }
-        }
+) -> Option<String> {
+    if catalog.expected_owner_type(&s.type_qname).is_some() {
+        s.owned_by.clone()
+    } else {
+        Some(s.id.clone())
     }
-
-    let snapshot_topo = check_snapshot_dag(&raw_snaps, files)?;
-    let mut all_snapshot_subjects: HashMap<(String, String), String> = HashMap::new();
-    let mut all_snapshot_owners: HashMap<(String, String), Option<String>> = HashMap::new();
-    let mut snapshots = BTreeMap::new();
-
-    let mut cross_refs = SnapshotCrossRefs {
-        subjects: &mut all_snapshot_subjects,
-        owners: &mut all_snapshot_owners,
-    };
-    let mut anchored_origins: HashSet<String> = HashSet::new();
-
-    let env = SnapshotSchemaEnv {
-        using_schemas: &[],
-        origins: &origins,
-        catalog,
-        files,
-    };
-    for snap_id in &snapshot_topo {
-        let (decl, using_schemas) = &raw_snaps[snap_id];
-        let snap_env = SnapshotSchemaEnv {
-            using_schemas,
-            ..env
-        };
-        let mat = materialize_snapshot(
-            decl,
-            &snap_env,
-            &snapshots,
-            &mut cross_refs,
-            &mut anchored_origins,
-        )?;
-        snapshots.insert(snap_id.clone(), mat);
-    }
-
-    let default_snapshot =
-        compute_default_snapshot(&snapshots, &raw_snaps, workspace_default_snapshot, files)?;
-
-    let mut shared_ctx = ArchMapSharedCtx {
-        origins: &origins,
-        snapshots: &snapshots,
-        all_snapshot_subjects: &all_snapshot_subjects,
-        all_snapshot_owners: &all_snapshot_owners,
-        catalog,
-        anchored_origins: &mut anchored_origins,
-        files,
-    };
-
-    let mut interpretations = BTreeMap::new();
-    for (it, using_schemas) in raw_interps {
-        let checked = check_interpretation(it, &using_schemas, &mut shared_ctx)?;
-        if interpretations
-            .insert(checked.id.clone(), checked)
-            .is_some()
-        {
-            return Err(span_err(
-                files,
-                it.span,
-                "duplicate_interpretation",
-                format!("duplicate interpretation `{}`", it.id),
-            ));
-        }
-    }
-
-    let mut traces = BTreeMap::new();
-    for (tr, using_schemas) in raw_traces {
-        let checked = check_trace(tr, &using_schemas, &mut shared_ctx)?;
-        if traces.insert(checked.id.clone(), checked).is_some() {
-            return Err(span_err(
-                files,
-                tr.span,
-                "duplicate_trace",
-                format!("duplicate trace `{}`", tr.id),
-            ));
-        }
-    }
-
-    verify_origin_anchor_coverage(&origins, &anchored_origins, files)?;
-
-    Ok(CheckedArchMap {
-        origins,
-        snapshots,
-        snapshot_topo,
-        default_snapshot,
-        interpretations,
-        traces,
-    })
 }
 
-fn check_origin_decl(
-    o: &crate::ast::archmap::OriginDecl,
-    origins: &mut BTreeMap<String, CheckedOrigin>,
+pub(super) fn resolve_subject_field_type(
+    subj: &MaterializedSubject,
+    field: &str,
+    span: Span,
+    catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
-) -> LangResult<()> {
-    reject_conclusion_injection(&o.id, "origin", o.span, files)?;
-    if origins.contains_key(&o.id) {
-        return Err(span_err(
-            files,
-            o.span,
-            "duplicate_origin",
-            format!("duplicate origin `{}`", o.id),
-        ));
-    }
-    origins.insert(
-        o.id.clone(),
-        CheckedOrigin {
-            id: o.id.clone(),
-            mode: o.mode,
-            kind: o.kind,
-            anchor: o.anchor.clone(),
-            note: o.note.clone(),
-            span: o.span,
+) -> LangResult<ResolvedType> {
+    let self_owner = format!("#subj_self_{}", subj.id);
+    let parent_owner = match &subj.owned_by {
+        Some(o) => format!("#subj_owner_{o}"),
+        None => format!("#subj_owner_of_{}", subj.id),
+    };
+    catalog.resolve_member_type(
+        &subj.type_qname,
+        field,
+        Some((&self_owner, &parent_owner)),
+        span,
+        files,
+    )
+}
+
+pub(crate) fn transport_self_snap_ref(
+    val: &CheckedValue,
+    from_snap: &str,
+    to_snap: &str,
+) -> CheckedValue {
+    match val {
+        CheckedValue::SubjectRef { snapshot, subject } if snapshot == from_snap => {
+            CheckedValue::SubjectRef {
+                snapshot: to_snap.to_owned(),
+                subject: subject.clone(),
+            }
+        }
+        CheckedValue::Some(inner) => {
+            CheckedValue::Some(Box::new(transport_self_snap_ref(inner, from_snap, to_snap)))
+        }
+        CheckedValue::Tuple(vs) => CheckedValue::Tuple(
+            vs.iter()
+                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
+                .collect(),
+        ),
+        CheckedValue::List(vs) => CheckedValue::List(
+            vs.iter()
+                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
+                .collect(),
+        ),
+        CheckedValue::Set(vs) => {
+            let mut out: Vec<_> = vs
+                .iter()
+                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
+                .collect();
+            out.sort();
+            out.dedup();
+            CheckedValue::Set(out)
+        }
+        CheckedValue::Map(es) => {
+            let mut out: Vec<_> = es
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        transport_self_snap_ref(k, from_snap, to_snap),
+                        transport_self_snap_ref(v, from_snap, to_snap),
+                    )
+                })
+                .collect();
+            out.sort();
+            CheckedValue::Map(out)
+        }
+        CheckedValue::Ctor { path, args } => CheckedValue::Ctor {
+            path: path.clone(),
+            args: args
+                .iter()
+                .map(|v| transport_self_snap_ref(v, from_snap, to_snap))
+                .collect(),
         },
-    );
-    Ok(())
+        other => other.clone(),
+    }
 }
 
-fn check_snapshot_dag(
-    raw_snaps: &BTreeMap<String, (&SnapshotDecl, Vec<String>)>,
-    files: &[SourceFile],
-) -> LangResult<Vec<String>> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Done,
-    }
-    fn visit(
-        id: &str,
-        raw_snaps: &BTreeMap<String, (&SnapshotDecl, Vec<String>)>,
-        marks: &mut HashMap<String, Mark>,
-        order: &mut Vec<String>,
-        files: &[SourceFile],
-    ) -> LangResult<()> {
-        if let Some(&m) = marks.get(id) {
-            return match m {
-                Mark::Done => Ok(()),
-                Mark::Visiting => Err(span_err(
-                    files,
-                    raw_snaps[id].0.span,
-                    "cyclic_snapshot_extends",
-                    format!("cyclic `extends` involving snapshot `{id}`"),
-                )),
-            };
-        }
-        marks.insert(id.to_owned(), Mark::Visiting);
-        let (decl, _) = &raw_snaps[id];
-        if let Some(parent) = &decl.extends {
-            if !raw_snaps.contains_key(parent) {
-                return Err(span_err(
-                    files,
-                    decl.span,
-                    "unknown_snapshot",
-                    format!("snapshot `{id}` extends unknown snapshot `{parent}`"),
-                ));
-            }
-            visit(parent, raw_snaps, marks, order, files)?;
-        }
-        marks.insert(id.to_owned(), Mark::Done);
-        order.push(id.to_owned());
-        Ok(())
-    }
-    let mut marks = HashMap::new();
-    let mut order = Vec::new();
-    for id in raw_snaps.keys() {
-        visit(id, raw_snaps, &mut marks, &mut order, files)?;
-    }
-    Ok(order)
+pub(super) struct AssignApplyCtx<'a> {
+    pub subj_id: &'a str,
+    pub def_orig: &'a str,
+    pub container_anchor: Option<&'a crate::ast::archmap::SourceAnchor>,
+    pub snap_mode: OriginMode,
+    pub snap_id: &'a str,
+    pub origins: &'a BTreeMap<String, CheckedOrigin>,
+    pub subjects: &'a mut BTreeMap<String, MaterializedSubject>,
+    pub candidates: &'a mut Vec<MaterializedCandidateField>,
+    pub updated_map_fields: &'a mut HashSet<(String, String)>,
+    pub anchored_origins: &'a mut HashSet<String>,
+    pub vctx: &'a ValueTypeCtx<'a>,
+    pub catalog: &'a CheckedSchemaCatalog,
+    pub files: &'a [SourceFile],
 }
 
-pub(crate) fn require_origin<'a>(
-    id: &str,
-    origins: &'a BTreeMap<String, CheckedOrigin>,
-    span: Span,
-    files: &[SourceFile],
-) -> LangResult<&'a CheckedOrigin> {
-    origins.get(id).ok_or_else(|| {
-        span_err(
-            files,
-            span,
-            "unknown_origin",
-            format!("unknown origin `{id}`"),
-        )
-    })
-}
-
-pub(super) fn check_observed_snapshot_origin(
-    snap_mode: OriginMode,
-    origin: &CheckedOrigin,
-    span: Span,
-    files: &[SourceFile],
+pub(super) fn apply_assigns(
+    assigns: &[FieldAssign],
+    ctx: &mut AssignApplyCtx<'_>,
 ) -> LangResult<()> {
-    if snap_mode == OriginMode::Observed && origin.mode != OriginMode::Observed {
-        return Err(span_err(
-            files,
-            span,
-            "observed_snapshot_mode_violation",
-            format!(
-                "`observed` snapshot cannot contain definite fact from `{}` origin `{}`",
-                origin.mode.as_str(),
-                origin.id
-            ),
-        ));
+    for a in assigns {
+        let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
+        let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
+        check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
+        let field_uses_container_anchor =
+            a.by_origin.as_deref().is_none_or(|id| id == ctx.def_orig);
+        let eff_anchor = a
+            .anchor
+            .clone()
+            .or_else(|| {
+                field_uses_container_anchor
+                    .then(|| ctx.container_anchor.cloned())
+                    .flatten()
+            })
+            .or_else(|| orig.anchor.clone());
+        if !matches!(a.value.kind, ValueExprKind::Missing) || a.anchor.is_some() {
+            check_fact_origin_anchor(
+                orig,
+                eff_anchor.as_ref(),
+                a.span,
+                ctx.anchored_origins,
+                ctx.files,
+            )?;
+        } else if eff_anchor.is_some() {
+            ctx.anchored_origins.insert(orig.id.clone());
+        }
+        let Some(subj_ref) = ctx.subjects.get(ctx.subj_id) else {
+            return Err(span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            ));
+        };
+        let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
+        let checked_val = check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
+
+        let Some(subj) = ctx.subjects.get_mut(ctx.subj_id) else {
+            return Err(span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            ));
+        };
+        if matches!(a.value.kind, ValueExprKind::Missing) {
+            subj.fields.remove(&a.field);
+        } else {
+            subj.fields.insert(
+                a.field.clone(),
+                MaterializedField {
+                    value: checked_val,
+                    origin_id: orig_id.to_owned(),
+                    anchor: eff_anchor,
+                    ty: fty,
+                    span: a.span,
+                },
+            );
+            subj.missing_map_keys.remove(&a.field);
+            ctx.updated_map_fields
+                .insert((ctx.subj_id.to_owned(), a.field.clone()));
+            // 確定更新により親スナップショットから継承された同一 (subject, field) の候補を自動解消
+            ctx.candidates.retain(|c| {
+                !(c.subject == ctx.subj_id && c.field == a.field && c.from_snapshot != ctx.snap_id)
+            });
+        }
     }
     Ok(())
 }
 
-pub(crate) struct SnapshotCrossRefs<'a> {
-    pub(crate) subjects: &'a mut HashMap<(String, String), String>,
-    pub(crate) owners: &'a mut HashMap<(String, String), Option<String>>,
+pub(super) struct VctxBase<'a> {
+    pub(crate) using_schemas: &'a [String],
+    pub(crate) catalog: &'a CheckedSchemaCatalog,
+    pub(crate) cross_refs: &'a SnapshotCrossRefs<'a>,
+    pub(crate) branch_params: &'a HashMap<String, ResolvedType>,
 }
 
-#[derive(Clone, Copy)]
-struct SnapshotSchemaEnv<'a> {
-    using_schemas: &'a [String],
-    origins: &'a BTreeMap<String, CheckedOrigin>,
-    catalog: &'a CheckedSchemaCatalog,
-    files: &'a [SourceFile],
+impl<'a> VctxBase<'a> {
+    pub(super) fn at<'b>(
+        &'b self,
+        snapshot_subjects: &'b BTreeMap<String, String>,
+        subject_owners: &'b BTreeMap<String, Option<String>>,
+        expected_owner_subject: Option<&'b str>,
+    ) -> ValueTypeCtx<'b> {
+        ValueTypeCtx {
+            using_schemas: self.using_schemas,
+            catalog: self.catalog,
+            snapshot_subjects,
+            all_snapshot_subjects: self.cross_refs.subjects,
+            branch_params: self.branch_params,
+            subject_owners,
+            all_snapshot_owners: self.cross_refs.owners,
+            expected_owner_subject,
+        }
+    }
 }
 
-fn materialize_snapshot(
+pub(super) fn populate_extends_missing_map_keys(
+    subjects: &mut BTreeMap<String, MaterializedSubject>,
+    newly_added_subjects: &[(String, String, Option<String>)],
+    updated_map_fields: &HashSet<(String, String)>,
+    catalog: &CheckedSchemaCatalog,
+) {
+    for (subj_id, subj) in subjects {
+        let subj_exp_owner = subject_expected_owner(subj, catalog);
+        for (fname, mf) in &mut subj.fields {
+            if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
+                continue;
+            }
+            if let ResolvedType::Map(k, _) = &mf.ty {
+                match k.as_ref() {
+                    ResolvedType::Ref(kq) => {
+                        for (new_id, new_ty, _) in newly_added_subjects {
+                            if new_ty == kq {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    ResolvedType::Owned { target: kq, .. } => {
+                        for (new_id, new_ty, new_owner) in newly_added_subjects {
+                            if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref() {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+type ParentSnapshotState = (
+    BTreeMap<String, MaterializedSubject>,
+    Vec<MaterializedCandidateField>,
+    Vec<MaterializedAlias>,
+    Vec<super::MaterializedComplete>,
+);
+
+fn extend_from_parent(
     decl: &SnapshotDecl,
-    env: &SnapshotSchemaEnv<'_>,
+    snap_mode: OriginMode,
     prev_snapshots: &BTreeMap<String, MaterializedSnapshot>,
+    files: &[SourceFile],
+) -> LangResult<ParentSnapshotState> {
+    let Some(parent_id) = &decl.extends else {
+        return Ok((BTreeMap::new(), Vec::new(), Vec::new(), Vec::new()));
+    };
+    let parent = &prev_snapshots[parent_id];
+    match (snap_mode, parent.mode) {
+        (OriginMode::Observed, OriginMode::Observed)
+        | (OriginMode::Proposed, OriginMode::Observed | OriginMode::Proposed)
+        | (OriginMode::Specification, OriginMode::Specification) => {}
+        _ => {
+            return Err(span_err(
+                files,
+                decl.span,
+                "invalid_snapshot_extends_mode",
+                format!(
+                    "`{}` snapshot `{}` cannot extend `{}` snapshot `{parent_id}`",
+                    snap_mode.as_str(),
+                    decl.id,
+                    parent.mode.as_str()
+                ),
+            ));
+        }
+    }
+    let mut s = parent.subjects.clone();
+    for subj in s.values_mut() {
+        for fld in subj.fields.values_mut() {
+            if let Some(val) = &fld.value {
+                fld.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
+            }
+        }
+    }
+    let mut cands = parent.candidates.clone();
+    for cand in &mut cands {
+        if let Some(val) = &cand.value {
+            cand.value = Some(transport_self_snap_ref(val, parent_id, &decl.id));
+        }
+    }
+    Ok((s, cands, parent.aliases.clone(), parent.completes.clone()))
+}
+
+type StagedSubjectMaps = (BTreeMap<String, String>, BTreeMap<String, Option<String>>);
+
+fn stage_and_validate_owners(
+    decl: &SnapshotDecl,
+    snap_mode: OriginMode,
+    env: &SnapshotSchemaEnv<'_>,
+    base_subjects: &BTreeMap<String, MaterializedSubject>,
     cross_refs: &mut SnapshotCrossRefs<'_>,
-    anchored_origins: &mut HashSet<String>,
-) -> LangResult<MaterializedSnapshot> {
+) -> LangResult<StagedSubjectMaps> {
     let SnapshotSchemaEnv {
         using_schemas,
         origins,
         catalog,
         files,
     } = *env;
-    let snap_origin = require_origin(&decl.by_origin, origins, decl.span, files)?;
-    let snap_mode = snap_origin.mode;
-
-    let (mut subjects, mut candidates, mut aliases, mut completes) =
-        if let Some(parent_id) = &decl.extends {
-            let parent = &prev_snapshots[parent_id];
-            match (snap_mode, parent.mode) {
-                (OriginMode::Observed, OriginMode::Observed)
-                | (OriginMode::Proposed, OriginMode::Observed | OriginMode::Proposed)
-                | (OriginMode::Specification, OriginMode::Specification) => {}
-                _ => {
-                    return Err(span_err(
-                        files,
-                        decl.span,
-                        "invalid_snapshot_extends_mode",
-                        format!(
-                            "`{}` snapshot `{}` cannot extend `{}` snapshot `{parent_id}`",
-                            snap_mode.as_str(),
-                            decl.id,
-                            parent.mode.as_str()
-                        ),
-                    ));
-                }
-            }
-            let mut s = parent.subjects.clone();
-            for subj in s.values_mut() {
-                for fld in subj.fields.values_mut() {
-                    fld.value = transport_self_snap_ref(&fld.value, parent_id, &decl.id);
-                }
-            }
-            let mut cands = parent.candidates.clone();
-            for cand in &mut cands {
-                cand.value = transport_self_snap_ref(&cand.value, parent_id, &decl.id);
-            }
-            (s, cands, parent.aliases.clone(), parent.completes.clone())
-        } else {
-            (BTreeMap::new(), Vec::new(), Vec::new(), Vec::new())
-        };
-
-    let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
-    let mut updated_map_fields: HashSet<(String, String)> = HashSet::new();
-    let mut local_cand_keys: HashSet<(String, String, String)> = HashSet::new();
-    let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
-
-    // パス 1: subject 宣言・削除の型/所有者検証とスナップショット内スコープ構築
-    let mut staged_subjects: BTreeMap<String, MaterializedSubject> = subjects.clone();
+    let mut staged_subjects = base_subjects.clone();
     let mut staged_types: BTreeMap<String, String> = staged_subjects
         .iter()
         .map(|(id, s)| (id.clone(), s.type_qname.clone()))
@@ -589,16 +414,8 @@ fn materialize_snapshot(
             .insert((decl.id.clone(), id.clone()), o.clone());
     }
 
-    // 所有者検証（生存 subject のみ）
     for s in staged_subjects.values() {
-        let expected_owner_ty = if s.is_arrow {
-            Some(catalog.arrows[&s.type_qname].owned_by.1.as_str())
-        } else {
-            catalog.entities[&s.type_qname]
-                .owned_by
-                .as_ref()
-                .map(|(_, o)| o.as_str())
-        };
+        let expected_owner_ty = catalog.expected_owner_type(&s.type_qname);
         match (expected_owner_ty, &s.owned_by) {
             (Some(exp_ty), Some(owner_id)) => {
                 let Some(actual_ty) = staged_types.get(owner_id) else {
@@ -646,6 +463,36 @@ fn materialize_snapshot(
             (None, None) => {}
         }
     }
+    Ok((staged_types, staged_owners))
+}
+
+pub(super) fn materialize_snapshot(
+    decl: &SnapshotDecl,
+    env: &SnapshotSchemaEnv<'_>,
+    prev_snapshots: &BTreeMap<String, MaterializedSnapshot>,
+    cross_refs: &mut SnapshotCrossRefs<'_>,
+    anchored_origins: &mut HashSet<String>,
+) -> LangResult<MaterializedSnapshot> {
+    let SnapshotSchemaEnv {
+        using_schemas,
+        origins,
+        catalog,
+        files,
+    } = *env;
+    let snap_origin = require_origin(&decl.by_origin, origins, decl.span, files)?;
+    let snap_mode = snap_origin.mode;
+
+    let (mut subjects, mut candidates, mut aliases, mut completes) =
+        extend_from_parent(decl, snap_mode, prev_snapshots, files)?;
+
+    let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
+    let mut updated_map_fields: HashSet<(String, String)> = HashSet::new();
+    let mut local_cand_keys: HashSet<(String, String, String)> = HashSet::new();
+    let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
+
+    // パス 1: subject 宣言・削除の型/所有者検証とスナップショット内スコープ構築
+    let (staged_types, staged_owners) =
+        stage_and_validate_owners(decl, snap_mode, env, &subjects, cross_refs)?;
 
     let empty_branch_params = HashMap::new();
     let vbase = VctxBase {
@@ -841,7 +688,7 @@ fn materialize_snapshot(
                 }
             },
             SnapshotItem::Complete(comp) => {
-                let mut cctx = crate::check::archmap_complete::CompleteCheckCtx {
+                let mut cctx = CompleteCheckCtx {
                     snap_id: &decl.id,
                     snap_mode,
                     using_schemas,
@@ -851,8 +698,8 @@ fn materialize_snapshot(
                     anchored_origins,
                     files,
                 };
-                let mc = crate::check::archmap_complete::check_complete_decl(comp, &mut cctx)?;
-                crate::check::archmap_complete::upsert_materialized_complete(&mut completes, mc);
+                let mc = check_complete_decl(comp, &mut cctx)?;
+                upsert_materialized_complete(&mut completes, mc);
             }
             SnapshotItem::Candidate(cand) => match cand {
                 CandidateDecl::Field {
@@ -883,7 +730,7 @@ fn materialize_snapshot(
                     let fty = resolve_subject_field_type(s, field, *span, catalog, files)?;
                     let exp_owner = subject_expected_owner(s, catalog);
                     let cand_vctx = vbase.at(&live_types, &live_owners, exp_owner.as_deref());
-                    check_value_expr(value, &fty, &cand_vctx, files)?;
+                    let checked_val = check_value_expr(value, &fty, &cand_vctx, files)?;
                     let key = (subject.clone(), field.clone(), by_origin.clone());
                     if !local_cand_keys.insert(key) {
                         return Err(span_err(
@@ -899,7 +746,7 @@ fn materialize_snapshot(
                     candidates.push(MaterializedCandidateField {
                         subject: subject.clone(),
                         field: field.clone(),
-                        value: value.as_ref().clone(),
+                        value: checked_val,
                         origin_id: by_origin.clone(),
                         anchor: eff_anc,
                         from_snapshot: decl.id.clone(),
@@ -978,4 +825,46 @@ fn materialize_snapshot(
         completes,
         span: decl.span,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::transport_self_snap_ref;
+    use crate::typed::CheckedValue;
+    use num_bigint::BigInt;
+
+    #[test]
+    fn transport_self_snap_ref_resorts_set_and_map() {
+        let s_old = CheckedValue::SubjectRef {
+            snapshot: "v_z".to_owned(),
+            subject: "x".to_owned(),
+        };
+        let s_mid = CheckedValue::SubjectRef {
+            snapshot: "v_m".to_owned(),
+            subject: "y".to_owned(),
+        };
+        let set = CheckedValue::Set(vec![s_mid.clone(), s_old.clone()]);
+        let transported_set = transport_self_snap_ref(&set, "v_z", "v_a");
+        let expected_a = CheckedValue::SubjectRef {
+            snapshot: "v_a".to_owned(),
+            subject: "x".to_owned(),
+        };
+        assert_eq!(
+            transported_set,
+            CheckedValue::Set(vec![expected_a.clone(), s_mid.clone()])
+        );
+
+        let map = CheckedValue::Map(vec![
+            (s_mid.clone(), CheckedValue::Int(BigInt::from(2))),
+            (s_old, CheckedValue::Int(BigInt::from(1))),
+        ]);
+        let transported_map = transport_self_snap_ref(&map, "v_z", "v_a");
+        assert_eq!(
+            transported_map,
+            CheckedValue::Map(vec![
+                (expected_a, CheckedValue::Int(BigInt::from(1))),
+                (s_mid, CheckedValue::Int(BigInt::from(2))),
+            ])
+        );
+    }
 }

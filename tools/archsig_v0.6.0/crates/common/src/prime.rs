@@ -1,62 +1,52 @@
 //! Fp の法の素数性。Baillie–PSW(強い底2の Miller–Rabin と強い Lucas 検定)で判定する。
 //! 2^64 未満では反例がないことが確かめられている。
 
-use crate::control::{Checkpoint, Control};
-use crate::issue::Issue;
-use crate::json::InputError;
+use crate::control::{Checkpoint, Control, Signal};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_integer::Integer;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 pub fn is_prime(n: &BigUint) -> bool {
-    is_prime_controlled::<Box<Issue>>(n, &Control::unlimited(), Checkpoint::PrimeCheck)
+    is_prime_controlled(n, &Control::unlimited(), Checkpoint::PrimeCheck)
         .expect("通常の素数性検査は中断しない")
 }
 
 /// 型検査と同じ制御で、crate 所有の反復と原始演算の前後を確認する。
-pub fn is_prime_controlled<E: InputError>(
+pub fn is_prime_controlled(
     n: &BigUint,
     control: &Control,
     point: Checkpoint,
-) -> Result<bool, E> {
-    E::checkpoint(control, point)?;
+) -> Result<bool, Signal> {
+    control.checkpoint(point)?;
     let two = BigUint::from(2u32);
     if *n < two {
-        return finish_decision::<E>(false, control, point);
+        return finish_decision(false, control, point);
     }
     for p in [2u32, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47] {
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         let p = BigUint::from(p);
         if *n == p {
-            return finish_decision::<E>(true, control, point);
+            return finish_decision(true, control, point);
         }
         if (n % &p).is_zero() {
-            return finish_decision::<E>(false, control, point);
+            return finish_decision(false, control, point);
         }
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
-    if !strong_fermat_base2::<E>(n, control, point)? {
-        return finish_decision::<E>(false, control, point);
+    if !strong_fermat_base2(n, control, point)? {
+        return finish_decision(false, control, point);
     }
-    let prime = strong_lucas::<E>(n, control, point)?;
-    finish_decision::<E>(prime, control, point)
+    let prime = strong_lucas(n, control, point)?;
+    finish_decision(prime, control, point)
 }
 
 /// false は素数性全体の棄却が完了した場合だけ渡す。取消は判定より優先する。
-fn finish_decision<E: InputError>(
-    prime: bool,
-    control: &Control,
-    point: Checkpoint,
-) -> Result<bool, E> {
-    E::checkpoint(control, point).map(|()| prime)
+fn finish_decision(prime: bool, control: &Control, point: Checkpoint) -> Result<bool, Signal> {
+    control.checkpoint(point).map(|()| prime)
 }
 
-fn strong_fermat_base2<E: InputError>(
-    n: &BigUint,
-    control: &Control,
-    point: Checkpoint,
-) -> Result<bool, E> {
-    E::checkpoint(control, point)?;
+fn strong_fermat_base2(n: &BigUint, control: &Control, point: Checkpoint) -> Result<bool, Signal> {
+    control.checkpoint(point)?;
     let one = BigUint::one();
     let n1 = n - &one;
     let s = n1.trailing_zeros().unwrap_or(0);
@@ -64,35 +54,30 @@ fn strong_fermat_base2<E: InputError>(
     let mut x = BigUint::from(2u32).modpow(&d, n);
     if x == one || x == n1 {
         // Passing this test leaves the Lucas test unexamined.
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         return Ok(true);
     }
     if s <= 1 {
-        return finish_decision::<E>(false, control, point);
+        return finish_decision(false, control, point);
     }
-    E::checkpoint(control, point)?;
+    control.checkpoint(point)?;
     for i in 1..s {
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         x = (&x * &x) % n;
         if x == n1 {
-            E::checkpoint(control, point)?;
+            control.checkpoint(point)?;
             return Ok(true);
         }
         if i + 1 == s {
-            return finish_decision::<E>(false, control, point);
+            return finish_decision(false, control, point);
         }
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
     unreachable!("少なくとも一度の反復が最終判定を返す")
 }
 
-fn jacobi<E: InputError>(
-    a: &BigInt,
-    n: &BigInt,
-    control: &Control,
-    point: Checkpoint,
-) -> Result<i32, E> {
-    E::checkpoint(control, point)?;
+fn jacobi(a: &BigInt, n: &BigInt, control: &Control, point: Checkpoint) -> Result<i32, Signal> {
+    control.checkpoint(point)?;
     let mut a = a.mod_floor(n);
     let mut n = n.clone();
     let mut result = 1;
@@ -101,19 +86,21 @@ fn jacobi<E: InputError>(
     let eight = BigInt::from(8);
     let four = BigInt::from(4);
     if a.is_zero() {
-        return E::checkpoint(control, point).map(|()| if n.is_one() { result } else { 0 });
+        return control
+            .checkpoint(point)
+            .map(|()| if n.is_one() { result } else { 0 });
     }
-    E::checkpoint(control, point)?;
+    control.checkpoint(point)?;
     while !a.is_zero() {
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         while a.is_even() {
-            E::checkpoint(control, point)?;
+            control.checkpoint(point)?;
             a >>= 1;
             let r = n.mod_floor(&eight);
             if r == three || r == five {
                 result = -result;
             }
-            E::checkpoint(control, point)?;
+            control.checkpoint(point)?;
         }
         std::mem::swap(&mut a, &mut n);
         if a.mod_floor(&four) == three && n.mod_floor(&four) == three {
@@ -121,34 +108,34 @@ fn jacobi<E: InputError>(
         }
         a = a.mod_floor(&n);
         if a.is_zero() {
-            return E::checkpoint(control, point).map(|()| if n.is_one() { result } else { 0 });
+            return control
+                .checkpoint(point)
+                .map(|()| if n.is_one() { result } else { 0 });
         }
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
-    E::checkpoint(control, point).map(|()| if n.is_one() { result } else { 0 })
+    control
+        .checkpoint(point)
+        .map(|()| if n.is_one() { result } else { 0 })
 }
 
-fn strong_lucas<E: InputError>(
-    n: &BigUint,
-    control: &Control,
-    point: Checkpoint,
-) -> Result<bool, E> {
-    E::checkpoint(control, point)?;
+fn strong_lucas(n: &BigUint, control: &Control, point: Checkpoint) -> Result<bool, Signal> {
+    control.checkpoint(point)?;
     let root = n.sqrt();
     if &root * &root == *n {
-        return finish_decision::<E>(false, control, point);
+        return finish_decision(false, control, point);
     }
-    E::checkpoint(control, point)?;
+    control.checkpoint(point)?;
     let nn = BigInt::from_biguint(Sign::Plus, n.clone());
     let mut d = BigInt::from(5);
     loop {
-        E::checkpoint(control, point)?;
-        match jacobi::<E>(&d, &nn, control, point)? {
+        control.checkpoint(point)?;
+        match jacobi(&d, &nn, control, point)? {
             -1 => {
-                E::checkpoint(control, point)?;
+                control.checkpoint(point)?;
                 break;
             }
-            0 if d.abs() != nn => return finish_decision::<E>(false, control, point),
+            0 if d.abs() != nn => return finish_decision(false, control, point),
             _ => {}
         }
         d = if d.is_positive() {
@@ -156,7 +143,7 @@ fn strong_lucas<E: InputError>(
         } else {
             -(d - BigInt::from(2))
         };
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
     let p = BigInt::one();
     let q: BigInt = (BigInt::one() - &d) / BigInt::from(4);
@@ -172,9 +159,9 @@ fn strong_lucas<E: InputError>(
     let mut u = BigInt::one();
     let mut v = p.clone();
     let mut qk = modn(q.clone());
-    E::checkpoint(control, point)?;
+    control.checkpoint(point)?;
     for i in (0..bits.saturating_sub(1)).rev() {
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         u = modn(&u * &v);
         v = modn(&v * &v - 2 * &qk);
         qk = modn(&qk * &qk);
@@ -187,26 +174,26 @@ fn strong_lucas<E: InputError>(
         }
         if i == 0 && s <= 1 {
             // With no remaining squarings, this bit completes the whole test.
-            return finish_decision::<E>(u.is_zero() || v.is_zero(), control, point);
+            return finish_decision(u.is_zero() || v.is_zero(), control, point);
         }
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
     if u.is_zero() || v.is_zero() {
-        return finish_decision::<E>(true, control, point);
+        return finish_decision(true, control, point);
     }
     for i in 1..s.to_u64().unwrap_or(0) {
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
         v = modn(&v * &v - 2 * &qk);
         qk = modn(&qk * &qk);
         if v.is_zero() {
-            return finish_decision::<E>(true, control, point);
+            return finish_decision(true, control, point);
         }
         if i + 1 == s {
-            return finish_decision::<E>(false, control, point);
+            return finish_decision(false, control, point);
         }
-        E::checkpoint(control, point)?;
+        control.checkpoint(point)?;
     }
-    finish_decision::<E>(false, control, point)
+    finish_decision(false, control, point)
 }
 
 #[cfg(test)]
@@ -227,11 +214,9 @@ mod tests {
 #[cfg(test)]
 mod controlled_tests {
     use super::*;
-    use crate::control::CheckFailure;
     use crate::control::Signal;
     use std::{cell::Cell, rc::Rc};
 
-    type Failure = CheckFailure<Box<Issue>>;
     const POINT: Checkpoint = Checkpoint::PrimeCheck;
 
     fn probe(at: usize) -> (Control, Rc<Cell<usize>>) {
@@ -245,13 +230,13 @@ mod controlled_tests {
         (control, visits)
     }
 
-    fn accepted_stage(stage: usize, control: &Control) -> Result<bool, Failure> {
+    fn accepted_stage(stage: usize, control: &Control) -> Result<bool, Signal> {
         match stage {
-            0 => is_prime_controlled::<Failure>(&101u32.into(), control, POINT),
-            1 => strong_fermat_base2::<Failure>(&101u32.into(), control, POINT),
-            2 => jacobi::<Failure>(&5.into(), &101.into(), control, POINT).map(|_| true),
-            3 => strong_lucas::<Failure>(&101u32.into(), control, POINT),
-            4 => strong_lucas::<Failure>(&127u32.into(), control, POINT),
+            0 => is_prime_controlled(&101u32.into(), control, POINT),
+            1 => strong_fermat_base2(&101u32.into(), control, POINT),
+            2 => jacobi(&5.into(), &101.into(), control, POINT).map(|_| true),
+            3 => strong_lucas(&101u32.into(), control, POINT),
+            4 => strong_lucas(&127u32.into(), control, POINT),
             _ => unreachable!(),
         }
     }
@@ -265,7 +250,7 @@ mod controlled_tests {
             let expected = n >= 2 && !(2..n).any(|factor| n % factor == 0);
             assert_eq!(is_prime(&n.into()), expected, "{n}");
             assert_eq!(
-                is_prime_controlled::<Failure>(&n.into(), &Control::unlimited(), POINT,).unwrap(),
+                is_prime_controlled(&n.into(), &Control::unlimited(), POINT).unwrap(),
                 expected,
                 "{n}",
             );
@@ -285,21 +270,21 @@ mod controlled_tests {
                 let (control, seen) = probe(at);
                 let error = accepted_stage(stage, &control).unwrap_err();
                 assert_eq!(seen.get(), at, "stage {stage} at {at}");
-                assert!(matches!(error, Failure::Stopped(Signal::Int)));
+                assert_eq!(error, Signal::Int);
                 assert_eq!(control.stop_reason(), Some(Signal::Int));
             }
         }
     }
 
-    fn rejected_stage(stage: usize, control: &Control) -> Result<bool, Failure> {
+    fn rejected_stage(stage: usize, control: &Control) -> Result<bool, Signal> {
         match stage {
-            0 => is_prime_controlled::<Failure>(&49u32.into(), control, POINT),
-            1 => strong_fermat_base2::<Failure>(&65u32.into(), control, POINT),
-            2 => strong_lucas::<Failure>(&9u32.into(), control, POINT),
-            3 => strong_lucas::<Failure>(&35u32.into(), control, POINT),
-            4 => strong_lucas::<Failure>(&77u32.into(), control, POINT),
-            5 => strong_lucas::<Failure>(&143u32.into(), control, POINT),
-            6 => jacobi::<Failure>(&5.into(), &15.into(), control, POINT).map(|symbol| symbol != 0),
+            0 => is_prime_controlled(&49u32.into(), control, POINT),
+            1 => strong_fermat_base2(&65u32.into(), control, POINT),
+            2 => strong_lucas(&9u32.into(), control, POINT),
+            3 => strong_lucas(&35u32.into(), control, POINT),
+            4 => strong_lucas(&77u32.into(), control, POINT),
+            5 => strong_lucas(&143u32.into(), control, POINT),
+            6 => jacobi(&5.into(), &15.into(), control, POINT).map(|symbol| symbol != 0),
             _ => unreachable!(),
         }
     }
@@ -314,37 +299,31 @@ mod controlled_tests {
             let (control, seen) = probe(total.get());
             let result = rejected_stage(stage, &control);
             assert_eq!(seen.get(), total.get());
-            assert!(matches!(result, Err(Failure::Stopped(Signal::Int))));
+            assert_eq!(result, Err(Signal::Int));
             assert_eq!(control.stop_reason(), Some(Signal::Int));
             // An unexamined stage never inherits a later composite answer.
             let (control, _) = probe(1);
-            assert!(matches!(
-                rejected_stage(stage, &control),
-                Err(Failure::Stopped(_))
-            ));
+            assert!(rejected_stage(stage, &control).is_err());
         }
     }
 
     #[test]
     fn jacobi_zero_equal_to_the_modulus_does_not_become_a_composite_answer() {
         let (baseline, total) = probe(usize::MAX);
-        assert_eq!(
-            jacobi::<Failure>(&5.into(), &5.into(), &baseline, POINT).unwrap(),
-            0
-        );
+        assert_eq!(jacobi(&5.into(), &5.into(), &baseline, POINT).unwrap(), 0);
         let (control, _) = probe(total.get());
-        let result = jacobi::<Failure>(&5.into(), &5.into(), &control, POINT);
-        assert!(matches!(result, Err(Failure::Stopped(Signal::Int))));
+        let result = jacobi(&5.into(), &5.into(), &control, POINT);
+        assert_eq!(result, Err(Signal::Int));
         // A genuinely composite Selfridge result passing its zero through
         // the enclosing loop still reports a stop observed on the way.
         let (baseline, total) = probe(usize::MAX);
-        assert!(!strong_lucas::<Failure>(&35u32.into(), &baseline, POINT).unwrap());
+        assert!(!strong_lucas(&35u32.into(), &baseline, POINT).unwrap());
         for at in total.get() - 1..=total.get() {
             let (control, _) = probe(at);
-            assert!(matches!(
-                strong_lucas::<Failure>(&35u32.into(), &control, POINT),
-                Err(Failure::Stopped(Signal::Int))
-            ));
+            assert_eq!(
+                strong_lucas(&35u32.into(), &control, POINT),
+                Err(Signal::Int)
+            );
             assert_eq!(control.stop_reason(), Some(Signal::Int));
         }
     }

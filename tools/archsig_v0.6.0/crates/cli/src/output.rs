@@ -15,7 +15,7 @@ pub(crate) fn render_standalone_error(
 ) -> CliOutput {
     let stdout = match format {
         OutputFormat::Human => format!("{}\n", render_human(env, None)),
-        OutputFormat::Pretty => format!("{}\n", env.to_wire_json().to_pretty_json()),
+        OutputFormat::Pretty => env.to_wire_json().to_pretty_json(),
         OutputFormat::Json => format!("{}\n", env.to_wire_json().to_canonical_json_line()),
     };
     CliOutput {
@@ -85,12 +85,12 @@ fn format_envelope_stdout(
         };
         map.insert("evidence".to_owned(), ev.to_wire_json());
     }
-    let rendered = match global.format {
-        OutputFormat::Json => wire.to_canonical_json_line(),
+    let stdout = match global.format {
+        OutputFormat::Json => format!("{}\n", wire.to_canonical_json_line()),
         OutputFormat::Pretty => wire.to_pretty_json(),
-        OutputFormat::Human => return Ok(format!("{}\n", render_human(env, None))),
+        OutputFormat::Human => format!("{}\n", render_human(env, None)),
     };
-    Ok(format!("{rendered}\n"))
+    Ok(stdout)
 }
 
 fn publish_response_bundle(
@@ -126,5 +126,27 @@ fn publish_response_bundle(
             opts,
         )
         .map_err(fs_err_to_ir)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pretty_format_emits_single_trailing_newline() {
+        let env = crate::error_envelope("cli", &IrError::usage("bad_flag", "bad flag"));
+        let standalone = render_standalone_error(&env, OutputFormat::Pretty, "");
+        assert!(standalone.stdout.ends_with("}\n"));
+        assert!(!standalone.stdout.ends_with("\n\n"));
+
+        let globals = GlobalOpts {
+            format: OutputFormat::Pretty,
+            ..GlobalOpts::default()
+        };
+        let formatted = format_envelope_stdout(&env, None, &globals).unwrap();
+        assert!(formatted.ends_with("}\n"));
+        assert!(!formatted.ends_with("\n\n"));
+        assert_eq!(standalone.stdout, formatted);
     }
 }

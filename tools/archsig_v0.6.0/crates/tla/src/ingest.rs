@@ -11,6 +11,7 @@ use crate::render::{
     TlaInterruptedArgs, TlaOutcomeArgs, finalize_tla_interrupted, finalize_tla_outcome,
 };
 use crate::tlc_log::{ParsedTlcLog, TlcOutcomeKind, parse_tlc_log};
+use archsig_common::canonical::sha256_digest;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs::{self as cfs, PathOriginBase};
 use archsig_common::limits::DEFAULT_MAX_FILE_BYTES;
@@ -24,7 +25,7 @@ use archsig_ir::{
 use archsig_lang::ast::archmap::{OriginKind, OriginMode, SourceAnchor};
 use archsig_lang::check::conclusion_injection::detect_conclusion_injection;
 use archsig_lang::fmt::archmap::format_archmap_file;
-use archsig_lang::lock::{digest_bytes, write_atomic_no_symlink_opts, write_lock_atomic_opts};
+use archsig_lang::lock::{write_atomic_no_symlink_opts, write_lock_atomic_opts};
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::record::WriteLockGuard;
 use archsig_lang::span::{SourceFile, Span};
@@ -101,16 +102,16 @@ pub fn run_tla_ingest(
     let mapping_bytes = read_bounded_input(&req.mapping_path, max_bytes)?;
     let log_bytes = read_bounded_input(&req.tlc_log_path, max_bytes)?;
     let map_bytes = read_bounded_input(&req.map_path, max_bytes)?;
-    let inputs_digest = digest_bytes(
+    let inputs_digest = sha256_digest(
         &[
-            digest_bytes(&mapping_bytes),
-            digest_bytes(&log_bytes),
-            digest_bytes(&map_bytes),
+            sha256_digest(&mapping_bytes),
+            sha256_digest(&log_bytes),
+            sha256_digest(&map_bytes),
         ]
         .join("|")
         .into_bytes(),
     );
-    let limits_digest = digest_bytes(b"tla-ingest");
+    let limits_digest = sha256_digest(b"tla-ingest");
     let early_snap = req.snapshot_id.as_deref().unwrap_or("");
     let early_canon = req.canonical_args(early_snap);
     let early_inputs = WireJson::obj([
@@ -730,7 +731,7 @@ fn build_ingest_outcome(
         .map(|ir| ir.ir_digest.as_str())
         .unwrap_or(inputs_digest);
     let effective_limits_digest = post_ingest_ir
-        .map(|ir| digest_bytes(ir.limits.to_json().canonical().as_bytes()))
+        .map(|ir| sha256_digest(ir.limits.to_json().canonical().as_bytes()))
         .unwrap_or_else(|| limits_digest.to_owned());
 
     let mut certs = BTreeMap::new();

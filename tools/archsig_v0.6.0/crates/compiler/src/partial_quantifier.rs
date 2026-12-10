@@ -4,14 +4,16 @@ use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
     run_shigure_validated, shigure_checks_to_ir,
 };
+use crate::solve::finite_repair::{
+    FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, solve_finite_repair_with_options,
+};
 use archsig_eval::{
-    FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, InvariantStatus, SlotKey,
-    SnapshotOverlay, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
-    format_ir_value, solve_finite_repair_with_options,
+    InvariantStatus, SlotKey, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
+    format_ir_value,
 };
 use archsig_ir::model::FieldState;
 use archsig_ir::{
-    ApplicabilityCheck, IrError, IrInvariant, IrResult, IrValue, UnifiedIr, WireJson,
+    ApplicabilityCheck, IrError, IrInvariant, IrResult, IrValue, SnapshotOverlay, WireJson,
 };
 use archsig_shigure::ir::partial::{
     QuantifierCompletionSpec, QuantifierHierarchySpec, validate_quantifier_hierarchy_task,
@@ -105,22 +107,36 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     let mut completion_specs = Vec::with_capacity(completions_list.len());
     let mut common_candidates: Option<BTreeSet<String>> = None;
     let mut all_infeasible = true;
-    let mut completed_ir = ctx.ir.clone();
-    let prov = completion_snapshot_provenance(ctx.ir, snap_id)?;
-    let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> = slots_with_domains
-        .iter()
-        .map(|(k, ty, _)| (k, ty))
-        .collect();
+    let snap_prov = ctx
+        .ir
+        .object_model
+        .snapshots
+        .get(snap_id)
+        .map(|s| s.provenance.clone())
+        .ok_or_else(|| {
+            IrError::usage(
+                "unknown_snapshot",
+                format!("unknown snapshot `{snap_id}` in quantifier completion"),
+            )
+        })?;
 
     for (idx, assign) in completions_list.iter().enumerate() {
-        apply_completion_in_place(&mut completed_ir, snap_id, &prov, &ty_map, assign)?;
+        let mut completion_overlay = SnapshotOverlay::for_snapshot(snap_id);
+        for (sk, val) in assign {
+            completion_overlay.insert_known((sk.subject.clone(), sk.field.clone()), val.clone());
+            completion_overlay
+                .set_provenance((sk.subject.clone(), sk.field.clone()), snap_prov.clone());
+        }
         let out = solve_finite_repair_with_options(
-            &completed_ir,
+            ctx.ir,
             change_qname,
             Some(snap_id),
             targets,
             bindings,
-            FiniteRepairOptions::default(),
+            FiniteRepairOptions {
+                max_candidates: None,
+                base_overlay: Some(&completion_overlay),
+            },
             Some(ctx.control),
         );
         let (valid_candidates, output_value) = match out {
@@ -497,53 +513,6 @@ fn enumerate_completion_assignments(
         acc = next;
     }
     QuantifierBuildOutcome::Ready(acc)
-}
-
-fn completion_snapshot_provenance(
-    ir: &UnifiedIr,
-    snap_id: &str,
-) -> IrResult<archsig_ir::provenance::ProvenanceRef> {
-    ir.object_model
-        .snapshots
-        .get(snap_id)
-        .map(|s| s.provenance.clone())
-        .ok_or_else(|| {
-            IrError::usage(
-                "unknown_snapshot",
-                format!("unknown snapshot `{snap_id}` in quantifier completion"),
-            )
-        })
-}
-
-fn apply_completion_in_place(
-    ir: &mut UnifiedIr,
-    snap_id: &str,
-    prov: &archsig_ir::provenance::ProvenanceRef,
-    ty_map: &BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType>,
-    assign: &BTreeMap<SlotKey, IrValue>,
-) -> IrResult<()> {
-    let snap = ir.object_model.snapshots.get_mut(snap_id).ok_or_else(|| {
-        IrError::usage(
-            "unknown_snapshot",
-            format!("unknown snapshot `{snap_id}` in quantifier completion"),
-        )
-    })?;
-
-    for (sk, val) in assign {
-        if let Some(subj) = snap.subjects.get_mut(&sk.subject)
-            && let Some(ty) = ty_map.get(sk)
-        {
-            subj.fields.insert(
-                sk.field.clone(),
-                FieldState::Known {
-                    value: val.clone(),
-                    ty: (*ty).clone(),
-                    provenance: prov.clone(),
-                },
-            );
-        }
-    }
-    Ok(())
 }
 
 fn format_solution_key(sol: &FiniteRepairSolution) -> String {

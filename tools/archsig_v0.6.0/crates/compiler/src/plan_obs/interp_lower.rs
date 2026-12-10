@@ -10,18 +10,16 @@ use crate::poly_lower::{
     scalar_to_ir_value,
 };
 use archsig_eval::expr::{EvalCtx, eval_expr};
-use archsig_eval::overlay::SnapshotOverlay;
-use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{
-    EvalError, EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
+    EvalError, EvalTrace, EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
 };
+use archsig_ir::SnapshotOverlay;
 use archsig_ir::model::{FieldState, IrChange, IrInterpretation, IrSnapshot, IrValue};
 use archsig_ir::resolve_named_decl;
 use archsig_ir::{
     CheckedBranchVal, CoeffDomainStats, InvariantRole, IrChangeClause, IrInvariant, IrResult,
     ResourceLimitInfo, TypedExpr, UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::{
@@ -108,13 +106,14 @@ pub(crate) fn infer_interp_coeff_domain(
                 active_types.insert(subj.type_qname.clone());
             }
             match bv {
-                CheckedBranchVal::Value(ve) => match &ve.kind {
-                    ValueExprKind::Rat { .. } => stats.has_q = true,
-                    ValueExprKind::Fp(fp) => {
-                        stats.fp_moduli.insert(fp.modulus.clone());
+                CheckedBranchVal::Value(Some(v)) => match v {
+                    IrValue::Rat(_) => stats.has_q = true,
+                    IrValue::Fp { modulus, .. } => {
+                        stats.fp_moduli.insert(modulus.clone());
                     }
                     _ => {}
                 },
+                CheckedBranchVal::Value(None) => {}
                 CheckedBranchVal::Expr(te) => {
                     archsig_ir::collect_typed_coeff_stats(
                         te,
@@ -547,8 +546,8 @@ fn eval_ground_branch_val(
     overrides: &BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<ScalarLit, InterpLowerStop> {
     match bv {
-        CheckedBranchVal::Value(ve) => {
-            value_expr_to_scalar(ve, inp.domain).ok_or_else(|| InterpLowerStop::Undetermined {
+        CheckedBranchVal::Value(Some(v)) => {
+            ir_value_to_scalar(v, inp.domain).ok_or_else(|| InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 limit_info: None,
                 missing_slots: BTreeSet::new(),
@@ -556,6 +555,13 @@ fn eval_ground_branch_val(
                     .to_owned(),
             })
         }
+        CheckedBranchVal::Value(None) => Err(InterpLowerStop::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            limit_info: None,
+            missing_slots: BTreeSet::new(),
+            detail: "branch assignment value is missing or incompatible with scalar domain"
+                .to_owned(),
+        }),
         CheckedBranchVal::Expr(e) => {
             let mut ov = SnapshotOverlay::for_snapshot(inp.snap_id);
             for (k, v) in overrides {
@@ -586,14 +592,6 @@ fn eval_ground_branch_val(
                             detail: "branch expression result incompatible with coefficient domain"
                                 .to_owned(),
                         }
-                    })
-                }
-                EvalVal::LitInt(n) => {
-                    int_to_scalar(&n, inp.domain).map_err(|err| InterpLowerStop::Undetermined {
-                        code: UndeterminedCode::UnsupportedCoeffRing,
-                        limit_info: None,
-                        missing_slots: BTreeSet::new(),
-                        detail: err.message(),
                     })
                 }
                 EvalVal::Unknown { missing_slots } => Err(InterpLowerStop::Undetermined {
@@ -635,14 +633,6 @@ pub(crate) fn eval_expr_to_scalar(
                 detail: "allow rule expression incompatible with scalar domain".to_owned(),
             }
         }),
-        EvalVal::LitInt(n) => {
-            int_to_scalar(&n, inp.domain).map_err(|err| InterpLowerStop::Undetermined {
-                code: UndeterminedCode::UnsupportedCoeffRing,
-                limit_info: None,
-                missing_slots: BTreeSet::new(),
-                detail: err.message(),
-            })
-        }
         EvalVal::Unknown { missing_slots } => Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             limit_info: None,
@@ -732,20 +722,19 @@ fn check_branch_satisfies_targets(
         .all(|o| matches!(o.status, InvariantStatus::Established { .. })))
 }
 
-pub(crate) fn value_expr_to_scalar(ve: &ValueExpr, domain: &CoeffDomain) -> Option<ScalarLit> {
-    match &ve.kind {
-        ValueExprKind::Int(n) => int_to_scalar(n, domain).ok(),
-        ValueExprKind::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain).ok(),
-        ValueExprKind::Rat { num, den } => match domain {
-            CoeffDomain::Q => ScalarLit::rat(num.clone(), den.clone()),
-            CoeffDomain::Z if *den == BigInt::from(1) => Some(ScalarLit::int(num.clone())),
+pub(crate) fn ir_value_to_scalar(val: &IrValue, domain: &CoeffDomain) -> Option<ScalarLit> {
+    match val {
+        IrValue::Int(n) => int_to_scalar(n, domain).ok(),
+        IrValue::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain).ok(),
+        IrValue::Rat(r) => match domain {
+            CoeffDomain::Q => ScalarLit::rat(r.num().clone(), r.den().clone()),
+            CoeffDomain::Z if *r.den() == BigInt::from(1) => Some(ScalarLit::int(r.num().clone())),
             _ => None,
         },
-        ValueExprKind::Fp(fp) => match domain {
-            CoeffDomain::Fp(m) if *m == fp.modulus => ScalarLit::fp(fp.value.clone(), m.clone()),
+        IrValue::Fp { value, modulus } => match domain {
+            CoeffDomain::Fp(m) if m == modulus => ScalarLit::fp(value.clone(), m.clone()),
             _ => None,
         },
-        ValueExprKind::Annotated { expr, .. } => value_expr_to_scalar(expr, domain),
         _ => None,
     }
 }

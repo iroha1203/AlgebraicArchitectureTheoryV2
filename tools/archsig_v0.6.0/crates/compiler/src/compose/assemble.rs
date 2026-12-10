@@ -1,5 +1,6 @@
 //! `compose --assemble`（モード 1: 3 担当以上モデル統合・共有キー同値閉包・操作自然性・全体 Law 検査）。
 
+use crate::compose::assemble_eval::{AssembleStatus, AssembledSubject, assemble_snapshots};
 use crate::compose::assemble_nat::{
     NaturalityOutcome, build_assembled_ir, check_translate_naturality,
 };
@@ -12,15 +13,12 @@ use crate::shigure_bridge::{
     finalize_interrupted, finalize_undetermined_outcome, make_undetermined_finding,
     slot_keys_to_missing_slots,
 };
-use archsig_eval::assemble::{AssembleStatus, AssembledSubject, assemble_snapshots};
-use archsig_eval::{
-    EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, encode_ir_value, evaluate_invariants,
-};
+use archsig_eval::{EvalError, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingCode,
     FindingKind, InvariantRole, IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, encode_ir_value,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

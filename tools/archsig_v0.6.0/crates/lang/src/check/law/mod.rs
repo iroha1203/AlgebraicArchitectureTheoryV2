@@ -1,16 +1,17 @@
 //! 統一 Law DSL（`*.law`）静的型検査・DAG・再帰・構造検査（`law.md §1–§4`）。
 
+mod change_corr;
+mod migration;
+mod recursion;
+
 use crate::ast::expr::Expr;
 use crate::ast::law::{
     ExposeClause, ExposeDecl, InvariantDecl, LawDecl, LawFile, LawModule, LawUse, OperationDecl,
     ViewDecl,
 };
 use crate::ast::types::{DeclRef, Param, RatOrIntLit};
+use crate::check::dag::topo_sort_dag;
 use crate::check::expr_type::{ExprCheckEnv, ViewSig, check_expr, resolve_field_access_with_owner};
-use crate::check::law_extra::{
-    check_change_decl, check_correspondence_decl, check_migration_decl,
-    check_structural_self_recursion, check_view_recursion_graph,
-};
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, span_err};
 use crate::digest::format_resolved_type as fmt_ty;
 use crate::error::LangResult;
@@ -18,9 +19,13 @@ use crate::span::{SourceFile, Span};
 pub use crate::typed::{
     CheckedChange, CheckedChangeClause, CheckedCorrClause, CheckedCorrespondence, CheckedExpose,
     CheckedExposeClause, CheckedInvariant, CheckedMigration, CheckedMigrationClause,
-    CheckedOperation, CheckedParam, CheckedPostAssign, CheckedSymRule, CheckedWordStep, TypedExpr,
+    CheckedOperation, CheckedParam, CheckedPostAssign, CheckedRat, CheckedSymRule, CheckedWordStep,
+    TypedExpr,
 };
+use change_corr::{check_change_decl, check_correspondence_decl};
+use migration::check_migration_decl;
 use num_bigint::Sign;
+use recursion::{check_structural_self_recursion, check_view_recursion_graph};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,11 +34,11 @@ pub struct CheckedView {
     pub short_name: String,
     pub params: Vec<CheckedParam>,
     pub ret_ty: ResolvedType,
-    pub observe_cost: Option<RatOrIntLit>,
+    pub observe_cost: Option<CheckedRat>,
     pub body: TypedExpr,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LawDeclKind {
     View,
     Expose,
@@ -42,6 +47,20 @@ pub enum LawDeclKind {
     Change,
     Correspondence,
     Migration,
+}
+
+impl LawDeclKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::View => "view",
+            Self::Expose => "expose",
+            Self::Invariant => "invariant",
+            Self::Operation => "operation",
+            Self::Change => "change",
+            Self::Correspondence => "correspondence",
+            Self::Migration => "migration",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,92 +124,71 @@ fn check_law_use_dag(
     raw_modules: &BTreeMap<String, LawModule>,
     files: &[SourceFile],
 ) -> LangResult<Vec<String>> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Visited,
-    }
-
-    fn dfs(
-        name: &str,
-        raw_modules: &BTreeMap<String, LawModule>,
-        marks: &mut HashMap<String, Mark>,
-        order: &mut Vec<String>,
-        files: &[SourceFile],
-    ) -> LangResult<()> {
-        if let Some(mark) = marks.get(name) {
-            return match mark {
-                Mark::Visited => Ok(()),
-                Mark::Visiting => Err(span_err(
-                    files,
-                    raw_modules[name].span,
-                    "law_use_cycle",
-                    format!("cyclic `use` dependency involving law module `{name}`"),
-                )),
-            };
-        }
-        marks.insert(name.to_owned(), Mark::Visiting);
-        let m = &raw_modules[name];
-        let mut seen_targets = HashSet::new();
-        let mut seen_aliases = HashSet::new();
-        let use_targets: HashSet<&str> = m.uses.iter().map(|u| u.target.as_str()).collect();
-        for u in &m.uses {
-            if u.target == m.name {
-                return Err(span_err(
-                    files,
-                    u.span,
-                    "law_use_cycle",
-                    format!("law module `{}` cannot `use` itself", m.name),
-                ));
+    topo_sort_dag(
+        raw_modules.keys().map(String::as_str),
+        |name| {
+            let m = &raw_modules[name];
+            let mut seen_targets = HashSet::new();
+            let mut seen_aliases = HashSet::new();
+            let use_targets: HashSet<&str> = m.uses.iter().map(|u| u.target.as_str()).collect();
+            let mut nexts = Vec::with_capacity(m.uses.len());
+            for u in &m.uses {
+                if u.target == m.name {
+                    return Err(span_err(
+                        files,
+                        u.span,
+                        "law_use_cycle",
+                        format!("law module `{}` cannot `use` itself", m.name),
+                    ));
+                }
+                if !raw_modules.contains_key(&u.target) {
+                    return Err(span_err(
+                        files,
+                        u.span,
+                        "unknown_law_module",
+                        format!("unknown law module `{}`", u.target),
+                    ));
+                }
+                if !seen_targets.insert(u.target.clone()) {
+                    return Err(span_err(
+                        files,
+                        u.span,
+                        "duplicate_law_use",
+                        format!("duplicate `use {}` in law module `{}`", u.target, m.name),
+                    ));
+                }
+                if let Some(alias) = &u.alias
+                    && (alias == &m.name
+                        || use_targets.contains(alias.as_str())
+                        || !seen_aliases.insert(alias.clone()))
+                {
+                    return Err(span_err(
+                        files,
+                        u.span,
+                        "duplicate_law_alias",
+                        format!("duplicate or conflicting alias `{alias}` in `{}`", m.name),
+                    ));
+                }
+                nexts.push(u.target.as_str());
             }
-            if !raw_modules.contains_key(&u.target) {
-                return Err(span_err(
-                    files,
-                    u.span,
-                    "unknown_law_module",
-                    format!("unknown law module `{}`", u.target),
-                ));
-            }
-            if !seen_targets.insert(u.target.clone()) {
-                return Err(span_err(
-                    files,
-                    u.span,
-                    "duplicate_law_use",
-                    format!("duplicate `use {}` in law module `{}`", u.target, m.name),
-                ));
-            }
-            if let Some(alias) = &u.alias
-                && (alias == &m.name
-                    || use_targets.contains(alias.as_str())
-                    || !seen_aliases.insert(alias.clone()))
-            {
-                return Err(span_err(
-                    files,
-                    u.span,
-                    "duplicate_law_alias",
-                    format!("duplicate or conflicting alias `{alias}` in `{}`", m.name),
-                ));
-            }
-            dfs(&u.target, raw_modules, marks, order, files)?;
-        }
-        marks.insert(name.to_owned(), Mark::Visited);
-        order.push(name.to_owned());
-        Ok(())
-    }
-
-    let mut marks = HashMap::new();
-    let mut order = Vec::with_capacity(raw_modules.len());
-    for name in raw_modules.keys() {
-        dfs(name, raw_modules, &mut marks, &mut order, files)?;
-    }
-    Ok(order)
+            Ok(nexts)
+        },
+        |name| {
+            span_err(
+                files,
+                raw_modules[name].span,
+                "law_use_cycle",
+                format!("cyclic `use` dependency involving law module `{name}`"),
+            )
+        },
+    )
 }
 
-pub(crate) struct ModuleScope {
+pub(super) struct ModuleScope {
     pub(crate) views: HashMap<String, ViewSig>,
     pub(crate) view_aliases: HashMap<String, String>,
     pub(crate) decl_targets: HashMap<String, (String, LawDeclKind)>,
-    pub(crate) op_params: HashMap<String, Vec<ResolvedType>>,
+    pub(crate) op_params: HashMap<String, (String, Vec<ResolvedType>)>,
     pub(crate) local_op_params: HashMap<String, Vec<ResolvedType>>,
     pub(crate) imported_op_params: HashMap<String, Vec<(String, Vec<ResolvedType>)>>,
 }
@@ -267,8 +265,10 @@ fn check_single_law_module(
             LawDecl::Operation(op) => {
                 let params = resolve_params(&op.params, &m.using_schemas, schemas, files)?;
                 let ptys: Vec<ResolvedType> = params.iter().map(|p| p.ty.clone()).collect();
-                scope.op_params.insert(fq, ptys.clone());
-                scope.op_params.insert(name.to_owned(), ptys.clone());
+                scope
+                    .op_params
+                    .insert(fq.clone(), (fq.clone(), ptys.clone()));
+                scope.op_params.insert(name.to_owned(), (fq, ptys.clone()));
                 scope.local_op_params.insert(name.to_owned(), ptys);
             }
             _ => {}
@@ -388,7 +388,9 @@ fn build_initial_scope(m: &LawModule, prior: &BTreeMap<String, CheckedLawModule>
             }
             for (op_name, ptys) in &target_mod.op_params {
                 let fq = format!("{}.{op_name}", u.target);
-                scope.op_params.insert(fq.clone(), ptys.clone());
+                scope
+                    .op_params
+                    .insert(fq.clone(), (fq.clone(), ptys.clone()));
                 if u.alias.is_none() {
                     scope
                         .imported_op_params
@@ -414,7 +416,7 @@ fn decl_meta(decl: &LawDecl) -> (LawDeclKind, &str, Span) {
     }
 }
 
-pub(crate) fn resolve_params(
+pub(super) fn resolve_params(
     params: &[Param],
     using_schemas: &[String],
     schemas: &CheckedSchemaCatalog,
@@ -456,7 +458,7 @@ fn collect_bound_owners(params: &[CheckedParam]) -> HashMap<String, String> {
     owners
 }
 
-pub(crate) fn make_expr_env<'a>(
+pub(super) fn make_expr_env<'a>(
     params: &[CheckedParam],
     using_schemas: &'a [String],
     schemas: &'a CheckedSchemaCatalog,
@@ -485,13 +487,23 @@ pub(crate) fn make_expr_env<'a>(
     }
 }
 
-pub(crate) fn check_nonneg_cost(
+pub(super) fn check_nonneg_cost(
     cost: &RatOrIntLit,
     span: Span,
     files: &[SourceFile],
-) -> LangResult<()> {
-    let is_neg = match cost {
-        RatOrIntLit::Int(n) => n.sign() == Sign::Minus,
+) -> LangResult<CheckedRat> {
+    let checked = match cost {
+        RatOrIntLit::Int(n) => {
+            if n.sign() == Sign::Minus {
+                return Err(span_err(
+                    files,
+                    span,
+                    "negative_cost",
+                    "cost / observe_cost cannot be negative",
+                ));
+            }
+            CheckedRat::from_int(n.clone())
+        }
         RatOrIntLit::Rat { num, den } => {
             if den.sign() == Sign::NoSign {
                 return Err(span_err(
@@ -501,21 +513,22 @@ pub(crate) fn check_nonneg_cost(
                     "cost rational cannot have zero denominator",
                 ));
             }
-            num.sign() == Sign::Minus || den.sign() == Sign::Minus
+            if num.sign() == Sign::Minus || den.sign() == Sign::Minus {
+                return Err(span_err(
+                    files,
+                    span,
+                    "negative_cost",
+                    "cost / observe_cost cannot be negative",
+                ));
+            }
+            CheckedRat::try_new(num.clone(), den.clone())
+                .expect("non-zero denominator checked above")
         }
     };
-    if is_neg {
-        return Err(span_err(
-            files,
-            span,
-            "negative_cost",
-            "cost / observe_cost cannot be negative",
-        ));
-    }
-    Ok(())
+    Ok(checked)
 }
 
-pub(crate) fn check_bool_expr(
+pub(super) fn check_bool_expr(
     expr: &Expr,
     env: &mut ExprCheckEnv<'_>,
     context: &str,
@@ -545,9 +558,11 @@ fn check_view_decl(
     scope: &ModuleScope,
     files: &[SourceFile],
 ) -> LangResult<CheckedView> {
-    if let Some(cost) = &v.observe_cost {
-        check_nonneg_cost(cost, v.span, files)?;
-    }
+    let observe_cost = v
+        .observe_cost
+        .as_ref()
+        .map(|cost| check_nonneg_cost(cost, v.span, files))
+        .transpose()?;
     let mut env = make_expr_env(&params, using_schemas, schemas, scope, false);
     let body = check_expr(&v.body, Some(&ret_ty), &mut env, files)?;
     if body.ty != ret_ty {
@@ -569,7 +584,7 @@ fn check_view_decl(
         short_name: v.name.clone(),
         params,
         ret_ty,
-        observe_cost: v.observe_cost.clone(),
+        observe_cost,
         body,
     })
 }
@@ -603,20 +618,21 @@ fn check_expose_decl(
             }
             ExposeClause::OptionalReads { expr, cost, .. } => {
                 let typed = check_expr(expr, None, &mut env, files)?;
-                if let Some(c) = cost {
-                    check_nonneg_cost(c, expr.span, files)?;
-                }
+                let checked_cost = cost
+                    .as_ref()
+                    .map(|c| check_nonneg_cost(c, expr.span, files))
+                    .transpose()?;
                 clauses.push(CheckedExposeClause::OptionalReads {
                     expr: typed,
-                    cost: cost.clone(),
+                    cost: checked_cost,
                 });
             }
             ExposeClause::ObserveCost { expr, cost, span } => {
                 let typed = check_expr(expr, None, &mut env, files)?;
-                check_nonneg_cost(cost, *span, files)?;
+                let checked_cost = check_nonneg_cost(cost, *span, files)?;
                 clauses.push(CheckedExposeClause::ObserveCost {
                     expr: typed,
-                    cost: cost.clone(),
+                    cost: checked_cost,
                 });
             }
         }
@@ -729,7 +745,7 @@ fn check_operation_decl(
     })
 }
 
-pub(crate) fn resolve_decl_ref(
+pub(super) fn resolve_decl_ref(
     dref: &DeclRef,
     scope: &ModuleScope,
     span: Span,
@@ -752,18 +768,18 @@ pub(crate) fn resolve_decl_ref(
     })
 }
 
-pub(crate) fn check_op_ref(
+pub(super) fn check_op_ref(
     name: &str,
     scope: &ModuleScope,
     span: Span,
     files: &[SourceFile],
-) -> LangResult<Vec<ResolvedType>> {
-    if let Some(ptys) = scope.op_params.get(name) {
-        return Ok(ptys.clone());
+) -> LangResult<(String, Vec<ResolvedType>)> {
+    if let Some((qname, ptys)) = scope.op_params.get(name) {
+        return Ok((qname.clone(), ptys.clone()));
     }
     if let Some(cands) = scope.imported_op_params.get(name) {
         if cands.len() == 1 {
-            return Ok(cands[0].1.clone());
+            return Ok((cands[0].0.clone(), cands[0].1.clone()));
         }
         let choices: Vec<&str> = cands.iter().map(|(q, _)| q.as_str()).collect();
         return Err(span_err(
@@ -784,7 +800,7 @@ pub(crate) fn check_op_ref(
     ))
 }
 
-pub(crate) fn check_param_field(
+pub(super) fn check_param_field(
     target: &str,
     field: &str,
     span: Span,

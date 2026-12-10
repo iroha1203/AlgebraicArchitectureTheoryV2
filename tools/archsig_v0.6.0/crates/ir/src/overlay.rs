@@ -151,9 +151,9 @@ impl SnapshotOverlay {
         self.overrides.is_empty()
     }
 
-    /// オーバーレイ・基底スナップショット・存在欠如の 7 状態を厳密に区別して返す。
-    pub fn lookup_field<'a>(
-        &'a self,
+    /// オーバーレイ（任意）・基底スナップショット・存在欠如の 7 状態を厳密に区別して返す。
+    pub fn lookup_field_opt<'a>(
+        overlay: Option<&'a Self>,
         ir: &'a UnifiedIr,
         snapshot_id: &str,
         subject_id: &str,
@@ -168,18 +168,31 @@ impl SnapshotOverlay {
         let Some(base_field) = subj.fields.get(field_name) else {
             return OverlayFieldState::FieldMissing;
         };
-        let applies =
-            self.snapshot_id.is_none() || self.snapshot_id.as_deref() == Some(snapshot_id);
-        if applies && let Some(entry) = self.get_override(subject_id, field_name) {
-            return match entry {
-                OverlayEntry::Known(v) => OverlayFieldState::OverrideKnown(v),
-                OverlayEntry::Missing => OverlayFieldState::OverrideMissing,
-            };
+        if let Some(ov) = overlay {
+            let applies =
+                ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snapshot_id);
+            if applies && let Some(entry) = ov.get_override(subject_id, field_name) {
+                return match entry {
+                    OverlayEntry::Known(v) => OverlayFieldState::OverrideKnown(v),
+                    OverlayEntry::Missing => OverlayFieldState::OverrideMissing,
+                };
+            }
         }
         match base_field {
             FieldState::Known { value, .. } => OverlayFieldState::BaselineKnown(value),
             FieldState::Missing { .. } => OverlayFieldState::BaselineMissing,
         }
+    }
+
+    /// オーバーレイ・基底スナップショット・存在欠如の 7 状態を厳密に区別して返す。
+    pub fn lookup_field<'a>(
+        &'a self,
+        ir: &'a UnifiedIr,
+        snapshot_id: &str,
+        subject_id: &str,
+        field_name: &str,
+    ) -> OverlayFieldState<'a> {
+        Self::lookup_field_opt(Some(self), ir, snapshot_id, subject_id, field_name)
     }
 }
 

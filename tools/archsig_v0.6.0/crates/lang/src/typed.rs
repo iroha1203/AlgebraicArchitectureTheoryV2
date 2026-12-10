@@ -2,10 +2,151 @@
 
 use crate::ast::expr::{BinaryOp, QuantKind, UnaryOp};
 use crate::ast::law::InvariantRole;
-use crate::ast::types::RatOrIntLit;
 use crate::check::schema::ResolvedType;
 use crate::span::Span;
 use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
+use num_traits::Zero;
+
+/// 既約分母正の厳密有理数。
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CheckedRat {
+    num: BigInt,
+    den: BigInt,
+}
+
+impl CheckedRat {
+    pub fn num(&self) -> &BigInt {
+        &self.num
+    }
+
+    pub fn den(&self) -> &BigInt {
+        &self.den
+    }
+
+    pub fn into_parts(self) -> (BigInt, BigInt) {
+        (self.num, self.den)
+    }
+
+    pub fn from_i64(n: i64) -> Self {
+        Self {
+            num: BigInt::from(n),
+            den: BigInt::from(1u8),
+        }
+    }
+
+    pub fn from_u64(n: u64) -> Self {
+        Self {
+            num: BigInt::from(n),
+            den: BigInt::from(1u8),
+        }
+    }
+
+    pub fn from_int(num: BigInt) -> Self {
+        Self {
+            num,
+            den: BigInt::from(1u8),
+        }
+    }
+
+    pub fn try_new(mut num: BigInt, mut den: BigInt) -> Option<Self> {
+        if den.is_zero() {
+            return None;
+        }
+        if den < BigInt::zero() {
+            num = -num;
+            den = -den;
+        }
+        let g = num.gcd(&den);
+        if !g.is_zero() {
+            num /= &g;
+            den /= g;
+        }
+        Some(Self { num, den })
+    }
+
+    pub fn to_display_string(&self) -> String {
+        if self.den == BigInt::from(1u8) {
+            self.num.to_string()
+        } else {
+            format!("{}/{}", self.num, self.den)
+        }
+    }
+
+    /// 数学的順序で有理数を比較する（既約・分母正 `den > 0` を基本とし、負分母も正規化比較）。
+    pub fn cmp_math(&self, other: &Self) -> std::cmp::Ordering {
+        let (ln, ld) = if self.den < BigInt::zero() {
+            (-&self.num, -&self.den)
+        } else {
+            (self.num.clone(), self.den.clone())
+        };
+        let (rn, rd) = if other.den < BigInt::zero() {
+            (-&other.num, -&other.den)
+        } else {
+            (other.num.clone(), other.den.clone())
+        };
+        (ln * rd).cmp(&(rn * ld))
+    }
+}
+
+impl PartialOrd for CheckedRat {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CheckedRat {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.cmp_math(other)
+    }
+}
+
+/// 検査・正規化済みの観測値（`Missing` バリアントを持たず、`Option<CheckedValue>` で欠測と厳密分離）。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CheckedValue {
+    Unit,
+    Bool(bool),
+    Str(String),
+    Int(BigInt),
+    Rat(CheckedRat),
+    Fp {
+        value: BigInt,
+        modulus: BigUint,
+    },
+    SubjectRef {
+        snapshot: String,
+        subject: String,
+    },
+    Ident(String),
+    None,
+    Some(Box<CheckedValue>),
+    Tuple(Vec<CheckedValue>),
+    List(Vec<CheckedValue>),
+    Set(Vec<CheckedValue>),
+    Map(Vec<(CheckedValue, CheckedValue)>),
+    Ctor {
+        path: String,
+        args: Vec<CheckedValue>,
+    },
+    Fn {
+        params: Vec<String>,
+        body_repr: String,
+    },
+}
+
+/// 検査・正規化済みの観測トレースステップ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedTraceStep {
+    pub op: String,
+    pub args: Vec<Option<CheckedValue>>,
+}
+
+/// 検査・正規化済みの観測トレース項目。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedTraceEntry {
+    pub steps: Vec<CheckedTraceStep>,
+    pub output: Option<CheckedValue>,
+}
 
 /// スパンを持たない、型および解決済み識別子つきのコア式。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -190,11 +331,11 @@ pub enum CheckedExposeClause {
     Reads(Vec<TypedExpr>),
     OptionalReads {
         expr: TypedExpr,
-        cost: Option<RatOrIntLit>,
+        cost: Option<CheckedRat>,
     },
     ObserveCost {
         expr: TypedExpr,
-        cost: RatOrIntLit,
+        cost: CheckedRat,
     },
 }
 
@@ -239,11 +380,11 @@ pub enum CheckedChangeClause {
         owner_type_qname: String,
         field: String,
         value: TypedExpr,
-        cost: Option<RatOrIntLit>,
+        cost: Option<CheckedRat>,
     },
     ObserveCost {
         expr: TypedExpr,
-        cost: RatOrIntLit,
+        cost: CheckedRat,
     },
     Goal(TypedExpr),
     Invertible(TypedExpr),
@@ -254,7 +395,7 @@ pub struct CheckedChange {
     pub qname: String,
     pub short_name: String,
     pub params: Vec<CheckedParam>,
-    pub default_cost: Option<RatOrIntLit>,
+    pub default_cost: Option<CheckedRat>,
     pub when_expr: Option<TypedExpr>,
     pub clauses: Vec<CheckedChangeClause>,
 }
@@ -291,12 +432,12 @@ pub enum CheckedCorrClause {
     },
     CheckWord {
         name: String,
-        params: Vec<CheckedParam>,
+        params: Vec<(String, ResolvedType)>,
         steps: Vec<CheckedWordStep>,
     },
     LiftWord {
         name: String,
-        params: Vec<CheckedParam>,
+        params: Vec<(String, ResolvedType)>,
         steps: Vec<CheckedWordStep>,
         max_length: Option<u64>,
     },
@@ -342,7 +483,7 @@ pub enum CheckedMigrationClause {
         to_phase: Option<String>,
         via: Option<String>,
         changes: Vec<(String, String, String)>,
-        cost: Option<RatOrIntLit>,
+        cost: Option<CheckedRat>,
         width: Option<u64>,
         after: Vec<String>,
     },

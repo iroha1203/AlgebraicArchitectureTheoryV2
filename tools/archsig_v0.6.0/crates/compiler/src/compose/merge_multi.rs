@@ -17,12 +17,11 @@ use crate::shigure_bridge::{
 use crate::solve::lower_expr::{
     MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
 };
-use archsig_eval::SnapshotOverlay;
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrResult, ProofScopeKind,
-    ResponseEnvelope, UndeterminedCode, WireJson,
+    ResponseEnvelope, SnapshotOverlay, UndeterminedCode, WireJson,
 };
 use archsig_shigure::ir::multi_lift::{
     MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec, MultiLiftTripleSpec,

@@ -1,19 +1,30 @@
 //! 有限修復核の補助関数（`when` ガード評価・固定宣言抽出・`view` 保持検算・有限パラメータ展開）。
 
-use crate::error::{EvalError, EvalResult};
-use crate::expr::{EvalCtx, eval_expr, eval_view_call};
-use crate::overlay::SnapshotOverlay;
-use crate::repair::{
+use crate::solve::finite_repair::{
     AllowSlotsArgs, AllowSlotsResult, GoalCheck, check_goal_tuples, collect_finite_allow_slots,
     collect_fixed_slots,
 };
-use crate::value_ops::{EvalTrace, EvalVal, SlotKey, normalize_value_for_type, values_equal};
-use crate::verify_eval::{enumerate_domain_values, resolve_invariant, resolve_view_decl};
 use archsig_common::control::{Checkpoint, Control};
+use archsig_eval::{
+    EvalCtx, EvalError, EvalResult, EvalTrace, EvalVal, SlotKey, enumerate_domain_values,
+    eval_expr, eval_view_call, normalize_value_for_type, resolve_invariant, resolve_view_decl,
+    values_equal,
+};
 use archsig_ir::{
-    InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr, format_typed_expr,
+    InvariantRole, IrChange, IrRat, IrValue, IrView, SnapshotOverlay, UndeterminedCode, UnifiedIr,
+    format_typed_expr,
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) fn overlay_with_base(
+    snap_id: &str,
+    base_overlay: Option<&SnapshotOverlay>,
+) -> SnapshotOverlay {
+    match base_overlay {
+        Some(base) => base.clone(),
+        None => SnapshotOverlay::for_snapshot(snap_id),
+    }
+}
 
 pub(crate) struct FixedViewBaseline<'a> {
     pub(crate) view: &'a IrView,
@@ -137,7 +148,7 @@ pub fn evaluate_change_when(
     control: Option<&Control>,
 ) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
     let empty = BTreeMap::new();
-    evaluate_change_when_with_scalar(ir, snap_id, ch, bindings, &empty, control)
+    evaluate_change_when_with_scalar(ir, snap_id, ch, bindings, &empty, None, control)
 }
 
 pub(crate) fn evaluate_change_when_with_scalar(
@@ -146,6 +157,7 @@ pub(crate) fn evaluate_change_when_with_scalar(
     ch: &IrChange,
     bindings: &BTreeMap<String, (String, String)>,
     extra_scalar_env: &BTreeMap<String, IrValue>,
+    base_overlay: Option<&SnapshotOverlay>,
     control: Option<&Control>,
 ) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
     let Some(wexpr) = &ch.when_expr else {
@@ -157,7 +169,7 @@ pub(crate) fn evaluate_change_when_with_scalar(
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
-        overlay: None,
+        overlay: base_overlay,
         post_overlay: None,
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
@@ -343,6 +355,7 @@ pub fn collect_change_slot_info(
             active_when_tuples: when_active_tuples.as_deref(),
             scalar_env: None,
             bindings,
+            base_overlay: None,
             default_cost: &default_cost,
             control,
         })? {
@@ -408,7 +421,7 @@ fn check_fixed_views_and_goals_inner(
     } = args;
     let view_bindings = filter_fixed_view_params.then_some(bindings);
     let (fixed_views, view_missing) =
-        collect_fixed_views_with_bindings(ir, snap_id, ch, view_bindings, control)?;
+        collect_fixed_views_with_bindings(ir, snap_id, ch, view_bindings, None, control)?;
     if !view_missing.is_empty() {
         return Ok(FiniteOverlayCheckOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
@@ -558,9 +571,10 @@ pub(crate) fn collect_fixed_views<'a>(
     ir: &'a UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
+    base_overlay: Option<&SnapshotOverlay>,
     control: Option<&Control>,
 ) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
-    collect_fixed_views_with_bindings(ir, snap_id, ch, None, control)
+    collect_fixed_views_with_bindings(ir, snap_id, ch, None, base_overlay, control)
 }
 
 pub(crate) fn collect_fixed_views_with_bindings<'a>(
@@ -568,13 +582,14 @@ pub(crate) fn collect_fixed_views_with_bindings<'a>(
     snap_id: &str,
     ch: &IrChange,
     bindings: Option<&BTreeMap<String, (String, String)>>,
+    base_overlay: Option<&SnapshotOverlay>,
     control: Option<&Control>,
 ) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
     let snap = &ir.object_model.snapshots[snap_id];
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
-        overlay: None,
+        overlay: base_overlay,
         post_overlay: None,
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
@@ -650,10 +665,6 @@ fn eval_view_tuples(
                 let norm = normalize_value_for_type(&v, &acc.view.ret_ty);
                 acc.tuples.push((cur.clone(), norm));
             }
-            EvalVal::LitInt(n) => {
-                let norm = normalize_value_for_type(&IrValue::Int(n), &acc.view.ret_ty);
-                acc.tuples.push((cur.clone(), norm));
-            }
             EvalVal::Unknown { missing_slots } => {
                 acc.missing.extend(missing_slots);
             }
@@ -697,12 +708,6 @@ pub(crate) fn check_fixed_views_preserved(
             match eval_view_call(&ctx, fv.view, &args, &mut trace, 0)? {
                 EvalVal::Known(v) => {
                     let norm = normalize_value_for_type(&v, &fv.view.ret_ty);
-                    if !values_equal(&norm, base_val) {
-                        return Ok(GoalCheck::False);
-                    }
-                }
-                EvalVal::LitInt(n) => {
-                    let norm = normalize_value_for_type(&IrValue::Int(n), &fv.view.ret_ty);
                     if !values_equal(&norm, base_val) {
                         return Ok(GoalCheck::False);
                     }

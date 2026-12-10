@@ -624,3 +624,53 @@ fn is_empty_space(s: &Space, ty: &ResolvedType, catalog: &CheckedSchemaCatalog) 
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod depth_tests {
+    use super::*;
+    use crate::error::LangExitKind;
+    use crate::parser::schema::parse_schema_file;
+
+    #[test]
+    fn synthetic_deep_check_pattern_rejects_with_span() {
+        let sf = SourceFile::new(
+            0,
+            "synthetic.law",
+            "schema S version 1 { entity E \"e\" { x: Bool \"x\"; } }".to_owned(),
+        );
+        let sch = parse_schema_file(&sf).unwrap();
+        let files = vec![sf];
+        let catalog = crate::check::schema::check_schema_files(&[sch], &files).unwrap();
+        let sp = Span::new(0, 0, 1);
+        let mut pat = Pattern {
+            kind: PatternKind::None,
+            span: sp,
+        };
+        let mut rty = ResolvedType::Option(Box::new(ResolvedType::Bool));
+        for _ in 0..200 {
+            pat = Pattern {
+                kind: PatternKind::Some(Box::new(pat)),
+                span: sp,
+            };
+            rty = ResolvedType::Option(Box::new(rty));
+        }
+        let using_schemas = vec!["S".to_owned()];
+        let outer = HashMap::new();
+        let mut arm_vars = HashMap::new();
+        let err = check_pattern(
+            &pat,
+            &rty,
+            &using_schemas,
+            &catalog,
+            &outer,
+            &mut arm_vars,
+            &files,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "nesting_depth_exceeded");
+        assert_eq!(err.exit, LangExitKind::Invalid);
+        assert!(err.span.is_some());
+        assert!(err.line.is_some());
+        assert!(err.col.is_some());
+    }
+}

@@ -3,12 +3,11 @@
 use crate::solve::lower::{LoweredConstraint, LoweredSolveProblem, SolveLowerOutcome};
 use archsig_common::control::Control;
 use archsig_eval::{
-    EvalCtx, EvalError, EvalTrace, EvalVal, SnapshotOverlay, enumerate_domain_values, eval_expr,
-    format_ir_value,
+    EvalCtx, EvalError, EvalTrace, EvalVal, enumerate_domain_values, eval_expr, format_ir_value,
 };
 use archsig_ir::{
-    IrError, IrSnapshot, IrValue, ResourceLimitInfo, SourceLocation, TypedExpr, UndeterminedCode,
-    UnifiedIr,
+    IrError, IrSnapshot, IrValue, ResourceLimitInfo, SnapshotOverlay, SourceLocation, TypedExpr,
+    UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::{
@@ -275,11 +274,6 @@ pub(crate) fn eval_discrete_slot_post(
         let mut trace = EvalTrace::default();
         match eval_expr(&ectx, value, &env, &mut trace, 0) {
             Ok(EvalVal::Known(v)) => {
-                br.post_overlay.insert_known(slot_key.clone(), v.clone());
-                branch_values.push(v);
-            }
-            Ok(EvalVal::LitInt(n)) => {
-                let v = IrValue::Int(n);
                 br.post_overlay.insert_known(slot_key.clone(), v.clone());
                 branch_values.push(v);
             }

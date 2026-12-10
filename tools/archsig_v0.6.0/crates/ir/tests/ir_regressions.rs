@@ -31,7 +31,7 @@ fn regression_finding1_utf8_provenance_and_eof_line_clamp() {
     let src_text = "let 変数 = \"あいうえお\";\n";
     let src_path = dir.path.join("src_jp.rs");
     fs::write(&src_path, src_text).unwrap();
-    let src_digest = archsig_lang::lock::digest_bytes(src_text.as_bytes());
+    let src_digest = archsig_common::canonical::sha256_digest(src_text.as_bytes());
     let span_end = src_text.len() - 1;
     let lock_text = format!(
         "lock version 1 {{\n  source \"src_jp.rs\" {{\n    digest \"{src_digest}\";\n    bytes {};\n    anchor \"1-1\" byte_span 0..{} excerpt_digest \"{src_digest}\";\n  }}\n}}\n",

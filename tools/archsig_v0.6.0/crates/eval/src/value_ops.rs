@@ -77,11 +77,10 @@ impl SlotKey {
     }
 }
 
-/// 三値・欠測分離評価値。`LitInt` は AST 上の型未確定整数リテラル（`Z` / `Q` 文脈型付け用）。
+/// 三値・欠測分離評価値。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EvalVal {
     Known(IrValue),
-    LitInt(BigInt),
     Unknown { missing_slots: BTreeSet<SlotKey> },
 }
 
@@ -89,7 +88,6 @@ impl EvalVal {
     pub fn into_ir_value(self) -> Option<IrValue> {
         match self {
             EvalVal::Known(v) => Some(v),
-            EvalVal::LitInt(n) => Some(IrValue::Int(n)),
             EvalVal::Unknown { .. } => None,
         }
     }
@@ -194,12 +192,6 @@ pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
     let v = match val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(v) => v,
-        EvalVal::LitInt(n) => {
-            return match op {
-                UnaryOp::Neg => Ok(EvalVal::LitInt(-n)),
-                UnaryOp::Not => Err(EvalError::invalid("cannot apply `not` to integer literal")),
-            };
-        }
     };
     match (op, v) {
         (UnaryOp::Not, IrValue::Bool(b)) => Ok(EvalVal::Known(IrValue::Bool(!b))),
@@ -309,12 +301,6 @@ pub fn eval_pow(
     check_eval_control(control, "eval_pow interrupted")?;
     match val {
         EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
-        EvalVal::LitInt(n) => Ok(EvalVal::LitInt(pow_bigint_checked(
-            n,
-            exp,
-            max_bigint_bits,
-            control,
-        )?)),
         EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(pow_bigint_checked(
             n,
             exp,
@@ -367,7 +353,6 @@ pub fn eval_rem(val: EvalVal, modulus: &BigUint) -> EvalResult<EvalVal> {
     let m = BigInt::from(modulus.clone());
     match val {
         EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
-        EvalVal::LitInt(n) => Ok(EvalVal::Known(IrValue::Int(n.mod_floor(&m)))),
         EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(n.mod_floor(&m)))),
         _ => Err(EvalError::invalid("`rem` requires Z value")),
     }
@@ -385,13 +370,12 @@ pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalR
     };
     if items.is_empty() {
         return Ok(match expected_ty {
-            Some(ResolvedType::Z) => EvalVal::Known(IrValue::Int(BigInt::zero())),
             Some(ResolvedType::Q) => EvalVal::Known(IrValue::Rat(IrRat::from_int(BigInt::zero()))),
             Some(ResolvedType::Fp(p)) => EvalVal::Known(IrValue::Fp {
                 value: BigInt::zero(),
                 modulus: p.clone(),
             }),
-            _ => EvalVal::LitInt(BigInt::zero()),
+            _ => EvalVal::Known(IrValue::Int(BigInt::zero())),
         });
     }
     let mut iter = items.into_iter();
@@ -442,35 +426,6 @@ fn align_known_pair(lhs: EvalVal, rhs: EvalVal) -> Result<(IrValue, IrValue), BT
         (EvalVal::Unknown { missing_slots }, _) | (_, EvalVal::Unknown { missing_slots }) => {
             Err(missing_slots)
         }
-        (EvalVal::LitInt(n), EvalVal::Known(IrValue::Rat(r))) => {
-            Ok((IrValue::Rat(IrRat::from_int(n)), IrValue::Rat(r)))
-        }
-        (EvalVal::Known(IrValue::Rat(r)), EvalVal::LitInt(n)) => {
-            Ok((IrValue::Rat(r), IrValue::Rat(IrRat::from_int(n))))
-        }
-        (EvalVal::LitInt(n), EvalVal::Known(IrValue::Fp { value, modulus })) => {
-            let v = n.mod_floor(&BigInt::from(modulus.clone()));
-            Ok((
-                IrValue::Fp {
-                    value: v,
-                    modulus: modulus.clone(),
-                },
-                IrValue::Fp { value, modulus },
-            ))
-        }
-        (EvalVal::Known(IrValue::Fp { value, modulus }), EvalVal::LitInt(n)) => {
-            let v = n.mod_floor(&BigInt::from(modulus.clone()));
-            Ok((
-                IrValue::Fp {
-                    value,
-                    modulus: modulus.clone(),
-                },
-                IrValue::Fp { value: v, modulus },
-            ))
-        }
-        (EvalVal::LitInt(a), EvalVal::LitInt(b)) => Ok((IrValue::Int(a), IrValue::Int(b))),
-        (EvalVal::LitInt(n), EvalVal::Known(r)) => Ok((IrValue::Int(n), r)),
-        (EvalVal::Known(l), EvalVal::LitInt(n)) => Ok((l, IrValue::Int(n))),
         (EvalVal::Known(l), EvalVal::Known(r)) => Ok((l, r)),
     }
 }

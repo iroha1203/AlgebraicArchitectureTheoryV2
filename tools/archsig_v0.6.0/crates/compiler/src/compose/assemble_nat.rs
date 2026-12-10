@@ -1,13 +1,12 @@
 //! `compose --assemble` 用操作自然性実評価検査・跨エンティティ統合 IR 構成。
 
+use crate::compose::assemble_eval::AssembledSubject;
 use archsig_eval::EvalError;
-use archsig_eval::SnapshotOverlay;
-use archsig_eval::assemble::AssembledSubject;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
 use archsig_ir::{
     FieldState, IrCorrClause, IrCorrespondence, IrOperation, IrSnapshot, IrSubject, IrValue,
-    UndeterminedCode, UnifiedIr,
+    SnapshotOverlay, UndeterminedCode, UnifiedIr,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

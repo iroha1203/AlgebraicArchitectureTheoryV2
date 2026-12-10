@@ -12,6 +12,7 @@ use crate::render::{
     build_mapping_wire, finalize_tla_interrupted, finalize_tla_outcome, render_tla_cfg,
     render_tla_module,
 };
+use archsig_common::canonical::sha256_digest;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs as cfs;
 use archsig_ir::error::fs_err_to_ir;
@@ -23,7 +24,6 @@ use archsig_ir::{
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
-use archsig_lang::lock::digest_bytes;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -113,7 +113,7 @@ pub fn run_tla_export(
     req: &TlaExportRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     cfs::validate_output_dir(&req.out_dir, req.out_opts).map_err(fs_err_to_ir)?;
-    let limits_digest = digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
+    let limits_digest = sha256_digest(ctx.ir.limits.to_json().canonical().as_bytes());
     let early_canon = req.canonical_args(
         req.snapshot.as_deref().unwrap_or(""),
         req.subject.as_deref().unwrap_or(""),
@@ -315,8 +315,8 @@ pub fn run_tla_export(
 
     let tla_text = render_tla_module(&meta, &fields, &actions, &invariants);
     let cfg_text = render_tla_cfg(&invariants, req.check_deadlock);
-    let tla_digest = digest_bytes(tla_text.as_bytes());
-    let cfg_digest = digest_bytes(cfg_text.as_bytes());
+    let tla_digest = sha256_digest(tla_text.as_bytes());
+    let cfg_digest = sha256_digest(cfg_text.as_bytes());
     let mapping_wire = build_mapping_wire(MappingBuildInput {
         meta: &meta,
         tla_digest: &tla_digest,
