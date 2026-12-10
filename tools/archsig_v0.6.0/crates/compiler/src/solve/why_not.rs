@@ -36,8 +36,9 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::typed_walk::{PolarityMode, collect_free_var_polarities};
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, IrChange,
-    IrError, IrResult, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    SnapshotOverlay, UndeterminedCode, Verdict, WireJson, format_typed_expr,
+    IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResourceLimitInfo,
+    ResponseEnvelope, Severity, SnapshotOverlay, UndeterminedCode, Verdict, WireJson,
+    format_typed_expr,
 };
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -927,19 +928,22 @@ fn evaluate_fixed_views_and_goals(
             }
             Ok(FpMultiGoalOutcome::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
             }) => {
                 goal_undetermined = true;
                 state.missing_all.extend(missing_slots.iter().cloned());
                 let ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
-                state.undet_findings.push(make_undetermined_finding(
+                let f = build_whynot_undet_finding(
+                    &mut state.next_actions,
                     "f_whynot_goal_undet",
                     code,
-                    detail.clone(),
+                    limit_info.as_ref(),
                     detail,
                     &ms,
-                ));
+                );
+                state.undet_findings.push(f);
             }
             Ok(FpMultiGoalOutcome::Interrupted { signal, detail }) => {
                 return StageStep::done(finalize_interrupted(
@@ -1312,7 +1316,7 @@ fn resolve_verdict_and_independent_reeval(
         .collect::<Vec<_>>()
         .join(", ");
 
-    let (mut verdict, mut summary, mut findings, mut candidates, mslots) = if !state
+    let (mut verdict, mut summary, mut findings, mut candidates, mut mslots) = if !state
         .violation_findings
         .is_empty()
     {
@@ -1402,6 +1406,44 @@ fn resolve_verdict_and_independent_reeval(
                     wctx.inputs_doc.clone(),
                 );
             }
+            ReevalOutcome::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+            } => {
+                verdict = Verdict::Undetermined;
+                summary = format!(
+                    "`{}` candidate ({assigns_desc}) cannot be determined during independent reevaluation: {detail}",
+                    wctx.ch.qname
+                );
+                candidates.clear();
+                let reeval_ms = slot_keys_to_missing_slots(ctx.ir, wctx.snap_id, &missing_slots);
+                mslots = reeval_ms.clone();
+                let f = build_whynot_undet_finding(
+                    &mut state.next_actions,
+                    "f_whynot_reeval_undet",
+                    code,
+                    limit_info.as_ref(),
+                    detail.clone(),
+                    &reeval_ms,
+                );
+                findings = vec![f];
+                state.app_checks.push(ApplicabilityCheck {
+                    name: "candidate_independent_reevaluation".to_owned(),
+                    passed: false,
+                    detail: detail.clone(),
+                });
+                (
+                    false,
+                    WireJson::obj([
+                        ("checked", WireJson::Bool(true)),
+                        ("mode", WireJson::Str("candidate_overlay_reeval".to_owned())),
+                        ("verified", WireJson::Bool(false)),
+                        ("failure", WireJson::Str(detail)),
+                    ]),
+                )
+            }
             ReevalOutcome::Failed(reason) => {
                 verdict = Verdict::Undetermined;
                 summary = format!(
@@ -1481,4 +1523,205 @@ fn resolve_verdict_and_independent_reeval(
             inputs_doc: wctx.inputs_doc.clone(),
         },
     )
+}
+
+fn build_whynot_undet_finding(
+    next_actions: &mut Vec<NextAction>,
+    finding_id: impl Into<String>,
+    code: UndeterminedCode,
+    limit_info: Option<&ResourceLimitInfo>,
+    detail: String,
+    ms: &[MissingSlot],
+) -> Finding {
+    if code == UndeterminedCode::ResourceLimitExceeded {
+        next_actions.extend(actions_for_undetermined(code, limit_info, &detail));
+        if let Some(info) = limit_info {
+            return make_resource_limit_finding(finding_id, detail.clone(), detail, info);
+        }
+    }
+    make_undetermined_finding(finding_id, code, detail.clone(), detail, ms)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::solve::why_not_reeval::NormAssign;
+    use archsig_common::control::Control;
+    use archsig_ir::{SourceFreshness, UnifiedIr, lower_bundle};
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+    use num_bigint::{BigInt, BigUint};
+
+    fn compile_test_ir(schema: &str, law: &str, map: &str) -> UnifiedIr {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
+        let f_ws = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
+        let f_sc = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
+        let f_lw = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
+        let f_mp = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
+        let p_ws = parse_workspace_file(&f_ws).unwrap();
+        let p_sc = parse_schema_file(&f_sc).unwrap();
+        let p_lw = parse_law_file(&f_lw).unwrap();
+        let p_mp = parse_archmap_file(&f_mp).unwrap();
+        let checked = check_bundle(
+            vec![f_ws, f_sc, f_lw, f_mp],
+            &p_ws,
+            &[p_sc],
+            &[p_lw],
+            &[p_mp],
+            None,
+        )
+        .unwrap();
+        lower_bundle(&checked, None).unwrap()
+    }
+
+    #[test]
+    fn issue7072_fp_multi_goal_and_reeval_preserve_resource_limit_info() {
+        let schema = r#"
+schema S version 1 {
+  entity Pt "pt" {
+    fval: Fp(5) "f";
+  }
+}
+"#;
+        let law = r#"
+law L using S {
+  view v_quant(a: Pt) : Bool = exists b: Bool . b == b;
+  invariant required inv_q(a: Pt) { exists b: Bool . b == b }
+  change set_fp(a: Pt, k: Fp(5)) {
+    allow a.fval = k * k;
+    goal k == 1 mod 5;
+  }
+}
+"#;
+        let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "fp.rs:1";
+  snapshot s0 by o {
+    subject a1: Pt { fval = 1 mod 5; }
+  }
+}
+"#;
+        let mut ir = compile_test_ir(schema, law, map);
+        ir.limits.max_enum_points = 1;
+        let quant_goal = ir.visibility_cover.views["L.v_quant"].body.clone();
+        let mut ch = ir.change_model.changes["L.set_fp"].clone();
+        ch.goal_exprs.push(quant_goal);
+
+        let snap = &ir.object_model.snapshots["s0"];
+        let ctrl = Control::unlimited();
+        let ctx = CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &ctrl,
+            no_cache: true,
+            no_fsync: false,
+            source_freshness: SourceFreshness::Fresh,
+        };
+        let req = SolveRequest::default();
+        let wctx = WhyNotCtx {
+            ctx: &ctx,
+            snap_id: "s0",
+            snap,
+            ch: &ch,
+            canon: "why-not",
+            req: &req,
+            inputs_doc: WireJson::Null,
+            is_alg: true,
+            scalar_param_names: BTreeSet::from(["k"]),
+            param_dependent_goals: BTreeSet::from(["k == 1 mod 5".to_owned()]),
+            param_dependent_goal_indices: BTreeSet::from([0]),
+        };
+        let fp_sols = vec![
+            BTreeMap::from([(
+                "k".to_owned(),
+                ScalarLit::fp(BigInt::from(1), BigUint::from(5u32)).unwrap(),
+            )]),
+            BTreeMap::from([(
+                "k".to_owned(),
+                ScalarLit::fp(BigInt::from(4), BigUint::from(5u32)).unwrap(),
+            )]),
+        ];
+        let mut state = WhyNotState {
+            backends: vec![BackendKind::BasicEval, BackendKind::ShigureSolve],
+            violation_findings: Vec::new(),
+            undet_findings: Vec::new(),
+            missing_all: BTreeSet::new(),
+            next_actions: Vec::new(),
+            app_checks: Vec::new(),
+            extra_scalar_env: BTreeMap::new(),
+            witness_param_lits: None,
+            alg_params_unique: false,
+            alg_fp_solutions: Some(fp_sols),
+            alg_undetermined: false,
+            joint_goal_decided: false,
+            lowered_prob: None,
+            effective_invertibles: Vec::new(),
+            slot_info_opt: None,
+            fixed_slots_set: BTreeSet::new(),
+            eff_targets: Vec::new(),
+        };
+
+        let ov = SnapshotOverlay::for_snapshot("s0");
+        assert!(matches!(
+            evaluate_fixed_views_and_goals(&wctx, &ov, None, None, &mut state),
+            StageStep::Continue
+        ));
+        assert!(state.undet_findings.iter().any(|f| {
+            f.id == "f_whynot_goal_undet"
+                && f.code == UndeterminedCode::ResourceLimitExceeded.as_str()
+                && matches!(
+                    &f.detail,
+                    WireJson::Obj(m)
+                        if matches!(m.get("limit_name"), Some(WireJson::Str(s)) if s == "max_enum_points")
+                )
+        }));
+        assert!(state.next_actions.iter().any(|a| {
+            matches!(a, NextAction::AdjustLimit { limit_name, .. } if limit_name == "max_enum_points")
+        }));
+
+        // `reevaluate_established_candidate` must also surface `ReevalOutcome::Undetermined` (not `Failed`).
+        let mut ch_finite = ir.change_model.changes["L.set_fp"].clone();
+        ch_finite.goal_exprs.clear();
+        let slot_info = FiniteChangeSlotInfo {
+            allow_domains: BTreeMap::new(),
+            fixed_slots: BTreeSet::new(),
+            effective_targets: Vec::new(),
+            when_active_tuples: None,
+        };
+        let norm_assigns: Vec<NormAssign> = Vec::new();
+        let fixed_slots_set = BTreeSet::new();
+        let empty_env = BTreeMap::new();
+        let eff_targets = vec!["L.inv_q".to_owned()];
+        let reeval = reevaluate_established_candidate(
+            &ctx,
+            ReevalCandidateArgs {
+                snap_id: "s0",
+                ch: &ch_finite,
+                req: &req,
+                is_alg: false,
+                norm_assigns: &norm_assigns,
+                fixed_slots_set: &fixed_slots_set,
+                slot_info_opt: Some(&slot_info),
+                when_tuples: None,
+                eff_targets: &eff_targets,
+                lowered_prob: None,
+                effective_invertibles: &[],
+                witness_param_lits: None,
+                extra_scalar_env: &empty_env,
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            reeval,
+            ReevalOutcome::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                limit_info: Some(ref info),
+                ..
+            } if info.limit_name == "max_enum_points"
+        ));
+    }
 }

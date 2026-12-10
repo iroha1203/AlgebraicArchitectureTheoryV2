@@ -658,3 +658,62 @@ law VisNlLaw using VisAff {
             .any(|f| f.code == UndeterminedCode::NonlinearPointExistenceOutOfScope.as_str())
     );
 }
+
+#[test]
+fn issue7072_assemble_translate_naturality_preserves_missing_slots() {
+    let tmp = TempDir::new("assemble_nat_missing");
+    let schema = r#"
+schema NatSch version 1 {
+  entity Rec "r" {
+    key: Z "k";
+    val: Z "v";
+  }
+}
+"#;
+    let law = r#"
+law NatLaw using NatSch {
+  operation inc_val(r: Rec) { r.key' = r.val + 1; }
+  correspondence link(a: Rec -> b: Rec) {
+    map a.key -> b.key;
+    translate inc_val -> [inc_val];
+  }
+}
+"#;
+    let map = r#"
+archmap NatMap using NatSch {
+  origin o observed via static_analysis @ "n.rs:1";
+  snapshot s1 by o {
+    subject r1: Rec { key = 7; val = 10; }
+  }
+  snapshot s2 by o {
+    subject r2: Rec { key = 7; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let (env, _) = run_compose(
+        &ir,
+        Some(&tmp.path),
+        &ComposeRequest::Assemble {
+            correspondences: vec!["NatLaw.link".to_owned()],
+            snapshots: vec!["s1".to_owned(), "s2".to_owned()],
+            joins: Vec::new(),
+        },
+    );
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(resolve_exit_code(env.verdict, env.interrupt_kind), Ok(2));
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str()),
+        "expected UnobservedDependency finding, got {:?}",
+        env.findings
+    );
+    assert!(
+        env.missing_slots
+            .iter()
+            .any(|ms| ms.snapshot == "s2" && ms.subject == "r2" && ms.field == "val"),
+        "expected missing slot s2.r2.val, got {:?}",
+        env.missing_slots
+    );
+}

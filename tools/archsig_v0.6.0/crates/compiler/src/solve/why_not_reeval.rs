@@ -17,7 +17,7 @@ use archsig_eval::{
 };
 use archsig_ir::{
     CandidateEntry, FieldState, Finding, FindingCode, FindingKind, IrChange, IrError, IrResult,
-    IrSnapshot, IrValue, Severity, SnapshotOverlay, UndeterminedCode, WireJson,
+    IrSnapshot, IrValue, ResourceLimitInfo, Severity, SnapshotOverlay, UndeterminedCode, WireJson,
     encode_opt_ir_value,
 };
 use archsig_lang::check::schema::ResolvedType;
@@ -45,6 +45,7 @@ pub(super) enum FpMultiGoalOutcome {
     },
     Undetermined {
         code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
         detail: String,
         missing_slots: BTreeSet<SlotKey>,
     },
@@ -65,7 +66,12 @@ pub(super) fn eval_fp_multi_solution_goals(
 ) -> IrResult<FpMultiGoalOutcome> {
     let mut last_failed_views: Vec<String> = Vec::new();
     let mut last_failed_goals: Vec<String> = Vec::new();
-    let mut any_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
+    let mut any_undet: Option<(
+        UndeterminedCode,
+        Option<ResourceLimitInfo>,
+        String,
+        BTreeSet<SlotKey>,
+    )> = None;
 
     for sol_lits in fp_sols {
         let cand_env =
@@ -99,26 +105,28 @@ pub(super) fn eval_fp_multi_solution_goals(
                 detail,
                 missing_slots,
             }) => {
-                any_undet = Some((code, detail, missing_slots));
+                any_undet = Some((code, None, detail, missing_slots));
             }
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(FpMultiGoalOutcome::Interrupted { signal, detail });
             }
             Err(EvalError::Undetermined {
                 code,
+                limit_info,
                 detail,
                 missing_slots,
                 ..
             }) => {
-                any_undet = Some((code, detail, missing_slots));
+                any_undet = Some((code, limit_info, detail, missing_slots));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         }
     }
 
-    if let Some((code, detail, missing_slots)) = any_undet {
+    if let Some((code, limit_info, detail, missing_slots)) = any_undet {
         Ok(FpMultiGoalOutcome::Undetermined {
             code,
+            limit_info,
             detail,
             missing_slots,
         })
@@ -133,6 +141,12 @@ pub(super) fn eval_fp_multi_solution_goals(
 pub(super) enum ReevalOutcome {
     Verified,
     Failed(String),
+    Undetermined {
+        code: UndeterminedCode,
+        limit_info: Option<ResourceLimitInfo>,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
     Interrupted {
         signal: archsig_common::control::Signal,
         detail: String,
@@ -301,6 +315,20 @@ pub(super) fn reevaluate_established_candidate(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(ReevalOutcome::Interrupted { signal, detail });
                 }
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    ..
+                }) => {
+                    return Ok(ReevalOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots,
+                    });
+                }
                 Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
             };
             if actual_lit != expected_lit {
@@ -327,6 +355,20 @@ pub(super) fn reevaluate_established_candidate(
                 }
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Ok(ReevalOutcome::Interrupted { signal, detail });
+                }
+                Err(EvalError::Undetermined {
+                    code,
+                    limit_info,
+                    detail,
+                    missing_slots,
+                    ..
+                }) => {
+                    return Ok(ReevalOutcome::Undetermined {
+                        code,
+                        limit_info,
+                        detail,
+                        missing_slots,
+                    });
                 }
                 Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
             }
@@ -355,11 +397,34 @@ pub(super) fn reevaluate_established_candidate(
                 "overlay reevaluation failed views={failed_views:?}, goals={failed_goals:?}"
             )));
         }
-        Ok(FiniteOverlayCheckOutcome::Undetermined { detail, .. }) => {
-            return Ok(ReevalOutcome::Failed(detail));
+        Ok(FiniteOverlayCheckOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            return Ok(ReevalOutcome::Undetermined {
+                code,
+                limit_info: None,
+                detail,
+                missing_slots,
+            });
         }
         Err(EvalError::Interrupted { signal, detail }) => {
             return Ok(ReevalOutcome::Interrupted { signal, detail });
+        }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => {
+            return Ok(ReevalOutcome::Undetermined {
+                code,
+                limit_info,
+                detail,
+                missing_slots,
+            });
         }
         Err(e) => return Ok(ReevalOutcome::Failed(e.to_string())),
     }
@@ -377,11 +442,28 @@ pub(super) fn reevaluate_established_candidate(
     ) {
         Ok(outcomes) => {
             for out in outcomes {
-                if !matches!(out.status, InvariantStatus::Established { .. }) {
-                    return Ok(ReevalOutcome::Failed(format!(
-                        "invariant `{}` not established during independent reevaluation",
-                        out.qname
-                    )));
+                match out.status {
+                    InvariantStatus::Established { .. } => {}
+                    InvariantStatus::Undetermined {
+                        code,
+                        missing_slots,
+                        detail,
+                        limit_info,
+                        ..
+                    } => {
+                        return Ok(ReevalOutcome::Undetermined {
+                            code,
+                            limit_info,
+                            detail,
+                            missing_slots,
+                        });
+                    }
+                    InvariantStatus::Refuted { .. } => {
+                        return Ok(ReevalOutcome::Failed(format!(
+                            "invariant `{}` not established during independent reevaluation",
+                            out.qname
+                        )));
+                    }
                 }
             }
             Ok(ReevalOutcome::Verified)
@@ -389,6 +471,18 @@ pub(super) fn reevaluate_established_candidate(
         Err(EvalError::Interrupted { signal, detail }) => {
             Ok(ReevalOutcome::Interrupted { signal, detail })
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Ok(ReevalOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+        }),
         Err(e) => Ok(ReevalOutcome::Failed(e.to_string())),
     }
 }
