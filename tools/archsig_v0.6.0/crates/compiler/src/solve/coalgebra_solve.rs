@@ -291,13 +291,13 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
     )
 }
 
-fn handle_expand_eval_err(
+fn handle_global_empty_eval_err(
     dctx: &DomainDispatchCtx<'_>,
     err: EvalError,
-) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let ctx = dctx.ctx;
     match err {
-        EvalError::Interrupted { signal, detail } => Ok(Some(finalize_interrupted(
+        EvalError::Interrupted { signal, detail } => finalize_interrupted(
             ctx,
             "solve",
             dctx.canon,
@@ -305,7 +305,7 @@ fn handle_expand_eval_err(
             detail,
             vec![BackendKind::ShigureSolve],
             dctx.inputs_doc.clone(),
-        )?)),
+        ),
         EvalError::Undetermined {
             code,
             limit_info,
@@ -313,7 +313,7 @@ fn handle_expand_eval_err(
             ..
         } => {
             let acts = actions_for_undetermined(code, limit_info.as_ref(), &detail);
-            Ok(Some(finalize_silence(SilenceArgs {
+            finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &dctx.prob.change_qname,
                 canon: dctx.canon,
@@ -324,7 +324,19 @@ fn handle_expand_eval_err(
                 detail,
                 acts,
                 inputs_doc: dctx.inputs_doc.clone(),
-            })?))
+            })
+        }
+        other => Err(crate::shigure_bridge::eval_err_to_ir(other)),
+    }
+}
+
+fn handle_expand_eval_err(
+    dctx: &DomainDispatchCtx<'_>,
+    err: EvalError,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    match err {
+        err @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. }) => {
+            Ok(Some(handle_global_empty_eval_err(dctx, err)?))
         }
         _ => Ok(None),
     }
@@ -407,18 +419,17 @@ fn try_coalgebra_global_empty(
                         },
                     )?));
                 }
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return Ok(Some(finalize_interrupted(
-                        ctx,
-                        "solve",
-                        dctx.canon,
-                        signal,
-                        detail,
-                        vec![BackendKind::ShigureSolve],
-                        dctx.inputs_doc.clone(),
+                Ok(Ok(_)) | Ok(Err(AlgebraError::OutOfScope { .. })) => {}
+                Ok(Err(err)) => {
+                    return Ok(Some(handle_alg_error(
+                        dctx,
+                        BackendKind::ShigureSolve,
+                        err,
                     )?));
                 }
-                _ => {}
+                Err(err) => {
+                    return Ok(Some(handle_global_empty_eval_err(dctx, err)?));
+                }
             }
         }
         CoeffDomain::Fp(m) => {
@@ -473,26 +484,17 @@ fn try_coalgebra_global_empty(
                         },
                     )?));
                 }
-                Ok(Err(AlgebraError::Cancelled { signal, detail }))
-                | Err(EvalError::Interrupted { signal, detail }) => {
-                    return Ok(Some(finalize_interrupted(
-                        ctx,
-                        "solve",
-                        dctx.canon,
-                        signal,
-                        detail,
-                        vec![BackendKind::ShigureSolve],
-                        dctx.inputs_doc.clone(),
-                    )?));
-                }
-                Ok(Err(err @ AlgebraError::ResourceLimitExceeded { .. })) => {
+                Ok(Ok(_)) | Ok(Err(AlgebraError::OutOfScope { .. })) => {}
+                Ok(Err(err)) => {
                     return Ok(Some(handle_alg_error(
                         dctx,
                         BackendKind::ShigureSolve,
                         err,
                     )?));
                 }
-                _ => {}
+                Err(err) => {
+                    return Ok(Some(handle_global_empty_eval_err(dctx, err)?));
+                }
             }
         }
     }

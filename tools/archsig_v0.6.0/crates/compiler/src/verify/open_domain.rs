@@ -347,7 +347,7 @@ pub(crate) fn filter_open_domain_preserved_refutations(
         if let Some((sig, detail)) = rep.interrupted {
             return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
         }
-        if !rep.has_type_wide_forall || rep.all_covered {
+        if rep.undetermined.is_none() && (!rep.has_type_wide_forall || rep.all_covered) {
             preserved_qnames.insert(qname.clone());
             preserved_invs.push(inv);
         } else {
@@ -406,6 +406,9 @@ impl OpenDomainReport {
         self.checks.extend(other.checks);
         if self.open_domain_result.is_none() {
             self.open_domain_result = other.open_domain_result;
+        }
+        if self.undetermined.is_none() {
+            self.undetermined = other.undetermined;
         }
         self
     }
@@ -737,12 +740,16 @@ fn execute_shigure_open_domain(
 
     let checks = shigure_checks_to_ir(&outcome.applicability);
     match &outcome.verdict {
-        ShVerdict::Undetermined(_) => Ok(OpenDomainShigureExec {
-            detail: None,
-            checks,
-            interrupted: None,
-            undetermined: None,
-        }),
+        ShVerdict::Undetermined(reason) => {
+            let (code, detail, _) = crate::shigure_bridge::map_silence_reason(reason);
+            let limit_info = crate::shigure_bridge::silence_reason_limit_info(reason);
+            Ok(OpenDomainShigureExec {
+                detail: None,
+                checks,
+                interrupted: None,
+                undetermined: Some((code, limit_info, detail)),
+            })
+        }
         ShVerdict::Established | ShVerdict::Refuted => match outcome.partial() {
             Some(detail) => Ok(OpenDomainShigureExec {
                 detail: detail.open_domain.clone(),

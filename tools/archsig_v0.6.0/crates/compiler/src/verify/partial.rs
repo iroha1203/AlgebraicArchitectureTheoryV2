@@ -749,7 +749,31 @@ fn finalize_partial_result(
             );
         }
         let pos_uncovered = open_report.has_type_wide_forall && !open_report.all_covered;
-        if let Some(unpres) = unpreserved_open_refutation {
+        if let Some((code, limit_info, detail)) = open_report.undetermined.clone() {
+            let f = if code == UndeterminedCode::ResourceLimitExceeded
+                && let Some(info) = &limit_info
+            {
+                crate::shigure_silence::make_resource_limit_finding(
+                    "f_open_domain_undet",
+                    detail.clone(),
+                    detail.clone(),
+                    info,
+                )
+            } else {
+                crate::shigure_silence::make_undetermined_finding(
+                    "f_open_domain_undet",
+                    code,
+                    detail.clone(),
+                    detail.clone(),
+                    &missing_slot_entries,
+                )
+            };
+            acc.undet_findings.push(f);
+            acc.next_actions
+                .extend(actions_for_undetermined(code, limit_info.as_ref(), &detail));
+            acc.applicability_all = false;
+            acc.checks.extend(open_report.checks);
+        } else if let Some(unpres) = unpreserved_open_refutation {
             let combined = if pos_uncovered {
                 unpres.merge_uncovered(open_report)
             } else {
@@ -834,7 +858,9 @@ fn finalize_partial_result(
             WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
         );
     }
-    if open_report.has_type_wide_forall && !open_report.all_covered {
+    if open_report.undetermined.is_some()
+        || (open_report.has_type_wide_forall && !open_report.all_covered)
+    {
         return crate::verify::open_domain::finalize_open_domain_undetermined(
             ctx,
             snap_id,

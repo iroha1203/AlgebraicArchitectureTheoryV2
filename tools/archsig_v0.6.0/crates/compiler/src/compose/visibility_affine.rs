@@ -901,7 +901,7 @@ fn build_coupled_direction_matrix(
 pub(super) enum FiniteEvalErr {
     Interrupted(Signal, String),
     Unobserved(BTreeSet<SlotKey>, String),
-    Undet(UndeterminedCode, String),
+    Undet(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Fatal(IrError),
 }
 
@@ -942,12 +942,14 @@ pub(super) fn eval_expose_exprs(
     let (pname, pty) = ex.params.first().ok_or_else(|| {
         FiniteEvalErr::Undet(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             format!("expose `{}` has no entity parameter", ex.qname),
         )
     })?;
     let expected_tq = entity_or_arrow_qname(pty).ok_or_else(|| {
         FiniteEvalErr::Undet(
             UndeterminedCode::ApplicabilityConditionNotMet,
+            None,
             format!("expose `{}` param `{pname}` is not an entity", ex.qname),
         )
     })?;
@@ -981,6 +983,7 @@ pub(super) fn eval_expose_exprs(
                 Ok(_) => {
                     return Err(FiniteEvalErr::Undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
+                        None,
                         format!(
                             "expose `{}` `when` guard did not evaluate to bool",
                             ex.qname
@@ -992,6 +995,7 @@ pub(super) fn eval_expose_exprs(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                     ..
@@ -999,7 +1003,7 @@ pub(super) fn eval_expose_exprs(
                     if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                         return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
                     }
-                    return Err(FiniteEvalErr::Undet(code, detail));
+                    return Err(FiniteEvalErr::Undet(code, limit_info, detail));
                 }
                 Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
             }
@@ -1019,6 +1023,7 @@ pub(super) fn eval_expose_exprs(
                     None => {
                         return Err(FiniteEvalErr::Undet(
                             UndeterminedCode::UnobservedDependency,
+                            None,
                             format!("expose `{}` read observed missing slot", ex.qname),
                         ));
                     }
@@ -1028,6 +1033,7 @@ pub(super) fn eval_expose_exprs(
                 }
                 Err(EvalError::Undetermined {
                     code,
+                    limit_info,
                     detail,
                     missing_slots,
                     ..
@@ -1035,7 +1041,7 @@ pub(super) fn eval_expose_exprs(
                     if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                         return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
                     }
-                    return Err(FiniteEvalErr::Undet(code, detail));
+                    return Err(FiniteEvalErr::Undet(code, limit_info, detail));
                 }
                 Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
             }

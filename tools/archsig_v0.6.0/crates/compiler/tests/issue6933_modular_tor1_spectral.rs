@@ -448,10 +448,26 @@ archmap MonoMiss using SpecSch {
     let (env_lim, _) = compile_and_run_plan_obs(&ctx_lim, &req_po).expect("limited mono");
     env_lim.validate(true).expect("env valid");
     assert_eq!(env_lim.verdict, Verdict::Undetermined);
+    let f_lim = env_lim
+        .findings
+        .iter()
+        .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+        .expect("expected ResourceLimitExceeded finding");
+    let d_lim = f_lim.detail.to_canonical_json_line();
     assert!(
-        env_lim
-            .findings
-            .iter()
-            .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+        d_lim.contains("\"limit_name\":\"max_bigint_bits\"") && d_lim.contains("\"limit\":1"),
+        "expected structured limit_name/limit in Finding.detail, got {d_lim}"
+    );
+    assert!(
+        env_lim.next_actions.iter().any(|a| matches!(
+            a,
+            archsig_ir::NextAction::AdjustLimit {
+                limit_name,
+                current: 1,
+                ..
+            } if limit_name == "max_bigint_bits"
+        )),
+        "expected NextAction::AdjustLimit, got {:?}",
+        env_lim.next_actions
     );
 }

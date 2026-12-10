@@ -755,7 +755,9 @@ pub fn compile_and_run_verify_with_jobs(
             WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
         );
     }
-    if open_report.has_type_wide_forall && !open_report.all_covered {
+    if open_report.undetermined.is_some()
+        || (open_report.has_type_wide_forall && !open_report.all_covered)
+    {
         return crate::verify::open_domain::finalize_open_domain_undetermined(
             ctx,
             &snap_id,

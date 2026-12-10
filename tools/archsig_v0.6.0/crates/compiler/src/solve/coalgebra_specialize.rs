@@ -427,17 +427,15 @@ pub(crate) fn specialize_expr_for_discrete(
         });
     }
 
-    let touches_num = expr_touches_mutable_or_search(
-        expr,
-        &MutableScanCtx {
-            ir: sctx.ir,
-            module_name: sctx.module_name,
-            using_schemas: &sctx.snap.using_schemas,
-            entity_params: sctx.entity_params,
-            search_vars: sctx.numeric_search_vars,
-            mutable_type_fields: sctx.mutable_type_fields,
-        },
-    );
+    let scan_ctx = MutableScanCtx {
+        ir: sctx.ir,
+        module_name: sctx.module_name,
+        using_schemas: &sctx.snap.using_schemas,
+        entity_params: sctx.entity_params,
+        search_vars: sctx.numeric_search_vars,
+        mutable_type_fields: sctx.mutable_type_fields,
+    };
+    let touches_num = expr_touches_mutable_or_search(expr, &scan_ctx);
     if !touches_num && let Some(folded) = try_fold_discrete_eval(expr, sctx, br, local_env)? {
         return Ok(folded);
     }
@@ -482,7 +480,8 @@ pub(crate) fn specialize_expr_for_discrete(
         }
         TypedExprKind::Let { name, value, body } => {
             let sv = specialize_expr_for_discrete(value, sctx, br, local_env, depth + 1)?;
-            if let Some(folded) = try_fold_discrete_eval(&sv, sctx, br, local_env)?
+            if !expr_touches_mutable_or_search(&sv, &scan_ctx)
+                && let Some(folded) = try_fold_discrete_eval(&sv, sctx, br, local_env)?
                 && let Some(EvalVal::Known(val)) = try_eval_raw(&folded, sctx, br, local_env)?
             {
                 let mut next_env = local_env.clone();
@@ -501,7 +500,8 @@ pub(crate) fn specialize_expr_for_discrete(
             lhs,
             rhs,
         } => {
-            if let Ok(b) = eval_bool_guard(lhs, sctx, br, local_env) {
+            if !expr_touches_mutable_or_search(lhs, &scan_ctx) {
+                let b = eval_bool_guard(lhs, sctx, br, local_env)?;
                 if !b {
                     return Ok(TypedExpr {
                         kind: TypedExprKind::Bool(true),
@@ -523,16 +523,46 @@ pub(crate) fn specialize_expr_for_discrete(
             lhs,
             rhs,
         } => {
-            if let Ok(b) = eval_bool_guard(lhs, sctx, br, local_env) {
-                if b {
-                    return Ok(TypedExpr {
-                        kind: TypedExprKind::Bool(true),
-                        ty: ResolvedType::Bool,
-                    });
+            let lhs_discrete = !expr_touches_mutable_or_search(lhs, &scan_ctx);
+            let rhs_discrete = !expr_touches_mutable_or_search(rhs, &scan_ctx);
+            if lhs_discrete {
+                match eval_bool_guard(lhs, sctx, br, local_env) {
+                    Ok(true) => {
+                        return Ok(TypedExpr {
+                            kind: TypedExprKind::Bool(true),
+                            ty: ResolvedType::Bool,
+                        });
+                    }
+                    Ok(false) => {
+                        return specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1);
+                    }
+                    Err(
+                        e @ SolveLowerOutcome::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            ..
+                        },
+                    ) if rhs_discrete => {
+                        return match eval_bool_guard(rhs, sctx, br, local_env) {
+                            Ok(true) => Ok(TypedExpr {
+                                kind: TypedExprKind::Bool(true),
+                                ty: ResolvedType::Bool,
+                            }),
+                            Ok(false) => Err(e),
+                            Err(
+                                rhs_err @ (SolveLowerOutcome::Interrupted { .. }
+                                | SolveLowerOutcome::Undetermined {
+                                    code: UndeterminedCode::ResourceLimitExceeded,
+                                    ..
+                                }),
+                            ) => Err(rhs_err),
+                            Err(_) => Err(e),
+                        };
+                    }
+                    Err(e) => return Err(e),
                 }
-                return specialize_expr_for_discrete(rhs, sctx, br, local_env, depth + 1);
             }
-            if let Ok(b) = eval_bool_guard(rhs, sctx, br, local_env) {
+            if rhs_discrete {
+                let b = eval_bool_guard(rhs, sctx, br, local_env)?;
                 if b {
                     return Ok(TypedExpr {
                         kind: TypedExprKind::Bool(true),
@@ -619,7 +649,25 @@ fn try_eval_raw(
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(SolveLowerOutcome::Interrupted { signal, detail })
         }
-        Err(_) => Ok(None),
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Err(SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            locations: Vec::new(),
+        }),
+        Err(
+            EvalError::Invalid(_)
+            | EvalError::Usage(_)
+            | EvalError::AmbiguousDefaultSnapshot(_)
+            | EvalError::Ir(_),
+        ) => Ok(None),
     }
 }
 
@@ -678,6 +726,19 @@ fn eval_concrete_discrete(
         Err(EvalError::Interrupted { signal, detail }) => {
             Err(SolveLowerOutcome::Interrupted { signal, detail })
         }
+        Err(EvalError::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            ..
+        }) => Err(SolveLowerOutcome::Undetermined {
+            code,
+            limit_info,
+            detail,
+            missing_slots,
+            locations: Vec::new(),
+        }),
         Err(e) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             limit_info: None,

@@ -240,25 +240,8 @@ pub fn run_visibility(
                     ctx, "compose", canon, sig, detail, backends, inputs_doc,
                 );
             }
-            FiniteVisBuild::LimitExceeded(limit_info, detail) => {
+            FiniteVisBuild::Undetermined(code, limit_info, detail) => {
                 return crate::compose::finalize_compose_undet_with_limit(
-                    ctx,
-                    ComposeUndetArgs {
-                        canon,
-                        cache_key,
-                        backends,
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        code: UndeterminedCode::ResourceLimitExceeded,
-                        detail,
-                        locations: Vec::new(),
-                        next_actions: Vec::new(),
-                        inputs_doc,
-                    },
-                    Some(limit_info),
-                );
-            }
-            FiniteVisBuild::Undetermined(code, detail) => {
-                return finalize_compose_undet(
                     ctx,
                     ComposeUndetArgs {
                         canon,
@@ -271,6 +254,7 @@ pub fn run_visibility(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                    limit_info,
                 );
             }
             FiniteVisBuild::Unobserved(missing_keys, detail) => {
@@ -497,8 +481,7 @@ fn finalize_vis_unobserved(
 enum FiniteVisBuild {
     Ready(Box<VisibilityTaskSpec>),
     Interrupted(Signal, String),
-    LimitExceeded(ResourceLimitInfo, String),
-    Undetermined(UndeterminedCode, String),
+    Undetermined(UndeterminedCode, Option<ResourceLimitInfo>, String),
     Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
 }
 
@@ -546,18 +529,18 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                 }
-                if code == UndeterminedCode::ResourceLimitExceeded
-                    && let Some(info) = limit_info
-                {
-                    return Ok(FiniteVisBuild::LimitExceeded(info, detail));
-                }
-                return Ok(FiniteVisBuild::Undetermined(code, detail));
+                return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
         if vals.len() > max_pts {
-            return Ok(FiniteVisBuild::LimitExceeded(
-                ResourceLimitInfo::new("max_enum_points", max_pts as u64, vals.len() as u64),
+            return Ok(FiniteVisBuild::Undetermined(
+                UndeterminedCode::ResourceLimitExceeded,
+                Some(ResourceLimitInfo::new(
+                    "max_enum_points",
+                    max_pts as u64,
+                    vals.len() as u64,
+                )),
                 format!(
                     "visibility parameter `{pname}` domain size {} exceeds max_enum_points={max_pts}",
                     vals.len()
@@ -582,12 +565,13 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 m.insert(pn.clone(), v.clone());
                 next.push(m);
                 if next.len() > max_pts {
-                    return Ok(FiniteVisBuild::LimitExceeded(
-                        ResourceLimitInfo::new(
+                    return Ok(FiniteVisBuild::Undetermined(
+                        UndeterminedCode::ResourceLimitExceeded,
+                        Some(ResourceLimitInfo::new(
                             "max_enum_points",
                             max_pts as u64,
                             next.len() as u64,
-                        ),
+                        )),
                         format!("visibility product tuples exceed max_enum_points={max_pts}"),
                     ));
                 }
@@ -660,6 +644,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             None => {
                                 return Ok(FiniteVisBuild::Undetermined(
                                     UndeterminedCode::UnobservedDependency,
+                                    None,
                                     format!("allow rhs for `{sid}.{field}` observed missing slot"),
                                 ));
                             }
@@ -669,6 +654,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         }
                         Err(EvalError::Undetermined {
                             code,
+                            limit_info,
                             detail,
                             missing_slots,
                             ..
@@ -678,7 +664,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             {
                                 return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                             }
-                            return Ok(FiniteVisBuild::Undetermined(code, detail));
+                            return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
                         }
                         Err(e) => return Err(eval_err_to_ir(e)),
                     }
@@ -720,12 +706,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
                     return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
                 }
-                if code == UndeterminedCode::ResourceLimitExceeded
-                    && let Some(info) = limit_info
-                {
-                    return Ok(FiniteVisBuild::LimitExceeded(info, detail));
-                }
-                return Ok(FiniteVisBuild::Undetermined(code, detail));
+                return Ok(FiniteVisBuild::Undetermined(code, limit_info, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
@@ -740,6 +721,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 }
                 archsig_eval::InvariantStatus::Undetermined {
                     code,
+                    limit_info,
                     missing_slots,
                     detail,
                     ..
@@ -751,7 +733,11 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             detail.clone(),
                         ));
                     }
-                    return Ok(FiniteVisBuild::Undetermined(*code, detail.clone()));
+                    return Ok(FiniteVisBuild::Undetermined(
+                        *code,
+                        limit_info.clone(),
+                        detail.clone(),
+                    ));
                 }
             }
         }
@@ -768,7 +754,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 Err(FiniteEvalErr::Unobserved(slots, d)) => {
                     return Ok(FiniteVisBuild::Unobserved(slots, d));
                 }
-                Err(FiniteEvalErr::Undet(c, d)) => return Ok(FiniteVisBuild::Undetermined(c, d)),
+                Err(FiniteEvalErr::Undet(c, li, d)) => {
+                    return Ok(FiniteVisBuild::Undetermined(c, li, d));
+                }
                 Err(FiniteEvalErr::Fatal(e)) => return Err(e),
             };
             per_patch_rows[ei].push(VisibilityTableRowSpec {
@@ -814,8 +802,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         Err(FiniteEvalErr::Unobserved(slots, d)) => {
                             return Ok(FiniteVisBuild::Unobserved(slots, d));
                         }
-                        Err(FiniteEvalErr::Undet(c, d)) => {
-                            return Ok(FiniteVisBuild::Undetermined(c, d));
+                        Err(FiniteEvalErr::Undet(c, li, d)) => {
+                            return Ok(FiniteVisBuild::Undetermined(c, li, d));
                         }
                         Err(FiniteEvalErr::Fatal(e)) => return Err(e),
                     };
@@ -879,8 +867,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             Err(FiniteEvalErr::Unobserved(slots, d)) => {
                                 return Ok(FiniteVisBuild::Unobserved(slots, d));
                             }
-                            Err(FiniteEvalErr::Undet(c, d)) => {
-                                return Ok(FiniteVisBuild::Undetermined(c, d));
+                            Err(FiniteEvalErr::Undet(c, li, d)) => {
+                                return Ok(FiniteVisBuild::Undetermined(c, li, d));
                             }
                             Err(FiniteEvalErr::Fatal(e)) => return Err(e),
                         };

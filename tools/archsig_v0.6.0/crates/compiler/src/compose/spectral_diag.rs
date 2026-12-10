@@ -13,8 +13,8 @@ use archsig_ir::model::{FieldState, IrInterpretation, IrOperation, IrSnapshot, I
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingCode, FindingKind, IrResult,
-    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr, TypedExprKind,
-    UndeterminedCode, Verdict, WireJson, provenance_to_location,
+    ProofScopeKind, ResourceLimitInfo, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
+    TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::ast::archmap::ValueExprKind;
 use archsig_lang::ast::expr::{BinaryOp, UnaryOp};
@@ -395,11 +395,14 @@ pub(crate) fn append_interpretation_spectral_monodromy(
                         return Err(EvalError::interrupted(signal, detail));
                     }
                     Ok(Err(AlgebraError::ResourceLimitExceeded {
-                        limit_name, detail, ..
+                        limit_name,
+                        limit,
+                        observed,
+                        detail,
                     })) => {
-                        return Err(EvalError::undetermined(
-                            UndeterminedCode::ResourceLimitExceeded,
-                            format!("[{limit_name}] {detail}"),
+                        return Err(EvalError::resource_limit(
+                            ResourceLimitInfo::new(limit_name, limit, observed),
+                            detail,
                         ));
                     }
                     Ok(Err(e)) => {

@@ -317,6 +317,7 @@ pub fn run_assemble(
                     }
                     InvariantStatus::Undetermined {
                         code,
+                        limit_info,
                         missing_slots,
                         detail,
                         locations,
@@ -327,7 +328,7 @@ pub fn run_assemble(
                                 missing_keys.insert(k.clone());
                             }
                         } else {
-                            return finalize_compose_undet(
+                            return crate::compose::finalize_compose_undet_with_limit(
                                 ctx,
                                 ComposeUndetArgs {
                                     canon,
@@ -340,6 +341,7 @@ pub fn run_assemble(
                                     next_actions: Vec::new(),
                                     inputs_doc,
                                 },
+                                limit_info.clone(),
                             );
                         }
                     }

@@ -1192,3 +1192,90 @@ archmap MWLim using SWLim {
         env.next_actions
     );
 }
+
+#[test]
+fn issue7060_coalgebra_specialize_guard_resource_limit_preserves_limit_info_and_adjust_limit() {
+    let schema = r#"
+schema SCSpecLim version 1 {
+  entity E "e" {
+    x: Z "x";
+    y: Z "y";
+    b: Bool "b";
+  }
+}
+"#;
+    let law = r#"
+law LCSpecLim using SCSpecLim {
+  invariant required ok_if(e: E) {
+    if (e.x ^ 100 == 0) then e.b else e.b
+  }
+  invariant required ok_imp(e: E) {
+    (e.x ^ 100 == 0) implies e.b
+  }
+  invariant required ok_or(e: E) {
+    (e.x ^ 100 == 0) or e.b
+  }
+  change chg(e: E, flag: Bool) {
+    allow e.b = flag;
+  }
+}
+"#;
+    let map = r#"
+archmap MCSpecLim using SCSpecLim {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      x = 2;
+      y = 0;
+      b = false;
+    }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_bigint_bits = 16;
+    let ctrl = Control::new(|_| None);
+    let ctx = mk_ctx(&ir, &ctrl);
+    for target in ["LCSpecLim.ok_if", "LCSpecLim.ok_imp", "LCSpecLim.ok_or"] {
+        let (env, _) = compile_and_run_solve(
+            &ctx,
+            &SolveRequest {
+                change: "LCSpecLim.chg".to_owned(),
+                targets: vec![target.to_owned()],
+                snapshot: Some("v1".to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(env.verdict, Verdict::Undetermined, "target={target}");
+        assert_eq!(env.exit_code, 2, "target={target}");
+        let finding = env
+            .findings
+            .iter()
+            .find(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+            .unwrap_or_else(|| {
+                panic!(
+                    "expected ResourceLimitExceeded for {target}, got {:?}",
+                    env.findings
+                )
+            });
+        let detail_json = finding.detail.to_canonical_json_line();
+        assert!(
+            detail_json.contains("\"limit_name\":\"max_bigint_bits\"")
+                && detail_json.contains("\"limit\":16"),
+            "target={target}: expected structured limit_name/limit, got {detail_json}"
+        );
+        assert!(
+            env.next_actions.iter().any(|a| matches!(
+                a,
+                NextAction::AdjustLimit {
+                    limit_name,
+                    current: 16,
+                    ..
+                } if limit_name == "max_bigint_bits"
+            )),
+            "target={target}: expected NextAction::AdjustLimit, got {:?}",
+            env.next_actions
+        );
+    }
+}

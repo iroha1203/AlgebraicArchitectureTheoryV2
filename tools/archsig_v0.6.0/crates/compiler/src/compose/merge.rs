@@ -430,6 +430,7 @@ fn run_merge_two_diagram(
             }
             InvariantStatus::Undetermined {
                 code,
+                limit_info,
                 missing_slots,
                 detail,
                 locations,
@@ -476,7 +477,7 @@ fn run_merge_two_diagram(
                         },
                     );
                 }
-                return finalize_compose_undet(
+                return crate::compose::finalize_compose_undet_with_limit(
                     ctx,
                     ComposeUndetArgs {
                         canon,
@@ -489,6 +490,7 @@ fn run_merge_two_diagram(
                         next_actions: Vec::new(),
                         inputs_doc,
                     },
+                    limit_info.clone(),
                 );
             }
             InvariantStatus::Established { .. } => {}
