@@ -64,7 +64,19 @@ where
             } else {
                 (fallback_snap, "", s)
             };
-            Some(SlotKey::new(snap, subj, fld))
+            if let Some(open) = fld.find('[')
+                && let Some(stripped) = fld.strip_suffix(']')
+                && open > 0
+            {
+                Some(SlotKey::with_map_key(
+                    snap,
+                    subj,
+                    &fld[..open],
+                    &stripped[open + 1..],
+                ))
+            } else {
+                Some(SlotKey::new(snap, subj, fld))
+            }
         })
         .collect()
 }
@@ -901,7 +913,8 @@ mod tests {
         let f1 = SourceFile::new(
             1,
             "a.atoms".to_owned(),
-            "schema S version 1 { entity E \"e\" { a: Z \"a\"; } }\n".to_owned(),
+            "schema S version 1 { entity E \"e\" { a: Z \"a\"; m: Map<Bool, Z> \"m\"; } }\n"
+                .to_owned(),
         );
         let f2 = SourceFile::new(
             2,
@@ -1044,7 +1057,7 @@ mod tests {
                 command: "plan-obs",
                 canonical_args: "{\"test\":\"shigure_unobs\"}",
                 cache_key: None,
-                snap_id: Some("s0"),
+                snap_id: Some("s1"),
                 backends_used: vec![BackendKind::HankelRealization],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 extra_missing_slots: Vec::new(),
@@ -1052,15 +1065,18 @@ mod tests {
                 inputs_doc: WireJson::obj([("test", WireJson::Str("unobs".to_owned()))]),
             },
             &SilenceReason::UnobservedDependency {
-                slots: vec!["s0.e1.m[a.b]".to_owned()],
+                slots: vec!["s1.e1.m[a.b]".to_owned()],
             },
         )
         .unwrap();
+        let parsed_keys = raw_slots_to_keys(Some("s1"), ["s1.e1.m[a.b]"]);
+        assert!(parsed_keys.contains(&SlotKey::with_map_key("s1", "e1", "m", "a.b")));
         assert!(
-            unobs_env.missing_slots.iter().any(|m| m.snapshot == "s0"
+            unobs_env.missing_slots.iter().any(|m| m.snapshot == "s1"
                 && m.subject == "e1"
-                && m.field == "m[a.b]"),
-            "expected dotted map key preserved in missing_slots, got {:?}",
+                && m.field == "m[a.b]"
+                && m.field_type == "Z"),
+            "expected dotted map key with resolved field_type in missing_slots, got {:?}",
             unobs_env.missing_slots
         );
         let unobs_detail =

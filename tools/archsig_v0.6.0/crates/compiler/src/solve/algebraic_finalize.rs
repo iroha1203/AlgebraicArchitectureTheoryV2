@@ -347,43 +347,52 @@ pub(crate) fn handle_alg_error(
                     detail: e.to_string(),
                 }
             });
-            let (code, detail, acts) = map_silence_reason(&reason);
-            let limit_info = crate::shigure_silence::silence_reason_limit_info(&reason);
-            let missing_slots = raw_slots_to_keys(
-                Some(&dctx.prob.snapshot_id),
-                crate::shigure_bridge::silence_reason_unobserved_slots(&reason),
-            );
-            let guarded_operations =
-                crate::shigure_bridge::silence_reason_guarded_operations(&reason).to_vec();
-            if code == UndeterminedCode::UnobservedDependency
-                || code == UndeterminedCode::GuardedOperationRequiresModelCheck
-            {
-                return finalize_eval_undetermined(
-                    dctx,
-                    vec![backend],
-                    EvalUndetArgs {
-                        code,
-                        limit_info,
-                        detail,
-                        missing_slots: &missing_slots,
-                        guarded_operations,
-                    },
-                );
-            }
-            finalize_silence(SilenceArgs {
-                ctx: dctx.ctx,
-                change_qname: &dctx.prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![backend],
+            finalize_solve_silence_reason(dctx, backend, &reason)
+        }
+    }
+}
+
+/// SHIGURE solver が返した `SilenceReason` を `Undetermined` 封筒へ共通変換する。
+pub(crate) fn finalize_solve_silence_reason(
+    dctx: &DomainDispatchCtx<'_>,
+    backend: BackendKind,
+    reason: &SilenceReason,
+) -> IrResultAlias {
+    let (code, detail, acts) = map_silence_reason(reason);
+    let limit_info = crate::shigure_silence::silence_reason_limit_info(reason);
+    let missing_slots = raw_slots_to_keys(
+        Some(&dctx.prob.snapshot_id),
+        crate::shigure_bridge::silence_reason_unobserved_slots(reason),
+    );
+    let guarded_operations =
+        crate::shigure_bridge::silence_reason_guarded_operations(reason).to_vec();
+    if code == UndeterminedCode::UnobservedDependency
+        || code == UndeterminedCode::GuardedOperationRequiresModelCheck
+    {
+        return finalize_eval_undetermined(
+            dctx,
+            vec![backend],
+            EvalUndetArgs {
                 code,
                 limit_info,
                 detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            })
-        }
+                missing_slots: &missing_slots,
+                guarded_operations,
+            },
+        );
     }
+    finalize_silence(SilenceArgs {
+        ctx: dctx.ctx,
+        change_qname: &dctx.prob.change_qname,
+        canon: dctx.canon,
+        cache_key: dctx.cache_key,
+        backends: vec![backend],
+        code,
+        limit_info,
+        detail,
+        acts,
+        inputs_doc: dctx.inputs_doc.clone(),
+    })
 }
 
 pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultAlias {
@@ -1095,7 +1104,7 @@ mod tests {
         );
         assert!(parsed.contains(&SlotKey::new("v1", "e1", "x")));
         assert!(parsed.contains(&SlotKey::new("v_fallback", "e2", "y")));
-        assert!(parsed.contains(&SlotKey::new("v_fallback", "e3", "m[a.b]")));
-        assert!(parsed.contains(&SlotKey::new("v2", "e4", "m[k1.k2]")));
+        assert!(parsed.contains(&SlotKey::with_map_key("v_fallback", "e3", "m", "a.b")));
+        assert!(parsed.contains(&SlotKey::with_map_key("v2", "e4", "m", "k1.k2")));
     }
 }

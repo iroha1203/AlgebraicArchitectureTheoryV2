@@ -260,13 +260,19 @@ pub fn run_visibility(
             FiniteVisBuild::Unobserved(missing_keys, detail) => {
                 return finalize_vis_unobserved(
                     ctx,
-                    cache_key,
-                    canon,
+                    crate::compose::ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
                     &snap.id,
-                    backends,
                     &missing_keys,
-                    detail,
-                    inputs_doc,
                 );
             }
         }
@@ -291,13 +297,19 @@ pub fn run_visibility(
             AffineVisBuild::Unobserved(missing_keys, detail) => {
                 return finalize_vis_unobserved(
                     ctx,
-                    cache_key,
-                    canon,
+                    crate::compose::ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
                     &snap.id,
-                    backends,
                     &missing_keys,
-                    detail,
-                    inputs_doc,
                 );
             }
             AffineVisBuild::ResourceLimitExceeded(limit_info, detail) => {
@@ -431,49 +443,44 @@ pub fn run_visibility(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn finalize_vis_unobserved(
     ctx: &CompileCtx<'_>,
-    cache_key: Option<&CommandCacheKey>,
-    canon: &str,
+    args: crate::compose::ComposeUndetArgs<'_>,
     snap_id: &str,
-    backends: Vec<BackendKind>,
     missing_keys: &BTreeSet<archsig_eval::value_ops::SlotKey>,
-    detail: String,
-    inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let missing_slots =
         crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, snap_id, missing_keys);
     crate::shigure_bridge::finalize_compute_outcome(
         ctx,
-        cache_key,
+        args.cache_key,
         crate::shigure_bridge::ComputeOutcomeArgs {
             command: "compose",
-            canonical_args: canon,
+            canonical_args: args.canon,
             verdict: archsig_ir::Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
+            summary: args.detail.clone(),
             findings: vec![crate::shigure_bridge::make_undetermined_finding(
                 "f_vis_unobserved",
-                UndeterminedCode::UnobservedDependency,
-                detail.clone(),
-                detail.clone(),
+                args.code,
+                args.detail.clone(),
+                args.detail.clone(),
                 &missing_slots,
             )],
             candidates: Vec::new(),
             missing_slots,
-            next_actions: Vec::new(),
-            scope_kind: ProofScopeKind::ExactAlgebraicModel,
-            backends_used: backends,
+            next_actions: args.next_actions,
+            scope_kind: args.scope_kind,
+            backends_used: args.backends,
             applicability_satisfied: false,
             bounded: true,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: false,
-            caveat: detail,
+            caveat: args.detail,
             applicability_checks: Vec::new(),
             certificates: BTreeMap::new(),
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-            inputs_doc,
+            inputs_doc: args.inputs_doc,
         },
     )
 }
