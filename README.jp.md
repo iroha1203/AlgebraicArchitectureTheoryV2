@@ -75,16 +75,11 @@ SFT は、AAT が与えるアーキテクチャ幾何の上の力学系として
 
 ## ツール群
 
-AAT と SFT を実際のコードベースや開発成果物へ接続するツールを収録しています。
+AAT を実際のコードベースへ接続するツールを収録しています。
 
-- **ArchSig**：Atom 定義・Law・ArchMap から、構造・Law 検査・診断・修復候補・必要観測を
-  決定論的に計算する Rust エンジン。
-- **ArchView**：ArchMap の Atom 構造を可視化し、ArchSig の分析結果を重ねてソースコードの
-  該当箇所へ接続するビューア。
-- **FieldSig**：ArchSig の計測出力と開発ワークフローの証拠を組み合わせ、SFT に基づく
-  進化計測を行うツール。
+- **ArchSig**（`tools/archsig/`）：Atom 定義・Law・ArchMap から、構造・Law 検査・診断・修復候補・必要観測を決定論的に計算する Rust エンジン（SHIGURE ソルバ内蔵）。
 
-各ツールの仕様、ビルド方法、使い方は [Tooling Documentation](docs/tool/README.md) を
+仕様、ビルド方法、使い方は [Tooling Documentation](docs/tool/README.md) を
 参照してください。
 
 ## Lean 形式化
@@ -109,7 +104,7 @@ lake build +Formal.SHIGURE
 | `docs/tool/` | ツール群のコンセプト・仕様・利用案内 | [Tooling Documentation](docs/tool/README.md) |
 | `docs/reports/` | 実験報告と証拠一式 | [実験報告](docs/reports/README.md) |
 | `Formal/` | Lean 4 形式化（`Formal/SHIGURE/`） | [Formal/SHIGURE.lean](Formal/SHIGURE.lean) |
-| `tools/` | ArchSig・ArchView・FieldSig の実装 | [Tooling Documentation](docs/tool/README.md) |
+| `tools/` | ArchSig の実装（`tools/archsig/`） | [Tooling Documentation](docs/tool/README.md) |
 | `website/` | Eleventy による公開サイト（Cloudflare Pages） | [website/src/index.html](website/src/index.html) |
 | `outreach/` | 記事・論文・モノグラフ PDF 生成パイプライン | [outreach/README.md](outreach/README.md) |
 | `research/` | 研究目標・探索記録・`research/lean/` | [research/README.md](research/README.md) |

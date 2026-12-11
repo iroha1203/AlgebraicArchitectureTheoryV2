@@ -4,7 +4,7 @@
 リポジトリ全体の語彙基準である [語彙ルール](../workflow/vocabulary.md) を前提とし、ArchSig 領域で **「一般的なソフトウェアエンジニアリング用語でも、標準的な数学用語でもない独自造語」** を外向け文書へ持ち込まないための言い換えと使い分けを一元管理する。
 
 > **適用範囲と段階分離**
-> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig_v0.6.0/README.md`、`tools/archsig_v0.6.0/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig_v0.6.0/skills/archsig-observe/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.0 の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
+> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig/README.md`、`tools/archsig/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig/skills/archsig-observe/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.0 の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
 > - **段階 B（別検討）**: 一部の内部実装名・証跡サブキーの将来整理は、互換性を考慮して別タスクで扱う。
 
 ---
@@ -136,7 +136,7 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 - **詳細リファレンス・高度な解析節**: 標準的な数学用語（`ideal`, `Gröbner`, `syzygy`, `cohomology`, `Artin`, `Chevalley`, `SNF`, `Kleene`, `MUS` 等）を使ってよい。ただし初出時に **「ソフトウェア検証上なにを判定する機能か」** を 1 句添える。
 
 ### 6.2 外向け文書から隔離する研究内部記号・開発史ラベル
-次の記号・名称は、理論本文（`docs/aat/`）や開発者向けの理論対応メモに限定し、`tools/archsig_v0.6.0/README.md`・同梱 SKILL・QA やレビューの報告には直接書かない。
+次の記号・名称は、理論本文（`docs/aat/`）や開発者向けの理論対応メモに限定し、`tools/archsig/README.md`・同梱 SKILL・QA やレビューの報告には直接書かない。
 
 - 研究目標番号・章番号の直書き: `G-139〜G-142`、`AAT 第17〜19章`、`Theorem 19.x`、`Prop 17.x`（必要な場合は脚注または理論対応リンクに逃がす）
 - 開発フェーズ番号: `Phase 2`〜`Phase 10`、`AC1`〜`AC7`（文書はステートレスに保ち、機能名で記述する）
@@ -164,6 +164,6 @@ QA 結果・完了報告・PR 本文・レビュー要約など、**判断や確
 - [語彙ルール（リポジトリ横断）](../workflow/vocabulary.md)
 - [Tooling 編集ガイドライン](guideline.md)
 - [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md)
-- [ArchSig v0.6.0 実装 README](../../tools/archsig_v0.6.0/README.md)
-- [同梱観測 SKILL](../../tools/archsig_v0.6.0/skills/archsig-observe/SKILL.md)
+- [ArchSig v0.6.0 実装 README](../../tools/archsig/README.md)
+- [同梱観測 SKILL](../../tools/archsig/skills/archsig-observe/SKILL.md)
 - [基礎概念（AGENTS.md）](../../AGENTS.md#基礎概念)

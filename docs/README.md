@@ -112,7 +112,7 @@ Lean で証明済みの構造的事実、定義のみの概念、将来の証明
 
 ## Tooling
 
-- [AAT Tooling Documentation](tool/README.md): ArchSig v0.6.0 の製品コンセプト・I/O 仕様・実装入口、および ArchView / FieldSig のツール側総合入口。
+- [AAT Tooling Documentation](tool/README.md): ArchSig v0.6.0 の製品コンセプト・I/O 仕様・実装入口。
 
 ## Reports
 
