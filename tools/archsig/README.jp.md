@@ -137,11 +137,11 @@ archsig verify --snapshot v1 -H
 archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 ```
 
-複数 PR の整合性判定（`archsig compose --merge`）、競合トリアージ（`archsig triage`）、TLA+ 連携（`archsig tla`）を含む全 9 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と同梱の資産検証スクリプトで試せます。
+複数 PR の整合性判定（`archsig compose --merge`）、競合トリアージ（`archsig triage`）、TLA+ 連携（`archsig tla`）、レイヤードアーキテクチャの構造モデル（`Ref`・`Owned`・`arrow`・`Set`・`Map`）を含む全 11 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と同梱のアセット検証スクリプトで試せます。
 
 ## 結果をどう使うか
 
-すべてのコマンドは既定で決定論的な 1 行 JSON 封筒（`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`）を `stdout` へ出力します。`-H` / `--human` で人間向け要約、`--format pretty` で整形 JSON を表示できます。
+すべてのコマンドは既定で決定論的な 1 行 JSON レスポンス（`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`）を `stdout` へ出力します。`-H` / `--human` で人間向け要約、`--format pretty` で整形 JSON を表示できます。
 
 1. **判定と終了コードを確認する**:
    - `established`（`0`）: Law が成立した、または実行可能な候補が見つかった。
@@ -184,7 +184,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 - [第 2 章: クイックスタート](manual/ja/02-quickstart.md)
 - [第 3 章: 同梱 SKILL ガイド（専門 4 本＋統合＋ヘルプ）](manual/ja/03-bundled-skill.md)
 - [第 4 章: 入出力の仕組みと読み方](manual/ja/04-inputs-and-outputs.md)
-- [第 5 章: 実践利用ケース集（全 9 シナリオ）](manual/ja/05-use-cases.md)
+- [第 5 章: 実践利用ケース集（全 11 シナリオ）](manual/ja/05-use-cases.md)
 - [第 6 章: CLI コマンドリファレンス（全 16 コマンド）](manual/ja/06-cli-and-queries.md)
 - [第 7 章: トラブルシューティング・制約・用語集](manual/ja/07-troubleshooting.md)
 
@@ -196,7 +196,7 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 - [archsig-visualize](skills/archsig-visualize/SKILL.md) — Layer 1（コード構造）＋ Layer 2+（幾何）を対話的に HTML 可視化
 - [archsig-observe](skills/archsig-observe/SKILL.md) — 統合 SKILL（複合タスク・大規模モデリング・TLA+・全 16 コマンド）
 - [archsig-help](skills/archsig-help/SKILL.md) — リファレンス・マニュアルに基づく読み取り専用ガイド
-- 共有基盤: `skills/_shared/`（共通リファレンス・資産検証スクリプト `verify-assets.sh`・UC-1〜UC-10 および負例の統一 DSL 資産。Python・`jq` 不要）
+- 共有基盤: `skills/_shared/`（共通リファレンス・アセット検証スクリプト `verify-assets.sh`・UC-1〜UC-10 および負例の統一 DSL アセット。Python・`jq` 不要）
 
 ## 互換性について
 

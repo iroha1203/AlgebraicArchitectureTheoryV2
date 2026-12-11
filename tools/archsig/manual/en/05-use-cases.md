@@ -1,71 +1,136 @@
-# Chapter 5: Practical Use Cases (All 9 Scenarios)
+# Chapter 5: Practical Use Cases (All 11 Scenarios)
 
 [<- Chapter 4: Inputs & Outputs](04-inputs-and-outputs.md) | [Back to Contents](README.md) | [Next: CLI Reference ->](06-cli-and-queries.md)
 
-The bundled [verify-assets.sh](../../skills/_shared/scripts/verify-assets.sh) script reproduces every scenario below end-to-end using only Unified DSL inputs and `archsig.response/1` outputs.
+These 11 playbooks progress **from small, single-codebase checks to large multi-team workflows and external model checking (TLA+)**. Each scenario starts with **when to use it**, followed by **how to run it** and **what decision it gives you**. The bundled [verify-assets.sh](../../skills/_shared/scripts/verify-assets.sh) script reproduces all bundled assets (UC-1..UC-10) end-to-end. For detailed diagnostic codes, see [Chapter 7](07-troubleshooting.md).
+
+## Quick Scenario Lookup
+
+| # | Engineering Problem / Goal | Scenario | Primary Commands | Recommended SKILL |
+| ---: | --- | --- | --- | --- |
+| 1 | Check whether code complies with specs, business rules, or conventions | [Scenario 1](#scenario-1-verify-code-against-specs-and-business-rules) | `record`, `verify` | `archsig-spec-check` |
+| 2 | Enforce layered architecture, ownership, dependency edges, and fanout caps | [Scenario 2](#scenario-2-enforce-layered-architecture-dependencies-and-fanout-caps) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
+| 3 | Find safe repair candidates and minimize edit scope and cost | [Scenario 3](#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost) | `solve`, `solve --optimize`, `explain`, `verify --on` | `archsig-design-explore` |
+| 4 | Diagnose why a proposed edit fails and compare designs for future requirements | [Scenario 4](#scenario-4-diagnose-rejected-edits-and-compare-designs-for-future-requirements) | `solve --why-not`, `solve --diagnose`, `solve --future-req` | `archsig-design-explore` |
+| 5 | Pinpoint impacted rules after code edits and verify internal refactoring | [Scenario 5](#scenario-5-pinpoint-impact-after-code-edits-and-verify-internal-refactoring) | `status`, `lock`, `diff`, `compose --internal-replace` | `archsig-diff-check` |
+| 6 | Prioritize conflicts across static analysis, LLM readings, and specs | [Scenario 6](#scenario-6-prioritize-conflicts-across-static-analysis-llm-readings-and-specs) | `record --candidate`, `triage`, `diff` | `archsig-spec-check` |
+| 7 | Verify incrementally without reading everything; check repeated ops or local fixability | [Scenario 7](#scenario-7-verify-incrementally-and-check-repeated-operations-or-local-fixability) | `verify`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
+| 8 | Disambiguate legacy code with minimal effort and catch integer-only pitfalls | [Scenario 8](#scenario-8-disambiguate-legacy-code-with-minimal-effort-and-catch-integer-pitfalls) | `plan-obs`, `solve` | `archsig-observe` |
+| 9 | Enforce consistency and ID equivalence across polyglot microservices | [Scenario 9](#scenario-9-enforce-consistency-and-id-equivalence-across-polyglot-services) | `verify`, `triage --aliases` | `archsig-observe` |
+| 10 | Merge concurrent PRs/team models and plan safe staged rollouts | [Scenario 10](#scenario-10-merge-team-models-and-concurrent-prs-and-plan-staged-rollouts) | `compose` (`--assemble`/`--merge`/`--visibility`/`--migrate`) | `archsig-design-explore` / `archsig-observe` |
+| 11 | Model-check concurrent deadlocks and guarded transitions with TLA+ (TLC) | [Scenario 11](#scenario-11-model-check-concurrency-and-deadlocks-with-tla-tlc) | `tla export`, `tla ingest`, `verify` | `archsig-observe` |
 
 ---
 
-## Use Case 1: Basic Design-Rule Check & Guarded Relevance
+## Scenario 1: Verify Code Against Specs and Business Rules
+
+- **When to use**: You want to confirm that business invariants (discount caps, API auth preconditions, balance equations) or design conventions actually hold in code—without false positives on cases where a rule's precondition does not apply.
 - **Assets**: `skills/_shared/assets/uc1-basic-rules/`
-- **Flow**:
-  1. Run `archsig record --map maps/billing.archmap --snapshot v1 --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 --subject inv_ok:Invoice --set ...` (supports reusing `--origin` with fact-level `--at`, `--batch <FILE|->`, and automatic `archsig.lock` updates).
-  2. `archsig verify --snapshot v1 -H` returns `established` (exit `0`), keeping `when`-filtered entries distinct as `not_applicable`.
-  3. Recording an over-cap invoice in `v2 extends v1` yields `refuted` (exit `1`) with 1-based `locations[]`.
+- **How it works**:
+  1. Record observed code facts with `archsig record` (single call or atomic `--batch <FILE|->`). Source line anchors and `archsig.lock` are managed automatically:
+     ```sh
+     archsig record --map maps/billing.archmap --snapshot v1 \
+       --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
+       --subject inv_ok:Invoice --set ...
+     ```
+  2. Run `archsig verify --snapshot v1 -H`. Passing snapshots return `established` (exit `0`), while entries excluded by a `when` precondition are cleanly marked `not_applicable`.
+  3. Recording an over-cap invoice in `v2` and running `archsig verify --snapshot v2` returns `refuted` (exit `1`) with 1-based source file line ranges in `findings[].locations`.
 
-## Use Case 2: Missing-Fact Partial Evaluation, All-Word Safety & Closed-Scope Proof
-- **Assets**: `skills/_shared/assets/uc2-partial-safety-closed/`
-- **Flow**:
-  1. `archsig verify --snapshot v_miss` returns `undetermined` (exit `2`) with `missing_slots[]` and suggests `plan-obs --from <handle>`.
-  2. Conflicting unverified candidates (`v_part`) extract minimal inconsistent subsets (MUS) via the `partial` backend.
-  3. `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` computes stabilization word length $m_0$, maximal safe state schemes, per-location closure identities, and shortest counterexample words on both unguarded and finite-control (`Bool`/finite `data`/`Option`/tuple) guarded piecewise-polynomial `operation`s.
-  4. `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` checks external-independent repair impossibility via the 2-cell complex and dual functional.
+## Scenario 2: Enforce Layered Architecture, Dependencies, and Fanout Caps
 
-## Use Case 3: Pre-Edit Repair Search, Optimization & Future Requirements
+- **When to use**: You want to enforce structural rules across an `Api` -> `App` -> `Domain` -> `Infra` codebase—forbidding `Domain -> Infra` dependencies, capping module fan-out per layer, requiring capability tags, and computing minimal limit adjustments when a cap is exceeded.
+- **Assets**: `skills/_shared/assets/uc10-layered-architecture/`
+- **How it works**:
+  1. **Model the structure**: Define layers (`data Layer`), ownership (`Owned<Module, self>`), back-references (`Ref<System>`), directed edges (`arrow Dependency`), and sets/maps (`Set<Text>`, `Map<Layer, Z>`) in `schemas/layered.atoms`, and write the ordering and fan-out rules with `match`, `forall`, and `exists` in `laws/layered.law`.
+  2. **Verify a clean snapshot**: `archsig verify --snapshot v1` returns `established` (exit `0`).
+  3. **Catch forbidden dependencies**: `archsig verify --snapshot v2_bad_edge` returns `refuted` (exit `1`), pointing to `LayerRules.layered_integrity` with 1-based source locations on the offending dependency edge.
+  4. **Find a minimal cap adjustment**: `archsig solve --change LayerRules.bump_limit --snapshot v3_limit_over` returns `established` (exit `0`) with a concrete `Module.limit` update while keeping `layer` and `host` fixed.
+
+## Scenario 3: Find Safe Repair Candidates and Minimize Edit Scope and Cost
+
+- **When to use**: A rule is violated, only specific fields/parameters may be changed, and you want to compare concrete fixes that preserve all existing rules and pick the smallest or lowest-cost edit before touching code.
 - **Assets**: `skills/_shared/assets/uc3-solve-optimize-future/`
-- **Flow**:
-  1. `archsig solve --change Rules.fix_pair --snapshot v0` returns `established` (exit `0`) with indexed candidates `h_...#0, #1, ...`; chain `show h#0`, `explain h`, and `verify --on h#0` (supports mixed finite `Bool`/`data` + `Z`/`Q`/`Fp` parameters, large-prime `Fp(p)` polynomial systems, and Hensel–Newton simple-root lifting over `Z`/`Q`).
-  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), periodic-chain global consistency obstructions (`tower_lim1_obstruction`), and minimal conflicting clauses; even when a common solution exists, `--diagnose` flags redundant/degenerate rule overlaps (`derived_intersection_tor1_nonzero`) as warnings. `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
-  3. `--optimize scope[,cost]` computes inclusion-minimal repair scopes and Pareto frontiers (coupled multi-patch models automatically use Ariadne local elimination and `.archsig/cache/subgraph/` DAG caching with byte-for-byte identity to `--no-cache`); `--future-req ... --compare-law AltRules` computes first-order lifting obstructions and smooth charts.
+- **How it works**:
+  1. **Synthesize repair candidates**: `archsig solve --change Rules.fix_pair --snapshot v0` returns indexed candidates `h_...#0, #1, ...` (supporting mixed `Bool`/enum + `Z`/`Q`/`Fp` parameters and nonlinear constraints).
+  2. **Inspect reasoning and re-verify before editing**: Check candidate assignments with `archsig show h#0`, inspect observed facts and applicability with `archsig explain h -H`, and re-verify against the original rules via `archsig verify --on h#0`.
+  3. **Minimize edit scope and cost**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` computes inclusion-minimal edit scopes and Pareto-optimal tradeoffs.
 
-## Use Case 4: Lock Freshness, Safe Relocation, Impact & Internal Replacement
+## Scenario 4: Diagnose Rejected Edits and Compare Designs for Future Requirements
+
+- **When to use**: Your proposed edit was rejected and you want to know every constraint it violates; or you suspect no fix exists under the current design; or you want to compare how well two design options hold up against an upcoming requirement change (such as a new tax rule).
+- **Assets**: `skills/_shared/assets/uc3-solve-optimize-future/`
+- **How it works**:
+  1. **Check why a specific edit idea is rejected**: `archsig solve --change Rules.fix_pair --snapshot v0 --why-not s.slot=val` reports every violated `fix`, `allow`, `goal`, and `invariant` constraint without short-circuiting (`=missing` can also be passed to test missing slots).
+  2. **Diagnose impossible constraints and fragile rule overlaps**: `archsig solve --change Rules.unsat_chg --snapshot v0 --diagnose` returns machine-checked proof of unsatisfiability and the minimal conflicting rules—and warns when overlapping rules are redundant/fragile even if a solution exists.
+  3. **Compare resilience to upcoming requirements**: `archsig solve --change Rules.fix_pair --snapshot v0 --future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` compares how cleanly the current design (`Rules`) versus an alternative (`AltRules`) accommodates a planned requirement change.
+
+## Scenario 5: Pinpoint Impact After Code Edits and Verify Internal Refactoring
+
+- **When to use**: Source files changed during refactoring or feature work. You want to see which observations went stale and which design rules are actually affected, compare before/after verdicts, and verify that swapping an internal implementation behind a fixed API preserves behavior.
 - **Assets**: `skills/_shared/assets/uc4-freshness-diff-replace/`
-- **Flow**:
-  1. Editing or shifting source lines causes `archsig status --freshness` to flag `line_shifted` or `stale_content` (exit `1`), while plain `archsig lock` refuses to overwrite existing drifted digests.
-  2. Pure line shifts are tracked atomically across `.archmap` and `archsig.lock` with `archsig lock --relocate`.
-  3. `archsig diff --impact` pinpoints affected declarations on the Unified IR dependency graph; `archsig diff v0 v1 --snf-reuse` compares snapshots and reuses operator-invariant SNF decompositions.
-  4. `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` checks boundary-preserving internal implementation swaps.
+- **How it works**:
+  1. **Detect drift**: `archsig status --freshness` distinguishes pure line shifts (`line_shifted`) from edited code (`stale_content`) and exits `1`. Plain `archsig lock` refuses to overwrite drifted digests silently.
+  2. **Auto-track pure line shifts**: `archsig lock --relocate` atomically updates moved line ranges across `.archmap` and `archsig.lock`.
+  3. **Narrow impact and diff before/after**: `archsig diff --impact` lists only the design rule declarations affected by changed files. After recording the updated snapshot, `archsig diff v0 v1 [--snf-reuse]` reports fixes (`invariant_fixed`) and regressions (`invariant_regression`).
+  4. **Verify boundary-preserving internal swaps**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` checks whether replacing an internal implementation preserves all exposed guarantees.
 
-## Use Case 5: Multi-Source Conflict Triage & Resolution Diff
+## Scenario 6: Prioritize Conflicts Across Static Analysis, LLM Readings, and Specs
+
+- **When to use**: Compiler/linter facts, LLM code readings, and written specifications disagree. You want a ranked checklist so an engineer checks the highest-leverage source lines first.
 - **Assets**: `skills/_shared/assets/uc5-triage-conflicts/`
-- **Flow**:
-  1. `archsig record --map maps/cfg.archmap --snapshot v1 --candidate --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 --set o1.discount=10`.
-  2. `archsig triage --snapshot v1` returns `refuted` (exit `1`), ranking conflicts (`high_llm_candidate` first) with 1-based source locations and minimal support sets.
-  3. After human inspection, `--remove candidate` or `record --snapshot v2 --extends v1` resolves inherited candidates, and `archsig diff v1 v2` confirms improvement to `established`.
+- **How it works**:
+  1. Record disputed or tentative readings with `--candidate`, keeping `static_analysis` and `llm_candidate` strictly separated:
+     ```sh
+     archsig record --map maps/cfg.archmap --snapshot v1 --candidate \
+       --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 \
+       --set o1.discount=10
+     ```
+  2. Run `archsig triage --snapshot v1`. ArchSig extracts minimal conflict sets (MUS) and ranks what to verify first (`high_llm_candidate` at the top) with 1-based source locations.
+  3. After inspecting the cited lines, resolve the conflict with `record --remove candidate` or `record --snapshot v2 --extends v1`, then confirm improvement to `established` via `archsig diff v1 v2`.
 
-## Use Case 6: Multi-Team Assembly, PR Merging, Visibility & Staged Migration
-- **Assets**: `skills/_shared/assets/uc6-compose-migrate/`
-- **Flow**:
-  1. `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` integrates team models.
-  2. `archsig compose --merge <h1#0> <h2#0>` (also supports 3+ PR handles, nonabelian multi-patch overlaps, and `symmetry` holonomy / round-trip lift checks over reversible protocols) merges concurrent repairs and symmetry swaps cleanly.
-  3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets and detects $\lim^1$ global consistency obstructions on periodic correspondence chains (preventing false `established` from finite prefixes alone). `archsig compose --compare-reading --coarse CoarseLaw --fine FineLaw --coeff-target Fp(2)` detects modular-arithmetic guard intersection leaks, non-unique output descent, and frame-invariant transition mode mismatches.
+## Scenario 7: Verify Incrementally and Check Repeated Operations or Local Fixability
 
-## Use Case 7: Polyglot Cross-Service Consistency & Alias Triage
-- **Assets**: `skills/_shared/assets/uc7-multilang-aliases/`
-- **Flow**:
-  1. Anchoring observations across `.go`, `.ts`, and `.rs` yields identical `verify` outcomes regardless of source language.
-  2. `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` flags unsound alias hypotheses via contextual equivalence, `when`-guard domain mismatches (`guarded_op_domain_conflict`), missing normalization sections, and hidden observation-preserving symmetries.
+- **When to use**: A repository is too large to read upfront. You want immediate answers from what is already known, a minimal list of what to read next, assurance that repeated state updates stay safe, and a check on whether a fix is possible locally without changing a public API.
+- **Assets**: `skills/_shared/assets/uc2-partial-safety-closed/`
+- **How it works**:
+  1. **Verify what is known and find the minimal next reads**: Running `archsig verify --snapshot v_miss` with missing values never guesses `0`/`false`—it returns `undetermined` (exit `2`) with `missing_slots[]`. Chain `archsig plan-obs --from <handle>` to see the minimal observations needed next.
+  2. **Isolate conflicting hypotheses**: When unverified candidates disagree (`v_part`), ArchSig automatically extracts the minimal conflicting subset (MUS).
+  3. **Check safety under repeated operations**: `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` checks whether arbitrary sequences of updates preserve the rule—returning the safe operating region or the shortest failing sequence (supports unguarded and finite-control `Bool`/finite `data`/`Option`/tuple guarded transitions).
+  4. **Check whether a local-only fix is possible**: `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` determines whether a bug can be repaired locally without changing the exposed interface, or proves it impossible with source locations.
 
-## Use Case 8: Guarded Transitions & TLA+ (TLC) Round-Trip
-- **Assets**: `skills/_shared/assets/uc8-tla-bridge/`
-- **Flow**:
-  1. Running `verify --all-words` on a `when`-guarded `operation` whose guard/branch depends on numeric or unbounded values (e.g., `d >= 1`) returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export` (while purely finite-control `Bool`/enum guards are decided directly without TLC).
-  2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` emits `.tla`, `.cfg` (deadlock checking enabled by default; disable with `--no-check-deadlock`), and `tla-mapping.json` for `Z`, `Bool`, nullary finite `data` enums, and non-recursive `view`s.
-  3. `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` also reads outputs under a workspace directory separate from `workspace.root` and records counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`).
+## Scenario 8: Disambiguate Legacy Code with Minimal Effort and Catch Integer Pitfalls
 
-## Use Case 9: Adaptive Observation Planning, Empty Fiber, Linear Realization & Integer Obstructions
+- **When to use**: You are dealing with under-documented legacy code that admits multiple interpretations, a black-box component observed only via I/O traces, or integer-only fields (counts, cents, step sizes) where a fractional fix would be invalid in production.
 - **Assets**: `skills/_shared/assets/uc9-plan-obs-trace-int/`
-- **Flow**:
-  1. `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` computes minimal cost-ordered observation plans, adaptive decision trees, and parametric linear transition mode-swapping warnings (`spectral_monodromy_obstruction`) (and returns `empty_interpretation_fiber` + `vacuously_true_empty_fiber: true` when 0 branches match).
-  2. `archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality` reconstructs minimal linear realizations via Hankel matrices.
-  3. `archsig solve --change CellZR.fix_z --target CellZR.odd_z` (`2 * z == 1` over `Z`) detects prime-power `mod p^a` integer obstructions without falsely solving over `Q`.
+- **How it works**:
+  1. **Plan minimal checks to narrow down interpretations**: `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` produces a cost-ordered observation plan and adaptive decision tree. If zero branches match observations, it returns `empty_interpretation_fiber` (`undetermined`) instead of falsely reporting universal truth.
+  2. **Reconstruct a minimal model from traces**: `archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality` reconstructs the smallest linear state model consistent with recorded I/O traces (and `--compare` finds the shortest input distinguishing two models).
+  3. **Catch integer-only unsatisfiability**: `archsig solve --change CellZR.fix_z --target CellZR.odd_z` (e.g., `2 * z == 1` over `Z`) refuses to return a fractional `Q` value and reports `refuted` with machine-checked evidence.
+
+## Scenario 9: Enforce Consistency and ID Equivalence Across Polyglot Services
+
+- **When to use**: Your system spans Go, TypeScript, and Rust services where language-specific linters cannot check cross-service contracts—and you need to decide whether two service-local IDs or entities can safely be treated as aliases.
+- **Assets**: `skills/_shared/assets/uc7-multilang-aliases/`
+- **How it works**:
+  1. **Verify uniformly across languages**: Anchoring `.go`, `.ts`, and `.rs` files into one shared schema (`.atoms`) lets `archsig verify` produce identical verdicts regardless of implementation language.
+  2. **Test alias equivalence**: Record `candidate alias u1 == b1` and run `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias`. If `when`-guards or observable behavior diverge, ArchSig rejects the merge (`refuted`) with a separating counterexample and normalization diagnostics.
+
+## Scenario 10: Merge Team Models and Concurrent PRs, and Plan Staged Rollouts
+
+- **When to use**: Separate teams own different subsystems, multiple PRs are in flight concurrently, or you need a zero-downtime staged migration. You want to check merge compatibility, find missing shared interface fields, plan step-bounded rollouts, and catch mismatches between coarse specs and fine implementations.
+- **Assets**: `skills/_shared/assets/uc6-compose-migrate/`
+- **How it works**:
+  1. **Assemble subsystem models**: `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` joins per-team snapshots into one model.
+  2. **Check concurrent PR merges**: `archsig compose --merge <h1#0> <h2#0>` verifies whether independent repair handles merge cleanly without breaking invariants (supports 3+ PRs and reversible failover/symmetry protocols).
+  3. **Find missing interface visibility**: `archsig compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv` detects false-match counterexamples and computes the minimal additional fields to expose.
+  4. **Plan staged rollouts**: `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` finds valid migration paths within concurrency and bridge budgets, while also detecting global consistency obstructions that finite prefixes miss.
+  5. **Compare coarse specs vs. fine implementations**: `archsig compose --compare-reading --coarse CoarseLaw --fine FineLaw --coeff-target Fp(2)` catches guard overlaps or behavioral leaks introduced when abstracting or quantizing rules.
+
+## Scenario 11: Model-Check Concurrency and Deadlocks with TLA+ (TLC)
+
+- **When to use**: Concurrent workers or numeric-guarded state transitions can deadlock or violate invariants under specific interleavings, and you want TLC model checking without maintaining a hand-written TLA+ spec separately from code.
+- **Assets**: `skills/_shared/assets/uc8-tla-bridge/`
+- **How it works**:
+  1. **Automatic handoff detection**: Running `archsig verify --all-words` on a `when`-guarded `operation` that depends on numeric/unbounded state (e.g., `d >= 1`) returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export` (purely finite `Bool`/enum guards are decided directly without TLC).
+  2. **Export TLA+ automatically**: `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` generates `.tla`, `.cfg` (deadlock checking enabled by default; disable with `--no-check-deadlock`), and `tla-mapping.json`.
+  3. **Ingest TLC results back into ArchSig**: Run TLC, then run `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` to bring counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`) back into `.archmap`.

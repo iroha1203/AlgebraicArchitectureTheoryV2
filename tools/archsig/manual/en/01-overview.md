@@ -6,26 +6,34 @@
 
 **ArchSig** is an AI-native architecture verification CLI powered by the **SHIGURE engine**. From a single self-contained binary and Unified DSL inputs, ArchSig performs:
 
-- **Design-rule verification (`verify`)**: Check invariants against source-anchored observations and report counterexamples with 1-based source file line ranges.
-- **Partial evaluation & adaptive observation planning (`verify`, `plan-obs`)**: Determine what holds despite missing facts and identify the minimal next source locations or tests to inspect.
-- **Repair & future-requirement synthesis (`solve`)**: Search exact parameter updates (`Q`, `Z`, `Fp(p)`, finite domains), minimal edit scopes, Pareto frontiers, and integer prime-power obstructions while preserving all required invariants.
-- **Multi-source conflict triage & alias equivalence (`triage`)**: Pinpoint higher-order conflicts (MUS) across static analysis, LLM readings, and specifications, prioritized for human review.
-- **Multi-team assembly, PR merging, visibility completion & staged migration (`compose`)**: Assemble sub-models, merge concurrent change handles, compute minimal additional interface exposure, check boundary-preserving internal replacement, and plan staged rollouts.
-- **Freshness verification & impact analysis (`lock`, `status`, `diff`)**: Track line-level provenance via `archsig.lock`, compute exact affected declarations, and compare snapshots with operator-invariant SNF reuse.
+- **Design-rule & specification verification (`verify`)**: Check whether code observations satisfy your rules and pinpoint violations with 1-based source file line ranges and auditable evidence.
+- **Incremental verification & next-read planning (`verify` / `plan-obs`)**: Even with missing observations, ArchSig never guesses—it reports what can be decided now and the minimal places to inspect next.
+- **Repair search & design comparison (`solve`)**: Declare what stays fixed and what may change to find valid fixes, minimal edit scopes, reasons why a proposed edit fails, and resilience to future requirements.
+- **Conflict prioritization & alias checks (`triage`)**: Rank disagreements across static analysis, LLM readings, and specifications so engineers inspect the highest-leverage lines first, and test whether cross-service IDs can be safely treated as aliases.
+- **Multi-team assembly, PR merging & staged rollouts (`compose`)**: Assemble subsystem models, check whether concurrent PRs merge cleanly, verify internal refactoring behind a fixed public API, and plan step-bounded migrations.
+- **Freshness tracking & edit impact analysis (`lock` / `status` / `diff`)**: Track source line shifts automatically, narrow down only the rules affected by edited files, and compare verdicts before and after changes.
 
-## 2. Unified DSL Inputs and Three-Valued Verdicts
+## 2. Overall Architecture and Three-Valued Verdicts
 
-ArchSig v0.6.0 replaces all legacy JSON input formats and manual SHA-256 / byte-offset bookkeeping with one strict Unified DSL:
+ArchSig v0.6.0 uses one strict Unified DSL for all inputs, sharing a single lexical grammar and type system. The diagram below summarizes how users, AI agents, source code, Unified DSL files, the ArchSig CLI (SHIGURE engine), TLA+ integration, and outputs connect:
 
-```text
-archsig.workspace (root, file list, default snapshot, resource limits)
-  + Schema       (*.atoms: shared entities, arrows, data types, alignments)
-  + Law          (*.law: 7 orthogonal primitives)
-  + Observation  (*.archmap: provenance-tagged facts, candidates, interpretations, traces)
-  + Lock         (archsig.lock: CLI-managed canonical digests, SHA-256, byte_span)
-     --> 16 CLI commands (Unified IR + automatic backend selection) -->
-     archsig.response/1 envelope (established / refuted / undetermined)
+```mermaid
+flowchart TD
+  User["User (Policy & Human Gate Approval)"] --> Agent["AI Agent + Bundled SKILLs"]
+  Src["Target Source Code / Static Analyzers"] --> Agent
+  Agent --> DSL["Unified DSL (.atoms / .law / .archmap / .lock)"]
+  DSL --> IR
+
+  subgraph Core["ArchSig CLI"]
+    direction LR
+    IR["Unified IR & Type Check"] --> Shigure["SHIGURE Engine"]
+  end
+
+  Shigure --> Out["Output (archsig.response/1, Evidence & next_actions)"]
+  Shigure -. "tla export / ingest" .-> TLA["TLA+ / TLC (Optional Bridge)"]
 ```
+
+Following `next_actions`, the AI agent iterates on follow-up observations or checks and pauses at the four human decision gates for user approval.
 
 Every compute result has one of three primary mathematical verdicts:
 
@@ -38,8 +46,8 @@ Every compute result has one of three primary mathematical verdicts:
 | Term | Plain Engineering Meaning | Role |
 | --- | --- | --- |
 | **ArchSig** | Architecture verification CLI | Single-binary CLI powered by the SHIGURE engine, driving all 16 commands over Unified IR |
-| **SHIGURE engine** | Algebraic & constraint solver engine | The Rust implementation of SHIGURE (SNF, Gröbner, syzygy, Artin, Chevalley, Hankel, discrete Hodge) |
-| **Schema (`*.atoms`)** | Shared vocabulary & types | Code-independent entities, fields, enums/data types, ownership, alignments |
+| **SHIGURE engine** | Algebraic & constraint solver engine | The Rust implementation of SHIGURE (exact solver for linear, polynomial, integer, and graph constraints) |
+| **Schema (`*.atoms`)** | Shared vocabulary & types | Code-independent entities, fields, enums/data types, ownership, and cross-model alignments |
 | **Atom** | Single observation fact | Source-anchored datum with origin mode and acquisition kind |
 | **ArchMap (`*.archmap`)** | Observation snapshot bundle | Observed facts, conflicting `candidate`s, `interpretation` branches, black-box `trace` tables |
 | **Law (`*.law`)** | Architecture & design rules | Declared exclusively via 7 primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`) |
@@ -54,5 +62,5 @@ Every observation origin separates **fact status** (`mode`: `observed`, `propose
 
 ## 5. Scope & Non-Goals
 
-- **In scope**: Rule verification, partial evaluation, repair/migration/composition synthesis, conflict triage, freshness & impact tracking, Hankel minimal linear realization, and TLA+ export/ingest.
+- **In scope**: Rule verification, incremental verification with missing facts, repair search and design comparison, conflict prioritization, team assembly, PR merging, staged rollouts, trace-based model reconstruction, TLA+ export/ingest, and freshness/impact tracking.
 - **Out of scope**: Automatically editing target application source code or unit tests, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.

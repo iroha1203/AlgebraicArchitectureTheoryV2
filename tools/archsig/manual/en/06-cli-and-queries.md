@@ -4,7 +4,7 @@
 
 ## 1. All 16 Commands
 
-All flags support both `--flag value` and `--flag=value`. Run `archsig help <COMMAND>` for command-specific synopsis.
+All flags support both `--flag value` and `--flag=value`. Run `archsig help <COMMAND>` or `archsig <COMMAND> --help` (`-h`, including `archsig tla export --help` and `archsig tla ingest --help`) for command- and mode-specific options. Flags incompatible with the selected mode are never ignored—they fail explicitly with exit `64` (`conflicting_flags`).
 
 | Category | Command | Purpose & Synopsis |
 | --- | --- | --- |
@@ -13,11 +13,11 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Setup & Maintenance | `lock` | Manage `archsig.lock` (never overwrites drifted digests silently): `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
 | Setup & Maintenance | `record` | Atomically update `.archmap` and `archsig.lock` under `.archsig/write.lock`: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | Setup & Maintenance | `status` | Run static checks, list declarations/missing slots, check lock freshness: `archsig status [--freshness]` |
-| Core Compute | `verify` | Verify invariants (enumerates up to 50 violations per invariant by default, reporting total/truncated), evaluate views, run partial/all-word/closed-scope checks: `archsig verify [--snapshot S] [--target DECL]... [--max-violations N \| --all-violations] [--eval VIEW \| --on H \| --all-words \| --closed-scope]` |
-| Core Compute | `solve` | Search repairs, minimal edit scopes, Pareto frontiers, diagnostics, future-req, why-not: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
-| Core Compute | `compose` | Assemble, merge PR handles, complete visibility, swap internals, migrate, compare reading resolutions: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
-| Core Compute | `triage` | Triage conflicting source candidates and contextual aliases: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
-| Core Compute | `plan-obs` | Track missing dependencies, multi-interpretation plans, linear realization, fiber sufficiency: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
+| Core Compute | `verify` | Verify invariants (up to 50 violations per invariant by default), evaluate views, run incremental/repeated-operation/local-fixability checks: `archsig verify [--snapshot S] [--target DECL]... [--max-violations N \| --all-violations] [--eval VIEW \| --on H \| --all-words \| --closed-scope]` |
+| Core Compute | `solve` | Search repairs, minimize edit scope/cost, diagnose failures, compare future requirements, explain rejected edits: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
+| Core Compute | `compose` | Assemble team models, merge PR handles, check API visibility, verify internal swaps, plan staged rollouts, compare spec vs. impl granularity: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
+| Core Compute | `triage` | Prioritize conflicting source readings and check cross-service alias equivalence: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
+| Core Compute | `plan-obs` | Find missing observations, plan multi-interpretation checks, reconstruct trace models, check boundary sufficiency: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | Core Compute | `diff` | Compute dependency impact and compare snapshots/candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | Inspection & Bridge | `show` | Inspect saved handle details, candidate assignments, and `evidence.json`: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | Inspection & Bridge | `explain` | Explain verdict grounds offline (observed facts, scope, backends/certificates, `ir_sync`): `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]` (`-H` renders 4 sections) |
@@ -64,3 +64,38 @@ You never select internal solver names manually. The problem compiler maps your 
 - `solve` -> `diff v0 --on <handle>#0` or `tla export --on <handle>#0`
 - **Snapshot binding & open-domain coverage**: Pass `--bind param=@snapshot/subject` to bind a parameter; type-wide `forall x: E` checks require matching `complete E` (or `complete E where field == subj`) records via `archsig record --complete ...`, returning `undetermined` (`unobserved_dependency`) when uncovered while preserving concrete refutations (`refuted`).
 - **Missing-slot quantifier analysis & migration path checks**: `solve` / `plan-obs` evaluate whether a valid or common unique repair exists across finite missing-slot completions and compute minimal separating observation sets; `compose --migrate` enumerates alternative equal-cost optimal paths and checks phase-guarded protocols against unsafe direct switching.
+
+---
+
+## 4. Practical Command Patterns
+
+```sh
+# Batch observation capture in one atomic transaction (from stdin JSONL)
+archsig record --map maps/billing.archmap --snapshot v1 --batch - <<'EOF'
+{"origin":"sa_core","via":"static_analysis","mode":"observed","at":"src/billing.rs:1-4","subject":"inv1:Invoice","set":{"subtotal":"1000","discount":"300","total":"800"}}
+EOF
+
+# Record open-domain completeness for `forall x: Invoice` invariants
+archsig record --map maps/billing.archmap --snapshot v1 \
+  --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-4 \
+  --complete Billing.Invoice
+
+# Control violation enumeration cap (default: 50 per invariant)
+archsig verify --snapshot v1 --max-violations 10 -H
+archsig verify --snapshot v1 --all-violations -H
+
+# Inspect why a specific complete-patch assignment is rejected (non-short-circuiting)
+# Unspecified fields stay pinned to their snapshot baseline; `=missing` tests a missing slot
+archsig solve --change BillingRules.adjust_discount --snapshot v1 \
+  --why-not inv1.discount=100 -H
+
+# Offline explanation of a saved handle (4 sections with -H; reports ir_sync state)
+archsig explain h_sol_XXXXXX -H
+
+# TLA+ export (deadlock check enabled by default; disable via --no-check-deadlock) & ingest
+archsig tla export --law-module SafeRules --snapshot v0 \
+  --bound bal=0..12 --param inc.d=1..4 --out .archsig/tla/v0 --create-parents --overwrite
+archsig tla ingest --mapping .archsig/tla/v0/tla-mapping.json --tlc-log .archsig/tla/v0/tlc.log \
+  --map maps/claim.archmap --snapshot tla_v0 \
+  --record-entity ClaimSchema.TlcCheckRecord --record-subject tlc_v0
+```

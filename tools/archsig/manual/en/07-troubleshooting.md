@@ -16,18 +16,18 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 | `infinite_presentation_not_finitely_reducible` | Infinite presentation cannot be reduced finitely |
 | `unsupported_coeff_ring` | Requested operation does not support the inferred ring (e.g. non-field `Z` in `--closed-scope` or 3-PR merge) |
 | `quotient_ideal_out_of_scope` | Parametric quotient ideal membership over `Z` is out of scope (0-parameter `Z` quotients are decided via strong Gröbner bases) |
-| `open_condition_in_interaction` | Open condition $D(g)$ interacts essentially with minimal conflict analysis |
+| `open_condition_in_interaction` | Non-zero condition (`!= 0`, `D(g)`) interacts essentially with minimal conflict analysis |
 | `unbounded_search_out_of_scope` | Unbounded search without step bound; pass `max_steps` / `--max-steps N` |
-| `constructible_stratification_out_of_scope` | Constructible image stratification dimension or structure out of scope |
+| `constructible_stratification_out_of_scope` | Solution-space shape or dimension is outside automatic stratification |
 | `finite_enumeration_out_of_scope` | Candidate space is structurally non-finite |
-| `universal_ring_out_of_scope` | Universal coefficient stability check out of scope |
-| `non_noetherian_infinite_presentation` | Non-Noetherian infinite presentation blocks Artin local isomorphism test |
-| `square_zero_condition_violated` | Square-zero extension requirement ($M^2 = 0$) not satisfied |
-| `syzygy_out_of_scope` | Syzygy lift over unverified `Z` family out of scope |
-| `artin_order_out_of_scope` | Insufficient Artin expansion order or missing linear hypothesis |
-| `diagnostics_stratification_out_of_scope` | Diagnostic sheaf stratification out of scope (e.g. unsupported `Z` base) |
-| `disconnected_graph_out_of_scope` | Graph/nerve is disconnected or non-simple |
-| `unsupported_completion_class` | Partial completion class is neither finite table nor affine |
+| `universal_ring_out_of_scope` | Stability check across all numeric domains is out of scope |
+| `non_noetherian_infinite_presentation` | Infinite structure not finitely describable blocks local comparison |
+| `square_zero_condition_violated` | First-order approximation prerequisite (`M^2 = 0`) is not satisfied |
+| `syzygy_out_of_scope` | Dependency lift over an unverified integer family is out of scope |
+| `artin_order_out_of_scope` | Insufficient local expansion order or missing linear hypothesis |
+| `diagnostics_stratification_out_of_scope` | Diagnostic stratification is out of scope (e.g. unsupported `Z` base) |
+| `disconnected_graph_out_of_scope` | Target graph is disconnected or non-simple |
+| `unsupported_completion_class` | Missing-value completion class is neither finite table nor affine |
 | `operator_not_uniquely_determined` | Transition operator is not uniquely determined across revisions |
 | `operator_revision_reuse_rejected` | Operator change prevents SNF reuse; re-run without reuse constraints |
 | `empty_interpretation_fiber` | Zero interpretation branches agree with observed snapshot (`proof_scope.vacuously_true_empty_fiber: true`) |
@@ -75,13 +75,17 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 
 ## 4. Common Diagnostics & Remedies
 
-- **`conclusion_injection` (exit `65`)**: Remove forbidden conclusion identifiers (`is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, etc. per `definitions.md §1.5`) from `.atoms`/`.archmap` (not `.law`; `is_valid` is allowed), and do not modify `fix`ed fields inside `allow`.
-- **`lock_stale` (exit `65`) / `lock` exit `1`**: Inspect changes via `archsig status --freshness` and `diff --impact`; run `lock --relocate` for pure line shifts or `lock --rehash` after verifying edited source excerpts.
+- **`missing_inputs` (exit `65`)**: `archsig init` creates an empty `archsig.workspace` (`schemas []; laws []; maps [];`). Create your initial `.atoms`, `.law`, and `.archmap` files and register them in `archsig.workspace` (or pass `--schema` / `--law` / `--map`) before running `record` or compute commands.
+- **`conflicting_flags` (exit `64`)**: Incompatible mode flags were combined (e.g., `--max-violations` with `--all-violations`, `--why-not` with `--diagnose`/`--optimize`, or `--expose` without `--closed-scope`/`--aliases`). Run `archsig <COMMAND> --help` to check valid combinations per mode.
+- **`subject_type_mismatch` (exit `65`)**: A subject ID was re-recorded with a different entity type than its existing definition in the same snapshot or parent `extends` chain. Keep the original entity type or use a distinct subject ID.
+- **`conclusion_injection` (exit `65`)**: Remove forbidden conclusion or diagnostic identifiers (such as `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`) from `.atoms`/`.archmap` (domain names like `is_valid` are allowed, and `.law` is unaffected), and do not modify `fix`ed fields inside `allow`.
+- **`lock_stale` (exit `65`) / `lock` exit `1`**: Inspect changes via `archsig status --freshness` and `diff --impact`; run `archsig lock --relocate` for pure line shifts, or inspect each `stale_content` anchor and run `archsig lock --rehash --anchor "rel/path:L1-L2"` only after verifying its semantics are unchanged (record `v2 extends v1` if semantics changed).
 - **`ambiguous_default_snapshot` (exit `64`)**: Pass `--snapshot <ID>` or declare `default_snapshot <ID>;` inside `archsig.workspace`.
 - **`stale_handle` (exit `65`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.
+- **`why_not_*` (`solve --why-not` exit `1`)**: Reports all violated constraints without short-circuiting: `why_not_fix_violated` (attempted to alter a `fix`ed field/view), `why_not_allow_out_of_scope` (unreachable under `allow`; `detail.pinned_unspecified_slots` shows coupled baseline-pinned slots when relevant), `why_not_goal_violated` (`goal` or `invertible` failed), and `why_not_invariant_violated` (preserved invariant failed).
 - **`tower_lim1_obstruction` (`compose --migrate` exit `1` / `solve --diagnose` diagnostic)**: Every finite prefix is solvable, yet non-unimodular backward transitions prevent a consistent global extension across the entire chain. Review transition factors or boundary compensation rules.
 - **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` (`triage --aliases`)**: Alias pairs whose `when`-guards or successor observations diverge reject quotient merging (`refuted`); valid quotients without a fixed commuting representative (`normalization_section_missing`) or with nontrivial endpoint automorphism kernels (`|K_Y| > 1`, `normalization_info_loss`) report structured diagnostics for normalization design review.
-- **`symmetry_lift_h2_obstruction` (`compose --merge` / `--assemble` / `--migrate` exit `1`)**: Individual failover or symmetry steps lift locally, yet their round-trip composition hits a holonomy/$H^2$ cocycle obstruction (`failing_word` in `evidence.json` under `holonomy_h2`) preventing a consistent group section. Review edge transitions or fiber compensation maps.
+- **`symmetry_lift_h2_obstruction` (`compose --merge` / `--assemble` / `--migrate` exit `1`)**: Individual failover or symmetry steps lift locally, yet their round-trip composition hits a holonomy/`H^2` cocycle obstruction (`failing_word` in `evidence.json` under `holonomy_h2`) preventing a consistent group section. Review edge transitions or fiber compensation maps.
 - **`modular_domain_expansion_leak` (`compose --compare-reading --coeff-target` exit `1`)**: Quantizing linear `when`-guards to a finite prime modulus (`Fp(p)`) caused mutually exclusive operations to overlap on new concrete inputs (`detail.leaked_witness_vectors`) or broke unique output assignment (`value_map_descends: false`). Tighten the guards or output formula before modular lowering.
 - **`derived_intersection_tor1_nonzero` (`solve --diagnose` warning)**: A common solution exists, yet multiple `invariant` groups overlap redundantly/degenerately (`detail.witness_polys`, `evidence.json` `derived_tor1`), making the design fragile under small specification edits. Deduplicate or decouple the overlapping invariants.
 - **`spectral_mode_mismatch` / `spectral_monodromy_obstruction` (`compose --compare-reading` exit `1` / `plan-obs --interpretation` warning)**: Coarse and fine linear transition operators have incompatible frame-invariant eigenmodes (`spectral_mode_mismatch`), or branches varying with a scalar parameter swap eigenvalues so no single global mode can be selected (`spectral_monodromy_obstruction`). Review the transition matrix rules or branch parameter constraints.
