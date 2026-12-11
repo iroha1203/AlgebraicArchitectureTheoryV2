@@ -14,17 +14,26 @@ cli="$bundle/bin/archsig"
 
 `stdout` emits a single-line deterministic JSON envelope (`archsig.response/1`, `semantics: "archsig/0.6.0"`, `"version": "0.6.0"`).
 
-To verify all bundled UC-1..UC-9 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
+To verify all bundled UC-1..UC-10 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
-Seeing `ALL CHECKS PASSED (25 cases)` confirms the binary and assets work end-to-end.
+Seeing `ALL CHECKS PASSED (31 cases)` confirms the binary, assets, and SKILL links work end-to-end.
 
-## 2. Recommended Path: Start with an AI Agent + Bundled SKILL
+## 2. Recommended Path: Start with an AI Agent + Bundled SKILLs
 
-When analyzing an unfamiliar repository, load `skills/archsig-observe/SKILL.md` (`$archsig-observe`) into your coding agent, provide the target repo root, the `cli` binary path, and a separate writable `$work` directory. The SKILL guides the agent through creating Unified DSL files, recording provenance cleanly via `archsig record`, chaining `handle`s, and pausing only at the four explicit human decision gates.
+When analyzing a real repository, install `skills/_shared/` alongside the bundled SKILL directories into your AI coding agent and pick the SKILL matching your task:
+
+- **Not sure which SKILL or command to use?**: `$archsig-help` (read-only advisor)
+- **Audit code against specs, PRDs, or coding rules**: `$archsig-spec-check`
+- **Check a PR or local diff against an existing workspace**: `$archsig-diff-check`
+- **Explore repairs, design options, or staged migrations**: `$archsig-design-explore`
+- **Visualize code structure (Layer 1) + Law geometry (Layer 2+) in HTML**: `$archsig-visualize`
+- **Cross-cutting tasks, large initial modeling, TLA+ bridge, or all 16 commands**: `$archsig-observe`
+
+Provide the target repository root (`--root`), the `cli` binary path, and a separate writable `$work` directory. The SKILL guides the agent through Unified DSL authoring, provenance-safe `archsig record`, handle chaining, and pausing at the four explicit human decision gates (see [Chapter 3](03-bundled-skill.md)).
 
 ## 3. Minimal Direct CLI Walkthrough (Unified DSL)
 
@@ -93,7 +102,15 @@ Now run formatting check, record an observation (which automatically populates `
 
 "$cli" verify --snapshot v1 -H          # exit 1 (refuted: 1000 - 300 != 800)
 "$cli" solve --change BillingRules.adjust_discount --snapshot v1
+"$cli" explain h_sol_XXXXXX -H          # inspect observed facts, scope, backends & re-evaluation
 "$cli" verify --on h_sol_XXXXXX#0 -H    # exit 0 (established on repaired candidate)
+
+# After applying the fix to src/billing.rs (e.g., discount = 200), record v2 and diff:
+"$cli" record --map maps/billing.archmap --snapshot v2 --extends v1 \
+  --origin sa_core_v2 --mode observed --via static_analysis --at src/billing.rs:1-1 \
+  --subject inv1:Invoice --set discount=200
+"$cli" verify --snapshot v2 -H          # exit 0 (established)
+"$cli" diff v1 v2 -H                    # confirms invariant_fixed
 ```
 
 Use `--format json` (default) for scripts/agents, `--format pretty` for indented JSON, or `-H` (`--human`) for structured terminal summaries.

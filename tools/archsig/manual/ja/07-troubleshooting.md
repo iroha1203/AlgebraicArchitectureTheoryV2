@@ -16,18 +16,18 @@
 | `infinite_presentation_not_finitely_reducible` | 有限還元できない無限表示 |
 | `unsupported_coeff_ring` | 指定演算が非対応の係数環（例: 非体係数の `--closed-scope` / 3 本 PR 合流、複数対象型間での混在など） |
 | `quotient_ideal_out_of_scope` | `Z` 上のパラメトリック状態ルール商環所属判定（0 パラメータ `Z` 商環は Strong Gröbner 基底で厳密決定可） |
-| `open_condition_in_interaction` | 開条件 $D(g)$ が本質的に絡む極小不整合解析 |
-| `unbounded_search_out_of_scope` | 探索長未指定の移行探索。`migration` の `max_steps` または CLI `--max-steps N` を指定する |
-| `constructible_stratification_out_of_scope` | 構成可能像・層別の次元または構造適用外 |
-| `finite_enumeration_out_of_scope` | 構造的に非有限な候補空間 |
-| `universal_ring_out_of_scope` | 全係数環安定性判定の適用外 |
-| `non_noetherian_infinite_presentation` | 非 Noetherian 無限表示による Artin 局所同型判定不能 |
-| `square_zero_condition_violated` | 平方零拡大条件 $M^2 = 0$ の未充足 |
-| `syzygy_out_of_scope` | 未検証 `Z` 族等の syzygy 適用外 |
-| `artin_order_out_of_scope` | Artin 探索次数不足または線形前提未充足 |
-| `diagnostics_stratification_out_of_scope` | 診断層層別の適用外（`Z` 基底等） |
-| `disconnected_graph_out_of_scope` | 非連結または非単純グラフ |
-| `unsupported_completion_class` | 有限表でもアフィンでもない補完式クラス |
+| `open_condition_in_interaction` | 非ゼロ条件（`!= 0` 等）が本質的に絡むため、最小衝突セットの自動解析対象外 |
+| `unbounded_search_out_of_scope` | 探索ステップ数上限が未指定。`migration` の `max_steps` または CLI `--max-steps N` を指定する |
+| `constructible_stratification_out_of_scope` | 解空間の形状・次元が自動分類の対象外 |
+| `finite_enumeration_out_of_scope` | 候補空間が無限のため有限列挙できない |
+| `universal_ring_out_of_scope` | 全数値ドメイン共通の安定性判定の対象外 |
+| `non_noetherian_infinite_presentation` | 有限個の条件で表せない無限構造のため局所比較の対象外 |
+| `square_zero_condition_violated` | 1 次近似の前提条件（2 次項ゼロ `M^2 = 0`）を満たさない |
+| `syzygy_out_of_scope` | 未検証の整数族に対する依存関係持ち上げが対象外 |
+| `artin_order_out_of_scope` | 局所展開の次数不足または線形前提の未充足 |
+| `diagnostics_stratification_out_of_scope` | 診断の自動層別が対象外（整数基底など） |
+| `disconnected_graph_out_of_scope` | 対象グラフが非連結または単純グラフでない |
+| `unsupported_completion_class` | 未観測補完の形式が有限表でもアフィンでもない |
 | `operator_not_uniquely_determined` | 変更前後の操作作用素が一意に定まらない |
 | `operator_revision_reuse_rejected` | 作用素変化により SNF 再利用条件を満たさない（`--snf-reuse` を外して再比較する） |
 | `empty_interpretation_fiber` | 観測と整合する解釈分岐が 0 件（`proof_scope.vacuously_true_empty_fiber: true`）。前提または観測の矛盾を見直す |
@@ -75,16 +75,20 @@
 
 ## 4. よくあるエラーと対処（`invalid` / `usage`）
 
-- **`conclusion_injection`（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal` 等の禁止語（`definitions.md §1.5`）が `.atoms` / `.archmap` に含まれています（`.law` は対象外、`is_valid` 等は許容）。生の観測状態・パラメータ名へ変更してください。
-- **`lock_stale`（exit `65`） / `archsig lock` の exit `1`**: 参照ファイルが編集・行移動されています。`archsig status --freshness` と `archsig diff --impact` で変更内容を確認し、行移動だけなら `archsig lock --relocate`、内容変更を再確定するなら人間確認後に `archsig lock --rehash` を実行してください。
+- **`missing_inputs`（exit `65`）**: `archsig init` 直後の `archsig.workspace` は `schemas []; laws []; maps [];` が空です。最初の `.atoms` / `.law` / `.archmap` を作成して `archsig.workspace` に登録（または `--schema` / `--law` / `--map` を明示）してから `record` や計算コマンドを実行してください。
+- **`conflicting_flags`（exit `64`）**: 選択モードと両立しないフラグが併用されています（例: `--max-violations` と `--all-violations`、`--why-not` と `--diagnose`/`--optimize`、`--closed-scope` や `--aliases` なしの `--expose`）。`archsig <COMMAND> --help` でモード別の利用可能オプションを確認してください。
+- **`subject_type_mismatch`（exit `65`）**: 同一スナップショットまたは `extends` 親チェーン上に既存の `subject` に対し、異なるエンティティ型で再記録しようとしました。元の型を維持するか別の `subject` ID を使ってください。
+- **`conclusion_injection`（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal` 等の結論・診断識別子が `.atoms` / `.archmap` に含まれています（`.law` は対象外、`is_valid` 等の業務状態名は許容）。生の観測状態・パラメータ名へ変更し、`fix` 指定フィールドを `allow` で変更しないようにしてください。
+- **`lock_stale`（exit `65`） / `archsig lock` の exit `1`**: 参照ファイルが編集・行移動されています。`archsig status --freshness` と `archsig diff --impact` で変更内容を確認し、行移動だけなら `archsig lock --relocate`、内容変更（`stale_content`）は対象行を確認したうえで意味変化があれば `v2 extends v1` を記録し、意味不変を確認できたアンカーだけ `archsig lock --rehash --anchor "rel/path:L1-L2"` で個別更新してください。
 - **`ambiguous_default_snapshot`（exit `64`）**: 枝分かれしたスナップショット DAG があります。`--snapshot <ID>` を明示するか、`archsig.workspace` に `default_snapshot <ID>;` を設定してください。
 - **`stale_handle`（exit `65`）**: 入力ファイル変更後に古いハンドル `h_...` を参照しています。現在の入力で再計算してください。
-- **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限段まではそれぞれ解けるものの、`c_n - M c_{n+1} = a` のような非単モジュラ反復構造のため全体を一貫して結ぶ大域解が存在しない状態です。対応する遷移係数や補償則を見直してください。
-- **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss`（`triage --aliases`）**: ガード付き操作の適用可否（`when` 成立有無）や後続状態の観測値が統合対象ペアで食い違う場合は反証（`refuted`）、商は組めても正規化代表元を取れない場合や背後の隠れた対称自由度（$|K_Y| > 1$）がある場合は補助診断が記録されます。統合対象の事前条件または正規化規則を見直してください。
-- **`symmetry_lift_h2_obstruction`（`compose --merge` / `--assemble` / `--migrate` の exit `1`）**: 個別の対称切替・フェイルオーバー自体は既存観測と両立していても、往復合成時の Holonomy コサイクル障害により群として一貫して元へ戻せない状態です（`evidence.json` の `holonomy_h2` に `failing_word` を記録）。切替辺やノード間の補償写像を見直してください。
-- **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ量子化した際、本来排他的な操作ガードが同時成立するすり抜け入力が発生した、または部分操作の出力値が一意に定まらなくなった状態です。`detail.leaked_witness_vectors` を確認し、ガード条件または値変換を見直してください。
-- **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解自体は存在しても複数の `invariant` ルール群が冗長・退化交差しており、わずかな仕様変更で解が消滅しやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。ルール間の重複や従属制約を整理してください。
-- **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 座標の取り方（フレーム）を超えて比較した線形遷移の固有モードが粗・細モジュール間で一致しない（`spectral_mode_mismatch`）、またはパラメータ変動に伴って固有モードが入れ替わり大域的に 1 つのモードを選べない状態です（`spectral_monodromy_obstruction`）。線形遷移規則または分岐パラメータ条件を見直してください。
+- **`why_not_*`（`solve --why-not` の exit `1`）**: 特定の割当案に対する却下理由を短絡せず一括報告します。`why_not_fix_violated`（`fix` 対象の変更）、`why_not_allow_out_of_scope`（`allow` の像で到達不能。未指定の連動スロット固定が原因なら `detail.pinned_unspecified_slots` に表示）、`why_not_goal_violated`（`goal` / `invertible` 違反）、`why_not_invariant_violated`（保存ルール違反）を確認してください。
+- **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限ステップ単体ではそれぞれ解けても、連鎖全体を一貫してつなぐ大域解が存在しない状態です。対応する遷移係数や補償則を見直してください。
+- **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss`（`triage --aliases`）**: 条件付き操作の適用可否（`when` 成立有無）や後続状態の観測値が統合候補ペアで食い違う場合は反証（`refuted`）、統合自体は可能でも一意な代表値を選べない場合や背後に隠れた自由度（`|K_Y| > 1`）が残る場合は補助診断が記録されます。前提条件や正規化規則を見直してください。
+- **`symmetry_lift_h2_obstruction`（`compose --merge` / `--assemble` / `--migrate` の exit `1`）**: 個別の切替・フェイルオーバー自体は成立しても、複数ステップを往復合成すると元の状態と整合しなくなる障害です（`evidence.json` の `holonomy_h2` に失敗手順 `failing_word` を記録）。切替辺やノード間の補償写像を見直してください。
+- **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ丸めた際、本来排他的な操作ガードが同時成立するすり抜け入力が発生した、または出力値が一意に定まらなくなった状態です。`detail.leaked_witness_vectors` を確認し、ガード条件または値変換を見直してください。
+- **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解自体は存在しても複数ルールが冗長に重なっており、わずかな仕様変更で解が消滅しやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。ルール間の重複や従属制約を整理してください。
+- **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 線形遷移の固有モードが粗い仕様と細かい実装で一致しない（`spectral_mode_mismatch`）、またはパラメータ変化に伴って固有モードが入れ替わり単一の安定モードを選べない状態です（`spectral_monodromy_obstruction`）。線形遷移規則または分岐パラメータ条件を見直してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
 ## 5. 日英用語対応表

@@ -4,8 +4,8 @@ Welcome to the ArchSig user manual. ArchSig is an AI-native architecture verific
 
 ## Choose Your Language / 言語を選択
 
-- **[English Manual](en/README.md)** — Complete user guide covering concepts, quickstart, bundled SKILL workflow, Unified DSL inputs and `archsig.response/1` outputs, 9 practical use cases, 16-command CLI reference, and troubleshooting.
-- **[日本語マニュアル](ja/README.md)** — 基本概念、クイックスタート、同梱 SKILL の使い方、統一 DSL 入力と `archsig.response/1` 出力、9 つの実践利用ケース、全 16 CLI コマンドリファレンス、トラブルシューティングの全体ガイド。
+- **[English Manual](en/README.md)** — Complete user guide covering concepts, quickstart, bundled SKILL workflow, Unified DSL inputs and `archsig.response/1` outputs, 11 practical use cases, 16-command CLI reference, and troubleshooting.
+- **[日本語マニュアル](ja/README.md)** — 基本概念、クイックスタート、同梱 SKILL の使い方、統一 DSL 入力と `archsig.response/1` 出力、11 の実践利用ケース、全 16 CLI コマンドリファレンス、トラブルシューティングの全体ガイド。
 
 ## Release Bundle Layout / バンドル構成
 

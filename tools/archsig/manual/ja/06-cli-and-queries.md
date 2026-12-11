@@ -4,7 +4,7 @@
 
 ## 1. 全 16 コマンド一覧
 
-すべてのコマンドは `--flag value` と `--flag=value` の両形式を受理します。詳細は `archsig help <COMMAND>` でも取得できます。
+すべてのコマンドは `--flag value` と `--flag=value` の両形式を受理します。詳細は `archsig help <COMMAND>` または `archsig <COMMAND> --help`（`-h`。`archsig tla export --help` / `archsig tla ingest --help` を含む）で確認できます。選択されたモードと両立しないオプションは黙殺されず、終了コード `64`（`conflicting_flags`）で明示的に拒否されます。
 
 | カテゴリ | コマンド | 用途と構文 |
 | --- | --- | --- |
@@ -13,11 +13,11 @@
 | 準備・保守 | `lock` | ロック更新・検査・安全追従・明示再ハッシュ: `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
 | 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | 準備・保守 | `status` | 入力一括静的検査・宣言一覧・欠測一覧・鮮度照合: `archsig status [--freshness]` |
-| 中核計算 | `verify` | 設計ルール検証（既定 1 invariant あたり上限 50 件まで違反列挙）・値評価・部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot S] [--target DECL]... [--max-violations N \| --all-violations] [--eval V \| --on H \| --all-words \| --closed-scope]` |
-| 中核計算 | `solve` | 修復案・最小範囲・パレート・障害診断・将来要求耐性・却下理由照会: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
-| 中核計算 | `compose` | 分担統合・並行合流・公開境界補完・内部置換・段階移行・解像度比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
-| 中核計算 | `triage` | 複数情報源競合トリアージ・別名文脈同値性: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
-| 中核計算 | `plan-obs` | 未決ハンドル欠測追跡・複数解釈・最小線形実現・対応表十分性: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
+| 中核計算 | `verify` | 設計ルール検証（既定 1 invariant あたり上限 50 件まで違反列挙）・式評価・未観測あり段階検証・連続操作の安全性・局所修正可否判定: `archsig verify [--snapshot S] [--target DECL]... [--max-violations N \| --all-violations] [--eval V \| --on H \| --all-words \| --closed-scope]` |
+| 中核計算 | `solve` | 修正案探索・最小変更範囲・コスト最適化・不成立診断・将来要求比較・却下理由照会: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
+| 中核計算 | `compose` | チームモデル統合・並行 PR 合流・公開 API の不足検出・内部差し替え検証・段階移行・仕様と実装の粒度比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
+| 中核計算 | `triage` | 複数情報源の食い違い優先順位付け・ID 別名の同一性チェック: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
+| 中核計算 | `plan-obs` | 不足観測の特定・複数解釈の確認計画・トレースからのモデル復元・公開境界の十分性チェック: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | 中核計算 | `diff` | 影響範囲算出・スナップショット／候補間比較: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | 照会・連携 | `show` | 保存済みハンドル・候補割当て・`evidence.json` 抽出: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・バックエンド/証明証跡・`ir_sync`）のオフライン照会: `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]`（`-H` で 4 セクション表示） |
@@ -63,6 +63,40 @@
   - `solve` → `show h_sol_...#0 --evidence` → `verify --on h_sol_...#0`
   - `solve`×2（または 3+）→ `compose --merge h_a#0 h_b#0`
   - `solve` → `diff v1 --on h_sol_...#0` / `tla export --on h_sol_...#0`
-- **スナップショット束縛と開領域全称**: `--bind param=@snapshot/subject` で特定個体に束縛でき、未束縛のエンティティ引数は対象スナップショット内の適合個体すべてに展開されます。`forall x: E` のような型全体全称を含むルールを確定するには `.archmap` に `complete E`（`archsig record --complete ... [--where field==subj]`）を記録します。未記録時は `undetermined`（`unobserved_dependency`）となり、反例発見時は `refuted` が保存されます。
-- **未観測スロット下での 4 階層判定と移行経路検証**: `solve` / `plan-obs` は有限な未観測組み合わせ全体で解の存在・一意性・共通修復候補有無と最小追加観測セットを算出します。`compose --migrate` は等費用の代替最適経路と、フェーズ条件付き移行における直接切替違反（drain 等を経ない即座の切替禁止）を検証します。
+- **スナップショット束縛と型全体への全称条件**: `--bind param=@snapshot/subject` で特定個体に束縛でき、未束縛のエンティティ引数は対象スナップショット内の適合個体すべてに展開されます。`forall x: E` のような型全体に対するルールを確定するには `.archmap` に `complete E`（`archsig record --complete ... [--where field==subj]`）を記録します。未記録時は `undetermined`（`unobserved_dependency`）となり、反例発見時は `refuted` が保存されます。
+- **未観測項目がある場合の修復判定と移行経路チェック**: `solve` / `plan-obs` は有限な未観測組み合わせ全体で解の存在・一意性・共通修正案の有無と最小の追加確認セットを算出します。`compose --migrate` は等コストの代替最適経路と、フェーズ条件付き移行での危険な直接切替（drain 等を経ない即座の切替）を検証します。
 - **`--jobs N` の決定論性**: `--jobs 1` と `--jobs 4` は出力順序・JSON・SHA-256 ともにバイト完全一致します。
+
+---
+
+## 4. 代表的な実用コマンド例
+
+```sh
+# 1 排他トランザクションでの一括記録（stdin の JSONL から投入）
+archsig record --map maps/billing.archmap --snapshot v1 --batch - <<'EOF'
+{"origin":"sa_core","via":"static_analysis","mode":"observed","at":"src/billing.rs:1-4","subject":"inv1:Invoice","set":{"subtotal":"1000","discount":"300","total":"800"}}
+EOF
+
+# 型全体全称 `forall x: Invoice` を確定するための網羅宣言（--complete）
+archsig record --map maps/billing.archmap --snapshot v1 \
+  --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-4 \
+  --complete Billing.Invoice
+
+# 1 invariant あたりの違反列挙上限を変更（既定 50 件、または max_enum_points 内の全件）
+archsig verify --snapshot v1 --max-violations 10 -H
+archsig verify --snapshot v1 --all-violations -H
+
+# 特定の修正案がなぜ却下されるかを完全パッチ照会で一括診断（未指定欄は baseline 固定、=missing 可）
+archsig solve --change BillingRules.adjust_discount --snapshot v1 \
+  --why-not inv1.discount=100 -H
+
+# 保存済みハンドルの判定根拠をオフライン照会（-H で 4 セクション・ir_sync 状態を表示）
+archsig explain h_sol_XXXXXX -H
+
+# TLA+ 仕様導出（既定でデッドロック検査有効、--no-check-deadlock で無効化）と TLC ログ還流
+archsig tla export --law-module SafeRules --snapshot v0 \
+  --bound bal=0..12 --param inc.d=1..4 --out .archsig/tla/v0 --create-parents --overwrite
+archsig tla ingest --mapping .archsig/tla/v0/tla-mapping.json --tlc-log .archsig/tla/v0/tlc.log \
+  --map maps/claim.archmap --snapshot tla_v0 \
+  --record-entity ClaimSchema.TlcCheckRecord --record-subject tlc_v0
+```

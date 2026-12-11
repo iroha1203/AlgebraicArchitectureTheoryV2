@@ -53,7 +53,7 @@ Load only the reference needed from `skills/_shared/references/`:
 
 - `core-rules.md` (single source of truth for 3-step binary resolution, layer boundaries, 5 non-confusion rules, 4-stage freshness guardrail, 4 HumanGates) / `cli-workflow.md` (all 16 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 4 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
 
-Run `verify-assets.sh` in an isolated temp directory to verify every fixture, negative contract, and relative link across all 5 SKILLs without Python or `jq`:
+Run `verify-assets.sh` in an isolated temp directory to verify every fixture (UC-1..UC-10), negative contract, and relative link across all 6 SKILLs without Python or `jq`:
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke

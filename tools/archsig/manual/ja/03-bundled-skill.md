@@ -22,9 +22,9 @@
 - **OpenAI Codex / Claude Code / 汎用ワークスペース**: 対象プロジェクトまたはユーザー設定のスキル配置先（例: Codex は `.codex/skills/` または `$CODEX_HOME/skills/`、Claude Code は `.claude/skills/`）へ `skills/_shared/` と各 `skills/archsig-*/`（`agents/openai.yaml` を含む）をコピーします。
 - **バンドル外へコピーした場合のバイナリ解決**: 各実行 SKILL は ① 明示指定または環境変数 `$ARCHSIG_BIN` → ② スキル相対パス `"$skill/../../bin/archsig"` → ③ `$PATH` 上の `command -v archsig` の 3 段階で実行バイナリを解決し、`archsig version` で `format: "archsig.response/1"`・`semantics: "archsig/0.6.0"` を確認します。いずれにも見つからない場合は未検証として停止し、エージェントが独自にビルドすることはありません。
 
-## 2. AI エージェントへの依頼テンプレートと 4 つ組整理
+## 2. AI エージェントへの依頼テンプレート（4 つの観点で整理）
 
-SKILL は受け取った依頼を最初に次の 4 つ組へ分解します。対象コードベース（`--root`）と出力先ワークスペース（`$work`）を分離して渡すのが実戦の基本です。
+SKILL は受け取った依頼を最初に次の 4 つの観点へ整理します。対象コードベース（`--root`）と出力先ワークスペース（`$work`）を分離して渡すのが実戦の基本です。
 
 1. **現状の実装**: 対象リポジトリのどのモジュール・ファイル・操作を固定リビジョンで読むか
 2. **保存する設計ルール（`invariant required`）**: 変更前後で絶対に壊してはならない仕様・整合条件
@@ -49,13 +49,13 @@ $archsig-observe を使い、repo=<対象リポジトリパス>（--root）、wo
    - ③ 内容変化（`stale_content`）は対象行を再読解し、仕様・値が変わっていれば `v2 extends v1` を記録、意味不変を確認したアンカーだけ `archsig lock --rehash --anchor "rel/path:L1-L2"` で個別更新します（`--anchor` なしの `--rehash` は陳腐化隠蔽を防ぐため原則禁止）。
    - ④ `proof_scope`（`exact_algebraic_model` / `bounded_model_check`）を確認し、人間承認後に実コードへ適用したうえで `archsig diff v1 v2` と実テストで最終確認します。
 
-## 4. 共有リファレンス構成（`skills/_shared/`）と資産検証スクリプト
+## 4. 共有リファレンス構成（`skills/_shared/`）とアセット検証スクリプト
 
 各 SKILL は必要に応じて `skills/_shared/references/` 配下の 8 本を参照します。
 
-- `core-rules.md`（バイナリ 3 段階解決・層分離・5 つの混同禁止ルール・4 段階鮮度回復規律・4 つの HumanGate の単一正本） / `cli-workflow.md`（全 16 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順） / `inputs-and-dsl.md`（統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本） / `shigure-routing.md`（自然言語の課題別ルーティング表） / `static-analysis-intake.md`（言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`） / `observation-discipline.md`（使用文脈読解と 4 段階ロック鮮度回復） / `tla-bridge.md`（導出可能条件・TLC 実行・`TlcCheckRecord`・還流 4 分岐） / `common-loop.md`（規模別反復と `compose` 連携）
+- `core-rules.md`（バイナリ 3 段階解決・層分離・5 つの混同禁止ルール・4 段階鮮度回復規律・4 つの HumanGate の基準定義） / `cli-workflow.md`（全 16 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順） / `inputs-and-dsl.md`（統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本） / `shigure-routing.md`（自然言語の課題別ルーティング表） / `static-analysis-intake.md`（言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`） / `observation-discipline.md`（使用文脈読解と 4 段階ロック鮮度回復） / `tla-bridge.md`（導出可能条件・TLC 実行・`TlcCheckRecord`・還流 4 分岐） / `common-loop.md`（規模別反復と `compose` 連携）
 
-環境導入後はソースディレクトリと分離した作業領域で次を実行し、全 10 ユースケース・負例・全 5 SKILL の相対リンク合格を確認できます（Python・`jq` 不要）。
+環境導入後はソースディレクトリと分離した作業領域で次を実行し、全 10 アセット（UC-1〜UC-10）・エラーケース・全 6 SKILL のリンク切れがないことを一括確認できます（Python・`jq` 不要）。
 
 ```sh
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke

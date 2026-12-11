@@ -16,6 +16,30 @@
 - **Exact numeric domains**: Arbitrary-precision integers `Z`, exact rationals `Q` (`3/2`; integer literals adapt in `Q` context), and prime finite fields `Fp(p)` (`2 mod 7`). Floating-point literals (`1.5`), `-0`, `1/0`, and composite `mod` are rejected with exit `65`.
 - **Conclusion-injection guard**: Identifiers such as `is_violation`, `has_mismatch`, `verdict`, `obstruction`, or `residual_ideal` in `.atoms`/`.archmap` (while domain identifiers like `is_valid` are permitted), or updating a `fix`ed field inside `allow`, trigger `conclusion_injection` (exit `65`).
 
+### Unified DSL Quick Reference
+
+- **Schema types (`*.atoms`)**: Scalars (`Bool`, `Z`, `Q`, `Fp(p)`, `Text`), algebraic `data` enums/variants, containers (`Option<T>`, `Set<T>`, `Map<K, V>`, tuples), structural references (`Ref<E>`, `Owned<E, self>`), and directed edges (`arrow`).
+- **Seven Law primitives (`*.law`)**:
+
+| Primitive | Purpose |
+| --- | --- |
+| `view` | Pure derived expression (supports `match`, `forall`, `exists`, arithmetic, and helper lookups) |
+| `expose` | Public boundary / observable interface fields shared across modules or replacements |
+| `invariant` | Design rule (`required` or optional, with optional `when` guard) that must hold on observations |
+| `operation` | State transition (unguarded or `when`-guarded) used by `--all-words` and `tla export` |
+| `change` | Permitted edit space (`fix` immutable slots, `allow ... [cost C]`, optional `goal` / `invertible`) |
+| `correspondence` | Structural alignment across schemas, services, or before/after revisions |
+| `migration` | Staged rollout specification (phases, step budgets, transition guards) |
+
+- **Lock freshness states (`archsig.lock`)**:
+
+| State | Meaning | Safe Recovery |
+| --- | --- | --- |
+| `fresh` | All locked schemas and excerpts match source files byte-for-byte | No action needed |
+| `line_shifted` | Exact excerpt moved uniquely to another line range in the same file | Run `archsig lock --relocate` |
+| `stale_content` | Source text at the anchored lines changed | Inspect lines -> record `v2 extends v1` if semantics changed, or `archsig lock --rehash --anchor "path:L1-L2"` only if unchanged |
+| `missing_file` | Anchored source file no longer exists | Re-observe moved/deleted files into a new snapshot |
+
 ## 2. Unified Response Envelope (`archsig.response/1`)
 
 All commands emit one deterministic JSON line on `stdout` (`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`):
@@ -45,4 +69,4 @@ All commands emit one deterministic JSON line on `stdout` (`format: "archsig.res
 
 ## 4. Human Output (`-H` / `--human`) & Audit Evidence (`evidence.json`)
 
-Pass `-H` / `--human` to render any `archsig.response/1` through the shared human-readable formatter (verdict header, summary, line-annotated findings, next actions, proof scope, and evidence handle pointer; `archsig explain <handle> -H` renders 4 structured sections: Observed Facts & Sources, Applicability Checks, Backends & Evidence Summary, and Re-evaluation & Verification). Use `archsig show <handle> --evidence` or `--full-evidence` to inspect full Gröbner/SNF/MUS certificates and independent model re-evaluation logs.
+Pass `-H` / `--human` to render any `archsig.response/1` through the shared human-readable formatter (verdict header, summary, line-annotated findings, next actions, proof scope, and evidence handle pointer; `archsig explain <handle> -H` renders 4 structured sections: Observed Facts & Sources, Applicability Checks, Backends & Evidence Summary, and Re-evaluation & Verification). Use `archsig show <handle> --evidence` or `--full-evidence` to inspect full audit certificates (algebraic proofs, minimal conflict sets, and independent model re-evaluation logs).

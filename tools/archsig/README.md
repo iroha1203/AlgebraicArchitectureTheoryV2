@@ -137,7 +137,7 @@ archsig verify --snapshot v1 -H
 archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 ```
 
-For all 9 practical scenarios—including multi-PR merge checks (`archsig compose --merge`), conflict triage (`archsig triage`), and TLA+ bridging (`archsig tla`)—see [Practical Use Cases](manual/en/05-use-cases.md) and the bundled asset verification script.
+For all 11 practical scenarios—including multi-PR merge checks (`archsig compose --merge`), conflict triage (`archsig triage`), TLA+ bridging (`archsig tla`), and layered-architecture modeling (`Ref`/`Owned`/`arrow`/`Set`/`Map`)—see [Practical Use Cases](manual/en/05-use-cases.md) and the bundled asset verification script.
 
 ## Using the Results
 
@@ -184,7 +184,7 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [Chapter 2: Quickstart](manual/en/02-quickstart.md)
 - [Chapter 3: Using the Bundled SKILLs](manual/en/03-bundled-skill.md)
 - [Chapter 4: Inputs, Outputs & How to Read Results](manual/en/04-inputs-and-outputs.md)
-- [Chapter 5: Practical Use Cases (9 Workflows)](manual/en/05-use-cases.md)
+- [Chapter 5: Practical Use Cases (11 Workflows)](manual/en/05-use-cases.md)
 - [Chapter 6: CLI Command Reference (All 16 Commands)](manual/en/06-cli-and-queries.md)
 - [Chapter 7: Troubleshooting, Boundaries & Glossary](manual/en/07-troubleshooting.md)
 
