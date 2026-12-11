@@ -4,7 +4,7 @@
 
 **ArchSig** lets you encode the properties you want to preserve in your software as **Laws**, then computes current consistency and feasible changes from source-code observations.
 
-For full walkthroughs, use cases, and command references, see the [English Manual](manual/en/README.md).
+For full walkthroughs, use cases, and command references, see the [English Manual](manual/en/README.md). To understand how ArchSig and the SHIGURE engine differ from static analysis, formal methods, and Lean theorem proving, see [Why ArchSig?](WHY_ARCHSIG.md).
 
 ## Core Capabilities
 
@@ -172,6 +172,10 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
    `archsig diff v1 v2 -H` reports `invariant_fixed` for `BillingRules.balanced`.
 
 ## Documentation
+
+### Positioning & Background
+
+- [Why ArchSig?](WHY_ARCHSIG.md) ([なぜ ArchSig か？](WHY_ARCHSIG.jp.md)) — How ArchSig and the SHIGURE engine differ from static analysis, formal methods, and Lean theorem proving, and how they work together
 
 ### User Manual (English)
 

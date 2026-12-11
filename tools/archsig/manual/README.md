@@ -30,5 +30,7 @@ An extracted ArchSig release archive is self-contained and requires no Python ru
 │   └── ja/                      # Japanese manual
 ├── README.md                    # Bundle overview (English)
 ├── README.jp.md                 # Bundle overview (Japanese)
+├── WHY_ARCHSIG.md               # Positioning & comparison (English)
+├── WHY_ARCHSIG.jp.md            # Positioning & comparison (Japanese)
 └── LICENSE                      # License
 ```

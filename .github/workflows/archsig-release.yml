@@ -108,8 +108,12 @@ jobs:
           cp LICENSE package/LICENSE
           cp tools/archsig/README.md package/README.md
           cp tools/archsig/README.jp.md package/README.jp.md
+          cp tools/archsig/WHY_ARCHSIG.md package/WHY_ARCHSIG.md
+          cp tools/archsig/WHY_ARCHSIG.jp.md package/WHY_ARCHSIG.jp.md
           cp -R tools/archsig/skills package/skills
           cp -R tools/archsig/manual package/manual
+          test -s package/WHY_ARCHSIG.md
+          test -s package/WHY_ARCHSIG.jp.md
           test -s package/skills/archsig-observe/SKILL.md
           test -s package/skills/_shared/scripts/verify-assets.sh
           test -s package/manual/README.md

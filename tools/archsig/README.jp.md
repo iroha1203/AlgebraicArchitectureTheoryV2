@@ -4,7 +4,7 @@
 
 **ArchSig** は、ソフトウェアにおいて守りたい性質を **Law** としてコード化し、ソースコードの観測から、現状の整合性と実現可能な変更を計算するツールです。
 
-詳しい手順・実践利用ケース・コマンドリファレンスは [日本語マニュアル](manual/ja/README.md) を参照してください。
+詳しい手順・実践利用ケース・コマンドリファレンスは [日本語マニュアル](manual/ja/README.md) を参照してください。静的解析・形式手法・Lean 定理証明との違いや立ち位置の解説は [なぜ ArchSig か？](WHY_ARCHSIG.jp.md) にまとめています。
 
 ## 主な機能
 
@@ -172,6 +172,10 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
    `archsig diff v1 v2 -H` で `BillingRules.balanced` が `invariant_fixed`（解消済み）になったことを確認できます。
 
 ## 詳しく読む
+
+### 立ち位置・背景
+
+- [なぜ ArchSig か？](WHY_ARCHSIG.jp.md)（[Why ArchSig?](WHY_ARCHSIG.md)） — 静的解析・形式手法・Lean 定理証明との違い、Lean との役割分担、既存ツールとの連携構想
 
 ### 利用者マニュアル（日本語）
 

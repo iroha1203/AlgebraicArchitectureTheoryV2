@@ -23,7 +23,7 @@ Each archive is self-contained (no Python / Node / Java runtime required) and in
 - `bin/archsig` (`bin/archsig.exe` on Windows)
 - `skills/` (bundled AI agent SKILLs including `archsig-observe/`, specialized SKILLs, and `_shared/` references, scripts, and use-case assets)
 - `manual/` (English and Japanese user manuals)
-- `README.md`, `README.jp.md`, `LICENSE`
+- `README.md`, `README.jp.md`, `WHY_ARCHSIG.md`, `WHY_ARCHSIG.jp.md`, `LICENSE`
 
 ## Getting Started
 
