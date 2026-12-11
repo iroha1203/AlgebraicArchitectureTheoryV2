@@ -1,6 +1,6 @@
 # ArchSig Manual
 
-Welcome to the ArchSig user manual. ArchSig is an AI-native architecture verification CLI with the built-in algebraic and constraint solver engine **SHIGURE**, designed to operate with Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, and auto-managed `archsig.lock`) through the bundled AI agent SKILL (`skills/archsig-observe/`) as well as directly from the command line across all 16 commands.
+Welcome to the ArchSig user manual. ArchSig is an AI-native architecture verification CLI with the built-in algebraic and constraint solver engine **SHIGURE**, designed to operate with Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, and auto-managed `archsig.lock`) through the bundled AI agent SKILLs (`skills/`, including `archsig-observe/` and specialized SKILLs) as well as directly from the command line across all 16 commands.
 
 ## Choose Your Language / 言語を選択
 
@@ -17,11 +17,18 @@ An extracted ArchSig release archive is self-contained and requires no Python ru
 ├── bin/
 │   └── archsig                  # Standalone CLI executable (archsig.exe on Windows)
 ├── skills/
-│   └── archsig-observe/         # Bundled AI agent SKILL, references, verify-assets.sh, and UC-1..UC-9 DSL assets
+│   ├── _shared/                 # Shared references, scripts/verify-assets.sh, and UC-1..UC-10 + negative DSL assets
+│   ├── archsig-observe/         # Integrated all-in-one AI agent SKILL
+│   ├── archsig-spec-check/      # Spec / PRD / rule compliance SKILL
+│   ├── archsig-diff-check/      # PR / diff compliance and impact SKILL
+│   ├── archsig-design-explore/  # Repair / design / migration exploration SKILL
+│   ├── archsig-visualize/       # Architecture HTML visualization SKILL
+│   └── archsig-help/            # Read-only SKILL & CLI advisor
 ├── manual/
 │   ├── README.md                # This file
 │   ├── en/                      # English manual
 │   └── ja/                      # Japanese manual
-├── README.md                    # Bundle overview
+├── README.md                    # Bundle overview (English)
+├── README.jp.md                 # Bundle overview (Japanese)
 └── LICENSE                      # License
 ```

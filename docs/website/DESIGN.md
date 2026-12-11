@@ -80,9 +80,8 @@ v2 の route 設計は開始時の計画で確定する。
 
 `/archsig/examples/` は廃止し getting-started へ 301(one-cent drift が代表例になった)。
 `/archsig/archview/viewer/` は passthrough copy(Eleventy template 処理から除外)で、
-コミット済みの実 `archsig analyze` 出力(viewer-data / summary / manifest ×3 frame)+
-`archview.html` + `archview-sequence.json` を配信する。viewer data を更新するときは
-`tools/archsig/examples/practical-rust-service/` の3状態を `analyze` し直して差し替える。
+旧 v0.5.0 時点でコミット済みのデモ出力と `archview.html` + `archview-sequence.json` を
+配信している（`#7035` の v0.6.0 公開面刷新まで凍結扱い。旧ツール・旧サンプルディレクトリは撤去済み）。
 
 ### Outreach
 

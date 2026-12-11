@@ -52,7 +52,7 @@
 ドキュメントのみの変更でも、AAT の定理状態、ツールスキーマ、website の公開文面への影響を確認する。
 PR 前の共通チェックは [Workflow guideline](../workflow/guideline.md) の「PR 前の共通確認」に従う。
 
-Lean ソースや FieldSig の挙動に触れた場合は、変更範囲に応じて単一ファイル確認、対象モジュールの
+Lean ソースに触れた場合は、変更範囲に応じて単一ファイル確認、対象モジュールの
 ビルド、必要な監査を選ぶ（Lean build の必須規則は
 [AAT guideline](../aat/guideline.md) の「Lean build 運用(hard rule)」にある）。
 

@@ -72,7 +72,7 @@ This release line was verified with:
 
 ## Boundaries
 
-ArchSig guarantees that its computed conclusions (`verified`, `refuted`, `undetermined`, repair candidates, and `proof_scope`) follow deterministically from the supplied Atom definitions, Laws, and ArchMap observations under the stated applicability conditions.
+ArchSig guarantees that its computed conclusions (`established`, `refuted`, `undetermined`, repair candidates, and `proof_scope`) follow deterministically from the supplied Atom definitions, Laws, and ArchMap observations under the stated applicability conditions.
 
 - Fidelity of observations to real source code is tracked via `archsig.lock` freshness checks and re-observation (bundled SKILL / human review), rather than assumed by the solver alone.
 - Unobserved values are never filled with zero or false; inputs outside applicability conditions, missing observations, or budget limits return typed `undetermined` results (exit `2`) with reason codes and `next_actions`.
