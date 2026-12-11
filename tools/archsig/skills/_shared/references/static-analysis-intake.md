@@ -81,7 +81,7 @@ Anchor each package's `Imports` against the package `GoFiles[0]:1-1` (or AST imp
 
 Parse deterministic schema constraints from OpenAPI YAML/JSON or SQL `CREATE TABLE` (`NOT NULL`, `CHECK`, `FOREIGN KEY`) as `specification via human_adopted` (after confirmation), and keep diverging runtime/code bounds in `candidate` (`proposed via llm_candidate`) so `archsig triage` highlights spec-vs-code mismatches cleanly:
 
-```archmap
+```archsig
 origin spec_ddl specification via human_adopted @ "db/schema.sql:12-18";
 origin code_llm proposed via llm_candidate @ "src/orders.rs:40-48" note "unvalidated discount cap";
 ```
