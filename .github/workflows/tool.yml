@@ -9,13 +9,9 @@ on:
 
 jobs:
   archsig:
-    name: archsig cargo test (${{ matrix.partition }}/6)
+    name: archsig cargo test
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        partition: [1, 2, 3, 4, 5, 6]
     env:
       CARGO_INCREMENTAL: 0
     steps:
@@ -30,4 +26,4 @@ jobs:
       - name: Test ArchSig
         run: >-
           cargo nextest run --manifest-path tools/archsig/Cargo.toml --locked
-          --no-fail-fast --partition count:${{ matrix.partition }}/6
+          --no-fail-fast
