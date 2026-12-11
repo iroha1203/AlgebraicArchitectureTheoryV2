@@ -13,12 +13,14 @@
 
 ## 基礎概念
 
-- **AAT**: Atom と Law からアーキテクチャの幾何を構成する純粋数学理論（[理論本文](docs/aat/algebraic_geometric_theory/README.md)）。
+- **AAT**: 代数的アーキテクチャ論（Algebraic Architecture Theory）。Atom と Law からアーキテクチャの幾何を構成する純粋数学理論（[理論本文](docs/aat/algebraic_geometric_theory/README.md)）。
+- **SHIGURE**: スキームやスタックを取り入れた最新版 AAT（Lean 形式化は `Formal/SHIGURE/`）。
+- **SHIGURE エンジン**: SHIGURE の Rust 実装。
+- **ArchSig**: SHIGURE エンジンを搭載した CLI ツール（現行実装は `tools/archsig`）。Atom 定義・Law・ArchMap から局所構造・診断・修復候補・必要観測を計算する。
 - **SFT**: 開発の成果物や実践が、ソフトウェア進化で到達しうる未来をどう変えるかを扱う理論。
 - **ArchMap**: Law に基づいて観測した Atom を、ソース参照と由来（静的解析・実行観測・LLM 読解候補・人間採用）とあわせて記録する有限の成果物。
 - **Law**: 特定のコード実体から独立に、設計上の区別・関係・制約・許容変換などを宣言する規則。
-- **ArchSig**: Atom 定義・Law・ArchMap から局所構造・診断・修復候補を計算する Rust ツール（現行実装は `tools/archsig`）。
-- **Lean 形式化**（`Formal/`）: AAT の語彙で述べられる命題だけを形式化する領域。
+- **Lean 形式化**（`Formal/`）: AAT / SHIGURE の語彙で述べられる命題だけを形式化する領域。
 - **Website**: AAT・SFT・ツールを公開向けに紹介するウェブページ群。
 
 ## モノレポの地図と guideline ルーティング

@@ -91,6 +91,10 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 
 | English | Japanese | Role |
 | --- | --- | --- |
+| AAT (Algebraic Architecture Theory) | AAT（代数的アーキテクチャ論） | Mathematical theory constructing architecture geometry from Atoms and Laws |
+| SHIGURE | SHIGURE | The latest edition of AAT incorporating schemes and stacks |
+| SHIGURE engine | SHIGURE エンジン | The Rust implementation of SHIGURE |
+| ArchSig | ArchSig | The CLI tool powered by the SHIGURE engine |
 | Schema (`*.atoms`) | スキーマ / Atom 定義 | Shared types, meanings, ownership, alignments |
 | Law (`*.law`) | 設計ルール / Law | 7-primitive architecture specification |
 | ArchMap (`*.archmap`) | 観測データ / ArchMap | Source-anchored facts, candidates, interpretations, traces |

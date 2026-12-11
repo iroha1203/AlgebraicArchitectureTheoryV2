@@ -100,7 +100,7 @@ Review / CI controls transitions.
 | --- | --- | --- |
 | AAT | Atom 公理系から生成される architecture object を、AAT site、sheaf、law algebra、obstruction ideal sheaf、lawful locus、architecture scheme、Čech descent へ持ち上げる代数幾何的・形式的・証明可能な核。 | `docs/aat/algebraic_geometric_theory/README.md` |
 | AAT / SFT Interface | AAT から SFT への片方向依存と主張範囲の規律。 | `docs/sft/aat_interface.md` |
-| ArchSig | 共通の Atom 定義・Law・ArchMap から対象・操作・対応・局所構造・診断・修復候補を計算する Rust ツール基盤。 | `docs/tool/` |
+| ArchSig | SHIGURE エンジンを搭載した CLI ツール。共通の Atom 定義・Law・ArchMap から対象・操作・対応・局所構造・診断・修復候補を計算する。 | `docs/tool/` |
 | SFT | 大域的・力学的・予測的・制御的な上位理論。 | `docs/sft/software_field_theory.md` |
 | AI-driven Development | SFT の予測と AAT の定理の仮定の中で変更操作を生成する制御対象。 | `docs/sft/software_field_theory.md`, tooling / AIR docs |
 
