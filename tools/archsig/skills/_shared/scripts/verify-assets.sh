@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 5 SKILLs)
+# Verify all bundled ArchSig 0.6.0 SKILL assets (UC-1..UC-10, negative contracts, and all 6 SKILLs)
 # against a real archsig 0.6.0 binary in an isolated working directory.
 # Usage: sh _shared/scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
@@ -224,6 +224,10 @@ run_expect "uc1_rec_bad" 0 "$ws" "$cli" record \
 run_expect "uc1_ver_bad" 1 "$ws" "$cli" verify --snapshot v2
 assert_contains "uc1_ver_bad" '"verdict":"refuted"'
 assert_contains "uc1_ver_bad" '"path":"src/invoice.rs"'
+run_expect "uc1_ver_max_viol" 1 "$ws" "$cli" verify --snapshot v2 --max-violations 1
+assert_contains "uc1_ver_max_viol" '"verdict":"refuted"'
+run_expect "uc1_ver_all_viol" 1 "$ws" "$cli" verify --snapshot v2 --all-violations
+assert_contains "uc1_ver_all_viol" '"verdict":"refuted"'
 pass_case "uc1"
 
 # UC-2: missing -> plan-obs --from, partial conflict, --all-words, --closed-scope
@@ -250,8 +254,12 @@ assert_contains "uc3_solve" '"verdict":"established"'
 h_slv=$(extract_handle "$work/uc3_solve.stdout")
 run_expect "uc3_show" 0 "$ws" "$cli" show "${h_slv}#0"
 assert_contains "uc3_show" '"verdict":"established"'
+run_expect "uc3_explain" 0 "$ws" "$cli" explain "${h_slv}#0"
+assert_contains "uc3_explain" '"verdict":"established"'
 run_expect "uc3_ver_on" 0 "$ws" "$cli" verify --on "${h_slv}#0"
 assert_contains "uc3_ver_on" '"verdict":"established"'
+run_expect "uc3_why_not" 1 "$ws" "$cli" solve --change Rules.fix_pair --snapshot v0 --target Rules.sum_eq --why-not x1.a=1,x1.b=1
+assert_contains "uc3_why_not" '"verdict":"refuted"'
 run_expect "uc3_unsat" 1 "$ws" "$cli" solve --change Rules.unsat_chg --snapshot v0 --diagnose
 assert_contains "uc3_unsat" '"verdict":"refuted"'
 run_expect "uc3_optimize" 0 "$ws" "$cli" solve --change Rules.fix_pair --snapshot v0 --target Rules.sum_eq --optimize scope,cost

@@ -65,7 +65,7 @@ Pick the command chain matching the user's design question (never select interna
   ```sh
   "$cli" compose --workspace "$ws/archsig.workspace" --internal-replace --expose <Law.pub> --before-law <ModA> --after-law <ModB> --snapshot <snap>
   "$cli" compose --workspace "$ws/archsig.workspace" --visibility --expose <Law.pub> --change <Law.chg> --snapshot <snap>
-  "$cli" compose --workspace "$ws/archsig.workspace" --migrate <Law.mig> [--correspondence <Law.c>] --max-steps N --snapshots <snap>
+  "$cli" compose --workspace "$ws/archsig.workspace" --migrate <Law.mig> [--correspondence <Law.c>] --max-steps N --snapshot <snap>
   "$cli" compose --workspace "$ws/archsig.workspace" --compare-reading --coarse <ModA> --fine <ModB> [--coeff-target Fp(2)]
   ```
 

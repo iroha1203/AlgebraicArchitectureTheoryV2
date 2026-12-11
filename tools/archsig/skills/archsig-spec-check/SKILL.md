@@ -29,7 +29,7 @@ Follow the 3-step binary resolution (`$ARCHSIG_BIN` -> `"$skill/../../bin/archsi
 
 Read the provided specification, PRD, ADR, or coding rule document and separate:
 
-1. **Domain vocabulary (`*.atoms`)**: Entities, enums (`data`), structural edges (`Ref`, `Owned`, `arrow`), and value fields (`Z`, `Q`, `Bool`, `String`, `Set`, `Map`). Never put verdict/conclusion fields (`is_violation`, `passes_rule`, etc.) in schemas.
+1. **Domain vocabulary (`*.atoms`)**: Entities, enums (`data`), structural edges (`Ref`, `Owned`, `arrow`), and value fields (`Z`, `Q`, `Bool`, `Text`, `Set`, `Map`). Never put verdict/conclusion fields (`is_violation`, `passes_rule`, etc.) in schemas.
 2. **Enforceable rules (`*.law`)**: Express each requirement as `invariant required` (with `when` preconditions so non-matching subjects evaluate to `not_applicable` rather than false failures) and helper `view`s.
 3. **Rule provenance & ambiguity gate (`adopt_required_law`)**:
    - Rules explicitly mandated by the spec/PRD -> `invariant required`.

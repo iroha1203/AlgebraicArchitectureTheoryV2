@@ -45,7 +45,7 @@ See [Core Rules](core-rules.md) for the single source of truth on binary resolut
 "$cli" compose --internal-replace --expose Boundary.pub_api --before-law BeforeLaw --after-law AfterLaw --snapshot v1
 
 # 5. Plan bounded staged migration (concurrent width, bridges, optimal path)
-"$cli" compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 4 --snapshots v_inv
+"$cli" compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 4 --snapshot v_inv
 
 # 6. Compare coarse vs fine rule formulations
 "$cli" compose --compare-reading --coarse CoarseLaw --fine FineLaw --correspondence OrgRules.link_map --snapshot v1

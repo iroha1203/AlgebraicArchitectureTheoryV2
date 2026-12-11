@@ -132,7 +132,7 @@ After source files change, follow the 4-stage guardrail in [Core Rules](../_shar
 
 ## 5. Bundled Unified DSL Assets and Smoke Verification
 
-Run [verify-assets.sh](../_shared/scripts/verify-assets.sh) in an isolated temp directory (never inside `skills/`) to verify all 10 use-case fixtures, separated `--root`/`--dir` `init`/`record --batch`/`tla export`+`ingest`, targeted `--rehash --anchor`, negative contracts, and Markdown relative links across all 5 SKILLs:
+Run [verify-assets.sh](../_shared/scripts/verify-assets.sh) in an isolated temp directory (never inside `skills/`) to verify all 10 use-case fixtures, separated `--root`/`--dir` `init`/`record --batch`/`tla export`+`ingest`, targeted `--rehash --anchor`, negative contracts, and Markdown relative links across all 6 SKILLs:
 
 ```sh
 sh "$skill/../_shared/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
