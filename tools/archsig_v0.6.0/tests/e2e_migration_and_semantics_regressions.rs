@@ -40,7 +40,7 @@ fn wire_get<'a>(doc: &'a WireJson, key: &str) -> &'a WireJson {
 }
 
 #[test]
-fn real_binary_issue7012_all_four_regressions() -> TRes {
+fn cli_inproc_issue7012_all_four_regressions() -> TRes {
     // --- 1a. 移行計画: 幅制限あり -> 実行可能経路 0 件で Refuted・候補 0 件 ---
     let ws1a = TempWs::new("i7012_mig_a")?;
     setup_app_ws(
@@ -390,7 +390,7 @@ archmap M using App {
 }
 
 #[test]
-fn real_binary_issue7012_review_round2_regressions() -> Result<(), Box<dyn std::error::Error>> {
+fn cli_inproc_issue7012_review_round2_regressions() -> Result<(), Box<dyn std::error::Error>> {
     // --- F-1a: partial 経路で成立済み exists 不変条件があっても確実な partial 反証を潰さない ---
     let ws_f1a = TempWs::new("i7012_r2_f1a")?;
     let sch_opt = r#"
