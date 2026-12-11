@@ -88,16 +88,9 @@ become reachable.
 
 ## Tooling
 
-The repository includes a set of tools that connect AAT and SFT to real codebases
-and development artifacts:
+The repository includes tooling that connects AAT to real codebases:
 
-- **ArchSig**: A deterministic Rust engine that computes structures, Law checks,
-  diagnostics, repair candidates, and required observations from Atom definitions,
-  Laws, and ArchMap evidence.
-- **ArchView**: Visualizes ArchMap Atom geometry and overlays ArchSig analysis
-  results, linking findings back to source locations.
-- **FieldSig**: Combines ArchSig measurement outputs with development workflow
-  evidence for SFT-oriented evolution measurement.
+- **ArchSig** (`tools/archsig/`): A deterministic Rust engine (with the built-in SHIGURE solver) that computes structures, Law checks, diagnostics, repair candidates, and required observations from Atom definitions, Laws, and ArchMap evidence.
 
 See [Tooling Documentation](docs/tool/README.md) for specifications, build steps,
 and usage.
@@ -125,7 +118,7 @@ lake build +Formal.SHIGURE
 | `docs/tool/` | Tool concepts, specifications, and usage | [Tooling Documentation](docs/tool/README.md) |
 | `docs/reports/` | Fixed experiment reports and evidence | [Reports](docs/reports/README.md) |
 | `Formal/` | Lean 4 formalization (`Formal/SHIGURE/`) | [Formal/SHIGURE.lean](Formal/SHIGURE.lean) |
-| `tools/` | Implementations of ArchSig, ArchView, and FieldSig | [Tooling Documentation](docs/tool/README.md) |
+| `tools/` | Implementation of ArchSig (`tools/archsig/`) | [Tooling Documentation](docs/tool/README.md) |
 | `website/` | Public site built with Eleventy (Cloudflare Pages) | [website/src/index.html](website/src/index.html) |
 | `outreach/` | Articles, papers, and monograph PDF pipeline | [outreach/README.md](outreach/README.md) |
 | `research/` | Research goals, explorations, and `research/lean/` | [research/README.md](research/README.md) |

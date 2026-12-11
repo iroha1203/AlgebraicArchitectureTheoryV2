@@ -153,16 +153,17 @@ Definition
 
 ## ArchSig page の参照元対応
 
+`website/src/archsig/**` は v0.6.0 公開面への刷新対象（#7035）であり、一次参照元は `docs/tool/` の現行 v0.6.0 仕様群と `tools/archsig/` に置く。
+
 | Website page | Primary source documents | Role |
 | --- | --- | --- |
-| `/archsig/` | `tools/archsig/examples/practical-rust-service/README.md`, `.github/workflows/archsig-release.yml`(bundle 構成) | one-cent drift landing、三分業、Skill 5本、install。 |
-| `/archsig/getting-started/` | `tools/archsig/examples/practical-rust-service/`(script+実出力), `tools/archsig/skills/*/SKILL.md` | 実走確認済み Quick Start。 |
-| `/archsig/concepts/` | `docs/tool/archmap_lawpolicy_archsig_responsibility_charter.md`, `docs/tool/archsig_gate_policy.md`, `docs/tool/archsig_compare.md` | 三層責務、5値 verdict、comparability、判断不能の扱い。 |
-| `/archsig/contracts/` | `tools/archsig/skills/*/SKILL.md`, `docs/tool/law_policy.md`, `docs/tool/archsig_gate_policy.md` | 入力 artifact authoring。 |
-| `/archsig/analyses/` | `tools/archsig/src/ag_measurement.rs`(evaluator registry+theoremRef), 数学本文第II〜V・VII・VIII・X部 | evaluator カタログ+理論参照。 |
-| `/archsig/manual/` | `tools/archsig/docs/artifacts-and-boundaries.md`, 実 run 出力(readThisFirst / ruleOutcomes 抜粋) | artifact reading manual+レシピ。 |
-| `/archsig/reference/` | `tools/archsig/docs/commands.md`, `archsig --help`(全 subcommand), `main.rs`(exit codes) | command / schema / exit code reference。 |
-| `/archsig/archview/` | `tools/archview/README.md` | ArchView 解説+live demo。 |
+| `/archsig/` | `tools/archsig/README.md`, `docs/tool/archsig_v0_6_0_concept.md`, `.github/workflows/archsig-release.yml` | ArchSig v0.6.0 製品概要、同梱 SKILL 群、インストール。 |
+| `/archsig/getting-started/` | `tools/archsig/manual/en/02-quickstart.md`, `tools/archsig/skills/*/SKILL.md` | Quick Start と同梱 SKILL ワークフロー。 |
+| `/archsig/concepts/` | `docs/tool/guideline.md`, `docs/tool/archsig_v0_6_0_concept.md`, `docs/tool/archsig_terminology.md` | 三層分離、判断不能（`undetermined`）規律、用語基準。 |
+| `/archsig/contracts/` | `docs/tool/archsig_v0_6_0_io/definitions.md`, `docs/tool/archsig_v0_6_0_io/inputs.md`, `docs/tool/archsig_v0_6_0_io/law.md` | Unified DSL 入力仕様（`.atoms` / `.law` / `.archmap`）。 |
+| `/archsig/analyses/` | `docs/tool/archsig_v0_6_0_io/computations.md`, `docs/tool/archsig_tla_bridge.md` | SHIGURE 計算核・TLA+ 双方向連携。 |
+| `/archsig/manual/` | `tools/archsig/manual/en/README.md`, `tools/archsig/manual/ja/README.md` | ユーザーマニュアルと実践ユースケース。 |
+| `/archsig/reference/` | `docs/tool/archsig_v0_6_0_io/execution.md`, `docs/tool/archsig_v0_6_0_io/results.md`, `archsig --help` | 16 コマンド・`archsig.response/1`・終了コードリファレンス。 |
 
 ArchSig reference pages では、観測と法・方程式の二系統から計算する計測層という
 肯定形 identity を先に置き、結論の近くで次の誤解を防ぐ:
@@ -177,7 +178,7 @@ measured zero と unmeasured は異なる / policy pass は architecture lawfuln
 | `/aat/` Part V〜X+付録 | 実装済み | 数学本文第V〜X部と付録の publication edition | 数学本文改訂時に同期 |
 | `/aat/related-work/`, `/aat/status/`, `/aat/formal-anchors/` | 実装済み | AG 基準の関連研究・status・形式化の参照索引 | Lean source更新時に同期 |
 | `/sft/**` | 実装済み | SFT publication edition | SFT本文改訂時に同期 |
-| `/archsig/**` | 実装済み | v0.5.0 製品マニュアル 8 route(concepts / contracts / archview live demo 含む) | tooling仕様更新時に同期。viewer data はデモ3状態の再 analyze で差し替え |
+| `/archsig/**` | 実装済み（v0.6.0 刷新待ち: #7035） | v0.6.0 製品仕様へ同期予定 | #7035 で v0.6.0 の Unified DSL・16 コマンド・同梱 SKILL に合わせて刷新 |
 | `/outreach/` | 実装済み | 外部記事 hub | 記事追加時に更新 |
 
 ## phase 管理

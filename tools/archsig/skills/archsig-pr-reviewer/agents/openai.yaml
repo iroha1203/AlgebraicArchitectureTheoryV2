@@ -1,3 +1,0 @@
-agents:
-  - id: openai
-    default_prompt: "Use ArchSig compare and gate reports, read the changed code, and explain bounded review focus in human language."

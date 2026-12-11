@@ -1,10 +1,10 @@
 # Tooling 編集ガイドライン
 
-この文書は、`tools/`（主対象は ArchSig v0.6.0: `tools/archsig_v0.6.0/`、および `tools/archview/`・`tools/fieldsig/`）と `docs/tool` を編集するときの作業方針を定める。
+この文書は、`tools/`（現行実装は ArchSig v0.6.0: `tools/archsig/`）と `docs/tool` を編集するときの作業方針を定める。
 
 ## 位置づけ
 
-- ArchSig の製品像は [ArchSig v0.6.0 製品コンセプト](archsig_v0_6_0_concept.md) に、コマンド・入出力・計算仕様の詳細は [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md) と [クレート README](../../tools/archsig_v0.6.0/README.md) に置く。
+- ArchSig の製品像は [ArchSig v0.6.0 製品コンセプト](archsig_v0_6_0_concept.md) に、コマンド・入出力・計算仕様の詳細は [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md) と [クレート README](../../tools/archsig/README.md) に置く。
 - 外向け文書・同梱 SKILL・CLI のテキスト出力・QA やレビューの報告で使う語彙の基準は [ArchSig 公開用語集](archsig_terminology.md) に従う。
 - このガイドラインには作り方の規律を書き、仕様の詳細は上記仕様書群に置く。
 - 文書と作業記録の分担は [Workflow guideline](../workflow/guideline.md) の
@@ -83,7 +83,7 @@
 - ツールのテストは、そのツール自身の計算と出力を確かめる。
 - テスト入力と期待値は、README・仕様書・website の本文から独立したフィクスチャと明示的な引数で用意し、文書の編集から独立して製品テストが成立する構成を保つ。
 - ArchSig のテストは、[ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md) と公開仕様（contract）に定められた振る舞いを検証する。
-- 検証コマンドは変更したワークスペースの manifest を対象とする（ArchSig v0.6.0 は `tools/archsig_v0.6.0/Cargo.toml`、FieldSig は `tools/fieldsig/Cargo.toml`）。
+- 検証コマンドは変更したワークスペースの manifest を対象とする（ArchSig v0.6.0 は `tools/archsig/Cargo.toml`）。
 
 ### テストの書き方
 

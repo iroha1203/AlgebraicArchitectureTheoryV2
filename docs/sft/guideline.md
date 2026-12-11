@@ -59,5 +59,4 @@ Lean ソースや FieldSig の挙動に触れた場合は、変更範囲に応�
 ```bash
 lake env lean <target-file>
 lake build <module>
-cargo test --manifest-path tools/fieldsig/Cargo.toml
 ```

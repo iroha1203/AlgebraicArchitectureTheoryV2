@@ -43,12 +43,12 @@
 リポジトリルートで実行します。Rust 2024 edition 対応のツールチェーンを使用してください。
 
 ```bash
-cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --locked
-export PATH="$PWD/tools/archsig_v0.6.0/target/release:$PATH"
+cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
+export PATH="$PWD/tools/archsig/target/release:$PATH"
 archsig version
 ```
 
-（開発ビルドは `--release` なしで `tools/archsig_v0.6.0/target/debug` に出力されます）
+（開発ビルドは `--release` なしで `tools/archsig/target/debug` に出力されます）
 
 ### 推奨ルート: 同梱 SKILL 群から始める
 

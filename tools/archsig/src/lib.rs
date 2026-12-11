@@ -1,96 +1,160 @@
-#![recursion_limit = "256"]
+//! `archsig` CLI バイナリの補助境界（プラットフォーム制御・シグナル駆動プロセス実行）。
+pub mod platform;
 
-mod ag_measurement;
-mod archmap;
-mod compare;
-mod gate;
-mod law_execution;
-mod law_policy;
-mod law_surface;
-mod normalizer;
-mod policy_bundle;
-mod saga;
-mod saga_complex;
-mod view_model;
+use archsig_ir::{IssueItem, ResponseEnvelope, Verdict, WireJsonExt};
+use platform::{PlatformError, ProcessSignals};
+use std::ffi::OsString;
+use std::path::PathBuf;
 
-mod schema;
-mod schema_catalog;
-mod validation;
+pub fn build_error_envelope(
+    verdict: Verdict,
+    code: &str,
+    message: impl Into<String>,
+) -> ResponseEnvelope {
+    let message = message.into();
+    ResponseEnvelope::error(
+        "cli",
+        verdict,
+        message.clone(),
+        vec![IssueItem {
+            code: code.to_owned(),
+            message,
+            path: None,
+            line: None,
+            col: None,
+        }],
+    )
+}
 
-pub use ag_measurement::{
-    build_foundation_measurement_packet_v1, build_insight_brief_v1, build_insight_report_v1,
-    build_measurement_summary_v1, build_measurement_viewer_data_v1,
-    selected_measurement_profile_v1, validate_measurement_packet_value_v1,
-};
-pub use archmap::{
-    compare_archmap_v2_doctrine, source_ref_line_base, static_aat_atom_binding_vocabulary_v1,
-    static_aat_atom_vocabulary_v1, validate_archmap_v2_report,
-};
-pub use compare::build_comparison_artifacts_v1;
-pub use gate::{build_gate_report_v1, validate_gate_policy_v1};
-pub use law_policy::{
-    expand_law_policy_v1, is_compatible_evaluator_condition, static_law_evaluator_registry_v1,
-    validate_law_policy_v1_report, validate_law_policy_v1_report_with_profiles,
-    validate_measurement_profile_v1_checks,
-};
-pub use law_surface::{
-    LAW_EQUATION_SURFACE_V1_SCHEMA, LAW_EQUATION_SURFACE_VALIDATION_REPORT_SCHEMA,
-    LAW_SURFACE_BINDING_VOCABULARY_SCHEMA, LawBindingV1, LawEquationSurfaceV1, LawEquationV1,
-    LawForbiddenSupportGeneratorV1, LawQuotientSheafConditionV1, LawSurfaceBindingPairV1,
-    LawSurfaceBindingVocabularyV1, LawSurfaceValidationInputV1, LawSurfaceValidationReportV1,
-    LawSurfaceValidationSummaryV1, LawWitnessVariableV1, static_law_surface_binding_vocabulary_v1,
-    validate_law_surface_stage3_against_archmap_v1, validate_law_surface_v1_report,
-};
-pub use normalizer::normalize_archmap_v2;
-pub use policy_bundle::{
-    ARCHSIG_POLICY_BUNDLE_V1_SCHEMA, ARCHSIG_POLICY_BUNDLE_VALIDATION_REPORT_SCHEMA,
-    ArchSigPolicyBundleV1, ComponentFingerprintsV1, build_policy_bundle, component_fingerprints,
-    resolve_and_verify_policy_bundle,
-};
-pub(crate) use schema::*;
-pub use schema::{
-    AAT_ATOM_VOCABULARY_V1_SCHEMA, ARCHMAP_V2_SCHEMA, ARCHMAP_VALIDATION_REPORT_SCHEMA_VERSION,
-    ARCHSIG_AG_MEASUREMENT_FOUNDATION_READY_UNDER_PROFILE, ARCHSIG_ANALYSIS_CONCLUSION_CODES,
-    ARCHSIG_ARCHMAP_DIFF_V1_SCHEMA, ARCHSIG_ATOM_VIEWER_DATA_SCHEMA_VERSION,
-    ARCHSIG_BOUNDARY_STATEMENT_V1_SCHEMA, ARCHSIG_CECH_COVER_SHAPE_EXCLUDES_GLUING_OBSTRUCTION,
-    ARCHSIG_CLASS_ZERO_TRANSPORTED_UNDER_CHECKED_REFINEMENT,
-    ARCHSIG_COMPARISON_CLASS_TRANSPORT_CONCLUSION_CODES, ARCHSIG_COMPARISON_CONCLUSION_CODES,
-    ARCHSIG_COMPARISON_MEASURED_OBSTRUCTION_NO_LONGER_RECORDED_AFTER_CHANGE,
-    ARCHSIG_COMPARISON_MEASURED_OBSTRUCTION_RECORDED_AFTER_CHANGE,
-    ARCHSIG_COMPARISON_NO_NEW_MEASURED_OBSTRUCTION_RECORDED, ARCHSIG_COMPARISON_REPORT_V1_SCHEMA,
-    ARCHSIG_COMPARISON_RUNS_NOT_COMPARABLE_WITHOUT_COMPARISON_DATA,
-    ARCHSIG_DISPLAYED_LAWS_HOLD_ON_SELECTED_CHARTS, ARCHSIG_GATE_BLOCKED_BY_GATE_POLICY,
-    ARCHSIG_GATE_NOT_EVALUABLE, ARCHSIG_GATE_PASS_WITHIN_GATE_POLICY,
-    ARCHSIG_GATE_POLICY_V1_SCHEMA, ARCHSIG_GATE_REPORT_DECISIONS, ARCHSIG_GATE_REPORT_V1_SCHEMA,
-    ARCHSIG_MEASURED_AG_OBSTRUCTION_UNDER_PROFILE, ARCHSIG_MEASURED_H1_OBSTRUCTION_UNDER_PROFILE,
-    ARCHSIG_MEASURED_LAW_DEFECT_AT_CHART, ARCHSIG_MEASURED_NONGLUING_RESIDUAL_CLASS,
-    ARCHSIG_MEASUREMENT_PACKET_V1_SCHEMA, ARCHSIG_NO_MEASURED_H1_OBSTRUCTION_UNDER_PROFILE,
-    ARCHSIG_REPAIR_TARGETS_IDENTIFIED, ARCHSIG_RUN_MANIFEST_SCHEMA_VERSION,
-    ARCHSIG_SAGA_CONCLUSION_CODES, ARCHSIG_SAGA_MEASURED_NONGLUING_RESIDUAL,
-    ARCHSIG_SAGA_REPAIR_GLUES_WITHIN_SELECTED_COMPLEX,
-    ARCHSIG_VALIDATION_FAILED_BEFORE_MEASUREMENT, AatAtomVocabularyEntryV1,
-    AatAtomVocabularyPairV1, AatAtomVocabularyV1, AgAnalyticReadingV1, AgAssumptionLedgerEntryV1,
-    AgStructuralVerdictV1, AgVerdictDataV1, ArchMapAtomV2, ArchMapContextV2, ArchMapCoverV2,
-    ArchMapDocumentV2, ArchMapExtractionDoctrineRefV2, ArchMapSource, ArchMapSourceRef,
-    ArchMapValidationReportV2, ArchMapValidationSummaryV2, ArchSigArtifactValidationResultV1,
-    ArchSigAtomViewerAtomNodeV1, ArchSigAtomViewerDataV1, ArchSigAtomViewerEdgeV1,
-    ArchSigAtomViewerLayoutSettingsV1, ArchSigAtomViewerMoleculeGroupV1,
-    ArchSigAtomViewerOmittedDetailCountsV1, ArchSigAtomViewerSourceArtifactRefsV1,
-    ArchSigAtomViewerTruncationPolicyV1, ArchSigAtomViewerVisualV1, ArchSigMeasurementPacketV1,
-    ArchSigRunManifestRawArtifactPathsV1, ArchSigRunManifestV1,
-    ArchSigRunManifestValidationReportPathsV1, ArchSigRunManifestValidationResultSummaryV1,
-    BoundaryStatementV1, ExpandedLawPolicyEntryV1, LAW_POLICY_V1_SCHEMA,
-    LAW_POLICY_VALIDATION_REPORT_SCHEMA_VERSION, LawEvaluatorManifestV1, LawEvaluatorRegistryV1,
-    LawPolicyBasisLedgerEntryV1, LawPolicyBasisManifestV1, LawPolicyDocumentV1, LawPolicyEntryV1,
-    LawPolicyPackEntryV1, LawPolicyPackManifestV1, LawPolicyValidationInputV1,
-    LawPolicyValidationReportV1, LawPolicyValidationSummaryV1, MEASUREMENT_PROFILE_V1_SCHEMA,
-    MeasurementProfileFiniteBoundsV1, MeasurementProfileV1, MeasurementProfileWitnessV1,
-    NORMALIZED_ARCHMAP_V2_SCHEMA, NormalizedArchMapSummaryV2, NormalizedArchMapV2,
-    NormalizedAtomV2, NormalizedContextV2, NormalizedCoverV2,
-    SCHEMA_VERSION_CATALOG_SCHEMA_VERSION, SchemaVersionCatalogV0, ValidationCheck,
-    ValidationExample,
-};
-pub use schema_catalog::static_schema_version_catalog;
-pub use view_model::{
-    ARCHSIG_MEASUREMENT_VIEW_MODEL_SCHEMA_VERSION, build_measurement_view_model_v1,
-};
+fn deliver_envelope_stdout_or_stderr_fallback(env: &ResponseEnvelope) -> u8 {
+    let line = format!("{}\n", env.to_wire_json().to_canonical_json_line());
+    match platform::write_stdout_bytes(line.as_bytes()) {
+        Ok(()) => env.exit_code,
+        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => 141,
+        Err(err) => {
+            let fallback = build_error_envelope(
+                Verdict::Error,
+                "cli.stdout_write_failed",
+                format!("cannot write stdout: {err}"),
+            );
+            let fallback_line = format!("{}\n", fallback.to_wire_json().to_canonical_json_line());
+            match platform::write_stderr_bytes(fallback_line.as_bytes()) {
+                Ok(()) => fallback.exit_code,
+                Err(serr) if serr.kind() == std::io::ErrorKind::BrokenPipe => 141,
+                Err(_) => fallback.exit_code,
+            }
+        }
+    }
+}
+
+fn deliver_stderr_failure_after_stdout_error(code: &str, err: &std::io::Error) -> u8 {
+    let env = build_error_envelope(Verdict::Error, code, format!("cannot write stdout: {err}"));
+    let line = format!("{}\n", env.to_wire_json().to_canonical_json_line());
+    match platform::write_stderr_bytes(line.as_bytes()) {
+        Ok(()) => env.exit_code,
+        Err(serr) if serr.kind() == std::io::ErrorKind::BrokenPipe => 141,
+        Err(_) => env.exit_code,
+    }
+}
+
+pub fn signal_init_failure_envelope(err: &PlatformError) -> ResponseEnvelope {
+    build_error_envelope(
+        Verdict::Error,
+        err.operation,
+        format!("{}: {}", err.operation, err.message),
+    )
+}
+
+pub fn collect_utf8_args<I>(iter: I) -> Result<Vec<String>, Box<ResponseEnvelope>>
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let mut args = Vec::new();
+    for raw in iter {
+        match raw.into_string() {
+            Ok(s) => args.push(s),
+            Err(bad) => {
+                return Err(Box::new(build_error_envelope(
+                    Verdict::Usage,
+                    "cli.invalid_utf8_arg",
+                    format!("argument is not valid UTF-8: `{}`", bad.to_string_lossy()),
+                )));
+            }
+        }
+    }
+    Ok(args)
+}
+
+pub fn run_with_signals<I>(
+    signals: &ProcessSignals,
+    args_iter: I,
+    cwd_res: std::io::Result<PathBuf>,
+) -> u8
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let args = match collect_utf8_args(args_iter) {
+        Ok(a) => a,
+        Err(env) => return deliver_envelope_stdout_or_stderr_fallback(&env),
+    };
+
+    let cwd = match cwd_res {
+        Ok(dir) => dir,
+        Err(err) => {
+            let env = build_error_envelope(
+                Verdict::Error,
+                "cli.cwd_unavailable",
+                format!("cannot determine current directory: {err}"),
+            );
+            return deliver_envelope_stdout_or_stderr_fallback(&env);
+        }
+    };
+
+    let out = archsig_cli::run_cli_with_control(&args, &cwd, signals.control());
+
+    if !out.stderr.is_empty()
+        && let Err(err) = platform::write_stderr_bytes(out.stderr.as_bytes())
+    {
+        if err.kind() == std::io::ErrorKind::BrokenPipe {
+            return 141;
+        }
+        let env = build_error_envelope(
+            Verdict::Error,
+            "cli.stderr_write_failed",
+            format!("cannot write stderr: {err}"),
+        );
+        return deliver_envelope_stdout_or_stderr_fallback(&env);
+    }
+
+    if !out.stdout.is_empty()
+        && let Err(err) = platform::write_stdout_bytes(out.stdout.as_bytes())
+    {
+        if err.kind() == std::io::ErrorKind::BrokenPipe {
+            return 141;
+        }
+        return deliver_stderr_failure_after_stdout_error("cli.stdout_write_failed", &err);
+    }
+
+    if let Err(err) = ProcessSignals::begin_delivery(out.exit_code) {
+        let env = signal_init_failure_envelope(&err);
+        let line = format!("{}\n", env.to_wire_json().to_canonical_json_line());
+        let _ = platform::write_stderr_bytes(line.as_bytes());
+        return env.exit_code;
+    }
+
+    out.exit_code
+}
+
+pub fn run_process<I>(args_iter: I, cwd_res: std::io::Result<PathBuf>) -> u8
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let signals = match ProcessSignals::install() {
+        Ok(s) => s,
+        Err(err) => {
+            let env = signal_init_failure_envelope(&err);
+            return deliver_envelope_stdout_or_stderr_fallback(&env);
+        }
+    };
+    run_with_signals(&signals, args_iter, cwd_res)
+}
