@@ -17,7 +17,7 @@
 
 | ツール | 責務 | 主な入口・実装 |
 | --- | --- | --- |
-| ArchSig（v0.6.0） | 共通の Atom 定義・Law・ArchMap と問いから、対象・操作・対応・局所構造・診断・修復候補・必要観測を計算する | `tools/archsig/`、[I/O 仕様](archsig_v0_6_0_io/README.md) |
+| ArchSig（v0.6.0） | SHIGURE エンジンを搭載し、共通の Atom 定義・Law・ArchMap と問いから、対象・操作・対応・局所構造・診断・修復候補・必要観測を計算する CLI ツール | `tools/archsig/`、[I/O 仕様](archsig_v0_6_0_io/README.md) |
 
 ## Sources of truth
 

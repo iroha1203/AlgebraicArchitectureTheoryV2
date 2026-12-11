@@ -4,7 +4,7 @@
 
 ## 1. What ArchSig Computes
 
-**ArchSig** is an AI-native architecture verification CLI powered by the built-in algebraic and constraint solver engine **SHIGURE**. From a single self-contained binary and Unified DSL inputs, ArchSig performs:
+**ArchSig** is an AI-native architecture verification CLI powered by the **SHIGURE engine**. From a single self-contained binary and Unified DSL inputs, ArchSig performs:
 
 - **Design-rule verification (`verify`)**: Check invariants against source-anchored observations and report counterexamples with 1-based source file line ranges.
 - **Partial evaluation & adaptive observation planning (`verify`, `plan-obs`)**: Determine what holds despite missing facts and identify the minimal next source locations or tests to inspect.
@@ -37,8 +37,8 @@ Every compute result has one of three primary mathematical verdicts:
 
 | Term | Plain Engineering Meaning | Role |
 | --- | --- | --- |
-| **ArchSig** | Architecture verification CLI | Single binary driving all 16 commands over Unified IR |
-| **SHIGURE** | Algebraic & constraint solver engine | Internal exact solver core (SNF, Gröbner, syzygy, Artin, Chevalley, Hankel, discrete Hodge) |
+| **ArchSig** | Architecture verification CLI | Single-binary CLI powered by the SHIGURE engine, driving all 16 commands over Unified IR |
+| **SHIGURE engine** | Algebraic & constraint solver engine | The Rust implementation of SHIGURE (SNF, Gröbner, syzygy, Artin, Chevalley, Hankel, discrete Hodge) |
 | **Schema (`*.atoms`)** | Shared vocabulary & types | Code-independent entities, fields, enums/data types, ownership, alignments |
 | **Atom** | Single observation fact | Source-anchored datum with origin mode and acquisition kind |
 | **ArchMap (`*.archmap`)** | Observation snapshot bundle | Observed facts, conflicting `candidate`s, `interpretation` branches, black-box `trace` tables |

@@ -27,7 +27,7 @@
 - **Rust 製単一バイナリ CLI で高速・クロスコンパイル対応**: Python や Node などの外部ランタイム不要で高速に動作し、クロスコンパイルにより Linux・macOS・Windows など多様なローカル環境・CI・AI エージェント環境で動かせます。
 - **表現力の高い Law DSL（書ける性質なら何でも扱える）**: 統一 DSL（`*.atoms`・`*.law`・`*.archmap`）は、厳密数値型（`Z`・`Q`・`Fp`）、代数的データ型、集合・マップ、参照・所有関係、全称・条件分岐を備え、`view`・`expose`・`invariant`・`operation`・`change`・`correspondence`・`migration` の 7 プリミティブで記述できます。固定のルール集に縛られず、DSL で表現できる性質なら対象を問わずコード化できます。
 - **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL 群（`archsig-spec-check`・`archsig-diff-check`・`archsig-design-explore`・`archsig-visualize`・`archsig-observe`・`archsig-help`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
-- **AAT（Algebraic Architecture Theory）にもとづく SHIGURE エンジン**: 判定・修正案探索・複数変更の統合計算は LLM の推測に委ねず、AAT にもとづく内蔵の代数・制約ソルバエンジン **SHIGURE** が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
+- **AAT / SHIGURE にもとづく SHIGURE エンジン**: 判定・修正案探索・複数変更の統合計算は LLM の推測に委ねず、スキームやスタックを取り入れた最新版 AAT である **SHIGURE** の Rust 実装（**SHIGURE エンジン**）が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
 - **ソースコードを基準（SSOT）にし、実装とモデルのずれを抑える**: 現在の実装の基準（Single Source of Truth）はソースコードです。観測事実に実ファイルの行範囲を紐づけて `archsig.lock` でハッシュと鮮度を自動管理し、実コード変更後は影響抽出と再観測で整合性を確認するため、形式手法にありがちな実装とモデルの乖離が起きにくい構成です。
 
 | アプローチ | 主な得意領域 | ArchSig との違い |

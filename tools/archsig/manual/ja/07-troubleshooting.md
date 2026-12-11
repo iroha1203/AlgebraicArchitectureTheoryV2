@@ -91,6 +91,10 @@
 
 | 日本語 | 英語 / 識別子 | 説明 |
 | --- | --- | --- |
+| AAT（代数的アーキテクチャ論） | AAT (Algebraic Architecture Theory) | Atom と Law からアーキテクチャの幾何を構成する理論 |
+| SHIGURE | SHIGURE | スキームやスタックを取り入れた最新版 AAT |
+| SHIGURE エンジン | SHIGURE engine | SHIGURE の Rust 実装 |
+| ArchSig | ArchSig | SHIGURE エンジンを搭載した CLI ツール |
 | スキーマ / Atom 定義 | Schema (`*.atoms`) | 共通型・意味・所有・アラインメント |
 | 設計ルール / Law | Law (`*.law`) | 7 プリミティブによる設計仕様 |
 | 観測データ / ArchMap | ArchMap (`*.archmap`) | 由来・行アンカー付き観測事実と候補・分岐・トレース |

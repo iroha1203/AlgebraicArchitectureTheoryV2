@@ -6,7 +6,7 @@ compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) 
 
 # ArchSig Observe (Integrated All-in-One SKILL)
 
-Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and drive all 16 `archsig` 0.6.0 commands (with the built-in **SHIGURE** algebraic and constraint solver engine).
+Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and drive all 16 `archsig` 0.6.0 commands (powered by the **SHIGURE engine**).
 
 > **When to use specialized SKILLs instead**:
 > - Checking code against specs, PRDs, or coding rules -> [archsig-spec-check](../archsig-spec-check/SKILL.md)

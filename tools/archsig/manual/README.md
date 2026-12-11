@@ -1,6 +1,6 @@
 # ArchSig Manual
 
-Welcome to the ArchSig user manual. ArchSig is an AI-native architecture verification CLI with the built-in algebraic and constraint solver engine **SHIGURE**, designed to operate with Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, and auto-managed `archsig.lock`) through the bundled AI agent SKILLs (`skills/`, including `archsig-observe/` and specialized SKILLs) as well as directly from the command line across all 16 commands.
+Welcome to the ArchSig user manual. ArchSig is an AI-native architecture verification CLI powered by the **SHIGURE engine**, designed to operate with Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, and auto-managed `archsig.lock`) through the bundled AI agent SKILLs (`skills/`, including `archsig-observe/` and specialized SKILLs) as well as directly from the command line across all 16 commands.
 
 ## Choose Your Language / 言語を選択
 
