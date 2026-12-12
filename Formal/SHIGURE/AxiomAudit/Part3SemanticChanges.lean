@@ -322,6 +322,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathUnits
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedRawPathComposition
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedPrimitiveState
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorRetainedPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalSupportReflection
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedNestedContextLaws
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedSupportedContextLaws
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedDataComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedRawEvaluation
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedContextPasting
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2412,7 +2421,42 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientPaths_unit_triangles,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextPaths_unit_triangles,
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawPath_comp_onSort,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawPath_refl_onSort
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawPath_refl_onSort,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedState,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateEquiv,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateEquiv_total,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateComparison,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateStrict,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateIdentity_onSort,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateCoefficientEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedStateContextEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.retainedPrimitiveContextEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.originalCoefficientAt_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.retainedPrimitiveCoefficientEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportFunctor_ext,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.preimage_eqToIso,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.originalContextModels_id,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.originalContextModels_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt_id,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRows_id,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRows_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction_id,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedContext_id,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedContext_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedCoefficient_eq,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedCoefficient_eqToIso,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedCoefficientUnit_square,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedCoefficientTower_square,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawAmbient,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawAmbientChange,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawAmbientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawAmbientTower,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawCoefficientSegal,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextSegal,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_contextUnit,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_contextComposition
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
