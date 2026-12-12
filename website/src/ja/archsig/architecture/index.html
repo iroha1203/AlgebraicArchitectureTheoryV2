@@ -3,65 +3,44 @@ layout: archsig.njk
 lang: ja
 navSection: architecture
 docsLayout: false
-title: "アーキテクチャ — AI ネイティブ Rust CLI・Unified DSL・SHIGURE エンジン | ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の全体像と仕組みを徹底解説。AI エージェント（同梱 6 SKILL）と人間・CI の双方から使える単一バイナリ Rust CLI、Unified DSL（.atoms/.law/.archmap）、SHIGURE エンジン計算核の 6 大能力、archsig.lock による鮮度管理まで。"
+title: "アーキテクチャ — Unified DSL と SHIGURE エンジン | ArchSig v0.6.0"
+description: "ArchSig v0.6.0 の技術アーキテクチャ。言語非依存の Unified DSL（.atoms / 7 構文の .law / .archmap）、UnifiedIR を起点とする Rust 製 SHIGURE エンジン計算核の 6 大能力と 25 バックエンド、archsig.lock による鮮度管理を解説。"
 order: 252
-llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (JA)"
+llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
 ---
 <section class="arch-manifesto-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">ARCHITECTURE</span>
-      <span class="coord">AI ネイティブ RUST CLI</span>
-      <span class="coord">UNIFIED DSL ＋ SHIGURE エンジン</span>
-      <span class="coord">単一バイナリ · 外部ランタイム不要</span>
+      <span class="coord">UNIFIED DSL (.atoms / .law / .archmap)</span>
+      <span class="coord">RUST SHIGURE エンジン</span>
+      <span class="coord">単一バイナリ · 25 バックエンド</span>
     </div>
-    <h1 class="arch-display arch-display-ja">AI ネイティブ設計の Rust 製 CLI。<br><span class="arch-accent">読解は AI と静的解析へ。計算は SHIGURE エンジンへ。</span></h1>
+    <h1 class="arch-display arch-display-ja">Unified DSL と SHIGURE エンジン。<br><span class="arch-accent">言語非依存のアーキテクチャ記述を、厳密な数学計算へコンパイルする。</span></h1>
     <p class="arch-manifesto-sub">
-      <strong>ArchSig v0.6.0 は、外部ランタイム不要の単一バイナリ Rust CLI ツールです。</strong>同梱の <strong>6 つの AI SKILL 経由で AI コーディングエージェントが自律的に呼び出す</strong>ことも、<strong>人間や CI パイプラインから直接実行する</strong>ことも前提に設計されています。複雑な実コードの読み解きは LLM と既存静的解析に任せ、ファイル横断の整合性検証・最小修復の探索・複数 PR の安全な合流は内蔵の <strong>SHIGURE エンジン</strong>が厳密な数学で計算します。
+      <strong>ArchSig v0.6.0</strong> は、外部ランタイム不要の単一 Rust バイナリの中で、明確に分離された 2 つの軸によって構成されています。スキーマ・ルール・実コード事実を単一の厳密型システムで記述する <strong>Unified DSL</strong>（<code>.atoms</code> / <code>.law</code> / <code>.archmap</code>）と、それらを不変の <code>UnifiedIR</code> へコンパイルして厳密判定・最小修復・観測計画・複数 PR 合流・TLA+ 出力を計算する <strong>SHIGURE エンジン</strong>です。DSL への事実抽出は静的解析・コンパイラのほか、<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱の AI SKILL ワークフロー</a>からも行えます。
     </p>
 
     <div class="arch-stat-row" aria-label="ArchSig v0.6.0 の全体像">
       <div class="arch-stat">
-        <span class="arch-stat-val">単一 Rust バイナリ</span>
-        <span class="arch-stat-label">macOS · Linux · Windows 対応。外部ランタイム・ソルバ導入不要</span>
+        <span class="arch-stat-val">3 つの DSL ファイル</span>
+        <span class="arch-stat-label"><code>.atoms</code> スキーマ · <code>.law</code> ルール · <code>.archmap</code> 観測事実</span>
       </div>
       <div class="arch-stat">
-        <span class="arch-stat-val">同梱 6 SKILL 群</span>
-        <span class="arch-stat-label">Claude Code・Codex・Cursor から PRD 1 枚で開始できる AI 入口</span>
-      </div>
-      <div class="arch-stat">
-        <span class="arch-stat-val">全 16 コマンド</span>
-        <span class="arch-stat-label">正規 JSON ＋ 型付きハンドル（<code>h_...</code>）＋ <code>-H</code> 人間向け要約</span>
+        <span class="arch-stat-val">7 つのルール構文</span>
+        <span class="arch-stat-label"><code>view</code> · <code>expose</code> · <code>invariant</code> · <code>operation</code> · <code>change</code> · <code>correspondence</code> · <code>migration</code></span>
       </div>
       <div class="arch-stat">
         <span class="arch-stat-val">25 バックエンド</span>
-        <span class="arch-stat-label">Lean で証明された AAT / SHIGURE 理論に基づく厳密計算核</span>
+        <span class="arch-stat-label">厳密 <code>Z</code>/<code>Q</code>/<code>Fp</code>・Gröbner・Ariadne・木分解 DP（Lean 形式化根拠）</span>
+      </div>
+      <div class="arch-stat">
+        <span class="arch-stat-val">全 16 コマンド</span>
+        <span class="arch-stat-label">正規 JSON（<code>archsig.response/1</code>）＋ 型付きハンドル（<code>h_...</code>）＋ <code>-H</code></span>
       </div>
     </div>
 
-    <div class="trilemma-break" style="margin-top:28px;">
-      <div>
-        <span class="coord" style="color:var(--seiji-bright);">00 // なぜ「AI ネイティブ」なのか</span>
-        <h3>得意分野を分業し、AI が迷わず回せる CLI プロトコルを備える。</h3>
-        <p>
-          複数言語が混在する実務コードから業務意図・暗黙の前提・サービス間の設定を読み解く仕事は LLM と既存静的解析の得意分野です。一方、数十ファイルにまたがる不変条件の厳密検査、整数制約ならではの詰まり検出、並行 PR の衝突判定、最小コストの修復探索は、LLM の推測ではなく厳密な数学計算が得意とする領域です。
-        </p>
-        <p style="margin-top:10px;">
-          ArchSig はこの分業を成立させるため、CLI 自体を <strong>AI エージェント向けの決定論的インターフェース</strong>として設計しています。すべてのコマンドは正規 JSON（<code>archsig.response/1</code>）を返し、計算結果に<strong>型付きハンドル</strong>（<code>h_ver_...</code> / <code>h_sol_...</code> / <code>h_cmp_...</code>）を付与するため、解析器間の接続を LLM の文章解釈に委ねず次の計算へ直結できます。さらに <strong><code>next_actions[]</code></strong> が「次に読むべき未読ファイル」「試すべき修復コマンド」「人間に判断を仰ぐべき設計選択」を構造化して返すため、AI エージェントが <em>観測 → 検証 → 追加観測計画 → 修復</em> のループを確実に回せます。
-        </p>
-      </div>
-      <div class="trilemma-split-box" style="overflow-x:auto;">
-        <span class="tok-muted">// AI エージェント ⇄ Rust CLI の自律ループ</span><br>
-        <span class="tok-kw">1. 観測</span> &nbsp;&nbsp;&nbsp;&nbsp;AI SKILL ＋ 静的解析 → <span class="tok-type">*.archmap</span><br>
-        <span class="tok-kw">2. 検証</span> &nbsp;&nbsp;&nbsp;&nbsp;<span class="tok-str">archsig verify</span> → <span class="tok-type">h_ver_...</span><br>
-        <span class="tok-kw">3. 観測計画</span> <span class="tok-str">archsig plan-obs --from h_ver_...</span><br>
-        <span class="tok-kw">4. 修復探索</span> <span class="tok-str">archsig solve --optimize scope,cost</span><br>
-        <span class="tok-kw">5. 判断委譲</span> <span class="tok-muted">next_actions[] → 設計判断だけ人間に確認</span>
-      </div>
-    </div>
-
-    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体アーキテクチャ図：1. 実ソースコード（SSOT）、2. AI SKILL と静的解析、3. 統一 DSL（.atoms / .law / .archmap）、4. Rust CLI と SHIGURE エンジン、5. 判定・修復・TLA+ 連携">
+    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体データ・計算パイプライン図：1. 実ソースコード（SSOT）、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
       <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <marker id="arr-seiji-ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -86,13 +65,13 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
         <!-- Stage 2 -->
         <rect x="244" y="54" width="194" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
         <rect x="244" y="54" width="194" height="26" fill="#151f29"/>
-        <text x="256" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">02 // 観測</text>
-        <text x="256" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">AI SKILL と静的解析</text>
-        <text x="256" y="130" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">· 同梱 6 AI SKILL 群</text>
-        <text x="256" y="148" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">· 型チェッカ / Linter</text>
-        <text x="256" y="166" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="10.5">· PRD・人間確定仕様</text>
+        <text x="256" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">02 // 観測層</text>
+        <text x="256" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">事実抽出レイヤー</text>
+        <text x="256" y="130" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">· 型チェッカ / Linter</text>
+        <text x="256" y="148" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="10.5">· 実行トレース / AST</text>
+        <text x="256" y="166" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">· 仕様書・SKILL 読解</text>
         <line x1="256" y1="180" x2="426" y2="180" stroke="#25303c"/>
-        <text x="256" y="198" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">生の事実だけを抽出</text>
+        <text x="256" y="198" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">行範囲付きの事実のみ抽出</text>
         <line x1="438" y1="135" x2="470" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
         <!-- Stage 3 -->
         <rect x="474" y="54" width="184" height="162" fill="#0e141b" stroke="#4fd1c5" stroke-width="1.4"/>
@@ -108,7 +87,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
         <!-- Stage 4 -->
         <rect x="694" y="42" width="194" height="186" fill="#101b22" stroke="#4fd1c5" stroke-width="2"/>
         <rect x="694" y="42" width="194" height="28" fill="#18383a"/>
-        <text x="706" y="60" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">04 // RUST CLI ＋ 核</text>
+        <text x="706" y="60" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">04 // SHIGURE エンジン</text>
         <text x="706" y="96" fill="#ffffff" font-family="Inter, sans-serif" font-size="15" font-weight="700">SHIGURE エンジン</text>
         <text x="706" y="116" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10.5">統一アーキテクチャ IR</text>
         <line x1="706" y1="128" x2="876" y2="128" stroke="#284047"/>
@@ -116,26 +95,26 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
         <text x="706" y="164" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· アリアドネ最小修復</text>
         <text x="706" y="181" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· 最小観測計画</text>
         <text x="706" y="198" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· 複数 PR 合流・移行</text>
-        <text x="706" y="216" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="9.5">単一バイナリ・Lean 根拠</text>
+        <text x="706" y="216" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="9.5">25 バックエンド・Lean 根拠</text>
         <line x1="888" y1="135" x2="920" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
         <!-- Stage 5 -->
         <rect x="924" y="54" width="172" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
         <rect x="924" y="54" width="172" height="26" fill="#151f29"/>
-        <text x="936" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">05 // 出力</text>
-        <text x="936" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">判定・修復・TLA+</text>
+        <text x="936" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">05 // 出力・TLA+</text>
+        <text x="936" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">監査可能出力</text>
         <text x="936" y="129" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">正規 JSON ＋ -H 要約</text>
         <text x="936" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">型付きハンドル (h_...)</text>
-        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">根拠 ＋ next_actions</text>
+        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">反例・修復・証明範囲</text>
         <line x1="936" y1="179" x2="1084" y2="179" stroke="#25303c"/>
         <text x="936" y="198" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">⇄ TLA+ / TLC 連携</text>
         <!-- Feedback loop -->
         <path d="M 1010 216 L 1010 264 L 341 264 L 341 220" stroke="#ecc94b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr-amber-ja)"/>
         <rect x="490" y="250" width="380" height="26" fill="#080c10" stroke="#3b3520"/>
-        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · next_actions[] · tla ingest（AI・CI 自律ループ）</text>
+        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · diff --impact · tla ingest（増分フィードバック）</text>
       </svg>
       <div class="blueprint-caption">
-        <span>FIG. 01 — 全体構成図：実コード → AI・静的解析 → 統一 DSL → SHIGURE CLI → 判定・修復・TLA+</span>
-        <span>単体完結 Rust バイナリ · 既存ツールと繋がるハブ構成 · 結論注入禁止</span>
+        <span>FIG. 01 — データ・計算パイプライン：実コード (SSOT) → 観測層 → 統一 DSL → SHIGURE エンジン → 監査可能出力・TLA+</span>
+        <span>単一 RUST バイナリ · 統一 IR · 結論注入禁止</span>
       </div>
     </div>
   </div>
@@ -305,7 +284,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
         <span class="coord" style="color:var(--seiji-bright);">CORE 01 // アリアドネ相対修復（SOLVE）</span>
         <h3>最小の修正案を算出し、直せないときは構造的な詰まりを証明する</h3>
         <p>
-          <strong>現場の課題：</strong>ルール違反を見つけるだけでは仕事は終わりません。他に影響を出さない「最小の直し方」を探す作業や、そもそも今の変更範囲では直せないことに気づくまでに、人間も AI も膨大な時間を浪費します。
+          <strong>現場の課題：</strong>ルール違反を見つけるだけでは仕事は終わりません。他に影響を出さない「最小の直し方」を探す作業や、そもそも今の変更範囲では直せないことに気づくまでに膨大な時間を浪費します。
         </p>
         <p>
           <strong>SHIGURE が計算すること：</strong><code>fix</code> で固定する箇所と <code>allow</code> で変更できる箇所・費用を渡すと、<strong>アリアドネ（Ariadne）</strong>核が各 <code>expose</code> パッチで局所変数消去を行い、木分解による階層合成と第 2 段部分グラフ DAG キャッシュを用いて、すべての包含極小修復範囲（<code>--optimize scope</code>）や変更費用×観測費用のパレート前線（<code>--optimize scope,cost</code>）を算出します。解が存在しない場合は <code>--diagnose</code> が根本原因を特定（極小不成立ルール集合、整数 <code>Z</code> 特有の障害、非線形 syzygy / Artin 次数、周期塔の <code>lim¹</code> 障害、冗長交差 <code>Tor₁</code>）。さらに <code>--why-not</code> で特定の修正案が通らない理由を厳密に説明し、<code>--future-req</code> で将来の仕様追加に耐えられるかも接空間の持ち上げ障害から先読みします。
@@ -354,7 +333,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
         <span class="coord" style="color:var(--seiji-bright);">CORE 03 // 複数 PR 合流・内部置換・段階移行（COMPOSE）</span>
         <h3>並行 PR の合流、公開 API 保存リファクタ、無停止移行をまとめて証明</h3>
         <p>
-          <strong>現場の課題：</strong>別々に進めた PR や複数の AI エージェントの編集が、単体テストは通るのにマージすると共有ルールを壊す。あるいはデータ構造の作り直しや段階デプロイで、途中の状態や外部 API 契約が破綻する。
+          <strong>現場の課題：</strong>別々に進めた複数の PR が、単体テストは通るのにマージすると共有ルールを壊す。あるいはデータ構造の作り直しや段階デプロイで、途中の状態や外部 API 契約が破綻する。
         </p>
         <p>
           <strong>SHIGURE が計算すること：</strong><code>compose --merge</code> は 2 本の並行 PR の可換図式補完に加え、3 本以上の並行変更では 3 重持ち上げ障害（<em>o₃</em>）や非可換重なり・Holonomy <em>H²</em> コサイクルまで検証します。<code>--assemble</code> はチーム別の部分スナップショットを共有キーで貼り合わせて Čech 重なり診断を実行。<code>--internal-replace</code> は固定された <code>expose</code> 公開境界の内側変数を消去し、内部実装を差し替えても外から見た関係が変わらないことを証明します（破綻時は具体反例を返却）。<code>--migrate</code> は移行フェーズの木分解亜群最適化を行い、危険な直接切替を排除しつつ安全な多段移行経路と周期塔の <code>lim¹</code> 障害を検査します。
@@ -431,7 +410,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
           <strong>現場の課題：</strong>並行処理の競合・デッドロック・活性（liveness）・数値ガード付き状態遷移は静的代数の射程を超えますが、TLA+ 仕様を手書きして二重管理すると、すぐに実装コードとズレてしまいます。
         </p>
         <p>
-          <strong>SHIGURE が計算すること：</strong>静的代数で決定できないガード付き <code>operation</code> に対し、<code>verify --all-words</code> は誤魔化さず <code>undetermined</code>（<code>guarded_operation_requires_model_check</code>）と <code>next_action: tla export</code> を返します。<code>tla export</code> は統一 IR から <code>.tla</code> / <code>.cfg</code> / <code>tla-mapping.json</code> を自動生成（有界深さや修復候補ハンドル指定も対応）。TLC の実行後、<code>tla ingest</code> が検証済みモデル範囲や具体的な反例トレースを来歴付きのまま <code>.archmap</code> へ取り戻し、後続の <code>solve</code> や <code>compose</code> へ直結します。
+          <strong>SHIGURE が計算すること：</strong>静的代数で決定できないガード付き <code>operation</code> に対し、<code>verify --all-words</code> は誤魔化さず <code>undetermined</code>（<code>guarded_operation_requires_model_check</code>）を返し、<code>tla export</code> による有界モデル検査へ誘導します。<code>tla export</code> は統一 IR から <code>.tla</code> / <code>.cfg</code> / <code>tla-mapping.json</code> を自動生成（有界深さや修復候補ハンドル指定も対応）。TLC の実行後、<code>tla ingest</code> が検証済みモデル範囲や具体的な反例トレースを来歴付きのまま <code>.archmap</code> へ取り戻し、後続の <code>solve</code> や <code>compose</code> へ直結します。
         </p>
 <pre class="engine-cmd"><span class="tok-muted">$</span> archsig tla export --bound 8
 <span class="tok-muted">$</span> archsig tla ingest --tlc-out tlc.log</pre>
@@ -455,10 +434,9 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
 <span class="tok-kw">照会・外部連携 (3)</span>    show · explain · tla (export / ingest)
 <span class="tok-kw">情報表示 (2)</span>          version · help
 
-<span class="tok-muted">// すべての応答に型付きハンドル・証明範囲・AI 向け next_actions[] を同梱</span>
+<span class="tok-muted">// すべての応答に決定論的な型付きハンドル（h_...）と明示的な証明範囲を付与し、後続コマンドへ直接渡せる</span>
 { <span class="tok-str">"schema"</span>: <span class="tok-str">"archsig.response/1"</span>, <span class="tok-str">"handle"</span>: <span class="tok-type">"h_ver_c68cd66f994b"</span>, <span class="tok-str">"verdict"</span>: <span class="tok-err">"refuted"</span>,
-  <span class="tok-str">"proof_scope"</span>: { <span class="tok-str">"model"</span>: <span class="tok-str">"exact_algebraic_model"</span>, <span class="tok-str">"freshness"</span>: <span class="tok-str">"fresh"</span>, <span class="tok-str">"verified"</span>: true },
-  <span class="tok-str">"next_actions"</span>: [{ <span class="tok-str">"kind"</span>: <span class="tok-str">"run_command"</span>, <span class="tok-str">"cmd"</span>: <span class="tok-str">"archsig solve --change adjust_reward"</span> }] }
+  <span class="tok-str">"proof_scope"</span>: { <span class="tok-str">"model"</span>: <span class="tok-str">"exact_algebraic_model"</span>, <span class="tok-str">"freshness"</span>: <span class="tok-str">"fresh"</span>, <span class="tok-str">"verified"</span>: true } }
     </div>
   </div>
 </section>
@@ -480,7 +458,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
       <div class="cap-cell">
         <span class="coord">鮮度管理 // ARCHSIG.LOCK</span>
         <h3>1-based 行範囲を書くだけ。ハッシュ管理と影響範囲の絞り込みは CLI にお任せ</h3>
-        <p>人間や AI が書くのは <code>@ "src/billing.ts:12-28"</code> のような読みやすい 1-based 行範囲だけです。<code>archsig lock</code> が抜粋の SHA-256 ハッシュと UTF-8 バイト範囲を <code>archsig.lock</code> に自動記録します。中身が変わらず行番号だけずれた編集は <code>archsig lock --relocate</code> で安全に自動追従し、中身が変わった箇所は <code>diff --impact</code> が統一 IR の依存グラフから影響円錐を算出して「再確認すべきルールだけ」を絞り込みます。</p>
+        <p>記述するのは <code>@ "src/billing.ts:12-28"</code> のような読みやすい 1-based 行範囲だけです。<code>archsig lock</code> が抜粋の SHA-256 ハッシュと UTF-8 バイト範囲を <code>archsig.lock</code> に自動記録します。中身が変わらず行番号だけずれた編集は <code>archsig lock --relocate</code> で安全に自動追従し、中身が変わった箇所は <code>diff --impact</code> が統一 IR の依存グラフから影響円錐を算出して「再確認すべきルールだけ」を絞り込みます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig lock</span>
           <span class="cmd-chip">lock --relocate</span>
@@ -512,7 +490,7 @@ llmsLabel: "ArchSig Architecture: AI-Native CLI, Unified DSL & SHIGURE Engine (J
       </div>
       <div class="verdict-card">
         <span class="coord" style="color:var(--yamabuki-bright);">EXIT 2 // UNDETERMINED（判定不能）</span>
-        <p>情報不足や射程外のまま推測で合格にしません。26 種の明示的な理由コードと、<code>plan-obs</code> や <code>tla export</code> へ導く <code>next_actions[]</code> を返します。</p>
+        <p>情報不足や射程外のまま推測で合格にしません。26 種の明示的な理由コードを返し、未観測スロットの特定（<code>plan-obs</code>）や有界モデル検査（<code>tla export</code>）へ繋げます。</p>
       </div>
     </div>
 
