@@ -106,6 +106,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextUnit
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextTower
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextNerveLaws
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedComparisonRecovery
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedIdentityComparison
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedComparisonComponents
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveChanges
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveComparison
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationCollapse
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationComparisons
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -540,7 +547,21 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContext_unit,
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContext_tower,
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_unit,
-  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_tower
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_tower,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedComparison_iff,
+  SHIGURE.PolynomialRealizations.FixedShared.identityComparison_iff,
+  SHIGURE.PolynomialRealizations.FixedShared.eq_of_identityComparison,
+  SHIGURE.PolynomialRealizations.FixedShared.fixes_iff_transport,
+  SHIGURE.PolynomialRealizations.FixedShared.comparison_iff_original_components,
+  SHIGURE.PolynomialRealizations.FixedShared.PrimitiveFixedChange,
+  SHIGURE.PolynomialRealizations.FixedShared.assemble,
+  SHIGURE.PolynomialRealizations.FixedShared.recover,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveFixedHomEquiv,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveChangeEquiv,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComparison_iff,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.accepted_ne_id,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.collapseComparison,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rejectsIdentityComparison
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
