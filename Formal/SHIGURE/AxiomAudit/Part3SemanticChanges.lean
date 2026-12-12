@@ -317,6 +317,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedEndpoint
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorPrimitiveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingLedgerNerveExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathLaws
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathInterchange
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathUnits
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedRawPathComposition
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2389,7 +2394,25 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveContextSquare,
   SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveContextEvaluation,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.coefficientEvaluation,
-  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.contextEvaluation
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.contextEvaluation,
+  SHIGURE.SemanticChanges.CopyingLedgerExamples.nativeArrow_nerve,
+  SHIGURE.SemanticChanges.CopyingLedgerExamples.nativeArrow_nerve_not_iso,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientNerveId_transport,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientNerveComposition_transport,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsComposition_assoc,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsComposition_left_unit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsComposition_right_unit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsComposition_assoc,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsComposition_left_unit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsComposition_right_unit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths_coefficientUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths_contextUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths_coefficientComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths_contextComposition,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientPaths_unit_triangles,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextPaths_unit_triangles,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawPath_comp_onSort,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawPath_refl_onSort
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
