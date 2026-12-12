@@ -808,6 +808,22 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafP
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafRelations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOnlySorts
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedAffine
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedVertexPullback
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedAffineTest
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAffineCoefficient
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRetainedCoefficient
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedAffineEntry
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedAffineAdmission
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedAffineReflection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAllNamesSupport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedTwoSign
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedMarkedCandidate
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedMarkedEntries
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedObject
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedEvaluationAtIndex
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedEntryChange
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedInverseChange
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4456,7 +4472,42 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSortsDiagram,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_omits,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_positive,
-  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_negative
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_negative,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.namedAffine,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafVertex_pullback,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.specStructure_eq,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_structure,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.affineTest_total,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.affineTest_quantity,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedTotalEntry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedQuantityEntry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_entry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_readout,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_allowed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_extra_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafDiagram_admits,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedAffineTest_valid_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.allNames_closed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.allNames_retained,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedTwoSign_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedTwoSign_positive,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedTwoSign_negative,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedMarkedCandidate,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedMarkedRecords,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedMarkedCandidate_data,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedMarkedCandidate_entry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedMarkedCandidate_inverse,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedDeclarations,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedLawfulObject,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecordedObject,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedEvaluationAtIndex,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.recordedCoordinate,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.recordedCoordinate_change,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecorded_entry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecorded_entry_change,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecorded_inverse,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecorded_inverse_change
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
