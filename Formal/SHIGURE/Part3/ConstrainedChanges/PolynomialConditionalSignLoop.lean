@@ -39,8 +39,8 @@ abbrev signAdmitted :
   letI := G
   ⟨⟨star, twoSignDiagram, twoSignRelations⟩, twoSign_admits⟩
 
-/-- Corollary 8.9. The original marked diagram admits a
-comparison permuting the theory labels, fixing every component. -/
+/-- Corollary 8.9. The comparison has a nonidentity translation
+index and fixes every theory, name and component. -/
 def signLoop :
     letI := G
     signAdmitted ⟶ signAdmitted := by
