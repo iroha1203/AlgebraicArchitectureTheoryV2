@@ -1,0 +1,12 @@
+archmap Probe using Credit {
+  origin run proposed via runtime_observation note "Paired Geth runs and loop counts C/GV single a";
+  snapshot hidden by run {
+    subject shared: Posting { gwei = 42; }
+    subject built: Build { initial = 7; }
+    subject checked: Replay { initial = 7; }
+  }
+  interpretation locations on hidden {
+    branch case_c by run { built.entry = 7; checked.entry = 7; shared.factor = 1; }
+    branch case_gv by run { built.entry = 42000000007; checked.entry = 42000000007; shared.factor = 0; }
+  }
+}

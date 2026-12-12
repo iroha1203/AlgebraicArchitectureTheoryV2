@@ -1,0 +1,5 @@
+key,status,source_url,source_locator,cited_claim,reviewer,checked_on,bib_sha256,manuscript_sha256
+reiter1987diagnosis,pending,https://www.cs.ru.nl/P.Lucas/teaching/KeR/reiter.pdf,Theorem 4.4,診断と極小横断集合,,,,
+narodytska2018core,pending,https://ijcai.org/Proceedings/2018/0188.pdf,Abstract,極小修正集合と矛盾の核の列挙,,,,
+huang2005compiling,pending,https://cdn.aaai.org/AAAI/2005/AAAI05-048.pdf,Abstract,診断モデルの事前計算と再利用,,,,
+marchezan2023repairs,pending,https://link.springer.com/article/10.1007/s10270-022-00996-0,Abstract,モデルの不整合に対する修復案の生成,,,,
