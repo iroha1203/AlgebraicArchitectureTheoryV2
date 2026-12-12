@@ -331,6 +331,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedSupportedContext
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedDataComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedRawEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedContextPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveMixedPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCoefficientPasting
+import Formal.SHIGURE.Part3.SemanticChanges.TensorFixedPrimitivePasting
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedPrimitivePasting
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedPrimitivePasting
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2456,7 +2462,40 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawCoefficientSegal,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextSegal,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_contextUnit,
-  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_contextComposition
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_contextComposition,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeComparison_ext,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransport_square,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportComparison,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportUnit,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.pastePullback,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportComposite,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportTower,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportMixed,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportTower_components,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportMixedOfEq,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentMixed,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentMixed_paste,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedChange,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedChangeUnit,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedChangeComposition,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentation,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationEvaluation,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationUnit,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationUnit_paste,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationComposition,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.fixedPresentationComposition_paste,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveCoefficientAction_eq,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveCoefficientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveCoefficientComposition,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveCoefficientContext,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveCoefficientAction_eq,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveCoefficientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveCoefficientComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveCoefficientContext,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientAction_eq,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientUnit,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientComposition,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientContext
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
