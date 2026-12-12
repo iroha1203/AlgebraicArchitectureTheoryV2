@@ -151,6 +151,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathTowerSimplex
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextUnitSimplex
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextTowerSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveComposition
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveComposite
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveCompositeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveFace
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveDegeneracy
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveCompositeExamples
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -649,7 +655,18 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveUnit_simplex,
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveTower_simplex,
   SHIGURE.PolynomialRealizations.FixedShared.primitiveContextUnit_simplex,
-  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextTower_simplex
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextTower_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedComp_onSort,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComposite,
+  SHIGURE.PolynomialRealizations.FixedShared.assemble_primitiveComposite,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComposite_base,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComposite_onSort,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComposite_transport,
+  SHIGURE.PolynomialRealizations.FixedShared.recover_comp,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveFace_comp,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveDegeneracy_identity,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.composite_accepted,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.composite_ne_id
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
