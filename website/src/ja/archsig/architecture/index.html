@@ -100,41 +100,54 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // UNIFIED DSL — 統一 DSL の強み</span>
-        <h2>スタック全体を 1 つの言葉で厳密に書ける DSL。</h2>
+        <span class="coord">01 // UNIFIED DSL — 3 ファイルの実例</span>
+        <h2>語彙・ルール・コードの事実を、3 つのファイルで書く。</h2>
       </div>
       <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">全文法・7 構文リファレンス →</a>
     </div>
 
-    <div class="cap-grid">
-      <div class="cap-cell">
-        <span class="coord">言語を選ばない単一モデル</span>
-        <h3>TS・Go・Rust・Python・SQL・JSON を 1 モデルで横断</h3>
-        <p><code>.atoms</code>（語彙）・<code>.law</code>（ルール）・<code>.archmap</code>（行範囲付きの事実）の 3 つに分かれた言語非依存フォーマットなので、フロントエンド・API・DB スキーマ・設定ファイルをまたぐ契約も初日から 1 つのモデルで扱えます。</p>
-        <div class="cmd-chips"><span class="cmd-chip">.atoms</span><span class="cmd-chip">.law</span><span class="cmd-chip">.archmap</span><span class="cmd-chip">TS · Go · Rust · Py · SQL · JSON</span></div>
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01 · 語彙</span>
+        <h3><code>mission.atoms</code></h3>
+        <p>言語非依存のエンティティと厳密型 <code>Z</code> フィールドを定義。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">entity</span> <span class="tok-type">Mission</span> <span class="tok-str">"Reward config"</span> {
+  base:   <span class="tok-type">Z</span> <span class="tok-str">"Base points"</span>;
+  bonus:  <span class="tok-type">Z</span> <span class="tok-str">"Season bonus"</span>;
+  budget: <span class="tok-type">Z</span> <span class="tok-str">"Reward cap"</span>;
+}</pre>
       </div>
 
-      <div class="cap-cell">
-        <span class="coord">既製ルールの枠を超える</span>
-        <h3>業務不変条件・API 境界・変更・段階移行まで自在に記述</h3>
-        <p>Linter の既製カタログに縛られません。独自の業務不変条件、状態遷移、公開 API 境界（<code>expose</code>）、安全な内部リファクタ、段階移行の経路まで同じ記法で表現でき、同じスナップショットに新しいルールを追加評価できます。</p>
-        <div class="cmd-chips"><span class="cmd-chip">業務不変条件</span><span class="cmd-chip">API 境界</span><span class="cmd-chip">段階移行</span></div>
+      <div class="arch-flow-step">
+        <span class="qs-step-num">02 · ルール</span>
+        <h3><code>mission.law</code></h3>
+        <p>守るべき不変条件と <code>solve</code> に許可する修復範囲を宣言。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
+  m.base + m.bonus &lt;= m.budget
+}
+<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
+  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+}</pre>
       </div>
 
-      <div class="cap-cell">
-        <span class="coord">丸め誤差ゼロの厳密型</span>
-        <h3>Z / Q / Fp・ADT・コレクション・量化子をネイティブ装備</h3>
-        <p>金額・上限・レート・有限状態に浮動小数点の丸め誤差は持ち込みません。厳密整数（<code>Z</code>）・有理数（<code>Q</code>）・素数有限体（<code>Fp</code>）・代数的データ型（ADT）・集合／マップ・量化子をそのまま書け、最適なソルバへ自動接続されます。</p>
-        <div class="cmd-chips"><span class="cmd-chip">厳密 Z · Q · Fp</span><span class="cmd-chip">ADT・コレクション</span><span class="cmd-chip">量化子</span></div>
-      </div>
-
-      <div class="cap-cell">
-        <span class="coord">実コードに密着する</span>
-        <h3>行範囲アンカーと <code>archsig.lock</code> でコードと常に同期</h3>
-        <p><code>.archmap</code> の各事実は <code>@ "src/billing.ts:12-28"</code> のように実ファイルと行範囲に直結。<code>archsig.lock</code> と組み合わせることで、単なる行ズレは自動追従し、仕様変更時も影響範囲だけを素早く再確認できます。</p>
-        <div class="cmd-chips"><span class="cmd-chip">@ "file:line-line"</span><span class="cmd-chip">archsig.lock</span><span class="cmd-chip">スナップショット再利用</span></div>
+      <div class="arch-flow-step">
+        <span class="qs-step-num">03 · コードの事実</span>
+        <h3><code>mission.archmap</code></h3>
+        <p>別ファイルから観測した値を実コードの行範囲へ直接アンカー。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">subject</span> m_intro: <span class="tok-type">Mission</span> {
+  base   = 60  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  bonus  = 90  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  budget = 100 @ <span class="tok-str">"config/season2.json:2"</span>;
+}</pre>
       </div>
     </div>
+
+    <div class="type-ribbon" style="margin:22px 0 0;" aria-label="Unified DSL の 3 つの要点">
+      <span class="type-pill"><strong>多言語横断</strong> · TS / Go / Rust / Py / SQL / JSON を 1 モデルで統一</span>
+      <span class="type-pill"><strong>厳密型</strong> · Z / Q / Fp / ADT で丸め誤差ゼロ</span>
+      <span class="type-pill"><strong>実コード同期</strong> · 行範囲アンカーと archsig.lock で自動追従</span>
+    </div>
+    <p style="margin:14px 0 0; font-size:0.88rem; color:var(--sumi-soft);">公開境界（<code>expose</code>）・状態遷移・サービス間対応・段階移行まで含む全 7 構文は <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL リファレンス →</a> をご覧ください。</p>
   </div>
 </section>
 
@@ -143,7 +156,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">02 // SHIGURE エンジン — 計算できること</span>
-        <h2 style="color:#f4f7fa;">○／× で終わらない。修復・観測計画・安全合流・TLA+ まで。</h2>
+        <h2 style="color:#f4f7fa;">SHIGURE エンジンが計算する 6 つのこと。</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論を見る ↗</a>
     </div>

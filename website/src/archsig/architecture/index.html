@@ -100,41 +100,54 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // UNIFIED DSL — WHAT MAKES IT GREAT</span>
-        <h2>One readable, exact language for your entire stack.</h2>
+        <span class="coord">01 // UNIFIED DSL — 3 FILES IN ACTION</span>
+        <h2>One example across three files: vocabulary, rule, and code facts.</h2>
       </div>
       <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">Full Syntax &amp; 7-Primitive Reference →</a>
     </div>
 
-    <div class="cap-grid">
-      <div class="cap-cell">
-        <span class="coord">POLYGLOT BY DEFAULT</span>
-        <h3>One model across every language and service</h3>
-        <p>Split cleanly into <code>.atoms</code> (vocabulary), <code>.law</code> (rules), and <code>.archmap</code> (anchored facts), the Unified DSL works identically across TypeScript, Go, Rust, Python, SQL, and JSON. Cross-service contracts model as one coherent system on day one—without waiting for language-specific plugins.</p>
-        <div class="cmd-chips"><span class="cmd-chip">.atoms</span><span class="cmd-chip">.law</span><span class="cmd-chip">.archmap</span><span class="cmd-chip">TS · Go · Rust · Py · SQL · JSON</span></div>
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01 · VOCABULARY</span>
+        <h3><code>mission.atoms</code></h3>
+        <p>Define code-independent entities with exact <code>Z</code> fields.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">entity</span> <span class="tok-type">Mission</span> <span class="tok-str">"Reward config"</span> {
+  base:   <span class="tok-type">Z</span> <span class="tok-str">"Base points"</span>;
+  bonus:  <span class="tok-type">Z</span> <span class="tok-str">"Season bonus"</span>;
+  budget: <span class="tok-type">Z</span> <span class="tok-str">"Reward cap"</span>;
+}</pre>
       </div>
 
-      <div class="cap-cell">
-        <span class="coord">BEYOND FIXED LINTER CATALOGS</span>
-        <h3>Express any invariant, API boundary, change, or migration</h3>
-        <p>You are never boxed into a canned list of lint rules. Write your own business invariants, state transitions, public API boundaries (<code>expose</code>), safe internal refactors, and staged rollout paths in one uniform notation—and evaluate brand-new rules on the same snapshot without re-reading the codebase.</p>
-        <div class="cmd-chips"><span class="cmd-chip">Business Invariants</span><span class="cmd-chip">API Boundaries</span><span class="cmd-chip">Staged Migrations</span></div>
+      <div class="arch-flow-step">
+        <span class="qs-step-num">02 · RULE</span>
+        <h3><code>mission.law</code></h3>
+        <p>Declare the invariant that must hold and the allowed repair.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
+  m.base + m.bonus &lt;= m.budget
+}
+<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
+  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+}</pre>
       </div>
 
-      <div class="cap-cell">
-        <span class="coord">EXACT TYPES · ZERO ROUNDING DRIFT</span>
-        <h3>Exact arithmetic, ADTs, collections, and quantifiers</h3>
-        <p>Money, quotas, rates, and finite states deserve exact math. The DSL gives you exact integers (<code>Z</code>), rationals (<code>Q</code>), prime finite fields (<code>Fp</code>), algebraic data types, sets/maps, and quantifiers—with zero floating-point drift and automatic dispatch to the right solver.</p>
-        <div class="cmd-chips"><span class="cmd-chip">Exact Z · Q · Fp</span><span class="cmd-chip">ADTs &amp; Collections</span><span class="cmd-chip">Quantifiers</span></div>
-      </div>
-
-      <div class="cap-cell">
-        <span class="coord">TIED TO REAL CODE</span>
-        <h3>Line-anchored facts that stay in sync with your repo</h3>
-        <p>Every fact in <code>.archmap</code> points straight to real code with readable 1-based anchors like <code>@ "src/billing.ts:12-28"</code>. Paired with <code>archsig.lock</code>, pure line shifts relocate automatically and content edits highlight only the rules affected—so models stay alive as code evolves.</p>
-        <div class="cmd-chips"><span class="cmd-chip">@ "file:line-line"</span><span class="cmd-chip">archsig.lock</span><span class="cmd-chip">Snapshot Reuse</span></div>
+      <div class="arch-flow-step">
+        <span class="qs-step-num">03 · CODE FACTS</span>
+        <h3><code>mission.archmap</code></h3>
+        <p>Anchor observed values straight to real source lines across files.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">subject</span> m_intro: <span class="tok-type">Mission</span> {
+  base   = 60  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  bonus  = 90  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  budget = 100 @ <span class="tok-str">"config/season2.json:2"</span>;
+}</pre>
       </div>
     </div>
+
+    <div class="type-ribbon" style="margin:22px 0 0;" aria-label="Unified DSL key properties">
+      <span class="type-pill"><strong>Multi-Language</strong> · TS / Go / Rust / Py / SQL / JSON in one model</span>
+      <span class="type-pill"><strong>Exact Types</strong> · Z / Q / Fp / ADT with zero rounding drift</span>
+      <span class="type-pill"><strong>Code-Anchored</strong> · synced to real source lines via archsig.lock</span>
+    </div>
+    <p style="margin:14px 0 0; font-size:0.88rem; color:var(--sumi-soft);">Need API boundaries (<code>expose</code>), state transitions, correspondences, or staged migrations? Explore all 7 primitives in the <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL Reference →</a></p>
   </div>
 </section>
 
@@ -143,7 +156,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">02 // SHIGURE ENGINE — WHAT IT COMPUTES</span>
-        <h2 style="color:#f4f7fa;">Beyond pass/fail: repairs, next reads, safe merges, and TLA+.</h2>
+        <h2 style="color:#f4f7fa;">Six Computations Inside the SHIGURE Engine.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
     </div>
