@@ -43,7 +43,7 @@ llmsLabel: "Why ArchSig (JA)"
           <span class="coord">パーサ待ちゼロ</span>
         </div>
         <p class="primitive-desc">
-          特定言語のパーサを内蔵せず、観測（静的解析＋LLM 読解）と計算核を分離。TS・Python・Go・Rust・SQL・Terraform・JSON を 1 組の <code>*.atoms</code> / <code>*.law</code> で横断検証でき、独自形式も即座に対応できます。
+          観測（静的解析＋LLM 読解）と計算核を分離することで、TS・Python・Go・Rust・SQL・Terraform・JSON を 1 組の <code>*.atoms</code> / <code>*.law</code> で横断検証でき、特定言語のパーサ追加を待たずに独自形式へも即座に対応できます。
         </p>
         <pre class="primitive-code"><span class="tok-muted">// Go・TypeScript・JSON 設定を 1 つの不変条件で横断チェック</span>
 <span class="tok-kw">invariant</span> required quota_matches(svc: <span class="tok-type">ApiService</span>) {
@@ -58,7 +58,7 @@ llmsLabel: "Why ArchSig (JA)"
           <span class="coord">外部ランタイム不要</span>
         </div>
         <p class="primitive-desc">
-          JVM・Python・Node.js・外部ソルバ不要。macOS（universal）・Linux（<code>x86_64</code>/<code>arm64</code>）・Windows 向け単一バイナリがミリ秒単位で動作し、既定の 1 行 JSON（<code>archsig.response/1</code>）と人間向け <code>-H</code> 要約を出力します。
+          macOS（universal）・Linux（<code>x86_64</code>/<code>arm64</code>）・Windows 向けの単一ネイティブバイナリとしてミリ秒単位で動作し、JVM・Python・Node.js・外部ソルバなしで既定の 1 行 JSON（<code>archsig.response/1</code>）と人間向け <code>-H</code> 要約を出力します。
         </p>
         <pre class="primitive-code">$ archsig verify --snapshot v_pr42 -H
 <span class="tok-type">[ESTABLISHED]</span> verify (h_ver_9a3f...) — exit 0
@@ -85,7 +85,7 @@ $ archsig verify --snapshot v_pr42   <span class="tok-muted"># 機械処理用�
           <span class="coord">同梱 6 SKILL 群</span>
         </div>
         <p class="primitive-desc">
-          Claude Code・Codex・Cursor 向けの 6 SKILL（<code>archsig-help</code> / <code>spec-check</code> / <code>diff-check</code> / <code>design-explore</code> / <code>visualize</code> / <code>observe</code>）を同梱。エージェントが <code>llm_candidate</code> を記録し <code>next_actions</code> で自律循環し、設計判断だけ人間へ委ねます。
+          Claude Code・Codex・Cursor・Antigravity 向けの 6 SKILL（<code>archsig-help</code> / <code>spec-check</code> / <code>diff-check</code> / <code>design-explore</code> / <code>visualize</code> / <code>observe</code>）を同梱。エージェントが <code>llm_candidate</code> を記録し <code>next_actions</code> で自律循環し、設計判断だけ人間へ委ねます。
         </p>
         <pre class="primitive-code"><span class="tok-muted">// AI エージェントは構造化された next_actions に従う</span>
 Next Actions (1):

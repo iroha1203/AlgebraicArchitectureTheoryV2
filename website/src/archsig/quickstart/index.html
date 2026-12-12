@@ -75,13 +75,35 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
       <span class="coord">SELF-CONTAINED IN /TMP/DEMO-ARCHSIG</span>
     </div>
 
+    <div class="primitive-grid" style="margin-bottom:24px;" aria-label="The two buggy source files">
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">src/missions.ts</span>
+          <span class="coord">TYPESCRIPT · PASSES LINT</span>
+        </div>
+        <pre class="primitive-code" style="margin:0;"><span class="tok-kw">export const</span> tutorialMission = {
+  base:  60,  <span class="tok-muted">// core balance table (cost 3 to touch)</span>
+  bonus: 90,  <span class="tok-muted">// Season 2 promo bonus (cost 1 to adjust)</span>
+};</pre>
+      </div>
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">config/season2.json</span>
+          <span class="coord">JSON CONFIG · VALID SCHEMA</span>
+        </div>
+        <pre class="primitive-code" style="margin:0;">{
+  <span class="tok-str">"tutorial_budget"</span>: 100
+}</pre>
+      </div>
+    </div>
+
     <div class="qs-steps">
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">ACT 0 // SETUP (1 MIN)</span>
           <h3>Create the 2-file project and 1 design rule</h3>
         </div>
-        <p><code>src/missions.ts</code> sets <code>base = 60</code> and <code>bonus = 90</code>; <code>config/season2.json</code> caps <code>tutorial_budget = 100</code>. Both files pass their linters, yet <code>60 + 90 = 150</code> breaks the budget. Encode the rule with cheap <code>bonus</code> edits (<code>cost 1</code>) and expensive <code>base</code> edits (<code>cost 3</code>):</p>
+        <p>Both files above pass their linters, yet <code>60 + 90 = 150</code> breaks the <code>100</code> budget. Copy-paste the block below to create both files and encode the rule with cheap <code>bonus</code> edits (<code>cost 1</code>) and expensive <code>base</code> edits (<code>cost 3</code>):</p>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
 
 cat &lt;&lt;'EOF' &gt; src/missions.ts

@@ -56,7 +56,7 @@ SHIGURE モノグラフの Lean 4 機械検査証明はリポジトリの `Forma
 
 1. **Lean 4 カーネル検査済み（`Formal/SHIGURE/`）** ―― `sorry` ゼロ・標準 3 公理（`propext`, `Classical.choice`, `Quot.sound`）のみで Lean 4 カーネルを通過した形式証明。具体的なモジュール・宣言アンカーは [Formal Anchors 監査索引](../formal-anchors/) を参照。
 2. **数学本文で証明済み（`docs/aat/algebraic_geometric_theory/`）** ―― 自立した全 7 部の数学正典内で証明済みであり、`Formal/SHIGURE/` へ未移植の項目は将来の形式化課題として管理される。
-3. **エンジン実行結果（`tools/archsig/`）** ―― Rust SHIGURE エンジンによる検証・診断・修復探索の計算結果（`verified` / `violated` / `undetermined`）。未観測（`undetermined`）と計測結果 0 を厳格に区別する。
+3. **エンジン実行結果（`tools/archsig/`）** ―― Rust SHIGURE エンジンによる検証・診断・修復探索の計算結果（`established` / `refuted` / `undetermined`）。未観測（`undetermined`）と計測結果 0 を厳格に区別する。
 
 ## 関連ページ
 

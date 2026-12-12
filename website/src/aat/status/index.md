@@ -58,7 +58,7 @@ To keep claims unambiguous across the monograph, Lean formalization, and ArchSig
 
 1. **Kernel-checked (`Formal/SHIGURE/`)** — Machine-checked by the Lean 4 kernel with zero `sorry` and only standard axioms (`propext`, `Classical.choice`, `Quot.sound`). See the [Formal Anchors Audit Index](../formal-anchors/) for concrete module and declaration anchors.
 2. **Proved in Monograph (`docs/aat/algebraic_geometric_theory/`)** — Mathematically proved within the self-contained 7-part canon; queued as future Lean 4 proof obligations where not yet ported to `Formal/SHIGURE/`.
-3. **Engine Execution (`tools/archsig/`)** — Finite-domain verification, diagnostic computation, and repair search executed by the Rust SHIGURE engine (`verified` / `violated` / `undetermined`), explicitly preserving the distinction between `undetermined` (missing observation) and `0` (measured zero).
+3. **Engine Execution (`tools/archsig/`)** — Finite-domain verification, diagnostic computation, and repair search executed by the Rust SHIGURE engine (`established` / `refuted` / `undetermined`), explicitly preserving the distinction between `undetermined` (missing observation) and `0` (measured zero).
 
 ## Next Steps
 

@@ -118,4 +118,4 @@ reading と係数に沿う輸送、生成される比較と正規化、および
 
 ## 数学本文の自立性
 
-このモノグラフの一次ソース（`docs/aat/algebraic_geometric_theory/`）は Tier 1 の数学正典であり、定義、命題、定理、証明を数学本文自身の公理、構成、仮定だけで閉じる。Lean 4 形式化の進捗・宣言アンカー・先行研究との比較は数学本文の外で独立に管理し、[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。
+このモノグラフの一次ソース（`docs/aat/algebraic_geometric_theory/`）は自立した数学正典であり、定義、命題、定理、証明を数学本文自身の公理、構成、仮定だけで閉じる。Lean 4 形式化の進捗・宣言アンカー・先行研究との比較は数学本文の外で独立に管理し、[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。

@@ -51,6 +51,7 @@
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 invariant violation
   MissionRules.mission_integrity violated at board1
+  m_intro.reward = 250 &gt; max_reward[Bronze] = 100
   at <span class="tok-str">game/missions/season2.json:1-10</span> <span class="tok-muted">[observed / llm_candidate]</span></pre>
             </div>
 
@@ -61,7 +62,7 @@
               </div>
 <pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 2 candidates found
   <span class="tok-type">#0</span> m_intro.reward = 100 <span class="tok-muted">(cost=1, minimal scope)</span>
-  #1 m_dragon.reward = 100, m_intro.reward = 100 <span class="tok-muted">(cost=2)</span>
+  #1 board1.max_reward[Bronze] = 250 <span class="tok-muted">(cost=3, raises tier cap)</span>
   next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0, #1]</span></pre>
             </div>
           </div>
@@ -154,7 +155,7 @@ PRD / Rules + Code
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
             <span class="coord">02 // CORE CAPABILITIES</span>
-            <h2 style="color:#f4f7fa;">4 capabilities beyond pass/fail checks.</h2>
+            <h2 style="color:#f4f7fa;">Four core capabilities: verify, compose, repair, and bridge.</h2>
           </div>
           <a class="btn btn-arch-ghost" href="why/">Compare vs. Linters, LLMs &amp; TLA+ →</a>
         </div>
@@ -218,7 +219,7 @@ BillingRules.balanced: invariant_fixed</div>
             <span class="coord" style="color:var(--seiji-bright);">04 // STATIC ANALYSIS, LLM &amp; TLA+ HUB</span>
             <h3>Unify static analysis, LLM semantics &amp; bidirectional TLA+</h3>
             <p>
-              Every fact carries provenance (<code>static_analysis</code>, <code>llm_candidate</code>, <code>specification</code>, <code>human_confirmed</code>), and <code>triage</code> computes minimal conflict sets when sources disagree. For concurrency, <code>tla export</code> generates TLA+/TLC specs and <code>tla ingest</code> brings counterexamples back with provenance.
+              Every fact records its provenance (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) alongside whether it is <code>observed</code> or <code>specification</code>, and <code>triage</code> computes minimal conflict sets when sources disagree. For concurrency, <code>tla export</code> generates TLA+/TLC specs and <code>tla ingest</code> brings counterexamples back with provenance.
             </p>
             <div class="engine-cmd">$ archsig triage --snapshot v1 -H
 Minimal conflict #1: static_analysis vs specification (src/auth.ts:18-29)
@@ -251,7 +252,7 @@ $ archsig tla export --out tla/ &amp;&amp; archsig tla ingest tlc_out.json</div>
               <span class="coord">RECOMMENDED · MAC / LINUX / WIN</span>
             </div>
             <p class="primitive-desc">
-              Bundles <code>bin/archsig</code>, all <strong>6 AI agent SKILLs</strong> (<code>skills/</code>), and EN/JA manuals—zero external runtimes required.
+              Bundles <code>bin/archsig</code>, all <strong>6 AI agent SKILLs</strong> (<code>skills/</code>), and 7-chapter EN/JA manuals—zero external runtimes required.
             </p>
             <pre class="primitive-code">./bin/archsig version
 ./bin/archsig help

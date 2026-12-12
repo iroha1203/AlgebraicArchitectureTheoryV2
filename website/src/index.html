@@ -40,13 +40,14 @@
 
           <div class="theorem-specimen">
             <div class="theorem-specimen-head">
-              <span class="theorem-specimen-title">Part IV · Chapter 11 — Ariadne Relative Repairs</span>
-              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE</span>
+              <span class="theorem-specimen-title">Part III · Chapter 9 — Quotients, Symmetry, and Lifts</span>
+              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE/Part3</span>
             </div>
             <p>
-              Given fixed operations and a finite closed cover, a single local representation
-              classifies <em>all</em> repairs and their re-identifications across every
-              admissible change scope <em>S</em>.
+              Given fixed operations and observations, quotient repairs are classified by
+              intervals of operational congruences, representative selections by splittings
+              of preserving idempotents, and lifts of visible symmetries by holonomy
+              equations and centralizers.
             </p>
           </div>
 
@@ -88,17 +89,17 @@
           <div class="arch-terminal">
             <div class="arch-terminal-bar">
               <span>laws/billing.law → archsig verify</span>
-              <span class="status-pill status-violated"><span class="status-dot"></span>violated · L3-L5</span>
+              <span class="status-pill status-violated"><span class="status-dot"></span>refuted · L3-L5</span>
             </div>
             <pre><span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
   <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
   }
 }
 
-<span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
-<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
-<span class="tok-str">? undetermined</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
+<span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>      balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (subtotal=1000, discount=300, total=800)</span>
+<span class="tok-str">[UNDETERMINED]</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
           </div>
 
           <div class="pane-actions">
@@ -127,7 +128,7 @@
             <a class="portal-outreach-card" href="https://blog.iroha1203.dev/announcing-archsig-v0-6-0" target="_blank" rel="noopener noreferrer">
               <img src="assets/archsig-v060-cover.png" alt="Announcing ArchSig v0.6.0 cover">
               <div class="portal-outreach-body">
-                <span class="coord">HASHNODE · 2026-12-12</span>
+                <span class="coord">HASHNODE · 2026-12-11</span>
                 <h3>Announcing ArchSig v0.6.0 — Making the Properties You Care About Computable</h3>
                 <p>
                   A language-agnostic Rust CLI powered by the SHIGURE engine and a Unified DSL

@@ -39,12 +39,13 @@
 
           <div class="theorem-specimen">
             <div class="theorem-specimen-head">
-              <span class="theorem-specimen-title">第IV部 第11章 ―― 相対修復の全体（アリアドネ）</span>
-              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE</span>
+              <span class="theorem-specimen-title">第III部 第9章 ―― 商・対称性・持ち上げの分類</span>
+              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE/Part3</span>
             </div>
             <p>
-              固定する操作と有限閉被覆を指定すれば、一度構成した局所表現から、あらゆる変更許可範囲
-              <em>S</em> に対するすべての修復と再同定を統一的に分類できる。
+              操作と観測を固定したもとで、状態を同一視する商は操作合同関係の区間によって、
+              代表選択は保存冪等射の分裂によって、可視な対称性の持ち上げは holonomy の方程式と
+              中心化群によって完全に分類される。
             </p>
           </div>
 
@@ -85,17 +86,17 @@
           <div class="arch-terminal">
             <div class="arch-terminal-bar">
               <span>laws/billing.law → archsig verify</span>
-              <span class="status-pill status-violated"><span class="status-dot"></span>violated · L3-L5</span>
+              <span class="status-pill status-violated"><span class="status-dot"></span>refuted · L3-L5</span>
             </div>
             <pre><span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
   <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
   }
 }
 
-<span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
-<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
-<span class="tok-str">? undetermined</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
+<span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>      balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (subtotal=1000, discount=300, total=800)</span>
+<span class="tok-str">[UNDETERMINED]</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
           </div>
 
           <div class="pane-actions">

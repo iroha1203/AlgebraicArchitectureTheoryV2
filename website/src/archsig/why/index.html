@@ -31,7 +31,7 @@ llmsLabel: "Why ArchSig (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // 7 CORE STRENGTHS</span>
-        <h2>Seven design choices built for real polyglot repositories.</h2>
+        <h2>Seven core strengths built for real polyglot repositories.</h2>
       </div>
       <span class="coord">PRACTICAL BY CONSTRUCTION</span>
     </div>
@@ -43,7 +43,7 @@ llmsLabel: "Why ArchSig (EN)"
           <span class="coord">ZERO LANGUAGE PLUGINS</span>
         </div>
         <p class="primitive-desc">
-          No embedded language parsers. Separating observation (static analyzers + LLM reading) from computation lets one <code>*.atoms</code> + <code>*.law</code> check TypeScript, Python, Go, Rust, SQL, Terraform, and JSON in one pass—and adopt new formats immediately.
+          Separating observation (static analyzers + LLM reading) from computation lets one <code>*.atoms</code> + <code>*.law</code> check TypeScript, Python, Go, Rust, SQL, Terraform, and JSON in one pass—without waiting for embedded language parsers.
         </p>
         <pre class="primitive-code"><span class="tok-muted">// One invariant spanning Go, TypeScript, and JSON config</span>
 <span class="tok-kw">invariant</span> required quota_matches(svc: <span class="tok-type">ApiService</span>) {
@@ -58,7 +58,7 @@ llmsLabel: "Why ArchSig (EN)"
           <span class="coord">ZERO EXTERNAL RUNTIMES</span>
         </div>
         <p class="primitive-desc">
-          No JVM, Python, Node.js, or external SAT/SMT solver. Ships as one binary for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows, emitting canonical 1-line JSON (<code>archsig.response/1</code>) by default or readable <code>-H</code> reports in milliseconds.
+          Ships as a single native binary for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows with zero JVM, Python, Node.js, or external solver dependencies—emitting canonical 1-line JSON (<code>archsig.response/1</code>) by default or readable <code>-H</code> reports in milliseconds.
         </p>
         <pre class="primitive-code">$ archsig verify --snapshot v_pr42 -H
 <span class="tok-type">[ESTABLISHED]</span> verify (h_ver_9a3f...) — exit 0
@@ -85,7 +85,7 @@ $ archsig verify --snapshot v_pr42   <span class="tok-muted"># canonical 1-line 
           <span class="coord">6 BUNDLED AI SKILLS</span>
         </div>
         <p class="primitive-desc">
-          Ships with 6 SKILLs (<code>archsig-help</code>, <code>spec-check</code>, <code>diff-check</code>, <code>design-explore</code>, <code>visualize</code>, <code>observe</code>) for Claude Code, Codex, and Cursor. Agents record <code>llm_candidate</code> facts and follow structured <code>next_actions</code>, escalating only real design trade-offs.
+          Ships with 6 SKILLs (<code>archsig-help</code>, <code>spec-check</code>, <code>diff-check</code>, <code>design-explore</code>, <code>visualize</code>, <code>observe</code>) for Claude Code, Codex, Cursor, and Antigravity. Agents record <code>llm_candidate</code> facts and follow structured <code>next_actions</code>, escalating only real design trade-offs.
         </p>
         <pre class="primitive-code"><span class="tok-muted">// AI agent follows structured next_actions automatically</span>
 Next Actions (1):

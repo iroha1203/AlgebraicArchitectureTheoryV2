@@ -142,6 +142,18 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
       </div>
     </div>
 
+    <div class="primitive-card" style="margin-top:20px;" aria-label="CLI による検証と最小修復の実行結果">
+      <div class="primitive-head">
+        <span class="primitive-kw">04 // CLI 実行結果 — VERIFY &amp; SOLVE</span>
+        <span class="coord">決定論的な出力</span>
+      </div>
+      <pre class="primitive-code" style="margin:0;"><span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>     budget_cap violated: 60 + 90 &gt; 100 at <span class="tok-str">src/missions.ts:4-6</span> &amp; <span class="tok-str">config/season2.json:2</span>
+
+<span class="tok-muted">$ archsig solve --change rebalance --optimize -H</span>
+<span class="tok-type">[ESTABLISHED]</span> #0 m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 固定)</span></pre>
+    </div>
+
     <div class="type-ribbon" style="margin:22px 0 0;" aria-label="Unified DSL の 3 つの要点">
       <span class="type-pill"><strong>多言語横断</strong> · TS / Go / Rust / Py / SQL / JSON を 1 モデルで統一</span>
       <span class="type-pill"><strong>厳密型</strong> · Z / Q / Fp / ADT で丸め誤差ゼロ</span>

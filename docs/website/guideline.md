@@ -17,7 +17,7 @@
 
 - 全ページを **英語（ルート canonical）＋日本語（`/ja/` プレフィックス）** の完全対称で管理する。
 - 公開本文は `docs/website/README.md` の Tone Guide に従い、防衛的な表現を避け、読者に向けて「何を読めるか」「何を理解できるか」「何が計算できるか」を肯定的に伝える。
-- 主張範囲の規律（証明済み / 仮定つき / 観測 / 非結論）、`verified / violated / undetermined` の区別、未計測と計測結果 0 の区別を正確に保つ。
+- 主張範囲の規律（証明済み / 仮定つき / 観測 / 非結論）、`established / refuted / undetermined` の区別、未計測と計測結果 0 の区別を正確に保つ。
 - 理論上の新しい主張は、先に `docs/aat/algebraic_geometric_theory/` または `docs/tool/` へ反映する。
 - 公開ページのリンク先は公開ルートまたは外部参照に限る（`docs/website/` の内部メモへは誘導しない）。
 

@@ -51,6 +51,7 @@
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反
   MissionRules.mission_integrity violated at board1
+  m_intro.reward = 250 &gt; max_reward[Bronze] = 100
   at <span class="tok-str">game/missions/season2.json:1-10</span> <span class="tok-muted">[observed / llm_candidate]</span></pre>
             </div>
 
@@ -61,7 +62,7 @@
               </div>
 <pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 2 件の修復候補を算出
   <span class="tok-type">#0</span> m_intro.reward = 100 <span class="tok-muted">(cost=1, 最小変更範囲)</span>
-  #1 m_dragon.reward = 100, m_intro.reward = 100 <span class="tok-muted">(cost=2)</span>
+  #1 board1.max_reward[Bronze] = 250 <span class="tok-muted">(cost=3, 上限引き上げ)</span>
   next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0, #1]</span></pre>
             </div>
           </div>
@@ -154,7 +155,7 @@ PRD・設計ルール ＋ ソースコード
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
             <span class="coord">02 // CORE CAPABILITIES</span>
-            <h2 style="color:#f4f7fa;">「違反を見つけて終わり」にしない 4 つのコア機能。</h2>
+            <h2 style="color:#f4f7fa;">検証・合流・最小修復・外部連携を担う 4 つのコア機能。</h2>
           </div>
           <a class="btn btn-arch-ghost" href="why/">Linter・LLM・TLA+ との比較を見る →</a>
         </div>
@@ -218,7 +219,7 @@ BillingRules.balanced: invariant_fixed</div>
             <span class="coord" style="color:var(--seiji-bright);">04 // 静的解析・LLM 読解・TLA+ を繋ぐハブ</span>
             <h3>静的解析・LLM の意味読解・双方向 TLA+ を一つの土台で統合</h3>
             <p>
-              全事実に取得手段（<code>static_analysis</code>・<code>llm_candidate</code>・<code>specification</code>・<code>human_confirmed</code>）を記録し、食い違いは <code>triage</code> が最小矛盾セットで順位付けします。並行性検証は <code>tla export</code> / <code>ingest</code> で TLA+（TLC）と根拠つきで往復できます。
+              全事実に取得手段（<code>static_analysis</code>・<code>runtime_observation</code>・<code>llm_candidate</code>・<code>human_adopted</code>）と区分（<code>observed</code> / <code>specification</code>）を記録し、食い違いは <code>triage</code> が最小矛盾セットで順位付けします。並行性検証は <code>tla export</code> / <code>ingest</code> で TLA+（TLC）と根拠つきで往復できます。
             </p>
             <div class="engine-cmd">$ archsig triage --snapshot v1 -H
 Minimal conflict #1: static_analysis vs specification (src/auth.ts:18-29)
