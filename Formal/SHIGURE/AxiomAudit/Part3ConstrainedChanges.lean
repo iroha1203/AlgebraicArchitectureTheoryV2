@@ -636,6 +636,15 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayC
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayLocus
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeArrayLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeCounitPins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedColumn
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedAtShape
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedAtShapePins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEvaluatedMarkedIso
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMarkedHomCongruence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEvaluatedMarkedHom
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeEvaluatedSwap
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3931,7 +3940,26 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram.evaluatedArrayTest_valid_iff,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_parameter_ne_zero,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_ordinary_three,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_no_signed_atlas
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_no_signed_atlas,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.boundedNativeCounit_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram.regluedDiagram_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram.regluedDiagram_fixedColumn,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape_sharedSource,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape_sharedTarget,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape_fixed,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedAtShape_parameter,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedComparison,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedComparison_pins,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.regluedMarkedIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.evaluatedMarkedIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.markedInverse_index,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.markedHomCongr_index,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.markedHomTransport,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.evaluatedMarkedHomEquiv,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_swap_recovers,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.evaluated_swap_nonidentity
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
