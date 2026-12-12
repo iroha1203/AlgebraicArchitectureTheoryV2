@@ -27,11 +27,59 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
   </div>
 </section>
 
+<section id="ai-native" class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01 // WHY ARCHSIG IS AI-NATIVE</span>
+        <h2>Built for AI agents and exact math to split the work.</h2>
+      </div>
+      <span class="coord">AI READS · SHIGURE COMPUTES · HUMAN DECIDES</span>
+    </div>
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 01 // DIVISION OF LABOR</span>
+        <h3>AI reads messy code; SHIGURE runs exact math</h3>
+        <p>AI coding agents excel at reading multi-language codebases, PRDs, and implicit business intent. The Rust SHIGURE engine takes over for exact verification, multi-PR composition, and minimal repair search—combining semantic reach with deterministic rigor.</p>
+      </div>
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 02 // BUILT FOR AGENT LOOPS</span>
+        <h3>Canonical JSON &amp; handles—never screen-scraping</h3>
+        <p>Every <code>archsig</code> command emits structured canonical JSON (<code>archsig.response/1</code>) with typed handles (<code>h_...</code>) and explicit <code>next_actions[]</code>. Agents chain <code>record → verify → plan-obs → solve</code> reliably without hallucinating the next step.</p>
+      </div>
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 03 // START FROM 1 PRD</span>
+        <h3>No upfront DSL syntax—humans stay in control</h3>
+        <p>Teams do not need to learn DSL grammar before getting value. Drop <code>skills/</code> into Claude Code, Codex, Cursor, or Antigravity and pass a single PRD: the agent scaffolds and checks against your code while keeping humans in control of every code edit.</p>
+      </div>
+    </div>
+    <div class="trilemma-break">
+      <div>
+        <span class="coord">AGENT–ENGINE CONTRACT // ARCHSIG.RESPONSE/1</span>
+        <h3>Deterministic loop from observation to repair</h3>
+        <p>Instead of scraping prose from terminal logs, your agent reads one canonical JSON envelope per step—carrying the verdict, typed handle, and exact <code>next_actions[]</code> for what to inspect, solve, or ask you next.</p>
+      </div>
+      <pre class="qs-code" style="margin:0;">{
+  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>,
+  <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
+  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>,
+  <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
+  <span class="tok-str">"next_actions"</span>: [
+    {
+      <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>,
+      <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span>
+    }
+  ]
+}</pre>
+    </div>
+  </div>
+</section>
+
 <section class="arch-light-band surface-arch-light">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // SETUP IN 30 SECONDS</span>
+        <span class="coord">02 // SETUP IN 30 SECONDS</span>
         <h2>Copy <code>skills/</code> into your AI agent and run your first prompt.</h2>
       </div>
       <span class="coord">NO MANUAL DSL WRITING</span>
@@ -58,7 +106,7 @@ Check for rule violations and show exact file and line numbers.</pre>
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">02 // PICK THE RIGHT SKILL</span>
+        <span class="coord">03 // PICK THE RIGHT SKILL</span>
         <h2>Six SKILLs mapped directly to everyday tasks.</h2>
       </div>
       <span class="coord">GOAL → SKILL → PROMPT → OUTPUT</span>
@@ -125,7 +173,7 @@ Check for rule violations and show exact file and line numbers.</pre>
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">03 // INTERACTIVE VISUALIZATION — ARCHSIG-VISUALIZE</span>
+        <span class="coord">04 // INTERACTIVE VISUALIZATION — ARCHSIG-VISUALIZE</span>
         <h2 style="color:#f4f7fa;">See your architecture rules and real code side by side.</h2>
       </div>
       <span class="coord">SINGLE HTML FILE · ZERO EXTERNAL CDN · READ-ONLY</span>

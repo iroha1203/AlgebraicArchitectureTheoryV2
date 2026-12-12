@@ -27,11 +27,59 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   </div>
 </section>
 
+<section id="ai-native" class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01 // なぜ AI ネイティブ設計なのか</span>
+        <h2>読解は AI へ、厳密計算は SHIGURE へ分業する。</h2>
+      </div>
+      <span class="coord">AI が読む · SHIGURE が計算する · 人間が決める</span>
+    </div>
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 01 // 読解と計算の分業</span>
+        <h3>AI が意図を読み、SHIGURE が厳密に計算する</h3>
+        <p>複数言語が混在するコードベース・PRD・暗黙の業務意図を読み解く力は AI コーディングエージェントの強みです。一方、ルール検証・複数 PR の合流判定・最小修正案の探索は Rust 製 SHIGURE エンジンが厳密に計算し、推測による見落としを防ぎます。</p>
+      </div>
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 02 // エージェントループ前提の設計</span>
+        <h3>画面スクレイピング不要の正規 JSON と型付きハンドル</h3>
+        <p>すべての <code>archsig</code> コマンドは構造化された正規 JSON（<code>archsig.response/1</code>）を出力し、型付きハンドル（<code>h_...</code>）と明示的な <code>next_actions[]</code> を返します。エージェントは次の一手を推測せず、<code>record → verify → plan-obs → solve</code> を確実に連鎖できます。</p>
+      </div>
+      <div class="arch-flow-step">
+        <span class="coord">PILLAR 03 // PRD 1 枚から始められる</span>
+        <h3>DSL の事前習得は不要、変更の判断は常に人間へ</h3>
+        <p>最初に専用 DSL の文法を覚え込む必要はありません。<code>skills/</code> を Claude Code・Codex・Cursor・Antigravity に配置して PRD を 1 枚渡すだけで、エージェントがひな型作成とコード照合を進め、すべてのコード編集と設計判断は人間が握り続けます。</p>
+      </div>
+    </div>
+    <div class="trilemma-break">
+      <div>
+        <span class="coord">AGENT–ENGINE CONTRACT // ARCHSIG.RESPONSE/1</span>
+        <h3>観測から修正までを破綻なく回す出力契約</h3>
+        <p>端末の自由文をスクレイピングさせるのではなく、毎ステップ 1 通の正規 JSON で判定（<code>verdict</code>）・型付きハンドル（<code>handle</code>）・次に取るべき行動（<code>next_actions[]</code>）を返し、自律ループと人間確認の境界を明確に保ちます。</p>
+      </div>
+      <pre class="qs-code" style="margin:0;">{
+  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>,
+  <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
+  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>,
+  <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
+  <span class="tok-str">"next_actions"</span>: [
+    {
+      <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>,
+      <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span>
+    }
+  ]
+}</pre>
+    </div>
+  </div>
+</section>
+
 <section class="arch-light-band surface-arch-light">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // 30 秒セットアップ</span>
+        <span class="coord">02 // 30 秒セットアップ</span>
         <h2><code>skills/</code> をコピーして、最初のプロンプトを打つだけ。</h2>
       </div>
       <span class="coord">DSL の手書きは不要</span>
@@ -58,7 +106,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">02 // 目的別 SKILL 早見表</span>
+        <span class="coord">03 // 目的別 SKILL 早見表</span>
         <h2>やりたいことから、6 本の SKILL を選ぶ。</h2>
       </div>
       <span class="coord">目的 → SKILL → プロンプト例 → 得られる結果</span>
@@ -125,7 +173,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">03 // インタラクティブ可視化 — ARCHSIG-VISUALIZE</span>
+        <span class="coord">04 // インタラクティブ可視化 — ARCHSIG-VISUALIZE</span>
         <h2 style="color:#f4f7fa;">設計ルールと実コードを、1 枚の対話 HTML 図でつなぐ。</h2>
       </div>
       <span class="coord">単体 HTML ファイル · 外部 CDN 依存ゼロ · 読み取り専用</span>
