@@ -965,6 +965,18 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePositiveExtraD
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSignCrossIndex
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSignCrossAdmission
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSignCrossRoundTrip
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalCandidateEndpointTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalCandidateEvaluatedTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTransportProjection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalVertexTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalLocusEndpointRead
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalLocusEndpointSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedLocusSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedEndpointSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedRecoverySquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignEndpointReduction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignSolutionReduction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignRecoverySquare
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4968,7 +4980,24 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signCrossIndex_not_invariant,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signCrossIndex_preserves,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signCrossIndex_changed,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signCrossIndex_roundTrip
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signCrossIndex_roundTrip,
+  SHIGURE.ConstrainedChanges.candidateEndpointTransportCell,
+  SHIGURE.ConstrainedChanges.candidateEndpointComparison_transport,
+  SHIGURE.ConstrainedChanges.candidateTransportEvaluation,
+  SHIGURE.ConstrainedChanges.candidateConditionalComparison_transport,
+  SHIGURE.ConstrainedChanges.candidateConditionalComparison_transport_app_hom_fst_fst,
+  SHIGURE.ConstrainedChanges.candidateConditionalComparison_transport_app_hom_snd,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.vertexTransport,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.restrictVertexTransport,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.locusEndpoint_read,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.locusEndpointSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedReindex,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedLocusSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedEndpointSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedRecoverySquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signEndpoint_reduction,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signSolution_reduction,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signRecoverySquare
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
