@@ -20,7 +20,7 @@
           <div>
             <h1 class="arch-title" style="line-height: 1.24;">守りたい設計ルールを「計算可能」にする、<br><span class="arch-accent">AI ネイティブ Rust CLI。</span></h1>
             <p class="arch-lede">
-              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>6 本の同梱 AI SKILL</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。仕様・要件・設計規約・コーディングルールなど、ソフトウェアで<strong>「守りたい性質」を一般化したものが Law</strong> です。TS・Python・Go・Rust・SQL・JSON などのコード読解は AI エージェントと静的解析へ任せ、ArchSig は抽出された観測事実から Law を検証し、最小修復案まで計算します。
+              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>6 本の同梱 AI SKILL</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。仕様・業務ルール・レイヤー間の依存規約など、リファクタや機能追加をしても<strong>「絶対に壊したくない性質」をコードから独立して書くのが Law</strong> です。TS・Python・Go・Rust・SQL・JSON のコード読解は AI エージェントと静的解析に任せ、ArchSig は集めた事実からルール違反の検出と最小の修正案まで厳密に計算します。
             </p>
 
             <div class="pane-actions">
@@ -84,20 +84,20 @@
         <div class="arch-flow-grid">
           <div class="arch-flow-step">
             <span class="qs-step-num">01 · あなたが用意するもの</span>
-            <h3>PRD・設計規約・PR 差分</h3>
-            <p>手元の PRD、業務不変条件、公開 API 契約、レビュー前ブランチから開始できます。数学や DSL の手書きは不要です。</p>
+            <h3>PRD・設計ルール・PR 差分</h3>
+            <p>手元の PRD、壊したくない業務ルール、公開 API の仕様、レビュー前ブランチからそのまま始められます。数学や DSL の手書きは不要です。</p>
           </div>
 
           <div class="arch-flow-step">
             <span class="qs-step-num">02 · AI と静的解析が読む</span>
-            <h3>事実を統一 DSL へ記録</h3>
-            <p>同梱 SKILL と静的解析が言語を問わず実コードを読み、行範囲（<code>@ "rel/path:L1-L2"</code>）と由来つきの事実を <code>*.archmap</code> へ記録します。</p>
+            <h3>コードの事実を統一 DSL へ記録</h3>
+            <p>同梱 SKILL と静的解析が言語を問わず実コードを読み、「どのファイルの何行目か」（<code>@ "rel/path:L1-L2"</code>）と情報源つきで <code>*.archmap</code> に記録します。</p>
           </div>
 
           <div class="arch-flow-step">
             <span class="qs-step-num">03 · Rust 製 SHIGURE エンジンが計算</span>
-            <h3>決定論的な計算で判定と修復を導く</h3>
-            <p><code>*.law</code> と観測事実を突き合わせ、3 値判定・最小の追加観測（<code>plan-obs</code>）・複数 PR 合流（<code>compose</code>）・最小修復（<code>solve</code>）を算出します。</p>
+            <h3>推測なしで判定と修正案を算出</h3>
+            <p><code>*.law</code> とコードの事実を突き合わせ、3 値判定・次に読むべき最小箇所（<code>plan-obs</code>）・複数 PR の衝突チェック（<code>compose</code>）・最小修正案（<code>solve</code>）を算出します。</p>
           </div>
         </div>
 
@@ -144,45 +144,45 @@ PRD・設計ルール ＋ ソースコード
 
         <div class="engine-grid" style="margin-top:0;">
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">A · 5 機能 // ソフトウェアの意味を扱う</span>
-            <h3>言語横断の Law と由来つき観測</h3>
-            <p>再利用できる Law を一度宣言し、事実の区分（<code>observed</code>・<code>proposed</code>・<code>specification</code>）と取得手段（<code>static_analysis</code>・<code>runtime_observation</code>・<code>llm_candidate</code>・<code>human_adopted</code>）を分離したまま矛盾を整理します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">A · 5 機能 // ルールと事実を整理する</span>
+            <h3>言語横断の Law と情報源ごとの信頼度管理</h3>
+            <p>リファクタしても壊したくないルールを一度 Law に書き、事実の区分（<code>observed</code>・<code>proposed</code>・<code>specification</code>）と取得手段（<code>static_analysis</code>・<code>runtime_observation</code>・<code>llm_candidate</code>・<code>human_adopted</code>）を混ぜずに食い違いを整理します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-a">領域 A（5 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">B · 5 機能 // 不完全な情報で判断する</span>
-            <h3>局所判定と最小の追加観測計画</h3>
-            <p>リポジトリ全体を読む前に局所ルールを判定し、未観測（<code>missing</code>）と不在確定（<code>none</code>）を厳密に区別。複数解釈を保ったまま次の最小確認箇所を算出します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">B · 5 機能 // 未読コード・曖昧な仕様への対応</span>
+            <h3>スコープ限定チェックと「次に読む箇所」の提案</h3>
+            <p>リポジトリ全体を読み切る前にモジュール単位で判定し、「まだ読んでいない（<code>missing</code>）」と「存在しない（<code>none</code>）」を厳密に区別。曖昧な仕様も決めつけず、最短の確認順を示します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-b">領域 B（5 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">C · 8 機能 // 修復そのものを計算する</span>
-            <h3>最小修復・アリアドネ範囲・不能の数学的証拠</h3>
-            <p>変更禁止箇所（<code>fix</code>）を守ってパレート最適な修復値と包含極小な変更範囲を算出。修復不能の数学的証拠、個別案の却下理由、将来要件への耐性まで検査します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">C · 8 機能 // 修正案そのものを計算する</span>
+            <h3>最小修正案・最小変更範囲・直せない理由の根拠</h3>
+            <p>触りたくない箇所（<code>fix</code>）をロックしたまま、範囲とコストのバランスが最良な修正案と「これ以上削れない変更範囲」を算出。直せない理由の根拠や、将来の仕様変更での詰まりやすさまで検査します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-c">領域 C（8 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">D · 6 機能 // 複数の変更を扱う</span>
-            <h3>並行 PR 合流・安全な内部置換・段階移行</h3>
-            <p>複数チームの観測統合、並行 PR の意味的合流検査、公開境界（<code>expose</code>）背後の振る舞い保存リファクタ、無停止の段階移行経路を検証します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">D · 6 機能 // 複数 PR・リファクタ・移行</span>
+            <h3>並行 PR の衝突検知・API を保つリファクタ・段階移行</h3>
+            <p>チーム分担モデルの統合、単体では通る複数 PR の仕様衝突チェック、公開 API（<code>expose</code>）を壊さない内部リファクタ、無停止の段階ロールアウトを検証します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-d">領域 D（6 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card" style="grid-column: 1 / -1;">
-            <span class="coord" style="color:var(--seiji-bright);">E · 7 機能 // 継続的な開発・検証に使う</span>
-            <h3>鮮度管理・変更影響・TLA+ 双方向連携・監査可能な CI</h3>
-            <p><code>archsig.lock</code> の鮮度検出、変更影響の絞り込み、部分グラフキャッシュ、TLA+/TLC との双方向往復、機械可読な監査証跡で人間と AI が途切れなく引き継げます。</p>
+            <span class="coord" style="color:var(--seiji-bright);">E · 7 機能 // 日々の開発・CI に組み込む</span>
+            <h3>コード追従・影響範囲の絞り込み・TLA+ 連携・CI 監査証跡</h3>
+            <p><code>archsig.lock</code> による自動追従、編集ファイルからの影響ルール抽出、未変更部分のキャッシュ、TLA+/TLC との往復検証、機械可読な証跡で、AI と人間が文脈を落とさず開発を回せます。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-e">領域 E（7 機能）を見る →</a>
               <a class="engine-link" href="features/">全 31 機能と CLI 実行例を見る →</a>
