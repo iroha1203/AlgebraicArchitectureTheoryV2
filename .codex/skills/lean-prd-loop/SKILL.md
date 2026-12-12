@@ -18,7 +18,7 @@ Lean 形式化 PRD を、**1. 依存順の計画 → 2. 証明と統合 → 3. �
 - 横断規律・PR 共通確認・語彙・PRD 削除: [Workflow guideline](../../../docs/workflow/guideline.md)、[語彙ルール](../../../docs/workflow/vocabulary.md)、[PRD guideline](../../../docs/prd/guideline.md)
 - Lean 規律・`lake build` 運用・statement 品質: [AAT guideline](../../../docs/aat/guideline.md)、[Lean 品質基準](../../../docs/aat/lean_quality_standard.md)
 - 共有レビュー手順・反証チェック: [review-protocol](../_shared/review-protocol.md)、[refutation-checklist](../_shared/refutation-checklist.md)、[lean-refutation-checklist](../_shared/lean-refutation-checklist.md)
-- ビルド性能と高速化: [performance.md](references/performance.md)
+- [ビルド性能と単体記録](references/performance.md)・[共有ファイルの順番と CI 照合](references/integration.md)
 
 ## 手順
 
@@ -45,6 +45,7 @@ Lean 形式化 PRD を、**1. 依存順の計画 → 2. 証明と統合 → 3. �
      - **対象外**: 後続 Issue（`#NNNN`）へ送る義務
      - **後続への接続口**: 後続が使う公開定義・定理
 2. **定義と最小例の先行証明（親）**:
+   - 既存の上流ファイルに触る前に [参照元の広がり](references/performance.md#上流を編集する前の確認) を見積もる。入口・監査の予定パスを親が照合して [統合順](references/integration.md#共有ファイルの順番) を決める。
    - この PR で導入する共有の型・定義・基本 API を `sorry` ゼロで書く。
    - 大量の一般定理に入る前に、**本文の具体例・反例 1 組（肯定例＋否定例）を既存層の実モデルと繋いで `sorry` ゼロで通し**、定義の弱化・過剰仮定・接続漏れをこの時点で潰す。
    - 下流に渡す API は、同じ実モデル・仮定でその出力を利用先の定理に渡す最小の Lean 証明を先に通す。利用先が未実装なら、その入力型を構成できるところまで確かめ、実際の適用は残義務にする。必要な同定・比較・`witness` が失われたら、並列展開の前に設計を直す。
@@ -53,19 +54,23 @@ Lean 形式化 PRD を、**1. 依存順の計画 → 2. 証明と統合 → 3. �
    - 編集は並列に進め、ローカルの Lean 検証は親が調整して一度に一つずつ行う。worker は親が明示した単一の非集約ファイルへの `lake env lean` のみ。必要な対象モジュールの `lake build <module>` は親に限る。ローカルで集約・全体ビルドや全ファイルの一括検証をしない。
    - [performance.md](references/performance.md) に沿って単体の elaboration とカーネル確認を計測し、30 秒超や滞留は抽象補題への分解などで解消する。
 4. **統合・PR 前チェック（親）**:
-   - 独立した証明は並行してよい。同じ入口・監査ファイルを編集する PR は原則 1 件だけを統合待ちにする。順番が来たら最新 `main` に追従し、共有ファイルを編集する。競合が続く箇所はトピック別の分割を検討する。
+   - [共有ファイルの順番](references/integration.md#共有ファイルの順番) を open PR と実際の差分で再確認する。競合が続く箇所はトピック別の分割を検討する。
    - 次を通して PR を出す：
      - 手順 2.3 の範囲で変更箇所を検証し、`sorry` / `native_decide` / `skipKernelTC` 0 件
-     - [performance.md](references/performance.md) の性能確認（単一ファイル上限 30 秒・`maxHeartbeats` 件数・計測結果を PR 本文に載せ、30 秒超は PR 前に落とす）
+     - 最終差分から [単体記録を集計](references/performance.md#単体記録の集計) し、上限 30 秒・`maxHeartbeats` 件数・計測結果を PR 本文と照合する。
      - PRD と CI workflow のローカル機械チェック、`Workflow guideline`・`refutation-checklist` §6 の共通確認
-     - **PR 前 4 点セルフチェック**: (a) 閉じたラッパーではなく既存層の実型に直接つながっているか、(b) 新規 `Prop` に肯定・否定の具体例があるか、(c) 未使用の仮定・引数がないか、(d) 入口・監査ファイルの import と登録が通るか。
+     - **PR 前 4 点セルフチェック**
+       1. 既存層の実型に直接つながっているか。
+       2. 新規述語ごとに実モデルで述語と否定を直接検査したか。可能なら同じモデルを使い、片方を作れない場合は品質基準 §1.4 に従う。
+       3. 未使用の仮定・引数がなく、中間表示を選ぶ理由と最終型への接続が説明されているか（§2.5・§3.2）。
+       4. 入口・監査ファイルの import と登録が通るか。
    - `Formal/SHIGURE/**` のように専用 CI が全宣言の公理依存を自動検査する領域では、親による全宣言の手動 `#print axioms` は行わず、同一 head の CI 成功結果を一次証拠とする。
 5. **PR・査読・マージ**:
    - テンプレートと Lean 品質基準に沿って PR を作成し、CI 完走を待たずに [review-pr](../review-pr/SKILL.md) を実行する。通常の Lean 実装 PR は [math-lean-review](../math-lean-review/SKILL.md) の数学・Lean 統合 1 lane。ループ独自の査読を追加しない。
-   - 指摘をまとめて修正し手順 2.4 を再確認する。Major 修正後は正式再査読、条件を満たす Minor 限定修正は直接確認とする。1 PR の正式査読は初回込み計 3 回まで。直接確認、投稿の再開、変更を伴わない同期確認は回数に含めない。
+   - 指摘をまとめて修正し手順 2.4 を再確認する。Major 修正後は正式再査読、条件を満たす Minor 限定修正は直接確認とする。[正式査読と直接確認を別々に記録](../_shared/review-protocol.md#lean-実装-pr-の査読記録) し、1 PR の正式査読は初回込み計 3 回までとする。
    - 2 回目の正式査読後も構造・実モデル接続の Major が残る場合や、上限までに合格できない場合は、手順 2.2 から設計を見直すか Phase 1 の基準で分割する。未解消の指摘を後続に引き継ぐ。
    - 本文・PRD の矛盾を再現したら原文と反例を記録し、該当単位だけを `status:blocked` として独立な作業を続ける。
-   - `review-pr` の内容合格、対象 head への監査コメント投稿、最新の統合予定 tree に対応する全 CI 成功を別々に確認する。CI 待ちだけで正式査読をやり直さない。マージ権限がある場合は `gh pr merge <PR> --merge --delete-branch --match-head-commit <確認済みhead>` で 1 件ずつ統合し、実際の tree を照合する。
+   - `review-pr` の内容合格、対象 head への監査コメント投稿、最新の統合予定 tree に対応する全 CI 成功を別々に確認する。マージ権限がある場合は [CI とマージ](references/integration.md#ci-とマージ) に従って base・head・tree を照合し、1件ずつ統合する。
 6. **同期と性能改善**: 最新 `main` に同期し、解消した義務と残りを tracking Issue に記録する。AC の認定時は根拠と commit を残して本文のチェックも同期する。性能悪化は [performance.md](references/performance.md) に従って調査し、次の機能追加前に改善する。
 
 ### 3. Phase 3: 最終完了レビューと完了処理
@@ -76,9 +81,9 @@ Lean 形式化 PRD を、**1. 依存順の計画 → 2. 証明と統合 → 3. �
 
 ## 中断と再開
 
-- 中断時は現在の到達点、解消済み・残る義務、次の作業、未統合の branch / commit と証拠の場所を保存する。各 PR の査読対象 head・判定・未解消指摘、投稿 URL または未投稿原稿、CI 対象 tree・結果、実マージ状態を区別する。投稿できない場合は `.tmp/` に保存し、再開先を報告する。
+- 中断時は現在の到達点、解消済み・残る義務、次の作業、未統合の branch / commit と証拠の場所を保存する。PR ごとの査読記録と [CI・マージの記録](references/integration.md#ci-とマージ) を分ける。投稿できない場合は `.tmp/` に保存し、再開先を報告する。
 - 投稿・マージの権限や承認が不足したら、対象操作・理由・必要な承認を伝える。承認待ちの系列に依存する PR を積み増さず、独立に進められる作業を続ける。
-- 再開時は [review-pr の監査手順](../review-pr/SKILL.md#手順) で未投稿分を照合する。最終判定の投稿だけが残る場合も、対象と証拠が同一なら重複査読せず、未投稿を確認して許可の範囲で同期する。対象が変わったら該当ゲートの規則に従う。
+- 再開時は査読記録から正式・直接の回数を復元し、共有ファイルの順番と単体記録を再照合する。[review-pr の監査手順](../review-pr/SKILL.md#手順) で未投稿分を照合する。最終判定の投稿だけが残る場合も、対象と証拠が同一なら重複査読せず、未投稿を確認して許可の範囲で同期する。対象が変わったら該当ゲートの規則に従う。
 
 ## 停止条件
 
