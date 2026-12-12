@@ -38,8 +38,10 @@ private def compareThroughRefixes {C E : Type*} [Category* C] [Category* E]
     ((congrArg (fun k => eqToHom A.property ≫ k) (Category.id_comp e.hom)).trans first.symm)
 
 /-- The given comparison of entire routes is preserved when both endpoints
-are refixed along the same data isomorphism and the reduct square. -/
-private def compareRefixedRoutes {A B C E : Type*}
+are refixed along the same data isomorphism and the reduct square.
+This is the comparison of Construction 7.5 used in Theorem 7.6.
+Its lift data are supplied by the common fixed structure of Setting 7.1. -/
+def compareRefixedRoutes {A B C E : Type*}
     [Category* A] [Category* B] [Category* C] [Category* E]
     (p : B ⥤ E) (q : C ⥤ E) (L : B ⥤ C) (square : p ⋙ 𝟭 E = L ⋙ q)
     {d d' : E} (e : d ≅ d')
@@ -81,6 +83,32 @@ private theorem compareRefixedRoutes_square {A B C E : Type*}
   let left := (refixC (F.obj M)).2.val
   change left.hom ≫ left.inv ≫ ((χ.hom.app M).val ≫ _) = _
   exact Iso.hom_inv_id_assoc left _
+
+/-- Theorem 7.6, API for the mixed comparison of Construction 7.5.
+For an equality of the two original functors, the fiber inclusion reads
+the comparison as object transport before the last change of fixed datum. -/
+theorem compareRefixedRoutes_castSquare {A A₀ B C E : Type*}
+    [Category* A] [Category* A₀] [Category* B] [Category* C] [Category* E]
+    (p : B ⥤ E) (q : C ⥤ E) (L : B ⥤ C) (square : p ⋙ 𝟭 E = L ⋙ q)
+    {d d' : E} (e : d ≅ d')
+    (refixB : ∀ M : p.Fiber d, Σ M' : p.Fiber d',
+      {i : M.val ≅ M'.val // p.map i.hom ≫ eqToHom M'.property = eqToHom M.property ≫ e.hom})
+    (refixC : ∀ M : q.Fiber d, Σ M' : q.Fiber d',
+      {i : M.val ≅ M'.val // q.map i.hom ≫ eqToHom M'.property = eqToHom M.property ≫ e.hom})
+    (R : A ⥤ A₀) (F : A₀ ⥤ q.Fiber d) (G : A ⥤ p.Fiber d)
+    (h : R ⋙ F = G ⋙ transport p q L (𝟭 E) square d) (M : A) :
+    (Functor.isoWhiskerLeft F (conjugateFiberInclusion q e refixC)).hom.app (R.obj M) ≫
+        ((compareRefixedRoutes p q L square e refixB refixC (R ⋙ F) G (eqToIso h)).hom.app M).val =
+      eqToHom (congrArg (fun N : q.Fiber d => N.val) (Functor.congr_obj h M)) ≫
+        L.map ((Functor.isoWhiskerLeft G (conjugateFiberInclusion p e refixB)).hom.app M) := by
+  have read : ∀ {F' G' : A ⥤ q.Fiber d} (a : F' = G'),
+      (Functor.Fiber.fiberInclusion (p := q) (S := d)).map ((eqToIso a).hom.app M) =
+        eqToHom (congrArg (fun N : q.Fiber d => N.val) (Functor.congr_obj a M)) := by
+    intro F' G' a
+    cases a
+    rfl
+  rw [← read h]
+  exact compareRefixedRoutes_square p q L square e refixB refixC (R ⋙ F) G (eqToIso h) M
 
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 variable {X : Scheme.{u}} (data : SharedModels X K)
