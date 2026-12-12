@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMarkedIndexTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoefficientRecordedObject
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedMatrixLocus
 
@@ -39,18 +40,6 @@ def coefficientRecordedFamily (X : Σ i, RecordedCandidate decl i) :
     Σ i, RecordedCandidate pulled i :=
   ⟨X.1, coefficientRecordedObject f decl X.1 X.2⟩
 
-/-- In Theorem 8.6 a comparison with the prescribed translation lifts
-to the admitted locus by fullness, preserving that translation. -/
-private def fullAtIndex (J : OriginalDiagramIndex P S same)
-    (d : ∀ i, OriginalExtraCoordinates (P i) U) :
-    letI := independentLawfulGroupoid J U
-    ∀ D B : (markedAtlasLocus J d).FullSubcategory, ∀ φ : D.obj.1 ⟶ B.obj.1,
-    {e : D.obj ≅ B.obj // e.hom.val.index = φ} →
-    {e : D ≅ B // e.hom.hom.val.index = φ} := by
-  letI := independentLawfulGroupoid J U
-  intro D B φ e
-  exact ⟨(markedAtlasLocus J d).isoMk e.val, e.property⟩
-
 /-- The component of the coefficient square in Theorem 8.6 uses the
 same recovered whole comparison over the identity translation. -/
 def coefficientRecordedAtIndex (X : Σ i, RecordedCandidate decl i) :
@@ -70,7 +59,7 @@ def coefficientRecordedAtIndex (X : Σ i, RecordedCandidate decl i) :
   let V := actualAffineTestCover C.U f.left
   let t := A.changedTests f C.U C.recordedTests
   let e := evaluatedMarkedIso J X.1 (A.pullback f) (A.pullbackOriginalRelations f C.evaluate.property) V t
-  exact fullAtIndex J pulled ((F).functor.obj (coefficientRecordedFamily f decl X))
+  exact liftMarkedIndex J pulled ((F).functor.obj (coefficientRecordedFamily f decl X))
     ((coefficientLocus J f decl).obj ((E).functor.obj X)) (𝟙 X.1) e
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution
