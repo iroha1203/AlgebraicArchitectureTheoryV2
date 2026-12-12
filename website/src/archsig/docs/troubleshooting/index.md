@@ -114,7 +114,7 @@ Override any limit with `limit KEY = N;` in `archsig.workspace` or repeatable `-
 | ArchSig | ArchSig | The CLI tool powered by the SHIGURE engine |
 | Schema (`*.atoms`) | スキーマ / Atom 定義 | Shared types, meanings, ownership, alignments |
 | Law (`*.law`) | 設計ルール / Law | 7-primitive architecture specification |
-| ArchMap (`*.archmap`) | 観測データ / ArchMap | Source-anchored facts, candidates, interpretations, traces |
+| ArchMap (`*.archmap`) | 観測データ / ArchMap | Source-anchored observations, candidates, interpretations, traces recorded from external observers |
 | `established` / `refuted` / `undetermined` | 成立 / 反証 / 判定不能 | Primary three-valued verdicts |
 | `Origin.mode` | 事実の区分 | `observed` / `proposed` / `specification` |
 | `Origin.kind` | 取得手段 | `static_analysis` / `runtime_observation` / `llm_candidate` / `human_adopted` |

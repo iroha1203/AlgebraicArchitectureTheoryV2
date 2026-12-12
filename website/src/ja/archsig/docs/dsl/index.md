@@ -22,7 +22,7 @@ ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DS
 | `archsig.workspace` | リポジトリの `root`、読み込む `schemas` / `laws` / `maps` の一覧、任意の `default_snapshot`、`limit KEY = N;` の上書き | 人間 / AI（`archsig init` で生成可） |
 | `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align`（すべての項目に空でない説明文が必須） | 人間 / AI |
 | `*.law` | `law`: 7 つの直交プリミティブ（`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`） | 人間 / AI |
-| `*.archmap` | `origin`, `snapshot`（`subject` / `update` / `remove` / `complete` / `candidate`）, `interpretation`, `trace` | AI（`archsig record`）/ 人間 |
+| `*.archmap` | `origin`, `snapshot`（`subject` / `update` / `remove` / `complete` / `candidate`）, `interpretation`, `trace` | 外部の観測者（静的解析・実行ログ・AI の `archsig record`・人間） |
 | `archsig.lock` | スキーマの正規ダイジェスト、実ファイル SHA-256、0-based の `byte_span start..end`、`excerpt_digest` | **CLI が自動管理（手編集しない）** |
 
 入力ファイルはすべて UTF-8（BOM なし）です。旧来の JSON 形式は syntax error（exit `65`）として拒否されます。通常の行コメント（`// ...`）は整形時に取り除かれますが、宣言の直前に書いたドキュメントコメント（`/// ...`）は `archsig fmt` や `archsig record` でもそのまま残ります。
@@ -113,7 +113,7 @@ law BillingRules using Billing {
 
 ## 5. 観測データ DSL（`*.archmap`）
 
-`.archmap` には結論やソルバ指示を入れず、次の 4 つだけを記録します。
+`.archmap` には結論やソルバ指示を入れず、外部から観測した次の 4 つだけを記録します。
 
 1. **`origin`**: `Origin.mode`（`observed` | `proposed` | `specification`）と `Origin.kind`（`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`）、任意の既定アンカー `@ "rel/path:L1-L2"` と `note` を宣言します。
 2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値や `candidate alias u1 == b1` を書きます。

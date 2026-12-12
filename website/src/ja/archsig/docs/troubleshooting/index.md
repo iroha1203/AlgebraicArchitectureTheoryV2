@@ -114,7 +114,7 @@ llmsLabel: "ArchSig Docs: Troubleshooting & Limits (JA)"
 | ArchSig | ArchSig | SHIGURE エンジンを搭載した CLI ツール |
 | スキーマ / Atom 定義 | Schema (`*.atoms`) | 共通型・意味・所有・アラインメント |
 | 設計ルール / Law | Law (`*.law`) | 7 プリミティブによる設計仕様 |
-| 観測データ / ArchMap | ArchMap (`*.archmap`) | 由来・行アンカー付き観測事実と候補・分岐・トレース |
+| 観測データ / ArchMap | ArchMap (`*.archmap`) | 外部の観測者が記録した由来・行アンカー付き観測事実と候補・分岐・トレース |
 | 成立 / 反証 / 判定不能 | `established` / `refuted` / `undetermined` | 3 値判定コード |
 | 事実の区分 | `observed` / `proposed` / `specification` | `Origin.mode` |
 | 取得手段 | `static_analysis` / `runtime_observation` / `llm_candidate` / `human_adopted` | `Origin.kind` |

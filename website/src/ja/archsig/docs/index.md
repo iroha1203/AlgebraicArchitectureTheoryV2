@@ -13,7 +13,7 @@ llmsLabel: "ArchSig Docs Overview (JA)"
 
 > **このページでわかること**: ArchSig v0.6.0 の 6 つの技術ドキュメントがそれぞれ何を扱っているか、全体像をひと目で把握できます。今の目的に合わせて、最初に読むべきページを選べます。
 
-ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単体バイナリの Rust 製 CLI です。コードから読み取った事実（行番号つき）と設計ルールを照合し、不足している情報の確認計画、最小の修正案計算、情報源の食い違い整理、並行 PR の合流チェック、必要に応じた TLA+（TLC）連携までを一貫して行えます。
+ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単体バイナリの Rust 製 CLI です。静的解析・実行ログ・AI エージェント・人間が `.archmap` に記録した行番号つきの観測事実と設計ルール（Law）を照合し、不足している観測の確認計画、最小の修正案計算、情報源の食い違い整理、並行 PR の合流チェック、必要に応じた TLA+（TLC）連携までを一貫して計算します。
 
 ## ドキュメント一覧
 
@@ -36,7 +36,8 @@ ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単体バイナリ�
 ## 全体の流れ
 
 ```text
-スキーマ (*.atoms) + 設計ルール (*.law) + 観測データ (*.archmap) + Workspace / Lock
+外部の観測（静的解析 / 実行ログ / AI エージェント / 人間）
+    ──> スキーマ (*.atoms) + 設計ルール (*.law) + 観測データ (*.archmap) + Workspace / Lock
     ── ArchSig CLI (全 16 コマンド -> 統一 IR -> SHIGURE エンジン) ──>
     archsig.response/1 (established / refuted / undetermined + handle + locations[] + next_actions[])
     <── 任意の双方向連携: archsig tla export / ingest (TLA+ / TLC) ──>

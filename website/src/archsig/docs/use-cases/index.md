@@ -19,7 +19,7 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 
 | # | Engineering Problem / Goal | Scenario | Primary Commands | Recommended SKILL |
 | ---: | --- | --- | --- | --- |
-| 1 | Check whether code follows specs, business rules, or conventions | [Scenario 1](#scenario-1-verify-code-against-specs-and-business-rules) | `record`, `verify` | `archsig-spec-check` |
+| 1 | Check whether observed code facts follow specs, business rules, or conventions | [Scenario 1](#scenario-1-verify-code-against-specs-and-business-rules) | `record`, `verify` | `archsig-spec-check` |
 | 2 | Enforce layered architecture, ownership, dependency edges, and fanout caps | [Scenario 2](#scenario-2-enforce-layered-architecture-dependencies-and-fanout-caps) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
 | 3 | Find safe repair candidates and minimize edit scope and cost | [Scenario 3](#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost) | `solve`, `solve --optimize`, `explain`, `verify --on` | `archsig-design-explore` |
 | 4 | Diagnose why a proposed edit fails and compare designs for future requirements | [Scenario 4](#scenario-4-diagnose-rejected-edits-and-compare-designs-for-future-requirements) | `solve --why-not`, `solve --diagnose`, `solve --future-req` | `archsig-design-explore` |
@@ -35,9 +35,9 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 
 ## Scenario 1: Verify Code Against Specs and Business Rules
 
-- **When to use**: You want to verify that real code obeys business rules (discount caps, API auth preconditions, invoice totals) without false alarms when a `when` precondition does not apply.
+- **When to use**: You want to verify that facts observed from real code obey business rules (discount caps, API auth preconditions, invoice totals) without false alarms when a `when` precondition does not apply.
 - **How it works**:
-  1. Record facts read from code using `archsig record` (one-by-one or atomically via `--batch <FILE|->`). ArchSig updates line anchors and `archsig.lock` automatically:
+  1. Record facts observed from code (by a static analyzer, AI agent, or engineer) into `.archmap` using `archsig record` (one-by-one or atomically via `--batch <FILE|->`). ArchSig updates line anchors and `archsig.lock` automatically:
      ```sh
      archsig record --map maps/billing.archmap --snapshot v1 \
        --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
@@ -50,7 +50,7 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 
 - **When to use**: You want to enforce structural boundaries in an `Api -> App -> Domain -> Infra` codebase—blocking `Domain -> Infra` edges, capping fanout per layer, requiring capability tags, and computing minimal cap updates when needed.
 - **How it works**:
-  1. **Model the architecture**: Declare layers (`data Layer`), ownership (`Owned<Module, self>`), back-references (`Ref<System>`), directed edges (`arrow Dependency`), and `Set<Text>` / `Map<Layer, Z>` in `*.atoms`. Write layer order and fanout rules with `match`, `forall`, and `exists` in `*.law`.
+  1. **Model the architecture and record observations**: Declare layers (`data Layer`), ownership (`Owned<Module, self>`), back-references (`Ref<System>`), directed edges (`arrow Dependency`), and `Set<Text>` / `Map<Layer, Z>` in `*.atoms`, write layer order and fanout rules with `match`, `forall`, and `exists` in `*.law`, and record observed modules and edges in `*.archmap`.
   2. **Check a clean baseline**: `archsig verify --snapshot v1` returns `established` (exit `0`).
   3. **Catch forbidden edges**: `archsig verify --snapshot v2_bad_edge` returns `refuted` (exit `1`), citing `LayerRules.layered_integrity` and the exact 1-based lines of the offending dependency.
   4. **Compute a minimal cap adjustment**: `archsig solve --change LayerRules.bump_limit --snapshot v3_limit_over` returns `established` (exit `0`) with a concrete `Module.limit` update while keeping `layer` and `host` fixed.
@@ -95,9 +95,9 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 
 ## Scenario 7: Verify Incrementally and Check Repeated Operations or Local Fixability
 
-- **When to use**: A codebase is too big to read all at once. You want immediate verdicts from what is already known, the smallest list of what to read next, safety checks under repeated operations, and a quick answer on whether a bug can be fixed locally without changing a public API.
+- **When to use**: A codebase is too big to observe all at once. You want immediate verdicts from what is already recorded, the smallest list of what to observe next, safety checks under repeated operations, and a quick answer on whether a bug can be fixed locally without changing a public API.
 - **How it works**:
-  1. **Verify what you have and plan next reads**: Running `archsig verify --snapshot v_miss` with missing values returns `undetermined` (exit `2`) and `missing_slots[]`. Pass that handle to `archsig plan-obs --from <handle>` to get the smallest set of fields to inspect next.
+  1. **Verify what you have and plan next observations**: Running `archsig verify --snapshot v_miss` with missing values returns `undetermined` (exit `2`) and `missing_slots[]`. Pass that handle to `archsig plan-obs --from <handle>` to get the smallest set of fields to observe next.
   2. **Isolate conflicting guesses**: When unverified candidates contradict each other, ArchSig extracts the minimal conflicting subset (MUS) automatically.
   3. **Check repeated operations**: `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` checks whether arbitrary sequences of updates preserve the rule—returning the safe operating region or the shortest failing sequence (for unguarded and finite-control `Bool`/finite `data`/`Option`/tuple guarded transitions).
   4. **Check if a local-only fix exists**: `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` checks whether a bug can be repaired locally without touching the public interface, or proves it impossible with exact source locations.
@@ -114,7 +114,7 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 
 - **When to use**: Your system spans Go, TypeScript, and Rust where single-language linters cannot check cross-service rules—and you need to know whether two service-local IDs can safely be merged as aliases.
 - **How it works**:
-  1. **Verify across languages with one schema**: Anchor `.go`, `.ts`, and `.rs` files into the same `.atoms` schema so `archsig verify` enforces one consistent rule set regardless of language.
+  1. **Verify across languages with one schema**: Record observations anchored to `.go`, `.ts`, and `.rs` files into `.archmap` under the same `.atoms` schema so `archsig verify` enforces one consistent rule set regardless of language.
   2. **Test alias equivalence**: Record `candidate alias u1 == b1` and run `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias`. If `when`-guards or observable behavior diverge, ArchSig rejects the merge (`refuted`) with a separating counterexample and normalization diagnostics.
 
 ## Scenario 10: Merge Team Models and Concurrent PRs, and Plan Staged Rollouts

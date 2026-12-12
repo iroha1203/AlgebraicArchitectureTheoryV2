@@ -35,9 +35,9 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 ## シナリオ 1: 仕様書や業務ルールを実装コードが守っているか検証する
 
-- **こんな場面で**: 割引上限、API 認証条件、金額整合などの業務ルールが実コードで守られているか確かめたい。「特定の状態のときだけ適用されるルール」で誤検出を出したくない。
+- **こんな場面で**: 割引上限、API 認証条件、金額整合などの業務ルールを、実コードから観測した事実が守っているか確かめたい。「特定の状態のときだけ適用されるルール」で誤検出を出したくない。
 - **進め方**:
-  1. コードから読んだ事実を `archsig record`（1 件ずつ、または `--batch <FILE|->` で一括投入）で記録します。行番号アンカーと `archsig.lock` は自動で管理されます。
+  1. 静的解析・AI エージェント・人間がコードから読み取った事実を `archsig record`（1 件ずつ、または `--batch <FILE|->` で一括投入）で `.archmap` に記録します。行番号アンカーと `archsig.lock` は自動で管理されます。
      ```sh
      archsig record --map maps/billing.archmap --snapshot v1 \
        --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
@@ -50,7 +50,7 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 - **こんな場面で**: `Api -> App -> Domain -> Infra` のような層構成で、「`Domain` から `Infra` への直接依存を禁止する」「モジュールごとの依存先上限を守る」「必須タグを持たせる」といった構造ルールをチェックし、上限超過時の最小修正案も出したい。
 - **進め方**:
-  1. **構造とルールを書く**: `*.atoms` で層（`data Layer`）、所有関係（`Owned<Module, self>`）、逆参照（`Ref<System>`）、有向辺（`arrow Dependency`）、集合・マップ（`Set<Text>` / `Map<Layer, Z>`）を定義し、`*.law` で `match`・`forall`・`exists` を使って層順序と上限ルールを書きます。
+  1. **構造とルールを定義し、観測を記録する**: `*.atoms` で層（`data Layer`）、所有関係（`Owned<Module, self>`）、逆参照（`Ref<System>`）、有向辺（`arrow Dependency`）、集合・マップ（`Set<Text>` / `Map<Layer, Z>`）を定義し、`*.law` で `match`・`forall`・`exists` を使って層順序と上限ルールを書き、観測したモジュールと依存辺を `*.archmap` に記録します。
   2. **正常な状態を確認する**: `archsig verify --snapshot v1` で `established`（exit `0`）を確認します。
   3. **禁止された依存を見つける**: `Domain -> Infra` が入った `v2_bad_edge` に `archsig verify --snapshot v2_bad_edge` を実行すると、`refuted`（exit `1`）で `LayerRules.layered_integrity` の違反と 1-based の該当行範囲が出ます。
   4. **最小の上限調整案を出す**: `v3_limit_over` に `archsig solve --change LayerRules.bump_limit --snapshot v3_limit_over` を実行すると、`layer` と `host` を固定したまま `Module.limit` を直す候補（exit `0`）を計算します。
@@ -95,9 +95,9 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 ## シナリオ 7: コード全体を読まずに段階検証し、操作や局所修正の安全性を確かめる
 
-- **こんな場面で**: リポジトリが大きすぎて最初から全部は読めない。今わかっている事実だけで判定を出し、「次にどこを読めば結論が出るか」だけ知りたい。連続操作や公開 API を固定した局所修正の可否も確かめたい。
+- **こんな場面で**: リポジトリが大きすぎて最初から全部は観測できない。今記録してある事実だけで判定を出し、「次にどこを観測すれば結論が出るか」だけ知りたい。連続操作や公開 API を固定した局所修正の可否も確かめたい。
 - **進め方**:
-  1. **不足箇所だけ特定して読む**: 未観測値（`missing`）がある状態で `archsig verify --snapshot v_miss` を実行すると、`undetermined`（exit `2`）と `missing_slots[]` が返ります。続けて `archsig plan-obs --from <handle>` で次に読むべき最小箇所を出します。
+  1. **不足箇所だけ特定して観測する**: 未観測値（`missing`）がある状態で `archsig verify --snapshot v_miss` を実行すると、`undetermined`（exit `2`）と `missing_slots[]` が返ります。続けて `archsig plan-obs --from <handle>` で次に観測すべき最小箇所を出します。
   2. **候補どうしの矛盾を絞り込む**: 未確認候補が食い違っているときは、原因の最小セット（MUS）を自動で抽出します。
   3. **操作を繰り返しても壊れないか確認する**: `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` で、操作を何度繰り返してもルールが保たれるか（壊れる場合は最短の失敗手順と安全領域）を計算します（無ガード遷移および `Bool`/有限 `data`/`Option`/タプル条件付き遷移に対応）。
   4. **公開 API を変えずに局所だけで直せるか判定する**: `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` で、外部境界を変えずに直せるか（直せない場合は根拠とソース位置）を確かめます。
@@ -114,7 +114,7 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 
 - **こんな場面で**: Go・TypeScript・Rust などが混在するサービス群で、言語別 Linter では見られないサービス横断のルールを検証したい。別サービスにある 2 つの ID を同じものとして統合してよいかも判定したい。
 - **進め方**:
-  1. **言語の違いを超えて 1 つのルールで検証する**: `.go`・`.ts`・`.rs` の行アンカーを共通スキーマ（`.atoms`）に記録して `archsig verify` を実行すれば、どの言語で書かれていても同じルールで判定できます。
+  1. **言語の違いを超えて 1 つのルールで検証する**: `.go`・`.ts`・`.rs` から読み取った事実を行アンカー付きで共通スキーマ（`.atoms`）の `.archmap` に記録して `archsig verify` を実行すれば、どの言語で書かれていても同じルールで判定できます。
   2. **ID 別名の統合可否を調べる**: `candidate alias u1 == b1` を記録して `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` を実行します。`when` ガードや外から見える振る舞いが食い違う場合は統合を拒否（`refuted`）し、分離反例と正規化診断を返します。
 
 ## シナリオ 10: 複数チーム・並行 PR の合流と、安全な段階移行を計画する

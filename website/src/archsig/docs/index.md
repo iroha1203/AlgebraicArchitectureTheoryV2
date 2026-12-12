@@ -13,13 +13,13 @@ llmsLabel: "ArchSig Docs Overview (EN)"
 
 > **What you will learn**: This page maps out all 6 technical references for ArchSig v0.6.0 so you can jump straight to the right guide. Use it to see how the docs fit together and pick the shortest path for your task.
 
-ArchSig v0.6.0 is a single-binary Rust CLI powered by the **SHIGURE engine**. It checks real code against your business specs and architecture rules, pinpoints missing reads instead of guessing, computes minimal repairs when rules break, resolves conflicting sources, checks multi-PR merges, and optionally connects to TLA+ (TLC).
+ArchSig v0.6.0 is a single-binary Rust CLI powered by the **SHIGURE engine**. External observation (static analyzers, runtime traces, AI coding agents, or engineers) records source-anchored facts into `.archmap`; ArchSig then computes strictly over those observations and your Laws—checking business specs and architecture rules, pinpointing missing observations instead of guessing, computing minimal repairs when rules break, resolving conflicting sources, verifying multi-PR merges, and optionally bridging to TLA+ (TLC).
 
 ## Documentation Map
 
 | Section | Focus | What You Will Find |
 | --- | --- | --- |
-| [Concepts & Discipline](concepts/) | Core model & verdicts | The 3-layer model, 6 core terms, Pass/Broken/Need-more-info verdicts (`established` / `refuted` / `undetermined`), provenance rules, `archsig.lock`, and scope limits |
+| [Concepts & Discipline](concepts/) | Core model & verdicts | The 3-layer model, 6 core terms, three-valued verdicts (`established` / `refuted` / `undetermined`), provenance rules, `archsig.lock`, and scope limits |
 | [Unified DSL & I/O](dsl/) | File formats & outputs | `archsig.workspace`, `*.atoms`, `*.law` (all 7 primitives), `*.archmap`, `archsig.lock`, exact numbers (`Z`, `Q`, `Fp(p)`), `archsig.response/1`, all 10 exit codes, and `-H` / `evidence.json` |
 | [Use Cases](use-cases/) | 11 practical playbooks | Step-by-step workflows from basic spec checks and layered architecture to minimal repairs, concurrent PR merges, staged rollouts, and TLA+ model checking |
 | [TLA+ Bridge](tla/) | Bounded model checking | Two-way `archsig tla export` and `archsig tla ingest`, `archsig.tla-mapping/1`, 5 correspondence kinds, `proof_scope.bounded = true`, and fail-closed checks |
@@ -36,7 +36,8 @@ ArchSig v0.6.0 is a single-binary Rust CLI powered by the **SHIGURE engine**. It
 ## How Everything Connects
 
 ```text
-Schema (*.atoms) + Law (*.law) + ArchMap (*.archmap) + Workspace / Lock
+External Observation (Static Analyzers / Runtime Traces / AI Agents / Engineers)
+    ──> Schema (*.atoms) + Law (*.law) + ArchMap (*.archmap) + Workspace / Lock
     ── ArchSig CLI (16 commands -> Unified IR -> SHIGURE Engine) ──>
     archsig.response/1 (established / refuted / undetermined + handle + locations[] + next_actions[])
     <── Optional Two-Way Bridge: archsig tla export / ingest (TLA+ / TLC) ──>

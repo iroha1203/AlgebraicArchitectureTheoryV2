@@ -22,7 +22,7 @@ ArchSig v0.6.0 uses one **Unified DSL** for all input files and one deterministi
 | `archsig.workspace` | Repository `root`, explicit `schemas` / `laws` / `maps` lists, optional `default_snapshot`, `limit KEY = N;` overrides | Human / AI (`archsig init`) |
 | `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align` (non-empty description strings required on every item) | Human / AI |
 | `*.law` | `law`: 7 orthogonal primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`) | Human / AI |
-| `*.archmap` | `origin`, `snapshot` (`subject` / `update` / `remove` / `complete` / `candidate`), `interpretation`, `trace` | AI (`archsig record`) / Human |
+| `*.archmap` | `origin`, `snapshot` (`subject` / `update` / `remove` / `complete` / `candidate`), `interpretation`, `trace` | External observers (static analyzers, runtime traces, AI via `archsig record`, humans) |
 | `archsig.lock` | Canonical schema digests, file SHA-256 hashes, 0-based `byte_span start..end`, `excerpt_digest` | **CLI-managed only** |
 
 All input files must be UTF-8 without BOM. Legacy JSON inputs are rejected with exit `65`. Line comments (`// ...`) are dropped during formatting, while doc comments (`/// ...`) directly above a declaration are preserved cleanly by `archsig fmt` and `archsig record`.
@@ -113,7 +113,7 @@ law BillingRules using Billing {
 
 ## 5. Observation File (`*.archmap`)
 
-`.archmap` stores pure observations—never verdicts or solver hints—using four constructs:
+`.archmap` stores pure observations recorded from outside ArchSig—never verdicts or solver hints—using four constructs:
 
 1. **`origin`**: Pairs `Origin.mode` (`observed` | `proposed` | `specification`) with `Origin.kind` (`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`), plus an optional default `@ "rel/path:L1-L2"` anchor and `note`.
 2. **`snapshot` (and `extends`)**: Records `subject`, `update`, `remove`, `complete E [where field == subj]` (needed to close open-domain `forall x: E` checks), and disputed `candidate` values or `candidate alias u1 == b1`.

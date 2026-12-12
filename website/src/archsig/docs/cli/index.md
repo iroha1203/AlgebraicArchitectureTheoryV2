@@ -28,8 +28,8 @@ Every flag accepts both `--flag value` and `--flag=value`. Run `archsig help <CO
 | Core Compute | `solve` | Search repairs, minimize edit scope/cost, diagnose unsatisfiability, compare future requirements, or explain rejected edits: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | Core Compute | `compose` | Join team models, merge PR handles, check API visibility, verify internal swaps, plan staged rollouts, or compare coarse/fine granularity: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | Core Compute | `triage` | Rank conflicting source readings (MUS) and verify cross-service alias equivalence: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
-| Core Compute | `plan-obs` | Plan minimal next reads, multi-interpretation decision trees, trace model reconstruction, and boundary sufficiency checks: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
-| Core Compute | `diff` | List rules impacted by changed files and compare snapshots or candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
+| Core Compute | `plan-obs` | Plan minimal next observations, multi-interpretation decision trees, trace model reconstruction, and boundary sufficiency checks: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
+| Core Compute | `diff` | List rules impacted by changed files (via recorded anchors) and compare snapshots or candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | Inspection & Bridge | `show` | View saved handle details, candidate assignments, and `evidence.json`: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | Inspection & Bridge | `explain` | Print offline verdict grounds (observed facts, applicability, backends/certificates, `ir_sync`): `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]` (`-H` renders 4 sections) |
 | Inspection & Bridge | `tla` (`export` / `ingest`) | Two-way TLA+/TLC bridge from Unified IR: `archsig tla export ...` / `archsig tla ingest ...` |
@@ -65,7 +65,7 @@ Every flag accepts both `--flag value` and `--flag=value`. Run `archsig help <CO
 
 You never pick internal solver engines by hand. ArchSig inspects your command, flags, and Unified IR and routes automatically to exact algebraic, finite-domain, integer Smith Normal Form (SNF), or bounded model-checking backends. Each compute run returns a deterministic handle (`h_<cmd3>_<hex>` / `h_...#0`) you can pass directly to the next command:
 
-- **Incremental reading loop**: `verify` (`undetermined`) -> `plan-obs --from <handle>` -> `record` -> `verify`
+- **Incremental observation loop**: `verify` (`undetermined`) -> `plan-obs --from <handle>` -> `record` -> `verify`
 - **Inspect & verify a repair**: `solve` -> `show <handle>#0 --evidence` -> `explain <handle> -H` -> `verify --on <handle>#0`
 - **Merge concurrent PRs**: Parallel `solve` handles -> `compose --merge <h1#0> <h2#0>`
 - **Diff & TLA+ export**: `solve` -> `diff v0 --on <handle>#0` or `tla export --on <handle>#0`

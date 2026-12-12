@@ -28,8 +28,8 @@ llmsLabel: "ArchSig Docs: CLI Reference (JA)"
 | 中核計算 | `solve` | 修正案の探索、最小変更範囲・コスト最適化、解なし診断、将来要求の比較、手元案の却下理由確認: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | 中核計算 | `compose` | チーム別モデル結合、並行 PR 合流、公開 API 不足検出、内部差し替え検証、段階移行計画、粗い仕様と細かい実装の比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | 中核計算 | `triage` | 複数情報源の食い違い優先順位付け（MUS）とサービス間 ID 別名の同一性判定: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
-| 中核計算 | `plan-obs` | 次に読むべき最小箇所の算出、複数解釈の確認計画、入出力トレースからの最小モデル復元、公開境界の十分性チェック: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
-| 中核計算 | `diff` | 変更ファイルから影響ルールを抽出、またはスナップショット／修正候補どうしの差分比較: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
+| 中核計算 | `plan-obs` | 次に観測すべき最小箇所の算出、複数解釈の確認計画、入出力トレースからの最小モデル復元、公開境界の十分性チェック: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
+| 中核計算 | `diff` | 記録済みアンカーをもとに変更ファイルから影響ルールを抽出、またはスナップショット／修正候補どうしの差分比較: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | 照会・連携 | `show` | 保存済みハンドルの詳細・候補の割当値・`evidence.json` を表示: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
 | 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・バックエンド／証跡・`ir_sync`）をオフライン表示: `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]`（`-H` で 4 セクション表示） |
 | 照会・連携 | `tla` (`export` / `ingest`) | TLA+ / `.cfg` / `tla-mapping.json` の出力と TLC ログの取り込み: `archsig tla export ...` / `archsig tla ingest ...` |
