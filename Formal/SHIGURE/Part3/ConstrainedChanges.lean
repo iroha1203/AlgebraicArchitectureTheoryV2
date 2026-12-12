@@ -845,5 +845,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayC
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayLocus
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalArrayTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeArrayLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeCounitPins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedColumn
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedAtShape
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedAtShapePins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRegluedComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEvaluatedMarkedIso
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMarkedHomCongruence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEvaluatedMarkedHom
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeEvaluatedSwap
 
 /-! # Admissible rules and conditional changes with fixed identification -/
