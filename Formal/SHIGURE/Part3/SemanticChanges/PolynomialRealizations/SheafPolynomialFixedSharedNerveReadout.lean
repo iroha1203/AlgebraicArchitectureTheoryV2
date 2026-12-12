@@ -26,7 +26,9 @@ variable (C : B → Type u) [∀ i, Category.{v} (C i)]
 
 local notation "P" => coeffAction C (@F) unit (@tower) (@assoc) (@left) (@right)
 
-/-- Equality with the input functors and comparison maps, on all diagrams. -/
+/-- Equality with the input functors and comparison maps, on all diagrams.
+Readout for coeffAction in Theorem 7.7. Its hypotheses are the three laws
+proved for the coefficient action of Construction 7.4. -/
 def NerveReadsCoefficientAction (n : ℕ) : Prop :=
   (∀ {i j : B} (a : j ⟶ i), ((changeNerveFamily P n).map a.op.toLoc).toFunctor =
     changeNerveMap (F a) n) ∧
@@ -36,7 +38,9 @@ def NerveReadsCoefficientAction (n : ℕ) : Prop :=
     (Cat.Hom.toNatIso ((changeNerveFamily P n).mapComp a.op.toLoc b.op.toLoc)).symm =
       changeNerveMapIso (tower a b) n)
 
-/-- Original functors, units and towers act on the whole nerve. -/
+/-- Original functors, units and towers act on the whole nerve.
+Readout for coeffAction in Theorem 7.7. Its hypotheses are the three laws
+proved for the coefficient action of Construction 7.4. -/
 theorem nerveReadsCoefficientAction (n : ℕ) :
     NerveReadsCoefficientAction C (@F) unit (@tower) (@assoc) (@left) (@right) n :=
   ⟨fun _ => rfl, fun i => nerveFamily_unit P (op i) n,

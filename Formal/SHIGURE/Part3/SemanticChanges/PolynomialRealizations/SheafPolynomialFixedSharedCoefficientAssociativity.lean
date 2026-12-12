@@ -18,7 +18,9 @@ open CategoryTheory SemanticChanges NativeFixedReduct
 
 /-- Pasting for §7.4. Work in arbitrary categories so that the compositor's
 naturality and the two refix squares can be composed before specializing to
-the total categories of polynomial models. -/
+the total categories of polynomial models.
+API for rootedCoefficientAssoc in Theorem 7.7. The comparison squares
+are supplied by the rooted action on the strict fiber of Setting 7.1. -/
 private theorem rightPasting {A C E : Type*} [Category* A] [Category* C] [Category* E]
     (G : A ⥤ C) (H : C ⥤ E) (K : A ⥤ E) (n : NatTrans (G ⋙ H) K)
     {a b : A} {c : C} {d e k l : E}
@@ -48,7 +50,9 @@ variable {B : Type*} [Category* B]
   (r : ∀ {x y : B} (a : y ⟶ x),
     Functor.Fiber.fiberInclusion ⋙ F a ≅ f a ⋙ Functor.Fiber.fiberInclusion)
 
-/-- A binary comparison square at each object determines all three-stage paths. -/
+/-- A binary comparison square at each object determines all three-stage paths.
+API for rootedCoefficientAssoc in Theorem 7.7. The comparison squares
+are supplied by the rooted action on the strict fiber of Setting 7.1. -/
 theorem associativityOfCoefficientSquares
     (square : ∀ {x y z : B} (a : y ⟶ x) (b : z ⟶ y) (A : (p x).Fiber (d x)),
       ((F b).map ((r a).hom.app A) ≫ (r b).hom.app ((f a).obj A)) ≫

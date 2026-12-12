@@ -7,7 +7,9 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 
 open CategoryTheory
 
-/-- Compare the triangle beginning with an identity after the same initial refix. -/
+/-- Compare the triangle beginning with an identity after the same initial refix.
+For the coefficient action of Construction 7.4, this is a cancellation lemma
+for transport along the inclusion isomorphisms supplied by the fixed fiber. -/
 theorem transportTower_leftUnit {C E : Type*} [Category* C] [Category* E]
     (G : C ⥤ E) {A B C₁ : C} {B' C' D' N' : E}
     (rId : A ⟶ B) (unit : B ⟶ C₁) (nUnit : A ⟶ C₁)
@@ -25,7 +27,9 @@ theorem transportTower_leftUnit {C E : Type*} [Category* C] [Category* E]
     _ = G.map (rId ≫ unit) ≫ r := by rw [← Category.assoc, native, unitSquare]
     _ = _ := by rw [Functor.map_comp, Category.assoc, natural, iterated, Category.assoc]
 
-/-- Compare the triangle ending with an identity after the same initial refix. -/
+/-- Compare the triangle ending with an identity after the same initial refix.
+For the coefficient action of Construction 7.4, this is a cancellation lemma
+for transport along the inclusion isomorphisms supplied by the fixed fiber. -/
 theorem transportTower_rightUnit {C E : Type*} [Category* C] [Category* E]
     (G : C ⥤ E) {A B : C} {C' D' E' N' R' : E}
     (r : A ⟶ B) (rId : G.obj B ⟶ C') (I : G.obj A ≅ C')
@@ -44,7 +48,9 @@ theorem transportTower_rightUnit {C E : Type*} [Category* C] [Category* E]
     _ = G.map r ≫ un' := natural.symm
     _ = _ := by rw [← unitSquare, iterated, Category.assoc]
 
-/-- The fixed associativity path follows native associativity and the cast square. -/
+/-- The fixed associativity path follows native associativity and the cast square.
+For the coefficient action of Construction 7.4, this is a cancellation lemma
+for transport along the inclusion isomorphisms supplied by the fixed fiber. -/
 theorem transportTower_assoc {E : Type*} [Category* E]
     {A B L L' R R' M M' N N' : E} (I : A ≅ B)
     (tL : B ⟶ L) (uL : L ⟶ L') (tR : B ⟶ R) (uR : R ⟶ R')

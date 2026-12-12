@@ -14,17 +14,21 @@ namespace SHIGURE.SemanticChanges.CoefficientLawExamples
 
 open CategoryTheory PrimitiveComparisonExamples PrimitiveGroupoidExamples
 
-/-- Both base objects carry the same original model category. -/
+/-- Both base objects carry the same original model category.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 abbrev models (_ : Bool) := Model theory
 
-/-- An arrow between distinct base objects selects the full model. -/
+/-- An arrow between distinct base objects selects the full model.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 def act {i j : Bool} (_ : j ⟶ i) : models i ⥤ models j :=
   if i = j then 𝟭 _ else (Functor.const _).obj fullModel
 
-/-- The genuine identity comparison. -/
+/-- The genuine identity comparison.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 def un (i : Bool) : act (𝟙 i) ≅ 𝟭 _ := eqToIso (by simp only [act, if_true])
 
-/-- The unchanged and flipped choices are both invertible at every vertex. -/
+/-- The unchanged and flipped choices are both invertible at every vertex.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 def comparison (flip : Bool) {i j k : Bool} (a : j ⟶ i) (b : k ⟶ j) :
     act a ⋙ act b ≅ act (b ≫ a) := by
   let e := if flip then swap else Iso.refl fullModel
@@ -35,33 +39,39 @@ def comparison (flip : Bool) {i j k : Bool} (a : j ⟶ i) (b : k ⟶ j) :
     | exact False.elim ((show ¬ true ≤ false by decide) (leOfHom a))
     | exact False.elim ((show ¬ true ≤ false by decide) (leOfHom b))
 
-/-- The only nonidentity arrow of the base. -/
+/-- The only nonidentity arrow of the base.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 abbrev step : false ⟶ true := homOfLE (by decide)
 
-/-- The original two-stage comparison satisfies both unit equations. -/
+/-- The original two-stage comparison satisfies both unit equations.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 theorem units :
     CoeffLeft models (@act) un (@comparison false) step fullModel ∧
     CoeffRight models (@act) un (@comparison false) step fullModel := by
   constructor <;> rfl
 
-/-- The unchanged comparisons give the same three-stage map. -/
+/-- The unchanged comparisons give the same three-stage map.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 theorem associative :
     CoeffAssoc models (@act) (@comparison false) (𝟙 true) (𝟙 true) step fullModel := by
   rfl
 
-/-- The first identity now inserts the actual nontrivial model comparison. -/
+/-- The first identity now inserts the actual nontrivial model comparison.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 theorem not_left :
     ¬ CoeffLeft models (@act) un (@comparison true) step fullModel := by
   intro h
   exact Bool.false_ne_true (congrArg (fun f : fullModel ⟶ fullModel => f.hom.onSort false false) h.symm)
 
-/-- The second identity has the same obstruction on the full model. -/
+/-- The second identity has the same obstruction on the full model.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 theorem not_right :
     ¬ CoeffRight models (@act) un (@comparison true) step fullModel := by
   intro h
   exact Bool.false_ne_true (congrArg (fun f : fullModel ⟶ fullModel => f.hom.onSort false false) h.symm)
 
-/-- The two routes apply the flip once and twice, respectively. -/
+/-- The two routes apply the flip once and twice, respectively.
+Test of the coefficient laws of Theorem 7.7 using the two-sort Part I model. -/
 theorem not_associative :
     ¬ CoeffAssoc models (@act) (@comparison true) (𝟙 true) (𝟙 true) step fullModel := by
   intro h

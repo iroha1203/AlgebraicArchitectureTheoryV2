@@ -20,7 +20,9 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 variable (U : NamedContext D K)
 
-/-- The native triangle after reading the fixed coefficient arrows in the original category. -/
+/-- The native triangle after reading the fixed coefficient arrows in the original category.
+Triangle lemma for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+The fixed data of Setting 7.1 use the polynomial mode with only total operations. -/
 private theorem rootedCoefficientTotalTower_leftUnit_val {S T : Over X} (f : T ⟶ S)
     (A : FixedTotal D U (rootedData data S)) :
     let α := Category.comp_id f
@@ -54,7 +56,9 @@ private theorem rootedCoefficientTotalTower_leftUnit_val {S T : Over X} (f : T �
     (rootedCoefficientTotalUnit_square data D U S A) (r.hom.naturality unit)
 
 /-- A rooted tower beginning with identity is the rooted coefficient
-image of the strict fixed unit. -/
+image of the strict fixed unit.
+Triangle lemma for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+The fixed data of Setting 7.1 use the polynomial mode with only total operations. -/
 theorem rootedCoefficientTotalTower_leftUnit {S T : Over X} (f : T ⟶ S)
     (A : FixedTotal D U (rootedData data S)) :
     (rootedCoefficientTotalTower data D U (𝟙 S) f).hom.app A ≫
@@ -64,7 +68,9 @@ theorem rootedCoefficientTotalTower_leftUnit {S T : Over X} (f : T ⟶ S)
   Subtype.ext (rootedCoefficientTotalTower_leftUnit_val data D U f A)
 
 /-- A rooted tower ending with identity is the strict fixed unit evaluated
-at the rooted coefficient image. -/
+at the rooted coefficient image.
+Triangle lemma for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+The fixed data of Setting 7.1 use the polynomial mode with only total operations. -/
 theorem rootedCoefficientTotalTower_rightUnit {S T : Over X} (f : T ⟶ S)
     (A : FixedTotal D U (rootedData data S)) :
     (rootedCoefficientTotalTower data D U f (𝟙 T)).hom.app A ≫

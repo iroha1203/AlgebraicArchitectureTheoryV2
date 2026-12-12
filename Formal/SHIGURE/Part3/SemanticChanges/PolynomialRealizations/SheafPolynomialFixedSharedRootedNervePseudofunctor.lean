@@ -18,12 +18,16 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
 variable (U : NamedContext D K) (n : ℕ)
 
 /-- The actual rooted nerve has coherent scheme coefficient changes in every
-degree. Its associativity and both units act at every vertex of the full chains. -/
+degree. Its associativity and both units act at every vertex of the full chains.
+Coefficient part of Theorem 7.7 for the categories of Construction 7.4.
+The shared models of Setting 7.1 use polynomial theories with only total operations. -/
 def rootedCoefficientNervePseudofunctor :
     Pseudofunctor (LocallyDiscrete ((Over X)ᵒᵖ)) Cat :=
   changeNerveFamily (rootedCoefficientTotalPseudofunctor data D U) n
 
-/-- The actual scheme maps, units and towers on all nerve degrees. -/
+/-- The actual scheme maps, units and towers on all nerve degrees.
+Coefficient part of Theorem 7.7 for the categories of Construction 7.4.
+The shared models of Setting 7.1 use polynomial theories with only total operations. -/
 theorem rootedNerveCells :
     NerveReadsCoefficientAction
     (fun S : Over X => FixedTotal D U (rootedData data S))

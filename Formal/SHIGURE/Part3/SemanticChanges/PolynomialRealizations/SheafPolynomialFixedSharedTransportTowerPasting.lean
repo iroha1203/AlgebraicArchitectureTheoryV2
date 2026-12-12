@@ -6,7 +6,9 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 
 open CategoryTheory
 
-/-- The pasting that combines the initial two coefficient maps first. -/
+/-- The pasting that combines the initial two coefficient maps first.
+Pasting lemma for transportFiberPasting in Theorem 7.7. The input squares
+come from the inclusion of the fixed fiber in the total category. -/
 theorem transportTower_leftPasting {C E : Type*} [Category* C] [Category* E]
     (H : C ⥤ E) {a b c d : C} {b' c' d' e' : E}
     (r : a ⟶ b) (t : b ⟶ c) (n : a ⟶ d) (s : d ⟶ c)
@@ -23,7 +25,9 @@ theorem transportTower_leftPasting {C E : Type*} [Category* C] [Category* E]
       simp only [Category.assoc]
     _ = _ := congrArg (fun k => H.map n ≫ k) second
 
-/-- Read the composed refix in the native category and expose the final two stages together. -/
+/-- Read the composed refix in the native category and expose the final two stages together.
+Pasting lemma for transportFiberPasting in Theorem 7.7. The input squares
+come from the inclusion of the fixed fiber in the total category. -/
 theorem transportTower_rightStart {C E : Type*} [Category* C] [Category* E]
     (H : C ⥤ E) {a b c : C} {d e k : E}
     (r : a ⟶ b) (s : b ⟶ c) (t : H.obj c ⟶ d) (u : d ⟶ e) (v : e ⟶ k)
@@ -32,7 +36,9 @@ theorem transportTower_rightStart {C E : Type*} [Category* C] [Category* E]
   rw [readout]
   simp only [Functor.map_comp, Category.assoc]
 
-/-- Naturality moves the first refix past the original compositor of the final two stages. -/
+/-- Naturality moves the first refix past the original compositor of the final two stages.
+Pasting lemma for transportFiberPasting in Theorem 7.7. The input squares
+come from the inclusion of the fixed fiber in the total category. -/
 theorem transportTower_rightNativeMiddle {A C E : Type*}
     [Category* A] [Category* C] [Category* E]
     (G : A ⥤ C) (H : C ⥤ E) (K : A ⥤ E) (n : NatTrans (G ⋙ H) K)

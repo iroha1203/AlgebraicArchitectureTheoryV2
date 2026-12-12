@@ -20,7 +20,9 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
 
 /-- Scheme pullback along the opposite of the rooted slice acts on the
 entire strict total fiber of each pulled original shared datum. The comparisons
-use the native whole total unit and tower with the actual vertical refixes. -/
+use the native whole total unit and tower with the actual vertical refixes.
+Coefficient action for Constructions 7.4 and 7.5. The shared data of Setting 7.1
+are taken in the polynomial mode of total operations. -/
 def rootedCoefficientTotalPseudofunctor (U : NamedContext D K) :
     Pseudofunctor (LocallyDiscrete ((Over X)ᵒᵖ)) Cat :=
   coeffAction

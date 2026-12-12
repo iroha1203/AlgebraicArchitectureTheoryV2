@@ -20,7 +20,9 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
-/-- Specialize the associator obtained from two-stage squares. -/
+/-- Specialize the associator obtained from two-stage squares.
+Associativity for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+The shared models of Setting 7.1 use polynomial theories with only total operations. -/
 theorem rootedCoefficientAssoc (U : NamedContext D K) {S T V W : Over X}
     (f : T ⟶ S) (g : V ⟶ T) (h : W ⟶ V) (A : FixedTotal D U (rootedData data S)) :
     CoeffAssoc

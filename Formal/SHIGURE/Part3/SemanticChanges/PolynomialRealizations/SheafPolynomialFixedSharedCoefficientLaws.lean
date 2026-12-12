@@ -16,7 +16,9 @@ namespace SHIGURE.SemanticChanges
 open CategoryTheory CategoryTheory.Bicategory Opposite
 variable {B : Type b} [Category.{bh} B]
 
-/-- Pointwise associativity with its base transport. -/
+/-- Pointwise associativity with its base transport.
+API for the coefficient action of Construction 7.4. The functors and cells
+are abstract here and are supplied by rootedCoefficientTotalPseudofunctor. -/
 def CoeffAssoc (C : B → Type u) [∀ i, Category.{v} (C i)]
     (F : ∀ {i j : B}, (j ⟶ i) → (C i ⥤ C j))
     (tower : ∀ {i j k : B} (f : j ⟶ i) (g : k ⟶ j), F f ⋙ F g ≅ F (g ≫ f))
@@ -25,7 +27,9 @@ def CoeffAssoc (C : B → Type u) [∀ i, Category.{v} (C i)]
         eqToHom (congrArg (fun a : l ⟶ i => (F a).obj X) (Category.assoc h g f).symm) =
       (tower g h).hom.app ((F f).obj X) ≫ (tower f (h ≫ g)).hom.app X
 
-/-- The first identity transport. -/
+/-- The first identity transport.
+API for the coefficient action of Construction 7.4. The functors and cells
+are abstract here and are supplied by rootedCoefficientTotalPseudofunctor. -/
 def CoeffLeft (C : B → Type u) [∀ i, Category.{v} (C i)]
     (F : ∀ {i j : B}, (j ⟶ i) → (C i ⥤ C j))
     (unit : ∀ i : B, F (𝟙 i) ≅ 𝟭 (C i))
@@ -35,7 +39,9 @@ def CoeffLeft (C : B → Type u) [∀ i, Category.{v} (C i)]
           eqToHom (congrArg (fun a : j ⟶ i => (F a).obj X) (Category.comp_id f)) =
         (F f).map ((unit i).hom.app X)
 
-/-- The last identity transport. -/
+/-- The last identity transport.
+API for the coefficient action of Construction 7.4. The functors and cells
+are abstract here and are supplied by rootedCoefficientTotalPseudofunctor. -/
 def CoeffRight (C : B → Type u) [∀ i, Category.{v} (C i)]
     (F : ∀ {i j : B}, (j ⟶ i) → (C i ⥤ C j))
     (unit : ∀ i : B, F (𝟙 i) ≅ 𝟭 (C i))
@@ -45,7 +51,9 @@ def CoeffRight (C : B → Type u) [∀ i, Category.{v} (C i)]
           eqToHom (congrArg (fun a : j ⟶ i => (F a).obj X) (Category.id_comp f)) =
         (unit j).hom.app ((F f).obj X)
 
-/-- Assemble the three equations in the original variance. -/
+/-- Assemble the three equations in the original variance.
+API for the coefficient action of Construction 7.4. The functors and cells
+are abstract here and are supplied by rootedCoefficientTotalPseudofunctor. -/
 def coeffAction (C : B → Type u) [∀ i, Category.{v} (C i)]
     (F : ∀ {i j : B}, (j ⟶ i) → (C i ⥤ C j))
     (unit : ∀ i : B, F (𝟙 i) ≅ 𝟭 (C i))

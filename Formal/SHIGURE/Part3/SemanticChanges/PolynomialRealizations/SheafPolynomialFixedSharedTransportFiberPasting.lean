@@ -21,7 +21,9 @@ open NativeFixedReduct
 
 /-- The two pastings determine the associator in the strict fiber.
 Keep the functors abstract while identifying iterated evaluations with
-evaluations of composites and fiber inclusions with projections. -/
+evaluations of composites and fiber inclusions with projections.
+API for associativityOfCoefficientSquares in Theorem 7.7. Its inputs are
+the naturality and comparison squares of the original coefficient action. -/
 theorem transportFiberPasting
     {E₀ E₁ E₂ E₃ D₀ D₂ D₃ C : Type*}
     [Category* E₀] [Category* E₁] [Category* E₂] [Category* E₃]

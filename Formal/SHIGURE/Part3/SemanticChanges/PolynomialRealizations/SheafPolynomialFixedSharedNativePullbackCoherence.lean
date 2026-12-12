@@ -13,7 +13,9 @@ open AlgebraicGeometry CategoryTheory SchemeDescent LocallyFreePolynomialModels
 variable {W X Y Z : Scheme.{u}}
 variable {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
 
-/-- Three native pullbacks compare by the original module associativity law. -/
+/-- Three native pullbacks compare by the original module associativity law.
+API for totalCoefficientTower in Construction 7.4. Setting 7.1 in the
+polynomial mode gives sortwise module pullback and only total operations. -/
 theorem nativePullback_assoc (f : Y ⟶ X) (g : Z ⟶ Y) (h : W ⟶ Z)
     (A : LocallyFreePolynomialModels X T) :
     (pullbackFunctor h).map ((pullbackComp f g).hom.app A) ≫ (pullbackComp (g ≫ f) h).hom.app A =
@@ -24,7 +26,9 @@ theorem nativePullback_assoc (f : Y ⟶ X) (g : Z ⟶ Y) (h : W ⟶ Z)
   simp only [LocallyFreePolynomialModels.comp_onSort, pullbackComp_hom_onSort]
   exact modulePullback_assoc_hom h g f (A.str.carrier s)
 
-/-- A tower beginning with identity is the pullback of the native unit. -/
+/-- A tower beginning with identity is the pullback of the native unit.
+API for totalCoefficientTower in Construction 7.4. Setting 7.1 in the
+polynomial mode gives sortwise module pullback and only total operations. -/
 theorem nativePullback_leftUnit (f : Y ⟶ X) (A : LocallyFreePolynomialModels X T) :
     (pullbackComp (𝟙 X) f).hom.app A ≫
         eqToHom (congrArg (fun q => A.pullback q) (Category.comp_id f)) =
@@ -34,7 +38,9 @@ theorem nativePullback_leftUnit (f : Y ⟶ X) (A : LocallyFreePolynomialModels X
   simp only [LocallyFreePolynomialModels.comp_onSort, pullbackComp_hom_onSort]
   exact (modulePullback_mapId_hom f (A.str.carrier s)).symm
 
-/-- A tower ending with identity is the native unit on the pulled model. -/
+/-- A tower ending with identity is the native unit on the pulled model.
+API for totalCoefficientTower in Construction 7.4. Setting 7.1 in the
+polynomial mode gives sortwise module pullback and only total operations. -/
 theorem nativePullback_rightUnit (f : Y ⟶ X) (A : LocallyFreePolynomialModels X T) :
     (pullbackComp f (𝟙 Y)).hom.app A ≫
         eqToHom (congrArg (fun q => A.pullback q) (Category.id_comp f)) =

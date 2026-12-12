@@ -18,7 +18,9 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
-/-- The first unit on the actual family. -/
+/-- The first unit on the actual family.
+Unit law for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+Setting 7.1 provides the shared data in the polynomial mode with only total operations. -/
 theorem rootedCoefficientLeft (U : NamedContext D K) {S T : Over X}
     (f : T ⟶ S) (A : FixedTotal D U (rootedData data S)) :
     CoeffLeft
@@ -30,7 +32,9 @@ theorem rootedCoefficientLeft (U : NamedContext D K) {S T : Over X}
   dsimp only
   exact rootedCoefficientTotalTower_leftUnit data D U f A
 
-/-- The last unit on the actual family. -/
+/-- The last unit on the actual family.
+Unit law for rootedCoefficientTotalPseudofunctor in Construction 7.4.
+Setting 7.1 provides the shared data in the polynomial mode with only total operations. -/
 theorem rootedCoefficientRight (U : NamedContext D K) {S T : Over X}
     (f : T ⟶ S) (A : FixedTotal D U (rootedData data S)) :
     CoeffRight

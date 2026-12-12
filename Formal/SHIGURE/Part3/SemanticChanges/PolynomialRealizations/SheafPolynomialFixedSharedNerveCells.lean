@@ -9,7 +9,9 @@ namespace SHIGURE.PolynomialRealizations.FixedShared
 
 open CategoryTheory Opposite SemanticChanges
 
-/-- The identity cell in the nerve family uses the original unit at every vertex. -/
+/-- The identity cell in the nerve family uses the original unit at every vertex.
+API for changeNerveFamily in Theorem 7.7. The input is the coefficient
+pseudofunctor of Construction 7.4 before passage to chains. -/
 theorem nerveFamily_unit {B : Type*} [Category* B]
     (F : Pseudofunctor (LocallyDiscrete B) Cat) (b : B) (n : ℕ) :
     Cat.Hom.toNatIso ((changeNerveFamily F n).mapId ⟨b⟩) =
@@ -24,7 +26,9 @@ theorem nerveFamily_unit {B : Type*} [Category* B]
   exact Category.comp_id _
 
 /-- The forward tower of the nerve family is the action of the original
-forward coefficient compositor on complete diagrams. -/
+forward coefficient compositor on complete diagrams.
+API for changeNerveFamily in Theorem 7.7. The input is the coefficient
+pseudofunctor of Construction 7.4 before passage to chains. -/
 theorem nerveFamily_tower {B : Type*} [Category* B]
     (F : Pseudofunctor (LocallyDiscrete B) Cat) {b c e : B}
     (f : b ⟶ c) (g : c ⟶ e) (n : ℕ) :
