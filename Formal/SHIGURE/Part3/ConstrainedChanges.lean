@@ -1075,5 +1075,15 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedFram
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedEntry
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedBases
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedSwapEntry
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasInverseRecord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasInversePullback
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasInverse
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasAllowedLeg
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateValidLeg
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasInverseEntry
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasChartRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedLeg
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedInverseTriple
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAtlasInverseSign
 
 /-! # Admissible rules and conditional changes with fixed identification -/
