@@ -36,6 +36,8 @@
           <a href="{{ (langPrefix + '/archsig/quickstart/') | relTo(page.url) }}"{% if navSection == 'quickstart' %} aria-current="page"{% endif %}>{{ 'クイックスタート' if isJaPage else 'Quick Start' }}</a>
           <a href="{{ (langPrefix + '/archsig/skills/') | relTo(page.url) }}"{% if navSection == 'skills' %} aria-current="page"{% endif %}>SKILLs</a>
           <a href="{{ (langPrefix + '/archsig/docs/') | relTo(page.url) }}"{% if navSection == 'docs' %} aria-current="page"{% endif %}>Docs</a>
+          <a class="nav-mobile-only" href="{{ (langPrefix + '/') | relTo(page.url) }}">Portal</a>
+          <a class="nav-mobile-only" href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">Research (AAT) ↗</a>
         </nav>
 
         <div class="header-actions">

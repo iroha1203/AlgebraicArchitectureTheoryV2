@@ -31,6 +31,8 @@
           <a href="{{ (langPrefix + '/vision/') | relTo(page.url) }}"{% if navSection == 'vision' %} aria-current="page"{% endif %}>{{ '研究ビジョン' if isJaPage else 'Vision' }}</a>
           <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}"{% if navSection == 'aat' %} aria-current="page"{% endif %}>{{ 'モノグラフ' if isJaPage else 'Monograph' }}</a>
           <a href="{{ (langPrefix + '/aat/status/') | relTo(page.url) }}"{% if navSection == 'status' %} aria-current="page"{% endif %}>{{ 'Lean 4 Status' if isJaPage else 'Lean Status' }}</a>
+          <a class="nav-mobile-only" href="{{ (langPrefix + '/') | relTo(page.url) }}">Portal</a>
+          <a class="nav-mobile-only" href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig Tool ↗</a>
         </nav>
 
         <div class="header-actions">

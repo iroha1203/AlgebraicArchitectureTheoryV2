@@ -12,7 +12,7 @@
 }
 .arch-hero-grid {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 40px;
   align-items: start;
 }
@@ -132,7 +132,7 @@
 
 .cap-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid var(--rule-arch-strong);
   border-left: 1px solid var(--rule-arch-strong);
 }
@@ -156,7 +156,7 @@
 
 .verdict-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   margin-top: 24px;
 }
@@ -259,7 +259,7 @@
 }
 
 @media (max-width: 900px) {
-  .arch-hero-grid, .cap-grid, .verdict-strip, .docs-shell { grid-template-columns: 1fr; }
+  .arch-hero-grid, .cap-grid, .verdict-strip, .docs-shell { grid-template-columns: minmax(0, 1fr); }
   .docs-sidebar {
     position: static;
     border-right: 0;
@@ -267,6 +267,7 @@
     padding: 0 0 16px;
   }
   .docs-article { padding: 24px 20px; }
+  .docs-article table { display: block; overflow-x: auto; max-width: 100%; }
 }
 
 /* ==========================================================================
@@ -386,7 +387,7 @@
 /* Trilemma Takedown Grid (Why Page) */
 .trilemma-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .trilemma-card {
@@ -432,7 +433,7 @@
   border-left: 4px solid var(--seiji-bright);
   padding: 28px 30px;
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   gap: 28px;
   align-items: center;
 }
@@ -499,7 +500,7 @@
 }
 .arch-essence-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-top: 24px;
 }
@@ -568,7 +569,7 @@
 /* 7-Primitive Unified DSL Showcase Grid */
 .primitive-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 .primitive-card {
@@ -616,7 +617,7 @@
 /* SHIGURE Engine Deep-Dive Cards */
 .engine-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-top: 24px;
 }
@@ -665,7 +666,7 @@
 /* 6 SKILL Spotlight Cards & Visualize Panel */
 .skill-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .skill-card {
@@ -694,7 +695,7 @@
 }
 .viz-spotlight {
   display: grid;
-  grid-template-columns: 1fr 1.05fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 32px;
   align-items: center;
   margin-top: 24px;
@@ -703,6 +704,7 @@
 /* Quick Start Stepper */
 .qs-steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .qs-step {
@@ -751,7 +753,7 @@
 /* Next-Step Footer Grid on Product Pages */
 .arch-next-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 .arch-next-card {
@@ -777,21 +779,20 @@
   color: var(--sumi-soft);
 }
 
+/* Prevent <pre> / wide code from expanding grid tracks past the viewport */
+.arch-hero-grid > *, .cap-cell, .verdict-card, .trilemma-card, .trilemma-break > *,
+.arch-essence-card, .primitive-card, .engine-card, .skill-card, .viz-spotlight > *,
+.qs-step, .arch-next-card { min-width: 0; }
+
 @media (max-width: 960px) {
-  .trilemma-grid,
-  .trilemma-break,
-  .arch-essence-grid,
-  .primitive-grid,
-  .engine-grid,
-  .skill-grid,
-  .viz-spotlight,
-  .arch-next-grid {
-    grid-template-columns: 1fr;
+  .trilemma-grid, .trilemma-break, .arch-essence-grid, .primitive-grid,
+  .engine-grid, .skill-grid, .viz-spotlight, .arch-next-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .arch-stat-row { grid-template-columns: repeat(2, 1fr); }
+  .arch-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .arch-stat-row { grid-template-columns: 1fr; }
+  .arch-stat-row { grid-template-columns: minmax(0, 1fr); }
   .arch-manifesto-hero { padding: 48px 0 52px; }
   .qs-step { padding: 20px 18px; }
 }

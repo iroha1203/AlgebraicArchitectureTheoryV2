@@ -68,7 +68,9 @@
   line-height: 1.84;
   color: var(--sumi);
   min-width: 0;
+  overflow-wrap: break-word;
 }
+.mono-article code { overflow-wrap: anywhere; }
 .mono-hero {
   padding-bottom: 24px;
   margin-bottom: 32px;
@@ -246,7 +248,8 @@
   .mono-rail { display: none; }
 }
 @media (max-width: 900px) {
-  .monograph-shell, .research-shell, .part-cards { grid-template-columns: 1fr; }
+  .monograph-shell, .research-shell, .part-cards { grid-template-columns: minmax(0, 1fr); }
+  .mono-article table { display: block; overflow-x: auto; max-width: 100%; }
   .mono-sidebar {
     position: static;
     max-height: none;

@@ -374,6 +374,8 @@ body[data-world="archsig"] .lang-switch .lang-active {
   cursor: pointer;
 }
 
+.nav-mobile-only { display: none; }
+
 @media (max-width: 900px) {
   .menu-toggle { display: inline-flex; }
   .nav-links {
@@ -393,5 +395,19 @@ body[data-world="archsig"] .lang-switch .lang-active {
     border-bottom-color: var(--kurotetsu-rule);
   }
   .nav-links.is-open { display: flex; }
-  .page-nav { grid-template-columns: 1fr; }
+  .page-nav { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 580px) {
+  .header-inner { padding: 0 12px; gap: 8px; }
+  .site-header .version-badge,
+  .site-header .portal-link,
+  .site-header .world-switch { display: none; }
+  .nav-mobile-only {
+    display: block;
+    border-top: 1px solid var(--rule-washi);
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+  body[data-world="archsig"] .nav-mobile-only { border-top-color: var(--kurotetsu-rule); }
 }
