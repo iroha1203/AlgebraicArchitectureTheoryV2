@@ -37,6 +37,8 @@ local notation "paths[" f "," n "]" => rootedRawPathCoefficient E names rep rep_
 local notation "pathSquare[" f "," n "]" => rootedRawPathCoefficient_evaluation E names rep rep_eq kept data f n
 local notation "coefficients" f => rootedTotalCoefficient E names rep rep_eq kept data f
 
+/-- Theorem 7.7. Read the nerve comparison for a composite functor
+with the two successive nerve maps as its source. -/
 private def nerveTower {A B C : Type*} [Category* A] [Category* B] [Category* C]
     {F : A ⥤ B} {G : B ⥤ C} {H : A ⥤ C} (κ : F ⋙ G ≅ H) (n : ℕ) :
     changeNerveMap F n ⋙ changeNerveMap G n ≅ changeNerveMap H n :=
