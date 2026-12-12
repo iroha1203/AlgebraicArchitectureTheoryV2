@@ -43,6 +43,17 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedTransportTower
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedCoefficientTowerComponent
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedCoefficientTower
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionInclusion
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedCoefficientContext
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedCoefficientFixedContext
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationCoefficient
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedContextDiagram
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedNerve
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextRoutes
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContext
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextNerve
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextNervePaths
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -318,7 +329,48 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientTotalTower,
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientTotalIteratedInclusion,
   SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientTotalTower_square,
-  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientTotalInclusion_cast
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientTotalInclusion_cast,
+  SHIGURE.PolynomialRealizations.FixedShared.ordinaryContextChange_eq,
+  SHIGURE.PolynomialRealizations.FixedShared.total_reduct_context,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictTotal_forget_eq,
+  SHIGURE.PolynomialRealizations.FixedShared.fiberFunctor_ext,
+  SHIGURE.PolynomialRealizations.FixedShared.liftCompositeSquare,
+  SHIGURE.PolynomialRealizations.FixedShared.totalCoefficient_context,
+  SHIGURE.PolynomialRealizations.FixedShared.coefficientTotal_context,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rationalBaseChange,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rationalCollapse,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rationalCollapse_restriction,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictTotal_id,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictTotal_comp,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextTotals,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextCoefficients,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextNerves,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextNerveSimplex,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextNerveCoefficients,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextNerveCoefficients_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.coefficientNervePathsIso,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictNervePathsIso,
+  SHIGURE.PolynomialRealizations.FixedShared.coefficientNerveSegalIso,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictNerveSegalIso,
+  SHIGURE.PolynomialRealizations.FixedShared.totalCoefficientContextIso,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextLeftInclusion,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextRightInclusion,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextInclusion,
+  SHIGURE.PolynomialRealizations.FixedShared.fixedContextComparison_native,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextIso,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContext_fixedSquare,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerve,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedContextNerves,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerveUnit,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerveTower,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerve_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerveUnit_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientNerveTower_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextPaths,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextPaths_evaluation,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_segal
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode

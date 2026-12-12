@@ -30,7 +30,7 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
 /-- Identify the actual context action with the original ordinary row transformation. -/
-private theorem ordinaryContextChange_eq {U V : D.ClosedContextFamily}
+theorem ordinaryContextChange_eq {U V : D.ClosedContextFamily}
     (inside : U ≤ V) (X : Scheme.{u}) :
     polynomialChosenModeContextChange D inside X =
       Pseudofunctor.CoGrothendieck.map (ordinaryChange (chosenContextRestriction D inside)) := by
@@ -38,7 +38,7 @@ private theorem ordinaryContextChange_eq {U V : D.ClosedContextFamily}
   exact congrArg (fun η => Pseudofunctor.CoGrothendieck.map η) same.symm
 
 /-- The supported restriction and the shared reduct form the square used for fiber transport. -/
-private theorem total_reduct_context {U V : NamedContext D K} (inside : U ≤ V) (X : Scheme.{u}) :
+theorem total_reduct_context {U V : NamedContext D K} (inside : U ≤ V) (X : Scheme.{u}) :
     totalReduct D V X ⋙ 𝟭 (SharedModels X K) =
       polynomialChosenModeContextChange D inside.choose X ⋙ totalReduct D U X := by
   rw [Functor.comp_id, ordinaryContextChange_eq D inside.choose X]
