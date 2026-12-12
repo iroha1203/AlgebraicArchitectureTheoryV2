@@ -3,7 +3,9 @@
 [計画と固定版](README.md)・[測定結果](results.md)・[入力の SHA-256](results/inputs.json)
 
 実測環境は macOS 27.2.1 arm64、Go 1.21.0、Python 3.14.0、rustc 1.92.0。
-ArchSig は v0.6.0 の開発用ビルド。実測時の実行ファイルの SHA-256 は
+[ArchSig v0.6.0](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0) はリリース済みで、Linux、macOS、Windows 用のバイナリが配布されている。
+予備実験では公開タグと同じコミット `cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee` から開発用ビルドを作成して使った。
+タグを取得した環境では `git rev-parse 'v0.6.0^{commit}'` で照合できる。実測時の実行ファイルの SHA-256 は
 `9284ff33ae1d2fdb81307f042d46120d54aefa3fe59ef8af8063ee1441bdde27`。
 ビルド先が変わるとバイナリのハッシュは変わりうる。比較するのは入力、判定、候補、証明書、残高と root である。
 実行には Git、Go、Rust、Python、依存パッケージの取得、テストプロセスの一時ポートが必要になる。
