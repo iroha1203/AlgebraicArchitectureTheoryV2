@@ -39,6 +39,17 @@
 [7件の求解](geth/positions/data/edits.csv)は重み付きの式の候補を与え、[配置別の照合](geth/positions/data/outcomes.csv)で二値配置での実行可能性と最小性を検査する。
 [Go ソースでの2例](geth/positions/data/static/results.csv)と試験設定の変更は別々に数える。診断の所要時間は Geth の試験プロセスで測った。
 
+## 対象と問いの掛け合わせ
+
+[出金とリズムの比較](experiment.md#6-対象と問いを掛け合わせた比較)では、定理20.4 の観測十分性の条件を有限集合上で調べた。
+[共通の検算プログラム](compare_fibers.py)は観測値ごとに必要な答えと元の状態を別々に数える。
+
+- Geth では[元の配置](geth/positions/data/outcomes.csv)から正しい二配置への反転数を比較し、[観測記録](geth/positions/data/observed.csv)と試験 ID で対応させる。必要な編集が割れる組数を[既存の集計](geth/positions/data/collisions.csv)の `pair` 欄と照合する。
+- リズムでは[付録の検算](applications/check.py)で求めた3連打のない8案に加え、原曲の循環移動8列も含める。いずれの条件でも同じ16列を使う。
+
+共通なのは観測値ごとに答えの一致を調べる判定手順である。Atom 定義や Law は対象ごとに異なる。
+この事後比較は記録と全列挙による検算であり、ArchSig の追加実行や Lean による検証は行っていない。
+
 ## 付録A の証拠と適用範囲
 
 [応用例](applications/README.md)は有限モデルの計算例である。各例の紙上の議論と[独立検算](applications/check.py)を対応させる。付録固有の結論は Lean 未検証である。
