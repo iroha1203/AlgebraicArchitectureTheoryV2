@@ -796,6 +796,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedEndpoint
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorPrimitiveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingLedgerNerveExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathLaws
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedPathInterchange
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathUnits
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedRawPathComposition
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
