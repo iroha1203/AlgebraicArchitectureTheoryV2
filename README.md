@@ -14,6 +14,15 @@ within it, and the **tooling** connects the theory to real codebases.
 
 For the overarching vision, see [Overall Research Goal](docs/research_goal.md) (Japanese).
 
+## From Theory to Tooling
+
+```text
+AAT (Algebraic Architecture Theory)
+  └─ SHIGURE (the latest edition of AAT incorporating schemes and stacks)
+       └─ SHIGURE engine (the Rust implementation of SHIGURE)
+            └─ ArchSig (the CLI tool powered by the SHIGURE engine)
+```
+
 ## Why AAT?
 
 Buildings have both architectural design and structural engineering — loads,
@@ -86,25 +95,22 @@ become reachable.
 
 - [Software Field Theory](docs/sft/software_field_theory.md) (Japanese)
 
-## Tooling
+## ArchSig
 
-The repository includes a set of tools that connect AAT and SFT to real codebases
-and development artifacts:
+**ArchSig** (`tools/archsig/`) is a language- and framework-agnostic, single-binary Rust CLI powered by the **SHIGURE engine**. It lets you encode the properties you want to preserve as **Laws**, and deterministically computes current consistency and feasible changes from source-code observations (**Atoms** / **ArchMaps**).
 
-- **ArchSig**: A deterministic Rust engine that computes structures, Law checks,
-  diagnostics, repair candidates, and required observations from Atom definitions,
-  Laws, and ArchMap evidence.
-- **ArchView**: Visualizes ArchMap Atom geometry and overlays ArchSig analysis
-  results, linking findings back to source locations.
-- **FieldSig**: Combines ArchSig measurement outputs with development workflow
-  evidence for SFT-oriented evolution measurement.
+- **Verify specs and design rules without guessing** (`verify` / `plan-obs`): Checks business invariants and public API boundaries with 1-based source line ranges and auditable evidence. When facts are missing, it returns `undetermined` with the minimal observations needed next.
+- **Check multi-PR merges and compose models** (`compose`): Determines whether concurrent changes from multiple PRs, teams, or AI agents merge without breaking preserved properties, and supports multi-team assembly, internal replacement, and staged migration checks.
+- **Search for Law-preserving repairs and track impact** (`solve` / `diff`): Finds concrete repair candidates and minimal change scopes from declared fixed/mutable boundaries, while `archsig.lock` freshness tracking and post-edit diffs keep models synchronized with source code.
+- **Bundled AI agent SKILLs, static analysis intake, and TLA+ bridge** (`triage` / `tla`): Combines LLM semantic reading via bundled SKILLs with existing static analyzers, prioritizes multi-source conflicts, and bridges bidirectionally to TLA+ (TLC) for bounded model checking.
 
-See [Tooling Documentation](docs/tool/README.md) for specifications, build steps,
-and usage.
+- [ArchSig README (Build & Quickstart)](tools/archsig/README.md)
+- [ArchSig User Manual](tools/archsig/manual/en/README.md)
+- [Tooling Specifications](docs/tool/README.md)
 
 ## Lean Formalization
 
-Formal definitions and machine-checked proofs of the AAT mathematical text live
+Formal definitions and machine-checked proofs of **SHIGURE** live
 under `Formal/SHIGURE/` ([Formal/SHIGURE.lean](Formal/SHIGURE.lean)) using Lean 4
 and mathlib.
 
@@ -125,7 +131,7 @@ lake build +Formal.SHIGURE
 | `docs/tool/` | Tool concepts, specifications, and usage | [Tooling Documentation](docs/tool/README.md) |
 | `docs/reports/` | Fixed experiment reports and evidence | [Reports](docs/reports/README.md) |
 | `Formal/` | Lean 4 formalization (`Formal/SHIGURE/`) | [Formal/SHIGURE.lean](Formal/SHIGURE.lean) |
-| `tools/` | Implementations of ArchSig, ArchView, and FieldSig | [Tooling Documentation](docs/tool/README.md) |
+| `tools/` | Implementation of ArchSig (`tools/archsig/`) | [Tooling Documentation](docs/tool/README.md) |
 | `website/` | Public site built with Eleventy (Cloudflare Pages) | [website/src/index.html](website/src/index.html) |
 | `outreach/` | Articles, papers, and monograph PDF pipeline | [outreach/README.md](outreach/README.md) |
 | `research/` | Research goals, explorations, and `research/lean/` | [research/README.md](research/README.md) |

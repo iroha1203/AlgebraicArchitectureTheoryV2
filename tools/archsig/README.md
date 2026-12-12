@@ -1,232 +1,203 @@
-# ArchSig
+# ArchSig v0.6.0
 
-`archsig` is the ArchMap -> ArchSig structural analysis CLI. The current
-runtime reads supplied `archmap/v0.5.4` evidence and selected
-`law-policy/v0.5.4`, `law-equation-surface/v0.5.4`, and
-`measurement-profile/v0.5.4` artifacts. Reproducible runs fix those three
-policy components with `archsig-policy-bundle/v0.5.4`; the AG measurement path
-emits `archsig-measurement-packet/v0.5.4`.
+[日本語版はこちら](README.jp.md)
 
-ArchSig is an LLM-native tool. The intended product interface is the bundled
-LLM skills in `tools/archsig/skills`, not a human manually reading internal JSON.
-The CLI provides stable validation and analysis commands; the skills select
-supplied ArchMap and LawPolicy inputs, run the CLI, read summary / viewer /
-manifest first, compare high-priority findings with source evidence, and
-translate the result into review or improvement language.
+**ArchSig** lets you encode the properties you want to preserve in your software as **Laws**, then computes current consistency and feasible changes from source-code observations.
 
-ArchSig's responsibility is bounded structural diagnosis over supplied
-`ArchMap + LawPolicy + law-equation-surface + MeasurementProfile`: it validates the input surfaces, builds AAT-oriented
-reading families, and preserves the measurement basis for human / LLM review.
-For reproducible runs, `policy-bundle` fixes the three selected policy components with canonical fingerprints; the individual component flags are the equivalent direct-input form.
-FieldSig owns forecast, governance, calibration, and operational feedback under
-`tools/fieldsig`.
+For full walkthroughs, use cases, and command references, see the [English Manual](manual/en/README.md). To understand how ArchSig and the SHIGURE engine differ from static analysis, formal methods, and Lean theorem proving, see [Why ArchSig?](WHY_ARCHSIG.md).
 
-ArchSig's current primary workflow is supplied-input analysis through
-`analyze`:
+## Core Capabilities
 
-1. Supply the source-grounded ArchMap selected for the measurement.
-2. Select a project-specific LawPolicy / interpretation profile, usually
-   through `law-policy-creater`.
-3. Run `analyze` through `archsig-reader` or directly through the CLI.
-4. Let the skill read `archsig-analysis-summary.json`,
-   `archsig-measurement-packet.json`, `archsig-atom-viewer-data.json`, and
-   `archsig-run-manifest.json`, then compare selected findings with source
-   evidence when source-level review is needed.
+1. **Verify properties you want to preserve (requirements, business specs, design rules, coding conventions)** — `archsig verify` / `archsig plan-obs`
+   - Check business invariants (such as discount caps, invoice/balance equations, or state-transition preconditions), public API compatibility boundaries, cross-service data consistency, and design or coding conventions against observed code facts (**Atoms**).
+   - Violations include 1-based source line ranges and auditable evidence. When required observations are missing, ArchSig never guesses—it returns `undetermined` with the minimal observations needed next.
+2. **Check multi-PR / concurrent change consistency and compose models** — `archsig compose`
+   - Determine whether changes from multiple concurrent PRs, teams, or AI agents can merge without violating preserved properties (`--merge`).
+   - Also supports assembling independently observed team/service models (`--assemble`), verifying internal replacements behind a fixed public boundary (`--internal-replace`), and validating staged migration plans (`--migrate`).
+3. **Search for code repair candidates that preserve your Laws** — `archsig solve` / `archsig diff`
+   - Declare what must stay fixed and what may change in your Law, and ArchSig searches for concrete candidates that satisfy all constraints.
+   - Enumerate multiple solutions, optimize for minimal change scope or cost (`--optimize`), diagnose unsatisfiable constraints or inspect why an assignment fails (`--diagnose` / `--why-not`), check resilience against future requirements (`--future-req`), and analyze impact and diffs after editing code (`archsig diff`).
+4. **Integrate with TLA+ and existing static analysis tools** — `archsig triage` / `archsig tla`
+   - **Static analysis intake**: Ingest mechanically confirmed facts from compilers, type checkers, or linters into **ArchMaps (observation data)** with `static_analysis` provenance, and prioritize conflicts against specifications or LLM reading candidates (`archsig triage`).
+   - **TLA+ (TLC) round-trip integration**: Export guarded state transitions and concurrent behaviors to TLA+ (`archsig tla export`) for bounded model checking with TLC, and ingest pass results or counterexample traces back with provenance (`archsig tla ingest`).
 
-Coverage blockers such as `blockedByCoverageGap` are authoring repair targets
-unless the evidence is genuinely private, unavailable, or out of scope. They
-are not measured zeros.
+## Key Characteristics (How ArchSig Differs)
 
-## Product Surface
+- **Language- and framework-agnostic**: By intentionally omitting built-in language parsers and separating observation (existing static analyzers + LLM reading) from the computation core, ArchSig achieves freedom beyond language- or framework-specific boundaries. Multi-language repositories (TypeScript, Python, Go, Rust, etc.) and cross-microservice systems can be verified consistently under the same schemas (**Atom definitions**) and Laws.
+- **Fast single-binary Rust CLI with cross-compilation support**: Runs fast as a standalone Rust binary with no external runtime (no Python, Node, or Java required), and cross-compiles cleanly for Linux, macOS, Windows, CI pipelines, and AI agent environments.
+- **Expressive Law DSL—model whatever you can write**: The Unified DSL (`*.atoms`, `*.law`, `*.archmap`) provides exact numeric types (`Z`, `Q`, `Fp`), algebraic data types, sets and maps, references and ownership, quantifiers, and conditionals across 7 Law primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`). Rather than being limited to a fixed rule catalog, you can encode any property expressible in the DSL.
+- **LLM-assisted code reading captures semantics beyond static analysis**: Through the bundled ArchSig SKILL suite (`archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, `archsig-observe`, and `archsig-help`), an AI agent records code usage context, business intent, and implicit assumptions as `llm_candidate` observations. Mechanically confirmed facts (`static_analysis`) and semantic observations can be cross-checked while keeping fact status and acquisition method strictly separated.
+- **SHIGURE engine grounded in AAT / SHIGURE**: Consistency checks, repair search, and multi-change composition are computed rigorously by the **SHIGURE engine** (the Rust implementation of **SHIGURE**, the latest edition of AAT incorporating schemes and stacks)—not left to LLM guesswork—with inspectable audit evidence (`evidence`) and no silent approximations.
+- **Source code as the Single Source of Truth (SSOT) to prevent model-code drift**: Source code is the SSOT for the current implementation. Observed facts carry exact file line ranges, `archsig.lock` automatically tracks file hashes and freshness, and post-edit impact analysis and re-observation keep the model synchronized with code—preventing the drift common in standalone formal methods.
 
-| Surface | Commands | Boundary |
+| Approach | Primary Strength | How ArchSig Differs |
 | --- | --- | --- |
-| ArchMap input | `analyze` | ArchSig validates and consumes a source-grounded `archmap/v0.5.4` artifact together with the selected policy components. |
-| Interpretation profile | `law-policy` | LawPolicy selects evaluator manifests, explicit law / lawPair entries, basis refs, measurement profiles, and non-conclusions. It is an evaluator selector, not AAT itself. |
-| Policy bundle | `policy-bundle` | Fixes LawPolicy, law-equation-surface, and MeasurementProfile references with canonical component fingerprints for one analyze run. |
-| MeasurementProfile validation | `measurement-profile` | Validates a standalone `measurement-profile/v0.5.4` artifact, including finite bounds against evaluator registry hard caps. |
-| AG measurement | `analyze` | When `law-policy/v0.5.4` selects `measurementProfileRef` and the input is finite-poset-site `archmap/v0.5.4`, `analyze` emits `archsig-measurement-packet/v0.5.4`, conclusion-first summary, insight report, viewer data, and run manifest. `ag.saga-descent` derives its finite complex from the selected ArchMap cover and observed restriction relations, then derives the residual from observed sections under the selected evaluator contract. |
-| Compare | `compare` | Compares two current `analyze` output directories and computes `archmap-diff/v0.5.4` plus `archsig-comparison-report/v0.5.7`. The class-zero reading is derived from selected normalized ArchMap cover/context relations. |
-| Gate | `gate` | Applies `archsig-gate-policy/v0.5.4` to a measurement packet and optional comparison report. This is the CI decision surface. |
-| Schema | `schema-catalog` | The catalog lists current ArchMap, law-equation-surface, LawPolicy, policy-bundle, SAGA conclusions, measurement, gate, compare, manifest, and viewer artifacts. |
+| **Linters / static analyzers** | Mechanical checks of language-specific syntax, types, and static structure | Uses a language-agnostic Law DSL and LLM reading to verify business specs, multi-PR merging, and repair candidates—while ingesting static-analyzer output as input. |
+| **Standalone LLM code review** | Flexible code reading and contextual understanding | Splits responsibilities: LLMs handle semantic reading while the SHIGURE engine performs exact consistency, repair, and merge calculations with reproducible audit evidence. |
+| **Standalone formal models** | Rigorous verification of abstract specifications | Treats source code as the SSOT with `archsig.lock` freshness tracking and re-observation to prevent drift—and bridges bidirectionally to TLA+ when needed. |
 
-`archsig-analysis-summary.json` is the preferred first reading surface. It
-reports the conclusion, structural verdict summary, dominant findings, action
-queue, measurement basis, boundaries, and metadata. Blocked / unknown /
-unmeasured / not-computed support is not measured zero.
+## Getting Started
 
-Pre-Atom, v0 packet-builder, and v1 compatibility commands were removed instead
-of kept as shims. `llm-native-workflow`, `north-star-workflow`,
-`archsig-analysis`, `aat-analysis`, `analysis-summary`, `summary`, and
-`codebase-inspection` are not current runtime surfaces.
-Git history is the archive for those workflows.
+### Build from Source
 
-## Migration Surface
-
-| Removed role | Current replacement |
-| --- | --- |
-| Legacy lightweight PR review command | `compare` for measurement comparison, followed by `gate` for CI policy. |
-| Legacy strict distance flag | `gate` policy rules over measurement and comparison reports. |
-| Raw handoff artifact | `archsig-measurement-packet.json` for FieldSig handoff. |
-| Authored delta artifact | `compare` computes `archmap-diff/v0.5.4` from two run directories. |
-| Legacy derived distance chain | Measurement packet, summary, insight report, viewer data, and run manifest. |
-
-## Install From GitHub Release
-
-Download ArchSig from the latest GitHub Release:
-
-- <https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/latest>
-
-Choose the archive for your platform:
-
-- `archsig-<tag>-linux-arm64.tar.gz`
-- `archsig-<tag>-linux-x86_64.tar.gz`
-- `archsig-<tag>-macos-universal.tar.gz`
-- `archsig-<tag>-windows-x86_64.zip`
-
-Use the ArchSig archive, not the repository source-code archive, when you want
-the ready-to-run tool bundle. Each archive contains:
-
-- the `archsig` executable
-- the ArchSig README and command guide
-- ArchView under `archview/` as the visualization layer
-- the bundled LLM skills under `skills/`
-- the repository license
-
-After extracting the archive, put the `archsig` executable on `PATH` or set
-`ARCHSIG_BIN` to its path. Then use the bundled `skills/` directory as the LLM
-agent interface. For normal analysis, supply an ArchMap, select a LawPolicy,
-and use the ArchSig reader or PR reviewer skill. The skills call the CLI and
-read the ArchSig output for the user.
-
-## CLI Quick Start
-
-Use the CLI directly for local smoke tests, scripted runs, CI, and skill
-runtime calls. For user-facing analysis, prefer the skills below because they
-carry the packet-reading and source-comparison workflow.
+Run from the repository root with a Rust toolchain that supports Rust 2024 edition:
 
 ```bash
-cargo run --manifest-path tools/archsig/Cargo.toml -- analyze \
-  --archmap tools/archsig/tests/fixtures/ag_measurement/archmap_v2.json \
-  --law-policy tools/archsig/tests/fixtures/ag_measurement/law_policy_ag.json \
-  --measurement-profile tools/archsig/tests/fixtures/ag_measurement/measurement_profile_ag.json \
-  --law-surface tools/archsig/tests/fixtures/ag_measurement/law_surface_ag_v052.json \
-  --out-dir .archsig/analyze
+cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
+export PATH="$PWD/tools/archsig/target/release:$PATH"
+archsig version
 ```
 
-For a single run with multiple policy-row profiles, repeat `--measurement-profile`; each
-`policies[].profileRef` is resolved against the supplied profile ids and the packet records
-the selected profile set.
+(Omit `--release` for a debug build under `tools/archsig/target/debug`.)
 
-This writes:
+### Recommended: Start with the Bundled SKILLs
 
-- `.archsig/analyze/archmap-validation.json`
-- `.archsig/analyze/law-policy-validation.json`
-- `.archsig/analyze/law-surface-validation.json`
-- `.archsig/analyze/normalized-archmap.json`
-- `.archsig/analyze/archsig-analysis-validation.json`
-- `.archsig/analyze/archsig-analysis-summary.json`
-- `.archsig/analyze/archsig-measurement-packet.json`
-- `.archsig/analyze/archsig-insight-report.json`
-- `.archsig/analyze/archsig-insight-brief.md`
-- `.archsig/analyze/archsig-atom-viewer-data.json`
-- `.archsig/analyze/archsig-run-manifest.json`
+For real repositories, the fastest path is to load the bundled ArchSig SKILLs (keeping `skills/_shared/` alongside the SKILL directories) into your AI coding agent and pick the SKILL that fits your task:
 
-When a policy bundle is supplied, the measurement packet and run manifest also
-record `componentFingerprints` for the three selected policy components.
+- **Not sure where to start?**: [archsig-help](skills/archsig-help/SKILL.md) (read-only advisor that recommends the best SKILL, DSL primitives, and commands)
+- **Check code against specs, PRDs, or coding rules**: [archsig-spec-check](skills/archsig-spec-check/SKILL.md)
+- **Check a PR or local diff against an existing workspace**: [archsig-diff-check](skills/archsig-diff-check/SKILL.md)
+- **Explore repairs, design options, or staged migrations**: [archsig-design-explore](skills/archsig-design-explore/SKILL.md)
+- **Visualize how code implements Laws in a standalone HTML (Layer 1 code + Layer 2+ geometry)**: [archsig-visualize](skills/archsig-visualize/SKILL.md)
+- **All-in-one (cross-cutting tasks, large modeling, TLA+, all 16 commands)**: [archsig-observe](skills/archsig-observe/SKILL.md)
 
-Use `archsig-analysis-summary.json` as the LLM-readable first pass and
-`archsig-atom-viewer-data.json` with ArchView for human visual review. Viewer
-data is bounded: atom nodes, context groups, edges, overlays, labels,
-measurement projections, and source refs are priority-selected or sampled, with
-omitted counts and reasons recorded. Viewer layout inputs are visual placement
-support, not diagnostic metrics.
-`archsig-run-manifest.json` records generated and omitted artifacts.
+See [Manual Chapter 3 (Bundled SKILLs)](manual/en/03-bundled-skill.md).
 
-Release archives include `archview/archview.html` as the visualization layer.
-Open it in a browser through a local HTTP server next to an
-`archsig analyze` output directory, or copy it beside
-`archsig-atom-viewer-data.json` so same-directory fetch can load the packet.
-ArchView also supports file picker / drag-and-drop and sequence mode through
-`archview-sequence/v0.5.4`. It uses CDN Three.js and projects measured AAT geometry
-without creating new structural verdicts.
+### First Steps with the CLI (Verifying and Repairing a Business Invariant)
 
-For a production-shaped, end-to-end demonstration — a realistic Rust service
-whose PR passes every unit test in every build state yet introduces a
-measured H1 gluing obstruction, gets blocked by `gate`, and passes again
-after repair — run the one-cent drift example:
+Try verifying and repairing a **billing invariant (`subtotal - discount == total` and `total >= 0`)** on a TypeScript file in a temporary directory:
 
 ```bash
-tools/archsig/examples/practical-rust-service/scripts/run_archsig_demo.sh
+mkdir -p /tmp/archsig-billing-demo/src
+cd /tmp/archsig-billing-demo
+
+cat <<'EOF' > src/billing.ts
+// Business invariant: subtotal - discount == total and total >= 0
+export function buildInvoice() {
+  return { subtotal: 1000, discount: 300, total: 800 };
+}
+EOF
+
+# Initialize workspace skeleton
+archsig init --name BillingDemo --root .
 ```
 
-See `tools/archsig/examples/practical-rust-service/README.md` for the story,
-the three build states, and the mismatch support to inspect.
-
-Calling `archsig` without a subcommand intentionally fails. The old implicit
-scan-first path is no longer an ArchSig workflow.
-
-## Skills
-
-The `tools/archsig/skills` directory is the primary ArchSig product surface for
-LLM agents. It is not an optional add-on. A released ArchSig bundle provides the
-ArchSig binary plus this skills directory; the skills do not require the AAT
-mathematical docs, test fixtures, Cargo project, or Git history at runtime.
-
-Use the skills to create a LawPolicy, interpret a measurement run, or review a
-PR. The skills define the safe reading order and the translation from AAT
-structural output into source-level review language.
-
-| Skill | Purpose |
-| --- | --- |
-| `law-policy-creater` | Create project-specific `law-policy/v0.5.4` profiles from repository coding conventions, architecture rules, and user decisions. If docs do not define the evaluator universe, ask the user before selecting laws. |
-| `archsig-reader` | Run an ArchMap with a selected policy bundle, read summary / viewer report / manifest first, compare high-priority readings with source evidence, and propose bounded improvements. It does not silently use a generic LawPolicy as project analysis. |
-| `archsig-pr-reviewer` | Use `analyze`, `compare`, and `gate`, then read the changed code and explain review focus in human code-review language. It stops if the base measurement context is missing. |
-
-Typical use:
-
-1. Use `law-policy-creater` to produce the selected LawPolicy for the target
-   repository or subsystem.
-2. Run `analyze` with the supplied ArchMap.
-3. Use `archsig-reader` to interpret `archsig-analysis-summary.json`,
-   `archsig-atom-viewer-data.json`, and `archsig-run-manifest.json` first, then
-   compare selected detail refs with source evidence before proposing
-   improvements.
-4. When a measured SAGA obstruction needs interpretation, inspect the
-   ArchMap-derived finite complex and its source-grounded residual evidence,
-   then use `compare` and `gate` for run-level change review.
-
-For pull requests, run current base and head measurements, compare the two run
-directories, apply gate policy, then compare the report with source evidence
-before writing human-facing review comments. The gate report is a policy check,
-not a replacement for reading the changed code.
-
-## Release Assets
-
-ArchSig release assets are built by `.github/workflows/archsig-release.yml` when
-a GitHub Release is published, or manually with `workflow_dispatch` for an
-existing tag. The workflow uploads:
-
-- `archsig-<tag>-linux-arm64.tar.gz`
-- `archsig-<tag>-linux-x86_64.tar.gz`
-- `archsig-<tag>-macos-universal.tar.gz`
-- `archsig-<tag>-windows-x86_64.zip`
-- `SHA256SUMS.txt`
-
-Each binary archive contains the `archsig` executable, the repository license,
-the ArchSig README / command guide, and the ArchSig skills directory.
-
-Use version-only tags such as `v0.5.4` or prerelease tags such as
-`v0.5.4-rc.1`. Do not include `archsig` in the tag name; asset names already
-carry the `archsig-` prefix.
-
-## Docs
-
-- [Command Guide](docs/commands.md)
-- [Artifacts And Boundaries](docs/artifacts-and-boundaries.md)
-
-## Test
+Define the schema (`schemas/billing.atoms`), the Law (`laws/billing.law`), an empty ArchMap (`maps/billing.archmap`), and register them in `archsig.workspace`:
 
 ```bash
-cargo test --manifest-path tools/archsig/Cargo.toml
+cat <<'EOF' > schemas/billing.atoms
+schema Billing version 1 {
+  entity Invoice "invoice" {
+    subtotal: Q "gross amount";
+    discount: Q "discount";
+    total: Q "net total";
+  }
+}
+EOF
+
+cat <<'EOF' > laws/billing.law
+law BillingRules using Billing {
+  invariant required balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total and i.total >= 0
+  }
+
+  change adjust_discount(i: Invoice, dd: Q) {
+    fix i.subtotal;
+    fix i.total;
+    allow i.discount = i.discount + dd;
+  }
+}
+EOF
+
+cat <<'EOF' > maps/billing.archmap
+archmap BillingObs using Billing {
+}
+EOF
+
+cat <<'EOF' > archsig.workspace
+workspace BillingDemo {
+  root ".";
+  schemas ["schemas/billing.atoms"];
+  laws ["laws/billing.law"];
+  maps ["maps/billing.archmap"];
+}
+EOF
 ```
+
+Check formatting, record the facts observed from `src/billing.ts:1-4` (which automatically updates `archsig.lock`), verify the business invariant, and search for a repair candidate:
+
+```bash
+archsig fmt --check
+
+archsig record --map maps/billing.archmap --snapshot v1 \
+  --origin llm_billing --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
+
+archsig verify --snapshot v1 -H
+archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
+```
+
+For all 11 practical scenarios—including multi-PR merge checks (`archsig compose --merge`), conflict triage (`archsig triage`), TLA+ bridging (`archsig tla`), and layered-architecture modeling (`Ref`/`Owned`/`arrow`/`Set`/`Map`)—see [Practical Use Cases](manual/en/05-use-cases.md) and the bundled asset verification script.
+
+## Using the Results
+
+Every command returns a deterministic single-line JSON envelope (`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`) on `stdout` by default. Pass `-H` / `--human` for a terminal summary or `--format pretty` for indented JSON.
+
+1. **Read the verdict and exit code**:
+   - `established` (`0`): The Law holds or feasible candidates were found.
+   - `refuted` (`1`): A Law violation, conflict, or unsatisfiable condition was found.
+   - `undetermined` (`2`): Required observations are missing or outside the solver's applicability bounds.
+   - Other exit codes report input/runtime status: `usage` (`64`), `invalid` (`65`), `unsupported` (`69`), `error` (`70`), and `interrupted` (`124` timeout / `130` SIGINT / `143` SIGTERM).
+2. **Inspect the evidence and source location**:
+   In the example above, `archsig verify --snapshot v1 -H` exits with `1` (`[REFUTED]`) and reports `BillingRules.balanced` violated at `src/billing.ts:1-4`. Detailed audit artifacts are saved to `.archsig/evidence/<handle>.json` and can be inspected with:
+   ```bash
+   archsig show <handle> --evidence
+   archsig explain <handle> -H
+   ```
+3. **Evaluate repair candidates and re-observe after editing code**:
+   `archsig solve --change BillingRules.adjust_discount --snapshot v1 -H` exits with `0` (`[ESTABLISHED]`), issues a typed result handle (`h_sol_...`), and computes the repair candidate (`dd = -100`, i.e., `discount = 200`) that restores `BillingRules.balanced` while keeping `subtotal` and `total` fixed.
+   - Re-verify a candidate against the Law before editing code:
+     ```bash
+     archsig verify --on <handle>#0 -H
+     ```
+   - Apply the chosen fix to `src/billing.ts`, record the updated observation as a new snapshot (`v2`), and confirm the violation is resolved:
+     ```bash
+     archsig record --map maps/billing.archmap --snapshot v2 \
+       --origin llm_billing_v2 --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+       --subject inv1:Invoice --set subtotal=1000 --set discount=200 --set total=800
+
+     archsig verify --snapshot v2 -H
+     archsig diff v1 v2 -H
+     ```
+   `archsig diff v1 v2 -H` reports `invariant_fixed` for `BillingRules.balanced`.
+
+## Documentation
+
+### Positioning & Background
+
+- [Why ArchSig?](WHY_ARCHSIG.md) ([なぜ ArchSig か？](WHY_ARCHSIG.jp.md)) — How ArchSig and the SHIGURE engine differ from static analysis, formal methods, and Lean theorem proving, and how they work together
+
+### User Manual (English)
+
+- [English Manual Overview](manual/en/README.md) ([日本語マニュアル](manual/ja/README.md))
+- [Chapter 1: Overview & Core Concepts](manual/en/01-overview.md)
+- [Chapter 2: Quickstart](manual/en/02-quickstart.md)
+- [Chapter 3: Using the Bundled SKILLs](manual/en/03-bundled-skill.md)
+- [Chapter 4: Inputs, Outputs & How to Read Results](manual/en/04-inputs-and-outputs.md)
+- [Chapter 5: Practical Use Cases (11 Workflows)](manual/en/05-use-cases.md)
+- [Chapter 6: CLI Command Reference (All 16 Commands)](manual/en/06-cli-and-queries.md)
+- [Chapter 7: Troubleshooting, Boundaries & Glossary](manual/en/07-troubleshooting.md)
+
+### Bundled SKILLs
+
+- [archsig-spec-check](skills/archsig-spec-check/SKILL.md) — Spec / PRD / coding-rule compliance check
+- [archsig-diff-check](skills/archsig-diff-check/SKILL.md) — PR / local diff compliance and impact check (existing workspace required)
+- [archsig-design-explore](skills/archsig-design-explore/SKILL.md) — Repair, design alternative, and staged migration exploration
+- [archsig-visualize](skills/archsig-visualize/SKILL.md) — Interactive standalone HTML pairing Layer 1 code structure with Layer 2+ architectural geometry
+- [archsig-observe](skills/archsig-observe/SKILL.md) — All-in-one integrated SKILL (all 16 commands, TLA+ bridge, large modeling)
+- [archsig-help](skills/archsig-help/SKILL.md) — Read-only advisor for SKILL selection, DSL/CLI usage, and troubleshooting
+- Shared foundation: `skills/_shared/` (shared references, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-10 and negatives; no Python or `jq` required)
+
+## Compatibility
+
+I/O compatibility (Unified DSL, CLI commands, and the `archsig.response/1` output format) is preserved across the **v0.6.x** series. Compatibility is not guaranteed for **v0.7.x** and later.

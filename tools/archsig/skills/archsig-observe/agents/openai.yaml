@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Observe"
+  short_description: "All-in-one ArchSig 0.6.0 SKILL for full codebase modeling, Unified DSL, TLA+ bridging, and all 16 CLI commands"
+  default_prompt: "Use $archsig-observe: resolve `archsig` (explicit/$ARCHSIG_BIN -> bundle-relative -> PATH) and check `archsig version`, initialize a separate `$work` workspace with `--root` pointing to the repo, model schemas/laws/facts via bulk `record --batch` or `.archmap` (preserving `static_analysis` vs `llm_candidate` provenance), and run verify/solve/compose/triage/plan-obs/status/diff/tla as needed."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,183 @@
+//! 意味保存・図式補完・変更経路・有効状態移送エンジン。
+//!
+//! 責務:
+//! - `preservation`: 検証済み IR からの保存義務生成、
+//!   商環上の状態 Law 閉性層別、ideal 交わりと Zariski 閉性判定
+//! - `restore`: 抽出されたアフィン／具体解からの操作式・状態表示・状態比較 h・
+//!   語翻訳 τ 復元と独立した数学モデル再評価検算（`ReevalCheck`）
+//! - `diagram` / `path` / `transfer` / `family_*`: 適用条件検査、係数域・点集合域ごとの計算分岐、
+//!   沈黙（`Verdict::Undetermined`）規律の統合実行
+
+mod artin;
+mod artin_z;
+mod atlas;
+mod atlas_condition_c;
+mod atlas_ext;
+mod atlas_graph;
+mod atlas_refinement;
+mod chevalley;
+mod chevalley_sections;
+mod common_format;
+mod common_morph;
+mod common_solve;
+mod common_solve_q;
+mod context;
+mod coord_completions;
+mod diagnostics;
+mod diagnostics_change;
+mod diagnostics_collision;
+mod diagnostics_strat;
+mod diagram;
+mod family_direct;
+mod family_eval;
+mod family_eval_scheme;
+mod family_existential;
+mod hankel;
+mod hankel_field;
+mod hankel_z;
+mod int_obs;
+mod int_obs_invariants;
+mod int_obs_math;
+mod lift;
+mod lift_affine;
+mod lift_backend;
+mod lift_common;
+mod lift_extensions;
+mod migration_bridges;
+mod migration_groupoid_recovery;
+mod migration_plan;
+mod migration_state_graph;
+mod migration_tree_groupoid;
+mod multi_lift;
+mod multi_lift_future;
+mod multi_lift_overlap;
+mod multi_lift_triple;
+mod multisource;
+mod observation;
+mod occurrence;
+mod open_repair;
+mod open_repair_impossibility;
+mod open_repair_replace;
+mod open_repair_witness;
+mod partial_affine;
+mod partial_completions;
+mod partial_eval;
+mod partial_kleene;
+mod path;
+mod path_fixed;
+mod path_protocol;
+pub(crate) mod preservation;
+mod repair_obs;
+mod repair_obs_conservation;
+mod repair_obs_integer;
+mod repair_obs_pareto;
+pub(crate) mod restore;
+mod revision;
+mod robustness;
+mod robustness_reading;
+mod robustness_symbolic;
+mod robustness_universal;
+mod runner;
+mod safe_scheme;
+mod safe_scheme_control;
+mod safe_scheme_control_eval;
+mod safe_scheme_field;
+mod safe_scheme_z;
+mod transfer;
+mod transfer_compose;
+mod transfer_lift;
+mod transfer_words;
+mod visibility;
+mod visibility_affine;
+mod visibility_affine_field;
+mod visibility_affine_z;
+
+#[cfg(test)]
+mod tests_artin;
+#[cfg(test)]
+mod tests_atlas;
+#[cfg(test)]
+mod tests_chevalley;
+#[cfg(test)]
+mod tests_diagnostics;
+#[cfg(test)]
+mod tests_diagram;
+#[cfg(test)]
+mod tests_family_audit_regressions;
+#[cfg(test)]
+mod tests_family_chevalley_regressions;
+#[cfg(test)]
+mod tests_family_existential_regressions;
+#[cfg(test)]
+mod tests_family_observation_regressions;
+#[cfg(test)]
+mod tests_hankel;
+#[cfg(test)]
+mod tests_int_obs;
+#[cfg(test)]
+mod tests_issue7042_regressions;
+#[cfg(test)]
+mod tests_issue7043_regressions;
+#[cfg(test)]
+mod tests_lift;
+#[cfg(test)]
+mod tests_lift_boundary_regressions;
+#[cfg(test)]
+mod tests_migration_plan;
+#[cfg(test)]
+mod tests_migration_plan_regressions;
+#[cfg(test)]
+mod tests_multi_lift;
+#[cfg(test)]
+mod tests_multisource;
+#[cfg(test)]
+mod tests_observation;
+#[cfg(test)]
+mod tests_occurrence;
+#[cfg(test)]
+mod tests_open_repair;
+#[cfg(test)]
+mod tests_partial;
+#[cfg(test)]
+mod tests_partial_open;
+#[cfg(test)]
+mod tests_path;
+#[cfg(test)]
+mod tests_repair_obs;
+#[cfg(test)]
+mod tests_revision;
+#[cfg(test)]
+mod tests_robustness;
+#[cfg(test)]
+mod tests_safe_scheme;
+#[cfg(test)]
+mod tests_safe_scheme_control;
+#[cfg(test)]
+mod tests_transfer;
+#[cfg(test)]
+mod tests_visibility;
+
+pub use artin::solve_artin_task;
+pub use atlas::solve_atlas_task;
+pub use chevalley::solve_chevalley_task;
+pub use diagnostics::solve_diagnostics_task;
+pub use diagram::solve_diagram_task;
+pub use hankel::solve_hankel_realization_task;
+pub use int_obs::solve_integer_obstruction_task;
+pub use lift::solve_lift_task;
+pub use migration_plan::solve_migration_plan_task;
+pub use multi_lift::solve_multi_lift_task;
+pub use multisource::solve_multisource_task;
+pub use observation::{solve_observation_task, solve_observation_task_with_pair_cap};
+pub use occurrence::solve_occurrence_task;
+pub use open_repair::solve_open_repair_task;
+pub use partial_eval::{
+    solve_open_domain_task, solve_partial_task, solve_quantifier_hierarchy_task,
+};
+pub use path::solve_path_task;
+pub use repair_obs::solve_repair_obs_task;
+pub use revision::solve_revision_task;
+pub use robustness::solve_robustness_task;
+pub use safe_scheme::solve_safe_scheme_task;
+pub use transfer::solve_transfer_task;
+pub use visibility::solve_visibility_task;

@@ -1,7 +1,7 @@
 # ArchSig v0.6.0 I/O 仕様（Unified DSL / AI-Native Edition）
 
 この仕様は、ArchSig v0.6.0 のすべての入出力・DSL・統一中間表現（IR）・SHIGURE 向け自動変換・CLI・出力仕様を定める一次仕様（Source of Truth）である。
-製品像と設計原則は [製品コンセプト](../archsig_v0_6_0_concept.md)、三層分離の根拠は [ArchMap・LawPolicy・ArchSig の責務分担](../archmap_lawpolicy_archsig_responsibility_charter.md)、外向け語彙は [公開用語集](../archsig_terminology.md) に従う。
+製品像と設計原則は [製品コンセプト](../archsig_v0_6_0_concept.md)、三層分離の根拠と責務範囲は [Tooling 編集ガイドライン](../guideline.md#責務範囲3つの基本入力)、外向け語彙は [公開用語集](../archsig_terminology.md) に従う。
 
 ---
 
@@ -95,7 +95,7 @@
 
 ## 5. 全 9 実践ユースケースの貫通保証
 
-本仕様は [実践利用ケース集](../../../tools/archsig_v0.6.0/manual/ja/05-use-cases.md) の全 9 ケースを、専用バイパスや裏口フォーマットなしで単一の I/O 上で完結させる。
+本仕様は [実践利用ケース集](../../../tools/archsig/manual/ja/05-use-cases.md) の全 9 ケースを、専用バイパスや裏口フォーマットなしで単一の I/O 上で完結させる。
 
 | # | ユースケース | 使用する入力要素 | 使用コマンド |
 | --- | --- | --- | --- |

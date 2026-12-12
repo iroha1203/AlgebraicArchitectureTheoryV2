@@ -89,30 +89,34 @@ jobs:
         run: |
           set -euo pipefail
 
-          mkdir -p dist package/bin package/docs package/archview
+          mkdir -p dist package/bin
 
           if [[ "${{ matrix.target }}" == "universal-apple-darwin" ]]; then
             rustup target add x86_64-apple-darwin aarch64-apple-darwin
-            cargo build --release --manifest-path tools/archsig/Cargo.toml --target x86_64-apple-darwin
-            cargo build --release --manifest-path tools/archsig/Cargo.toml --target aarch64-apple-darwin
+            cargo build --release --locked --manifest-path tools/archsig/Cargo.toml --target x86_64-apple-darwin
+            cargo build --release --locked --manifest-path tools/archsig/Cargo.toml --target aarch64-apple-darwin
             lipo -create \
               tools/archsig/target/x86_64-apple-darwin/release/archsig \
               tools/archsig/target/aarch64-apple-darwin/release/archsig \
               -output package/bin/archsig
           else
             rustup target add "${{ matrix.target }}"
-            cargo build --release --manifest-path tools/archsig/Cargo.toml --target "${{ matrix.target }}"
+            cargo build --release --locked --manifest-path tools/archsig/Cargo.toml --target "${{ matrix.target }}"
             cp "tools/archsig/target/${{ matrix.target }}/release/${{ matrix.binary_name }}" "package/bin/${{ matrix.binary_name }}"
           fi
 
           cp LICENSE package/LICENSE
           cp tools/archsig/README.md package/README.md
-          cp tools/archsig/docs/commands.md package/docs/commands.md
-          cp tools/archsig/docs/artifacts-and-boundaries.md package/docs/artifacts-and-boundaries.md
+          cp tools/archsig/README.jp.md package/README.jp.md
+          cp tools/archsig/WHY_ARCHSIG.md package/WHY_ARCHSIG.md
+          cp tools/archsig/WHY_ARCHSIG.jp.md package/WHY_ARCHSIG.jp.md
           cp -R tools/archsig/skills package/skills
-          cp tools/archview/README.md package/archview/README.md
-          cp tools/archview/archview.html package/archview/archview.html
-          test -s package/archview/archview.html
+          cp -R tools/archsig/manual package/manual
+          test -s package/WHY_ARCHSIG.md
+          test -s package/WHY_ARCHSIG.jp.md
+          test -s package/skills/archsig-observe/SKILL.md
+          test -s package/skills/_shared/scripts/verify-assets.sh
+          test -s package/manual/README.md
 
       - name: Create tar archive
         if: matrix.archive_format == 'tar.gz'

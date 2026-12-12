@@ -1,6 +1,6 @@
 ---
 name: docs-review
-description: 実装完了後のdocs-only差分やPR packetを対象に、docs/sft、非数学docs/note、PRD、README、.codex/skills、Lean差分を含まないdocs/aat台帳のclaim・整合・情報密度・冗長記述を4観点で非編集レビューする。"$docs-review"単独で明示されたdrift点検では保守を行う。数学本文・GOAL・数学claimはmath-lean-reviewを使う。
+description: 実装完了後のdocs-only差分やPR packetを対象に、docs/sft、非数学docs/note、PRD、README、.codex/skills、Lean差分を含まないdocs/aat台帳のclaim・整合・情報密度・冗長記述を独立 1 lane で非編集レビューする。"$docs-review"単独で明示されたdrift点検では保守を行う。数学本文・GOAL・数学claimはmath-lean-reviewを使う。
 ---
 
 # Docs Review
@@ -21,13 +21,17 @@ docs-only の `docs/aat/` 台帳差分はこの skill のレビューモード�
 
 `.codex/skills/_shared/review-protocol.md` と
 `.codex/skills/_shared/refutation-checklist.md` の全体を読み、
-非編集・独立査読・fail-closed・報告形式をそのまま適用する。
+非編集・独立査読（履歴なし `fork_turns: "none"`）・fail-closed・報告形式をそのまま適用する。
 AAT / Lean status・theorem・GOALを扱う場合だけ
 `.codex/skills/_shared/lean-refutation-checklist.md`も読む。
 
-### 4観点(サブエージェント必須)
+### 査読体制（独立 1 lane）
 
-4観点を4つの独立したsubagentに分け、共有手順どおり利用可能枠まで並行する。
+- 実装セッションの履歴・期待結論を引き継がない新規 subagent を **1本** 起動し、
+  差分・関連文書全体を通して一貫した視点で監査する。
+- 1本の subagent 内で、以下の4つの確認軸を漏れなく反証的に検査する。
+
+### 確認軸（1 lane 内で一貫検査）
 
 1. **保護対象と責務分離**
    - `docs/aat/algebraic_geometric_theory/`, `docs/sft/software_field_theory.md`,

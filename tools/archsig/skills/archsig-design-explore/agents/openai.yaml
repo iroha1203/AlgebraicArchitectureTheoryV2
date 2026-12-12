@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Design Explore"
+  short_description: "Explore repair candidates, Pareto-optimal design options, future-requirement resilience, and staged migrations with ArchSig 0.6.0"
+  default_prompt: "Use $archsig-design-explore: resolve `archsig` 0.6.0, model preserved invariants and permitted `change`/`expose`/`migration` boundaries, run `solve` (`--optimize`, `--future-req`, `--diagnose`, `--why-not`) or `compose` (`--internal-replace`, `--migrate`, `--visibility`), re-verify candidate handles with `verify --on`, and present trade-offs for human selection."
+policy:
+  allow_implicit_invocation: true

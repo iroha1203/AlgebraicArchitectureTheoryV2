@@ -22,17 +22,17 @@
      (completion candidate の固定 packet に対して実行)と、`prd-completion-review` の
      最終達成条件レビュー。
 - Math / Lean は実装中、focused check または必要な単一 subagent の確認に限定する。
-- 正式レビューの各 lane は、finding を `中心`(statement 強度、premise の解消、certificate
+- 正式レビューの各 lane は、finding を `Major`(statement 強度、premise の解消、certificate
   provenance、proof-use、structure-field escape、route、nonvacuity、依存、axiom、claim scope
-  など中心 claim に関わるもの)と `非中心`(API の形、命名、docs、台帳文言、補助補題の整備など)に
-  分けて出し、担当観点で見つけられる finding を中心・非中心を問わず一度に全部出す。
+  など中心 claim に関わるもの)と `Minor`(API の形、命名、docs、台帳文言、補助補題の整備など)に
+  分けて出し、担当観点で見つけられる finding を `Major` / `Minor` を問わず一度に全部出す。
   親は統合時に区分を検算する。
 - PR レビューゲートの正式レビューで finding が出た場合、全 finding をまとめて実装フェーズへ戻す。
-  中心・非中心のいずれも、解消されるまで当該分野は合格にならない。修正後の手続きは、
+  `Major` / `Minor` のいずれも、解消されるまで当該分野は合格にならない。修正後の手続きは、
   直した finding の最大重大度で決める。
-  - 本筋修正(中心 finding を直した): 実装を完了し直して最終スナップショットを固定し、正式レビューを
+  - 本筋修正(`Major` finding を直した): 実装を完了し直して最終スナップショットを固定し、正式レビューを
     再実行する。構造が変わっているので、再実行で新たに出る finding は正当とする。
-  - 微調整(非中心 finding だけを直した): 「直接対応」で確認する。正式レビューを再実行しない。
+  - 微調整(`Minor` finding だけを直した): 「直接対応」で確認する。正式レビューを再実行しない。
   完了判定ゲート(`target-theorem-loop` / `prd-completion-review`)の finding には直接対応を
   適用しない。従来どおり実装フェーズへ戻し、完了判定はそのゲートの正式再実行だけで更新する。
 - **直接対応**: 既存 finding の対象だけを直した修正を、親が変更箇所と finding に限定した
@@ -45,8 +45,8 @@
     statement(signature)の変更、def や instance の本体・値の変更、宣言の削除、`axiom` の追加、
     import 方向の変更、台帳 status の変更のいずれも含まないもの。宣言(theorem / def /
     instance / structure / example 等)の追加は、finding が名指しした補助補題・公開 API・
-    正規化則に限り、査読済み statement を変えず、追加宣言の placeholder scan と
-    `#print axioms` が clean な場合に適用対象内とする。finding が名指ししていない宣言の追加を
+    正規化則に限る。通常ゲートでは名指しされた負例・回帰例・`AxiomAudit` 登録の補完と
+    それに必要な `private` 補助宣言も含める。これら以外で finding が名指ししていない宣言の追加を
     1 つでも含む修正は適用対象外。
 - 直接対応の確認 subagent は、次を独立に検査する。1 つでも満たさなければ解消判定を出さず
   適用対象外として報告し、親は正式レビューの再実行へ戻す(fail-closed)。適用可否の判定を
@@ -55,10 +55,11 @@
   2. diff が finding 対象外の変更を含まない。
   3. diff が上記の適用条件を満たす。Math / Lean では修正対象ファイルへの placeholder scan
      (`rg -n "\b(axiom|admit|sorry|unsafe)\b" <files>`)を含めて検査する。
-  4. 追加宣言がある場合、追加宣言がすべて finding が名指ししたものであり、査読済み statement を
-     変えず、追加宣言の `#print axioms` が標準公理だけであることを確認する。
-- 直接対応の確認 subagent は、対象 finding 以外で新たに気づいた事項を中心/非中心の区分付きで
-  記録として返す。中心の事項は fail-closed で報告する。範囲外の気づきを解消判定や merge 可否に
+  4. Math / Lean の追加宣言がすべて上記の適用範囲に収まり、査読済み statement を変えず、
+     標準公理だけに依存することを確認する。公理の証拠は [Lean 検証](../math-lean-review/SKILL.md#lean-検証)
+     に従い、同一 tree の専用 CI で確認済みの宣言は手動検査を重ねない。
+- 直接対応の確認 subagent は、対象 finding 以外で新たに気づいた事項を `Major` / `Minor` の区分付きで
+  記録として返す。`Major` の事項は fail-closed で報告する。範囲外の気づきを解消判定や merge 可否に
   どう反映するかは呼び出し側の SKILL が定める。
 - 修正後確認の出力は、各 finding の解消、変更範囲、実行した focused check・test・scan、未確認範囲とする。
   直接対応では、この出力を既存の PR 監査記録へ追記する。直近の正式レビューの全 finding が解消され、
@@ -107,8 +108,8 @@ lane subagent と修正後確認の subagent は、監査(固定 head に対す�
 source と実体を独立に確認してください。ファイルは編集しないでください。
 
 日本語で次を返してください。
-1. Findings: 重大度順。各 finding に中心/非中心の区分、ファイルと行、反証された claim、根拠を含める。
-   担当観点で見つけられる finding は、中心・非中心を問わずここで全部出してください。
+1. Findings: 重大度順。各 finding に Major/Minor の区分、ファイルと行、反証された claim、根拠を含める。
+   担当観点で見つけられる finding は、Major/Minor を問わずここで全部出してください。
 2. Refutation attempts: 何を反証しようとし、どの証拠で成功または失敗したか。
 3. Evidence checked: 読んだ source、実行結果、生成物。
 4. Coverage limits: 未確認範囲と残リスク。
@@ -122,7 +123,7 @@ finding が無い場合は、担当観点に適用可能な確認観点をどの
 
 lane 結果は次をすべて満たす場合だけ統合に使用する。
 
-- finding に具体的な根拠と対象 claim があり、中心/非中心の区分が付いている。
+- finding に具体的な根拠と対象 claim があり、`Major` / `Minor` の区分が付いている。
 - finding なしの場合、担当観点に適用可能な確認観点の網羅、各試行、
   対象外とした観点の理由が示されている。
 - 確認した source と未確認範囲が分かれている。

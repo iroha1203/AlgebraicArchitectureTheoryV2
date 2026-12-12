@@ -4,7 +4,7 @@
 リポジトリ全体の語彙基準である [語彙ルール](../workflow/vocabulary.md) を前提とし、ArchSig 領域で **「一般的なソフトウェアエンジニアリング用語でも、標準的な数学用語でもない独自造語」** を外向け文書へ持ち込まないための言い換えと使い分けを一元管理する。
 
 > **適用範囲と段階分離**
-> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig_v0.6.0/README.md`、`tools/archsig_v0.6.0/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig_v0.6.0/skills/archsig-observe/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.0 の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
+> - **段階 A（本規約の即時適用範囲）**: 外向け文書（`tools/archsig/README.md`、`tools/archsig/manual/`、`docs/tool/`）、同梱 SKILL（`tools/archsig/skills/archsig-observe/`）、CLI の説明文（ヘルプ・テキスト出力・メッセージ）、および QA・レビュー・PR の報告文章。v0.6.0 の統一 DSL・16 コマンド・`archsig.response/1` 識別子と本規約の標準表現を対応表で結びつける。
 > - **段階 B（別検討）**: 一部の内部実装名・証跡サブキーの将来整理は、互換性を考慮して別タスクで扱う。
 
 ---
@@ -32,14 +32,14 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 
 | 固有語 | 一般的な開発用語での言い換え | 1 行定義 |
 | --- | --- | --- |
-| **ArchSig** | アーキテクチャ検証 CLI | 設計ルールとコードの観測事実を照合・計算し、整合性確認・修正案探索・影響範囲分析を行う CLI ツール。 |
-| **SHIGURE** | 代数・制約ソルバエンジン | ArchSig に内蔵された代数・制約計算エンジン。修正パラメータ求解・競合トリアージ・同値性解析・段階移行検証などを担当する。 |
+| **ArchSig** | アーキテクチャ検証 CLI | SHIGURE エンジンを搭載した CLI ツール。設計ルールとコードの観測事実を照合・計算し、整合性確認・修正案探索・影響範囲分析を行う。 |
+| **SHIGURE エンジン** | 代数・制約ソルバエンジン | SHIGURE（スキームやスタックを取り入れた最新版 AAT）の Rust 実装。修正パラメータ求解・競合トリアージ・同値性解析・段階移行検証などを担当する。 |
 | **Atom 定義** | スキーマ（語彙定義） | コードから何をどの型で観測するかを定める共通スキーマ宣言（統一 DSL `*.atoms`）。 |
 | **Atom** | 観測事実（ファクト） | 1 行目起算の行範囲アンカー（`@ "rel/path:L1-L2"`）と取得手段を伴う、コードに関する 1 件の事実データ（バイト範囲と抜粋ダイジェストは `archsig.lock` が自動管理）。 |
 | **ArchMap** | 観測データ（スナップショット） | 対象コードから集めた観測事実（Atom）・`candidate`・`interpretation`・`trace` を記録する統一 DSL ファイル（`*.archmap`）。 |
 | **Law** | 設計ルール（制約・許容変更） | コードが守るべき不変条件（`invariant`）・操作・許容変更・対応関係・段階移行を宣言する統一 DSL ファイル（`*.law`）。 |
 
-> **`SHIGURE` の使い分け**: 計算エンジンそのものを指す固有名（ヒーローワード）として使ってよい（例: 「SHIGURE エンジン」「SHIGURE 計算上限」）。一方で、個別の機能やユーザーの目的を説明するときは「SHIGURE 系」とひとくくりにせず、目的名（修復案探索、競合トリアージ、同値性解析など）を主語にする。
+> **`SHIGURE` と `SHIGURE エンジン` の使い分け**: 理論そのものを指すときは **SHIGURE**、ArchSig に搭載された Rust 実装（計算エンジン）を指すときは **SHIGURE エンジン**（例: 「SHIGURE エンジン」「SHIGURE 計算上限」）と呼び分ける。また、個別の機能やユーザーの目的を説明するときは「SHIGURE 系」とひとくくりにせず、目的名（修復案探索、競合トリアージ、同値性解析など）を主語にする。
 
 全体像（一般的な開発用語での 4 要素）:
 
@@ -69,7 +69,7 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 
 | 使わない表現（独自造語・内部名） | 外向けの標準表現（一般的な開発用語） | v0.6.0 現行識別子 | 補足 |
 | --- | --- | --- | --- |
-| `Observed 系` vs `SHIGURE 系` | **基本チェック・修復** vs **SHIGURE エンジンによる高度解析**（原則は利用目的で呼ぶ） | `verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff`（統一 IR による自動選択） | エンジン名としての `SHIGURE` は第 2 節の核概念として許可。開発時期の 2 分割や内部バックエンド名で案内しない。 |
+| `Observed 系` vs `SHIGURE 系` | **基本チェック・修復** vs **SHIGURE エンジンによる高度解析**（原則は利用目的で呼ぶ） | `verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff`（統一 IR による自動選択） | エンジン名としての `SHIGURE エンジン` は第 2 節の核概念として許可。開発時期の 2 分割や内部バックエンド名で案内しない。 |
 | `reading`（旧キーワード） | **ルールモジュール** | `law <Name> using <Schema> { ... }` | `*.law` ファイル内で 7 つの設計ルールプリミティブをまとめる名前空間単位。 |
 | `SilenceReason` / 沈黙規律 | **判定不能理由**（`undetermined` の理由コード） | `UndeterminedCode`, `findings[].code`（26 種） | 「沈黙」は [語彙ルール](../workflow/vocabulary.md) でも禁止語。 |
 | `ShigureLimits`（地の文） | **SHIGURE 計算上限**（リソース上限） | `--limit KEY=N`, `limit KEY = N;`（`archsig.workspace`） | SHIGURE エンジンの打ち切り条件・予算上限を指す。 |
@@ -136,7 +136,7 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 - **詳細リファレンス・高度な解析節**: 標準的な数学用語（`ideal`, `Gröbner`, `syzygy`, `cohomology`, `Artin`, `Chevalley`, `SNF`, `Kleene`, `MUS` 等）を使ってよい。ただし初出時に **「ソフトウェア検証上なにを判定する機能か」** を 1 句添える。
 
 ### 6.2 外向け文書から隔離する研究内部記号・開発史ラベル
-次の記号・名称は、理論本文（`docs/aat/`）や開発者向けの理論対応メモに限定し、`tools/archsig_v0.6.0/README.md`・同梱 SKILL・QA やレビューの報告には直接書かない。
+次の記号・名称は、理論本文（`docs/aat/`）や開発者向けの理論対応メモに限定し、`tools/archsig/README.md`・同梱 SKILL・QA やレビューの報告には直接書かない。
 
 - 研究目標番号・章番号の直書き: `G-139〜G-142`、`AAT 第17〜19章`、`Theorem 19.x`、`Prop 17.x`（必要な場合は脚注または理論対応リンクに逃がす）
 - 開発フェーズ番号: `Phase 2`〜`Phase 10`、`AC1`〜`AC7`（文書はステートレスに保ち、機能名で記述する）
@@ -164,6 +164,6 @@ QA 結果・完了報告・PR 本文・レビュー要約など、**判断や確
 - [語彙ルール（リポジトリ横断）](../workflow/vocabulary.md)
 - [Tooling 編集ガイドライン](guideline.md)
 - [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md)
-- [ArchSig v0.6.0 実装 README](../../tools/archsig_v0.6.0/README.md)
-- [同梱観測 SKILL](../../tools/archsig_v0.6.0/skills/archsig-observe/SKILL.md)
+- [ArchSig v0.6.0 実装 README](../../tools/archsig/README.md)
+- [同梱観測 SKILL](../../tools/archsig/skills/archsig-observe/SKILL.md)
 - [基礎概念（AGENTS.md）](../../AGENTS.md#基礎概念)
