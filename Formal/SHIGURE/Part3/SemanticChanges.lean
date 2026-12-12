@@ -870,5 +870,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathSquare
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchangeExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

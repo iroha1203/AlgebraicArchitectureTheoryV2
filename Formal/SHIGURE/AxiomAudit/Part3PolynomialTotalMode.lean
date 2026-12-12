@@ -120,6 +120,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathSquare
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchangeExamples
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -585,7 +586,8 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.PathInterchange,
   SHIGURE.PolynomialRealizations.FixedShared.pathInterchange,
   SHIGURE.PolynomialRealizations.FixedShared.PathInterchange.unique,
-  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSquare
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSquare,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.rejectsWrongInterchange
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
