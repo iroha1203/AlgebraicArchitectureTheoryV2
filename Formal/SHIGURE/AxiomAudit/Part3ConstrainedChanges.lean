@@ -890,6 +890,26 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedResidu
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateResidualSwap
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateWrongSignGL
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateWrongSignResidual
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateVertexWord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartQuote
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartQuoteData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMatrixWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFixedWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedEntries
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedEntriesUnique
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAssemblyChecks
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAssemblyExact
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAssembleWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateInverseInputs
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedAssemblyRules
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedSyntax
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedNormalForm
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedWordSolutions
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignSwapWord
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4711,7 +4731,79 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.wrongSignIso,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.wrongSignGL,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.wrongSignGL_map,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.wrongSignGL_fails
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.wrongSignGL_fails,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ChartWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartValues,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartData,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartInverses,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ChartBounded,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.scalarWord,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.scalarWord_eval,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.vertexWord,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.vertexWord_eval,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartQuote_vertex,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartQuote_bounded,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartQuote_inverse,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartData_vertex,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.chartQuote_data,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MatrixWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.matrixValue,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.matrixQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.matrixQuote_value,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.InverseWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.inverseWordsGL,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.inverseWordsQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.inverseWordsQuote_GL,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.fixedValues,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.fixedQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.fixedQuote_values,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.LocalWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ReadsChart,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.localQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.localQuote_reads,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FramedTransitions,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.transitions,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.RawLocalEntries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.localEntries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FramedEntries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.recordedEntries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.recordedEntries_injective,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FramedWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.BoundedWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.wordEntries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.framedQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.framedQuote_entries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.EntryTests,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AssemblyChecks,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.recordedEntries_checks,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AssemblyChecks.realize,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.CheckedWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.assembleWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.assembleWords_entries,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.assembleWords_eq_iff,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.checkedQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.assembleWords_quote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.withInverseInputs,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.zeroInverse_rejected,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_words,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_words_rejected,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedAssemblyShape,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedAssemblyRules,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedAssemblyCandidate,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedAssemblyCandidate_eval,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.FramedSyntax,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedNormalForm,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedSyntaxQuote,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedSyntaxQuote_obj,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedWord_normalForm,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedNormalEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedSyntaxEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedWordSolutions,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedWordSolutions_recovers,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_wordSolutions,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_swapWord
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
