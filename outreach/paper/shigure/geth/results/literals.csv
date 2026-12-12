@@ -1,0 +1,22 @@
+case,recipient,change,sites,integer_cost,rational_cost,integer_changed,rational_changed
+single,a,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+single,a,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+single,a,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+repeat,a,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+repeat,a,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+repeat,a,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+split,a,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+split,a,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+split,a,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+split,b,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+split,b,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+split,b,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+reverse,a,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+reverse,a,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+reverse,a,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+reverse,b,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+reverse,b,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+reverse,b,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local
+transfer,a,place,C,3,1,built.entry built.local checked.entry checked.local shared.factor,shared.factor
+transfer,a,place,GV,3,2,built.entry built.local checked.entry checked.local shared.factor,built.entry built.local checked.entry checked.local
+transfer,a,frozen,GV,2,2,built.entry built.local checked.entry checked.local,built.entry built.local checked.entry checked.local

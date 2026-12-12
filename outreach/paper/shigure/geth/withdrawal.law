@@ -1,0 +1,25 @@
+law Settlement using Credit {
+  expose generation(b: Build) { reads b.initial, b.local, b.entry; }
+  expose validation(r: Replay) { reads r.initial, r.local, r.entry; }
+  invariant required generated(b: Build, p: Posting) {
+    b.entry == b.initial + b.local * p.gwei * 1000000000 and
+    b.entry + p.factor * p.gwei * 1000000000 == b.initial + p.gwei * 1000000000
+  }
+  invariant required replayed(r: Replay, p: Posting) {
+    r.entry == r.initial + r.local * p.gwei * 1000000000 and
+    r.entry + p.factor * p.gwei * 1000000000 == r.initial + p.gwei * 1000000000
+  }
+  change place(b: Build, r: Replay, p: Posting, c: Q, g: Q, v: Q, x: Q, y: Q) {
+    allow p.factor = c cost 1;
+    allow b.local = g cost 1;
+    allow r.local = v cost 1;
+    allow b.entry = x cost 0;
+    allow r.entry = y cost 0;
+  }
+  change frozen(b: Build, r: Replay, g: Q, v: Q, x: Q, y: Q) {
+    allow b.local = g cost 1;
+    allow r.local = v cost 1;
+    allow b.entry = x cost 0;
+    allow r.entry = y cost 0;
+  }
+}

@@ -1,0 +1,33 @@
+# SHIGURE の主張と証拠の対応
+
+以下は検証する問いと必要な証拠の設計である。原稿への採用時に、主張ごとに対象、仮定、結論、
+参照先の固定版、該当箇所、確認者、確認日を記録する。
+
+| 対象 | 確かめる問い | 必要な一次証拠 |
+|---|---|---|
+| 観測と必要情報 | 同じ観測を持つ実現で判断が一致するか | [第20章](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)の定理20.4、[第21章](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)の判定と数値補正の条件、事例の観測対 |
+| アリアドネの分類 | 固定部分があるとき、何が修復の存在と自由度を決めるか | [第11章](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)の定理11.5と紙上の証明。実際の操作と補正座標の対応 |
+| 局所合成と双対分類 | 局所表現から何を復元でき、どの変更範囲が極小か | 同章の定理11.7・11.8の仮定、証明、[局所消去と双対探索](../../../tools/archsig/crates/shigure/src/algebra/ariadne.rs)、独立列挙との比較 |
+| Lean との対応 | 紙上のどの部分と同じ対象・仮定・結論を持つか | [ResearchLean の対応候補](../../../research/lean/ResearchLean/AG/RelativeRepairComposition/OriginalRangeClassification.lean)の宣言、固定版と検証記録。ソースの存在とカーネル検査を区別する |
+| 実装上の判断 | 意図した計算経路が実際に使われたか | [適用条件](../../../docs/tool/archsig_v0_6_0_io/computations.md)、実行入力、応答、証跡、独立検算 |
+| 問い間の再利用と費用 | 同じ意味を保って引き継げたものと、作り直したものは何か | [実験計画](experiment.md)の項目別記録、提供元と利用先、作業時間、比較群の結果 |
+| OSS の動作 | 変更後の実装が要求を満たし、移行中にも必要な性質を保ったか | 上流の固定版、差分、段階ごとのテスト出力、再観測した ArchMap と全件再検査 |
+
+## Geth の事例で区別する証拠
+
+[予備実験](geth/README.md)で固定した旧版と導入版は、変更された型、呼出し、実際の加算位置の根拠になる。
+二つの極小範囲は、実験用の中間版で操作を三か所に制限したときの予測である。
+[独立検算](geth/check_design.py)は二値配置と上流の期待残高を扱う。[アリアドネの証跡](geth/results/place.json)、[上流試験](geth/results/upstream.csv)、[実測結果と限界](geth/results.md)を参照する。
+
+## アリアドネの適用と検算
+
+[専用経路](../../../tools/archsig/crates/compiler/src/solve/ariadne_solve.rs)での全極小範囲の計算には、
+`solve --optimize scope`、有理数体または素体上のアフィン等式、複数パッチ、
+消去可能な内部変数、常時許容と追加許可の区別、候補と基準値の対応などが必要になる。
+費用 0 の常時許容項目と正費用の候補を実際の変更方針に対応させる。
+
+[出力](../../../tools/archsig/crates/compiler/src/solve/ariadne_finalize.rs)の
+`certificates.ariadne` で計算経路、`minimal_scopes` で範囲族、`obstruction_hyperedges` で不能証拠の支持を確認する。
+支持と検算フラグだけから双対汎関数の係数を読み取ることはできない。
+各支持に含まれる候補をすべて固定し、他を許しても解がないかを独立に調べる。
+極小範囲ごとの具体解、同じ範囲の全解、実装可能なコード変更はそれぞれ区別する。

@@ -1,0 +1,16 @@
+schema Credit version 1 {
+  entity Posting "Common finalization" {
+    factor: Q "Number of withdrawal loops in the shared operation";
+    gwei: Q "Sum of amounts to this account in this block";
+  }
+  entity Build "Block generation" {
+    initial: Q "Wei just after transactions";
+    local: Q "Number of withdrawal loops before entering finalization";
+    entry: Q "Wei at entry to finalization";
+  }
+  entity Replay "Block processing" {
+    initial: Q "Wei just after transactions";
+    local: Q "Number of withdrawal loops before entering finalization";
+    entry: Q "Wei at entry to finalization";
+  }
+}
