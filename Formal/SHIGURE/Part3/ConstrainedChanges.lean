@@ -781,5 +781,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOrdina
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOrdinaryExtraLocus
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOrdinaryExtraInvariance
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOrdinaryExtraRejection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalExtraWitnessUniqueness
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalExtraFppf
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentExtraWitnessCocycle
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOrdinaryExtraWitness
 
 /-! # Admissible rules and conditional changes with fixed identification -/
