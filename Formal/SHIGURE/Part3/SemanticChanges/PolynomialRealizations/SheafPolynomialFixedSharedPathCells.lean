@@ -40,7 +40,7 @@ local notation "act" => primitivePathAction C a (@F) η (@κ) n (@assoc) (@left)
 
 /-- Theorem 7.7. The path action uses the specified raw transport and the
 very same lifted unit and composition as the interchange diagrams. -/
-theorem primitivePathCells :
+theorem primitivePathAction_cells :
     (∀ {i j : B} (f : i ⟶ j), ((act).map f.toLoc).toFunctor = paths[f]) ∧
     (∀ i : B, Cat.Hom.toNatIso ((act).mapId ⟨i⟩) = pathUnit (a i) (η i) n) ∧
     (∀ {i j k : B} (f : i ⟶ j) (g : j ⟶ k),

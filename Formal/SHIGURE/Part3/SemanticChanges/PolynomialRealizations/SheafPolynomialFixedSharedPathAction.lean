@@ -10,6 +10,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.CatPseudofunctorOfIsomorphismCompari
 For Theorem 7.7 the model action and its pointwise unit and composition
 equations are given over an ordinary base. The paths use precisely the
 two comparisons lifted through evaluation for the interchange laws.
+Transporting a new action along the nerve equivalence would require
+a separate comparison with the given maps of primitive edges and
+their gluing isomorphisms. Reflecting the laws along evaluation keeps
+RawArrowPaths.map, pathUnit and pathTower as the action itself.
 -/
 
 noncomputable section

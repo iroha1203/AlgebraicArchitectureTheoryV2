@@ -26,14 +26,14 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
 
 /-- Theorem 7.7. The primitiveContextAction functors, units and
 compositors are the same lifted cells as those of the mixed diagrams. -/
-theorem primitiveContextCells (data : SharedModels X K) (n : ℕ) :
-    type_of% (strictPathCells (fun U : (NamedContext D K)ᵒᵖ => FixedTotal D U.unop data)
+theorem primitiveContextAction_cells (data : SharedModels X K) (n : ℕ) :
+    type_of% (strictPathAction_cells (fun U : (NamedContext D K)ᵒᵖ => FixedTotal D U.unop data)
       (P := fun U => Σ A B : FixedTotal D U.unop data, PrimitiveFixedChange D U.unop A B)
       (fun U => primitiveArrowEquiv D U.unop data)
       (fun f => restrictTotal D (data := data) (leOfHom f.unop))
       (fun U => restrictTotal_id D U.unop data)
       (fun f g => restrictTotal_comp D (leOfHom g.unop) (leOfHom f.unop) data) n) :=
-  strictPathCells (fun U : (NamedContext D K)ᵒᵖ => FixedTotal D U.unop data)
+  strictPathAction_cells (fun U : (NamedContext D K)ᵒᵖ => FixedTotal D U.unop data)
     (P := fun U => Σ A B : FixedTotal D U.unop data, PrimitiveFixedChange D U.unop A B)
     (fun U => primitiveArrowEquiv D U.unop data)
     (fun f => restrictTotal D (data := data) (leOfHom f.unop))

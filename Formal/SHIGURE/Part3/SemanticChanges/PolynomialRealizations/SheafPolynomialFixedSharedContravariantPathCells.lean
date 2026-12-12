@@ -24,14 +24,14 @@ local notation "act" => contravariantPathAction C a (@F) unit (@tower) n (@assoc
 
 /-- Theorem 7.7. Group the readouts for the original coefficient arrows
 without introducing variance conversions at concrete models. -/
-theorem contravariantPathCells :
+theorem contravariantPathAction_cells :
     (∀ {i j : B} (f : j ⟶ i), ((act).map f.op.toLoc).toFunctor =
       RawArrowPaths.map (a i) (a j) (F f) n) ∧
     (∀ i : B, Cat.Hom.toNatIso ((act).mapId ⟨op i⟩) = pathUnit (a i) (unit i) n) ∧
     (∀ {i j k : B} (f : j ⟶ i) (g : k ⟶ j),
       (Cat.Hom.toNatIso ((act).mapComp f.op.toLoc g.op.toLoc)).symm =
         pathTower (a i) (a j) (a k) (tower f g) n) := by
-  have r := primitivePathCells (fun i : Bᵒᵖ => C i.unop) (P := fun i => P i.unop)
+  have r := primitivePathAction_cells (fun i : Bᵒᵖ => C i.unop) (P := fun i => P i.unop)
     (fun i => a i.unop) (fun f => F f.unop) (fun i => unit i.unop)
     (fun f g => tower f.unop g.unop) n
     (fun f g h X => assoc f.unop g.unop h.unop X)

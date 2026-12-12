@@ -25,7 +25,7 @@ local notation "act" => strictPathAction C a (@F) unit (@comp) n
 
 /-- Theorem 7.7. The three cells of the path action read the original
 restrictions and the lifts of their strict identity and composition. -/
-theorem strictPathCells :
+theorem strictPathAction_cells :
     (∀ {i j : B} (f : i ⟶ j), ((act).map f.toLoc).toFunctor =
       RawArrowPaths.map (a i) (a j) (F f) n) ∧
     (∀ i : B, Cat.Hom.toNatIso ((act).mapId ⟨i⟩) = pathUnit (a i) (eqToIso (unit i)) n) ∧

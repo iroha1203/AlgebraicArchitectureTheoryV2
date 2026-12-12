@@ -28,8 +28,8 @@ variable (n : ℕ)
 /-- Theorem 7.7. The coefficient maps, units and compositors of
 rootedPrimitiveCoefficientAction are the original path transport,
 pathUnit and pathTower used by the mixed diagrams. -/
-theorem primitiveCoefficientCells :
-    type_of% (contravariantPathCells (fun S : Over X => FixedTotal D U (rootedData data S))
+theorem rootedPrimitiveCoefficientAction_cells :
+    type_of% (contravariantPathAction_cells (fun S : Over X => FixedTotal D U (rootedData data S))
       (P := fun S => Σ A B : FixedTotal D U (rootedData data S), PrimitiveFixedChange D U A B)
       (fun S => primitiveArrowEquiv D U (rootedData data S))
       (fun f => rootedCoefficientTotal data D U f)
@@ -38,7 +38,7 @@ theorem primitiveCoefficientCells :
       (fun f g h A => rootedCoefficientAssoc data D U f g h A)
       (fun f A => rootedCoefficientLeft data D U f A)
       (fun f A => rootedCoefficientRight data D U f A)) :=
-  contravariantPathCells (fun S : Over X => FixedTotal D U (rootedData data S))
+  contravariantPathAction_cells (fun S : Over X => FixedTotal D U (rootedData data S))
     (P := fun S => Σ A B : FixedTotal D U (rootedData data S), PrimitiveFixedChange D U A B)
     (fun S => primitiveArrowEquiv D U (rootedData data S))
     (fun f => rootedCoefficientTotal data D U f)
