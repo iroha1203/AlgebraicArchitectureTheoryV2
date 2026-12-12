@@ -19,9 +19,11 @@ variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
   {S : ChosenInterpretations.{u} J} (D : Structure K) (B : Type b) [Category.{bh} B]
   {U V W : (NamedContext S K)ᵒᵖ} {Q Q' Q'' : B}
 
+/-- 定理7.7。各文脈で混合比較の一致を反映する元の経路評価の全忠実性。 -/
 private abbrev fullAt (X : (NamedContext S K)ᵒᵖ) (n : ℕ) :=
   Functor.FullyFaithful.ofFullyFaithful (contextPathEvaluation D X n)
 
+/-- 定理7.7。定値係数の比較と左右の単位から、意味側の混合比較が等号による輸送であることを得る。 -/
 private theorem mixedCell (f : U ⟶ V) (v : Q ⟶ Q') (n : ℕ) :
     isoHomTransport (coefficientContextNerve D B f v n) :=
   isoHomTransport_trans (isoHomTransport_whiskerRight (coefficientNerveId_transport D U.unop.theoryIndex B n v) _)

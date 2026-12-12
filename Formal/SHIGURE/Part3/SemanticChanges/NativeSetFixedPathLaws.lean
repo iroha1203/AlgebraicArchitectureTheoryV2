@@ -44,6 +44,8 @@ local notation "m[" f "," g "]" => coefficientNerveComposition I D B f g n
 local notation "e[" U "]" => coefficientNerveId I D B (𝟙 U) n
 local notation "mc[" f "," g "]" => coefficientNerveComposition_transport D I B n f g
 local notation "ec[" U "]" => coefficientNerveId_transport D I B n (𝟙 U)
+
+/-- 定理7.7。係数変更の比較の一致を反映する元の経路評価の全忠実性。 -/
 private abbrev coefficientPathsFull := Functor.FullyFaithful.ofFullyFaithful (rawPathsEquivalence I D n).functor
 
 variable {U V W X : B}
@@ -102,14 +104,18 @@ namespace NamedContext
 variable {S : ChosenInterpretations.{u} J} (n : ℕ)
   {U V W X : (NamedContext S K)ᵒᵖ}
 
+/-- 定理7.7。文脈単位の比較は意味側の関手が恒等を保つ等式による輸送。 -/
 private theorem namedUnitCell (U : (NamedContext S K)ᵒᵖ) :
     isoHomTransport (contextNerveUnit D U n) := isoHomTransport_eqToIso _
 
+/-- 定理7.7。文脈合成の比較は意味側の関手が合成を保つ等式による輸送。 -/
 private theorem namedCompCell (f : U ⟶ V) (g : V ⟶ W) :
     isoHomTransport (contextNerveComposition D f g n) := isoHomTransport_eqToIso _
 
 local notation "raw[" f "]" => contextPathTransport D f n
 local notation "ev[" f "]" => contextPathNaturality D f n
+
+/-- 定理7.7。支持付き制限に対する経路評価の行き先となる意味側の関手。 -/
 private abbrev contextNerveMap {A B : (NamedContext S K)ᵒᵖ} (f : A ⟶ B) :=
   ((nerveRows D n).map f).toFunctor
 
