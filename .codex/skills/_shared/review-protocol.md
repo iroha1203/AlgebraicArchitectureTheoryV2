@@ -45,8 +45,8 @@
     statement(signature)の変更、def や instance の本体・値の変更、宣言の削除、`axiom` の追加、
     import 方向の変更、台帳 status の変更のいずれも含まないもの。宣言(theorem / def /
     instance / structure / example 等)の追加は、finding が名指しした補助補題・公開 API・
-    正規化則に限り、査読済み statement を変えず、追加宣言の placeholder scan と
-    `#print axioms` が clean な場合に適用対象内とする。finding が名指ししていない宣言の追加を
+    正規化則に限る。通常ゲートでは名指しされた負例・回帰例・`AxiomAudit` 登録の補完と
+    それに必要な `private` 補助宣言も含める。これら以外で finding が名指ししていない宣言の追加を
     1 つでも含む修正は適用対象外。
 - 直接対応の確認 subagent は、次を独立に検査する。1 つでも満たさなければ解消判定を出さず
   適用対象外として報告し、親は正式レビューの再実行へ戻す(fail-closed)。適用可否の判定を
@@ -55,8 +55,9 @@
   2. diff が finding 対象外の変更を含まない。
   3. diff が上記の適用条件を満たす。Math / Lean では修正対象ファイルへの placeholder scan
      (`rg -n "\b(axiom|admit|sorry|unsafe)\b" <files>`)を含めて検査する。
-  4. 追加宣言がある場合、追加宣言がすべて finding が名指ししたものであり、査読済み statement を
-     変えず、追加宣言の `#print axioms` が標準公理だけであることを確認する。
+  4. Math / Lean の追加宣言がすべて上記の適用範囲に収まり、査読済み statement を変えず、
+     標準公理だけに依存することを確認する。公理の証拠は [Lean 検証](../math-lean-review/SKILL.md#lean-検証)
+     に従い、同一 tree の専用 CI で確認済みの宣言は手動検査を重ねない。
 - 直接対応の確認 subagent は、対象 finding 以外で新たに気づいた事項を `Major` / `Minor` の区分付きで
   記録として返す。`Major` の事項は fail-closed で報告する。範囲外の気づきを解消判定や merge 可否に
   どう反映するかは呼び出し側の SKILL が定める。

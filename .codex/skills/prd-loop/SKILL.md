@@ -230,14 +230,14 @@ PRレビュー、修正後確認、完了レビューは監査ごとに新規sub
 
 6. 最終達成条件レビューを実行する。
    - 手順1で、未着手の受入条件と既知の未達 / blocked / stalled 項目がない候補状態になった場合だけ実行する。
-   - `$prd-completion-review <PRD パス>` を、PR 内容判定とは別の独立重複査読（対象 PRD の規定本数: ツール専用 PRD は同一基準の独立 2 本、Lean / 数学要件を含む PRD 等は独立 4 本）で実行する。
+   - `$prd-completion-review <PRD パス>` を PR 内容判定から独立して実行する。本数と担当は [対象 PRD 別の査読構成](../prd-completion-review/references/reviewer-lanes.md) に従う。
      固定 PRD と同じ main commit の累積実体・検証を対象とし、PR レビューの合格を完了根拠にしない。
    - 入力には、PRD パス、tracking Issue 番号、関連 Issue / PR、main の最新 commit、
      実行済み検証だけを渡す。親の完了見込みや期待結論は渡さない。
      tracking Issue の checklist の check 状態を完了根拠として渡さない
      (番号は証拠検索の索引に留める。checklist・台帳はループの出力であり、
      最終レビューの監査対象であって証拠ではない)。
-   - **達成済み**: tracking Issue に最終レビュー結果をコメントする。
+   - **達成済み**: `prd-completion-review` が tracking Issue に最終レビュー結果を投稿したことを確認する。未同期なら同期まで完了処理を保留する。
      [PRD guideline](../../../docs/prd/guideline.md) の「完了と削除」に従って整理し、
      tracking Issue を close して終了する。
    - **未達あり / 未確認あり**: finding を PRD 条件単位のギャップとして台帳に戻す。

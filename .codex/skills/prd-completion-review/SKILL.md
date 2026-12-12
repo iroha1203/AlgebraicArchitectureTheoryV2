@@ -88,13 +88,10 @@ Lean要件を含むPRDでは
    - PRD が検証コマンドを指定している場合は実行する。指定がなければ変更領域に応じて最小限の検証を選ぶ。
    - 実行できない検証は、理由と判定への影響を明記する。
 
-4. subagentで独立重複査読を行う。
+4. subagent で独立査読を行う。
    - 対象 PRD の種別に応じて [references/reviewer-lanes.md](references/reviewer-lanes.md) の規定本数を、
      共有 review protocol どおり新規・履歴なしで起動する（PR レビューの判定を再利用しない）。
-     - **ツール専用 PRD（`tools/`・`docs/tool/` を主対象とし、Lean / 数学要件を含まないもの）**:
-       同一の観点・合格基準を持つ **独立 2 lane（ツール完了査読 A / B）** で重複独立査読し、査読の揺らぎを吸収する。
-     - **Lean / 数学要件を含む PRD、およびその他分野の PRD**:
-       **独立 4 lane（要件査読 A/B、実装・検証査読 A/B）** で重複独立査読する。
+     Lean 形式化の要件を含む場合は数学 1 本と Lean 1 本の独立 2 lane とする。
    - 独立抽出と必要な深掘りは各 lane 内で行う。条件群が多い場合は同じ lane 内で順次読み、
      抽出専用 lane や深掘り lane を追加しない。読めない範囲は coverage 不足として返す。
 
@@ -102,7 +99,7 @@ Lean要件を含むPRDでは
    - sub-agent の指摘を PRD 条件単位に統合する。
    - 重複、矛盾、過剰 claim、PRD 外要求を整理する。
    - 各条件を `満たした`, `未達`, `未確認`, `PRD欠陥`, `範囲外` に分類する。
-   - 親と規定全 lane（ツール専用 PRD は 2 本、その他は 4 本）の条件抽出・判定・coverage を照合し、
+   - 親と規定の全 lane の条件抽出・判定・coverage を照合し、
      欠落と不一致を一次証拠で解消する。規定全 lane の有効な結果と親の再判定が揃い、
      全必須条件・拘束条件・must-not-remain・問いの回答が確認できた場合だけ `達成済み` とする。
      未完了 lane、未解消 finding、coverage 不足は親の自己点検で埋めず、未達・未確認・PRD 欠陥として報告する。
@@ -140,7 +137,7 @@ PRD がこれより狭い検証を指定している場合は、PRD 指定を優
 共有手順と[references/reviewer-lanes.md](references/reviewer-lanes.md)の
 報告schemaに従う。
 
-**監査コメントの投稿義務**: prd-loop の最終達成条件レビューとして実行された
+**監査コメントの投稿義務**: lean-prd-loop / prd-loop の最終達成条件レビューとして実行された
 場合、監査結果を tracking Issue へコメント投稿する(投稿は本 SKILL の
 義務であり、外部の記録転記に依存しない)。単独起動の場合も、
 対象 PRD に tracking Issue があれば同様に投稿する。

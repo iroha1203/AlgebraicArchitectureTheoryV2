@@ -1,6 +1,6 @@
 ---
 name: math-lean-review
-description: PR作成後のレビューゲート(通常PRは独立2本、保護対象・大定理完了判定は独立4本)で、最終スナップショットのAATの数学本文・GOAL・一次仕様とLean実装を、仮定の解消、certificate provenance、proof-use、依存、台帳まで判定する。"$math-lean-review"、review-prの最終ゲートで使う。
+description: 通常のLean実装PRでは独立1レーンで数学とLeanを一体で査読する。AATの数学本文・GOAL・一次仕様と実装を、仮定の解消、証明依存、台帳まで照合する。"$math-lean-review"、review-pr、大定理の完了判定で使う。
 ---
 
 # Math Lean Review
@@ -101,7 +101,7 @@ rg -n "<命題名|定理名|主要語>" docs research Formal
 対象に応じて最小限から広げる。
 
 重い Lean 検証には `docs/aat/guideline.md` の「Lean build 運用(hard rule)」を適用する。
-独立査読(通常 PR の 2 本、大定理完了・保護対象ゲートの 4 本)では CI の `lake build` 結果を共有し、各査読者は `lake build` を実行しない。
+独立査読では CI の `lake build` 結果を共有し、各査読者は `lake build` を実行しない。
 追加検証は、親が明示した単一の非aggregate fileへの focused check に限定する。
 
 - theorem dependency audit:
@@ -188,26 +188,20 @@ rg -n "import ResearchLean\.AG" Formal Formal.lean
 
 ## Multi-Agent Review
 
-正式レビューの本数はゲート種別で分ける（詳細は [references/reviewer-lanes.md](references/reviewer-lanes.md)）。
-
-- **通常ゲート**: **独立 2 本**（数学 1 本 + Lean 1 本）。2 本とも承認で合格。
-- **高重要度ゲート**: **独立 4 本**（数学 A/B + Lean A/B）。4 本とも承認で合格。次のいずれかで使う：
-  1. 大定理の完了判定（completion candidate）
-  2. 保護対象または Tier 1 文書の更新
-  3. 呼び出し側または人間が 4 本を指定した場合
+起動前に [査読構成](references/reviewer-lanes.md) でゲートを選ぶ。通常の Lean 実装 PR は数学・Lean 統合 1 lane。
+Lean PRD 全体の最終判定は [prd-completion-review](../prd-completion-review/SKILL.md) が担当する。
 
 ### 起動と修正後の確認
 
 - 起動は共有 review protocol が許可する時点に限る。実装中は focused check または単一 subagent の確認だけにする。
 - finding が出たら全 lane 分をまとめて修正へ戻し、修正後は共有 review protocol の「レビューバッチと修正後確認」に従う。
-- 通常ゲートでは、査読済み statement と既存 `def` / `instance` の中身を変えない範囲で、finding が名指しした **負例・回帰例・`AxiomAudit` 登録の補完**（付随する `private` 補助宣言を含む）も直接対応の対象とする。専用 CI が全宣言の公理を検査する領域（`Formal/SHIGURE/**` 等）では、同一 head の CI 結果を公理確認の一次証拠にしてよい。
-- 完了判定ゲートには直接対応を使わず、4 本の正式再実行だけで判定を更新する。
+- 通常の Lean 実装 PR で Major を直したら、新しい独立 1 lane で両観点を再査読する。Minor だけの修正は共有手順の適用条件を満たせば、新しい 1 lane による指摘限定の直接確認で閉じる。
+- `target-theorem-loop` の大定理完了判定には直接対応を使わず、4 本の正式再実行だけで判定を更新する。
 
 ## 統合判定
 
 各 lane の結果をそのまま並べず、重複・矛盾・claim mapping のずれ・未確認範囲を整理して統合する（出力形式は [references/reviewer-lanes.md](references/reviewer-lanes.md)）。
 
-- **仕様の解釈がレーン間で割れたとき（通常ゲートのみ）**: 明確な実装欠陥や反例ではなく、一次仕様の読みや対象範囲の解釈だけが割れた場合は、統合側が一次仕様の原文を確認して判断する。引用箇所と判断理由（不採用とした finding を含む）は監査報告に必ず書く。
-- **却下できないもの**: 全レーン一致の Major finding や、明確な実装欠陥・反例は却下しない。また、完了判定ゲートではこの親判断を使わず、4 本全承認を守る。
+- 通常ゲートで一次仕様の読みや範囲に疑義があれば原文と照合し、根拠を監査報告に残す。親が単独で Major、反例、実装欠陥を却下したり、未確認の観点を補って合格にしたりしない。
 
 重大な穴がある場合は、婉曲にしない。Lean 実装が数学本文の theorem を証明していないなら、そのまま「この Lean theorem は当該命題の形式化・証明としては不足」と書く。ただし、対象 claim が要求していない ArchMap 抽出完全性や tooling completeness を理由に不合格へしない。
