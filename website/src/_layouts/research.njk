@@ -3,6 +3,7 @@
 {%- set prefix = page.url | relprefix -%}
 {%- set altUrl = page.url | altLangUrl -%}
 {%- set langPrefix = '/ja' if isJaPage else '' -%}
+{%- set layoutOgImage = site.ogImageAat -%}
 <!doctype html>
 <html lang="{{ langCode }}">
   <head>

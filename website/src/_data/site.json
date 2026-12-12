@@ -11,5 +11,8 @@
   "blog": "https://blog.iroha1203.dev/",
   "essays": "https://ideal.iroha1203.dev/",
   "gaId": "G-YQMFH2FG9V",
-  "ogImage": "/assets/ogp-aat-sft.png"
+  "ogImage": "/assets/ogp-portal.png",
+  "ogImagePortal": "/assets/ogp-portal.png",
+  "ogImageAat": "/assets/ogp-aat.png",
+  "ogImageArchsig": "/assets/ogp-archsig.png"
 }
