@@ -19,6 +19,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates
 open IndependentMarkedDiagram PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 open PolynomialIndexedMixedIndex
 
+/-- Use the two connected indices of Definition 8.5 to
+test the local conditions across a change of index. -/
 local instance : Groupoid.{0} Bool := twoIndexGroupoid
 
 local notation "J" => constantOriginalDiagramIndex twoSignSpec Bool

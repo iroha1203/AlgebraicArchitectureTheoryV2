@@ -20,6 +20,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates
 open IndependentMarkedDiagram PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 open PolynomialIndexedMixedIndex
 
+/-- Use the two connected indices of Definition 8.5 to
+compare records with distinct translation labels. -/
 local instance : Groupoid.{0} Bool := twoIndexGroupoid
 
 local notation "J" => constantOriginalDiagramIndex twoSignSpec Bool
