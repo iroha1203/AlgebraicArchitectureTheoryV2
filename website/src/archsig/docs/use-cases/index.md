@@ -1,0 +1,134 @@
+---
+layout: archsig.njk
+lang: en
+navSection: docs
+docsLayout: true
+title: "Use Cases — ArchSig v0.6.0"
+heading: "Practical Use Cases (All 11 Scenarios)"
+eyebrow: "DOCS // USE CASES"
+description: "Eleven end-to-end engineering playbooks for ArchSig v0.6.0: spec checks, layered architecture, repair optimization, edit impact, conflict triage, PR merging, staged rollouts, and TLA+."
+order: 213
+llmsLabel: "ArchSig Docs: Practical Use Cases (EN)"
+---
+
+These 11 playbooks progress **from single-codebase checks to multi-team composition, staged rollouts, and TLA+ model checking**. Each scenario explains **when to use it**, **how to run it**, and **what decision it gives you**. For bundled SKILL selection, see [Bundled SKILLs](../../skills/); for diagnostic codes, see [Troubleshooting](../troubleshooting/).
+
+## Quick Scenario Lookup
+
+| # | Engineering Problem / Goal | Scenario | Primary Commands | Recommended SKILL |
+| ---: | --- | --- | --- | --- |
+| 1 | Check whether code complies with specs, business rules, or conventions | [Scenario 1](#scenario-1-verify-code-against-specs-and-business-rules) | `record`, `verify` | `archsig-spec-check` |
+| 2 | Enforce layered architecture, ownership, dependency edges, and fanout caps | [Scenario 2](#scenario-2-enforce-layered-architecture-dependencies-and-fanout-caps) | `verify`, `solve` | `archsig-spec-check` / `archsig-design-explore` |
+| 3 | Find safe repair candidates and minimize edit scope and cost | [Scenario 3](#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost) | `solve`, `solve --optimize`, `explain`, `verify --on` | `archsig-design-explore` |
+| 4 | Diagnose why a proposed edit fails and compare designs for future requirements | [Scenario 4](#scenario-4-diagnose-rejected-edits-and-compare-designs-for-future-requirements) | `solve --why-not`, `solve --diagnose`, `solve --future-req` | `archsig-design-explore` |
+| 5 | Pinpoint impacted rules after code edits and verify internal refactoring | [Scenario 5](#scenario-5-pinpoint-impact-after-code-edits-and-verify-internal-refactoring) | `status`, `lock`, `diff`, `compose --internal-replace` | `archsig-diff-check` |
+| 6 | Prioritize conflicts across static analysis, LLM readings, and specs | [Scenario 6](#scenario-6-prioritize-conflicts-across-static-analysis-llm-readings-and-specs) | `record --candidate`, `triage`, `diff` | `archsig-spec-check` |
+| 7 | Verify incrementally without reading everything; check repeated ops or local fixability | [Scenario 7](#scenario-7-verify-incrementally-and-check-repeated-operations-or-local-fixability) | `verify`, `plan-obs` | `archsig-spec-check` / `archsig-observe` |
+| 8 | Disambiguate legacy code with minimal effort and catch integer-only pitfalls | [Scenario 8](#scenario-8-disambiguate-legacy-code-with-minimal-effort-and-catch-integer-pitfalls) | `plan-obs`, `solve` | `archsig-observe` |
+| 9 | Enforce consistency and ID equivalence across polyglot microservices | [Scenario 9](#scenario-9-enforce-consistency-and-id-equivalence-across-polyglot-services) | `verify`, `triage --aliases` | `archsig-observe` |
+| 10 | Merge concurrent PRs/team models and plan safe staged rollouts | [Scenario 10](#scenario-10-merge-team-models-and-concurrent-prs-and-plan-staged-rollouts) | `compose` (`--assemble` / `--merge` / `--visibility` / `--migrate`) | `archsig-design-explore` / `archsig-observe` |
+| 11 | Model-check concurrent deadlocks and guarded transitions with TLA+ (TLC) | [Scenario 11](#scenario-11-model-check-concurrency-and-deadlocks-with-tla-tlc) | `tla export`, `tla ingest`, `verify` | `archsig-observe` |
+
+---
+
+## Scenario 1: Verify Code Against Specs and Business Rules
+
+- **When to use**: Confirm that business invariants (discount caps, API auth preconditions, balance equations) or design conventions hold in code—without false positives where a rule's `when` precondition does not apply.
+- **How it works**:
+  1. Record observed code facts with `archsig record` (single call or atomic `--batch <FILE|->`). Source line anchors and `archsig.lock` are managed automatically:
+     ```sh
+     archsig record --map maps/billing.archmap --snapshot v1 \
+       --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \
+       --subject inv_ok:Invoice --set subtotal=1000 --set discount=200 --set total=800
+     ```
+  2. Run `archsig verify --snapshot v1 -H`. Passing snapshots return `established` (exit `0`), while entries excluded by a `when` precondition are marked `not_applicable`.
+  3. Recording an over-cap invoice in `v2` and running `archsig verify --snapshot v2` returns `refuted` (exit `1`) with 1-based source file line ranges in `findings[].locations`.
+
+## Scenario 2: Enforce Layered Architecture, Dependencies, and Fanout Caps
+
+- **When to use**: Enforce structural rules across an `Api -> App -> Domain -> Infra` codebase—forbidding `Domain -> Infra` edges, capping per-layer fanout, requiring capability tags, and computing minimal limit adjustments when a cap is exceeded.
+- **How it works**:
+  1. **Model the structure**: Define layers (`data Layer`), ownership (`Owned<Module, self>`), back-references (`Ref<System>`), directed edges (`arrow Dependency`), and `Set<Text>` / `Map<Layer, Z>` in `*.atoms`; express layer ordering and fanout rules with `match`, `forall`, and `exists` in `*.law`.
+  2. **Verify a clean snapshot**: `archsig verify --snapshot v1` returns `established` (exit `0`).
+  3. **Catch forbidden dependencies**: `archsig verify --snapshot v2_bad_edge` returns `refuted` (exit `1`), pointing to `LayerRules.layered_integrity` with 1-based locations on the offending edge.
+  4. **Find a minimal cap adjustment**: `archsig solve --change LayerRules.bump_limit --snapshot v3_limit_over` returns `established` (exit `0`) with a concrete `Module.limit` update while keeping `layer` and `host` fixed.
+
+## Scenario 3: Find Safe Repair Candidates and Minimize Edit Scope and Cost
+
+- **When to use**: A rule is violated, only specific fields may be changed, and you want to compare concrete fixes that preserve all existing rules and select the smallest or lowest-cost edit before touching code.
+- **How it works**:
+  1. **Synthesize repair candidates**: `archsig solve --change Rules.fix_pair --snapshot v0` returns indexed candidates `h_...#0, #1, ...` (supporting mixed `Bool`/enum + `Z`/`Q`/`Fp` parameters and nonlinear constraints).
+  2. **Inspect reasoning and re-verify**: Inspect assignments with `archsig show h#0`, inspect observed facts and applicability with `archsig explain h -H`, and re-verify against the original rules via `archsig verify --on h#0`.
+  3. **Minimize edit scope and cost**: `archsig solve --change Rules.fix_pair --snapshot v0 --optimize scope,cost` computes inclusion-minimal edit scopes and Pareto-optimal tradeoffs.
+
+## Scenario 4: Diagnose Rejected Edits and Compare Designs for Future Requirements
+
+- **When to use**: Your proposed edit was rejected and you want every constraint it violates; or you suspect no fix exists under the current design; or you want to compare how two designs handle an upcoming requirement change.
+- **How it works**:
+  1. **Inspect why a proposed edit fails**: `archsig solve --change Rules.fix_pair --snapshot v0 --why-not s.slot=val` reports every violated `fix`, `allow`, `goal`, and `invariant` constraint without short-circuiting (`=missing` can also be passed to test missing slots).
+  2. **Diagnose impossible constraints and fragile overlaps**: `archsig solve --change Rules.unsat_chg --snapshot v0 --diagnose` returns machine-checked proof of unsatisfiability and minimal conflicting rules—and warns when overlapping rules are redundant/fragile even if a common solution exists.
+  3. **Compare resilience to upcoming requirements**: `archsig solve --change Rules.fix_pair --snapshot v0 --future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` compares how cleanly `Rules` versus `AltRules` accommodates a planned requirement change.
+
+## Scenario 5: Pinpoint Impact After Code Edits and Verify Internal Refactoring
+
+- **When to use**: Source files changed during refactoring or feature work. You want to identify stale observations and affected rules, compare before/after verdicts, and verify that swapping an internal implementation behind a fixed API preserves behavior.
+- **How it works**:
+  1. **Detect drift**: `archsig status --freshness` distinguishes pure line shifts (`line_shifted`) from edited code (`stale_content`) and exits `1`. Plain `archsig lock` refuses to overwrite drifted digests silently.
+  2. **Auto-track pure line shifts**: `archsig lock --relocate` atomically updates moved line ranges across `.archmap` and `archsig.lock`.
+  3. **Narrow impact and diff before/after**: `archsig diff --impact` lists only the design rule declarations affected by changed files. After recording the updated snapshot, `archsig diff v0 v1 [--snf-reuse]` reports fixes (`invariant_fixed`) and regressions (`invariant_regression`).
+  4. **Verify boundary-preserving internal swaps**: `archsig compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw` checks whether replacing an internal implementation preserves all exposed guarantees.
+
+## Scenario 6: Prioritize Conflicts Across Static Analysis, LLM Readings, and Specs
+
+- **When to use**: Compiler/linter facts, LLM code readings, and written specifications disagree, and you want a ranked checklist so an engineer checks the highest-leverage source lines first.
+- **How it works**:
+  1. Record disputed or tentative readings with `--candidate`, keeping `static_analysis` and `llm_candidate` strictly separated:
+     ```sh
+     archsig record --map maps/cfg.archmap --snapshot v1 --candidate \
+       --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 \
+       --set o1.discount=10
+     ```
+  2. Run `archsig triage --snapshot v1`. ArchSig extracts minimal conflict sets (MUS) and ranks what to verify first (`high_llm_candidate` at the top) with 1-based source locations.
+  3. After inspecting the cited lines, resolve the conflict with `record --remove candidate` or `record --snapshot v2 --extends v1`, then confirm improvement to `established` via `archsig diff v1 v2`.
+
+## Scenario 7: Verify Incrementally and Check Repeated Operations or Local Fixability
+
+- **When to use**: A repository is too large to read upfront. You want immediate answers from known facts, a minimal list of what to read next, assurance that repeated state updates stay safe, and a check on whether a fix is possible locally without changing a public API.
+- **How it works**:
+  1. **Verify what is known and plan minimal next reads**: `archsig verify --snapshot v_miss` with missing values returns `undetermined` (exit `2`) with `missing_slots[]`. Chain `archsig plan-obs --from <handle>` to compute the minimal observations needed next.
+  2. **Isolate conflicting hypotheses**: When unverified candidates disagree, ArchSig automatically extracts the minimal conflicting subset (MUS).
+  3. **Check safety under repeated operations**: `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` checks whether arbitrary sequences of updates preserve the rule—returning the safe operating region or the shortest failing sequence (for unguarded and finite-control `Bool`/finite `data`/`Option`/tuple guarded transitions).
+  4. **Check whether a local-only fix is possible**: `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` determines whether a bug can be repaired locally without changing the exposed interface, or proves it impossible with source locations.
+
+## Scenario 8: Disambiguate Legacy Code with Minimal Effort and Catch Integer Pitfalls
+
+- **When to use**: Under-documented legacy code admits multiple interpretations, a black-box component is observed only via I/O traces, or integer-only fields (counts, cents, step sizes) reject fractional fixes in production.
+- **How it works**:
+  1. **Plan minimal checks across interpretations**: `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` produces a cost-ordered observation plan and adaptive decision tree. Zero matching branches return `empty_interpretation_fiber` (`undetermined`) instead of false universal truth.
+  2. **Reconstruct a minimal model from traces**: `archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality` reconstructs the smallest linear state model consistent with recorded I/O traces (`--compare` finds the shortest distinguishing input).
+  3. **Catch integer-only unsatisfiability**: `archsig solve --change CellZR.fix_z --target CellZR.odd_z` (e.g., `2 * z == 1` over `Z`) refuses to return a fractional `Q` value and reports `refuted` with machine-checked evidence.
+
+## Scenario 9: Enforce Consistency and ID Equivalence Across Polyglot Services
+
+- **When to use**: Services span Go, TypeScript, and Rust where language-specific linters cannot check cross-service contracts—and you need to decide whether two service-local IDs or entities can safely be treated as aliases.
+- **How it works**:
+  1. **Verify uniformly across languages**: Anchoring `.go`, `.ts`, and `.rs` files into one shared schema (`.atoms`) lets `archsig verify` produce identical verdicts regardless of implementation language.
+  2. **Test alias equivalence**: Record `candidate alias u1 == b1` and run `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias`. If `when`-guards or observable behavior diverge, ArchSig rejects the merge (`refuted`) with a separating counterexample and normalization diagnostics.
+
+## Scenario 10: Merge Team Models and Concurrent PRs, and Plan Staged Rollouts
+
+- **When to use**: Separate teams own different subsystems, multiple PRs are in flight concurrently, or you need a zero-downtime staged migration.
+- **How it works**:
+  1. **Assemble subsystem models**: `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` joins per-team snapshots into one model.
+  2. **Check concurrent PR merges**: `archsig compose --merge <h1#0> <h2#0>` verifies whether independent repair handles merge cleanly without breaking invariants (supports 3+ PRs and reversible failover/symmetry protocols).
+  3. **Find missing interface visibility**: `archsig compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv` detects false-match counterexamples and computes the minimal additional fields to expose.
+  4. **Plan staged rollouts**: `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` finds valid migration paths within concurrency and bridge budgets while detecting global consistency obstructions that finite prefixes miss.
+  5. **Compare coarse specs vs. fine implementations**: `archsig compose --compare-reading --coarse CoarseLaw --fine FineLaw --coeff-target Fp(2)` catches guard overlaps or behavioral leaks introduced when abstracting or quantizing rules.
+
+## Scenario 11: Model-Check Concurrency and Deadlocks with TLA+ (TLC)
+
+- **When to use**: Concurrent workers or numeric-guarded state transitions can deadlock or violate invariants under specific interleavings, and you want TLC model checking without maintaining a separate hand-written TLA+ spec.
+- **How it works**:
+  1. **Automatic handoff detection**: Running `archsig verify --all-words` on a `when`-guarded `operation` depending on numeric/unbounded state (e.g., `d >= 1`) returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export`.
+  2. **Export TLA+ automatically**: `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` generates `.tla`, `.cfg` (deadlock checking enabled by default), and `tla-mapping.json`.
+  3. **Ingest TLC results back into ArchSig**: Run TLC, then run `archsig tla ingest` to bring counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`) back into `.archmap`. See [TLA+ Bridge](../tla/) for the full protocol.
