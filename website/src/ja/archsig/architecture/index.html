@@ -4,7 +4,7 @@ lang: ja
 navSection: architecture
 docsLayout: false
 title: "アーキテクチャ — Unified DSL・UnifiedIR・SHIGURE エンジン | ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の内部アーキテクチャ：3 つの Unified DSL ファイル（.atoms / .law / .archmap）から 8 要素の UnifiedIR 降下、25 バックエンド自動振り分け、厳密代数＆Ariadne 求解、3 値評価、正規 JSON / TLA+ 出力、8 クレート Rust ワークスペースまでを処理順に解説。"
+description: "ArchSig v0.6.0 の内部アーキテクチャ：3 つの Unified DSL ファイル（.atoms / .law / .archmap）から 8 要素の UnifiedIR への変換、25 バックエンドの自動振り分け、厳密代数＆Ariadne 求解、3 値評価、正規 JSON / TLA+ 出力、8 クレート Rust ワークスペースまでを処理順に解説。"
 order: 253
 llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 ---
@@ -152,21 +152,21 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     </div>
 
     <div style="display:flex; justify-content:center; margin:24px 0 18px;" aria-hidden="true">
-      <span class="engine-ir-pill is-core">↓ STEP 02 · 構文解析・型検査・IR 降下（archsig-lang → archsig-ir）</span>
+      <span class="engine-ir-pill is-core">↓ STEP 02 · 構文解析・型検査・IR 変換（archsig-lang → archsig-ir）</span>
     </div>
 
-    <div class="primitive-card" aria-label="Step 02: 8 要素の不変 UnifiedIR への降下">
+    <div class="primitive-card" aria-label="Step 02: 8 要素の不変 UnifiedIR への変換">
       <div class="primitive-head">
-        <span class="primitive-kw">STEP 02 // UNIFIED IR 降下 — archsig-lang → archsig-ir</span>
+        <span class="primitive-kw">STEP 02 // UNIFIED IR 変換 — archsig-lang → archsig-ir</span>
         <span class="coord">不変の 8 要素 IR</span>
       </div>
-      <p class="primitive-desc"><code>archsig-lang</code> が 3 ファイルを構文解析・型検査し、<code>archsig.lock</code> の鮮度を確認します。続いて <code>archsig-ir</code> が 8 要素（<code>ObjectModel</code>・<code>ConstraintSystem</code>・<code>OperationSystem</code>・<code>ChangeModel</code>・<code>CorrespondenceModel</code>・<code>DependencyGraph</code>・<code>VisibilityCover</code>・<code>CandidateFamily</code>）からなる不変の <code>UnifiedIR</code> へ降下します。<code>mission</code> の例では次の 4 要素が直ちに構成されます。</p>
+      <p class="primitive-desc"><code>archsig-lang</code> が 3 ファイルを構文解析・型検査し、<code>archsig.lock</code> の鮮度を確認します。続いて <code>archsig-ir</code> が 8 要素（<code>ObjectModel</code>・<code>ConstraintSystem</code>・<code>OperationSystem</code>・<code>ChangeModel</code>・<code>CorrespondenceModel</code>・<code>DependencyGraph</code>・<code>VisibilityCover</code>・<code>CandidateFamily</code>）からなる不変の中間表現 <code>UnifiedIR</code> へ変換します。<code>mission</code> の例では次の 4 要素が直ちに構成されます。</p>
       <pre class="primitive-code" style="margin:0;"><span class="tok-kw">UnifiedIR</span>（バンドルハッシュ＋archsig.lock 鮮度検証済み）{
   <span class="tok-type">ObjectModel</span>:      Mission { base: Z, bonus: Z, budget: Z }
                     subject m_intro = { base: 60, bonus: 90, budget: 100 }  <span class="tok-muted">// 0 始まりバイト範囲＋SHA-256</span>
   <span class="tok-type">ConstraintSystem</span>: budget_cap(m: Mission) [required]: m.base + m.bonus &lt;= m.budget
   <span class="tok-type">ChangeModel</span>:      rebalance(m: Mission, b: Z): fix m.budget; allow m.bonus = b (cost = 1)
-  <span class="tok-type">DependencyGraph</span>:  {m_intro.base, m_intro.bonus, m_intro.budget} → budget_cap  <span class="tok-muted">// 最小影響円錐の起点</span>
+  <span class="tok-type">DependencyGraph</span>:  {m_intro.base, m_intro.bonus, m_intro.budget} → budget_cap  <span class="tok-muted">// 変更時の影響範囲の起点</span>
   <span class="tok-muted">// OperationSystem・CorrespondenceModel・VisibilityCover・CandidateFamily は該当宣言時に展開</span>
 }</pre>
     </div>
@@ -192,8 +192,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 03 // 式分類と自動振り分け — archsig-compiler</span>
-      <h3>式クラス判定・Čech 被覆分解・25 バックエンド自動ルーティング</h3>
-      <p><code>archsig-compiler</code> は手動のソルバ指定なしで降下済み <code>UnifiedIR</code> を解析し、各制約・変更式を <code>Finite</code>・<code>AffineZ</code>・<code>AffineQ</code>・<code>AffineFp</code>・<code>Polynomial</code> へ自動分類します。さらに <code>DependencyGraph</code> と Čech 被覆（<code>CechCover</code>）から独立な部分問題を分解し、Ariadne 部分グラフキャッシュを参照しながら明示的な計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
+      <h3>式の性質判定・独立部分の切り出し・25 バックエンド自動ルーティング</h3>
+      <p><code>archsig-compiler</code> は手動のソルバ指定なしで <code>UnifiedIR</code> を解析し、各ルールや変更式を <code>Finite</code>・<code>AffineZ</code>・<code>AffineQ</code>・<code>AffineFp</code>・<code>Polynomial</code> へ自動分類します。さらに <code>DependencyGraph</code> と Čech 被覆（<code>CechCover</code>）から互いに独立な部分問題を切り出し、キャッシュを参照しながら計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
 <pre class="engine-cmd"><span class="tok-muted">// mission の UnifiedIR に対する実際のルーティング：</span>
 budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ ExprClass::AffineZ</span>
   <span class="tok-kw">archsig verify</span>  → <span class="tok-type">archsig-eval</span>    へ振り分け（m_intro 上の 3 値厳密評価）
@@ -214,27 +214,27 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
 
     <div class="engine-grid" style="margin-top:0;">
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3 値評価と増分無効化エンジン</span>
-        <h3>missing / none / complete の厳密分離と影響円錐</h3>
-        <p><code>archsig-eval</code> は強クリーネ 3 値論理に基づき、未観測（<code>missing</code>）・明示的不在（<code>none</code>）・閉世界宣言（<code>complete</code>）を厳格に分離して <code>established</code>・<code>refuted</code>・<code>undetermined</code>（26 種の <code>UndeterminedCode</code>）を誠実に算出します。さらに MUS（最小矛盾集合）、コスト付き最小観測計画（<code>plan-obs</code>）、<code>archsig.lock</code> 差分に基づく最小影響円錐の無効化を担います。</p>
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3 値評価と差分影響エンジン</span>
+        <h3>missing / none / complete の厳密分離と影響範囲の特定</h3>
+        <p><code>archsig-eval</code> は強クリーネ 3 値論理に基づき、「まだ読んでいない（<code>missing</code>）」「存在しないことを確認済み（<code>none</code>）」「すべて確認済み（<code>complete</code>）」を厳密に分けて <code>established</code>・<code>refuted</code>・<code>undetermined</code>（26 種の理由コード）を返します。さらに矛盾の核（MUS）の抽出、次に読む箇所の提案（<code>plan-obs</code>）、<code>archsig.lock</code> の差分に基づく影響範囲の絞り込みを担います。</p>
         <div class="engine-tags">
           <span class="engine-tag">archsig-eval</span>
           <span class="engine-tag">missing / none / complete</span>
           <span class="engine-tag">MUS・plan-obs</span>
-          <span class="engine-tag">archsig.lock 影響円錐</span>
+          <span class="engine-tag">archsig.lock 影響範囲</span>
         </div>
         <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">第18章：部分表示 →</a><a class="engine-link" href="../../aat/ch19-observation-revision/">第19章：観測改訂 →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">第20章：観測十分性 →</a></div>
       </div>
 
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">STEP 04b // 厳密代数＆アリアドネ求解コア</span>
-        <h3>Z / Q / Fp 厳密消去・Ariadne 修復範囲・双対障害証明書</h3>
-        <p><code>archsig-shigure</code> は浮動小数点を使わず、<code>Z</code> の SNF・CRT・Hodge–Laplacian 下界、<code>Q</code> の厳密 RREF・半空間、<code>Fp</code> 有限体、非線形多項式の Gröbner・Syzygy・Artin 近似、安全スキーム昇鎖、木分解 DP、Hankel 実現を厳密演算します。<code>fix</code>/<code>allow</code> 枠に対する局所消去により包含極小の <strong>Ariadne</strong> 修復範囲と検算可能な双対障害証明書（<code>empty_witness</code>）を算出し、複数 PR の降下・Holonomy 障害も検出します。</p>
+        <h3>Z / Q / Fp 厳密計算・最小修正範囲・解なしの根拠</h3>
+        <p><code>archsig-shigure</code> は浮動小数点を使わず、整数（<code>Z</code>）の SNF・CRT・Hodge–Laplacian、有理数（<code>Q</code>）の厳密 RREF、有限体（<code>Fp</code>）、多項式の Gröbner 基底・Syzygy・Artin 近似、木分解 DP、Hankel 実現まで厳密に計算します。<code>fix</code>/<code>allow</code> の境界に合わせて、無駄のない最小の修正範囲（<strong>Ariadne</strong> 修復）、直せない場合の検算可能な根拠（<code>empty_witness</code>）、複数 PR の隠れた衝突を算出します。</p>
         <div class="engine-tags">
           <span class="engine-tag">archsig-shigure</span>
           <span class="engine-tag">Z / Q / Fp・Gröbner</span>
-          <span class="engine-tag">Ariadne 局所消去</span>
-          <span class="engine-tag">双対障害証明書</span>
+          <span class="engine-tag">Ariadne 最小修正範囲</span>
+          <span class="engine-tag">解なしの根拠</span>
         </div>
         <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">第4章：係数実現 →</a><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">第10章：実現と変更の降下 →</a><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">第11章：アリアドネ相対修復 →</a></div>
       </div>
@@ -243,12 +243,12 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
     <div class="engine-card" style="margin-top:18px;">
       <span class="coord" style="color:var(--seiji-bright);">STEP 04c // 有界並行検証ブリッジ — archsig-tla</span>
       <h3>純 Rust による UnifiedIR ⇔ TLA+ / TLC 往復検証</h3>
-      <p>静的代数を超える数値ガード付き並行遷移に対しては、<code>archsig-tla</code> が有界な <code>UnifiedIR</code> のエンティティと遷移を純 Rust で <code>.tla</code>・<code>.cfg</code>・<code>archsig.tla-mapping/1</code> へ変換し、TLC 反例と生メトリクスを有界証明規律のまま <code>.archmap</code> へ還流します。</p>
+      <p>静的なルール検査を超える並行状態遷移に対しては、<code>archsig-tla</code> が有界な <code>UnifiedIR</code> のエンティティと遷移を純 Rust で <code>.tla</code>・<code>.cfg</code>・<code>archsig.tla-mapping/1</code> へ書き出し、TLC の反例と検証メトリクスを検証範囲の記録つきで <code>.archmap</code> へ取り込みます。</p>
       <div class="engine-tags">
         <span class="engine-tag">archsig-tla</span>
         <span class="engine-tag">.tla / .cfg</span>
         <span class="engine-tag">archsig.tla-mapping/1</span>
-        <span class="engine-tag">TLC 反例還流</span>
+        <span class="engine-tag">TLC 反例取り込み</span>
       </div>
       <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ 往復検証ガイド →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
     </div>
@@ -308,32 +308,32 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
           <tr>
             <td><code>02</code></td>
             <td class="col-archsig"><code>archsig-ir</code></td>
-            <td>型検査済みバンドルを 8 要素の不変 <code>UnifiedIR</code> へ降下。スナップショット・オーバーレイ・Čech 被覆・応答封筒とハンドルストアを管理。</td>
+            <td>型検査済みバンドルを 8 要素の不変 <code>UnifiedIR</code> へ変換。スナップショット・オーバーレイ・Čech 被覆・JSON 応答とハンドルストアを管理。</td>
             <td><code>UnifiedIR</code>、<code>DependencyGraph</code>、<code>archsig.response/1</code>、<code>h_...</code> ストア</td>
           </tr>
           <tr>
             <td><code>03</code></td>
             <td class="col-archsig"><code>archsig-compiler</code></td>
-            <td>式クラス判定（<code>Finite</code> / <code>AffineZ·Q·Fp</code> / <code>Polynomial</code>）、Čech 被覆分解、25 の厳密バックエンドへの自動振り分け。</td>
+            <td>式クラス判定（<code>Finite</code> / <code>AffineZ·Q·Fp</code> / <code>Polynomial</code>）、独立部分の切り出し、25 の厳密バックエンドへの自動振り分け。</td>
             <td>25 バックエンド自動ルーティング、Ariadne 部分グラフキャッシュ</td>
           </tr>
           <tr>
             <td><code>04a</code></td>
             <td class="col-archsig"><code>archsig-eval</code></td>
-            <td><code>missing</code>・<code>none</code>・<code>complete</code> を分離する強クリーネ 3 値評価器。MUS 抽出、観測計画（<code>plan-obs</code>）、影響円錐の無効化を担当。</td>
-            <td>26 種の <code>UndeterminedCode</code>、<code>plan-obs</code>、最小影響円錐</td>
+            <td><code>missing</code>・<code>none</code>・<code>complete</code> を分離する強クリーネ 3 値評価器。MUS 抽出、観測計画（<code>plan-obs</code>）、変更時の影響範囲絞り込みを担当。</td>
+            <td>26 種の <code>UndeterminedCode</code>、<code>plan-obs</code>、影響範囲の特定</td>
           </tr>
           <tr>
             <td><code>04b</code></td>
             <td class="col-archsig"><code>archsig-shigure</code></td>
-            <td>厳密代数・幾何求解コア：<code>Z</code>（SNF / CRT / Hodge–Laplacian）、<code>Q</code>（RREF）、<code>Fp</code>、Gröbner / Syzygy / Artin、Ariadne 局所消去、木分解 DP、Hankel。</td>
-            <td>包含極小 Ariadne 修復、双対障害証明書（<code>empty_witness</code>）</td>
+            <td>厳密代数・幾何求解コア：<code>Z</code>（SNF / CRT / Hodge–Laplacian）、<code>Q</code>（RREF）、<code>Fp</code>、Gröbner / Syzygy / Artin、Ariadne 最小修正範囲、木分解 DP、Hankel。</td>
+            <td>最小修正範囲（Ariadne 修復）、解なしの検算証拠（<code>empty_witness</code>）</td>
           </tr>
           <tr>
             <td><code>04c</code></td>
             <td class="col-archsig"><code>archsig-tla</code></td>
-            <td>有界な <code>UnifiedIR</code> と TLA+ / TLC 仕様の純 Rust 双方向変換、および TLC 反例・生メトリクスの還流。</td>
-            <td><code>.tla</code>、<code>.cfg</code>、<code>archsig.tla-mapping/1</code>、TLC 反例還流</td>
+            <td>有界な <code>UnifiedIR</code> と TLA+ / TLC 仕様の純 Rust 双方向変換、および TLC 反例・生メトリクスの取り込み。</td>
+            <td><code>.tla</code>、<code>.cfg</code>、<code>archsig.tla-mapping/1</code>、TLC 反例取り込み</td>
           </tr>
           <tr>
             <td><code>05a</code></td>

@@ -15,16 +15,16 @@ llmsLabel: "ArchSig Features (JA)"
       <span class="coord">5 つの機能領域 · 実装済み 31 機能</span>
       <span class="coord">全 16 CLI コマンド · 同梱 6 AI SKILL · SHIGURE エンジン</span>
     </div>
-    <h1 class="arch-display arch-display-ja">5 つの領域、全 31 機能。<br><span class="arch-accent">Law と観測事実からここまで計算できる。</span></h1>
+    <h1 class="arch-display arch-display-ja">5 つの領域、全 31 機能。<br><span class="arch-accent">守りたいルールとコードの事実から、ここまで計算できる。</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig v0.6.0 は、観測した事実と守りたい設計規則を単一のオフライン Rust バイナリへ束ね、言語横断の診断・不完全情報下の観測計画・アリアドネ最小修復・複数 PR 合流・監査可能な CI 証跡までを一気通貫で計算します。
+      ArchSig v0.6.0 は、コードから集めた事実と守りたい設計ルールを 1 つのオフライン Rust バイナリで突き合わせ、言語をまたいだ違反検出・未読コードの確認計画・最小限の修正案・複数 PR の衝突チェック・CI 用の監査証跡までを一気通貫で計算します。
     </p>
     <div class="pane-actions" aria-label="機能領域へのショートカット">
-      <a class="btn btn-arch-ghost" href="#pillar-a">A. 意味を扱う（5）</a>
-      <a class="btn btn-arch-ghost" href="#pillar-b">B. 不完全な情報で判断（5）</a>
-      <a class="btn btn-arch-ghost" href="#pillar-c">C. 修復を計算する（8）</a>
-      <a class="btn btn-arch-ghost" href="#pillar-d">D. 複数の変更を扱う（6）</a>
-      <a class="btn btn-arch-ghost" href="#pillar-e">E. 継続的な開発・検証（7）</a>
+      <a class="btn btn-arch-ghost" href="#pillar-a">A. ルールと事実を整理（5）</a>
+      <a class="btn btn-arch-ghost" href="#pillar-b">B. 未読コードへの対応（5）</a>
+      <a class="btn btn-arch-ghost" href="#pillar-c">C. 修正案の計算（8）</a>
+      <a class="btn btn-arch-ghost" href="#pillar-d">D. 複数 PR・移行（6）</a>
+      <a class="btn btn-arch-ghost" href="#pillar-e">E. 日々の開発・CI（7）</a>
     </div>
   </div>
 </section>
@@ -34,10 +34,10 @@ llmsLabel: "ArchSig Features (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">PILLAR A · 5 機能 // ソフトウェアの意味を扱う</span>
-        <h2>業務仕様と設計思想を Law に書き、言語や観測源をまたいで突き合わせる。</h2>
+        <span class="coord">PILLAR A · 5 機能 // ルールと事実を整理する</span>
+        <h2>守りたい業務ルールを一度書けば、言語や情報源をまたいで突き合わせられる。</h2>
         <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          実装細部から独立した規則と由来つき観測を分離することで、静的解析・実行ログ・LLM 読解候補を正確な方程式へ落とし込めます。
+          実装の細部と守るべき設計ルールを切り離し、静的解析・実行ログ・AI 読解の情報を信頼度を混ぜずに厳密チェックできます。
         </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/dsl/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">Law DSL リファレンス →</a>
@@ -46,8 +46,8 @@ llmsLabel: "ArchSig Features (JA)"
     <div class="cap-grid">
       <article class="cap-cell">
         <span class="coord">A1 // 宣言的ルール</span>
-        <h3>業務仕様や設計思想を Law として定義できる</h3>
-        <p>Atom 定義・Law モジュール・ArchMap により、実装方式を変えても保存したい業務不変条件や層規約をコードから独立に表現できます。</p>
+        <h3>壊したくない業務ルールや依存ルールをコードから独立して管理</h3>
+        <p>リファクタリングやフレームワーク移行をしても絶対に守りたい業務ルールやレイヤー間の依存ルールを、Atom 定義・Law・ArchMap でコード本体から切り離して記述できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">atom</span>
           <span class="cmd-chip">law</span>
@@ -57,8 +57,8 @@ llmsLabel: "ArchSig Features (JA)"
 
       <article class="cap-cell">
         <span class="coord">A2 // 言語横断スキーマ</span>
-        <h3>言語やフレームワークをまたいで同じ規則を使える</h3>
-        <p>TypeScript・Python・Go・Rust・SQL・JSON からの事実抽出は外部の静的解析や AI エージェントが担い、ArchSig はその観測事実に対して同一の Law スキーマを評価します。</p>
+        <h3>TypeScript・Go・SQL・JSON をまたいで同じルールでチェック</h3>
+        <p>言語ごとのコード読解は静的解析や AI エージェントに任せ、ArchSig は集まった事実に対して同じ Law スキーマでまとめて検証します。言語専用プラグインを待つ必要はありません。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">共通スキーマ</span>
           <span class="cmd-chip">外部観測抽出</span>
@@ -66,9 +66,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A3 // 由来つき観測統合</span>
-        <h3>静的解析、実行観測、LLM 読解候補を由来付きで突き合わせられる</h3>
-        <p>すべての観測を 1 始まりのソース行範囲と由来（<code>Origin.mode</code>：<code>observed</code> / <code>proposed</code> / <code>specification</code>、<code>Origin.kind</code>：<code>static_analysis</code> / <code>runtime_observation</code> / <code>llm_candidate</code> / <code>human_adopted</code>）つきで記録し、信頼水準を混ぜずに追跡できます。</p>
+        <span class="coord">A3 // 情報源ごとの信頼度管理</span>
+        <h3>静的解析・実行ログ・AI 読解の情報を混ぜずに突き合わせる</h3>
+        <p>すべての情報に「どのファイルの何行目か」と、事実の区分（<code>observed</code> / <code>proposed</code> / <code>specification</code>）・取得手段（<code>static_analysis</code> / <code>runtime_observation</code> / <code>llm_candidate</code> / <code>human_adopted</code>）を紐づけて管理し、信頼度の違う情報を混同しません。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig record</span>
           <span class="cmd-chip">origin</span>
@@ -77,9 +77,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A4 // 競合・誤同一視の検出</span>
-        <h3>観測の競合や誤った同一視を検出できる</h3>
-        <p>複数ソース間の食い違いを最小矛盾集合（MUS）として順位付けし、異なる実体を誤って同一視した場合の振る舞い変化を検出します。</p>
+        <span class="coord">A4 // 食い違い・取り違えの検出</span>
+        <h3>情報源どうしの食い違いや、別物の取り違えを洗い出す</h3>
+        <p>静的解析と AI 読解、設定ファイルと実装などで値が食い違ったとき、原因の核（最小矛盾集合 MUS）を優先度つきで提示します。別々の概念をうっかり同じものとして扱った際の挙動変化も検出できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig triage</span>
           <span class="cmd-chip">triage --aliases</span>
@@ -87,9 +87,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell" style="grid-column: 1 / -1;">
-        <span class="coord">A5 // 方程式生成と解法選択</span>
-        <h3>規則と観測から方程式を生成し、解法を選択できる</h3>
-        <p>Law DSL と問題コンパイラが <code>Q</code>・<code>Z</code>・<code>Fp</code>・<code>Bool</code>・<code>Enum</code>・<code>String</code>・<code>Set</code> 上の宣言を代数方程式へ変換し、適用可能なソルバを自動選択するとともに適用条件外を明示します。</p>
+        <span class="coord">A5 // 厳密ソルバの自動選択</span>
+        <h3>ルールから自動で数式を組み立て、最適なソルバを選ぶ</h3>
+        <p>整数（<code>Z</code>）・有理数（<code>Q</code>）・有限体（<code>Fp</code>）・<code>Bool</code>・<code>Enum</code>・<code>String</code>・<code>Set</code> で書かれたルールを自動で代数問題へ変換し、最適な厳密ソルバを自動選択します。対応範囲外の入力は推測せず理由を明示します。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">Law DSL</span>
           <span class="cmd-chip">問題コンパイラ</span>
@@ -127,10 +127,10 @@ llmsLabel: "ArchSig Features (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
       <div>
-        <span class="coord">PILLAR B · 5 機能 // 不完全な情報で判断する</span>
-        <h2 style="color:#f4f7fa;">全体を読み切る前に局所で判断し、未観測箇所は最小の次手を計算する。</h2>
+        <span class="coord">PILLAR B · 5 機能 // 未読コード・曖昧な仕様への対応</span>
+        <h2>リポジトリ全体を読み切る前に判定し、次に確認すべき最小箇所を教えてくれる。</h2>
         <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
-          大規模コードや曖昧なレガシー仕様でも、未観測と不在を厳密に区別し、結論確定に最小限必要な確認箇所と順序を提示します。
+          巨大なコードベースやドキュメントが曖昧なレガシーでも、「まだ読んでいない」と「本当にない」を混同せず、結論を出すための最短の確認手順を示します。
         </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/use-cases/">実践ユースケース →</a>
@@ -138,9 +138,9 @@ llmsLabel: "ArchSig Features (JA)"
 
     <div class="engine-grid" style="margin-top:0;">
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">B1 // 局所判定</span>
-        <h3>全体を読む前に局所的な判断を下せる</h3>
-        <p><code>verify --closed-scope</code> により、リポジトリ全体を観測し切らなくても閉じたサブシステム範囲で局所の成立・修復不能証拠を確定できます。</p>
+        <span class="coord" style="color:var(--seiji-bright);">B1 // スコープ限定チェック</span>
+        <h3>コード全体を読み切る前に、対象モジュールだけで結論を出せる</h3>
+        <p><code>verify --closed-scope</code> を使えば、リポジトリ全体を読み込まなくても、閉じたサービスやモジュールの範囲だけでルール成立や修正不能の結論を確定できます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">verify --closed-scope</span>
         </div>
@@ -148,8 +148,8 @@ llmsLabel: "ArchSig Features (JA)"
 
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B2 // 3 値判定の規律</span>
-        <h3>未観測と不在を区別できる</h3>
-        <p><code>missing</code>（未観測）・<code>none</code>（不在確定）・<code>complete</code>（網羅観測）を区別し、未観測スロットに対して誤って合格を出さず <code>undetermined</code> を返します。</p>
+        <h3>「まだ読んでいない」と「存在しない」を混同しない</h3>
+        <p><code>missing</code>（未確認）・<code>none</code>（存在しないことを確認済み）・<code>complete</code>（すべて確認済み）を厳密に区別します。読んでいない項目を勝手に合格にせず、正直に <code>undetermined</code> を返します。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">missing</span>
           <span class="engine-tag">none</span>
@@ -158,9 +158,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">B3 // 複数解釈の保持</span>
-        <h3>複数の解釈を保持して計算できる</h3>
-        <p>仕様が割れる箇所を <code>interpretation</code> と有限補完で並行保持し、特定解釈でのみ通る解と全解釈に共通する解を明確に区別します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">B3 // 複数解釈の並行保持</span>
+        <h3>仕様の解釈が割れる箇所も、決めつけずに計算できる</h3>
+        <p>「A とも B とも読める」曖昧な仕様を <code>interpretation</code> として複数パターンのまま保持。特定の解釈だけで通る案と、どの解釈でも安全に通る案を切り分けられます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">interpretation</span>
           <span class="engine-tag">有限補完</span>
@@ -168,9 +168,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">B4 // 適応的観測計画</span>
-        <h3>次に読むべき箇所と確認順を求められる</h3>
-        <p><code>undetermined</code> を解消するための最小の未観測スロットを計算し、解釈が分岐する場面では費用を考慮した適応決定木（<code>--adaptive</code>）を生成します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">B4 // 次に読むべき箇所の提案</span>
+        <h3>結論を出すために「次に何を読めばいいか」を最短順で提案</h3>
+        <p><code>undetermined</code> を解消するのに必要な最小限の確認項目を算出。解釈が分岐する場面では、調査コストも踏まえて効率のよい確認順（<code>--adaptive</code>）を組み立てます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">archsig plan-obs</span>
           <span class="engine-tag">--adaptive</span>
@@ -178,9 +178,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="engine-card" style="grid-column: 1 / -1;">
-        <span class="coord" style="color:var(--seiji-bright);">B5 // 可否と修復値の情報比較</span>
-        <h3>修復可否と修復値に必要な情報を比較できる</h3>
-        <p>「直せるかどうか」の判定だけで足りる観測と、「具体的な修復値」を確定するために追加で必要な観測の違いを切り分けて比較できます。</p>
+        <span class="coord" style="color:var(--seiji-bright);">B5 // 調査範囲の見積もり</span>
+        <h3>「直せるかの判定」と「具体的な修正値の決定」で必要な情報を比較</h3>
+        <p>まず「そもそも修正可能か」だけを判断するのに必要な確認項目と、「具体的な修正値まで決め切る」ために追加で読むべき項目を切り分けて見積もれます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">archsig plan-obs</span>
           <span class="engine-tag">solve --optimize scope,cost</span>
@@ -213,10 +213,10 @@ llmsLabel: "ArchSig Features (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">PILLAR C · 8 機能 // 修復そのものを計算する</span>
-        <h2>具体的な修復値、包含極小な変更範囲、不能証拠、将来要件への耐性まで計算する。</h2>
+        <span class="coord">PILLAR C · 8 機能 // 修正案そのものを計算する</span>
+        <h2>具体的な修正値、最小の変更範囲、直せない理由、将来の詰まりやすさまで算出する。</h2>
         <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          違反を見つけるだけで終わらず、固定箇所を守った具体解・代替可能な全極小範囲・却下理由・将来変更への一次障害を厳密に導きます。
+          エラーを赤く出すだけで終わらせません。触りたくない箇所を守った修正案、代替できる変更パターンの一覧、却下理由、将来の仕様変更への耐性まで一貫して計算します。
         </p>
       </div>
       <a class="btn btn-arch-ghost" href="../architecture/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">SHIGURE ソルバ構成 →</a>
@@ -224,9 +224,9 @@ llmsLabel: "ArchSig Features (JA)"
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">C1 // 具体的な修復値</span>
-        <h3>設計規約を保つ具体的な修復値を探索できる</h3>
-        <p>宣言されたすべての Law を同時に満たす具体的な修復値を算出し、得られた候補を元の規則セット上で直接再検証（<code>verify --on</code>）できます。</p>
+        <span class="coord">C1 // 具体的な修正案</span>
+        <h3>全ルールを同時に満たす具体的な修正値を計算</h3>
+        <p>宣言したすべての設計ルールを同時に満たす具体的な修正値を自動算出し、コードを書き換える前にその候補を元のルールで再チェック（<code>verify --on</code>）できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig solve</span>
           <span class="cmd-chip">verify --on</span>
@@ -234,9 +234,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C2 // 変更禁止と許容境界</span>
-        <h3>変更禁止箇所を指定できる</h3>
-        <p>共通部品や公開契約を <code>fix</code> で凍結したまま、変更を許す箇所と編集費用を <code>allow</code> で明示して残された修復選択肢を探索できます。</p>
+        <span class="coord">C2 // 触らない箇所のロック</span>
+        <h3>触りたくない共通モジュールや公開 API をロックできる</h3>
+        <p>共通ライブラリや公開 API の仕様を <code>fix</code> で固定したまま、変更してよい箇所と編集コストを <code>allow</code> で指定して、残された修正案だけを探索できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">fix</span>
           <span class="cmd-chip">allow</span>
@@ -244,9 +244,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C3 // アリアドネ極小範囲</span>
-        <h3>包含極小な修復範囲をすべて求められる</h3>
-        <p>追加で変更を許せば全体を直せる「これ以上削れない修復範囲」をすべて列挙できるため、共通ライブラリが凍結された日でも別の実現可能な変更範囲を選べます。</p>
+        <span class="coord">C3 // 最小限の変更範囲（アリアドネ）</span>
+        <h3>「これ以上削れない最小の変更範囲」を全パターン列挙</h3>
+        <p>どこを追加で変更許可すれば全体を直せるか、無駄のない最小の変更範囲をすべて列挙します。共通モジュールが凍結されている日でも、別の現実的な修正ルートを選べます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --optimize scope</span>
           <span class="cmd-chip">アリアドネ経路</span>
@@ -254,9 +254,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C4 // 修復不能の数学的証拠</span>
-        <h3>修復不能の数学的な証拠を構成できる</h3>
-        <p>許可範囲内で解が存在しない場合、双対汎関数とその支持（<code>obstruction_hyperedges</code>）を出力し、どの集合から必ず 1 箇所以上を触る必要があるかを証明します。</p>
+        <span class="coord">C4 // 直せない理由の根拠</span>
+        <h3>「なぜ今の範囲では直せないか」を数学的な根拠つきで説明</h3>
+        <p>許可された範囲内でどうしても解がない場合、検算可能な根拠（<code>obstruction_hyperedges</code>）を出力し、「この中の少なくとも 1 箇所は触らないと絶対に直らない」というセットを特定します。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">双対汎関数</span>
           <span class="cmd-chip">obstruction_hyperedges</span>
@@ -264,9 +264,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C5 // 局所消去と大域復元</span>
-        <h3>局所計算から大域的な修復を復元できる</h3>
-        <p>各部品内部の専用変数を局所消去し、共有境界の縮約表現を階層的に合成したうえで、復元写像により全体の一貫した修復値へ戻します。</p>
+        <span class="coord">C5 // モジュール単位からの全体組み立て</span>
+        <h3>モジュールごとの局所計算から、全体が整合する修正案を組み立てる</h3>
+        <p>各モジュール内部の細部を先に整理して境界条件へまとめ、階層的に突き合わせたうえで、システム全体で矛盾しない具体的な修正値へ戻します。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">局所消去</span>
           <span class="cmd-chip">階層的合成</span>
@@ -275,18 +275,18 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C6 // 範囲と費用のパレート最適</span>
-        <h3>変更範囲と観測費用のトレードオフを探索できる</h3>
-        <p>触る箇所の少なさと編集・観測コストのバランスをとるパレート最適な修復候補を <code>--optimize scope,cost</code> で並列提示します。</p>
+        <span class="coord">C6 // 変更範囲とコストの比較</span>
+        <h3>「触る箇所の少なさ」と「修正コスト」のトレードオフを比較</h3>
+        <p>変更ファイル数を最小にしたい案と、編集・調査コストを抑えたい案など、甲乙つけがたい最良候補（パレート最適）を <code>--optimize scope,cost</code> で並べて比較できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --optimize scope,cost</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C7 // 却下理由の明確化</span>
-        <h3>特定案の却下理由を説明できる</h3>
-        <p>指定した個別案がどの制約に反するか（<code>--why-not</code>）と、許可された範囲全体で解が存在しない最小矛盾ルール（<code>--diagnose</code>）を切り分けて説明します。</p>
+        <span class="coord">C7 // ダメな理由の切り分け</span>
+        <h3>「なぜその修正案ではダメなのか」を具体的に説明</h3>
+        <p>試した個別案がどのルールに引っかかるのか（<code>--why-not</code>）と、そもそもルール同士がどこで矛盾して解なしになっているのか（<code>--diagnose</code>）を切り分けて教えてくれます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --why-not</span>
           <span class="cmd-chip">solve --diagnose</span>
@@ -294,9 +294,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C8 // 将来要件の一次障害検査</span>
-        <h3>将来の要求に対する一次の障害を検査できる</h3>
-        <p>現在の要件を同じように満たす複数の修復案に対し、予定している追加要件を <code>--future-req</code> で与えて将来の詰まりやすさを事前比較できます。</p>
+        <span class="coord">C8 // 将来の仕様変更チェック</span>
+        <h3>予定している将来の仕様変更で詰まりやすい案を事前に見抜く</h3>
+        <p>今のルールを同じように満たす複数の修正案に対して、予定している次の要件を <code>--future-req</code> で当ててみて、将来手戻りになりやすい設計を先に避けられます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --future-req</span>
         </div>
@@ -329,10 +329,10 @@ llmsLabel: "ArchSig Features (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
       <div>
-        <span class="coord">PILLAR D · 6 機能 // 複数の変更を扱う</span>
-        <h2 style="color:#f4f7fa;">複数チームのモデル統合、並行 PR の意味的合流、無停止段階移行まで検査する。</h2>
+        <span class="coord">PILLAR D · 6 機能 // 複数 PR・リファクタ・移行を安全に進める</span>
+        <h2>チーム分担の統合、並行 PR の衝突チェック、無停止の段階移行まで検証する。</h2>
         <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
-          単体では緑の PR でも合流や移行途中で壊れることがあります。ArchSig は境界契約・並行変更・段階ロールアウト・抽象解像度の整合性を検証します。
+          単体ではテストが通る PR でも、マージした瞬間や移行の途中で壊れることがあります。ArchSig は並行変更の合流・API を守った内部置換・段階ロールアウトの安全性を事前に検証します。
         </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/cli/">compose コマンド詳細 →</a>
@@ -340,27 +340,27 @@ llmsLabel: "ArchSig Features (JA)"
 
     <div class="engine-grid" style="margin-top:0;">
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D1 // 分担モデルの統合</span>
-        <h3>分担して作成した観測モデルを統合できる</h3>
-        <p>複数チーム・複数担当が個別に保守するサブシステムの ArchMap を <code>compose --assemble</code> で統合し、各担当の観測を損なわず全体モデルを構築します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D1 // チーム分担の統合</span>
+        <h3>チームごとに分担して作ったモデルを 1 つに統合</h3>
+        <p>サービスや担当ごとに保守している ArchMap を <code>compose --assemble</code> で統合し、各チームの記録を壊さずにシステム全体の整合性をチェックできます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --assemble</span>
         </div>
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D2 // 並行 PR の合流検査</span>
-        <h3>並行する複数の PR の意味的な合流可能性を検査できる</h3>
-        <p>単体では通る複数 PR・エージェント変更のハンドルを <code>compose --merge</code> で束ね、二者・三者以上の組合せで初めて現れる意味的衝突を検出します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D2 // 並行 PR の衝突チェック</span>
+        <h3>並行して進む複数 PR の仕様衝突をマージ前に検知</h3>
+        <p>単体では CI が通る複数の PR や AI エージェントの変更を <code>compose --merge</code> で束ね、2 つ・3 つと合わせたときに初めて起きる仕様レベルの衝突を検出します。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --merge</span>
         </div>
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D3 // 公開情報の十分性</span>
-        <h3>必要な追加公開情報を求められる</h3>
-        <p>公開インターフェースが同一でも内部状態で判定が割れるケースを検出し、判定を確定するために追加公開すべき最小項目を算出します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D3 // API 境界の不足情報</span>
+        <h3>境界に公開すべき不足項目を特定する</h3>
+        <p>公開インターフェースは同じに見えるのに内部状態の違いで判定が割れるケースを見つけ、境界越しに正しく判断するために追加公開すべき最小項目を算出します。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">plan-obs --check-fibers</span>
           <span class="engine-tag">compose --visibility</span>
@@ -368,9 +368,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D4 // 内部置換の等価性</span>
-        <h3>外部との整合性を保った内部置換を検査できる</h3>
-        <p>公開境界（<code>expose</code>）の背後にある内部実装をリファクタ・置換したとき、外部から見た契約と振る舞いが完全に保たれるかを検証します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D4 // API を壊さないリファクタ</span>
+        <h3>公開 API を保ったまま中身だけ置き換えられるか検証</h3>
+        <p>公開境界（<code>expose</code>）の裏側にある内部実装をリファクタリング・置換したとき、外から見た仕様や振る舞いが完全に保たれるかをチェックします。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --internal-replace</span>
           <span class="engine-tag">expose</span>
@@ -378,18 +378,18 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D5 // 段階的な移行経路</span>
-        <h3>段階的な移行経路を扱える</h3>
-        <p>最終状態で成立する規則が、移行途中の全ステップでも橋渡し上限内で破られないかを <code>compose --migrate</code> で検証します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D5 // 無停止の段階移行</span>
+        <h3>移行の途中ステップでシステムが壊れないか検証</h3>
+        <p>最終形では成り立つルールが、段階ロールアウトの途中ステップ（旧仕様と新仕様が混在する期間）でも破られないかを <code>compose --migrate</code> で確認できます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --migrate</span>
         </div>
       </article>
 
       <article class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">D6 // 解像度間の比較</span>
-        <h3>異なる解像度で診断結果を比較できる</h3>
-        <p>粗い抽象化モデルと細かいモデルで診断結果を比較し、抽象化によって見落とされる障害の有無と保存条件を確認できます。</p>
+        <span class="coord" style="color:var(--seiji-bright);">D6 // 抽象度の見落としチェック</span>
+        <h3>ざっくりした設計モデルと細かいモデルで見落としがないか比較</h3>
+        <p>粗く抽象化したモデルと細かい実装モデルで検証結果を比較し、「抽象化しすぎて本当の問題を見落としていないか」を確認できます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --compare-reading</span>
         </div>
@@ -422,10 +422,10 @@ llmsLabel: "ArchSig Features (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">PILLAR E · 7 機能 // 継続的な開発・検証に使う</span>
+        <span class="coord">PILLAR E · 7 機能 // 日々の開発・CI に組み込む</span>
         <h2>日々の編集に追従し、TLA+ と往復し、人間と AI が証跡ごと引き継ぐ。</h2>
         <p style="margin:8px 0 0; color:var(--sumi-soft); max-width:68ch;">
-          鮮度管理・差分影響の絞り込み・部分グラフキャッシュ・TLC 連携・単一バイナリの監査証跡で、継続的な開発サイクルにそのまま組み込めます。
+          鮮度チェック・影響範囲の絞り込み・キャッシュによる高速化・TLC 連携・オフライン完結の監査証跡で、普段の開発フローと CI にそのまま組み込めます。
         </p>
       </div>
       <a class="btn btn-arch-ghost" href="../docs/tla/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">TLA+ 双方向連携ガイド →</a>
@@ -433,9 +433,9 @@ llmsLabel: "ArchSig Features (JA)"
 
     <div class="cap-grid">
       <article class="cap-cell">
-        <span class="coord">E1 // 観測の鮮度管理</span>
-        <h3>ソース変更で古くなった観測を検出できる</h3>
-        <p><code>archsig.lock</code> が SHA-256 ハッシュと 1 始まりの行範囲を記録するため、単なる行移動（<code>lock --relocate</code>）と実質的な内容変化（<code>status</code>）を自動判別します。</p>
+        <span class="coord">E1 // コード変更への自動追従</span>
+        <h3>ソース更新で古くなった情報を自動検知</h3>
+        <p><code>archsig.lock</code> が SHA-256 ハッシュと行範囲を記録するため、単なる行ズレには自動追従（<code>lock --relocate</code>）し、本当に中身が変わった箇所だけ <code>status</code> で知らせます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig lock</span>
           <span class="cmd-chip">archsig status</span>
@@ -443,18 +443,18 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E2 // 差分影響の特定</span>
-        <h3>変更の影響範囲と再確認箇所を計算できる</h3>
-        <p>編集したファイルから影響を受ける Law とスロットだけを <code>diff --impact</code> で抽出し、見落としを防ぎつつ未変更部分の不要な再検査を省きます。</p>
+        <span class="coord">E2 // 影響範囲の絞り込み</span>
+        <h3>編集したファイルから、再確認すべきルールだけを特定</h3>
+        <p>変更したファイルがどのルール・項目に影響するかを <code>diff --impact</code> でピンポイント抽出。確認漏れを防ぎつつ、関係ない部分の無駄な再チェックを省けます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig diff --impact</span>
         </div>
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E3 // 部分グラフキャッシュ</span>
-        <h3>変わらない部分の計算結果を再利用できる</h3>
-        <p>未変更の局所部分グラフの計算結果をキャッシュして反復検証を高速化し、完全な再計算が必要な場合は <code>--no-cache</code> で切り替えられます。</p>
+        <span class="coord">E3 // キャッシュによる高速再検証</span>
+        <h3>変えていないモジュールの計算結果をキャッシュして再利用</h3>
+        <p>変更のない部分の計算結果をキャッシュして反復チェックを高速化します。ゼロからフル再計算したいときは <code>--no-cache</code> でいつでも切り替えられます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">部分グラフキャッシュ</span>
           <span class="cmd-chip">--no-cache</span>
@@ -462,9 +462,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E4 // 反復安全性とログ復元</span>
-        <h3>操作の反復に対する安全性検査とログからの振る舞い復元ができる</h3>
-        <p>操作列の反復に対する安全性検査（<code>verify --all-words</code>）と、入出力ログからの最小状態モデル復元（<code>plan-obs --from-trace</code>）を実行できます。</p>
+        <span class="coord">E4 // 繰り返し操作の検証・ログ逆算</span>
+        <h3>操作を何度も繰り返しても壊れないか検証、ログからモデルを逆算</h3>
+        <p>同じ API や操作をどんな順序で何度実行してもルールが保たれるか（<code>verify --all-words</code>）を検査でき、入出力ログから最小の状態モデルを逆算（<code>plan-obs --from-trace</code>）することもできます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">verify --all-words</span>
           <span class="cmd-chip">plan-obs --from-trace</span>
@@ -473,8 +473,8 @@ llmsLabel: "ArchSig Features (JA)"
 
       <article class="cap-cell">
         <span class="coord">E5 // TLA+ 双方向連携</span>
-        <h3>TLA+ と双方向に連携できる</h3>
-        <p>ガード付き並行遷移を TLA+/TLC へ出力（<code>tla export</code>）し、TLC の検証結果や反例トレースを有限範囲の根拠つきで <code>.archmap</code> へ取り戻します（<code>tla ingest</code>）。</p>
+        <h3>並行処理の検証を TLA+ / TLC とシームレスに往復</h3>
+        <p>条件つきの並行状態遷移を TLA+ 仕様へ書き出し（<code>tla export</code>）、TLC の検証結果や見つかった反例トレースを検証範囲の記録つきでそのまま <code>.archmap</code> に取り込めます（<code>tla ingest</code>）。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig tla export</span>
           <span class="cmd-chip">archsig tla ingest</span>
@@ -482,9 +482,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">E6 // 人間と AI の引き継ぎ</span>
-        <h3>人間と AI エージェントが結果を引き継げる</h3>
-        <p>型付きハンドル（<code>h_ver_...</code> / <code>h_sol_...#0</code>）、次手を示す <code>next_actions</code>、同梱 6 SKILL、単体 HTML 可視化（<code>archsig-visualize</code>）で作業重複なく引き継げます。</p>
+        <span class="coord">E6 // 人間と AI のスムーズな引き継ぎ</span>
+        <h3>AI と人間が文脈を落とさずに作業を引き継げる</h3>
+        <p>計算結果を指す型付きハンドル（<code>h_ver_...</code> / <code>h_sol_...#0</code>）、次のアクション指示（<code>next_actions</code>）、同梱 6 SKILL、ブラウザで開ける単体 HTML 図（<code>archsig-visualize</code>）で、AI と人間がやり直しなく連携できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">型付きハンドル</span>
           <span class="cmd-chip">next_actions</span>
@@ -494,9 +494,9 @@ llmsLabel: "ArchSig Features (JA)"
       </article>
 
       <article class="cap-cell" style="grid-column: 1 / -1;">
-        <span class="coord">E7 // 単一バイナリと監査証跡</span>
-        <h3>単一バイナリの CLI と機械可読な監査証跡を使える</h3>
-        <p>外部ランタイム不要の Rust 単一バイナリでオフライン完結し、<code>findings</code>・<code>proof_scope</code>・<code>evidence.json</code> と終了コード（<code>0 / 1 / 2</code>）で CI や第三者監査にそのまま残せます。</p>
+        <span class="coord">E7 // 単一バイナリと CI 監査証跡</span>
+        <h3>オフライン完結の単一バイナリと、後から検証できる監査証跡</h3>
+        <p>外部ランタイム不要の Rust 単一バイナリでそのまま CI に組み込め、<code>findings</code>・<code>proof_scope</code>・<code>evidence.json</code> と終了コード（<code>0 / 1 / 2</code>）で機械可読な証跡を残せます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">findings</span>
           <span class="cmd-chip">proof_scope</span>

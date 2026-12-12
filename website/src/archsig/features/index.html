@@ -46,8 +46,8 @@ llmsLabel: "ArchSig Features (EN)"
     <div class="cap-grid">
       <article class="cap-cell">
         <span class="coord">A1 // DECLARATIVE RULES</span>
-        <h3>Define business specs and design principles as Laws</h3>
-        <p>Express domain invariants, layer contracts, and architectural constraints independently of implementation details using Atom definitions, Law modules, and finite ArchMaps.</p>
+        <h3>Keep business &amp; layer rules independent of implementation</h3>
+        <p>Capture business rules and layer boundaries that must survive refactors or framework migrations—separate from your source code—using Atom schemas, Laws, and ArchMaps.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">atom</span>
           <span class="cmd-chip">law</span>
@@ -57,8 +57,8 @@ llmsLabel: "ArchSig Features (EN)"
 
       <article class="cap-cell">
         <span class="coord">A2 // POLYGLOT SCHEMA</span>
-        <h3>Reuse the same rules across languages and frameworks</h3>
-        <p>AI agents and static analyzers extract language-specific facts from TypeScript, Python, Go, Rust, SQL, and JSON; ArchSig evaluates one shared Law schema over those observations.</p>
+        <h3>Check the same rules across TypeScript, Go, SQL &amp; JSON</h3>
+        <p>Let AI agents and static analyzers read each language while ArchSig evaluates one shared Law schema over the extracted facts—no language-specific plugins needed.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">shared schema</span>
           <span class="cmd-chip">external extractors</span>
@@ -66,9 +66,9 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">A3 // PROVENANCE TRACKING</span>
-        <h3>Cross-check static analysis, runtime logs, and LLM readings</h3>
-        <p>Record every observation with its 1-based source line range and provenance (<code>Origin.mode</code>: <code>observed</code>, <code>proposed</code>, <code>specification</code>; <code>Origin.kind</code>: <code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) without mixing trust levels.</p>
+        <span class="coord">A3 // TRUST-LEVEL SEPARATION</span>
+        <h3>Cross-check static analysis, runtime logs &amp; AI readings cleanly</h3>
+        <p>Tag every fact with its exact source line range, status (<code>observed</code>, <code>proposed</code>, <code>specification</code>), and source (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) so different trust levels never blur together.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig record</span>
           <span class="cmd-chip">origin</span>
@@ -78,8 +78,8 @@ llmsLabel: "ArchSig Features (EN)"
 
       <article class="cap-cell">
         <span class="coord">A4 // CONFLICT &amp; ALIAS CHECK</span>
-        <h3>Detect conflicting observations and false equivalences</h3>
-        <p>Surface minimal conflict sets (MUS) when sources disagree, and catch invalid aliasing assumptions where conflating two entities changes observable behavior.</p>
+        <h3>Surface disagreeing sources and accidental conflations</h3>
+        <p>Rank the minimal conflict core (MUS) when configs, analyzers, or AI readings disagree, and catch cases where treating two distinct concepts as identical changes system behavior.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig triage</span>
           <span class="cmd-chip">triage --aliases</span>
@@ -87,9 +87,9 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell" style="grid-column: 1 / -1;">
-        <span class="coord">A5 // EQUATION COMPILATION</span>
-        <h3>Compile rules and observations into equations and select the solver</h3>
-        <p>The Law DSL and problem compiler lower declarations over <code>Q</code>, <code>Z</code>, <code>Fp</code>, <code>Bool</code>, <code>Enum</code>, <code>String</code>, and <code>Set</code> into exact algebraic systems, routing each query to its applicable solver and reporting out-of-scope conditions explicitly.</p>
+        <span class="coord">A5 // AUTOMATIC SOLVER ROUTING</span>
+        <h3>Compile rules into exact math and pick the right solver</h3>
+        <p>Automatically lower rules over integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), <code>Bool</code>, <code>Enum</code>, <code>String</code>, and <code>Set</code> into exact algebraic systems, route to the matching solver, and report out-of-scope inputs explicitly.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">Law DSL</span>
           <span class="cmd-chip">problem compiler</span>
@@ -245,8 +245,8 @@ llmsLabel: "ArchSig Features (EN)"
 
       <article class="cap-cell">
         <span class="coord">C3 // ARIADNE MINIMAL SCOPES</span>
-        <h3>Enumerate all inclusion-minimal repair scopes</h3>
-        <p>Find every minimal set of additional components whose modification makes a broken system fixable—so teams still have valid alternatives when a shared module is frozen.</p>
+        <h3>List every minimal edit scope that unlocks a fix</h3>
+        <p>Enumerate every leanest set of modules you can unlock to fix a violation—so when a shared library is frozen, your team immediately sees valid alternative routes.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --optimize scope</span>
           <span class="cmd-chip">Ariadne path</span>
@@ -255,8 +255,8 @@ llmsLabel: "ArchSig Features (EN)"
 
       <article class="cap-cell">
         <span class="coord">C4 // UNFIXABILITY CERTIFICATES</span>
-        <h3>Construct mathematical certificates of unfixability</h3>
-        <p>When no repair exists within the allowed boundary, emit dual-functional obstruction supports proving that any valid fix must touch at least one candidate in each blocking set.</p>
+        <h3>Prove why no fix exists within the current scope</h3>
+        <p>When your allowed scope cannot satisfy all rules, ArchSig emits an auditable certificate (<code>obstruction_hyperedges</code>) pinpointing the blocking sets where at least one item must change.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">dual obstruction</span>
           <span class="cmd-chip">obstruction_hyperedges</span>
@@ -264,9 +264,9 @@ llmsLabel: "ArchSig Features (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">C5 // LOCAL-TO-GLOBAL LIFTING</span>
-        <h3>Reconstruct global repairs from local eliminations</h3>
-        <p>Eliminate private internal variables inside each patch, compose reduced boundary summaries hierarchically, and lift boundary solutions back to exact global repair assignments.</p>
+        <span class="coord">C5 // LOCAL-TO-GLOBAL ASSEMBLY</span>
+        <h3>Assemble consistent global fixes from per-module summaries</h3>
+        <p>Simplify each module's private internals locally, compose the shared boundary constraints hierarchically, and map boundary solutions back to a consistent system-wide fix.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">local elimination</span>
           <span class="cmd-chip">hierarchical composition</span>
@@ -295,8 +295,8 @@ llmsLabel: "ArchSig Features (EN)"
 
       <article class="cap-cell">
         <span class="coord">C8 // FUTURE REQUIREMENTS</span>
-        <h3>Check first-order obstructions against upcoming requirements</h3>
-        <p>Compare repair options that all satisfy today's rules by testing how each design responds to a declared future requirement before you commit to it.</p>
+        <h3>Spot designs that will block upcoming requirements</h3>
+        <p>Compare fixes that all pass today's rules against a planned future requirement (<code>--future-req</code>) so you avoid dead-end choices before shipping.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">solve --future-req</span>
         </div>
