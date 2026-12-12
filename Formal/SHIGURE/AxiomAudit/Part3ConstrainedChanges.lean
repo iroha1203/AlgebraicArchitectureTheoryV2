@@ -849,6 +849,23 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedReco
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedArrow
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedIndex
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSwap
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumns
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumnsMap
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumnsSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumnsAtShape
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumnsBasis
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestColumnsIso
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateThroughVertexSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateReflectedFrameAction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedComparisonTest
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTestSourceFrame
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedVertexIso
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedFrame
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedFrameAction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedFrameBasis
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedEntry
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedRecordedBases
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRestrictedSwapEntry
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4584,7 +4601,41 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecordedArrow,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecordedArrow_square,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecorded_index,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_selectedSwap
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_selectedSwap,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.testColumns,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.preColumn,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.map_preColumn,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.testColumns_comp,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.testColumns_map,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.testColumns_square,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.columnsAtShape_pre,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedNativeColumn_test,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.columnsAtShape_test_injective,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.columnsAtShape_test_frame,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frame_of_map_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.range_throughIso,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.injective_throughIso,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.testColumns_action,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.throughVertexSquare,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.reflectedFrameAction,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.indexedSheafColumns_test_injective,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedComparison_test,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.columnsAtShape_test_source,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.recordedSource_mem_range_testColumns,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedVertexIso,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.recordedIndependentArrow,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedVertexIso_square,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frameAt,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedFrame,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.recordedIndependentArrow_test,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedFrame_map,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frameAt_range,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frameAt_injective,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frameAt_action,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.frameAt_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecordedEntry_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.restrictedRecordedEntry_bases,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_restrictedEntry
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
