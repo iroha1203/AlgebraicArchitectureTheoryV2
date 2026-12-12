@@ -12,7 +12,7 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">12 の理由 · 他手法との比較 · LEAN 4 ↔ RUST</span>
+      <span class="coord">12 の理由 · 他手法との比較</span>
     </div>
     <h1 class="arch-display arch-display-ja">AI がコードを書く速度は、人間の読解速度を超えた。<br><span class="arch-accent">設計を「計算可能」にする AI ネイティブ Rust CLI。</span></h1>
     <p class="arch-manifesto-sub">
@@ -225,57 +225,9 @@ llmsLabel: "Why ArchSig (JA)"
   </div>
 </section>
 
-<section class="arch-hero surface-arch-dark">
+<section class="arch-hero surface-arch-dark" style="padding: 40px 0 48px;">
   <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">03 // LEAN 4 ↔ SHIGURE エンジン</span>
-        <h2 style="color:#f4f7fa;">Lean 4 が一般理論を一度証明し、Rust が毎日高速に計算する。</h2>
-      </div>
-      <a class="btn btn-arch-ghost" href="../../aat/status/">AAT 理論と Lean 4 検証状況を見る ↗</a>
-    </div>
-
-    <pre class="arch-dark-code" style="margin-top:0;">                <span class="tok-type">AAT / SHIGURE</span>
-      ソフトウェアアーキテクチャの数学
-         （定義・構成・一般定理）
-              ╱                      ╲
-     形式化・証明                計算アルゴリズム化
-            ╱                          ╲
-           ▼                            ▼
-    <span class="tok-kw">Lean 4（Formal/SHIGURE/）</span>    <span class="tok-type">SHIGURE エンジン（Rust）</span>
-  一般理論の数学的正当性を       証明された一般理論に基づく
-  カーネルで一度証明する         高速・決定論的な実装
-                                        │
-                                        ▼
-                                  <span class="tok-str">ArchSig CLI</span>
-                     日々のソフトウェア開発への提供
-              （verify · plan-obs · solve · compose · diff · tla）</pre>
-
-    <div class="engine-grid" style="margin-top:24px;">
-      <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">生産側 → 利用側（数学的コストの償却）</span>
-        <h3>一度の一般証明を、日々の .law 検証で再利用</h3>
-        <p><strong>AAT / SHIGURE</strong> の一般定義・構成・一般定理を <code>Formal/SHIGURE/</code> で一度証明します。<strong>Rust 製 SHIGURE エンジン</strong>がそれを再利用可能な計算核へ実装しているため、現場は普通の <code>.law</code> を書くだけで案件ごとの証明を書かずに厳密な結果と <code>evidence</code> をミリ秒で得られます。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Lean 4：一般理論の正当性証明</span>
-          <span class="engine-tag">Rust：現場で使える高速計算</span>
-          <span class="engine-tag">検算可能な evidence 出力</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--yamabuki-bright);">誠実な保証の境界</span>
-        <h3>3 つの保証レイヤーを明確に分離</h3>
-        <p><strong>1. 数学定理の正当性</strong>は Lean 4（<code>Formal/SHIGURE/</code>）、<strong>2. エンジンの計算実行</strong>は自動テスト群と検算可能な <code>evidence</code> を伴う決定論的 Rust 実装、<strong>3. 実ソースコードへの忠実さ</strong>は <code>archsig.lock</code> ハッシュと来歴区別（<code>static_analysis</code> / <code>llm_candidate</code>）で担保します。観測不足や適用範囲外は必ず <code>undetermined</code> を返します。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">誠実な 3 値判定</span>
-          <span class="engine-tag">取得手段（来歴）を常に保持</span>
-          <span class="engine-tag">適用範囲と上限を明示</span>
-        </div>
-      </div>
-    </div>
-
-    <div style="margin-top:36px; padding-top:28px; border-top:1px solid var(--kurotetsu-rule); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
         <span class="coord">NEXT STEP</span>
         <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">手元の PRD 1 枚とリポジトリから 5 分で始められます。数学の前提知識は不要です。</p>

@@ -350,8 +350,55 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
         </tbody>
       </table>
     </div>
+  </div>
+</section>
 
-    <div class="arch-next-grid is-four" style="margin-top:40px;">
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">03 // LEAN 4 ↔ SHIGURE ENGINE</span>
+        <h2 style="color:#f4f7fa;">Lean 4 proves the general theory once. Rust runs it daily.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../../aat/status/">Inspect AAT &amp; Lean 4 Status ↗</a>
+    </div>
+
+    <pre class="arch-dark-code" style="margin-top:0;">                <span class="tok-type">AAT / SHIGURE</span>
+     Mathematics of Software Architecture
+     (definitions, constructions, general theorems)
+              ╱                      ╲
+   Formalization &amp;                Algorithmic
+    kernel proofs                implementation
+            ╱                          ╲
+           ▼                            ▼
+    <span class="tok-kw">Lean 4 (Formal/SHIGURE/)</span>     <span class="tok-type">SHIGURE Engine (Rust)</span>
+  Proves the general theory      Fast, deterministic solvers
+  once in a trusted kernel       grounded in proved theory
+                                        │
+                                        ▼
+                                  <span class="tok-str">ArchSig CLI</span>
+                     Everyday architectural computation
+              (verify · plan-obs · solve · compose · diff · tla)</pre>
+
+    <div class="engine-grid" style="margin-top:24px;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">PROVED THEORY → DAILY COMPUTATION</span>
+        <h3>Proved once in Lean, reused daily via .law</h3>
+        <p>The general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> are proved once in <code>Formal/SHIGURE/</code>. The Rust <strong>SHIGURE engine</strong> turns them into fast reusable solvers—teams write plain <code>.law</code> rules and get exact results plus inspectable <code>evidence</code> in milliseconds without writing bespoke per-project proofs.</p>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--yamabuki-bright);">THREE GUARANTEE LAYERS</span>
+        <h3>Soundness, execution, and source fidelity separated cleanly</h3>
+        <p><strong>1. Mathematical soundness</strong> is established in Lean 4 (<code>Formal/SHIGURE/</code>). <strong>2. Engine execution</strong> is deterministic Rust computation validated by test suites and inspectable <code>evidence</code>. <strong>3. Source fidelity</strong> is tracked by <code>archsig.lock</code> hashes and provenance (<code>static_analysis</code> vs <code>llm_candidate</code>). Missing facts or out-of-bounds inputs always return <code>undetermined</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-next-grid is-four">
       <a class="arch-next-card" href="../features/">
         <span class="coord">CAPABILITIES // 5 PILLARS · 31 FEATURES</span>
         <h3>All 31 CLI Capabilities →</h3>
