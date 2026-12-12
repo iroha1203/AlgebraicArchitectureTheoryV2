@@ -724,16 +724,28 @@
 .surface-arch-pipeline .coord { color: #9ab0c4; }
 .surface-arch-pipeline .arch-section-head { border-bottom-color: #2b3a4a; }
 .surface-arch-pipeline .arch-section-head h2 { color: #f4f7fa; }
-.surface-arch-pipeline .arch-flow-step { background: rgba(13, 19, 26, 0.86); border-color: #2b3a4a; border-top-color: var(--seiji-bright); color: #edf1f4; }
-.surface-arch-pipeline .arch-flow-step h3 { color: #f4f7fa; }
-.surface-arch-pipeline .arch-flow-step p { color: #a9bacb; }
-.surface-arch-pipeline .qs-step-num { background: rgba(13, 19, 26, 0.9); border: 1px solid #2b3a4a; }
-.surface-arch-pipeline .primitive-card { background: rgba(13, 19, 26, 0.9); border-color: #2b3a4a; border-top: 2px solid var(--seiji-bright); }
-.surface-arch-pipeline .primitive-kw { color: var(--seiji-bright); background: rgba(79, 209, 197, 0.12); border-left-color: var(--seiji-bright); }
-.surface-arch-pipeline .primitive-desc { color: #a9bacb; }
-.surface-arch-pipeline .type-pill { background: rgba(13, 19, 26, 0.85); border-color: #2b3a4a; color: #dce6ef; }
-.surface-arch-pipeline .engine-card { background: rgba(10, 15, 20, 0.88); border-color: #253443; }
-.surface-arch-pipeline .engine-card.is-featured { border-top-color: var(--seiji-bright); background: linear-gradient(180deg, rgba(79, 209, 197, 0.08) 0%, rgba(10, 15, 20, 0.92) 48%); }
+.surface-arch-pipeline .arch-flow-step,
+.surface-arch-pipeline .primitive-card,
+.surface-arch-pipeline .engine-card,
+.surface-arch-pipeline .engine-card.is-featured {
+  background: rgba(11, 16, 22, 0.88);
+  border: 1px solid #263544;
+  border-top: 2px solid var(--seiji-bright);
+  padding: 24px;
+  color: #edf1f4;
+  border-radius: 2px;
+}
+.surface-arch-pipeline .arch-flow-step h3,
+.surface-arch-pipeline .primitive-card h3,
+.surface-arch-pipeline .engine-card h3 { color: #f4f7fa; }
+.surface-arch-pipeline .arch-flow-step p,
+.surface-arch-pipeline .primitive-desc,
+.surface-arch-pipeline .engine-card p { color: #a9bacb; }
+.surface-arch-pipeline .primitive-code,
+.surface-arch-pipeline .engine-cmd { background: #070b0f; border: 1px solid #22303e; }
+.surface-arch-pipeline .qs-step-num { background: rgba(79, 209, 197, 0.1); border: 1px solid rgba(79, 209, 197, 0.32); color: var(--seiji-bright); }
+.surface-arch-pipeline .primitive-kw { color: var(--seiji-bright); background: rgba(79, 209, 197, 0.1); border-left-color: var(--seiji-bright); }
+.surface-arch-pipeline .type-pill { background: rgba(11, 16, 22, 0.88); border-color: #263544; color: #dce6ef; }
 
 /* Quick Start Stepper */
 .qs-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
