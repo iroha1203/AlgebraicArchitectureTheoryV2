@@ -16,8 +16,8 @@
    - 3カラムモノグラフ（`monographLayout: true`）：左に全7部24章＋付録A–Eのナビ（`_data/aatNav.json`）、中央に Serif 本文＋KaTeX 数式、右に自動TOC＋Lean アンカー。
 3. **サイトB：ArchSig v0.6.0（`archsig.njk` — 現代和建築の世界）**
    - 世界観：**黒鉄（`#0e1318`）× 白練（`#fafaf8`）× 1px 格子グリッド × 和色ステータス灯（青磁 `verified` / 朱 `violated` / 山吹 `undetermined`）**。
-   - 専用ヘッダー：`Why` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` の5項目＋右端に `EN/日本語` と和紙色の `Research ↗` 切替チップ。
-   - プロダクト5面（フル幅建築レイアウト）＋ Docs ハブ7面（`docsLayout: true` で左サイドバー `_data/archsigNav.json` を自動表示）。
+   - 専用ヘッダー：`Why` / `Features` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` の6項目＋右端に `EN/日本語` と和紙色の `Research ↗` 切替チップ。
+   - プロダクト6面（フル幅建築レイアウト）＋ Docs ハブ7面（`docsLayout: true` で左サイドバー `_data/archsigNav.json` を自動表示）。
 
 ## 2. 言語設計（100% 日英対称）
 
@@ -56,7 +56,7 @@ sourcePath: "docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relat
 ---
 layout: archsig.njk
 lang: en # or ja
-navSection: docs # overview | why | architecture | quickstart | skills | docs
+navSection: docs # overview | why | features | architecture | quickstart | skills | docs
 docsLayout: true # true for /archsig/docs/**
 title: "Unified DSL & I/O — ArchSig v0.6.0"
 description: "..."

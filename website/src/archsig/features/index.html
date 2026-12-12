@@ -1,0 +1,261 @@
+---
+layout: archsig.njk
+lang: en
+navSection: features
+docsLayout: false
+title: "Features — What ArchSig v0.6.0 Computes"
+description: "Explore the 6 core feature areas of ArchSig v0.6.0: spec verification, minimal observation planning, Ariadne minimal repair, multi-PR merge & migration, incremental impact & triage, and TLA+ round-trip with interactive visualization."
+order: 202
+llmsLabel: "ArchSig Features (EN)"
+---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">FEATURES // {{ site.archsigVersion }}</span>
+      <span class="coord">6 CORE CAPABILITY AREAS</span>
+      <span class="coord">16 CLI COMMANDS · 6 AI SKILLS · SHIGURE ENGINE</span>
+    </div>
+    <h1 class="arch-display">Six things ArchSig computes<br><span class="arch-accent">directly from your code.</span></h1>
+    <p class="arch-manifesto-sub">
+      Every command runs offline in a single Rust binary and emits deterministic JSON or <code>-H</code> human summaries with exact 1-based source line ranges. Jump straight to any feature area below.
+    </p>
+    <div class="pane-actions" aria-label="Jump to feature area">
+      <a class="btn btn-arch-ghost" href="#verify">01 · Verify</a>
+      <a class="btn btn-arch-ghost" href="#plan-obs">02 · Plan Obs</a>
+      <a class="btn btn-arch-ghost" href="#solve">03 · Solve &amp; Repair</a>
+      <a class="btn btn-arch-ghost" href="#compose">04 · Compose &amp; Migrate</a>
+      <a class="btn btn-arch-ghost" href="#diff-triage">05 · Diff &amp; Triage</a>
+      <a class="btn btn-arch-ghost" href="#tla-viz">06 · TLA+ &amp; Visualize</a>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01–02 // VERIFY &amp; OBSERVE</span>
+        <h2>Verify rules across languages—and never guess on unread code.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../docs/cli/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">All 16 CLI Commands →</a>
+    </div>
+
+    <div class="qs-steps">
+      <article id="verify" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">01 · VERIFY</span>
+          <h3>Spec &amp; Architecture Verification (<code>archsig verify</code>)</h3>
+        </div>
+        <p>
+          Checks business invariants, API boundaries (<code>expose</code>), and cross-language rules across TS, Python, Go, Rust, SQL, and JSON—returning 3-valued verdicts (<code>established</code> / <code>refuted</code> / <code>undetermined</code>) with exact 1-based source line ranges.
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig verify</span>
+          <span class="cmd-chip">--target DECL</span>
+          <span class="cmd-chip">--all-words</span>
+          <span class="cmd-chip">--closed-scope</span>
+          <span class="cmd-chip">exit 0 / 1 / 2</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig verify --snapshot v2 -H
+<span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 invariant violation, 1 undetermined
+  <span class="tok-err">✗</span> BillingRules.balanced violated at inv_2
+    subtotal(1000) - discount(300) != total(800)
+    at <span class="tok-str">src/billing.ts:12-18</span> <span class="tok-muted">[observed / static_analysis]</span>
+  <span class="tok-str">?</span> BillingRules.refund_cap undetermined at inv_2
+    missing_slots: [inv_2.refunded] → run <span class="tok-type">archsig plan-obs --from h_ver_a41c -H</span></pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/#scenario-1-verify-code-against-specs-and-business-rules">Use Cases: Spec &amp; Layer Checks →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL: archsig-spec-check →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch01-atoms-laws-theories/">AAT Ch. 1: Atoms &amp; Laws →</a>
+        </div>
+      </article>
+
+      <article id="plan-obs" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">02 · PLAN-OBS</span>
+          <h3>Minimal Observation Planning (<code>archsig plan-obs</code>)</h3>
+        </div>
+        <p>
+          Computes the exact minimal unread slots needed to settle an <code>undetermined</code> verdict (<code>--from</code>), builds adaptive decision trees for ambiguous legacy specs (<code>--interpretation --adaptive</code>), and recovers minimal state models from I/O logs (<code>--from-trace</code>).
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">plan-obs --from HANDLE</span>
+          <span class="cmd-chip">--interpretation ID --adaptive</span>
+          <span class="cmd-chip">--from-trace ID</span>
+          <span class="cmd-chip">--check-fibers</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig plan-obs --from h_ver_a41c -H
+<span class="tok-type">[ESTABLISHED]</span> plan-obs (exit 0) — 1 minimal observation required
+  #1 inspect <span class="tok-str">inv_2.refunded</span> <span class="tok-muted">(resolves BillingRules.refund_cap; cost=1)</span>
+  next_actions: <span class="tok-type">record observed slot → re-run verify --snapshot v2</span>
+
+<span class="tok-muted">$</span> archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality -H
+<span class="tok-type">[ESTABLISHED]</span> minimal Hankel realization recovered (state_dim=2, exact over Q)</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/#scenario-7-verify-incrementally-and-check-repeated-operations-or-local-fixability">Use Cases: Incremental Observation →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL: archsig-observe →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch20-observation-sufficiency/">AAT Ch. 20: Observation Sufficiency →</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">03–04 // REPAIR &amp; COMPOSE</span>
+        <h2 style="color:#f4f7fa;">Compute minimal repairs, diagnose blockers, and compose parallel work.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../architecture/">See SHIGURE Solvers →</a>
+    </div>
+
+    <div class="engine-grid" style="margin-top:0;">
+      <article id="solve" class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">03 // ARIADNE MINIMAL REPAIR &amp; DIAGNOSIS</span>
+        <h3><code>archsig solve</code> — Minimal fixes, rejections &amp; future requirements</h3>
+        <p>
+          Declare what stays fixed (<code>fix</code>) and what may change with edit costs (<code>allow</code>). Compute minimal-scope/cost repairs (<code>--optimize scope,cost</code>), list every reason a candidate fails (<code>--why-not</code>), diagnose minimal conflicting rules (<code>--diagnose</code>), and compare designs against upcoming changes (<code>--future-req</code>).
+        </p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve --change BillingRules.fix_pair \
+    --snapshot v2 --optimize scope,cost -H
+<span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 2 Pareto-optimal candidates
+  <span class="tok-type">h_sol_7f10#0</span> inv_2.discount = 200 <span class="tok-muted">(scope=1, cost=1)</span>
+  h_sol_7f10#1 inv_2.total    = 700 <span class="tok-muted">(scope=1, cost=2)</span>
+
+<span class="tok-muted">$</span> archsig solve --change CellZR.fix_z --diagnose -H
+<span class="tok-err">[REFUTED]</span> unsat over Z (2*z == 1); solvable over Q (z = 1/2)</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">--optimize scope,cost</span>
+          <span class="engine-tag">--why-not ASSIGN</span>
+          <span class="engine-tag">--diagnose</span>
+          <span class="engine-tag">--future-req DECL</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/use-cases/#scenario-3-find-safe-repair-candidates-and-minimize-edit-scope-and-cost">Use Cases: Repair &amp; Diagnosis →</a>
+          <a class="engine-link" href="../skills/">SKILL: archsig-design-explore →</a>
+          <a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT Ch. 11: Ariadne →</a>
+        </div>
+      </article>
+
+      <article id="compose" class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">04 // MULTI-PR MERGE, REFACTOR &amp; STAGED MIGRATION</span>
+        <h3><code>archsig compose</code> — Parallel PRs, API equivalence &amp; rollouts</h3>
+        <p>
+          Verify that individually green PR or agent handles merge without breaking shared invariants (<code>--merge</code>), join subsystem models across teams (<code>--assemble</code>), prove internal refactors preserve a fixed public boundary (<code>--internal-replace</code>), and validate zero-downtime step-by-step rollouts (<code>--migrate</code>).
+        </p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1#0 h_pr2#0 -H
+<span class="tok-type">[ESTABLISHED]</span> compose --merge (exit 0) — shared laws hold
+
+<span class="tok-muted">$</span> archsig compose --internal-replace \
+    --expose LegacyApi.pub --before-law LegacyApi \
+    --after-law RefactoredApi -H
+<span class="tok-type">[ESTABLISHED]</span> observable behavior matches behind pub
+
+<span class="tok-muted">$</span> archsig compose --migrate OrgRules.rollout --max-steps 2 -H
+<span class="tok-type">[ESTABLISHED]</span> 1 valid 2-step rollout path within bridge cap</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">compose --merge</span>
+          <span class="engine-tag">compose --assemble</span>
+          <span class="engine-tag">compose --internal-replace</span>
+          <span class="engine-tag">compose --migrate</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/use-cases/#scenario-10-merge-team-models-and-concurrent-prs-and-plan-staged-rollouts">Use Cases: Merge &amp; Migration →</a>
+          <a class="engine-link" href="../skills/">SKILL: archsig-diff-check →</a>
+          <a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">AAT Ch. 10: Descent →</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">05–06 // TRACK, TRIAGE &amp; BRIDGE</span>
+        <h2>Keep facts fresh after edits, reconcile sources, and bridge to TLA+ &amp; HTML.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../docs/tla/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">TLA+ Bridge Guide →</a>
+    </div>
+
+    <div class="qs-steps" style="margin-bottom:36px;">
+      <article id="diff-triage" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">05 · DIFF &amp; TRIAGE</span>
+          <h3>Incremental Impact &amp; Multi-Source Triage (<code>archsig diff</code> &amp; <code>archsig triage</code>)</h3>
+        </div>
+        <p>
+          <code>archsig.lock</code> tracks SHA-256 content hashes and line ranges so <code>diff --impact</code> re-reads only affected rules after edits; <code>triage</code> reconciles <code>static_analysis</code> facts against <code>llm_candidate</code> readings with minimal conflict sets (MUS) without ever mixing provenance.
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig diff --impact</span>
+          <span class="cmd-chip">archsig diff v1 v2</span>
+          <span class="cmd-chip">archsig lock --relocate</span>
+          <span class="cmd-chip">archsig triage</span>
+          <span class="cmd-chip">triage --aliases</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig diff --impact --changed src/billing.ts -H
+<span class="tok-type">[ESTABLISHED]</span> 2 impacted rules: BillingRules.balanced, BillingRules.refund_cap
+
+<span class="tok-muted">$</span> archsig triage --snapshot v2 -H
+<span class="tok-err">[REFUTED]</span> triage (exit 1) — 1 minimal conflict set (MUS)
+  #1 <span class="tok-str">[high_llm_candidate]</span> static_analysis vs llm_candidate
+     inv_2.discount: 300 (<span class="tok-str">src/billing.ts:12-18</span>) vs 10 (<span class="tok-str">src/cfg.ts:4-6</span>)</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/#scenario-5-pinpoint-impact-after-code-edits-and-verify-internal-refactoring">Use Cases: Impact &amp; Triage →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL: archsig-diff-check →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch19-observation-revision/">AAT Ch. 19: Observation Revision →</a>
+        </div>
+      </article>
+
+      <article id="tla-viz" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">06 · TLA+ &amp; VISUALIZE</span>
+          <h3>TLA+ Round-Trip &amp; Standalone Visualization (<code>archsig tla</code> &amp; <code>archsig-visualize</code>)</h3>
+        </div>
+        <p>
+          Export guarded concurrent transitions directly to TLA+/TLC (<code>tla export</code>), ingest TLC pass or counterexample traces back into <code>.archmap</code> with bounded provenance (<code>tla ingest</code>), and generate standalone interactive HTML diagrams linking rules to code lines (<code>archsig-visualize</code>).
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig tla export</span>
+          <span class="cmd-chip">archsig tla ingest</span>
+          <span class="cmd-chip">deadlock check on</span>
+          <span class="cmd-chip">archsig-visualize</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig tla export --law-module SafeRules --snapshot v0 \
+    --bound bal=0..12 --param inc.d=1..4 --out .archsig/tla/v0 -H
+<span class="tok-type">[ESTABLISHED]</span> wrote SafeRules.tla, SafeRules.cfg, tla-mapping.json
+
+<span class="tok-muted">$</span> archsig tla ingest --mapping .archsig/tla/v0/tla-mapping.json \
+    --tlc-log .archsig/tla/v0/tlc.log --map maps/claim.archmap --snapshot tla_v0 -H
+<span class="tok-type">[ESTABLISHED]</span> ingested TLC verdict (proof_scope.bounded=true, via=runtime_observation)</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/tla/">Docs: TLA+ Bidirectional Bridge →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/#visualize-spotlight">SKILL: archsig-visualize →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch24-uniform-finiteness/">AAT Ch. 24: Uniform Finiteness →</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="arch-next-grid">
+      <a class="arch-next-card" href="../quickstart/">
+        <span class="coord">HANDS-ON // 5 MIN</span>
+        <h3>Quick Start →</h3>
+        <p>Run <code>verify</code>, <code>plan-obs</code>, and <code>solve --optimize</code> on a cross-file bug in 5 minutes.</p>
+      </a>
+      <a class="arch-next-card" href="../skills/">
+        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
+        <h3>Bundled SKILLs →</h3>
+        <p>Let Claude Code, Codex, Cursor, or Antigravity drive these commands from a single PRD.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/cli/">
+        <span class="coord">REFERENCE // 16 COMMANDS</span>
+        <h3>CLI &amp; JSON Reference →</h3>
+        <p>All 16 commands, 20 global flags, handle chaining (<code>h_...#0</code>), and exit codes.</p>
+      </a>
+    </div>
+  </div>
+</section>

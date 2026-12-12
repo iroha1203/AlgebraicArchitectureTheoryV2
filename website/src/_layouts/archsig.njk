@@ -32,6 +32,7 @@
 
         <nav class="nav-links" data-nav-links aria-label="{{ 'ArchSig ナビゲーション' if isJaPage else 'ArchSig navigation' }}">
           <a href="{{ (langPrefix + '/archsig/why/') | relTo(page.url) }}"{% if navSection == 'why' %} aria-current="page"{% endif %}>Why</a>
+          <a href="{{ (langPrefix + '/archsig/features/') | relTo(page.url) }}"{% if navSection == 'features' %} aria-current="page"{% endif %}>{{ '機能' if isJaPage else 'Features' }}</a>
           <a href="{{ (langPrefix + '/archsig/architecture/') | relTo(page.url) }}"{% if navSection == 'architecture' %} aria-current="page"{% endif %}>{{ 'アーキテクチャ' if isJaPage else 'Architecture' }}</a>
           <a href="{{ (langPrefix + '/archsig/quickstart/') | relTo(page.url) }}"{% if navSection == 'quickstart' %} aria-current="page"{% endif %}>{{ 'クイックスタート' if isJaPage else 'Quick Start' }}</a>
           <a href="{{ (langPrefix + '/archsig/skills/') | relTo(page.url) }}"{% if navSection == 'skills' %} aria-current="page"{% endif %}>SKILLs</a>

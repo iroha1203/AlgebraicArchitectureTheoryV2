@@ -1,0 +1,261 @@
+---
+layout: archsig.njk
+lang: ja
+navSection: features
+docsLayout: false
+title: "機能一覧 — ArchSig v0.6.0 が計算できる 6 つのこと"
+description: "ArchSig v0.6.0 の 6 つのコア機能：仕様・アーキテクチャ検証、最小観測計画、アリアドネ最小修復・診断、複数 PR 合流・内部置換・段階移行、差分影響・多ソース矛盾トリアージ、TLA+ 往復連携と HTML 可視化。"
+order: 252
+llmsLabel: "ArchSig Features (JA)"
+---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">機能一覧 // {{ site.archsigVersion }}</span>
+      <span class="coord">6 つのコア機能領域</span>
+      <span class="coord">全 16 CLI コマンド · 同梱 6 AI SKILL · SHIGURE エンジン</span>
+    </div>
+    <h1 class="arch-display arch-display-ja">ArchSig がコードから直接計算する、<br><span class="arch-accent">6 つのコア機能。</span></h1>
+    <p class="arch-manifesto-sub">
+      全コマンドが Rust 単一バイナリでオフライン完結し、決定論的 JSON または人間向け要約（<code>-H</code>）を 1 始まりのソース行範囲つきで返します。気になる機能領域へすぐ移動できます。
+    </p>
+    <div class="pane-actions" aria-label="機能領域へのショートカット">
+      <a class="btn btn-arch-ghost" href="#verify">01 · 仕様検証</a>
+      <a class="btn btn-arch-ghost" href="#plan-obs">02 · 最小観測計画</a>
+      <a class="btn btn-arch-ghost" href="#solve">03 · 最小修復・診断</a>
+      <a class="btn btn-arch-ghost" href="#compose">04 · 合流・置換・移行</a>
+      <a class="btn btn-arch-ghost" href="#diff-triage">05 · 差分影響・トリアージ</a>
+      <a class="btn btn-arch-ghost" href="#tla-viz">06 · TLA+・HTML 可視化</a>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01–02 // 検証と最小観測</span>
+        <h2>言語を横断して設計ルールを検証し、未読コードは推測せず最小確認箇所を示す。</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../docs/cli/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">全 16 CLI コマンドを見る →</a>
+    </div>
+
+    <div class="qs-steps">
+      <article id="verify" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">01 · VERIFY</span>
+          <h3>仕様・アーキテクチャ検証（<code>archsig verify</code>）</h3>
+        </div>
+        <p>
+          TS・Python・Go・Rust・SQL・JSON を横断して業務不変条件や公開 API 境界（<code>expose</code>）を検証し、1 始まりのソース行範囲つきで 3 値判定（<code>established</code> / <code>refuted</code> / <code>undetermined</code>）を返します。
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig verify</span>
+          <span class="cmd-chip">--target DECL</span>
+          <span class="cmd-chip">--all-words</span>
+          <span class="cmd-chip">--closed-scope</span>
+          <span class="cmd-chip">exit 0 / 1 / 2</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig verify --snapshot v2 -H
+<span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反、1 件の判定不能
+  <span class="tok-err">✗</span> BillingRules.balanced violated at inv_2
+    subtotal(1000) - discount(300) != total(800)
+    at <span class="tok-str">src/billing.ts:12-18</span> <span class="tok-muted">[observed / static_analysis]</span>
+  <span class="tok-str">?</span> BillingRules.refund_cap undetermined at inv_2
+    missing_slots: [inv_2.refunded] → 次手: <span class="tok-type">archsig plan-obs --from h_ver_a41c -H</span></pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/">実践ユースケース：仕様・層規約チェック →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL：archsig-spec-check →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch01-atoms-laws-theories/">AAT 第1章：Atom と Law →</a>
+        </div>
+      </article>
+
+      <article id="plan-obs" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">02 · PLAN-OBS</span>
+          <h3>最小観測計画とログからのモデル復元（<code>archsig plan-obs</code>）</h3>
+        </div>
+        <p>
+          未読コードに対して推測合格を出さず、結論確定に必要な最小の未観測スロット（<code>--from</code>）、複数解釈を絞る適応決定木（<code>--interpretation --adaptive</code>）、入出力ログからの最小 Hankel モデル復元（<code>--from-trace</code>）を計算します。
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">plan-obs --from HANDLE</span>
+          <span class="cmd-chip">--interpretation ID --adaptive</span>
+          <span class="cmd-chip">--from-trace ID</span>
+          <span class="cmd-chip">--check-fibers</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig plan-obs --from h_ver_a41c -H
+<span class="tok-type">[ESTABLISHED]</span> plan-obs (exit 0) — 必要な最小追加観測 1 件
+  #1 <span class="tok-str">inv_2.refunded</span> を確認 <span class="tok-muted">（BillingRules.refund_cap を確定; cost=1）</span>
+  next_actions: <span class="tok-type">観測値を record → verify --snapshot v2 を再実行</span>
+
+<span class="tok-muted">$</span> archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality -H
+<span class="tok-type">[ESTABLISHED]</span> 最小 Hankel 実現を復元（state_dim=2, Q 上で厳密一致）</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/">実践ユースケース：段階観測とログ復元 →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL：archsig-observe →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch20-observation-sufficiency/">AAT 第20章：観測十分性 →</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">03–04 // 最小修復と合成</span>
+        <h2 style="color:#f4f7fa;">最小コストの修復案を算出し、並行 PR 合流と段階移行を検証する。</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../architecture/">SHIGURE ソルバ構成を見る →</a>
+    </div>
+
+    <div class="engine-grid" style="margin-top:0;">
+      <article id="solve" class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">03 // アリアドネ最小修復・診断</span>
+        <h3><code>archsig solve</code> — 最小修復、却下理由、将来要件比較</h3>
+        <p>
+          固定項目（<code>fix</code>）とコストつき変更許容（<code>allow</code>）を宣言すると、最小変更範囲・最小コストの修復候補（<code>--optimize scope,cost</code>）、指定案が落ちる全理由（<code>--why-not</code>）、最小矛盾ルール診断（<code>--diagnose</code>）、将来要件耐性比較（<code>--future-req</code>）を計算します。
+        </p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve --change BillingRules.fix_pair \
+    --snapshot v2 --optimize scope,cost -H
+<span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — パレート最適な修復候補 2 件
+  <span class="tok-type">h_sol_7f10#0</span> inv_2.discount = 200 <span class="tok-muted">(scope=1, cost=1)</span>
+  h_sol_7f10#1 inv_2.total    = 700 <span class="tok-muted">(scope=1, cost=2)</span>
+
+<span class="tok-muted">$</span> archsig solve --change CellZR.fix_z --diagnose -H
+<span class="tok-err">[REFUTED]</span> Z 上で不能（2*z == 1）; Q 上では可解（z = 1/2）</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">--optimize scope,cost</span>
+          <span class="engine-tag">--why-not ASSIGN</span>
+          <span class="engine-tag">--diagnose</span>
+          <span class="engine-tag">--future-req DECL</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/use-cases/">実践ユースケース：修復と診断 →</a>
+          <a class="engine-link" href="../skills/">SKILL：archsig-design-explore →</a>
+          <a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT 第11章：アリアドネ相対修復 →</a>
+        </div>
+      </article>
+
+      <article id="compose" class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">04 // 複数 PR 合流・内部置換・段階移行</span>
+        <h3><code>archsig compose</code> — 並行 PR・公開 API 等価性・ロールアウト</h3>
+        <p>
+          単体では通る複数 PR / エージェント変更の合流整合性（<code>--merge</code>）、チーム別サブシステムモデルの統合（<code>--assemble</code>）、公開 API 境界背後の内部リファクタ等価性（<code>--internal-replace</code>）、無停止段階移行パス（<code>--migrate</code>）を検証します。
+        </p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1#0 h_pr2#0 -H
+<span class="tok-type">[ESTABLISHED]</span> compose --merge (exit 0) — 共有不変条件が成立
+
+<span class="tok-muted">$</span> archsig compose --internal-replace \
+    --expose LegacyApi.pub --before-law LegacyApi \
+    --after-law RefactoredApi -H
+<span class="tok-type">[ESTABLISHED]</span> 公開境界 pub 背後で観測振る舞いが一致
+
+<span class="tok-muted">$</span> archsig compose --migrate OrgRules.rollout --max-steps 2 -H
+<span class="tok-type">[ESTABLISHED]</span> 橋渡し上限内の 2 段階移行パスを 1 件確認</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">compose --merge</span>
+          <span class="engine-tag">compose --assemble</span>
+          <span class="engine-tag">compose --internal-replace</span>
+          <span class="engine-tag">compose --migrate</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/use-cases/">実践ユースケース：合流と段階移行 →</a>
+          <a class="engine-link" href="../skills/">SKILL：archsig-diff-check →</a>
+          <a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">AAT 第10章：Descent →</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">05–06 // 差分追跡・矛盾整理・外部連携</span>
+        <h2>変更後の影響範囲を最小限に絞り、多ソース矛盾を整理し、TLA+ と HTML 可視化へ繋ぐ。</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../docs/tla/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">TLA+ 双方向連携ガイド →</a>
+    </div>
+
+    <div class="qs-steps" style="margin-bottom:36px;">
+      <article id="diff-triage" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">05 · DIFF &amp; TRIAGE</span>
+          <h3>差分影響追跡と多ソース矛盾トリアージ（<code>archsig diff</code>・<code>archsig triage</code>）</h3>
+        </div>
+        <p>
+          <code>archsig.lock</code> が SHA-256 ハッシュと行範囲を追跡するため、<code>diff --impact</code> で編集影響を受けるルールだけを再確認できます。<code>triage</code> は由来を混ぜずに <code>static_analysis</code> と <code>llm_candidate</code> の食い違いを最小矛盾集合（MUS）で順位付けします。
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig diff --impact</span>
+          <span class="cmd-chip">archsig diff v1 v2</span>
+          <span class="cmd-chip">archsig lock --relocate</span>
+          <span class="cmd-chip">archsig triage</span>
+          <span class="cmd-chip">triage --aliases</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig diff --impact --changed src/billing.ts -H
+<span class="tok-type">[ESTABLISHED]</span> 影響を受けるルール 2 件: BillingRules.balanced, BillingRules.refund_cap
+
+<span class="tok-muted">$</span> archsig triage --snapshot v2 -H
+<span class="tok-err">[REFUTED]</span> triage (exit 1) — 最小矛盾集合（MUS）1 件
+  #1 <span class="tok-str">[high_llm_candidate]</span> static_analysis vs llm_candidate
+     inv_2.discount: 300 (<span class="tok-str">src/billing.ts:12-18</span>) vs 10 (<span class="tok-str">src/cfg.ts:4-6</span>)</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/use-cases/">実践ユースケース：影響範囲とトリアージ →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/">SKILL：archsig-diff-check →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch19-observation-revision/">AAT 第19章：観測改訂と多ソース統合 →</a>
+        </div>
+      </article>
+
+      <article id="tla-viz" class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">06 · TLA+ &amp; 可視化</span>
+          <h3>TLA+ 双方向往復と単体 HTML 可視化（<code>archsig tla</code>・<code>archsig-visualize</code>）</h3>
+        </div>
+        <p>
+          ガード付き並行遷移を TLA+/TLC へ自動出力（<code>tla export</code>）し、TLC の検証結果や反例トレースを有限範囲の根拠つきで <code>.archmap</code> へ取り戻します（<code>tla ingest</code>）。さらに <code>archsig-visualize</code> でルールとコード行を双方向リンクした単体 HTML 図を生成できます。
+        </p>
+        <div class="cmd-chips" style="margin-bottom:14px;">
+          <span class="cmd-chip">archsig tla export</span>
+          <span class="cmd-chip">archsig tla ingest</span>
+          <span class="cmd-chip">デッドロック検査既定 ON</span>
+          <span class="cmd-chip">archsig-visualize</span>
+        </div>
+<pre class="qs-code"><span class="tok-muted">$</span> archsig tla export --law-module SafeRules --snapshot v0 \
+    --bound bal=0..12 --param inc.d=1..4 --out .archsig/tla/v0 -H
+<span class="tok-type">[ESTABLISHED]</span> SafeRules.tla, SafeRules.cfg, tla-mapping.json を出力
+
+<span class="tok-muted">$</span> archsig tla ingest --mapping .archsig/tla/v0/tla-mapping.json \
+    --tlc-log .archsig/tla/v0/tlc.log --map maps/claim.archmap --snapshot tla_v0 -H
+<span class="tok-type">[ESTABLISHED]</span> TLC 判定を取り込み（proof_scope.bounded=true, via=runtime_observation）</pre>
+        <div class="pane-actions" style="margin-top:16px;">
+          <a class="engine-link" style="color:var(--seiji);" href="../docs/tla/">Docs：TLA+ 双方向連携 →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../skills/#visualize-spotlight">SKILL：archsig-visualize →</a>
+          <a class="engine-link" style="color:var(--seiji);" href="../../aat/ch24-uniform-finiteness/">AAT 第24章：多項式操作の一様有限性 →</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="arch-next-grid">
+      <a class="arch-next-card" href="../quickstart/">
+        <span class="coord">ハンズオン // 5 分</span>
+        <h3>クイックスタート →</h3>
+        <p>ファイル横断バグに対して <code>verify</code>・<code>plan-obs</code>・<code>solve --optimize</code> を 5 分で体験。</p>
+      </a>
+      <a class="arch-next-card" href="../skills/">
+        <span class="coord">AI ワークフロー // 同梱 6 SKILL</span>
+        <h3>同梱 SKILLs →</h3>
+        <p>Claude Code・Codex・Cursor・Antigravity に PRD を渡してこれらを自動実行。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/cli/">
+        <span class="coord">リファレンス // 全 16 コマンド</span>
+        <h3>CLI コマンドリファレンス →</h3>
+        <p>全 16 コマンド、20 個の共通フラグ、ハンドル連鎖（<code>h_...#0</code>）、終了コード一覧。</p>
+      </a>
+    </div>
+  </div>
+</section>

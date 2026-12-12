@@ -62,16 +62,17 @@ SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と 
 
 ## 3. サイトB：ArchSig v0.6.0（現代和建築のプロダクトサイト）
 
-ヘッダーナビ: `Why` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` ｜ 右端: `EN / 日本語` + `Research ↗`
+ヘッダーナビ: `Why` / `Features` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` ｜ 右端: `EN / 日本語` + `Research ↗`
 
-### プロダクト面（5ページ × 日英）
+### プロダクト面（6ページ × 日英）
 
 | EN Route | JA Route | Layout | Role |
 | --- | --- | --- | --- |
-| `/archsig/` | `/ja/archsig/` | `archsig.njk` | Landing（ヒーロー・ライブタブ標本・4大機能・比較表・6 SKILLs・インストール） |
+| `/archsig/` | `/ja/archsig/` | `archsig.njk` | Landing（ヒーロー・ワークフロー図・4大機能サマリ・インストール・各面導線） |
 | `/archsig/why/` | `/ja/archsig/why/` | `archsig.njk` | Why ArchSig?（`WHY_ARCHSIG.{md,jp.md}`） |
+| `/archsig/features/` | `/ja/archsig/features/` | `archsig.njk` | Features（6大機能領域：verify / plan-obs / solve / compose / diff・triage / TLA+・可視化） |
 | `/archsig/architecture/` | `/ja/archsig/architecture/` | `archsig.njk` | Architecture（三層分離・Unified DSL 7プリミティブ・Rust SHIGURE エンジン・`archsig.lock` SSOT） |
-| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の15分・billing デモ：`02-quickstart.md`） |
+| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の5分・billing デモ：`02-quickstart.md`） |
 | `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（6本の同梱 SKILL ガイド・選択マトリクス・`archsig-visualize` 可視化デモ統合） |
 
 ### Docs ハブ（左サイドバー付き・7ページ × 日英）
