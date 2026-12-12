@@ -96,19 +96,23 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
   </div>
 </section>
 
-<section class="arch-light-band surface-arch-light">
+<section class="arch-hero surface-arch-pipeline">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // PIPELINE WALKTHROUGH — STEP 01 → STEP 02</span>
-        <h2>Three input files lower into one immutable UnifiedIR.</h2>
+        <span class="coord">01 // END-TO-END PIPELINE — STEP 01 → STEP 05</span>
+        <h2>From 3 Unified DSL files to deterministic, auditable output.</h2>
       </div>
-      <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">Full Syntax &amp; 7-Primitive Reference →</a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../docs/dsl/">DSL Reference →</a>
+        <a class="btn btn-arch-ghost" href="../features/">All 31 Capabilities →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
+      </div>
     </div>
 
     <div class="qs-step-head" style="margin-bottom:16px;">
-      <span class="qs-step-num">STEP 01 · INPUT</span>
-      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em;">Write vocabulary, rules, and externally observed code facts in 3 Unified DSL files</h3>
+      <span class="engine-ir-pill is-core">STEP 01 · INPUT</span>
+      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em; color:#f4f7fa;">Write vocabulary, rules, and externally observed code facts in 3 Unified DSL files</h3>
     </div>
 
     <div class="arch-flow-grid">
@@ -153,8 +157,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
       <span class="type-pill"><strong>Code-Anchored</strong> · synced to real source lines via archsig.lock</span>
     </div>
 
-    <div style="display:flex; justify-content:center; margin:24px 0;" aria-hidden="true">
-      <span class="qs-step-num">↓ STEP 02 · PARSE, TYPE-CHECK &amp; LOWER (archsig-lang → archsig-ir)</span>
+    <div style="display:flex; justify-content:center; margin:24px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 02 · PARSE, TYPE-CHECK &amp; LOWER (archsig-lang → archsig-ir)</span>
     </div>
 
     <div class="primitive-card" aria-label="Step 02: Lowering into immutable 8-element UnifiedIR">
@@ -173,23 +177,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
 }</pre>
     </div>
 
-    <p style="margin:16px 0 0; font-size:0.88rem; color:var(--sumi-soft);">When your system declares API boundaries (<code>expose</code>), state transitions, cross-service correspondences, or staged migrations, <code>archsig-ir</code> populates the remaining four IR elements automatically. See all 7 primitives in the <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL Reference →</a></p>
-  </div>
-</section>
-
-<section class="arch-hero surface-arch-dark">
-  <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">02 // SHIGURE ENGINE EXECUTION — STEP 03 → STEP 05</span>
-        <h2 style="color:#f4f7fa;">Classify, dispatch, solve, and emit deterministic output.</h2>
-      </div>
-      <div class="pane-actions">
-        <a class="btn btn-arch-ghost" href="../features/">All 31 Capabilities →</a>
-        <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
-      </div>
-    </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:10px;">Once <code>UnifiedIR</code> is constructed, the Rust SHIGURE engine (grounded in Lean-proved <code>Formal/SHIGURE/</code>) classifies every subproblem, routes it across <strong>25 exact backends</strong>, computes exact verdicts or minimal repairs, and emits deterministic JSON chained by typed handles (<code>h_...</code>).</p>
+    <p style="margin:16px 0 0; font-size:0.88rem; color:#a9bacb;">When your system declares API boundaries (<code>expose</code>), state transitions, cross-service correspondences, or staged migrations, <code>archsig-ir</code> populates the remaining four IR elements automatically. See all 7 primitives in the <a href="../docs/dsl/" style="color:var(--seiji-bright); font-weight:600; text-decoration:underline;">Unified DSL Reference →</a></p>
 
     <div class="engine-ir-bar" aria-label="Rust SHIGURE workspace pipeline">
       <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
@@ -300,7 +288,7 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // RUST WORKSPACE — tools/archsig/Cargo.toml</span>
+        <span class="coord">02 // RUST WORKSPACE — tools/archsig/Cargo.toml</span>
         <h2>8-Crate Rust Workspace Architecture.</h2>
       </div>
       <a href="../features/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">Explore All 31 Capabilities →</a>

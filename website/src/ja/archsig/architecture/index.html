@@ -96,19 +96,23 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
   </div>
 </section>
 
-<section class="arch-light-band surface-arch-light">
+<section class="arch-hero surface-arch-pipeline">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // パイプライン解説 — STEP 01 → STEP 02</span>
-        <h2>語彙・ルール・事実を 3 ファイルで書き、1 つの UnifiedIR へ降下する。</h2>
+        <span class="coord">01 // エンドツーエンド・パイプライン — STEP 01 → STEP 05</span>
+        <h2>3 つの Unified DSL ファイルから、厳密求解・決定論的出力までを一気通貫で追う。</h2>
       </div>
-      <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">全文法・7 構文リファレンス →</a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../docs/dsl/">全文法・7 構文 →</a>
+        <a class="btn btn-arch-ghost" href="../features/">全 31 機能を見る →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論 ↗</a>
+      </div>
     </div>
 
     <div class="qs-step-head" style="margin-bottom:16px;">
-      <span class="qs-step-num">STEP 01 · 入力</span>
-      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em;">語彙・ルール・外部抽出したコードの事実を 3 つの Unified DSL ファイルに書く</h3>
+      <span class="engine-ir-pill is-core">STEP 01 · 入力</span>
+      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em; color:#f4f7fa;">語彙・ルール・外部抽出したコードの事実を 3 つの Unified DSL ファイルに書く</h3>
     </div>
 
     <div class="arch-flow-grid">
@@ -153,8 +157,8 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
       <span class="type-pill"><strong>実コード同期</strong> · 行範囲アンカーと archsig.lock で自動追従</span>
     </div>
 
-    <div style="display:flex; justify-content:center; margin:24px 0;" aria-hidden="true">
-      <span class="qs-step-num">↓ STEP 02 · 構文解析・型検査・IR 降下（archsig-lang → archsig-ir）</span>
+    <div style="display:flex; justify-content:center; margin:24px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 02 · 構文解析・型検査・IR 降下（archsig-lang → archsig-ir）</span>
     </div>
 
     <div class="primitive-card" aria-label="Step 02: 8 要素の不変 UnifiedIR への降下">
@@ -173,23 +177,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
 }</pre>
     </div>
 
-    <p style="margin:16px 0 0; font-size:0.88rem; color:var(--sumi-soft);">公開境界（<code>expose</code>）・状態遷移・サービス間対応・段階移行を宣言すると、残りの 4 要素も <code>archsig-ir</code> が自動展開します。全 7 構文は <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL リファレンス →</a> をご覧ください。</p>
-  </div>
-</section>
-
-<section class="arch-hero surface-arch-dark">
-  <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">02 // SHIGURE エンジン実行 — STEP 03 → STEP 05</span>
-        <h2 style="color:#f4f7fa;">分類・振り分け・厳密求解・決定論的出力までを一気通貫で処理する。</h2>
-      </div>
-      <div class="pane-actions">
-        <a class="btn btn-arch-ghost" href="../features/">全 31 機能を見る →</a>
-        <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論を見る ↗</a>
-      </div>
-    </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:10px;">構成された <code>UnifiedIR</code> を受け取った Rust 製 SHIGURE エンジン（Lean 証明済み <code>Formal/SHIGURE/</code> 根拠）は、部分問題を自動分類して <strong>25 の厳密バックエンドへ振り分け</strong>、検証・修復を計算し、型付きハンドル（<code>h_...</code>）付きの正規 JSON を出力します。</p>
+    <p style="margin:16px 0 0; font-size:0.88rem; color:#a9bacb;">公開境界（<code>expose</code>）・状態遷移・サービス間対応・段階移行を宣言すると、残りの 4 要素も <code>archsig-ir</code> が自動展開します。全 7 構文は <a href="../docs/dsl/" style="color:var(--seiji-bright); font-weight:600; text-decoration:underline;">Unified DSL リファレンス →</a> をご覧ください。</p>
 
     <div class="engine-ir-bar" aria-label="Rust SHIGURE ワークスペース構成">
       <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
@@ -300,7 +288,7 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // RUST ワークスペース — tools/archsig/Cargo.toml</span>
+        <span class="coord">02 // RUST ワークスペース — tools/archsig/Cargo.toml</span>
         <h2>8 クレート構成の Rust ワークスペース。</h2>
       </div>
       <a href="../features/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">全 31 機能を見る →</a>
