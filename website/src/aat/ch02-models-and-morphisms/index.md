@@ -414,4 +414,4 @@ For rings and modules as well, reading back the operations of Example 1.6 recove
 
 We now have the objects and morphisms to be restricted and assembled locally in the next chapter. In subsequent parts, when families of realizations are represented geometrically, the original semantics will always be recovered via comparison with the independent objects and all morphisms constructed here.
 
-[Previous: Chapter 1](../ch01-atoms-laws-theories/) · [Part I](../) · [Next: Chapter 3 — Contexts and Local Models](../ch03-contexts-and-local-models/)
+[Part I](../#part-i-foundations-of-laws-and-meaning-chapters-13-appendix-a) · [Common Notation](../notation/)

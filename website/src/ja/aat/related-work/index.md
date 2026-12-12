@@ -21,7 +21,7 @@ AAT（代数的アーキテクチャ論）は、**Atom** と **Law** から相�
 
 部品の接続を対象とすると、振舞いの適合性が問題になる。**Allen と Garlan の Wright**（[AG97, §§8.1–8.2, 定義8.1.2・定理8.2.3](https://ix.cs.uoregon.edu/~michal/Classes/f01/fsv/papers/Allen-Garlan.pdf)）は、component の port と connector の role・glue を CSP によって記述し、保守的かつ deadlock-free な connector へ適合する port を接続したときの deadlock-free 性を示す。
 
-**AAT の寄与：** 型付き Atom 語彙と正の論理の Law（[第I部](../ch01-atoms-laws-theories/)）から出発し、係数環上の実現（[第II部](../ch04-coefficient-realizations/)）へ移行することで、Law の充足を方程式とイデアルが定める幾何的な零点条件として表す。これにより、意味保存変更の空間（[第III部](../ch07-semantic-changes-and-composition/)）、固定部分と許可範囲に相対的な修復（[第11章](../ch11-ariadne-relative-repairs/)）、reading と係数に沿う輸送（[第14章](../ch14-transport-along-readings/)）、構成経路の比較（[第15章](../ch15-generated-comparisons/)）を同一の幾何の上で扱う。
+**AAT の寄与：** 型付き Atom 語彙と正の論理の Law（[第I部](../ch01-atoms-laws-theories/)）から出発し、係数環上の実現（[第II部](../ch04-coefficient-realizations/)）を構成する。[第5章](../ch05-quantities-and-law-geometry/)では、入力と定義可能性が固定構造から決まる等式 Law について、残差イデアルの消滅によって充足条件を表す。これにより、意味保存変更の空間（[第III部](../ch07-semantic-changes-and-composition/)）、固定部分と許可範囲に相対的な修復（[第11章](../ch11-ariadne-relative-repairs/)）、reading と係数に沿う輸送（[第14章](../ch14-transport-along-readings/)）、構成経路の比較（[第15章](../ch15-generated-comparisons/)）を同一の幾何の上で扱う。
 
 ## 2. 局所整合性とコホモロジー的障害
 
@@ -35,19 +35,19 @@ AAT（代数的アーキテクチャ論）は、**Atom** と **Law** から相�
 
 読取りに残すべき情報は答えたい問いに応じて変わる。**Cousot と Cousot の抽象解釈**（[CC77, §§5–7, pp. 240–243](https://www.di.ens.fr/~cousot/publications.www/CousotCousot-POPL-77-ACM-p238--252-1977.pdf)）は具体領域と抽象領域を順序構造で結び、局所的な近似から大域的不動点計算の健全性を導く。**Giacobazzi ら**（[GRS00, §3, p. 372](https://www.sci.unich.it/~scozzari/paper/JACM00.pdf)）は抽象化と意味操作の可換性（completeness）を不動点結果の completeness と区別した。
 
-**AAT の寄与：** 近似の上界ではなく、[第VI部（第17–21章）](../ch17-occurrence-identity/)において、欠測・開領域のもとで何が確定し次に何を読むべきか（[第18章](../ch18-partial-presentations/)）、観測改訂時の最小無効化錐と最小由来支持（[第19章](../ch19-observation-revision/)）、観測の核条件による十分性と局所可視性・最小公開補完（[第20章](../ch20-observation-sufficiency/)）、さらに必要情報の構成可能な層別化・凍結範囲の三項保存則・整数修復の核条件・許可範囲と観測費用の同時最適化（[第21章](../ch21-repair-and-observation/)）を精密に特徴づける。
+**AAT の寄与：** [第VI部（第17–21章）](../ch17-occurrence-identity/)において、欠測・開領域のもとで何が確定し次に何を読むべきか（[第18章](../ch18-partial-presentations/)）、観測改訂時の無効化錐と包含極小な由来支持（[第19章](../ch19-observation-revision/)）、観測の核条件による十分性と局所可視性・最小公開補完（[第20章](../ch20-observation-sufficiency/)）、さらに必要情報の構成可能な層別化・凍結範囲の三項保存則・整数修復の核条件・許可範囲と観測費用の同時最適化（[第21章](../ch21-repair-and-observation/)）を精密に特徴づける。
 
 ## 4. 輸送と基底変換
 
 schema を変えればデータもそれに沿って移す必要がある。**Spivak の functorial data migration**（[Spivak12, §§3.2・3.4–3.5・4, 命題4.2.1・4.3.1](https://arxiv.org/pdf/1009.1166v3)）は schema の関手に沿う制限 $\Delta$ とその左右随伴 $\Sigma, \Pi$ による三つの移送関手を構成する。**Schultz らの algebraic database**（[SSVW17, §§6–9](https://arxiv.org/pdf/1602.03501v3)）は型・演算・方程式を proarrow equipment の二重圏へ統合した。合成経路の比較における mate と Beck–Chevalley 条件は **Shulman の framed bicategory**（[Shulman08, §13, 定義13.11](https://tac.mta.ca/tac/volumes/20/18/20-18.pdf)）および fibred category の標準理論（[Stacks, Tag 02XJ](https://stacks.math.columbia.edu/tag/02XJ)）に基礎をもつ。
 
-**AAT の寄与：** [第14章](../ch14-transport-along-readings/)で、理論解釈・reading・係数環の射の三方向に沿う輸送を複製・テンソル・有限局所自由多項式の各実現方式で統一的に構成し、部分操作の定義域交差に生じる $\mathrm{Tor}$ 障害を明示的に扱う。[第15章](../ch15-generated-comparisons/)では生成比較を可逆射と正規化冪等射へ因子分解し、比較経路の可換性と正規形を与える。
+**AAT の寄与：** [第14章](../ch14-transport-along-readings/)で、理論解釈・reading・係数環の射の三方向に沿う輸送を複製・テンソル・有限局所自由多項式の各実現方式で統一的に構成し、部分操作の定義域交差に生じる $\mathrm{Tor}$ 障害を明示的に扱う。[第15章](../ch15-generated-comparisons/)では随伴から比較射を構成し、その可逆性を調べる。さらに、同型な比較射に冪等射による正規化を施すと、Karoubi 圏で対応する像の間に同型が得られることを示す。
 
 ## 5. lens・更新と比較を保つ変更
 
 view の更新では読取りに現れない情報の扱いが要となる。**Bancilhon と Spyratos**（[BS81, §§3・5・7, 定理5.6・7.1](https://www.inf.unibz.it/franconispace/lib/exe/fetch.php?media=organisation%3Asakt%3A2013%3A5.pdf)）は非可視情報を complement として固定し、一意な translation を定めた。**Foster らの lens**（[FGMPS04, §3.1, 定義3.1.2–3.1.3](https://www.cis.upenn.edu/~bcpierce/papers/newlenses-full.pdf)）は `get`/`put` 法則による双方向変換を公理化し、**Johnson・Rosebrugh・Wood**（[JRW12, §§3–4, 命題3.1–3.2・4.3](https://mta.ca/~rrosebru/articles/Lens2Cambridge.pdf)）はこれを complement と split opfibration に関係づけた。
 
-**AAT の寄与：** 全域 lens と状態付きプロトコルを意味の対象の具体例として位置づけ、商・対称性のもとでの可逆変更と持ち上げを分裂短完全列や groupoid のファイバーとして分類する（[第9章](../ch09-quotients-symmetry-and-lifts/)）。操作による状態の結びつきが隠れた状態の変更自由度をどう決めるかを統一的に導く。
+**AAT の寄与：** 全域 lens と状態付きプロトコルを意味の対象の具体例として位置づけ、持ち上げ可能な可視変更の群への射影が定める群拡大を調べる。個々の変更の持ち上げを分類し、合成を保つ持ち上げの選択にどのような障害があるかを示す（[第9章](../ch09-quotients-symmetry-and-lifts/)）。操作による状態の結びつきが隠れた状態の変更自由度をどう決めるかを統一的に導く。
 
 ## 6. 表示・局所再構成・有限決定
 
@@ -57,4 +57,4 @@ view の更新では読取りに現れない情報の扱いが要となる。**B
 
 ## まとめ：Rising Sea としての位置づけ
 
-AAT の寄与は、個別の検証問題を場当たり的に符号化することではなく、実現・意味保存変更・相対修復・コホモロジーおよび整数障害・観測十分性・有限再構成を一つの相対幾何の基礎（**Rising Sea**）の上で統一的に構成し、各構成を結ぶ定理群を与えた点にある。
+AAT の寄与は、実現・意味保存変更・相対修復・コホモロジーおよび整数障害・観測十分性・有限再構成を一つの相対幾何の基礎（**Rising Sea**）の上で統一的に構成し、各構成を結ぶ定理群を与えた点にある。

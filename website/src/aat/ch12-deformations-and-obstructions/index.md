@@ -33,14 +33,14 @@ On these based charts, coefficient rings represent semantic records as follows:
 
 Next, a **square-zero extension**
 $0\to M\to R'\xrightarrow\pi R\to0$
-is a surjective homomorphism $\pi$ of $k$-algebras whose kernel $M$ satisfies $M^2=0$. A **scheme-point lift** of a reduced point $x:A\to R$ is a $k$-algebra morphism $x':A\to R'$ satisfying $\pi x'=x$; the totality of such lifts forms a set. By contrast, a lift of a realization forgetting the choice of basis consists of an object $X'$ over $R'$ together with a reduction isomorphism $X'\otimes_{R'}R\cong X$, forming a groupoid whose morphisms are all comparison morphisms preserving the reduction isomorphism. In the sections below, we keep these two lifting problems clearly distinguished.
+is a surjective homomorphism $\pi$ of $k$-algebras whose kernel $M$ satisfies $M^2=0$. A **scheme-point lift** of a given $R$-point $x:A\to R$ is a $k$-algebra morphism $x':A\to R'$ satisfying $\pi x'=x$; the totality of such lifts forms a set. By contrast, a lift of a realization forgetting the choice of basis consists of an object $X'$ over $R'$ together with a reduction isomorphism $X'\otimes_{R'}R\cong X$, forming a groupoid whose morphisms are all comparison morphisms preserving the reduction isomorphism. In the sections below, we keep these two lifting problems clearly distinguished.
 
 ## 12.2 Local Lifting, Primitive Residuals, and the Cotangent Complex
 
 In this section we construct the obstruction to lifting scheme points along square-zero extensions using primitive residuals and the cotangent complex $L_{A/k}$.
 
 **Theorem 12.2 (Local lifting and designated obstruction).**
-For any quotient ring $A=P/I$ and reduced point $x:A\to R$ in Setup 12.1, one can construct from primitive residuals a designated obstruction class independent of the choice of ambient lift:
+For any quotient ring $A=P/I$ and $R$-point $x:A\to R$ in Setup 12.1, one can construct from primitive residuals a designated obstruction class independent of the choice of ambient lift:
 
 **Equation (12.1)**
 
@@ -51,7 +51,7 @@ For any quotient ring $A=P/I$ and reduced point $x:A\to R$ in Setup 12.1, one ca
  {\mathop{\mathrm{im}}\nolimits(\mathop{\mathrm{Hom}}\nolimits_A(\Omega_{P/k}\otimes_PA,M))},
 ```
 
-where $A$ acts on $M$ via the reduced point $x$. Vanishing of this obstruction class is equivalent to the existence of a scheme-point lift $x':A\to R'$ satisfying the Laws, and when nonempty, the set of all lifts is a torsor under $\mathop{\mathrm{Der}}\nolimits_k(A,M)$. Moreover, on the finite semantic charts of Setup 12.1, this correspondence naturally identifies with semantic lifts preserving the fixed data including bases and identifications.
+where $A$ acts on $M$ via the $R$-point $x$. Vanishing of this obstruction class is equivalent to the existence of a scheme-point lift $x':A\to R'$ satisfying the Laws, and when nonempty, the set of all lifts is a torsor under $\mathop{\mathrm{Der}}\nolimits_k(A,M)$. Moreover, on the finite semantic charts of Setup 12.1, this correspondence naturally identifies with semantic lifts preserving the fixed data including bases and identifications.
 
 **Construction and proof.**
 First, for each variable $x_\lambda$, choose an arbitrary lift to $R'$ of the image $x(\overline{x_\lambda})\in R$ of its residue class $\overline{x_\lambda}\in A$, defining a $k$-algebra morphism $\widetilde x:P\to R'$ (an ambient lift). For any $f\in I$, $\pi(\widetilde x(f))=x(\overline f)=0$ implies $\widetilde x(f)\in M$, and since $M^2=0$, $I^2$ is sent to $0$. This induces a residual map $r:I/I^2\to M$. Moreover, for any $g\in P$ and $f\in I$, $\widetilde x(gf)=x(\overline g)r(f)$, so $r$ is $A$-linear.
@@ -75,7 +75,7 @@ Finally, we show agreement with semantic lifts on the finite semantic charts of 
 The following simple example illustrates higher-order lifting obstructions indistinguishable by tangent-space dimension alone, as well as the role of syzygies among redundant generators.
 
 **Example 12.3 (Squares, cubes, and redundant residuals).**
-Take $R=k[\epsilon]/(\epsilon^2)$, $R'=k[\epsilon]/(\epsilon^3)$, and the reduced point $x(t)=\epsilon$. Every ambient lift has the form $t\mapsto\epsilon+c\epsilon^2$ ($c\in k$). For the Law $t^2=0$, the residual is $(\epsilon+c\epsilon^2)^2=\epsilon^2$, which is nonzero regardless of the correction $c$, so no lift exists. By contrast, for the Law $t^3=0$, the residual is $0$ for every lift. Although both schemes have a $1$-dimensional tangent space at the origin, this lifting problem clearly distinguishes them. Moreover, even if one writes the ideal redundantly as $(t^2,t^3)$, the ideal itself is still $(t^2)$, and the relation $t\,[t^2]-[t^3]=0$ in the relation module links the two residuals; counting them as two independent obstructions is therefore erroneous.
+Take $R=k[\epsilon]/(\epsilon^2)$, $R'=k[\epsilon]/(\epsilon^3)$, and the $R$-point $x(t)=\epsilon$. Every ambient lift has the form $t\mapsto\epsilon+c\epsilon^2$ ($c\in k$). For the Law $t^2=0$, the residual is $(\epsilon+c\epsilon^2)^2=\epsilon^2$, which is nonzero regardless of the correction $c$, so no lift exists. By contrast, for the Law $t^3=0$, the residual is $0$ for every lift. Although both schemes have a $1$-dimensional tangent space at the origin, this lifting problem clearly distinguishes them. Moreover, even if one writes the ideal redundantly as $(t^2,t^3)$, the ideal itself is still $(t^2)$, and the relation $t\,[t^2]-[t^3]=0$ in the relation module links the two residuals; counting them as two independent obstructions is therefore erroneous.
 
 ## 12.3 Tangent Spaces, Smooth Points, and Singularities
 

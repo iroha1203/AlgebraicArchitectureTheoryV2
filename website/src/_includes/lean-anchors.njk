@@ -1,0 +1,10 @@
+{% set base = site.repository + '/blob/' + leanIndex.revision + '/Formal/SHIGURE/' %}
+{% for part in leanIndex.parts %}
+## Part {{ part.number }}
+
+| {{ '本文の節' if lang == 'ja' else 'Section' }} | {{ 'Lean 宣言とソース' if lang == 'ja' else 'Lean declaration and source' }} | {{ '監査登録' if lang == 'ja' else 'Audit' }} |
+| --- | --- | --- |
+{% for item in part.items -%}
+| [§{{ item.section }} {{ item[lang] }}](../{{ item.path }}/#{{ item.anchor[lang] }}) | [`{{ item.declaration }}`]({{ base }}{{ item.source }} "{{ item.source }}") | [{{ '登録行' if lang == 'ja' else 'Entry' }}]({{ base }}AxiomAudit/{{ item.audit }} "AxiomAudit/{{ item.audit }}") |
+{% endfor %}
+{% endfor %}

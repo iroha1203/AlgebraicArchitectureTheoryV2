@@ -1,6 +1,14 @@
 // site.js — Minimal progressive enhancement (tabs, copy buttons, auto TOC, mobile nav).
 
 document.addEventListener("DOMContentLoaded", () => {
+  const chapters = document.querySelector("[data-chapters]");
+  if (chapters) {
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const setChapterLayout = () => { chapters.open = !narrow.matches; };
+    setChapterLayout();
+    narrow.addEventListener("change", setChapterLayout);
+  }
+
   // 1. Mobile navigation drawer
   const menuBtn = document.querySelector("[data-menu-toggle]");
   const navLinks = document.querySelector("[data-nav-links]");

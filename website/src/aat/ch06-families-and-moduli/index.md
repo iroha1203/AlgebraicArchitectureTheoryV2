@@ -350,5 +350,4 @@ This generator marking is determined by applying operation words to the images o
 **Remark (Connection to spectral diagnostics).**
 In a multilinear operation of Equation (6.1), fixing all arguments except one to sections generated from $0$-ary terms produces a unary linear map. Forming endomorphisms by type-compatible composition, sums, and scalar multiples of these and the primitive unary linear operations, their characteristic polynomials descend to the quotient forgetting frames. [Section D.5 of Appendix D](../appendix-d-finite-roots-and-stalks/) constructs root diagnostics from these primitive formulas, and Section D.6 gives conditions for selecting a single root from a finite étale family of roots.
 
-[Part II](../) · [Notation](../notation/) ·
-[Next chapter: Geometry of Semantics-Preserving Changes and Composition](../ch07-semantic-changes-and-composition/)
+[Part II](../#part-ii-families-of-realizations-and-law-geometry-chapters-46-appendix-b) · [Common Notation](../notation/)

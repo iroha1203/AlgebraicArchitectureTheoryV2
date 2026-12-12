@@ -31,6 +31,12 @@
   border-right: 1px solid var(--rule-washi);
   font-size: 0.83rem;
 }
+.mono-sidebar summary {
+  cursor: pointer;
+  color: var(--ai);
+  font-weight: 600;
+  padding: 10px 0;
+}
 .mono-part-group { margin-bottom: 18px; }
 .mono-part-label {
   font-family: var(--font-mono);
@@ -120,6 +126,10 @@
 }
 .mono-article blockquote p:last-child { margin-bottom: 0; }
 .mono-article table {
+  /* Keep absolutely positioned KaTeX accessibility text inside the scroller. */
+  position: relative;
+  display: block;
+  overflow-x: auto;
   width: 100%;
   border-collapse: collapse;
   margin: 24px 0;
@@ -128,11 +138,14 @@
 }
 .mono-article th,
 .mono-article td {
+  overflow-wrap: normal;
   text-align: left;
   padding: 10px 12px;
   border-bottom: 1px solid var(--rule-washi);
   vertical-align: top;
 }
+.mono-article th:first-child:nth-last-child(3) { min-width: 9rem; }
+.mono-article th:nth-child(2):nth-last-child(2) { min-width: 14rem; }
 .mono-article th {
   font-family: var(--font-mono);
   font-size: 0.74rem;
@@ -249,12 +262,12 @@
 }
 @media (max-width: 900px) {
   .monograph-shell, .research-shell, .part-cards { grid-template-columns: minmax(0, 1fr); }
-  .mono-article table { display: block; overflow-x: auto; max-width: 100%; }
   .mono-sidebar {
     position: static;
     max-height: none;
     border-right: 0;
     border-bottom: 1px solid var(--rule-washi);
-    padding: 0 0 16px;
+    padding: 0;
   }
+  .monograph-shell { padding-top: 12px; gap: 20px; }
 }

@@ -56,21 +56,24 @@
     {%- set pn = aatNav | prevNext(page.url, langCode) %}
     <div class="monograph-shell">
       <aside class="mono-sidebar" aria-label="{{ 'SHIGURE モノグラフ目次' if isJaPage else 'SHIGURE Monograph Contents' }}">
-        {%- for grp in aatNav %}
-        <div class="mono-part-group">
-          <p class="mono-part-label">{{ grp.groupJa if isJaPage else grp.groupEn }}</p>
-          <ul class="mono-nav-list">
-            {%- for item in grp.items %}
-            {%- set itemUrl = langPrefix + item.path %}
-            <li>
-              <a href="{{ itemUrl | relTo(page.url) }}"{% if page.url == itemUrl %} aria-current="page"{% endif %}>
-                {{ item.ja if isJaPage else item.en }}
-              </a>
-            </li>
-            {%- endfor %}
-          </ul>
-        </div>
-        {%- endfor %}
+        <details data-chapters>
+          <summary>{{ 'モノグラフの目次' if isJaPage else 'Monograph contents' }}</summary>
+          {%- for grp in aatNav %}
+          <div class="mono-part-group">
+            <p class="mono-part-label">{{ grp.groupJa if isJaPage else grp.groupEn }}</p>
+            <ul class="mono-nav-list">
+              {%- for item in grp.items %}
+              {%- set itemUrl = langPrefix + item.path %}
+              <li>
+                <a href="{{ itemUrl | relTo(page.url) }}"{% if page.url == itemUrl %} aria-current="page"{% endif %}>
+                  {{ item.ja if isJaPage else item.en }}
+                </a>
+              </li>
+              {%- endfor %}
+            </ul>
+          </div>
+          {%- endfor %}
+        </details>
       </aside>
 
       <main id="main" class="mono-article">

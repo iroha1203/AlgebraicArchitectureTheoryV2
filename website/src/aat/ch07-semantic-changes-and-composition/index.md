@@ -4,19 +4,19 @@ lang: en
 navSection: aat
 monographLayout: true
 katex: true
-title: "Chapter 7: Semantic-Preserving Changes and Composition — AAT Monograph"
-heading: "Chapter 7: Semantic-Preserving Changes and Composition"
+title: "Chapter 7: Semantics-Preserving Changes and Composition — AAT Monograph"
+heading: "Chapter 7: Semantics-Preserving Changes and Composition"
 eyebrow: "Part III · Chapter 7"
-abstract: "Constructs the groupoid and simplicial nerve of all semantic-preserving morphisms across fixed theories, theory interpretations, changes of coefficients, and context restrictions, recovers them via mixed interpretations of comparison presentations, and represents linear polynomial change families as affine schemes and action groupoids."
-description: "Chapter 7 of the AAT Monograph: semantic-preserving morphisms, operation-word translation, comparison presentations, the nerve of composable changes, and affine/groupoid representations."
+abstract: "Constructs the groupoid and simplicial nerve of all semantics-preserving morphisms across fixed theories, theory interpretations, changes of coefficients, and context restrictions, recovers them via mixed interpretations of comparison presentations, and represents linear polynomial change families as affine schemes and action groupoids."
+description: "Chapter 7 of the AAT Monograph: semantics-preserving morphisms, operation-word translation, comparison presentations, the nerve of composable changes, and affine/groupoid representations."
 order: 109
 llmsLabel: "AAT Ch. 7: Semantic Changes and Composition"
 sourcePath: "docs/aat/algebraic_geometric_theory/part_3/chapter_7_semantic_changes_and_composition.md"
 ---
 
 A change from one realization to another is described by a pair consisting of a state map and a translation of operations.
-Both a map that forgets auxiliary state and a translation that splits a single operation into multiple stages are objects of the same notion of semantic-preserving change.
-In this chapter, we collect all semantic-preserving morphisms and construct their comparisons, composition, and variation along changes of coefficients and context restrictions.
+Both a map that forgets auxiliary state and a translation that splits a single operation into multiple stages are objects of the same notion of semantics-preserving change.
+In this chapter, we collect all semantics-preserving morphisms and construct their comparisons, composition, and variation along changes of coefficients and context restrictions.
 Furthermore, for realization modes in which state morphisms can be recovered from coordinates, we represent the totality of changes geometrically as affine schemes and action groupoids.
 
 ## 7.1 Morphisms Preserving Operations and Observations
@@ -98,7 +98,7 @@ We specify the semantic categories in which changes are taken, together with the
   When observations are fixed, the observation-value sort is also fixed by the translation.
 
 As a concrete example, consider a realization on the state space $X\times Z$ with operations $(x,z)\mapsto(T_e(x),L_e(x,z))$ and observation $o(x,z)=o_X(x)$.
-The projection onto the first component, $h(x,z)=x$, is a semantic-preserving morphism preserving all operations and observations.
+The projection onto the first component, $h(x,z)=x$, is a semantics-preserving morphism preserving all operations and observations.
 If $X$ is nonempty and $Z$ has two distinct elements, then $h$ is not injective.
 Such non-injective morphisms are treated on an equal footing as objects of the families of changes constructed below.
 
@@ -182,7 +182,7 @@ To obtain a semantic morphism for the refined language, one must explicitly decl
 
 ## 7.3 The Functor of All Changes and Comparison Presentations
 
-Here we introduce the groupoid $\mathcal C$ of changes whose objects are the semantic-preserving morphisms themselves.
+Here we introduce the groupoid $\mathcal C$ of changes whose objects are the semantics-preserving morphisms themselves.
 We then construct a comparison presentation by adjoining state-morphism symbols and preservation equations to the original two primitive presentations, and prove that its mixed interpretations recover all objects and comparison morphisms of $\mathcal C$ without omission.
 
 **Construction 7.4 (All changes and their comparisons).**
@@ -193,7 +193,7 @@ From the semantic category $\mathcal A(U,R)$ of Setup 7.1, define the maximal su
 \mathcal C(U,R)=\mathrm{Fun}([1],\mathcal A(U,R))^{\simeq}.
 ```
 
-An object of $\mathcal C$ is an arbitrary semantic-preserving morphism $h:A\to B$, and a morphism (comparison morphism) from $h$ to $h'$ is a pair of isomorphisms $(a:A\xrightarrow{\sim}A',\ b:B\xrightarrow{\sim}B')$ satisfying $bh=h'a$.
+An object of $\mathcal C$ is an arbitrary semantics-preserving morphism $h:A\to B$, and a morphism (comparison morphism) from $h$ to $h'$ is a pair of isomorphisms $(a:A\xrightarrow{\sim}A',\ b:B\xrightarrow{\sim}B')$ satisfying $bh=h'a$.
 We denote the source and target functors by $s,t:\mathcal C\to\mathcal M$.
 Change of coefficients and context restriction act componentwise on each vertex and edge of the diagram.
 Since their unit and composition comparisons agree componentwise with the comparison isomorphisms of the semantic category $\mathcal A$, $\mathcal C$ is also a pseudofunctor.
@@ -368,7 +368,7 @@ Arranging the images of the standard basis under $h_S$ determines a matrix $H_s$
 Conversely, any matrix $H_s$ defines such a linear natural map.
 
 Next, evaluating the preservation equations at the universal input $\boldsymbol x$ over the polynomial ring $S[\boldsymbol x]$ shows that the preservation equations hold over all $S$-algebras if and only if all monomial coefficients of the residual polynomials vanish (the converse is immediate by substitution).
-By [Lemma B.2](../appendix-b-coefficients-and-descent/), tuples of matrices satisfying this condition correspond bijectively to ring homomorphisms from the quotient ring $R[z_{s,ij}]/I_{A,B,u}$ to $S$.
+By [Lemma B.2](../appendix-b-coefficients-and-descent/), tuples of matrices satisfying this condition correspond bijectively to $R$-algebra homomorphisms from the quotient ring $R[z_{s,ij}]/I_{A,B,u}$ to $S$.
 Since reading out the matrices and evaluating the map symbols are mutually inverse, the entire morphism set of Theorem 7.6 is completely recovered.
 Moreover, sending coefficients along a ring homomorphism commutes with monomial expansion, so this correspondence is natural in $S$. $\square$
 

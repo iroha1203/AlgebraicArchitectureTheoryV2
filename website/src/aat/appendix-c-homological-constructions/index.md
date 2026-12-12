@@ -300,7 +300,7 @@ Set $A=M/(U\cap V)$ and consider the sequence formed by the diagonal and differe
 \qquad i([m])=([m]_U,[m]_V).
 ```
 
-Injectivity of $i$ follows because its kernel is $U\cap V$. If $p([x],[y])=0$, then $x-y=u+v$ for some $u\in U,v\in V$, so $m=x-u=y+v$ satisfies $i([m])=([x],[y])$. Surjectivity of $p$ is seen by taking $([x],0)$. Hence the sequence is short exact.
+The diagonal map from $M$ to $B$ has kernel $U\cap V$, so the induced map $i$ from $M/(U\cap V)$ is injective. If $p([x],[y])=0$, then $x-y=u+v$ for some $u\in U,v\in V$, so $m=x-u=y+v$ satisfies $i([m])=([x],[y])$. Surjectivity of $p$ is seen by taking $([x],0)$. Hence the sequence is short exact.
 
 Let $\partial$ be the connecting homomorphism obtained using a free resolution as in Section C.3; the relevant portion of the exact sequence is
 
