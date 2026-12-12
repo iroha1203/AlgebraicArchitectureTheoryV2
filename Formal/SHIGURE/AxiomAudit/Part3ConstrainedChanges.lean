@@ -785,6 +785,16 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedEvalua
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoefficientEvaluationLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignModTwoRecordedFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedMonomials
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedCoordinates
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedReadout
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedExtras
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedPrescription
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChart
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChartChange
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChartInverse
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedExample
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4379,7 +4389,32 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.coefficientMatrixFamily_map,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedLoop_nonidentity,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.coefficientEvaluation_nonidentity,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_modTwo_recordedFamily
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_modTwo_recordedFamily,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.supportedMonomialEquiv,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.supportedMonomialEquiv_coeff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedCoordinateEquiv,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedCoordinate_X,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_coordinates,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_entry,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_eq_of_entries,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_aeval,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_extra_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_witness,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedRawData_inverse,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedPrescribed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedPrescribed_pullback,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedChart_prescribed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedChart_evaluation,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedChart_witness,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedChart_change,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedChart_inverse_change,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.varyingParameter,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_unitValue,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_extra_iff,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_positive,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_negative
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
