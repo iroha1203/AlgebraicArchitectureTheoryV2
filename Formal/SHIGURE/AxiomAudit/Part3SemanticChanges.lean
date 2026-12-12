@@ -344,6 +344,18 @@ import Formal.SHIGURE.Part3.SemanticChanges.SetFixedCoefficientPasting
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveCoefficientBetween
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveContextComposition
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveMixedPasting
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedCoefficientUnits
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedCoefficientAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedCoefficientStages
+import Formal.SHIGURE.Part3.SemanticChanges.EvaluatedCoefficientNerve
+import Formal.SHIGURE.Part3.SemanticChanges.TensorNerveCoefficientCells
+import Formal.SHIGURE.Part3.SemanticChanges.TensorNerveTower
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveReadback
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveUnitLaws
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveStages
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedSupportedNerveUnits
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2535,7 +2547,38 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextPullback_comp,
   SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveContextUnit,
   SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveContextComposition,
-  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveCoefficientContext
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveCoefficientContext,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readUnit,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readTower,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readTower_left,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readTower_right,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readTower_assoc,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readStages_assoc,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readUnit_nerve,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readTower_nerve,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nativeTotalUnit_eq,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nativeTotalTower_eq,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nativeNerveTower,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedNerveFamily,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedSecondReadback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedUnit_readback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTower_readback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTower_left,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTower_right,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageSource,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageOne,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageTwo,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageOneRead,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageTwoRead,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageComparison,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.stageComparison_read,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedThirdReadback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTowerLeft,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTowerRight,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTower_assoc,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedUnit_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedTower_left,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedTower_right
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
