@@ -333,10 +333,7 @@
   border: 1px solid var(--kurotetsu-rule);
   margin-top: 36px;
 }
-.arch-stat {
-  background: #0a0f14;
-  padding: 18px 20px;
-}
+.arch-stat { background: #0a0f14; padding: 18px 20px; }
 .arch-stat-val {
   display: block;
   font-family: var(--font-mono);
@@ -504,11 +501,7 @@
   gap: 14px;
   margin-top: 24px;
 }
-.arch-essence-card {
-  background: #0a0f14;
-  border: 1px solid var(--kurotetsu-rule);
-  padding: 20px;
-}
+.arch-essence-card { background: #0a0f14; border: 1px solid var(--kurotetsu-rule); padding: 20px; }
 .arch-essence-card.is-archsig {
   border-color: rgba(79, 209, 197, 0.55);
   background: linear-gradient(180deg, rgba(79, 209, 197, 0.1) 0%, #0a0f14 100%);
@@ -621,27 +614,10 @@
   gap: 18px;
   margin-top: 24px;
 }
-.engine-card {
-  background: #0a0f14;
-  border: 1px solid var(--kurotetsu-rule);
-  padding: 24px;
-}
-.engine-card h3 {
-  margin: 8px 0 10px;
-  font-size: 1.12rem;
-  color: #f4f7fa;
-}
-.engine-card p {
-  margin: 0 0 14px;
-  font-size: 0.9rem;
-  color: #a6b7c8;
-  line-height: 1.65;
-}
-.engine-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.engine-card { background: #0a0f14; border: 1px solid var(--kurotetsu-rule); padding: 24px; }
+.engine-card h3 { margin: 8px 0 10px; font-size: 1.12rem; color: #f4f7fa; }
+.engine-card p { margin: 0 0 14px; font-size: 0.9rem; color: #a6b7c8; line-height: 1.65; }
+.engine-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .engine-tag {
   font-family: var(--font-mono);
   font-size: 0.71rem;
@@ -702,91 +678,46 @@
 }
 
 /* Quick Start Stepper */
-.qs-steps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-.qs-step {
-  background: rgba(250, 250, 248, 0.96);
-  border: 1px solid var(--rule-arch-strong);
-  padding: 26px 28px;
-}
-.qs-step-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.qs-step-num {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  padding: 4px 10px;
-  background: var(--kurotetsu);
-  color: var(--seiji-bright);
-  border-radius: 2px;
-}
-.qs-step h3 {
-  margin: 0;
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
-}
-.qs-step p {
-  margin: 0 0 14px;
-  font-size: 0.93rem;
-  color: var(--sumi-soft);
-}
-.qs-code {
-  margin: 12px 0 0;
-  background: #0a0f14;
-  color: #dce6ef;
-  padding: 16px 18px;
-  border: 1px solid var(--kurotetsu-rule);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.62;
-  overflow-x: auto;
-}
+.qs-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.qs-step { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); padding: 26px 28px; }
+.qs-step-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.qs-step-num { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; padding: 4px 10px; background: var(--kurotetsu); color: var(--seiji-bright); border-radius: 2px; }
+.qs-step h3 { margin: 0; font-size: 1.2rem; letter-spacing: -0.02em; }
+.qs-step p { margin: 0 0 14px; font-size: 0.93rem; color: var(--sumi-soft); }
+.qs-code { margin: 12px 0 0; background: #0a0f14; color: #dce6ef; padding: 16px 18px; border: 1px solid var(--kurotetsu-rule); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.62; overflow-x: auto; }
 
 /* Next-Step Footer Grid on Product Pages */
-.arch-next-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-.arch-next-card {
-  display: block;
-  text-decoration: none;
-  background: rgba(250, 250, 248, 0.95);
-  border: 1px solid var(--rule-arch-strong);
-  padding: 22px;
-  transition: border-color 0.15s, transform 0.12s ease;
-}
-.arch-next-card:hover {
-  border-color: var(--seiji);
-  transform: translateY(-2px);
-}
-.arch-next-card h3 {
-  margin: 8px 0 6px;
-  font-size: 1.05rem;
-  color: var(--kurotetsu);
-}
-.arch-next-card p {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--sumi-soft);
-}
+.arch-next-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.arch-next-grid.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.arch-next-card { display: block; text-decoration: none; background: rgba(250, 250, 248, 0.95); border: 1px solid var(--rule-arch-strong); padding: 22px; transition: border-color 0.15s, transform 0.12s ease; }
+.arch-next-card:hover { border-color: var(--seiji); transform: translateY(-2px); }
+.arch-next-card h3 { margin: 8px 0 6px; font-size: 1.05rem; color: var(--kurotetsu); }
+.arch-next-card p { margin: 0; font-size: 0.86rem; color: var(--sumi-soft); }
+
+/* Hero Linear Demo Card (Rule -> Check -> Fix) */
+.arch-demo-card { border: 1px solid var(--kurotetsu-rule); background: #0a0f14; min-width: 0; }
+.arch-demo-step { padding: 15px 18px; border-bottom: 1px solid var(--kurotetsu-rule); min-width: 0; }
+.arch-demo-step:last-child { border-bottom: 0; }
+.arch-demo-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8fa2b5; margin-bottom: 8px; }
+.arch-demo-step pre { margin: 0; font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.58; color: #dce6ef; overflow-x: auto; }
+.arch-demo-step.is-fail { background: rgba(240, 106, 87, 0.06); border-left: 3px solid var(--shu-bright); }
+.arch-demo-step.is-fix { background: rgba(79, 209, 197, 0.07); border-left: 3px solid var(--seiji-bright); }
+
+/* 3-Step Visual Flow */
+.arch-flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.arch-flow-step { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); border-top: 3px solid var(--seiji); padding: 24px 22px; min-width: 0; }
+.arch-flow-step h3 { margin: 12px 0 8px; font-size: 1.1rem; letter-spacing: -0.02em; }
+.arch-flow-step p { margin: 0; font-size: 0.91rem; color: var(--sumi-soft); line-height: 1.66; }
 
 /* Prevent <pre> / wide code from expanding grid tracks past the viewport */
 .arch-hero-grid > *, .cap-cell, .verdict-card, .trilemma-card, .trilemma-break > *,
 .arch-essence-card, .primitive-card, .engine-card, .skill-card, .viz-spotlight > *,
-.qs-step, .arch-next-card { min-width: 0; }
+.qs-step, .arch-next-card, .arch-flow-step { min-width: 0; }
 
 @media (max-width: 960px) {
   .trilemma-grid, .trilemma-break, .arch-essence-grid, .primitive-grid,
-  .engine-grid, .skill-grid, .viz-spotlight, .arch-next-grid {
+  .engine-grid, .skill-grid, .viz-spotlight, .arch-next-grid,
+  .arch-next-grid.is-four, .arch-flow-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .arch-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
