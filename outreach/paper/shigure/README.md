@@ -24,6 +24,7 @@ Ethereum の実行クライアント Geth を題材に、出金機能の導入�
 ## 企画資料
 
 - [論文設計](plan.md) — 研究課題、章構成、アリアドネの位置づけ、主要な図表。
+- [付録A　SHIGURE エンジンで手品と音楽を解く](applications/README.md) — 電光板の修復から伝言の読み方を見つけ、リズムと和音で観測や変更の条件を試す。
 - [OSS 実験計画](experiment.md) — 題材の選び方、九つの問い、再利用の数え方、対照実験。
 - [Geth と EIP-4895 の予備実験](geth/README.md) — 変更前後の固定版、二経路のモデル、予測、上流試験。
 - [予備実験の結果](geth/results.md)と[再現手順](geth/reproduce.md) — 8 通りの加算位置、上流試験、必要観測と修復の証跡。
@@ -33,7 +34,7 @@ Ethereum の実行クライアント Geth を題材に、出金機能の導入�
 ## 編集と公開
 
 論文 ID は `shigure`、状態は `planning`。論文は未公開である。
-企画の編集元はこのディレクトリの Markdown と CSV、実験の編集元は `geth/` 内のスクリプト、追加試験、Atom 定義、Law とする。
+企画の編集元はこのディレクトリの Markdown と CSV、Geth 実験の編集元は `geth/`、付録の入力と検算は `applications/` に置く。
 本文は日本語で論旨を固め、英語版を LaTeX で整える案を採る。原稿作成時に日本語を `ja/`、
 英語を `en/`、書誌を `en/references.bib`、図の編集元を `figures/` に置く。
 投稿用ファイルは [共通ツール](../_tools/README.md) の `paper.json` で管理する。

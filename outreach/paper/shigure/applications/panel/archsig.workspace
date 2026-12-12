@@ -1,0 +1,1 @@
+workspace Show { root "."; schemas ["panel.atoms"]; laws ["panel.law"]; maps ["panel.archmap"]; }

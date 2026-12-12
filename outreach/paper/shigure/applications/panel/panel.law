@@ -1,0 +1,54 @@
+law Lights using Board {
+  invariant required dark0(b: Panel) { b.x0 == 0 mod 2 }
+  invariant required dark1(b: Panel) { b.x1 == 0 mod 2 }
+  invariant required dark2(b: Panel) { b.x2 == 0 mod 2 }
+  invariant required dark3(b: Panel) { b.x3 == 0 mod 2 }
+  invariant required dark4(b: Panel) { b.x4 == 0 mod 2 }
+  invariant required dark5(b: Panel) { b.x5 == 0 mod 2 }
+  invariant required dark6(b: Panel) { b.x6 == 0 mod 2 }
+  invariant required dark7(b: Panel) { b.x7 == 0 mod 2 }
+  invariant required dark8(b: Panel) { b.x8 == 0 mod 2 }
+  invariant required dark9(b: Panel) { b.x9 == 0 mod 2 }
+  invariant required dark10(b: Panel) { b.x10 == 0 mod 2 }
+  invariant required dark11(b: Panel) { b.x11 == 0 mod 2 }
+  invariant required dark12(b: Panel) { b.x12 == 0 mod 2 }
+  invariant required dark13(b: Panel) { b.x13 == 0 mod 2 }
+  invariant required dark14(b: Panel) { b.x14 == 0 mod 2 }
+  invariant required dark15(b: Panel) { b.x15 == 0 mod 2 }
+  invariant required dark16(b: Panel) { b.x16 == 0 mod 2 }
+  invariant required dark17(b: Panel) { b.x17 == 0 mod 2 }
+  invariant required dark18(b: Panel) { b.x18 == 0 mod 2 }
+  invariant required dark19(b: Panel) { b.x19 == 0 mod 2 }
+  invariant required dark20(b: Panel) { b.x20 == 0 mod 2 }
+  invariant required dark21(b: Panel) { b.x21 == 0 mod 2 }
+  invariant required dark22(b: Panel) { b.x22 == 0 mod 2 }
+  invariant required dark23(b: Panel) { b.x23 == 0 mod 2 }
+  invariant required dark24(b: Panel) { b.x24 == 0 mod 2 }
+  change play(b: Panel, p0: Fp(2), p1: Fp(2), p2: Fp(2), p3: Fp(2), p4: Fp(2), p5: Fp(2), p6: Fp(2), p7: Fp(2), p8: Fp(2), p9: Fp(2), p10: Fp(2), p11: Fp(2), p12: Fp(2), p13: Fp(2), p14: Fp(2), p15: Fp(2), p16: Fp(2), p17: Fp(2), p18: Fp(2), p19: Fp(2), p20: Fp(2), p21: Fp(2), p22: Fp(2), p23: Fp(2), p24: Fp(2)) {
+    allow b.x0 = b.x0 + p0 + p1 + p5;
+    allow b.x1 = b.x1 + p0 + p1 + p2 + p6;
+    allow b.x2 = b.x2 + p1 + p2 + p3 + p7;
+    allow b.x3 = b.x3 + p2 + p3 + p4 + p8;
+    allow b.x4 = b.x4 + p3 + p4 + p9;
+    allow b.x5 = b.x5 + p0 + p5 + p6 + p10;
+    allow b.x6 = b.x6 + p1 + p5 + p6 + p7 + p11;
+    allow b.x7 = b.x7 + p2 + p6 + p7 + p8 + p12;
+    allow b.x8 = b.x8 + p3 + p7 + p8 + p9 + p13;
+    allow b.x9 = b.x9 + p4 + p8 + p9 + p14;
+    allow b.x10 = b.x10 + p5 + p10 + p11 + p15;
+    allow b.x11 = b.x11 + p6 + p10 + p11 + p12 + p16;
+    allow b.x12 = b.x12 + p7 + p11 + p12 + p13 + p17;
+    allow b.x13 = b.x13 + p8 + p12 + p13 + p14 + p18;
+    allow b.x14 = b.x14 + p9 + p13 + p14 + p19;
+    allow b.x15 = b.x15 + p10 + p15 + p16 + p20;
+    allow b.x16 = b.x16 + p11 + p15 + p16 + p17 + p21;
+    allow b.x17 = b.x17 + p12 + p16 + p17 + p18 + p22;
+    allow b.x18 = b.x18 + p13 + p17 + p18 + p19 + p23;
+    allow b.x19 = b.x19 + p14 + p18 + p19 + p24;
+    allow b.x20 = b.x20 + p15 + p20 + p21;
+    allow b.x21 = b.x21 + p16 + p20 + p21 + p22;
+    allow b.x22 = b.x22 + p17 + p21 + p22 + p23;
+    allow b.x23 = b.x23 + p18 + p22 + p23 + p24;
+    allow b.x24 = b.x24 + p19 + p23 + p24;
+  }
+}

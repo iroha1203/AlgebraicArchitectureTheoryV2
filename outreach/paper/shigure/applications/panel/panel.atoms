@@ -1,0 +1,29 @@
+schema Board version 1 {
+  entity Panel "lamp array" {
+    x0: Fp(2) "pixel 0";
+    x1: Fp(2) "pixel 1";
+    x2: Fp(2) "pixel 2";
+    x3: Fp(2) "pixel 3";
+    x4: Fp(2) "pixel 4";
+    x5: Fp(2) "pixel 5";
+    x6: Fp(2) "pixel 6";
+    x7: Fp(2) "pixel 7";
+    x8: Fp(2) "pixel 8";
+    x9: Fp(2) "pixel 9";
+    x10: Fp(2) "pixel 10";
+    x11: Fp(2) "pixel 11";
+    x12: Fp(2) "pixel 12";
+    x13: Fp(2) "pixel 13";
+    x14: Fp(2) "pixel 14";
+    x15: Fp(2) "pixel 15";
+    x16: Fp(2) "pixel 16";
+    x17: Fp(2) "pixel 17";
+    x18: Fp(2) "pixel 18";
+    x19: Fp(2) "pixel 19";
+    x20: Fp(2) "pixel 20";
+    x21: Fp(2) "pixel 21";
+    x22: Fp(2) "pixel 22";
+    x23: Fp(2) "pixel 23";
+    x24: Fp(2) "pixel 24";
+  }
+}

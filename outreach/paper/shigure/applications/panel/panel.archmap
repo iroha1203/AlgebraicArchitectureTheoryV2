@@ -1,0 +1,32 @@
+archmap Stage using Board {
+  origin start observed via runtime_observation;
+  snapshot blank by start {
+    subject array: Panel by start @ "panel.py:13-14" {
+      x0 = 0 mod 2;
+      x1 = 0 mod 2;
+      x2 = 0 mod 2;
+      x3 = 0 mod 2;
+      x4 = 0 mod 2;
+      x5 = 0 mod 2;
+      x6 = 0 mod 2;
+      x7 = 0 mod 2;
+      x8 = 0 mod 2;
+      x9 = 0 mod 2;
+      x10 = 0 mod 2;
+      x11 = 0 mod 2;
+      x12 = 0 mod 2;
+      x13 = 0 mod 2;
+      x14 = 0 mod 2;
+      x15 = 0 mod 2;
+      x16 = 0 mod 2;
+      x17 = 0 mod 2;
+      x18 = 0 mod 2;
+      x19 = 0 mod 2;
+      x20 = 0 mod 2;
+      x21 = 0 mod 2;
+      x22 = 0 mod 2;
+      x23 = 0 mod 2;
+      x24 = 0 mod 2;
+    }
+  }
+}

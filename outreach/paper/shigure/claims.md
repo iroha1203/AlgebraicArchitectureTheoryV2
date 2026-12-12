@@ -33,6 +33,17 @@
 二つの極小範囲は、実験用の中間版で操作を三か所に制限したときの予測である。
 [独立検算](geth/check_design.py)は二値配置と上流の期待残高を扱う。[アリアドネの証跡](geth/results/place.json)、[上流試験](geth/results/upstream.csv)、[実測結果と限界](geth/results.md)を参照する。
 
+## 付録A の証拠と適用範囲
+
+[応用例](applications/README.md)は有限モデルの計算例である。各例の紙上の議論と[独立検算](applications/check.py)を対応させる。付録固有の結論は Lean 未検証である。
+
+| 例 | 根拠と限界 |
+|---|---|
+| 電光板 | [ボタンの実装](applications/panel/panel.py)と[変更規則](applications/panel/panel.law)を使い、全消灯からの4解を `check_panel` と `solve_panel` で照合する。読み取りへの転用は作用の対称性に依存する。 |
+| リズム | `check_rhythm` で長さ8の二値列を全列挙する。循環する打点列の相関を比較する。 |
+| 作曲と調律 | `check_tuning` で6和音の共通音から根音の比を導き、曲の続きと例外にできる組を別々に列挙する。音楽の3例はこの検算で数値を再現し、CLI の再実行は電光板に限る。 |
+| ブラウザ試作 | [共通ライブラリ](../../../tools/archsig/crates/common/src/canonical.rs)の `Json` のサイズ検査を作業用コピーで `== 32` から `<= 32` に変更した。対象は `wasm32-unknown-unknown` 上の `rref_field` と `nullspace_basis_field`。試作の動作と配布版の対応状況を区別する。 |
+
 ## アリアドネの適用と検算
 
 [専用経路](../../../tools/archsig/crates/compiler/src/solve/ariadne_solve.rs)での全極小範囲の計算には、
