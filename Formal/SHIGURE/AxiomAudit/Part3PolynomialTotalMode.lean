@@ -141,6 +141,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedStrictPathCells
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextAction
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextCells
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveOrdinal
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchangeSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathSquareSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathSquareSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathUnitSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathTowerSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathUnitSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathTowerSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextUnitSimplex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextTowerSimplex
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -629,7 +639,17 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.strictPathAction,
   SHIGURE.PolynomialRealizations.FixedShared.strictPathAction_cells,
   SHIGURE.PolynomialRealizations.FixedShared.primitiveContextAction,
-  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextAction_cells
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextAction_cells,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathEquivalence_simplex_edge,
+  SHIGURE.PolynomialRealizations.FixedShared.pathInterchange_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSquare_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePathSquare_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.pathUnit_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.pathTower_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveUnit_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveTower_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextUnit_simplex,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextTower_simplex
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
