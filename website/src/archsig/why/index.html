@@ -1,0 +1,242 @@
+---
+layout: archsig.njk
+lang: en
+navSection: why
+docsLayout: false
+title: "Why ArchSig? — An AI-Native Rust CLI for Computable Architecture"
+description: "12 reasons engineering teams choose ArchSig—pairing AI coding agents with the deterministic SHIGURE mathematical engine—plus a comparison with linters, LLMs, TLA+, and Lean."
+order: 201
+llmsLabel: "Why ArchSig (EN)"
+---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">WHY ARCHSIG</span>
+      <span class="coord">12 REASONS · TOOL COMPARISON</span>
+    </div>
+    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Make your architecture computable.</span></h1>
+    <p class="arch-manifesto-sub">
+      The engineering bottleneck has shifted from writing code to knowing what still holds across services, configs, and parallel PRs. <strong>ArchSig</strong> splits the job cleanly: your AI agent and static analyzers read the repository into line-anchored facts, while the deterministic Rust <strong>SHIGURE engine</strong> computes verdicts, minimal repairs, multi-PR merge safety, and next files to inspect.
+    </p>
+    <div class="pane-actions">
+      <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
+      <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
+      <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01 // 12 REASONS</span>
+        <h2>12 Reasons to Choose ArchSig.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 31 Capabilities &amp; CLI →</a>
+    </div>
+
+    <div class="cap-grid">
+      <article class="cap-cell">
+        <span class="coord">01 // POLYGLOT BY DESIGN</span>
+        <h3>Language &amp; framework agnostic</h3>
+        <p style="margin:0;">
+          Architecture rarely stops at one language boundary. Because AI agents and static analyzers handle language-specific reading while ArchSig computes over language-agnostic observations, one set of Laws verifies invariants spanning TypeScript, Go, Rust, Python, SQL, and config files—without waiting for dedicated language plugins.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">02 // ZERO RUNTIME OVERHEAD</span>
+        <h3>Single Rust binary, instant CI &amp; local runs</h3>
+        <p style="margin:0;">
+          Ships as one native executable for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows with zero JVM, Python, Node.js, or external solver setup. Drop it into local AI agent loops and CI pipelines with sub-second startup and deterministic exit codes.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">03 // EXPRESSIVE DESIGN RULES</span>
+        <h3>Capture the rules your team actually cares about</h3>
+        <p style="margin:0;">
+          Go beyond fixed linter catalogs. Express domain invariants, public API boundaries, planned refactors, and staged migrations in one unified, human-readable DSL so critical architectural decisions live as executable specs instead of stale wiki pages.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">04 // EXACT ARITHMETIC</span>
+        <h3>Exact math with zero rounding drift</h3>
+        <p style="margin:0;">
+          Computes natively over exact integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), algebraic data types, collections, and quantifiers. Financial splits, rate limits, and quota budgets are checked without floating-point drift or silent truncation.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">05 // AGENT-READY LOOP</span>
+        <h3>AI-native out of the box with 6 bundled SKILLs</h3>
+        <p style="margin:0;">
+          Works directly inside Claude Code, Codex, Cursor, and Antigravity starting from a single PRD. Canonical JSON responses, typed handles, and structured next actions keep AI coding agents grounded in computed facts instead of guesswork.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">06 // HONEST UNCERTAINTY</span>
+        <h3>Explicit uncertainty on unread code</h3>
+        <p style="margin:0;">
+          Strict three-valued logic keeps established (<code>established</code>) and refuted (<code>refuted</code>) verdicts distinct from missing observations (<code>undetermined</code>)—never substituting <code>0</code> or <code>false</code>. When observations are incomplete, ArchSig pinpoints the minimal next slots to inspect.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">07 // COMPUTED REPAIRS</span>
+        <h3>Minimal repair candidates, not just red errors</h3>
+        <p style="margin:0;">
+          Rather than stopping at a failed check, the Ariadne solver computes minimal-scope and minimal-cost repairs, explains why alternative edits break invariants, and checks whether today's design leaves room for upcoming requirements.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">08 // SAFE PARALLEL PRS</span>
+        <h3>Verify multi-PR merges before hitting main</h3>
+        <p style="margin:0;">
+          When multiple engineers or AI agents ship PRs in parallel, locally green changes can still collide at the architectural level. ArchSig checks cross-PR merge compatibility, internal replacements under public APIs, and staged rollouts ahead of merge.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">09 // CODE AS SSOT</span>
+        <h3>Source code always stays the Single Source of Truth</h3>
+        <p style="margin:0;">
+          Every observed fact anchors to an exact file and line range with a SHA-256 excerpt hash. Routine line shifts relocate automatically, and incremental diffing flags only the rules impacted by real code edits—preventing model drift.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">10 // TRUST SEPARATION</span>
+        <h3>Reconcile static analyzers and LLM reading cleanly</h3>
+        <p style="margin:0;">
+          Keeps provenance explicit—distinguishing static analysis, runtime observations, LLM candidates, and human-adopted facts. When sources disagree, ArchSig isolates the minimal conflict core so teams resolve real discrepancies fast.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">11 // CONCURRENCY BRIDGE</span>
+        <h3>Seamless round-trip with TLA+ (TLC)</h3>
+        <p style="margin:0;">
+          Export concurrent state transitions directly into TLA+ specs for TLC model checking, then bring pass bounds and counterexample traces back into ArchSig with full provenance—gaining concurrency verification without maintaining duplicate models by hand.
+        </p>
+      </article>
+
+      <article class="cap-cell">
+        <span class="coord">12 // OFFLINE VISUALIZATION</span>
+        <h3>Shareable interactive architecture views</h3>
+        <p style="margin:0;">
+          Turn architectural laws and line-anchored source evidence into a single self-contained HTML view. Review system boundaries, rules, and real code side by side in any browser—completely offline with zero server setup.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">02 // COMPARISON MATRIX</span>
+        <h2>How ArchSig fits alongside existing tools.</h2>
+      </div>
+      <span class="coord">ANALYZABLE · VERIFIABLE · PROVABLE · COMPUTABLE</span>
+    </div>
+
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
+      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>—<strong>ArchSig</strong> makes everyday software architecture <strong>computable</strong>, returning canonical 1-line JSON (<code>archsig.response/1</code>) for AI agents and <code>-H</code> summaries for humans.
+    </p>
+
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Static Analysis (Linters / Types)</th>
+            <th>Standalone LLM Code Review</th>
+            <th>Formal Methods (TLA+ / Alloy)</th>
+            <th>Per-Project Lean Proofs</th>
+            <th class="col-archsig">ArchSig (SHIGURE Engine)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Primary target</strong></td>
+            <td>Source code syntax &amp; types</td>
+            <td>Diffs &amp; natural-language intent</td>
+            <td>Standalone formal state models</td>
+            <td>Mathematical propositions</td>
+            <td class="col-archsig">Software architecture (schemas, Laws &amp; anchored observations)</td>
+          </tr>
+          <tr>
+            <td><strong>Core question</strong></td>
+            <td>What syntactic properties are in this code?</td>
+            <td>Does this diff look reasonable?</td>
+            <td>Does this state machine satisfy a property?</td>
+            <td>Can this theorem be proved in the kernel?</td>
+            <td class="col-archsig">What structures, repairs, merges, or next reads follow from this design?</td>
+          </tr>
+          <tr>
+            <td><strong>Determinism</strong></td>
+            <td>Deterministic within one language</td>
+            <td>Probabilistic; varies across runs</td>
+            <td>Deterministic on the hand-written model</td>
+            <td>Kernel-checked mathematical proof</td>
+            <td class="col-archsig">Deterministic 3-valued verdicts with auditable <code>evidence</code></td>
+          </tr>
+          <tr>
+            <td><strong>Repair search</strong></td>
+            <td>Limited quick-fixes</td>
+            <td>Best-effort text suggestions</td>
+            <td>Counterexample only (no repair solver)</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Built-in exact search (<code>archsig solve</code>) &amp; obstruction diagnosis</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-PR merge safety</strong></td>
+            <td>Only catches compile/type clashes</td>
+            <td>Often misses cross-PR interactions</td>
+            <td>Must be modeled separately per case</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Built-in composition &amp; internal replacement checks (<code>archsig compose</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Unread code handling</strong></td>
+            <td>Requires full parseable AST</td>
+            <td>Silently assumes or hallucinates context</td>
+            <td>Model must be complete up front</td>
+            <td>All hypotheses must be stated up front</td>
+            <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>archsig plan-obs</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Output on concurrent AI PRs</strong></td>
+            <td>Type mismatches &amp; call sites</td>
+            <td>Plausible comments, missed edge cases</td>
+            <td>Execution trace reaching an invalid state</td>
+            <td>Proof for permitted operations</td>
+            <td class="col-archsig">Preservation conditions, composability verdict, conflicts, ranked repairs &amp; next observations</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark" style="padding: 40px 0 48px;">
+  <div class="arch-shell">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
+      <div>
+        <span class="coord">NEXT STEP</span>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">Start with a single PRD and your repository in 5 minutes—zero math background required.</p>
+      </div>
+      <div class="pane-actions">
+        <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
+        <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
+        <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
+      </div>
+    </div>
+  </div>
+</section>

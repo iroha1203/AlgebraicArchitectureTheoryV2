@@ -1,0 +1,799 @@
+/* archsig.css — Site B: ArchSig v0.6.0 (Modern Japanese Architecture: Koshi Grid + Kurotetsu). */
+
+.arch-shell {
+  max-width: var(--max-shell);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.arch-hero {
+  border-bottom: 1px solid var(--kurotetsu-rule);
+  padding: 56px 0 64px;
+}
+.arch-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 40px;
+  align-items: start;
+}
+.arch-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--kurotetsu-rule);
+}
+
+.arch-title {
+  font-family: var(--font-sans);
+  font-size: clamp(2rem, 3.2vw, 2.95rem);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.028em;
+  margin: 0 0 18px;
+  color: #f4f7fa;
+}
+.arch-lede {
+  color: #a9b8c7;
+  font-size: 1.02rem;
+  line-height: 1.7;
+  max-width: 54ch;
+  margin: 0 0 24px;
+}
+
+/* Install Box */
+.install-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 12px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--seiji-bright);
+  margin: 20px 0 24px;
+  overflow-x: auto;
+}
+.copy-btn {
+  appearance: none;
+  background: #17212b;
+  border: 1px solid #304152;
+  color: #dce6ef;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 5px 10px;
+  cursor: pointer;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.copy-btn:hover { border-color: var(--seiji-bright); color: var(--seiji-bright); }
+
+/* Interactive Specimen Tabs */
+.arch-tabs {
+  border: 1px solid var(--kurotetsu-rule);
+  background: #0a0f14;
+}
+.arch-tab-list {
+  display: flex;
+  border-bottom: 1px solid var(--kurotetsu-rule);
+  background: #10171f;
+  overflow-x: auto;
+}
+.arch-tab-btn {
+  appearance: none;
+  border: 0;
+  border-right: 1px solid var(--kurotetsu-rule);
+  background: transparent;
+  color: #8fa2b5;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 11px 15px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.arch-tab-btn[aria-selected="true"] {
+  background: #0a0f14;
+  color: var(--seiji-bright);
+  box-shadow: inset 0 -2px 0 var(--seiji-bright);
+}
+.arch-tab-panel {
+  padding: 18px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.62;
+  color: #dce6ef;
+}
+.arch-tab-panel[hidden] { display: none; }
+.arch-tab-panel pre { margin: 0; overflow-x: auto; }
+
+/* Architectural Light Section (Shironeri + Koshi Grid) */
+.arch-light-band {
+  padding: 64px 0;
+  border-bottom: 1px solid var(--rule-arch);
+}
+.arch-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--rule-arch-strong);
+}
+.arch-section-head h2 {
+  margin: 6px 0 0;
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+
+.cap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--rule-arch-strong);
+  border-left: 1px solid var(--rule-arch-strong);
+}
+.cap-cell {
+  background: rgba(250, 250, 248, 0.9);
+  padding: 28px;
+  border-right: 1px solid var(--rule-arch-strong);
+  border-bottom: 1px solid var(--rule-arch-strong);
+}
+.cap-cell h3 { margin: 10px 0; font-size: 1.12rem; }
+.cap-cell p { margin: 0 0 14px; font-size: 0.92rem; color: var(--sumi-soft); }
+.cmd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmd-chip {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  padding: 3px 8px;
+  background: var(--kurotetsu);
+  color: var(--seiji-bright);
+  border-radius: 2px;
+}
+
+.verdict-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 24px;
+}
+.verdict-card {
+  background: #0a0f14;
+  color: #edf1f4;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 22px;
+}
+.verdict-card p { margin: 12px 0 0; font-size: 0.88rem; color: #a6b6c6; }
+
+/* ArchSig Docs 2-Column Sidebar Shell */
+.docs-shell {
+  max-width: var(--max-shell);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 820px);
+  gap: 44px;
+  padding: 40px 24px 96px;
+  align-items: start;
+}
+.docs-sidebar {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
+  padding-right: 16px;
+  border-right: 1px solid var(--rule-arch-strong);
+  font-size: 0.86rem;
+}
+.docs-sidebar-group { margin-bottom: 20px; }
+.docs-sidebar-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sumi-faint);
+  margin: 0 0 8px;
+}
+.docs-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.docs-sidebar a {
+  display: block;
+  padding: 6px 10px;
+  text-decoration: none;
+  color: var(--sumi-soft);
+  border-left: 2px solid transparent;
+}
+.docs-sidebar a:hover { color: var(--kurotetsu); }
+.docs-sidebar a[aria-current="page"] {
+  color: var(--kurotetsu);
+  font-weight: 600;
+  border-left-color: var(--seiji);
+  background: rgba(31, 122, 110, 0.08);
+}
+
+.docs-article {
+  min-width: 0;
+  background: rgba(250, 250, 248, 0.92);
+  border: 1px solid var(--rule-arch);
+  padding: 36px 40px;
+}
+.docs-article h1 {
+  font-size: clamp(1.75rem, 2.8vw, 2.3rem);
+  letter-spacing: -0.025em;
+  margin: 10px 0 14px;
+  line-height: 1.2;
+}
+.docs-article h2 {
+  font-size: 1.38rem;
+  margin: 36px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule-arch);
+}
+.docs-article pre {
+  background: #0a0f14;
+  color: #dce6ef;
+  padding: 16px 18px;
+  border: 1px solid var(--kurotetsu-rule);
+  border-radius: 2px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.docs-article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+  font-size: 0.88rem;
+}
+.docs-article th,
+.docs-article td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule-arch);
+}
+.docs-article th {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  background: var(--concrete);
+}
+
+@media (max-width: 900px) {
+  .arch-hero-grid, .cap-grid, .verdict-strip, .docs-shell { grid-template-columns: minmax(0, 1fr); }
+  .docs-sidebar {
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule-arch-strong);
+    padding: 0 0 16px;
+  }
+  .docs-article { padding: 24px 20px; }
+  .docs-article table { display: block; overflow-x: auto; max-width: 100%; }
+}
+
+/* ==========================================================================
+   Bold Product Pages — Manifesto, Blueprint Diagrams, 7-Primitive DSL,
+   SHIGURE Engine Deep-Dive, SKILL Spotlights, Quick Start Stepper
+   ========================================================================== */
+
+/* Shared syntax tokens & action rows for ArchSig dark panels */
+.tok-kw { color: #7cc4fa; }
+.tok-type { color: #5eead4; }
+.tok-str { color: #ecc94b; }
+.tok-err { color: #f06a57; }
+.tok-muted { color: #6e8091; }
+.pane-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Bold Manifesto Hero */
+.arch-manifesto-hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--kurotetsu-rule);
+  padding: 68px 0 72px;
+  background-image:
+    radial-gradient(640px 320px at 88% 8%, rgba(79, 209, 197, 0.11), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.038) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.038) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+.arch-display {
+  font-family: var(--font-sans);
+  font-size: clamp(2.15rem, 4.1vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.034em;
+  margin: 0 0 22px;
+  color: #f6f9fc;
+  max-width: 24ch;
+}
+.arch-display-ja {
+  font-size: clamp(1.85rem, 3.5vw, 3.05rem);
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  max-width: 22ch;
+}
+.arch-accent { color: var(--seiji-bright); }
+.arch-accent-shu { color: var(--shu-bright); }
+.arch-accent-yamabuki { color: var(--yamabuki-bright); }
+.arch-manifesto-sub {
+  color: #b4c3d2;
+  font-size: 1.08rem;
+  line-height: 1.72;
+  max-width: 64ch;
+  margin: 0 0 28px;
+}
+.arch-stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--kurotetsu-rule);
+  border: 1px solid var(--kurotetsu-rule);
+  margin-top: 36px;
+}
+.arch-stat { background: #0a0f14; padding: 18px 20px; }
+.arch-stat-val {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--seiji-bright);
+  letter-spacing: -0.02em;
+}
+.arch-stat-label {
+  display: block;
+  font-size: 0.78rem;
+  color: #93a6b8;
+  margin-top: 4px;
+}
+
+/* Landing Manifesto Strip */
+.arch-manifesto-strip {
+  background: #080c10;
+  border-top: 1px solid var(--kurotetsu-rule);
+  border-bottom: 1px solid var(--kurotetsu-rule);
+  padding: 26px 0;
+}
+.arch-manifesto-strip-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  border-left: 3px solid var(--seiji-bright);
+  padding-left: 20px;
+}
+.arch-manifesto-quote {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: #f0f5fa;
+  letter-spacing: -0.015em;
+  max-width: 60ch;
+}
+.arch-manifesto-quote span {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 400;
+  color: #96a8ba;
+  margin-top: 4px;
+}
+
+/* Trilemma Takedown Grid (Why Page) */
+.trilemma-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.trilemma-card {
+  background: rgba(250, 250, 248, 0.96);
+  border: 1px solid var(--rule-arch-strong);
+  border-top: 3px solid var(--shu);
+  padding: 26px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.trilemma-tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--shu);
+  margin-bottom: 10px;
+}
+.trilemma-card h3 {
+  margin: 0 0 10px;
+  font-size: 1.18rem;
+  letter-spacing: -0.02em;
+}
+.trilemma-card p {
+  margin: 0 0 14px;
+  font-size: 0.92rem;
+  color: var(--sumi-soft);
+  flex: 1;
+}
+.trilemma-limit {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--kurotetsu);
+  background: var(--concrete);
+  border-left: 2px solid var(--shu);
+  padding: 8px 10px;
+}
+.trilemma-break {
+  margin-top: 24px;
+  background: var(--kurotetsu);
+  color: #edf1f4;
+  border: 1px solid rgba(79, 209, 197, 0.45);
+  border-left: 4px solid var(--seiji-bright);
+  padding: 28px 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 28px;
+  align-items: center;
+}
+.trilemma-break h3 {
+  margin: 8px 0 10px;
+  font-size: 1.38rem;
+  color: #f6f9fc;
+  letter-spacing: -0.02em;
+}
+.trilemma-break p {
+  margin: 0;
+  color: #aebfd0;
+  font-size: 0.94rem;
+  line-height: 1.7;
+}
+.trilemma-split-box {
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 16px 18px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: #dce6ef;
+}
+
+/* Bold Comparison Matrix */
+.arch-compare-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--rule-arch-strong);
+  background: rgba(250, 250, 248, 0.96);
+}
+.arch-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 720px;
+}
+.arch-compare-table th,
+.arch-compare-table td {
+  text-align: left;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--rule-arch);
+  vertical-align: top;
+}
+.arch-compare-table thead th {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--concrete);
+  border-bottom: 1px solid var(--rule-arch-strong);
+}
+.arch-compare-table th.col-archsig,
+.arch-compare-table td.col-archsig {
+  background: rgba(31, 122, 110, 0.08);
+  border-left: 2px solid var(--seiji);
+  color: var(--kurotetsu);
+  font-weight: 500;
+}
+.arch-compare-table thead th.col-archsig {
+  background: var(--kurotetsu);
+  color: var(--seiji-bright);
+  border-left: 2px solid var(--seiji-bright);
+}
+.arch-essence-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+.arch-essence-card { background: #0a0f14; border: 1px solid var(--kurotetsu-rule); padding: 20px; }
+.arch-essence-card.is-archsig {
+  border-color: rgba(79, 209, 197, 0.55);
+  background: linear-gradient(180deg, rgba(79, 209, 197, 0.1) 0%, #0a0f14 100%);
+}
+.arch-essence-card .coord { display: block; margin-bottom: 8px; }
+.arch-essence-card strong {
+  display: block;
+  font-size: 1.06rem;
+  color: #f4f7fa;
+}
+.arch-essence-card.is-archsig strong { color: var(--seiji-bright); }
+
+/* Blueprint SVG Frame */
+.blueprint-frame {
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 22px 20px 16px;
+  margin-top: 28px;
+  overflow-x: auto;
+}
+.blueprint-frame svg {
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+  margin: 0 auto;
+}
+.blueprint-caption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--kurotetsu-rule);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #8295a8;
+}
+
+/* Type System Ribbon */
+.type-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 32px;
+}
+.type-pill {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  padding: 5px 11px;
+  background: var(--kurotetsu);
+  color: #dce6ef;
+  border: 1px solid var(--kurotetsu-rule);
+  border-radius: 2px;
+}
+.type-pill strong { color: var(--seiji-bright); font-weight: 600; }
+
+/* 7-Primitive Unified DSL Showcase Grid */
+.primitive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.primitive-card {
+  background: rgba(250, 250, 248, 0.96);
+  border: 1px solid var(--rule-arch-strong);
+  display: flex;
+  flex-direction: column;
+}
+.primitive-card.is-wide { grid-column: 1 / -1; }
+.primitive-head {
+  padding: 20px 22px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.primitive-kw {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--kurotetsu);
+  background: rgba(31, 122, 110, 0.12);
+  border-left: 3px solid var(--seiji);
+  padding: 2px 10px;
+}
+.primitive-desc {
+  padding: 0 22px 14px;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--sumi-soft);
+}
+.primitive-code {
+  margin: auto 0 0;
+  background: #0a0f14;
+  color: #dce6ef;
+  padding: 14px 18px;
+  border-top: 1px solid var(--kurotetsu-rule);
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  line-height: 1.58;
+  overflow-x: auto;
+}
+
+/* SHIGURE Engine Deep-Dive Cards */
+.engine-ir-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  border-left: 3px solid var(--seiji-bright);
+  padding: 12px 16px;
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #b4c4d4;
+}
+.engine-ir-pill {
+  padding: 3px 8px;
+  background: #121c25;
+  border: 1px solid #263645;
+  color: #eef4fa;
+  border-radius: 2px;
+}
+.engine-ir-pill.is-core {
+  background: rgba(79, 209, 197, 0.14);
+  border-color: rgba(79, 209, 197, 0.5);
+  color: var(--seiji-bright);
+  font-weight: 600;
+}
+.engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.engine-card {
+  background: #0a0f14;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+.engine-card.is-featured {
+  border-top: 2px solid var(--seiji-bright);
+  background: linear-gradient(180deg, rgba(79, 209, 197, 0.07) 0%, #0a0f14 48%);
+}
+.engine-card h3 { margin: 8px 0 10px; font-size: 1.12rem; color: #f4f7fa; }
+.engine-card p { margin: 0 0 14px; font-size: 0.9rem; color: #a6b7c8; line-height: 1.65; }
+.engine-cmd {
+  margin: 0 0 14px;
+  background: #06090d;
+  border: 1px solid #1f2b37;
+  border-left: 2px solid var(--seiji-bright);
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.56;
+  color: #dce6ef;
+  overflow-x: auto;
+}
+.engine-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.engine-tag {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  padding: 3px 8px;
+  background: #141d26;
+  border: 1px solid #283645;
+  color: var(--seiji-bright);
+  border-radius: 2px;
+}
+.engine-links {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #1c2733;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.engine-link {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--seiji-bright);
+  text-decoration: none;
+}
+.engine-link:hover { text-decoration: underline; }
+.arch-dark-code {
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 18px 20px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.64;
+  color: #dce6ef;
+  overflow-x: auto;
+  margin: 16px 0 0;
+}
+
+/* 6 SKILL Spotlight Cards & Visualize Panel */
+.skill-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.skill-card { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); padding: 24px 22px; display: flex; flex-direction: column; }
+.skill-card.is-featured { border-color: var(--seiji); box-shadow: inset 0 3px 0 var(--seiji); }
+.skill-name { font-family: var(--font-mono); font-size: 1.02rem; font-weight: 600; color: var(--kurotetsu); margin: 8px 0; }
+.skill-card p { margin: 0 0 14px; font-size: 0.89rem; color: var(--sumi-soft); flex: 1; }
+.viz-spotlight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: center; margin-top: 24px; }
+
+/* Continuous Architecture Pipeline Gradient Surface (Deep Slate -> Kurotetsu + Koshi Grid) */
+.surface-arch-pipeline {
+  background-color: #141d27;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, #1b2633 0%, #141d27 32%, #0f151d 68%, #090d12 100%);
+  background-size: 48px 48px, 48px 48px, 100% 100%;
+  color: #edf1f4;
+}
+.surface-arch-pipeline .coord { color: #9ab0c4; }
+.surface-arch-pipeline .arch-section-head { border-bottom-color: #2b3a4a; }
+.surface-arch-pipeline .arch-section-head h2 { color: #f4f7fa; }
+.surface-arch-pipeline .arch-flow-step,
+.surface-arch-pipeline .primitive-card,
+.surface-arch-pipeline .engine-card,
+.surface-arch-pipeline .engine-card.is-featured {
+  background: rgba(11, 16, 22, 0.88);
+  border: 1px solid #263544;
+  border-top: 2px solid var(--seiji-bright);
+  padding: 24px;
+  color: #edf1f4;
+  border-radius: 2px;
+}
+.surface-arch-pipeline .arch-flow-step h3,
+.surface-arch-pipeline .primitive-card h3,
+.surface-arch-pipeline .engine-card h3 { color: #f4f7fa; }
+.surface-arch-pipeline .arch-flow-step p,
+.surface-arch-pipeline .primitive-desc,
+.surface-arch-pipeline .engine-card p { color: #a9bacb; }
+.surface-arch-pipeline .primitive-code,
+.surface-arch-pipeline .engine-cmd { background: #070b0f; border: 1px solid #22303e; }
+.surface-arch-pipeline .qs-step-num { background: rgba(79, 209, 197, 0.1); border: 1px solid rgba(79, 209, 197, 0.32); color: var(--seiji-bright); }
+.surface-arch-pipeline .primitive-kw { color: var(--seiji-bright); background: rgba(79, 209, 197, 0.1); border-left-color: var(--seiji-bright); }
+.surface-arch-pipeline .type-pill { background: rgba(11, 16, 22, 0.88); border-color: #263544; color: #dce6ef; }
+
+/* Quick Start Stepper */
+.qs-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.qs-step { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); padding: 26px 28px; }
+.qs-step-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.qs-step-num { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; padding: 4px 10px; background: var(--kurotetsu); color: var(--seiji-bright); border-radius: 2px; }
+.qs-step h3 { margin: 0; font-size: 1.2rem; letter-spacing: -0.02em; }
+.qs-step p { margin: 0 0 14px; font-size: 0.93rem; color: var(--sumi-soft); }
+.qs-code { margin: 12px 0 0; background: #0a0f14; color: #dce6ef; padding: 16px 18px; border: 1px solid var(--kurotetsu-rule); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.62; overflow-x: auto; }
+
+/* Next-Step Footer Grid on Product Pages */
+.arch-next-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.arch-next-grid.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.arch-next-card { display: block; text-decoration: none; background: rgba(250, 250, 248, 0.95); border: 1px solid var(--rule-arch-strong); padding: 22px; transition: border-color 0.15s, transform 0.12s ease; }
+.arch-next-card:hover { border-color: var(--seiji); transform: translateY(-2px); }
+.arch-next-card h3 { margin: 8px 0 6px; font-size: 1.05rem; color: var(--kurotetsu); }
+.arch-next-card p { margin: 0; font-size: 0.86rem; color: var(--sumi-soft); }
+
+/* Hero Linear Demo Card (Rule -> Check -> Fix) */
+.arch-demo-card { border: 1px solid var(--kurotetsu-rule); background: #0a0f14; min-width: 0; }
+.arch-demo-step { padding: 15px 18px; border-bottom: 1px solid var(--kurotetsu-rule); min-width: 0; }
+.arch-demo-step:last-child { border-bottom: 0; }
+.arch-demo-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8fa2b5; margin-bottom: 8px; }
+.arch-demo-step pre { margin: 0; font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.58; color: #dce6ef; overflow-x: auto; }
+.arch-demo-step.is-fail { background: rgba(240, 106, 87, 0.06); border-left: 3px solid var(--shu-bright); }
+.arch-demo-step.is-fix { background: rgba(79, 209, 197, 0.07); border-left: 3px solid var(--seiji-bright); }
+
+/* 3-Step Visual Flow */
+.arch-flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.arch-flow-step { background: rgba(250, 250, 248, 0.96); border: 1px solid var(--rule-arch-strong); border-top: 3px solid var(--seiji); padding: 24px 22px; min-width: 0; }
+.arch-flow-step h3 { margin: 12px 0 8px; font-size: 1.1rem; letter-spacing: -0.02em; }
+.arch-flow-step p { margin: 0; font-size: 0.91rem; color: var(--sumi-soft); line-height: 1.66; }
+
+/* Prevent <pre> / wide code from expanding grid tracks past the viewport */
+.arch-hero-grid > *, .cap-cell, .verdict-card, .trilemma-card, .trilemma-break > *,
+.arch-essence-card, .primitive-card, .engine-card, .skill-card, .viz-spotlight > *,
+.qs-step, .arch-next-card, .arch-flow-step { min-width: 0; }
+
+@media (max-width: 960px) {
+  .trilemma-grid, .trilemma-break, .arch-essence-grid, .primitive-grid,
+  .engine-grid, .skill-grid, .viz-spotlight, .arch-next-grid,
+  .arch-next-grid.is-four, .arch-flow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arch-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .arch-stat-row { grid-template-columns: minmax(0, 1fr); }
+  .arch-manifesto-hero { padding: 48px 0 52px; }
+  .qs-step { padding: 20px 18px; }
+}

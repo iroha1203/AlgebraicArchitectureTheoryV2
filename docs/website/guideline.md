@@ -4,77 +4,58 @@
 
 ## 位置づけ
 
-- `website/` は Cloudflare Pages 向けの公開サイトである。
+- `website/` は Cloudflare Pages 向けの公開サイト（`https://iroha1203.dev/`）である。
 - `docs/website/` は公開対象外の内部運用メモ置き場である。
-- website は、AAT・SFT・ArchSig を公開向けに読みやすく構成する場として扱う。
-- AAT / SFT の公開ページはウェブ向けのプレプリントやモノグラフとして、
-  定義、前提、定理の適用範囲、例、反例、Lean の証明状態、非結論を正確に保つ。
-- 公開説明に用いる AAT の理論本体の所在は
-  [AGENTS.md「基礎概念」](../../AGENTS.md#基礎概念)に、
-  ArchSig の入力と計算の責務は [Tool guideline](../tool/guideline.md#責務範囲3つの基本入力)にある。
+- 公開サイトは **「2つの世界、1人の作者（Two worlds, one author）」** をコンセプトに、1つのドメイン下に独立した2つのサイトが同居する構成をとる:
+  - **ホーム（ポータル）**: `/`（EN）・`/ja/`（JA）および `/outreach/`・`/ja/outreach/`
+  - **サイトA：SHIGURE Research（和紙モノグラフ）**: `/vision/`、`/aat/**`、`/aat/status/`（および `/ja/` 対称ルート）
+  - **サイトB：ArchSig v0.6.0（現代和建築プロダクトサイト）**: `/archsig/**`（プロダクト5面＋Docs 7面、および `/ja/archsig/**` 対称ルート）
+- SFT は現在公開サイトから一時除外している（`docs/sft/` はリポジトリに保持、旧 `/sft/*` は `_redirects` で `/vision/` へ 301）。
+- AAT の理論本体の一次ソースは `docs/aat/algebraic_geometric_theory/`（全7部24章＋付録A–E）、Lean 形式化は `Formal/SHIGURE/`、ArchSig v0.6.0 の一次ソースは `tools/archsig/` と `docs/tool/` である。
 
 ## 編集方針
 
-- 公開ページの文面は `docs/website/README.md` の Tone Guide に従い、
-  読者に向けて「何を読めるか」「何を理解できるか」「どの概念へ進むか」を肯定的に伝える。
-- 主張範囲の規律、Lean の状態管理、Issue 管理、リポジトリ内の文書責務の分担は編集時の裏方規律として運用し、
-  公開本文は読者に向けた内容に集中させる。
-- ArchSig の説明や公開ページでは、`SAFE_WITHIN_POLICY` や `NO_SELECTED_OBSTRUCTION` のように選んだ語彙の中で
-  言える肯定的な診断、具体的な成果物・定理・例・コマンドを中心に据える。適用範囲の限定は必要な箇所に最小限だけ添える。
-- 理論上の新しい主張は、先に `docs/aat/algebraic_geometric_theory/`、`docs/sft/software_field_theory.md`、
-  `docs/sft/aat_interface.md`、または `docs/tool/` へ反映する。
-- ArchSig の公開ページでは、Core / Review に対応する AAT の構造解析と、FieldSig 側の
-  SFT・運用・ガバナンスの解析を分けて書く。
+- 全ページを **英語（ルート canonical）＋日本語（`/ja/` プレフィックス）** の完全対称で管理する。
+- 公開本文は `docs/website/README.md` の Tone Guide に従い、防衛的な表現を避け、読者に向けて「何を読めるか」「何を理解できるか」「何が計算できるか」を肯定的に伝える。
+- 主張範囲の規律（証明済み / 仮定つき / 観測 / 非結論）、`established / refuted / undetermined` の区別、未計測と計測結果 0 の区別を正確に保つ。
+- 理論上の新しい主張は、先に `docs/aat/algebraic_geometric_theory/` または `docs/tool/` へ反映する。
 - 公開ページのリンク先は公開ルートまたは外部参照に限る（`docs/website/` の内部メモへは誘導しない）。
-- Website の恒久情報は、このガイドライン、`DESIGN.md`、`SITEMAP.md`、および現行の website ソースに置く。
 
 ## stack / path
 
 - 配信物は純粋な静的ファイルで構成し、フロントエンドフレームワークや重い実行時 JS は導入しない。
-- 執筆とビルドは Eleventy（SSG）で行う。`website/src/` が入力、`website/_site/` がビルド出力であり、
-  `_site/` と `node_modules/` はコミットしない。
-- Node 依存（`package.json` / `package-lock.json`）は `website/` 配下に置く。
-- 共通レイアウトは `src/_layouts/base.njk`、ヘッダー・フッターは `src/_includes/`、
-  グローバルナビは `src/_data/nav.json` で管理する。ページ本文は front matter 付きの
-  `src/**/index.html` に置く。
-- `sitemap.xml` と `llms.txt` は collections から自動生成する（`src/sitemap.njk` /
-  `src/llms.njk`）。ページの表示順と llms ラベルは各ページの
-  front matter（`order` / `llmsLabel`）で管理する。
-- 静的ファイル（`assets/`、`robots.txt`、`CNAME`、`_redirects`）はそのままコピー（passthrough copy）する。
-  対象は `eleventy.config.js` に登録する。
-- アセットパスは `assets/css/base.css` のような相対パスを使う
-  （レイアウト側で `relprefix` フィルタが付与する）。
-- 公開ページはディレクトリ単位のルート構成とし、各ルートに `index.html` を置く。
-- 本番のベース URL は `https://iroha1203.dev/`、カスタムドメインは `website/CNAME` にある。
-  Cloudflare Pages はルートディレクトリ `website`、ビルドコマンド `npx @11ty/eleventy`、
-  出力ディレクトリ `_site` でビルド・配信する。
+- ビルドは **Eleventy（SSG）** で行う。`website/src/` が入力、`website/_site/` がビルド出力であり、`_site/` と `node_modules/` はコミットしない。
+- ページ本文は front matter 付きの `src/**/index.html` または `src/**/index.md`（Markdown + KaTeX）で記述する。
+- 3つの専用レイアウトを `website/src/_layouts/` で管理する:
+  - `portal.njk`: ホーム（`/`・`/ja/`）および Outreach（`/outreach/`・`/ja/outreach/`）
+  - `research.njk`: サイトA（SHIGURE Research・和紙）。`monographLayout: true` で3カラム（左：7部24章ナビ、中央：本文＋KaTeX、右：自動TOC＆Leanアンカー）を有効化。
+  - `archsig.njk`: サイトB（ArchSig v0.6.0・現代和建築）。`docsLayout: true` で左サイドバー付き Docs ハブを有効化。
+- 言語切替（`altLangUrl` フィルタ）と `hreflang` は URL 規則（`/` ↔ `/ja/`）から自動生成する。
+- `sitemap.xml` と `llms.txt` は `collections.pages` から自動生成する（`src/sitemap.njk` / `src/llms.njk`）。各ページの front matter に `order` と `llmsLabel` を設定する。
+- 静的ファイル（`assets/`、`robots.txt`、`CNAME`、`_redirects`、`favicon.ico`、`.nojekyll`）は `eleventy.config.js` で passthrough copy する。
+- アセットパスは相対パス（`{{ prefix }}assets/...`）を用いる。
 
 ## CSS 分割規律
 
-- CSS は `src/assets/css/` に役割別ファイルで管理する:
-  `tokens`（デザイントークン、テーマ4系統）、`base`（要素の既定スタイル）、
-  `layout`（ページ骨格）、`components`（共有コンポーネント）、
-  `theory`（定理環境）、`home`（トップページ専用。トップページだけが読み込む）。
+- CSS は `website/src/assets/css/` に役割別ファイルで管理する:
+  - `tokens.css`: 伝統和色トークン（和紙・墨・藍・青磁・朱・山吹・黒鉄・白練）、書体、サーフェス規則
+  - `base.css`: リセット、アクセシビリティ、共通ヘッダー・ボタン・ステータス灯・世界切替チップ・言語トグル
+  - `portal.css`: 50/50 スプリットポータル、Outreach、Profile
+  - `research.css`: 和紙3カラムモノグラフ、数学環境（Definition / Theorem / Proof / Obstruction）、Vision / Lean Status
+  - `archsig.css`: 現代和建築 1px 格子グリッド、黒鉄ヒーロー、インタラクティブタブ、4大機能グリッド、Docs 2カラムシェル
 - 1 ファイルが 800 行を超えたら分割を検討する。
-- トークンとコンポーネント規則は、実際にページで使われているものだけを定義して保つ。
-- 書体の役割分担: 本文系は serif（Source Serif 4、読み込みウェイト 400–700）、
-  sans は UI 要素（ナビ、バッジ、ラベル、表ヘッダー、キャプション、サイドパネル）に限定する。
+- 書体の役割分担:
+  - サイトA（和紙・研究）: 本文は serif（`Source Serif 4` / `Shippori Mincho`）、UI 要素は sans/mono。
+  - サイトB（現代和建築・ツール）: 本文・UI は sans（`Inter` / `Noto Sans JP`）、コード・座標・ステータスは mono（`IBM Plex Mono`）。
 
 ## preview / 検証
 
 ```bash
-cd website && npm install        # 初回のみ
-npx @11ty/eleventy --serve       # ローカルプレビュー（ビルド＋監視）
+cd website && npm ci             # 初回のみ
+npx @11ty/eleventy --serve       # ローカルプレビュー
+npx @11ty/eleventy               # 本番ビルド（警告ゼロを確認）
 ```
 
-ディレクトリ単位のルートや `sitemap.xml` / `robots.txt` は、上記の開発サーバ
-（または `python3 -m http.server 0 --directory website/_site`）経由で確認する。
-PR 前には `npx @11ty/eleventy` が警告なく完了することを確認する。
-
-エージェントから Playwright を実行する場合、macOS のブラウザ起動権限により通常のサンドボックス内実行で
-Chromium が固まることがある。必要に応じてサンドボックス外実行を使う。
-
-PR 前の共通チェックは [Workflow guideline](../workflow/guideline.md) の「PR 前の共通確認」に従う。
-
-website の変更では、主要ページの title、リンク、アセットパス、レイアウト、はみ出し（overflow）を
-Playwright などで確認する。
+- PR 前には `npx @11ty/eleventy` が警告なく完了することを確認する。
+- Playwright で主要ページ（PC/モバイル・EN/JA・リンク・overflow）を確認する（macOS サンドボックスで Chromium が固まる場合はサンドボックス外実行を使用）。
+- PR 前の共通チェックは [Workflow guideline](../workflow/guideline.md) に従う。

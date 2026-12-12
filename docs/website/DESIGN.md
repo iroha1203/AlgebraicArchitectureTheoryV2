@@ -1,197 +1,74 @@
-# Website Design
+# Website Design — 2-Site Coexisting Architecture ("Two Worlds, One Author")
 
-この文書は、AAT / SFT / ArchSig 公開サイトの設計方針、読者導線、ページネーション、
-本文成熟度、source mapping を管理する。
+この文書は、フルリニューアル版 `iroha1203.dev`（トラッキング Issue: `#7100`）の設計方針、ビジュアル言語、レイアウト契約、および Site A / Site B 並列実装のためのインターフェースを定める。
 
-- route と役割の一覧は [SITEMAP.md](SITEMAP.md) に置く。
-- stack(Eleventy)、path rule、CSS 分割規律、preview は [guideline.md](guideline.md) を正とする。
-- リニューアル全体の設計とウェーブ計画は
-  [docs/note/website_renewal_design_note.md](../note/website_renewal_design_note.md) を正とする。
+## 1. コンセプト：2つの世界、1人の作者
 
-## 基本方針
+1つのドメイン `https://iroha1203.dev/` の下に、完全に独立した2つのサイトが同居する。
 
-- `docs/` は source of truth、`website/` は public reading surface として扱う。
-- 公開サイトの source of truth は英語とし、prefix なしの route に置く。
-  日本語は Qiita、Zenn、Hashnode などの outreach article として扱い、site mirror は作らない。
-- AAT の数学本文は `docs/aat/algebraic_geometric_theory/`(第I〜X部+付録)である。
-  `website/aat/**` はこれを置き換えず、理論本文に忠実な web-native publication edition として扱う。
-- AAT website は数学本文の第I〜X部と 1:1 のルート構成をとる(Wave 1 で移行中)。
-  website 独自の theorem claim は置かず、理論上の新規 claim は先に数学本文へ反映する。
-- 数学本文、Lean status、proof obligation、tooling claim、empirical hypothesis を混同しない。
-  claim taxonomy(Formal theorem / Certified bounded inference / Analytic reading)は
-  AAT landing で一度説明し、各章はバッジと status card で参照する。
-- SFT は `docs/sft/software_field_theory.md`(v2)に忠実な research monograph として扱う。
-  v2 の P4 / P5 が完了するまで、website の SFT ページは v1 構成のまま凍結する(Wave 2)。
-- ArchSig は standalone product manual として扱う(v0.5.0 出荷済み、Wave 1c/3 統合フェーズで
-  全面刷新)。採否の判定規律は「第三者がこのサイトだけを頼りに ArchSig を自分の
-  リポジトリで完走できるか」。掲載する CLI コマンドはすべて実走確認済みのものに限り、
-  期待出力を併記する。理論語彙は理論参照リンクの背後に置き、
-  主経路(getting-started / manual)はエンジニア語彙で完結させる。
-- AAT / SFT ページは marketing summary ではなく、定義、前提、theorem boundary、
-  例、反例、Lean status への接続を持つ技術本文として書く。
-- 公開 theory pages の docs への参照は commit-pinned GitHub URL を使う。
+1. **ホーム（ポータル：`portal.njk`）**
+   - 共通ナビを廃し、極小ポータルバー＋左右 50/50 の入口（左：SHIGURE Research / 右：ArchSig v0.6.0）を配置。
+   - 下段に Outreach（Featured 記事＋アーカイブ導線）と著者プロフィール（Hiroyuki Nakahata `@iroha1203`）を置く。
+   - `/outreach/`・`/ja/outreach/` もホーム配下として管理する。
+2. **サイトA：SHIGURE Research（`research.njk` — 和紙の世界）**
+   - 世界観：**生成り和紙（`#f6f3ec`）× 松煙墨（`#1a1c1e`）× 藍鉄（`#1d3557`）× 朱（`#b83b2a`）**。
+   - 専用ヘッダー：`Vision` / `Monograph` / `Lean Status` の3項目＋右端に `EN/日本語` と黒鉄色の `ArchSig Tool ↗` 切替チップ。
+   - 3カラムモノグラフ（`monographLayout: true`）：左に全7部24章＋付録A–Eのナビ（`_data/aatNav.json`）、中央に Serif 本文＋KaTeX 数式、右に自動TOC＋Lean アンカー。
+3. **サイトB：ArchSig v0.6.0（`archsig.njk` — 現代和建築の世界）**
+   - 世界観：**黒鉄（`#0e1318`）× 白練（`#fafaf8`）× 1px 格子グリッド × 和色ステータス灯（青磁 `verified` / 朱 `violated` / 山吹 `undetermined`）**。
+   - 専用ヘッダー：`Why` / `Features` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` の6項目＋右端に `EN/日本語` と和紙色の `Research ↗` 切替チップ。
+   - プロダクト6面（フル幅建築レイアウト）＋ Docs ハブ7面（`docsLayout: true` で左サイドバー `_data/archsigNav.json` を自動表示）。
 
-## トップレベル route 設計
+## 2. 言語設計（100% 日英対称）
 
-### AAT(数学本文 1:1、Wave 1)
+- 英語をルート（canonical）、日本語を `/ja/` プレフィックスとする。
+- Eleventy フィルタ `altLangUrl` が URL から対になる言語ページを自動算出し、`<link rel="alternate" hreflang="...">` とヘッダーの `EN / 日本語` トグルを自動生成する。
+- 全ページで front matter に `lang: "en"` または `lang: "ja"`、`order`、`llmsLabel` を設定する。
 
-```text
-/aat/                             Overview: 位置づけの説明、中心図式(SVG)、claim taxonomy、部索引
-/aat/atoms-objects-laws/          I.    Atom 公理系、atom family、configuration、architecture object、law、obstruction circuit
-/aat/sites-and-sheaves/           II.   architecture context category、AAT site、cover、restriction、sheaf、descent の問い
-/aat/law-algebra-lawful-locus/    III.  law algebra 層 O_X^U、obstruction ideal I_Ob^U、affine chart、scheme、lawful locus
-/aat/obstruction-cohomology/      IV.   Čech 複体、obstruction cohomology、local lawful と global lawful の差
-/aat/derived-geometry-repair/     V.    (W1b)lawful loci の交差、repair の derived 変形
-/aat/singularity-monodromy-stack/ VI.   (W1b)Tor conflict、monodromy、decomposition stack / gerbe
-/aat/representations-periods/     VII.  (W1b)graph / matrix / signature / period / distance の窓
-/aat/measurement-theory/          VIII. (W1b)有限 measurement profile、unmeasured ≠ zero
-/aat/evolution-geometry/          IX.   (W1b)trace category、temporal coefficient、Lyapunov reading
-/aat/semantic-repair-saga/        X.    (W1b)SAGA: repair gluing = descent、SAGA 比較定理
-/aat/appendix/                    付録  (W1b)ambient convention、標準AGへの埋め込み、worked example
-/aat/related-work/                関連研究と novelty boundary(W1b で AG 語彙へ改訂)
-/aat/status/                      Lean statusの公開読解(W1b で改訂)
-/aat/formal-anchors/              Lean declarations の audit index(W1b で AG 基準へ改訂)
+## 3. Site A / Site B 並列実装のためのページ契約
+
+### Site A（SHIGURE モノグラフ章ページ）の front matter 契約
+
+`website/src/aat/<slug>/index.md`（EN）および `website/src/ja/aat/<slug>/index.md`（JA）を作成するだけで、左サイドバー・右自動TOC・KaTeX・前後章ナビ・日英切替がすべて自動で有効になる。
+
+```yaml
+---
+layout: research.njk
+lang: en # or ja
+navSection: aat
+monographLayout: true
+katex: true
+title: "Chapter 11: Relative Repairs — Ariadne"
+description: "..."
+eyebrow: "Part IV · Chapter 11"
+order: 111
+llmsLabel: "AAT Ch. 11: Ariadne Relative Repairs"
+leanStatus: "proved" # optional: proved | packaged | statement-only
+sourcePath: "docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md"
+---
 ```
 
-旧 classical 構成のルートのうち、atoms / architecture-objects / laws /
-obstruction-circuits / zero-curvature は Wave 1a で削除し、`website/src/_redirects` で
-新章へ 301 する。architecture-signature / design-principle-layers /
-operations-and-calculus / dynamics-and-geometry / representations-and-effects /
-canonical-examples-and-readings は Wave 1b で後継章へ 301 する(それまで残置)。
+### Site B（ArchSig プロダクト／Docs ページ）の front matter 契約
 
-### SFT(v1 凍結中、Wave 2 で v2 構成へ)
+`website/src/archsig/.../index.{html,md}`（EN）および `website/src/ja/archsig/.../index.{html,md}`（JA）を作成する。Docs 配下は `docsLayout: true` を指定すると左サイドバーと前後ナビが自動で有効になる。
 
-現行の三部構成(field-and-force / computation / software-evolution / references、
-計 20 route)は v1 のまま整合しており、Wave 2 開始(SFT P4 / P5 完了)まで変更しない。
-v2 の route 設計は開始時の計画で確定する。
-
-### ArchSig(v0.5.0 製品マニュアル、Wave 1c/3 統合フェーズで完成)
-
-```text
-/archsig/                  landing: 1セントのドリフト、三分業図(計測/投影/進化)、Skill 5本、install
-/archsig/getting-started/  保証された最初の15分: デモ script 4ステップ → 同じ手順を手で → ArchView → 自リポジトリへ
-/archsig/concepts/         三層入力の仕様、観測≠判定、5値 verdict、profile 相対性、comparability、判断不能の扱い
-/archsig/contracts/        入力 artifact の作り方: ArchMap survey、LawPolicy/Profile、gate policy、repair plan、validator
-/archsig/analyses/         evaluator カタログ(10本+foundation 行)+理論参照(第II〜V・VII・VIII・X部)
-/archsig/manual/           run directory の読み順: readThisFirst → insight → packet → gate/compare。タスク別レシピ
-/archsig/reference/        CLI 10 subcommand、exit code 4値、schema catalog、無互換方針、troubleshooting
-/archsig/archview/         ArchView 解説+live demo(one-cent drift base/head/repaired の実測3フレーム sequence)
+```yaml
+---
+layout: archsig.njk
+lang: en # or ja
+navSection: docs # overview | why | features | architecture | quickstart | skills | docs
+docsLayout: true # true for /archsig/docs/**
+title: "Unified DSL & I/O — ArchSig v0.6.0"
+description: "..."
+eyebrow: "DOCS // UNIFIED DSL"
+order: 212
+llmsLabel: "ArchSig Docs: Unified DSL & I/O"
+---
 ```
 
-`/archsig/examples/` は廃止し getting-started へ 301(one-cent drift が代表例になった)。
-`/archsig/archview/viewer/` は passthrough copy(Eleventy template 処理から除外)で、
-旧 v0.5.0 時点でコミット済みのデモ出力と `archview.html` + `archview-sequence.json` を
-配信している（`#7035` の v0.6.0 公開面刷新まで凍結扱い。旧ツール・旧サンプルディレクトリは撤去済み）。
+## 4. `order` 採番規約（`sitemap.xml` / `llms.txt` 表示順）
 
-### Outreach
-
-`/outreach/` は外部記事への導線 hub。canonical technical pages へ戻る導線を置く。
-
-## グローバルナビゲーション
-
-```text
-Home / AAT / SFT / ArchSig / Outreach
-```
-
-`_data/nav.json` で管理する。長い本文や章ページは landing から secondary navigation で辿る。
-
-## 読書導線とページネーション
-
-### AAT
-
-読書順は数学本文の部順。prev / next は各ページの page-nav に置く。
-
-```text
-/aat/ -> I -> II -> III -> IV -> V -> VI -> VII -> VIII -> IX -> X -> appendix
-  -> related-work -> status -> formal-anchors
-```
-
-Wave 1a 時点では IV が最後の実装章であり、IV の next は置かない
-(V 実装時に W1b で接続する)。
-
-### SFT / ArchSig / Outreach
-
-SFT は v1 のページネーションを維持(Wave 2 で再設計)。
-ArchSig は landing -> getting-started -> concepts -> contracts -> analyses ->
-manual -> reference -> archview の順。
-
-## ページテンプレート要件
-
-各ページは次を持つ(実装は `src/_layouts/base.njk` + ページ本文)。
-
-- global navigation(layout が供給)
-- page title / description / OGP(front matter が供給)
-- article-hero(eyebrow、h1、lede)
-- local table of contents(toc-panel、長いページのみ)
-- previous / next(page-nav、読書順に属するページのみ)
-- claim boundary note(formal / tooling / empirical の混同が起きうる箇所のみ)
-
-### AAT publication edition の型
-
-各章は数学本文の全節を、次の型で展開する。
-
-```text
-Definition
--> Lemma / Proposition / Theorem
--> Proof idea
--> Example
--> Counterexample / Non-conclusion
--> Lean status
-```
-
-- 数学本文の theorem label(定義 I.2.1 → Definition I.2.1)をそのまま使い、
-  website 独自のラベル・主張を発明しない。
-- theorem-grade claim は theorem-card / lean-status-card で命題名、Lean 名、
-  status、仮定、境界を近接表示する。
-- Lean status バッジは対応する `Formal/` declaration が確認できる場合だけ表示する。
-  status 語彙は `docs/aat/guideline.md` の現行 Lean status discipline にある三分化
-  (`proved` / `packaged (assumption-relative)` / `statement-only`)+ `defined only` に従う。
-- 数学本文への commit-pinned link は各章のサイドバーに置かず、リファレンス面に集約する。
-  statusの説明は数学本文とLean sourceから作り、手書きのstatus台帳をsourceとして扱わない。
-  正式なリファレンス面は `/aat/status/` のCanonical sourcesとする。
-
-## ArchSig page の参照元対応
-
-`website/src/archsig/**` は v0.6.0 公開面への刷新対象（#7035）であり、一次参照元は `docs/tool/` の現行 v0.6.0 仕様群と `tools/archsig/` に置く。
-
-| Website page | Primary source documents | Role |
-| --- | --- | --- |
-| `/archsig/` | `tools/archsig/README.md`, `docs/tool/archsig_v0_6_0_concept.md`, `.github/workflows/archsig-release.yml` | ArchSig v0.6.0 製品概要、同梱 SKILL 群、インストール。 |
-| `/archsig/getting-started/` | `tools/archsig/manual/en/02-quickstart.md`, `tools/archsig/skills/*/SKILL.md` | Quick Start と同梱 SKILL ワークフロー。 |
-| `/archsig/concepts/` | `docs/tool/guideline.md`, `docs/tool/archsig_v0_6_0_concept.md`, `docs/tool/archsig_terminology.md` | 三層分離、判断不能（`undetermined`）規律、用語基準。 |
-| `/archsig/contracts/` | `docs/tool/archsig_v0_6_0_io/definitions.md`, `docs/tool/archsig_v0_6_0_io/inputs.md`, `docs/tool/archsig_v0_6_0_io/law.md` | Unified DSL 入力仕様（`.atoms` / `.law` / `.archmap`）。 |
-| `/archsig/analyses/` | `docs/tool/archsig_v0_6_0_io/computations.md`, `docs/tool/archsig_tla_bridge.md` | SHIGURE 計算核・TLA+ 双方向連携。 |
-| `/archsig/manual/` | `tools/archsig/manual/en/README.md`, `tools/archsig/manual/ja/README.md` | ユーザーマニュアルと実践ユースケース。 |
-| `/archsig/reference/` | `docs/tool/archsig_v0_6_0_io/execution.md`, `docs/tool/archsig_v0_6_0_io/results.md`, `archsig --help` | 16 コマンド・`archsig.response/1`・終了コードリファレンス。 |
-
-ArchSig reference pages では、観測と法・方程式の二系統から計算する計測層という
-肯定形 identity を先に置き、結論の近くで次の誤解を防ぐ:
-measured zero と unmeasured は異なる / policy pass は architecture lawfulness を意味しない。
-
-## 本文成熟度
-
-| Section | Route status | 成熟度 | 残作業 |
-| --- | --- | --- | --- |
-| `/aat/` landing | 実装済み | 位置づけの説明・中心図式・claim taxonomy・部索引 | 数学本文改訂時に同期 |
-| `/aat/` Part I〜IV | 実装済み | 数学本文第I〜IV部の publication edition | 数学本文改訂時に同期 |
-| `/aat/` Part V〜X+付録 | 実装済み | 数学本文第V〜X部と付録の publication edition | 数学本文改訂時に同期 |
-| `/aat/related-work/`, `/aat/status/`, `/aat/formal-anchors/` | 実装済み | AG 基準の関連研究・status・形式化の参照索引 | Lean source更新時に同期 |
-| `/sft/**` | 実装済み | SFT publication edition | SFT本文改訂時に同期 |
-| `/archsig/**` | 実装済み（v0.6.0 刷新待ち: #7035） | v0.6.0 製品仕様へ同期予定 | #7035 で v0.6.0 の Unified DSL・16 コマンド・同梱 SKILL に合わせて刷新 |
-| `/outreach/` | 実装済み | 外部記事 hub | 記事追加時に更新 |
-
-## phase 管理
-
-phase は renewal note の Wave 番号で管理する(旧 W2〜W4 表記は廃止)。
-
-```text
-Wave 0(完了 2026-07-05): Eleventy 化、CSS 分割、タイポグラフィ再配分、docs 同期
-Wave 1a/1b(完了): AAT landing、第I〜X部、付録、status、formal anchors
-Wave 1c/3(完了 2026-07-12): ArchSig v0.5.0 製品マニュアル 8 route(examples 廃止→301、archview live demo 新設)
-Wave 2(完了): SFT publication edition
-```
-
-## SEO / sitemap
-
-公開ドメインは `iroha1203.dev`。`sitemap.xml` / `llms.txt` は Eleventy collections から
-自動生成される(手動同期なし)。旧ルートの 301 は `website/src/_redirects` で管理する。
+- `0–9`: ポータル（`/`=0, `/ja/`=1）および Outreach（`/outreach/`=5, `/ja/outreach/`=6）
+- `10–19`: Vision（`/vision/`=10, `/ja/vision/`=11）
+- `100–199`: サイトA AAT / SHIGURE（EN: 100〜149、JA: 150〜199）
+- `200–299`: サイトB ArchSig v0.6.0（EN: 200〜249、JA: 250〜299）

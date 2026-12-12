@@ -1,0 +1,424 @@
+---
+layout: archsig.njk
+lang: en
+navSection: architecture
+docsLayout: false
+title: "Architecture — Unified DSL, UnifiedIR & SHIGURE Engine | ArchSig v0.6.0"
+description: "Inside ArchSig v0.6.0: trace the pipeline top-to-bottom from the 3 Unified DSL files (.atoms, .law, .archmap) through UnifiedIR lowering, 25-backend compiler dispatch, exact algebraic/Ariadne solving, 3-valued evaluation, canonical JSON/TLA+ output, and the 8-crate Rust workspace."
+order: 203
+llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (EN)"
+---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">ARCHITECTURE</span>
+      <span class="coord">UNIFIED DSL → UNIFIED IR</span>
+      <span class="coord">RUST SHIGURE ENGINE</span>
+      <span class="coord">8 CRATES · 25 BACKENDS</span>
+    </div>
+    <h1 class="arch-display">Two Core Building Blocks.<br><span class="arch-accent">One Unified DSL and the Rust SHIGURE Engine.</span></h1>
+    <p class="arch-manifesto-sub">Describe your system once in the language-agnostic <strong>Unified DSL</strong>—fed by compilers, traces, or <a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">bundled AI SKILLs</a>—and compile it into one immutable 8-element <code>UnifiedIR</code> inside the single-binary Rust <strong>SHIGURE Engine</strong>.</p>
+
+
+    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 five-stage pipeline: 1. Source Code, 2. Observation, 3. Unified DSL (.atoms, .law, .archmap), 4. SHIGURE Engine, 5. Auditable Output and TLA+">
+      <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-seiji" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4fd1c5"/></marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ecc94b"/></marker>
+        </defs>
+        <rect x="6" y="6" width="1108" height="298" stroke="#25303c" stroke-width="1" stroke-dasharray="4 4"/>
+        <rect x="24" y="54" width="184" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="24" y="54" width="184" height="26" fill="#151f29"/>
+        <text x="36" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">01 // SOURCE CODE</text>
+        <text x="36" y="106" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="14" font-weight="600">Your Repository</text>
+        <text x="36" y="126" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10.5">TS · Py · Go · Rust · SQL</text>
+        <line x1="36" y1="142" x2="196" y2="142" stroke="#25303c"/>
+        <text x="36" y="162" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11">archsig.lock</text>
+        <text x="36" y="180" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">File hashes &amp; line spans</text>
+        <text x="36" y="196" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">Always synced to code</text>
+        <line x1="208" y1="135" x2="240" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji)"/>
+        <rect x="244" y="54" width="194" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="244" y="54" width="194" height="26" fill="#151f29"/>
+        <text x="256" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">02 // OBSERVATION</text>
+        <text x="256" y="106" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="14" font-weight="600">Fact Extraction</text>
+        <text x="256" y="130" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">· Compilers / LSP / Lint</text>
+        <text x="256" y="148" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="10.5">· Runtime Traces &amp; AST</text>
+        <text x="256" y="166" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">· Specs &amp; SKILL Readers</text>
+        <line x1="256" y1="180" x2="426" y2="180" stroke="#25303c"/>
+        <text x="256" y="198" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">Anchored raw facts only</text>
+        <line x1="438" y1="135" x2="470" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji)"/>
+        <rect x="474" y="54" width="184" height="162" fill="#0e141b" stroke="#4fd1c5" stroke-width="1.4"/>
+        <rect x="474" y="54" width="184" height="26" fill="#13292c"/>
+        <text x="486" y="71" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">03 // UNIFIED DSL</text>
+        <text x="486" y="106" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="14" font-weight="600">3 Canonical Files</text>
+        <text x="486" y="130" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="11">*.atoms   (Schema)</text>
+        <text x="486" y="149" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="11">*.law     (Rules)</text>
+        <text x="486" y="168" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11">*.archmap (Facts)</text>
+        <line x1="486" y1="182" x2="646" y2="182" stroke="#25303c"/>
+        <text x="486" y="199" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">Exact types · Polyglot</text>
+        <line x1="658" y1="135" x2="690" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji)"/>
+        <rect x="694" y="42" width="194" height="186" fill="#101b22" stroke="#4fd1c5" stroke-width="2"/>
+        <rect x="694" y="42" width="194" height="28" fill="#18383a"/>
+        <text x="706" y="60" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">04 // SHIGURE ENGINE</text>
+        <text x="706" y="96" fill="#ffffff" font-family="Inter, sans-serif" font-size="15" font-weight="700">SHIGURE Engine</text>
+        <text x="706" y="116" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10.5">Unified Architecture IR</text>
+        <line x1="706" y1="128" x2="876" y2="128" stroke="#284047"/>
+        <text x="706" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· Exact Rule Verification</text>
+        <text x="706" y="164" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· Ariadne Minimal Repair</text>
+        <text x="706" y="181" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· Minimal Obs Planning</text>
+        <text x="706" y="198" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· Multi-PR &amp; Migration</text>
+        <text x="706" y="216" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="9.5">25 Backends · Lean-grounded</text>
+        <line x1="888" y1="135" x2="920" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji)"/>
+        <rect x="924" y="54" width="172" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="924" y="54" width="172" height="26" fill="#151f29"/>
+        <text x="936" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">05 // OUTPUT &amp; TLA+</text>
+        <text x="936" y="106" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="14" font-weight="600">Auditable Output</text>
+        <text x="936" y="129" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">JSON + -H Summary</text>
+        <text x="936" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">Typed Handles (h_...)</text>
+        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">Proofs &amp; Witnesses</text>
+        <line x1="936" y1="179" x2="1084" y2="179" stroke="#25303c"/>
+        <text x="936" y="198" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">⇄ TLA+ / TLC Bridge</text>
+        <path d="M 1010 216 L 1010 264 L 341 264 L 341 220" stroke="#ecc94b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+        <rect x="500" y="250" width="360" height="26" fill="#080c10" stroke="#3b3520"/>
+        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · diff --impact · tla ingest (incremental loop)</text>
+      </svg>
+      <div class="blueprint-caption">
+        <span>FIG. 01 — SOURCE CODE → OBSERVATION → UNIFIED DSL → SHIGURE ENGINE → AUDITABLE OUTPUT &amp; TLA+</span>
+        <span>SINGLE RUST BINARY · 8 CRATES · 25 BACKENDS</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-pipeline">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01 // END-TO-END PIPELINE — STEP 01 → STEP 05</span>
+        <h2>From 3 Unified DSL files to deterministic, auditable output.</h2>
+      </div>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../docs/dsl/">DSL Reference →</a>
+        <a class="btn btn-arch-ghost" href="../features/">All 31 Capabilities →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
+      </div>
+    </div>
+
+    <div class="qs-step-head" style="margin-bottom:16px;">
+      <span class="engine-ir-pill is-core">STEP 01 · INPUT</span>
+      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em; color:#f4f7fa;">Write vocabulary, rules, and externally observed code facts in 3 Unified DSL files</h3>
+    </div>
+
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01a · VOCABULARY</span>
+        <h3><code>mission.atoms</code></h3>
+        <p>Define code-independent entities with exact <code>Z</code> fields.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">entity</span> <span class="tok-type">Mission</span> <span class="tok-str">"Reward config"</span> {
+  base:   <span class="tok-type">Z</span> <span class="tok-str">"Base points"</span>;
+  bonus:  <span class="tok-type">Z</span> <span class="tok-str">"Season bonus"</span>;
+  budget: <span class="tok-type">Z</span> <span class="tok-str">"Reward cap"</span>;
+}</pre>
+      </div>
+
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01b · RULE</span>
+        <h3><code>mission.law</code></h3>
+        <p>Declare the invariant that must hold and the allowed repair.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
+  m.base + m.bonus &lt;= m.budget
+}
+<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
+  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+}</pre>
+      </div>
+
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01c · CODE FACTS</span>
+        <h3><code>mission.archmap</code></h3>
+        <p>Anchor observed values straight to real source lines across files.</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">subject</span> m_intro: <span class="tok-type">Mission</span> {
+  base   = 60  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  bonus  = 90  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  budget = 100 @ <span class="tok-str">"config/season2.json:2"</span>;
+}</pre>
+      </div>
+    </div>
+
+    <div class="type-ribbon" style="margin:20px 0 0;" aria-label="Unified DSL key properties">
+      <span class="type-pill"><strong>Unified Observations</strong> · Combine externally extracted TS / Go / Rust / Py / SQL / JSON facts in one model</span>
+      <span class="type-pill"><strong>Exact Types</strong> · Z / Q / Fp / ADT with zero rounding drift</span>
+      <span class="type-pill"><strong>Code-Anchored</strong> · synced to real source lines via archsig.lock</span>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:24px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 02 · PARSE, TYPE-CHECK &amp; LOWER (archsig-lang → archsig-ir)</span>
+    </div>
+
+    <div class="primitive-card" aria-label="Step 02: Lowering into immutable 8-element UnifiedIR">
+      <div class="primitive-head">
+        <span class="primitive-kw">STEP 02 // UNIFIED IR LOWERING — archsig-lang → archsig-ir</span>
+        <span class="coord">IMMUTABLE 8-ELEMENT IR</span>
+      </div>
+      <p class="primitive-desc"><code>archsig-lang</code> parses and type-checks all three files and checks <code>archsig.lock</code> anchor freshness. <code>archsig-ir</code> then lowers the checked bundle into one immutable, content-addressed 8-element <code>UnifiedIR</code> (<code>ObjectModel</code>, <code>ConstraintSystem</code>, <code>OperationSystem</code>, <code>ChangeModel</code>, <code>CorrespondenceModel</code>, <code>DependencyGraph</code>, <code>VisibilityCover</code>, <code>CandidateFamily</code>). For the <code>mission</code> example, four elements are populated immediately:</p>
+      <pre class="primitive-code" style="margin:0;"><span class="tok-kw">UnifiedIR</span> (bundle digest + archsig.lock freshness verified) {
+  <span class="tok-type">ObjectModel</span>:      Mission { base: Z, bonus: Z, budget: Z }
+                    subject m_intro = { base: 60, bonus: 90, budget: 100 }  <span class="tok-muted">// 0-based byte spans + SHA-256</span>
+  <span class="tok-type">ConstraintSystem</span>: budget_cap(m: Mission) [required]: m.base + m.bonus &lt;= m.budget
+  <span class="tok-type">ChangeModel</span>:      rebalance(m: Mission, b: Z): fix m.budget; allow m.bonus = b (cost = 1)
+  <span class="tok-type">DependencyGraph</span>:  {m_intro.base, m_intro.bonus, m_intro.budget} → budget_cap  <span class="tok-muted">// invalidation cones</span>
+  <span class="tok-muted">// OperationSystem · CorrespondenceModel · VisibilityCover · CandidateFamily: empty for this bundle</span>
+}</pre>
+    </div>
+
+    <p style="margin:16px 0 0; font-size:0.88rem; color:#a9bacb;">When your system declares API boundaries (<code>expose</code>), state transitions, cross-service correspondences, or staged migrations, <code>archsig-ir</code> populates the remaining four IR elements automatically. See all 7 primitives in the <a href="../docs/dsl/" style="color:var(--seiji-bright); font-weight:600; text-decoration:underline;">Unified DSL Reference →</a></p>
+
+    <div class="engine-ir-bar" aria-label="Rust SHIGURE workspace pipeline">
+      <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
+      <span class="engine-ir-pill">archsig-lang</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR · 8 elements)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-compiler (25 backends)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-eval · archsig-shigure · archsig-tla</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-common · archsig-cli</span>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 03 · CLASSIFY &amp; AUTO-DISPATCH (archsig-compiler)</span>
+    </div>
+
+    <div class="engine-card is-featured">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 03 // CLASSIFY &amp; AUTO-DISPATCH — archsig-compiler</span>
+      <h3>Expression classification, Čech cover decomposition &amp; 25-backend routing</h3>
+      <p><code>archsig-compiler</code> inspects the lowered <code>UnifiedIR</code> automatically—with no manual solver flags—classifies each constraint and change expression into <code>Finite</code>, <code>AffineZ</code>, <code>AffineQ</code>, <code>AffineFp</code>, or <code>Polynomial</code>, analyzes the <code>DependencyGraph</code> and Čech cover (<code>CechCover</code>) to split independent components, checks the Ariadne subgraph cache, and dispatches each subproblem to the matching solver among <strong>25 exact backends</strong> under explicit resource limits.</p>
+<pre class="engine-cmd"><span class="tok-muted">// Live dispatch for the mission UnifiedIR:</span>
+budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ ExprClass::AffineZ</span>
+  <span class="tok-kw">archsig verify</span>  → routed to <span class="tok-type">archsig-eval</span>    (3-valued exact evaluator over m_intro)
+  <span class="tok-kw">archsig solve</span>   → routed to <span class="tok-type">archsig-shigure</span> (exact Z / Ariadne local elimination under fix m.budget; allow m.bonus cost 1)</pre>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-compiler</span>
+        <span class="engine-tag">Finite / AffineZ·Q·Fp / Polynomial</span>
+        <span class="engine-tag">Čech Cover</span>
+        <span class="engine-tag">25 Backends</span>
+        <span class="engine-tag">Ariadne Subgraph Cache</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../../aat/ch01-atoms-laws-theories/">Ch. 1: Atoms, Laws &amp; Theories →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">Ch. 5: Law Geometry →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 04 · COMPUTE (archsig-eval · archsig-shigure · archsig-tla)</span>
+    </div>
+
+    <div class="engine-grid" style="margin-top:0;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3-VALUED EVALUATION &amp; INCREMENTAL INVALIDATION</span>
+        <h3>Honest missing / none / complete semantics &amp; invalidation cones</h3>
+        <p><code>archsig-eval</code> evaluates partial snapshots under strong Kleene 3-valued logic—keeping unread fields (<code>missing</code>), explicit absence (<code>none</code>), and closed-world declarations (<code>complete</code>) strictly disjoint to return <code>established</code>, <code>refuted</code>, or <code>undetermined</code> (26 exact <code>UndeterminedCode</code>s). It also computes MUS explanations, cost-guided observation plans (<code>plan-obs</code>), and minimal invalidation cones when <code>archsig.lock</code> detects changed file digests.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-eval</span>
+          <span class="engine-tag">missing / none / complete</span>
+          <span class="engine-tag">MUS &amp; plan-obs</span>
+          <span class="engine-tag">archsig.lock Cones</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">Ch. 18: Partial Presentations →</a><a class="engine-link" href="../../aat/ch19-observation-revision/">Ch. 19: Observation Revision →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">Ch. 20: Observation Sufficiency →</a></div>
+      </div>
+
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04b // EXACT ALGEBRAIC &amp; ARIADNE SOLVER CORE</span>
+        <h3>Exact Z / Q / Fp elimination, Ariadne scopes &amp; dual obstructions</h3>
+        <p><code>archsig-shigure</code> computes over exact rings and fields with zero floating-point drift—SNF, CRT, and Hodge–Laplacian bounds over <code>Z</code>; exact RREF and halfspaces over <code>Q</code>; finite-field solvers over <code>Fp</code>; Gröbner, Syzygy, and Artin approximation for polynomials; safe-scheme ascending chains; treewidth DP; and Hankel realization. Relative to declared <code>fix</code>/<code>allow</code> frames, local elimination computes inclusion-minimal <strong>Ariadne</strong> repair scopes, auditable dual obstruction certificates (<code>empty_witness</code>), and multi-PR descent / holonomy obstructions.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-shigure</span>
+          <span class="engine-tag">Z / Q / Fp &amp; Gröbner</span>
+          <span class="engine-tag">Ariadne Elimination</span>
+          <span class="engine-tag">Dual Obstructions</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">Ch. 4: Coefficients →</a><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">Ch. 10: Descent &amp; Changes →</a><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">Ch. 11: Ariadne Repairs →</a></div>
+      </div>
+    </div>
+
+    <div class="engine-card" style="margin-top:18px;">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 04c // BOUNDED CONCURRENCY BRIDGE — archsig-tla</span>
+      <h3>Pure-Rust UnifiedIR ↔ TLA+ / TLC round-trip verification</h3>
+      <p>When numeric-guarded concurrent operations exceed static algebra, <code>archsig-tla</code> lowers bounded <code>UnifiedIR</code> entities and transitions directly in pure Rust into <code>.tla</code>, <code>.cfg</code>, and <code>archsig.tla-mapping/1</code>—then ingests TLC counterexamples and raw metrics back into <code>.archmap</code> with bounded proof discipline.</p>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-tla</span>
+        <span class="engine-tag">.tla / .cfg</span>
+        <span class="engine-tag">archsig.tla-mapping/1</span>
+        <span class="engine-tag">TLC Trace Ingest</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ Bridge Guide →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 05 · EMIT DETERMINISTIC OUTPUT (archsig-common → archsig-cli)</span>
+    </div>
+
+    <div class="engine-card is-featured">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 05 // EMIT AUDITABLE OUTPUT — archsig-common &amp; archsig-cli</span>
+      <h3>Concrete CLI results, canonical archsig.response/1 JSON &amp; h_... handles</h3>
+      <p><code>archsig-common</code> enforces canonical JSON serialization, SHA-256 freshness, deterministic resource limits, and cooperative cancellation (<code>SIGINT</code> / <code>--timeout</code>). <code>archsig-cli</code> renders the 16-command CLI surface with <code>-H</code> human summaries, 1-based <code>locations[]</code>, <code>evidence.json</code>, explicit <code>proof_scope</code>, content-addressed typed handles (<code>h_...</code>) for composable pipelines, and strict exit codes (<code>0</code> established · <code>1</code> refuted · <code>2</code> undetermined/error).</p>
+<pre class="engine-cmd"><span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>     budget_cap violated: 60 + 90 &gt; 100 at <span class="tok-str">src/missions.ts:4-6</span> &amp; <span class="tok-str">config/season2.json:2</span>  <span class="tok-muted">(exit 1)</span>
+
+<span class="tok-muted">$ archsig solve --change rebalance --optimize -H</span>
+<span class="tok-type">[ESTABLISHED]</span> #0 m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 fixed · handle h_... · archsig.response/1 · exit 0)</span></pre>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-common</span>
+        <span class="engine-tag">archsig-cli (16 commands)</span>
+        <span class="engine-tag">archsig.response/1</span>
+        <span class="engine-tag">h_... Handles</span>
+        <span class="engine-tag">Exit 0 / 1 / 2</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../docs/cli/">CLI &amp; JSON Schema →</a><a class="engine-link" href="../docs/concepts/">3-Valued Verdicts &amp; Provenance →</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">02 // RUST WORKSPACE — tools/archsig/Cargo.toml</span>
+        <h2>8-Crate Rust Workspace Architecture.</h2>
+      </div>
+      <a href="../features/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">Explore All 31 Capabilities →</a>
+    </div>
+
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th class="col-archsig">Crate</th>
+            <th>Architectural Responsibility</th>
+            <th>Key Artifacts &amp; Guarantees</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>01</code></td>
+            <td class="col-archsig"><code>archsig-lang</code></td>
+            <td>Lexer, parser, formatter, and type checker for <code>.atoms</code>, <code>.law</code>, and <code>.archmap</code>; source anchor &amp; lock verification.</td>
+            <td>Checked AST, <code>archsig fmt</code>, exact <code>Z</code>/<code>Q</code>/<code>Fp</code>/ADT typing</td>
+          </tr>
+          <tr>
+            <td><code>02</code></td>
+            <td class="col-archsig"><code>archsig-ir</code></td>
+            <td>Lowers checked bundles into the immutable 8-element <code>UnifiedIR</code>; manages snapshots, overlays, Čech covers, and response/handle storage.</td>
+            <td><code>UnifiedIR</code>, <code>DependencyGraph</code>, <code>archsig.response/1</code>, <code>h_...</code> store</td>
+          </tr>
+          <tr>
+            <td><code>03</code></td>
+            <td class="col-archsig"><code>archsig-compiler</code></td>
+            <td>Classifies expressions (<code>Finite</code> / <code>AffineZ·Q·Fp</code> / <code>Polynomial</code>), analyzes Čech covers, and auto-dispatches across 25 exact backends.</td>
+            <td>25-backend router, Ariadne subgraph cache, <code>verify</code>/<code>solve</code>/<code>compose</code>/<code>diff</code></td>
+          </tr>
+          <tr>
+            <td><code>04a</code></td>
+            <td class="col-archsig"><code>archsig-eval</code></td>
+            <td>Strong Kleene 3-valued evaluator separating <code>missing</code>, <code>none</code>, and <code>complete</code>; computes MUS, observation plans, and invalidation cones.</td>
+            <td>26 <code>UndeterminedCode</code>s, <code>plan-obs</code>, minimal invalidation cones</td>
+          </tr>
+          <tr>
+            <td><code>04b</code></td>
+            <td class="col-archsig"><code>archsig-shigure</code></td>
+            <td>Exact algebraic &amp; geometric solver core: <code>Z</code> (SNF / CRT / Hodge–Laplacian), <code>Q</code> (RREF), <code>Fp</code>, Gröbner / Syzygy / Artin, Ariadne local elimination, treewidth DP, Hankel.</td>
+            <td>Inclusion-minimal Ariadne repairs, dual <code>empty_witness</code> certificates</td>
+          </tr>
+          <tr>
+            <td><code>04c</code></td>
+            <td class="col-archsig"><code>archsig-tla</code></td>
+            <td>Pure-Rust bidirectional translator between bounded <code>UnifiedIR</code> and TLA+ / TLC specifications plus counterexample ingest.</td>
+            <td><code>.tla</code>, <code>.cfg</code>, <code>archsig.tla-mapping/1</code>, TLC trace ingest</td>
+          </tr>
+          <tr>
+            <td><code>05a</code></td>
+            <td class="col-archsig"><code>archsig-common</code></td>
+            <td>Canonical JSON &amp; digest primitives, <code>archsig.lock</code> SHA-256 freshness helpers, deterministic resource limits, and cooperative cancellation.</td>
+            <td>Canonical hashing, deterministic limits, <code>SIGINT</code> / <code>--timeout</code></td>
+          </tr>
+          <tr>
+            <td><code>05b</code></td>
+            <td class="col-archsig"><code>archsig-cli</code></td>
+            <td>16-command CLI surface, <code>-H</code> human summaries, atomic workspace locks, parallel jobs, and strict exit codes.</td>
+            <td>16 CLI commands, <code>-H</code> / JSON output, exit codes <code>0</code>/<code>1</code>/<code>2</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">03 // LEAN 4 ↔ SHIGURE ENGINE</span>
+        <h2 style="color:#f4f7fa;">Lean 4 proves the general theory once. Rust runs it daily.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../../aat/status/">Inspect AAT &amp; Lean 4 Status ↗</a>
+    </div>
+
+    <pre class="arch-dark-code" style="margin-top:0;">                <span class="tok-type">AAT / SHIGURE</span>
+     Mathematics of Software Architecture
+     (definitions, constructions, general theorems)
+              ╱                      ╲
+   Formalization &amp;                Algorithmic
+    kernel proofs                implementation
+            ╱                          ╲
+           ▼                            ▼
+    <span class="tok-kw">Lean 4 (Formal/SHIGURE/)</span>     <span class="tok-type">SHIGURE Engine (Rust)</span>
+  Proves the general theory      Fast, deterministic solvers
+  once in a trusted kernel       grounded in proved theory
+                                        │
+                                        ▼
+                                  <span class="tok-str">ArchSig CLI</span>
+                     Everyday architectural computation
+              (verify · plan-obs · solve · compose · diff · tla)</pre>
+
+    <div class="engine-grid" style="margin-top:24px;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">PROVED THEORY → DAILY COMPUTATION</span>
+        <h3>Proved once in Lean, reused daily via .law</h3>
+        <p>The general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> are proved once in <code>Formal/SHIGURE/</code>. The Rust <strong>SHIGURE engine</strong> turns them into fast reusable solvers—teams write plain <code>.law</code> rules and get exact results plus inspectable <code>evidence</code> in milliseconds without writing bespoke per-project proofs.</p>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--yamabuki-bright);">THREE GUARANTEE LAYERS</span>
+        <h3>Soundness, execution, and source fidelity separated cleanly</h3>
+        <p><strong>1. Mathematical soundness</strong> is established in Lean 4 (<code>Formal/SHIGURE/</code>). <strong>2. Engine execution</strong> is deterministic Rust computation validated by test suites and inspectable <code>evidence</code>. <strong>3. Source fidelity</strong> is tracked by <code>archsig.lock</code> hashes and provenance (<code>static_analysis</code> vs <code>llm_candidate</code>). Missing facts or out-of-bounds inputs always return <code>undetermined</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-next-grid is-four">
+      <a class="arch-next-card" href="../features/">
+        <span class="coord">CAPABILITIES // 5 PILLARS · 31 FEATURES</span>
+        <h3>All 31 CLI Capabilities →</h3>
+        <p>See every user-facing workflow powered by this engine—from cross-language checks to Ariadne repairs and multi-PR merges.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/dsl/">
+        <span class="coord">DOCS // DSL SYNTAX</span>
+        <h3>Unified DSL Reference →</h3>
+        <p>Full grammar of <code>.atoms</code>, all 7 <code>.law</code> primitives, <code>.archmap</code> anchors, and exact types.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/concepts/">
+        <span class="coord">DOCS // CONCEPTS &amp; GUARANTEES</span>
+        <h3>3-Valued Verdicts &amp; Provenance →</h3>
+        <p>Exit codes (<code>0</code>/<code>1</code>/<code>2</code>), provenance tracking, and the mathematical boundaries behind honest verdicts.</p>
+      </a>
+      <a class="arch-next-card" href="../quickstart/">
+        <span class="coord">HANDS-ON // 5 MIN</span>
+        <h3>Try in 5 Minutes →</h3>
+        <p>Catch a cross-file bug, compute the minimal Ariadne fix, and verify it end to end.</p>
+      </a>
+    </div>
+  </div>
+</section>

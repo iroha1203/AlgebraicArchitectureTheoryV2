@@ -1,0 +1,423 @@
+---
+layout: archsig.njk
+lang: ja
+navSection: architecture
+docsLayout: false
+title: "アーキテクチャ — Unified DSL・UnifiedIR・SHIGURE エンジン | ArchSig v0.6.0"
+description: "ArchSig v0.6.0 の内部アーキテクチャ：3 つの Unified DSL ファイル（.atoms / .law / .archmap）から 8 要素の UnifiedIR 降下、25 バックエンド自動振り分け、厳密代数＆Ariadne 求解、3 値評価、正規 JSON / TLA+ 出力、8 クレート Rust ワークスペースまでを処理順に解説。"
+order: 253
+llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
+---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">ARCHITECTURE</span>
+      <span class="coord">UNIFIED DSL → UNIFIED IR</span>
+      <span class="coord">RUST SHIGURE エンジン</span>
+      <span class="coord">8 クレート · 25 バックエンド</span>
+    </div>
+    <h1 class="arch-display arch-display-ja">ArchSig を支える 2 つの柱。<br><span class="arch-accent">言語横断の Unified DSL と、Rust 製 SHIGURE エンジン。</span></h1>
+    <p class="arch-manifesto-sub">型チェッカ・実行トレース・<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> で集めた事実を言語横断の <strong>Unified DSL</strong> に書き、単一バイナリの Rust 製 <strong>SHIGURE エンジン</strong>内部で 8 要素の不変な <code>UnifiedIR</code> へコンパイルして計算します。</p>
+
+
+    <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体パイプライン図：1. 実コード、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
+      <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-seiji-ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4fd1c5"/></marker>
+          <marker id="arr-amber-ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ecc94b"/></marker>
+        </defs>
+        <rect x="6" y="6" width="1108" height="298" stroke="#25303c" stroke-width="1" stroke-dasharray="4 4"/>
+        <rect x="24" y="54" width="184" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="24" y="54" width="184" height="26" fill="#151f29"/>
+        <text x="36" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">01 // 実コード</text>
+        <text x="36" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">対象リポジトリ</text>
+        <text x="36" y="126" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10.5">TS · Py · Go · Rust · SQL</text>
+        <line x1="36" y1="142" x2="196" y2="142" stroke="#25303c"/>
+        <text x="36" y="162" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="11">archsig.lock</text>
+        <text x="36" y="180" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">ハッシュと行範囲を記録</text>
+        <text x="36" y="196" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">常に実コードと同期</text>
+        <line x1="208" y1="135" x2="240" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
+        <rect x="244" y="54" width="194" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="244" y="54" width="194" height="26" fill="#151f29"/>
+        <text x="256" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">02 // 観測層</text>
+        <text x="256" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">事実抽出レイヤー</text>
+        <text x="256" y="130" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">· 型チェッカ / Linter</text>
+        <text x="256" y="148" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="10.5">· 実行トレース / AST</text>
+        <text x="256" y="166" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">· 仕様書・SKILL 読解</text>
+        <line x1="256" y1="180" x2="426" y2="180" stroke="#25303c"/>
+        <text x="256" y="198" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">行範囲付きの事実のみ抽出</text>
+        <line x1="438" y1="135" x2="470" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
+        <rect x="474" y="54" width="184" height="162" fill="#0e141b" stroke="#4fd1c5" stroke-width="1.4"/>
+        <rect x="474" y="54" width="184" height="26" fill="#13292c"/>
+        <text x="486" y="71" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">03 // 統一 DSL</text>
+        <text x="486" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">3 つの正規ファイル</text>
+        <text x="486" y="130" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="11">*.atoms   (スキーマ)</text>
+        <text x="486" y="149" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="11">*.law     (ルール)</text>
+        <text x="486" y="168" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="11">*.archmap (観測事実)</text>
+        <line x1="486" y1="182" x2="646" y2="182" stroke="#25303c"/>
+        <text x="486" y="199" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10">厳密型・言語非依存</text>
+        <line x1="658" y1="135" x2="690" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
+        <rect x="694" y="42" width="194" height="186" fill="#101b22" stroke="#4fd1c5" stroke-width="2"/>
+        <rect x="694" y="42" width="194" height="28" fill="#18383a"/>
+        <text x="706" y="60" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">04 // SHIGURE エンジン</text>
+        <text x="706" y="96" fill="#ffffff" font-family="Inter, sans-serif" font-size="15" font-weight="700">SHIGURE エンジン</text>
+        <text x="706" y="116" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10.5">統一アーキテクチャ IR</text>
+        <line x1="706" y1="128" x2="876" y2="128" stroke="#284047"/>
+        <text x="706" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· ルールの厳密検証</text>
+        <text x="706" y="164" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· アリアドネ最小修復</text>
+        <text x="706" y="181" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· 最小観測計画</text>
+        <text x="706" y="198" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10">· 複数 PR 合流・移行</text>
+        <text x="706" y="216" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="9.5">25 バックエンド・Lean 根拠</text>
+        <line x1="888" y1="135" x2="920" y2="135" stroke="#4fd1c5" stroke-width="1.6" marker-end="url(#arr-seiji-ja)"/>
+        <rect x="924" y="54" width="172" height="162" fill="#0e141b" stroke="#304152" stroke-width="1.2"/>
+        <rect x="924" y="54" width="172" height="26" fill="#151f29"/>
+        <text x="936" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">05 // 出力・TLA+</text>
+        <text x="936" y="106" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="14" font-weight="600">監査可能出力</text>
+        <text x="936" y="129" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">正規 JSON ＋ -H 要約</text>
+        <text x="936" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">型付きハンドル (h_...)</text>
+        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">反例・修復・証明範囲</text>
+        <line x1="936" y1="179" x2="1084" y2="179" stroke="#25303c"/>
+        <text x="936" y="198" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">⇄ TLA+ / TLC 連携</text>
+        <path d="M 1010 216 L 1010 264 L 341 264 L 341 220" stroke="#ecc94b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr-amber-ja)"/>
+        <rect x="490" y="250" width="380" height="26" fill="#080c10" stroke="#3b3520"/>
+        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · diff --impact · tla ingest（増分フィードバック）</text>
+      </svg>
+      <div class="blueprint-caption">
+        <span>FIG. 01 — 実コード → 観測層 → 統一 DSL → SHIGURE エンジン → 監査可能出力・TLA+</span>
+        <span>単一 RUST バイナリ · 8 クレート · 25 バックエンド</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-pipeline">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">01 // エンドツーエンド・パイプライン — STEP 01 → STEP 05</span>
+        <h2>3 つの Unified DSL ファイルから、厳密求解・決定論的出力までを一気通貫で追う。</h2>
+      </div>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../docs/dsl/">全文法・7 構文 →</a>
+        <a class="btn btn-arch-ghost" href="../features/">全 31 機能を見る →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論 ↗</a>
+      </div>
+    </div>
+
+    <div class="qs-step-head" style="margin-bottom:16px;">
+      <span class="engine-ir-pill is-core">STEP 01 · 入力</span>
+      <h3 style="margin:0; font-size:1.18rem; letter-spacing:-0.02em; color:#f4f7fa;">語彙・ルール・外部抽出したコードの事実を 3 つの Unified DSL ファイルに書く</h3>
+    </div>
+
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01a · 語彙</span>
+        <h3><code>mission.atoms</code></h3>
+        <p>言語非依存のエンティティと厳密型 <code>Z</code> フィールドを定義。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">entity</span> <span class="tok-type">Mission</span> <span class="tok-str">"Reward config"</span> {
+  base:   <span class="tok-type">Z</span> <span class="tok-str">"Base points"</span>;
+  bonus:  <span class="tok-type">Z</span> <span class="tok-str">"Season bonus"</span>;
+  budget: <span class="tok-type">Z</span> <span class="tok-str">"Reward cap"</span>;
+}</pre>
+      </div>
+
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01b · ルール</span>
+        <h3><code>mission.law</code></h3>
+        <p>守るべき不変条件と <code>solve</code> に許可する修復範囲を宣言。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">invariant required</span> budget_cap(m: <span class="tok-type">Mission</span>) {
+  m.base + m.bonus &lt;= m.budget
+}
+<span class="tok-kw">change</span> rebalance(m: <span class="tok-type">Mission</span>, b: <span class="tok-type">Z</span>) {
+  <span class="tok-kw">fix</span> m.budget; <span class="tok-kw">allow</span> m.bonus = b <span class="tok-kw">cost</span> 1;
+}</pre>
+      </div>
+
+      <div class="arch-flow-step">
+        <span class="qs-step-num">01c · コードの事実</span>
+        <h3><code>mission.archmap</code></h3>
+        <p>別ファイルから観測した値を実コードの行範囲へ直接アンカー。</p>
+<pre class="engine-cmd" style="margin:14px 0 0;"><span class="tok-kw">subject</span> m_intro: <span class="tok-type">Mission</span> {
+  base   = 60  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  bonus  = 90  @ <span class="tok-str">"src/missions.ts:4-6"</span>;
+  budget = 100 @ <span class="tok-str">"config/season2.json:2"</span>;
+}</pre>
+      </div>
+    </div>
+
+    <div class="type-ribbon" style="margin:20px 0 0;" aria-label="Unified DSL の 3 つの要点">
+      <span class="type-pill"><strong>多言語観測を統一</strong> · 外部抽出した TS / Go / Rust / Py / SQL / JSON の事実を 1 モデルへ</span>
+      <span class="type-pill"><strong>厳密型</strong> · Z / Q / Fp / ADT で丸め誤差ゼロ</span>
+      <span class="type-pill"><strong>実コード同期</strong> · 行範囲アンカーと archsig.lock で自動追従</span>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:24px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 02 · 構文解析・型検査・IR 降下（archsig-lang → archsig-ir）</span>
+    </div>
+
+    <div class="primitive-card" aria-label="Step 02: 8 要素の不変 UnifiedIR への降下">
+      <div class="primitive-head">
+        <span class="primitive-kw">STEP 02 // UNIFIED IR 降下 — archsig-lang → archsig-ir</span>
+        <span class="coord">不変の 8 要素 IR</span>
+      </div>
+      <p class="primitive-desc"><code>archsig-lang</code> が 3 ファイルを構文解析・型検査し、<code>archsig.lock</code> の鮮度を確認します。続いて <code>archsig-ir</code> が 8 要素（<code>ObjectModel</code>・<code>ConstraintSystem</code>・<code>OperationSystem</code>・<code>ChangeModel</code>・<code>CorrespondenceModel</code>・<code>DependencyGraph</code>・<code>VisibilityCover</code>・<code>CandidateFamily</code>）からなる不変の <code>UnifiedIR</code> へ降下します。<code>mission</code> の例では次の 4 要素が直ちに構成されます。</p>
+      <pre class="primitive-code" style="margin:0;"><span class="tok-kw">UnifiedIR</span>（バンドルハッシュ＋archsig.lock 鮮度検証済み）{
+  <span class="tok-type">ObjectModel</span>:      Mission { base: Z, bonus: Z, budget: Z }
+                    subject m_intro = { base: 60, bonus: 90, budget: 100 }  <span class="tok-muted">// 0 始まりバイト範囲＋SHA-256</span>
+  <span class="tok-type">ConstraintSystem</span>: budget_cap(m: Mission) [required]: m.base + m.bonus &lt;= m.budget
+  <span class="tok-type">ChangeModel</span>:      rebalance(m: Mission, b: Z): fix m.budget; allow m.bonus = b (cost = 1)
+  <span class="tok-type">DependencyGraph</span>:  {m_intro.base, m_intro.bonus, m_intro.budget} → budget_cap  <span class="tok-muted">// 最小影響円錐の起点</span>
+  <span class="tok-muted">// OperationSystem・CorrespondenceModel・VisibilityCover・CandidateFamily は該当宣言時に展開</span>
+}</pre>
+    </div>
+
+    <p style="margin:16px 0 0; font-size:0.88rem; color:#a9bacb;">公開境界（<code>expose</code>）・状態遷移・サービス間対応・段階移行を宣言すると、残りの 4 要素も <code>archsig-ir</code> が自動展開します。全 7 構文は <a href="../docs/dsl/" style="color:var(--seiji-bright); font-weight:600; text-decoration:underline;">Unified DSL リファレンス →</a> をご覧ください。</p>
+
+    <div class="engine-ir-bar" aria-label="Rust SHIGURE ワークスペース構成">
+      <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
+      <span class="engine-ir-pill">archsig-lang</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR · 8 要素)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-compiler (25 バックエンド)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-eval · archsig-shigure · archsig-tla</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-common · archsig-cli</span>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 03 · 式分類と自動振り分け（archsig-compiler）</span>
+    </div>
+
+    <div class="engine-card is-featured">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 03 // 式分類と自動振り分け — archsig-compiler</span>
+      <h3>式クラス判定・Čech 被覆分解・25 バックエンド自動ルーティング</h3>
+      <p><code>archsig-compiler</code> は手動のソルバ指定なしで降下済み <code>UnifiedIR</code> を解析し、各制約・変更式を <code>Finite</code>・<code>AffineZ</code>・<code>AffineQ</code>・<code>AffineFp</code>・<code>Polynomial</code> へ自動分類します。さらに <code>DependencyGraph</code> と Čech 被覆（<code>CechCover</code>）から独立な部分問題を分解し、Ariadne 部分グラフキャッシュを参照しながら明示的な計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
+<pre class="engine-cmd"><span class="tok-muted">// mission の UnifiedIR に対する実際のルーティング：</span>
+budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ ExprClass::AffineZ</span>
+  <span class="tok-kw">archsig verify</span>  → <span class="tok-type">archsig-eval</span>    へ振り分け（m_intro 上の 3 値厳密評価）
+  <span class="tok-kw">archsig solve</span>   → <span class="tok-type">archsig-shigure</span> へ振り分け（fix m.budget / allow m.bonus cost 1 下の Z・Ariadne 局所消去）</pre>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-compiler</span>
+        <span class="engine-tag">Finite / AffineZ·Q·Fp / Polynomial</span>
+        <span class="engine-tag">Čech 被覆</span>
+        <span class="engine-tag">25 バックエンド</span>
+        <span class="engine-tag">Ariadne 部分グラフキャッシュ</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../../aat/ch01-atoms-laws-theories/">第1章：Atom・Law・理論 →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">第5章：法則幾何 →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 04 · 厳密計算（archsig-eval · archsig-shigure · archsig-tla）</span>
+    </div>
+
+    <div class="engine-grid" style="margin-top:0;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04a // 3 値評価と増分無効化エンジン</span>
+        <h3>missing / none / complete の厳密分離と影響円錐</h3>
+        <p><code>archsig-eval</code> は強クリーネ 3 値論理に基づき、未観測（<code>missing</code>）・明示的不在（<code>none</code>）・閉世界宣言（<code>complete</code>）を厳格に分離して <code>established</code>・<code>refuted</code>・<code>undetermined</code>（26 種の <code>UndeterminedCode</code>）を誠実に算出します。さらに MUS（最小矛盾集合）、コスト付き最小観測計画（<code>plan-obs</code>）、<code>archsig.lock</code> 差分に基づく最小影響円錐の無効化を担います。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-eval</span>
+          <span class="engine-tag">missing / none / complete</span>
+          <span class="engine-tag">MUS・plan-obs</span>
+          <span class="engine-tag">archsig.lock 影響円錐</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">第18章：部分表示 →</a><a class="engine-link" href="../../aat/ch19-observation-revision/">第19章：観測改訂 →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">第20章：観測十分性 →</a></div>
+      </div>
+
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">STEP 04b // 厳密代数＆アリアドネ求解コア</span>
+        <h3>Z / Q / Fp 厳密消去・Ariadne 修復範囲・双対障害証明書</h3>
+        <p><code>archsig-shigure</code> は浮動小数点を使わず、<code>Z</code> の SNF・CRT・Hodge–Laplacian 下界、<code>Q</code> の厳密 RREF・半空間、<code>Fp</code> 有限体、非線形多項式の Gröbner・Syzygy・Artin 近似、安全スキーム昇鎖、木分解 DP、Hankel 実現を厳密演算します。<code>fix</code>/<code>allow</code> 枠に対する局所消去により包含極小の <strong>Ariadne</strong> 修復範囲と検算可能な双対障害証明書（<code>empty_witness</code>）を算出し、複数 PR の降下・Holonomy 障害も検出します。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-shigure</span>
+          <span class="engine-tag">Z / Q / Fp・Gröbner</span>
+          <span class="engine-tag">Ariadne 局所消去</span>
+          <span class="engine-tag">双対障害証明書</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">第4章：係数実現 →</a><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">第10章：実現と変更の降下 →</a><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">第11章：アリアドネ相対修復 →</a></div>
+      </div>
+    </div>
+
+    <div class="engine-card" style="margin-top:18px;">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 04c // 有界並行検証ブリッジ — archsig-tla</span>
+      <h3>純 Rust による UnifiedIR ⇔ TLA+ / TLC 往復検証</h3>
+      <p>静的代数を超える数値ガード付き並行遷移に対しては、<code>archsig-tla</code> が有界な <code>UnifiedIR</code> のエンティティと遷移を純 Rust で <code>.tla</code>・<code>.cfg</code>・<code>archsig.tla-mapping/1</code> へ変換し、TLC 反例と生メトリクスを有界証明規律のまま <code>.archmap</code> へ還流します。</p>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-tla</span>
+        <span class="engine-tag">.tla / .cfg</span>
+        <span class="engine-tag">archsig.tla-mapping/1</span>
+        <span class="engine-tag">TLC 反例還流</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ 往復検証ガイド →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
+    </div>
+
+    <div style="display:flex; justify-content:center; margin:22px 0 18px;" aria-hidden="true">
+      <span class="engine-ir-pill is-core">↓ STEP 05 · 決定論的出力（archsig-common → archsig-cli）</span>
+    </div>
+
+    <div class="engine-card is-featured">
+      <span class="coord" style="color:var(--seiji-bright);">STEP 05 // 監査可能な出力 — archsig-common &amp; archsig-cli</span>
+      <h3>CLI 実行結果・正規 archsig.response/1 JSON・型付きハンドル（h_...）</h3>
+      <p><code>archsig-common</code> が正規 JSON シリアライズ・SHA-256 鮮度検査・決定論的リソース上限・協調中断（<code>SIGINT</code> / <code>--timeout</code>）を保証し、<code>archsig-cli</code> が全 16 コマンドの CLI 面・<code>-H</code> 人間向け要約・1 始まり <code>locations[]</code>・<code>evidence.json</code>・明示的 <code>proof_scope</code>・内容アドレス化された型付きハンドル（<code>h_...</code>）・厳密な終了コード（<code>0</code> 成立 / <code>1</code> 反証 / <code>2</code> 未確定・エラー）を出力します。</p>
+<pre class="engine-cmd"><span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>     budget_cap violated: 60 + 90 &gt; 100 at <span class="tok-str">src/missions.ts:4-6</span> &amp; <span class="tok-str">config/season2.json:2</span>  <span class="tok-muted">(exit 1)</span>
+
+<span class="tok-muted">$ archsig solve --change rebalance --optimize -H</span>
+<span class="tok-type">[ESTABLISHED]</span> #0 m_intro.bonus = 40 <span class="tok-muted">(cost=1, budget=100 固定 · handle h_... · archsig.response/1 · exit 0)</span></pre>
+      <div class="engine-tags">
+        <span class="engine-tag">archsig-common</span>
+        <span class="engine-tag">archsig-cli（16 コマンド）</span>
+        <span class="engine-tag">archsig.response/1</span>
+        <span class="engine-tag">h_... ハンドル</span>
+        <span class="engine-tag">終了コード 0 / 1 / 2</span>
+      </div>
+      <div class="engine-links"><a class="engine-link" href="../docs/cli/">CLI &amp; JSON 仕様 →</a><a class="engine-link" href="../docs/concepts/">3 値判定と来歴分離 →</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">02 // RUST ワークスペース — tools/archsig/Cargo.toml</span>
+        <h2>8 クレート構成の Rust ワークスペース。</h2>
+      </div>
+      <a href="../features/" style="color:var(--seiji); font-weight:600; text-decoration:underline; font-size:0.95rem;">全 31 機能を見る →</a>
+    </div>
+
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>工程</th>
+            <th class="col-archsig">クレート</th>
+            <th>アーキテクチャ上の責務</th>
+            <th>主な成果物・保証</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>01</code></td>
+            <td class="col-archsig"><code>archsig-lang</code></td>
+            <td><code>.atoms</code>・<code>.law</code>・<code>.archmap</code> の字句・構文解析、整形（<code>fmt</code>）、型検査、ソースアンカーと lock の照合。</td>
+            <td>型検査済み AST、<code>archsig fmt</code>、厳密 <code>Z</code>/<code>Q</code>/<code>Fp</code>/ADT 型付け</td>
+          </tr>
+          <tr>
+            <td><code>02</code></td>
+            <td class="col-archsig"><code>archsig-ir</code></td>
+            <td>型検査済みバンドルを 8 要素の不変 <code>UnifiedIR</code> へ降下。スナップショット・オーバーレイ・Čech 被覆・応答封筒とハンドルストアを管理。</td>
+            <td><code>UnifiedIR</code>、<code>DependencyGraph</code>、<code>archsig.response/1</code>、<code>h_...</code> ストア</td>
+          </tr>
+          <tr>
+            <td><code>03</code></td>
+            <td class="col-archsig"><code>archsig-compiler</code></td>
+            <td>式クラス判定（<code>Finite</code> / <code>AffineZ·Q·Fp</code> / <code>Polynomial</code>）、Čech 被覆分解、25 の厳密バックエンドへの自動振り分け。</td>
+            <td>25 バックエンド自動ルーティング、Ariadne 部分グラフキャッシュ</td>
+          </tr>
+          <tr>
+            <td><code>04a</code></td>
+            <td class="col-archsig"><code>archsig-eval</code></td>
+            <td><code>missing</code>・<code>none</code>・<code>complete</code> を分離する強クリーネ 3 値評価器。MUS 抽出、観測計画（<code>plan-obs</code>）、影響円錐の無効化を担当。</td>
+            <td>26 種の <code>UndeterminedCode</code>、<code>plan-obs</code>、最小影響円錐</td>
+          </tr>
+          <tr>
+            <td><code>04b</code></td>
+            <td class="col-archsig"><code>archsig-shigure</code></td>
+            <td>厳密代数・幾何求解コア：<code>Z</code>（SNF / CRT / Hodge–Laplacian）、<code>Q</code>（RREF）、<code>Fp</code>、Gröbner / Syzygy / Artin、Ariadne 局所消去、木分解 DP、Hankel。</td>
+            <td>包含極小 Ariadne 修復、双対障害証明書（<code>empty_witness</code>）</td>
+          </tr>
+          <tr>
+            <td><code>04c</code></td>
+            <td class="col-archsig"><code>archsig-tla</code></td>
+            <td>有界な <code>UnifiedIR</code> と TLA+ / TLC 仕様の純 Rust 双方向変換、および TLC 反例・生メトリクスの還流。</td>
+            <td><code>.tla</code>、<code>.cfg</code>、<code>archsig.tla-mapping/1</code>、TLC 反例還流</td>
+          </tr>
+          <tr>
+            <td><code>05a</code></td>
+            <td class="col-archsig"><code>archsig-common</code></td>
+            <td>正規 JSON・ハッシュ基盤、<code>archsig.lock</code> の SHA-256 鮮度検査補助、決定論的リソース上限、協調中断制御。</td>
+            <td>正規ハッシュ、決定論的上限、<code>SIGINT</code> / <code>--timeout</code></td>
+          </tr>
+          <tr>
+            <td><code>05b</code></td>
+            <td class="col-archsig"><code>archsig-cli</code></td>
+            <td>全 16 コマンドの CLI 面、<code>-H</code> 人間向け要約、排他ロック・並列実行、厳密な終了コード制御。</td>
+            <td>16 CLI コマンド、<code>-H</code> / JSON 出力、終了コード <code>0</code>/<code>1</code>/<code>2</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">03 // LEAN 4 ↔ SHIGURE エンジン</span>
+        <h2 style="color:#f4f7fa;">Lean 4 が一般理論を一度証明し、Rust が毎日高速に計算する。</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../../aat/status/">AAT 理論と Lean 4 検証状況を見る ↗</a>
+    </div>
+
+    <pre class="arch-dark-code" style="margin-top:0;">                <span class="tok-type">AAT / SHIGURE</span>
+      ソフトウェアアーキテクチャの数学
+         （定義・構成・一般定理）
+              ╱                      ╲
+     形式化・証明                計算アルゴリズム化
+            ╱                          ╲
+           ▼                            ▼
+    <span class="tok-kw">Lean 4（Formal/SHIGURE/）</span>    <span class="tok-type">SHIGURE エンジン（Rust）</span>
+  一般理論の数学的正当性を       証明された一般理論に基づく
+  カーネルで一度証明する         高速・決定論的な実装
+                                        │
+                                        ▼
+                                  <span class="tok-str">ArchSig CLI</span>
+                     日々のソフトウェア開発への提供
+              （verify · plan-obs · solve · compose · diff · tla）</pre>
+
+    <div class="engine-grid" style="margin-top:24px;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">一般理論の証明 → 日々の計算</span>
+        <h3>一度の一般証明を、日々の .law 検証で再利用</h3>
+        <p><strong>AAT / SHIGURE</strong> の一般定義・構成・一般定理を <code>Formal/SHIGURE/</code> で一度証明します。<strong>Rust 製 SHIGURE エンジン</strong>がそれを再利用可能な計算核へ実装しているため、現場は普通の <code>.law</code> を書くだけで案件ごとの証明を書かずに厳密な結果と <code>evidence</code> をミリ秒で得られます。</p>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--yamabuki-bright);">3 つの保証レイヤー</span>
+        <h3>証明・実行・ソース忠実さを明確に分離</h3>
+        <p><strong>1. 数学定理の正当性</strong>は Lean 4（<code>Formal/SHIGURE/</code>）、<strong>2. エンジンの計算実行</strong>は自動テスト群と検算可能な <code>evidence</code> を伴う決定論的 Rust 実装、<strong>3. 実ソースコードへの忠実さ</strong>は <code>archsig.lock</code> ハッシュと来歴区別（<code>static_analysis</code> / <code>llm_candidate</code>）で担保します。観測不足や適用範囲外は必ず <code>undetermined</code> を返します。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-next-grid is-four">
+      <a class="arch-next-card" href="../features/">
+        <span class="coord">CAPABILITIES // 5 領域・全 31 機能</span>
+        <h3>全 31 の CLI 機能を見る →</h3>
+        <p>このエンジンが支えるユーザー向け機能（多言語検証・Ariadne 修復・複数 PR 合流など）を一覧で確認。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/dsl/">
+        <span class="coord">DOCS // DSL 文法</span>
+        <h3>Unified DSL リファレンス →</h3>
+        <p><code>.atoms</code>・7 構文の <code>.law</code>・<code>.archmap</code> アンカーと厳密型の全文法。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/concepts/">
+        <span class="coord">DOCS // 概念と保証</span>
+        <h3>3 値判定と来歴分離 →</h3>
+        <p>終了コード（<code>0</code>/<code>1</code>/<code>2</code>）、来歴管理、正直な判定を支える数学的境界の解説。</p>
+      </a>
+      <a class="arch-next-card" href="../quickstart/">
+        <span class="coord">HANDS-ON // 5 MIN</span>
+        <h3>5 分で試す →</h3>
+        <p>ファイル横断のバグ検出から最小修復案の算出・再検証までを 5 分で体験。</p>
+      </a>
+    </div>
+  </div>
+</section>

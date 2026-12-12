@@ -1,255 +1,188 @@
 ---json
 {
-  "layout": "base.njk",
-  "title": "AAT / SFT Research Notes",
-  "description": "Software architecture as a geometry: the public home of Algebraic Architecture Theory, Software Field Theory, and ArchSig — atoms, laws, obstruction cohomology, and computable measurement.",
+  "layout": "portal.njk",
+  "lang": "en",
+  "title": "iroha1203.dev — AAT & ArchSig",
+  "description": "Public home of Algebraic Architecture Theory (AAT / SHIGURE) and ArchSig v0.6.0 — a pure mathematical monograph and a deterministic Rust computation engine.",
   "order": 0,
-  "llmsLabel": "Home",
-  "bodyClass": "home-page"
+  "llmsLabel": "Home Portal (EN)"
 }
 ---
-    <main id="main">
-      <section id="top" class="hero section-band">
-        <div class="site-shell hero-grid">
-          <div class="hero-copy">
-            <p class="eyebrow">Algebraic Architecture Theory / Software Field Theory</p>
-            <h1>Software architecture is a geometry.</h1>
-            <p class="lede">
-              This site is the public home for AAT, SFT, and ArchSig: a
-              research program that treats a codebase as a geometric object
-              &mdash; atoms generate it, architectural equations cut it out,
-              and cohomology reads what holds locally but fails to glue
-              globally &mdash; and makes that reading computable.
-            </p>
-            <a class="research-primary-link" href="vision/">Read the research vision</a>
+    <section class="split-hero" aria-label="Choose a site: SHIGURE Research or ArchSig">
+      <!-- SITE A: SHIGURE RESEARCH (WASHI) -->
+      <div class="split-pane split-pane-washi surface-washi">
+        <svg class="shigure-bg" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="#1d3557" stroke-width="0.7" opacity="0.22">
+            <line x1="90" y1="0" x2="65" y2="800"/>
+            <line x1="165" y1="0" x2="140" y2="800"/>
+            <line x1="340" y1="0" x2="315" y2="800"/>
+            <line x1="470" y1="0" x2="445" y2="800"/>
+            <line x1="530" y1="0" x2="505" y2="800"/>
+          </g>
+          <g stroke="#1a1c1e" stroke-width="0.5" stroke-dasharray="3 6" opacity="0.14">
+            <line x1="0" y1="220" x2="600" y2="220"/>
+            <line x1="0" y1="540" x2="600" y2="540"/>
+          </g>
+        </svg>
+
+        <div class="pane-top">
+          <div class="pane-eyebrow">
+            <span class="coord">SITE 01 // RESEARCH</span>
+            <span class="coord">AAT (SHIGURE EDITION) · EN / 日本語</span>
           </div>
-          <aside class="hero-aside author-card" aria-labelledby="author-title">
-            <h2 id="author-title">Author</h2>
-            <div class="author-details">
-              <p class="author-name">Hiroyuki Nakahata</p>
-              <p class="author-handle">@iroha1203</p>
+          <h1 class="washi-title">Algebraic Architecture Theory</h1>
+          <p class="pane-lede">
+            <strong>Software architecture is a geometry.</strong> Algebraic Architecture
+            Theory (SHIGURE) constructs the moduli of software meanings from Atoms and
+            Laws—studying descent, relative repairs (Ariadne), obstructions, observation
+            sufficiency, and finite determination, mechanically verified in Lean 4.
+          </p>
+
+          <div class="theorem-specimen">
+            <div class="theorem-specimen-head">
+              <span class="theorem-specimen-title">Part III · Chapter 9 — Quotients, Symmetry, and Lifts</span>
+              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE/Part3</span>
             </div>
-          </aside>
-        </div>
-      </section>
-
-      <section id="aat" class="section-band section-band-muted research-deep-dive">
-        <div class="site-shell section-grid">
-          <div class="section-heading">
-            <p class="eyebrow">AAT</p>
-            <h2>Algebraic Architecture Theory</h2>
             <p>
-              Algebraic Architecture Theory treats software architecture as a
-              geometric object: generated from atoms, cut out by architectural
-              equations, and read from local to global through obstruction
-              sheaves and cohomology.
+              Given fixed operations and observations, quotient repairs are classified by
+              intervals of operational congruences, representative selections by splittings
+              of preserving idempotents, and lifts of visible symmetries by holonomy
+              equations and centralizers.
             </p>
           </div>
-          <div class="research-detail">
-            <a class="research-primary-link" href="aat/">Read AAT overview</a>
-            <nav class="sft-chapter-map" aria-label="AAT chapters">
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="aat/atoms-objects-laws/">Foundations and Geometry</a>
-                <div class="sft-subchapter-links">
-                  <a href="aat/atoms-objects-laws/">Part I. Atoms, Objects, and Laws</a>
-                  <a href="aat/sites-and-sheaves/">Part II. Sites and Sheaves</a>
-                  <a href="aat/law-algebra-lawful-locus/">Part III. Law Algebra and the Lawful Locus</a>
-                  <a href="aat/obstruction-cohomology/">Part IV. Obstruction Cohomology</a>
-                </div>
-              </div>
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="aat/derived-geometry-repair/">Derived Structure and Reading</a>
-                <div class="sft-subchapter-links">
-                  <a href="aat/derived-geometry-repair/">Part V. Derived Law Geometry and Repair</a>
-                  <a href="aat/singularity-monodromy-stack/">Part VI. Singularity, Monodromy, and Stacks</a>
-                  <a href="aat/representations-periods/">Part VII. Representation, Periods, and Analysis</a>
-                  <a href="aat/measurement-theory/">Part VIII. Measurement Theory</a>
-                </div>
-              </div>
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="aat/semantic-repair-saga/">Time, Repair, and Audit</a>
-                <div class="sft-subchapter-links">
-                  <a href="aat/evolution-geometry/">Part IX. Evolution Geometry</a>
-                  <a href="aat/semantic-repair-saga/">Part X. Semantic Repair Descent and SAGA</a>
-                  <a href="aat/appendix/">Appendix. Ambient, Claim Status, Worked Example</a>
-                </div>
-              </div>
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="aat/related-work/">References</a>
-                <div class="sft-subchapter-links">
-                  <a href="aat/related-work/">Related Work and Novelty</a>
-                  <a href="aat/status/">Lean Status</a>
-                  <a href="aat/formal-anchors/">Formal Anchors Audit</a>
-                </div>
-              </div>
-            </nav>
+
+          <div class="pane-actions">
+            <a class="btn btn-washi-primary" href="aat/">Enter AAT Research →</a>
+            <a class="btn btn-washi-ghost" href="vision/">Research Vision</a>
+          </div>
+          <div class="portal-sublinks" aria-label="Research shortcuts">
+            <a href="aat/">AAT Monograph (SHIGURE)</a>
+            <a href="aat/status/">Lean 4 Status</a>
+            <a href="vision/">Vision</a>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="sft" class="section-band research-deep-dive">
-        <div class="site-shell section-grid">
-          <div class="section-heading">
-            <p class="eyebrow">SFT</p>
-            <h2>Software<br>Field<br>Theory</h2>
-            <p>
-              Software Field Theory models selected slices of software
-              evolution through field state, operation support, policy,
-              forecast cones, consequence envelopes, and feedback updates.
-            </p>
+      <!-- SITE B: ARCHSIG v0.6.0 (MODERN JAPANESE ARCHITECTURE) -->
+      <div class="split-pane split-pane-arch surface-arch-dark">
+        <svg class="shigure-bg" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="#4fd1c5" stroke-width="0.6" opacity="0.14">
+            <line x1="120" y1="0" x2="120" y2="800"/>
+            <line x1="480" y1="0" x2="480" y2="800"/>
+            <line x1="0" y1="260" x2="600" y2="260"/>
+          </g>
+        </svg>
+
+        <div class="pane-top">
+          <div class="pane-eyebrow">
+            <span class="coord">SITE 02 // PRODUCT TOOL</span>
+            <a class="version-badge" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">{{ site.archsigVersion }} ↗</a>
           </div>
-          <div class="research-detail">
-            <a class="research-primary-link" href="sft/">Read SFT overview</a>
-            <nav class="sft-chapter-map" aria-label="SFT chapters">
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="sft/field-and-force/">Part 1. Field and Force</a>
-                <div class="sft-subchapter-links">
-                  <a href="sft/field-and-force/field/">1-1. Field</a>
-                  <a href="sft/field-and-force/force/">1-2. Force</a>
-                  <a href="sft/field-and-force/organization/">1-3. Organization</a>
-                  <a href="sft/field-and-force/governance/">1-4. Governance</a>
-                </div>
-              </div>
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="sft/computation/">Part 2. Computation</a>
-                <div class="sft-subchapter-links">
-                  <a href="sft/computation/interface/">2-1. Interface</a>
-                  <a href="sft/computation/computational-core/">2-2. Computational Core</a>
-                  <a href="sft/computation/forecast-cone/">2-3. ForecastCone</a>
-                  <a href="sft/computation/workbench/">2-4. Workbench</a>
-                </div>
-              </div>
-              <div class="sft-chapter-group">
-                <a class="sft-part-link" href="sft/software-evolution/">Part 3. Software Evolution</a>
-                <div class="sft-subchapter-links">
-                  <a href="sft/software-evolution/field-shaping/">3-1. Field Shaping</a>
-                  <a href="sft/software-evolution/attractor-engineering/">3-2. Attractor Engineering</a>
-                  <a href="sft/software-evolution/ai-proposal-governance/">3-3. AI Proposal Governance</a>
-                  <a href="sft/software-evolution/lifecycle-closed-loop/">3-4. Lifecycle and Closed Loop</a>
-                </div>
-              </div>
-            </nav>
+          <h2 class="arch-title">ArchSig</h2>
+          <p class="pane-lede">
+            <strong>Encode Laws. Measure Code. Compute Repairs.</strong> A fast,
+            single-binary Rust CLI powered by the SHIGURE engine. Verify business specs,
+            compose concurrent PRs, search minimal repairs, and round-trip with TLA+—without
+            ever guessing when observations are missing.
+          </p>
+
+          <div class="arch-terminal">
+            <div class="arch-terminal-bar">
+              <span>laws/billing.law → archsig verify</span>
+              <span class="status-pill status-violated"><span class="status-dot"></span>refuted · L3-L5</span>
+            </div>
+            <pre><span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
+  <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
+  }
+}
+
+<span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>      balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (subtotal=1000, discount=300, total=800)</span>
+<span class="tok-str">[UNDETERMINED]</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
+          </div>
+
+          <div class="pane-actions">
+            <a class="btn btn-arch-primary" href="archsig/">Enter ArchSig Site →</a>
+            <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
+          </div>
+          <div class="portal-sublinks" aria-label="ArchSig shortcuts">
+            <a href="archsig/why/">Why ArchSig</a>
+            <a href="archsig/features/">Features</a>
+            <a href="archsig/architecture/">Architecture</a>
+            <a href="archsig/quickstart/">Quick Start</a>
+            <a href="archsig/skills/">SKILLs</a>
+            <a href="archsig/docs/">Docs</a>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="archsig" class="section-band section-band-muted research-deep-dive">
-        <div class="site-shell section-grid">
-          <div class="section-heading">
-            <p class="eyebrow">Architecture Signature</p>
-            <h2>ArchSig</h2>
-            <p>
-              ArchSig measures whether individually correct modules still glue
-              into a consistent whole — the defect file-by-file review cannot
-              see. Run it through LLM Skills or the CLI, block bad PRs in CI
-              with measured evidence, and see the geometry in ArchView.
-            </p>
-          </div>
-          <div class="research-detail">
-            <a class="research-primary-link" href="archsig/">Use ArchSig</a>
-            <nav class="chapter-link-list" aria-label="ArchSig chapters">
-              <a href="archsig/getting-started/">Getting Started</a>
-              <a href="archsig/concepts/">Concepts</a>
-              <a href="archsig/contracts/">Contracts</a>
-              <a href="archsig/analyses/">Analyses</a>
-              <a href="archsig/manual/">Manual</a>
-              <a href="archsig/reference/">Reference</a>
-              <a href="archsig/archview/">ArchView</a>
-            </nav>
-          </div>
-        </div>
-      </section>
-
-      <section id="outreach" class="section-band">
-        <div class="site-shell section-grid">
-          <div class="section-heading">
-            <p class="eyebrow">Outreach</p>
-            <h2>Research Essays</h2>
-            <p>
-              Articles and essays on AAT, SFT, ArchSig, and the design
-              questions that make software evolution observable and computable.
-            </p>
-          </div>
-          <div class="outreach-stack">
-            <a
-              class="featured-article"
-              href="https://blog.iroha1203.dev/atlas-theorem-how-far-can-you-zoom-out"
-             target="_blank" rel="noopener noreferrer">
-              <img
-                src="assets/atlas-theorem-cover.jpg"
-                alt=""
-                width="1600"
-                height="840"
-              >
-              <span class="featured-article-copy">
-                <span class="featured-article-label">Featured article</span>
-                <strong>
-                  Atlas Theorem: How Far Can You Zoom Out?
-                </strong>
-                <span>
-                  Diagnosis does not depend on the resolution of observation
-                  &mdash; proved in Lean 4 after four refutations, a no-go
-                  argument, and 13,028 lines, by an AI agent loop in five
-                  working days.
-                </span>
-              </span>
+    <!-- Below the Fold: Outreach & Profile -->
+    <section class="surface-washi">
+      <div class="band">
+        <div class="portal-lower-grid">
+          <div>
+            <div style="margin-bottom: 14px;">
+              <span class="coord">LATEST RELEASE // OUTREACH</span>
+            </div>
+            <a class="portal-outreach-card" href="https://blog.iroha1203.dev/announcing-archsig-v0-6-0" target="_blank" rel="noopener noreferrer">
+              <img src="assets/archsig-v060-cover.png" alt="Announcing ArchSig v0.6.0 cover">
+              <div class="portal-outreach-body">
+                <span class="coord">HASHNODE · 2026-12-11</span>
+                <h3>Announcing ArchSig v0.6.0 — Making the Properties You Care About Computable</h3>
+                <p>
+                  A language-agnostic Rust CLI powered by the SHIGURE engine and a Unified DSL
+                  to verify, plan observations, repair, and compose software architecture.
+                </p>
+              </div>
             </a>
-            <a href="outreach/">
-              Read the paper and more articles
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section id="profile" class="section-band section-band-muted profile-band home-profile">
-        <div class="site-shell section-grid">
-          <div class="section-heading">
-            <p class="eyebrow">Profile</p>
-            <h2>Originator of the research program.</h2>
-            <p>
-              This is an independent, personal research practice: a place to
-              follow the mathematics of software architecture beyond day-to-day
-              engineering work.
-            </p>
-          </div>
-          <div class="home-profile-card">
-            <img
-              class="home-profile-photo"
-              src="assets/hiroyuki-nakahata.jpeg"
-              alt="Hiroyuki Nakahata"
-              width="1434"
-              height="925"
-            >
-            <div class="home-profile-copy">
-              <p class="home-profile-name">Hiroyuki Nakahata</p>
-              <p class="home-profile-handle">@iroha1203</p>
-              <p>
-                Software engineer in Tokyo. Away from work and research, I
-                enjoy horse racing.
-              </p>
-              <dl class="home-profile-meta">
-                <div>
-                  <dt>Location</dt>
-                  <dd>Tokyo, Japan</dd>
-                </div>
-                <div>
-                  <dt>Role</dt>
-                  <dd>Software Engineer</dd>
-                </div>
-                <div>
-                  <dt>ORCID</dt>
-                  <dd><a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">0009-0008-5928-0234</a></dd>
-                </div>
-              </dl>
-              <div class="author-links" aria-label="Author links">
-                <a href="https://github.com/iroha1203" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Blog</a>
-                <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Essays</a>
-                <a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID</a>
-              </div>
+            <div style="margin-top: 14px; font-family: var(--font-mono); font-size: 0.8rem;">
+              <a href="outreach/" style="color: var(--ai); text-decoration: none; border-bottom: 1px solid rgba(29,53,87,0.35);">
+                Browse all papers &amp; outreach essays →
+              </a>
             </div>
           </div>
-        </div>
-      </section>
 
-    </main>
+          <div>
+            <div style="margin-bottom: 14px;">
+              <span class="coord">AUTHOR // PROFILE</span>
+            </div>
+            <div class="portal-profile-card">
+            <div class="portal-profile-top">
+              <img class="portal-profile-photo" src="assets/hiroyuki-nakahata.jpeg" alt="Hiroyuki Nakahata" width="1434" height="925">
+              <div>
+                <p class="portal-profile-name">Hiroyuki Nakahata</p>
+                <p class="portal-profile-handle">@iroha1203</p>
+                <p class="portal-profile-bio">
+                  Originator of AAT / SHIGURE and ArchSig. Software engineer in Tokyo pursuing
+                  the mathematics of software architecture as an independent personal research practice.
+                  Away from work and research, I enjoy horse racing.
+                </p>
+              </div>
+            </div>
+            <dl class="portal-profile-meta">
+              <div>
+                <dt>Location</dt>
+                <dd>Tokyo, Japan</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>Software Engineer</dd>
+              </div>
+              <div>
+                <dt>ORCID</dt>
+                <dd><a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer" style="color: var(--ai);">0009-0008-5928-0234</a></dd>
+              </div>
+            </dl>
+            <div class="portal-profile-links">
+              <a href="https://github.com/iroha1203" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Blog (Hashnode)</a>
+              <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Essays</a>
+              <a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID</a>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+    </section>

@@ -3,10 +3,14 @@ permalink: sitemap.xml
 eleventyExcludeFromCollections: true
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 {%- for p in collections.pages %}
+{%- set alt = p.url | altLangUrl %}
+{%- set isJaPage = p.url | isJa %}
   <url>
     <loc>{{ site.url }}{{ p.url }}</loc>
+    <xhtml:link rel="alternate" hreflang="{{ 'ja' if isJaPage else 'en' }}" href="{{ site.url }}{{ p.url }}"/>
+    <xhtml:link rel="alternate" hreflang="{{ 'en' if isJaPage else 'ja' }}" href="{{ site.url }}{{ alt }}"/>
   </url>
 {%- endfor %}
 </urlset>

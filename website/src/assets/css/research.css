@@ -1,0 +1,260 @@
+/* research.css — Site A: SHIGURE Research (Washi Monograph, Vision, Lean Status). */
+
+/* 3-Column Washi Monograph Shell */
+.monograph-shell {
+  max-width: 1380px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 272px minmax(0, 740px) 244px;
+  gap: 40px;
+  padding: 36px 24px 96px;
+  align-items: start;
+}
+
+/* Single-column + right-rail shell for Vision / AAT Overview / Lean Status */
+.research-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 760px) 248px;
+  gap: 48px;
+  padding: 44px 24px 96px;
+  align-items: start;
+}
+
+.mono-sidebar {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
+  max-height: calc(100vh - var(--header-h) - 48px);
+  overflow-y: auto;
+  padding-right: 14px;
+  border-right: 1px solid var(--rule-washi);
+  font-size: 0.83rem;
+}
+.mono-part-group { margin-bottom: 18px; }
+.mono-part-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sumi-faint);
+  margin: 0 0 6px;
+}
+.mono-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mono-nav-list a {
+  display: block;
+  padding: 4px 8px;
+  text-decoration: none;
+  color: var(--sumi-soft);
+  border-left: 2px solid transparent;
+  line-height: 1.42;
+}
+.mono-nav-list a:hover { color: var(--sumi); }
+.mono-nav-list a[aria-current="page"] {
+  color: var(--ai);
+  font-weight: 600;
+  border-left-color: var(--ai);
+  background: rgba(29, 53, 87, 0.07);
+}
+
+/* Monograph & Research Prose */
+.mono-article {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  line-height: 1.84;
+  color: var(--sumi);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mono-article code { overflow-wrap: anywhere; }
+.mono-hero {
+  padding-bottom: 24px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--rule-washi-strong);
+}
+.mono-hero h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 3vw, 2.55rem);
+  font-weight: 500;
+  line-height: 1.24;
+  margin: 12px 0 14px;
+  letter-spacing: -0.01em;
+}
+.mono-abstract {
+  font-size: 1.04rem;
+  color: var(--sumi-soft);
+  margin: 0;
+}
+
+.mono-article h2 {
+  font-family: var(--font-serif);
+  font-size: 1.48rem;
+  font-weight: 600;
+  margin: 44px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule-washi);
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+.mono-article h3 {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 600;
+  margin: 28px 0 10px;
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+.mono-article a {
+  color: var(--ai);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.mono-article blockquote {
+  margin: 24px 0;
+  padding: 16px 22px;
+  background: var(--washi-paper);
+  border-left: 3px solid var(--ai);
+  color: var(--sumi);
+}
+.mono-article blockquote p:last-child { margin-bottom: 0; }
+.mono-article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 24px 0;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+}
+.mono-article th,
+.mono-article td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule-washi);
+  vertical-align: top;
+}
+.mono-article th {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sumi-soft);
+  background: var(--washi-deep);
+}
+.mono-article pre {
+  background: #14191e;
+  color: #e8eef4;
+  padding: 16px 18px;
+  border-radius: 2px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+/* Mathematical Environments */
+.math-env {
+  margin: 26px 0;
+  padding: 20px 24px;
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi);
+  border-left: 3px solid var(--ai);
+}
+.math-env-obstruction {
+  border-left-color: var(--shu);
+  background: #faf5f3;
+}
+.math-env-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.math-env-label {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ai);
+}
+.math-env-obstruction .math-env-label { color: var(--shu); }
+.math-display {
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: rgba(237, 232, 220, 0.48);
+  border-radius: 2px;
+  overflow-x: auto;
+  text-align: center;
+}
+
+/* Right Rail: Auto TOC & Lean Anchors */
+.mono-rail {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
+  font-size: 0.82rem;
+}
+.rail-card {
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.rail-card h3 {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sumi-faint);
+  margin: 0 0 10px;
+}
+.rail-toc {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rail-toc li { margin-bottom: 6px; line-height: 1.4; }
+.rail-toc a { text-decoration: none; color: var(--sumi-soft); }
+.rail-toc a:hover { color: var(--ai); }
+
+/* Chapter Index Grid (on /aat/ landing) */
+.part-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin: 24px 0 36px;
+}
+.part-card {
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi);
+  padding: 18px 20px;
+}
+.part-card h3 {
+  margin: 6px 0 10px;
+  font-size: 1.06rem;
+}
+.part-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+}
+.part-card li { margin-bottom: 5px; }
+
+@media (max-width: 1120px) {
+  .monograph-shell { grid-template-columns: 240px minmax(0, 1fr); }
+  .mono-rail { display: none; }
+}
+@media (max-width: 900px) {
+  .monograph-shell, .research-shell, .part-cards { grid-template-columns: minmax(0, 1fr); }
+  .mono-article table { display: block; overflow-x: auto; max-width: 100%; }
+  .mono-sidebar {
+    position: static;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule-washi);
+    padding: 0 0 16px;
+  }
+}

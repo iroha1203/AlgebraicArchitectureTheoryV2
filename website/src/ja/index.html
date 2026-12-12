@@ -1,0 +1,184 @@
+---json
+{
+  "layout": "portal.njk",
+  "lang": "ja",
+  "title": "iroha1203.dev — AAT & ArchSig",
+  "description": "代数的アーキテクチャ論（AAT / SHIGURE）のモノグラフと、決定論的 Rust 計算エンジン ArchSig v0.6.0 の公開サイト。",
+  "order": 1,
+  "llmsLabel": "Home Portal (JA)"
+}
+---
+    <section class="split-hero" aria-label="SHIGURE Research と ArchSig">
+      <!-- サイトA: SHIGURE RESEARCH (和紙) -->
+      <div class="split-pane split-pane-washi surface-washi">
+        <svg class="shigure-bg" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="#1d3557" stroke-width="0.7" opacity="0.22">
+            <line x1="90" y1="0" x2="65" y2="800"/>
+            <line x1="165" y1="0" x2="140" y2="800"/>
+            <line x1="340" y1="0" x2="315" y2="800"/>
+            <line x1="470" y1="0" x2="445" y2="800"/>
+            <line x1="530" y1="0" x2="505" y2="800"/>
+          </g>
+          <g stroke="#1a1c1e" stroke-width="0.5" stroke-dasharray="3 6" opacity="0.14">
+            <line x1="0" y1="220" x2="600" y2="220"/>
+            <line x1="0" y1="540" x2="600" y2="540"/>
+          </g>
+        </svg>
+
+        <div class="pane-top">
+          <div class="pane-eyebrow">
+            <span class="coord">SITE 01 // RESEARCH</span>
+            <span class="coord">AAT（SHIGURE 版）· 日本語 / EN</span>
+          </div>
+          <h1 class="washi-title">代数的アーキテクチャ論<br><span style="font-size:0.54em; font-weight:400; color:var(--ai); letter-spacing:0.02em;">Algebraic Architecture Theory (AAT)</span></h1>
+          <p class="pane-lede">
+            <strong>ソフトウェアの意味は空間をなす。</strong>代数的アーキテクチャ論（AAT / SHIGURE）は、
+            Atom と Law から意味のモジュライを構成し、descent・相対修復（アリアドネ）・障害・観測十分性・有限決定を
+            全7部24章のモノグラフと Lean 4 機械検査証明として展開する研究プログラムです。
+          </p>
+
+          <div class="theorem-specimen">
+            <div class="theorem-specimen-head">
+              <span class="theorem-specimen-title">第III部 第9章 ―― 商・対称性・持ち上げの分類</span>
+              <span class="status-pill status-verified"><span class="status-dot"></span>Formal/SHIGURE/Part3</span>
+            </div>
+            <p>
+              操作と観測を固定したもとで、状態を同一視する商は操作合同関係の区間によって、
+              代表選択は保存冪等射の分裂によって、可視な対称性の持ち上げは holonomy の方程式と
+              中心化群によって完全に分類される。
+            </p>
+          </div>
+
+          <div class="pane-actions">
+            <a class="btn btn-washi-primary" href="aat/">AAT 研究サイトへ入る →</a>
+            <a class="btn btn-washi-ghost" href="vision/">研究ビジョン</a>
+          </div>
+          <div class="portal-sublinks" aria-label="研究サイトショートカット">
+            <a href="aat/">AAT モノグラフ（SHIGURE）</a>
+            <a href="aat/status/">Lean 4 証明状況</a>
+            <a href="vision/">研究ビジョン</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- サイトB: ARCHSIG v0.6.0 (現代和建築) -->
+      <div class="split-pane split-pane-arch surface-arch-dark">
+        <svg class="shigure-bg" viewBox="0 0 600 800" preserveAspectRatio="none" aria-hidden="true">
+          <g stroke="#4fd1c5" stroke-width="0.6" opacity="0.14">
+            <line x1="120" y1="0" x2="120" y2="800"/>
+            <line x1="480" y1="0" x2="480" y2="800"/>
+            <line x1="0" y1="260" x2="600" y2="260"/>
+          </g>
+        </svg>
+
+        <div class="pane-top">
+          <div class="pane-eyebrow">
+            <span class="coord">SITE 02 // PRODUCT TOOL</span>
+            <a class="version-badge" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">{{ site.archsigVersion }} ↗</a>
+          </div>
+          <h2 class="arch-title">ArchSig</h2>
+          <p class="pane-lede">
+            <strong>守りたい性質を Law に書く。整合性検証から修復探索まで。</strong>
+            SHIGURE エンジンを搭載した単体 Rust バイナリ CLI。ビジネス不変条件の検証、複数 PR の同時マージ判定、
+            最小修復候補の探索、TLA+ 双方向連携を、観測不足時の推測なし（<code>undetermined</code>）で実行します。
+          </p>
+
+          <div class="arch-terminal">
+            <div class="arch-terminal-bar">
+              <span>laws/billing.law → archsig verify</span>
+              <span class="status-pill status-violated"><span class="status-dot"></span>refuted · L3-L5</span>
+            </div>
+            <pre><span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
+  <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
+  }
+}
+
+<span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>      balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (subtotal=1000, discount=300, total=800)</span>
+<span class="tok-str">[UNDETERMINED]</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
+          </div>
+
+          <div class="pane-actions">
+            <a class="btn btn-arch-primary" href="archsig/">ArchSig サイトへ入る →</a>
+            <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
+          </div>
+          <div class="portal-sublinks" aria-label="ArchSig ショートカット">
+            <a href="archsig/why/">Why ArchSig</a>
+            <a href="archsig/features/">機能</a>
+            <a href="archsig/architecture/">アーキテクチャ</a>
+            <a href="archsig/quickstart/">クイックスタート</a>
+            <a href="archsig/skills/">SKILLs</a>
+            <a href="archsig/docs/">Docs</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 下段：Outreach & Profile -->
+    <section class="surface-washi">
+      <div class="band">
+        <div class="portal-lower-grid">
+          <div>
+            <div style="margin-bottom: 14px;">
+              <span class="coord">LATEST RELEASE // OUTREACH</span>
+            </div>
+            <a class="portal-outreach-card" href="https://zenn.dev/iroha1203/articles/8cd856cd4ff8d8" target="_blank" rel="noopener noreferrer">
+              <img src="../assets/archsig-v060-cover.png" alt="ArchSig v0.6.0 リリース記事カバー">
+              <div class="portal-outreach-body">
+                <span class="coord">ZENN / HASHNODE · 2026-12-12</span>
+                <h3>ArchSig v0.6.0 をリリースしました — 守りたい性質を「計算可能」にする新しいツール</h3>
+                <p>
+                  ソースコードで守りたい性質を Law として記述し、言語に依存せず検証・観測計画・修復・複数 PR 合流までを
+                  SHIGURE エンジンで一貫して計算する Rust 製 CLI ツール。
+                </p>
+              </div>
+            </a>
+            <div style="margin-top: 14px; font-family: var(--font-mono); font-size: 0.8rem;">
+              <a href="outreach/" style="color: var(--ai); text-decoration: none; border-bottom: 1px solid rgba(29,53,87,0.35);">
+                すべての論文・ブログ記事を見る →
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <div style="margin-bottom: 14px;">
+              <span class="coord">AUTHOR // PROFILE</span>
+            </div>
+            <div class="portal-profile-card">
+            <div class="portal-profile-top">
+              <img class="portal-profile-photo" src="../assets/hiroyuki-nakahata.jpeg" alt="中畑 博之 (Hiroyuki Nakahata)" width="1434" height="925">
+              <div>
+                <p class="portal-profile-name">Hiroyuki Nakahata</p>
+                <p class="portal-profile-handle">@iroha1203</p>
+                <p class="portal-profile-bio">
+                  AAT / SHIGURE および ArchSig の考案者。東京で活動するソフトウェアエンジニア。
+                  日々の開発とは別に、個人研究としてソフトウェアアーキテクチャの数学を探求している。趣味は競馬。
+                </p>
+              </div>
+            </div>
+            <dl class="portal-profile-meta">
+              <div>
+                <dt>Location</dt>
+                <dd>Tokyo, Japan</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>Software Engineer</dd>
+              </div>
+              <div>
+                <dt>ORCID</dt>
+                <dd><a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer" style="color: var(--ai);">0009-0008-5928-0234</a></dd>
+              </div>
+            </dl>
+            <div class="portal-profile-links">
+              <a href="https://github.com/iroha1203" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Blog (Hashnode)</a>
+              <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Essays</a>
+              <a href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID</a>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+    </section>
