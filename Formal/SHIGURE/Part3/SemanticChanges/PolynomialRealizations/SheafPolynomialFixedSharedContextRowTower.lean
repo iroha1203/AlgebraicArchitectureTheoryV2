@@ -18,11 +18,20 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 variable {U V : NamedContext D K} (inside : U ≤ V)
-
-section
-variable {S T W : Scheme.{u}} (f : T ⟶ S) (g : W ⟶ T)
-
-local notation "rowTowerApplication" =>
+/-- Theorem 7.6. For the polynomial mode of Setting 7.1, restriction along
+the supported inclusion of Construction 7.5 preserves the coefficient
+compositor for every composable pair of scheme morphisms. -/
+theorem contextRowTower {S T W : Scheme.{u}} (f : T ⟶ S) (g : W ⟶ T) :
+    ContextTowerLaw (namedTotalRestriction D inside S) (namedTotalRestriction D inside T)
+      (namedTotalRestriction D inside W)
+      (F := totalCoefficientChange D V.ctx f) (G := totalCoefficientChange D V.ctx g)
+      (K := totalCoefficientChange D V.ctx (g ≫ f))
+      (F' := totalCoefficientChange D U.ctx f) (G' := totalCoefficientChange D U.ctx g)
+      (K' := totalCoefficientChange D U.ctx (g ≫ f))
+      (eqToIso (namedRestrictionCoefficient D inside f))
+      (eqToIso (namedRestrictionCoefficient D inside g))
+      (eqToIso (namedRestrictionCoefficient D inside (g ≫ f)))
+      (totalCoefficientTower D V.ctx f g) (totalCoefficientTower D U.ctx f g) :=
   contextTowerLawOfRows
     (A := chosenModels D V.ctx S) (B := chosenModels D U.ctx S)
     (C := chosenModels D V.ctx T) (D := chosenModels D U.ctx T)
@@ -45,30 +54,6 @@ local notation "rowTowerApplication" =>
     (fun i M => Functor.congr_obj (contextRestriction_scheme_square (inside.choose i) f) M)
     (fun i M => Functor.congr_obj (contextRestriction_scheme_square (inside.choose i) g) M)
     (fun i M => Functor.congr_obj (contextRestriction_scheme_square (inside.choose i) (g ≫ f)) M)
-
-/-- Specialize the constructor of Theorem 7.6 to the functors of Setting 7.1
-before supplying the three component proofs. -/
-private theorem contextTowerInputs :
-    type_of% rowTowerApplication :=
-  rowTowerApplication
-
-end
-
-/-- Theorem 7.6. For the polynomial mode of Setting 7.1, restriction along
-the supported inclusion of Construction 7.5 preserves the coefficient
-compositor for every composable pair of scheme morphisms. -/
-theorem contextRowTower {S T W : Scheme.{u}} (f : T ⟶ S) (g : W ⟶ T) :
-    ContextTowerLaw (namedTotalRestriction D inside S) (namedTotalRestriction D inside T)
-      (namedTotalRestriction D inside W)
-      (F := totalCoefficientChange D V.ctx f) (G := totalCoefficientChange D V.ctx g)
-      (K := totalCoefficientChange D V.ctx (g ≫ f))
-      (F' := totalCoefficientChange D U.ctx f) (G' := totalCoefficientChange D U.ctx g)
-      (K' := totalCoefficientChange D U.ctx (g ≫ f))
-      (eqToIso (namedRestrictionCoefficient D inside f))
-      (eqToIso (namedRestrictionCoefficient D inside g))
-      (eqToIso (namedRestrictionCoefficient D inside (g ≫ f)))
-      (totalCoefficientTower D V.ctx f g) (totalCoefficientTower D U.ctx f g) :=
-  contextTowerInputs D inside f g
     (originalTowerComponent D V.ctx f g) (originalTowerComponent D U.ctx f g)
     (fun i => originalTowerFiber (inside.choose i) f g)
 
