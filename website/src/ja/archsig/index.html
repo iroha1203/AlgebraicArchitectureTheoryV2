@@ -14,17 +14,17 @@
         <div class="arch-meta-strip">
           <span class="version-badge">{{ site.archsigVersion }}</span>
           <span class="coord">CORE: SHIGURE ENGINE (RUST)</span>
-          <span class="coord">CLI: 16 コマンド</span>
-          <span class="coord">SKILLS: 同梱 6 本</span>
+          <span class="coord">UNIFIED DSL: 7 LAW PRIMITIVES</span>
+          <span class="coord">CLI: 16 コマンド · 同梱 6 SKILLS</span>
         </div>
 
         <div class="arch-hero-grid">
           <div>
-            <h1 class="arch-title" style="line-height: 1.24;">守りたい性質を Law に書く。<br>整合性検証から修復探索まで。</h1>
+            <h1 class="arch-title" style="line-height: 1.22;">設計を勘で守る時代は終わりだ。<br>アーキテクチャを<span class="arch-accent">計算可能</span>に。</h1>
             <p class="arch-lede">
-              <strong>ArchSig</strong> は <strong>SHIGURE エンジン</strong>を搭載した高速な単体 Rust バイナリ CLI です。
-              ソースコードの観測（静的解析＋同梱 SKILL 6本による LLM 意味読解）と厳密計算を分離し、
-              要件検証・複数 PR 同時マージ判定・最小修復探索・TLA+ 双方向連携を再現可能な証拠つきで実行します。
+              <strong>ArchSig</strong> は <strong>SHIGURE エンジン</strong>を搭載した外部ランタイム不要の単体 Rust CLI です。
+              守りたい性質を言語非依存の <strong>Unified DSL</strong> に書き、コード読解（静的解析＋同梱 6 SKILL）と厳密計算を分離。
+              整合性検証・複数 PR 同時マージ判定・最小修復探索・TLA+ 往復を再現可能な証拠つきで実行します。
             </p>
 
             <div class="install-box">
@@ -34,8 +34,8 @@
 
             <div class="pane-actions">
               <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
-              <a class="btn btn-arch-ghost" href="quickstart/">クイックスタート（15分）→</a>
-              <a class="btn btn-arch-ghost" href="architecture/">アーキテクチャ</a>
+              <a class="btn btn-arch-ghost" href="architecture/">DSL とエンジンを見る →</a>
+              <a class="btn btn-arch-ghost" href="quickstart/">クイックスタート（15分）</a>
             </div>
           </div>
 
@@ -98,6 +98,21 @@ $ archsig tla export --out tla/
 $ archsig tla ingest --trace tla/tlc-out.json
 <span class="tok-type">✓ ingested</span>  provenance=tlc_model_check · linked to archsig.lock</pre>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-manifesto-strip">
+      <div class="arch-shell">
+        <div class="arch-manifesto-strip-inner">
+          <p class="arch-manifesto-quote">
+            AI がコードを書く速度は、人間の読解速度を超えた。
+            <span>コードの意味読解は AI と静的解析へ、設計の整合性・修復・合流の厳密計算は SHIGURE エンジンへ分業する。</span>
+          </p>
+          <div class="pane-actions">
+            <a class="btn btn-arch-ghost" href="why/">Why ArchSig（思想と差別化）→</a>
+            <a class="btn btn-arch-ghost" href="architecture/">Unified DSL と SHIGURE エンジン →</a>
           </div>
         </div>
       </div>

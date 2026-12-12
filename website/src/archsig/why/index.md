@@ -2,178 +2,283 @@
 layout: archsig.njk
 lang: en
 navSection: why
-docsLayout: true
-title: "Why ArchSig? — ArchSig v0.6.0"
-heading: "Why ArchSig?"
-eyebrow: "PRODUCT // WHY ARCHSIG"
-description: "How ArchSig and the SHIGURE engine differ from static analysis, standalone LLM code reviews, formal methods, and Lean theorem proving."
+docsLayout: false
+title: "Why ArchSig? — Stop Guessing, Compute Your Architecture"
+description: "AI writes code faster than humans can read it. See how ArchSig and the SHIGURE engine break the trilemma between linters, LLM reviews, and drifting formal models."
 order: 201
 llmsLabel: "Why ArchSig (EN)"
 ---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">MANIFESTO // WHY ARCHSIG</span>
+      <span class="coord">COMPUTATIONAL ENGINEERING FOR SOFTWARE ARCHITECTURE</span>
+      <span class="coord">POWERED BY SHIGURE ENGINE</span>
+    </div>
+    <h1 class="arch-display">AI writes code faster than humans can read it.<br><span class="arch-accent">Stop guessing—compute your architecture.</span></h1>
+    <p class="arch-manifesto-sub">
+      The bottleneck in software engineering has shifted from <em>"how do we write this?"</em> to <em>"how do we know we haven't broken what must stay true?"</em>
+      Manual line-by-line review no longer scales, and asking an LLM to eyeball invariants is still guessing.
+      <strong>ArchSig</strong> splits semantic code reading from exact mathematical computation—making software architecture itself a computable object.
+    </p>
+    <div class="pane-actions">
+      <a class="btn btn-arch-primary" href="../architecture/">Inspect Unified DSL &amp; SHIGURE Engine →</a>
+      <a class="btn btn-arch-ghost" href="../quickstart/">Run 15-Min Walkthrough</a>
+      <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
+    </div>
+    <div class="arch-stat-row">
+      <div class="arch-stat">
+        <span class="arch-stat-val">0</span>
+        <span class="arch-stat-label">External runtimes · single Rust binary</span>
+      </div>
+      <div class="arch-stat">
+        <span class="arch-stat-val">7</span>
+        <span class="arch-stat-label">Orthogonal Law primitives in Unified DSL</span>
+      </div>
+      <div class="arch-stat">
+        <span class="arch-stat-val">3-Valued</span>
+        <span class="arch-stat-label">established / refuted / undetermined</span>
+      </div>
+      <div class="arch-stat">
+        <span class="arch-stat-val">1 PRD</span>
+        <span class="arch-stat-label">All you need to start with 6 bundled SKILLs</span>
+      </div>
+    </div>
+  </div>
+</section>
 
-The difference between the **SHIGURE engine** inside **ArchSig** and static analysis, formal methods, and Lean theorem proving becomes clear when you look at **what mathematical object each operates on**, **what it computes**, and **how its outputs are used**.
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">DIAGNOSIS // SEC. 01 — THE ARCHITECTURAL TRILEMMA</span>
+        <h2>Why existing tools fail when AI scales code production.</h2>
+      </div>
+      <span class="coord">SYNTAX ≠ SEMANTICS ≠ PROOF</span>
+    </div>
+    <div class="trilemma-grid">
+      <div class="trilemma-card">
+        <span class="trilemma-tag">01 // STATIC LINTERS &amp; TYPE CHECKERS</span>
+        <h3>They see only syntax—never business intent.</h3>
+        <p>Compilers, AST linters, and dependency checkers extract syntactic facts fast, yet they cannot express cross-service conservation laws, domain invariants, or whether two concurrent PRs silently break a billing rule.</p>
+        <div class="trilemma-limit">Limit: Analyzes local syntax. Cannot compute architectural repairs or merge safety.</div>
+      </div>
+      <div class="trilemma-card">
+        <span class="trilemma-tag">02 // STANDALONE LLM CODE REVIEWS</span>
+        <h3>They read semantics—then guess the math.</h3>
+        <p>LLMs excel at reading business intent across polyglot codebases, but delegating invariant verification and multi-PR conflict checks to probabilistic text generation misses subtle edge cases and produces uncheckable "looks good" verdicts.</p>
+        <div class="trilemma-limit">Limit: Probabilistic intuition. No deterministic proof scope, no guaranteed obstruction detection.</div>
+      </div>
+      <div class="trilemma-card">
+        <span class="trilemma-tag">03 // STANDALONE FORMAL MODELS</span>
+        <h3>Rigorous on day one—drifted by sprint two.</h3>
+        <p>Writing bespoke TLA+, Alloy, or per-project Lean proofs delivers deep rigor, yet separate hand-maintained models quietly diverge from production source code and carry steep authoring cost for daily feature work.</p>
+        <div class="trilemma-limit">Limit: Model drift from real code. Separate spec maintenance outside the daily PR loop.</div>
+      </div>
+    </div>
+    <div class="trilemma-break">
+      <div>
+        <span class="coord" style="color:var(--seiji-bright);">BREAKTHROUGH // SEPARATION OF CONCERNS</span>
+        <h3>ArchSig breaks the trilemma: split semantic reading from exact algebraic computation.</h3>
+        <p>Let static analyzers (<code>static_analysis</code>) and AI coding agents via 6 bundled SKILLs (<code>llm_candidate</code>) read your real codebase—anchored to 1-based line ranges and guarded by <code>archsig.lock</code>. Then hand the observed Atoms and Laws to the <strong>Rust SHIGURE engine</strong> for deterministic verification, obstruction diagnosis, repair search, and multi-PR composition.</p>
+      </div>
+      <div class="trilemma-split-box">
+<span class="tok-muted">// Reading (pluggable, language-specific)</span>
+Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> + <span class="tok-str">archsig.lock</span>
 
-The SHIGURE engine is a Rust implementation of **SHIGURE**—the latest edition of Algebraic Architecture Theory (AAT) incorporating schemes and stacks—designed to provide mathematical computation over software architecture. ArchSig delivers that computational capability to everyday engineering as a standalone single-binary CLI and 6 bundled AI agent SKILLs.
+<span class="tok-muted">// Computation (deterministic Rust core)</span>
+<span class="tok-type">*.atoms</span> + <span class="tok-type">*.law</span> + <span class="tok-type">*.archmap</span> ──▶ <span class="tok-kw">SHIGURE Engine</span>
+  ├── <span class="tok-type">verify</span>   (3-valued verdict + evidence)
+  ├── <span class="tok-type">solve</span>    (minimal repairs &amp; obstructions)
+  ├── <span class="tok-type">compose</span>  (multi-PR merge &amp; migration)
+  └── <span class="tok-type">plan-obs</span> (minimal next slots to inspect)
+      </div>
+    </div>
+  </div>
+</section>
 
-## 1. High-Level Comparison
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">ESSENCE // SEC. 02 — WHAT EACH TECHNOLOGY MAKES POSSIBLE</span>
+        <h2 style="color:#f4f7fa;">Beyond checking pass/fail: make architecture computable.</h2>
+      </div>
+      <span class="coord">STRUCTURAL MECHANICS FOR SOFTWARE</span>
+    </div>
+    <p class="arch-manifesto-sub" style="margin-bottom:20px;">
+      Just as structural mechanics underpins civil engineering and control theory underpins control engineering, software architecture deserves a mathematics for computing directly over its design objects.
+    </p>
+    <div class="arch-essence-grid">
+      <div class="arch-essence-card">
+        <span class="coord">STATIC ANALYSIS</span>
+        <strong>Analyzable</strong>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">Makes source code syntax, types, and dependency graphs mechanically analyzable.</p>
+      </div>
+      <div class="arch-essence-card">
+        <span class="coord">FORMAL METHODS (TLA+ / ALLOY)</span>
+        <strong>Verifiable</strong>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">Makes formal state-transition models and behavioral properties exhaustively verifiable.</p>
+      </div>
+      <div class="arch-essence-card">
+        <span class="coord">LEAN THEOREM PROVING</span>
+        <strong>Provable</strong>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">Makes mathematical propositions rigorously provable inside a proof kernel.</p>
+      </div>
+      <div class="arch-essence-card is-archsig">
+        <span class="coord" style="color:var(--seiji-bright);">SHIGURE ENGINE (ARCHSIG)</span>
+        <strong>Computable</strong>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">Makes software architecture itself—repairs, merges, obstructions, and next observations—directly computable.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-| Dimension | Static Analysis | Formal Methods (TLA+, Alloy, etc.) | Lean Theorem Proving | SHIGURE Engine (ArchSig) |
-| --- | --- | --- | --- | --- |
-| **Primary target** | Source code | Formal specifications & behavior | Mathematical propositions | Software architecture |
-| **Mathematical foundation** | Graph theory, abstract interpretation, etc. | Mathematical logic, state-transition systems, etc. | Dependent type theory | Algebraic geometry, sheaf theory, schemes, stacks |
-| **Core inputs** | Source code | Formal models | Definitions & propositions | Atom definitions, Laws, ArchMaps |
-| **Primary outputs** | Analysis results & violations | Verdict & counterexamples | Machine-checked proofs | Structures, solutions, obstructions, morphisms |
-| **Core question** | What is in the code? | Does the property hold? | Can this proposition be proved? | What structures or changes are feasible? |
-| **Repair search** | Analyzer-dependent | Method-dependent | Constructed case by case | Built-in computation (`solve`) |
-| **Change composition** | Limited | Modeled case by case | Constructed case by case | Built-in computation (`compose`) |
-| **Observation sufficiency** | Analyzer-dependent | Formulated case by case | Formulated case by case | Built-in computation (`plan-obs`) |
-| **Primary use** | Implementation & CI | Specification design & verification | Mathematics & rigorous proofs | Understanding, design, implementation, review, integration |
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">MATRIX // SEC. 03 — SIDE-BY-SIDE COMPARISON</span>
+        <h2>Same problem: concurrent AI agents modifying multiple services.</h2>
+      </div>
+      <span class="coord">SOURCE: WHY_ARCHSIG.MD</span>
+    </div>
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Static Analysis</th>
+            <th>Formal Methods (TLA+, Alloy)</th>
+            <th>Lean Theorem Proving</th>
+            <th class="col-archsig">SHIGURE Engine (ArchSig)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Primary target</strong></td>
+            <td>Source code</td>
+            <td>Formal specifications &amp; behavior</td>
+            <td>Mathematical propositions</td>
+            <td class="col-archsig">Software architecture</td>
+          </tr>
+          <tr>
+            <td><strong>Mathematical foundation</strong></td>
+            <td>Graph theory, abstract interpretation</td>
+            <td>Mathematical logic, state transitions</td>
+            <td>Dependent type theory</td>
+            <td class="col-archsig">Algebraic geometry, sheaf theory, schemes, stacks</td>
+          </tr>
+          <tr>
+            <td><strong>Core inputs</strong></td>
+            <td>Source code</td>
+            <td>Formal models</td>
+            <td>Definitions &amp; propositions</td>
+            <td class="col-archsig">Atom schemas, Laws, ArchMaps (+ <code>archsig.lock</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Core question</strong></td>
+            <td>What is in the code?</td>
+            <td>Does the property hold?</td>
+            <td>Can this proposition be proved?</td>
+            <td class="col-archsig">What structures, repairs, or merges are feasible?</td>
+          </tr>
+          <tr>
+            <td><strong>Repair search</strong></td>
+            <td>Analyzer-dependent</td>
+            <td>Method-dependent</td>
+            <td>Constructed case by case</td>
+            <td class="col-archsig">Built-in exact computation (<code>archsig solve</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-PR composition</strong></td>
+            <td>Limited</td>
+            <td>Modeled case by case</td>
+            <td>Constructed case by case</td>
+            <td class="col-archsig">Built-in exact computation (<code>archsig compose</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Observation sufficiency</strong></td>
+            <td>Analyzer-dependent</td>
+            <td>Formulated case by case</td>
+            <td>Formulated case by case</td>
+            <td class="col-archsig">Built-in computation (<code>archsig plan-obs</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Concurrent AI PR scenario</strong></td>
+            <td>Type mismatches, dependency graphs, call sites</td>
+            <td>Counterexample trace reaching an invalid state</td>
+            <td>Proof that a law holds for every permitted op</td>
+            <td class="col-archsig">Preservation conditions, merge composability, blocking obstructions, concrete repairs, and minimal next observations</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
 
-> Formal methods is a broad umbrella that includes theorem proving in Lean. They are separated here to clarify their distinct roles.
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">PROVENANCE &amp; BOUNDARIES // SEC. 04 — HONEST GUARANTEES</span>
+        <h2 style="color:#f4f7fa;">Lean produces the theory. SHIGURE amortizes the math.</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../../aat/">Inspect AAT &amp; Lean Status ↗</a>
+    </div>
+    <div class="engine-grid">
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">PRODUCER–CONSUMER RELATIONSHIP</span>
+        <h3>Amortizing Mathematical Cost Across Projects</h3>
+        <p>Writing bespoke Lean proofs for every repository does not fit daily feature cycles. Instead, general theorems of <strong>AAT / SHIGURE</strong> are formalized in Lean (<code>Formal/SHIGURE/</code>), while the <strong>Rust SHIGURE engine</strong> turns that proved general theory into fast, reusable computation algorithms with inspectable <code>evidence</code>.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">Lean: Theorem Correctness</span>
+          <span class="engine-tag">Rust SHIGURE: Fast Exact Engine</span>
+          <span class="engine-tag">archsig.lock: Code Freshness</span>
+        </div>
+      </div>
+      <div class="engine-card">
+        <span class="coord" style="color:var(--yamabuki-bright);">CLAIM BOUNDARIES &amp; HUB DESIGN</span>
+        <h3>Strict Separation of Guarantees—Never Conflated</h3>
+        <p><strong>Observation fidelity to source code</strong> (<code>archsig.lock</code>), <strong>Lean kernel theorem proofs</strong>, and <strong>Rust engine computation</strong> are explicitly distinct guarantees. ArchSig runs standalone with zero external dependencies, yet acts as a hub: ingesting <code>static_analysis</code> + <code>llm_candidate</code> upstream and round-tripping TLA+ (TLC) downstream. When facts are missing or outside bounds, it returns <code>undetermined</code>—never a silent guess.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">No Silent 0/false Fill</span>
+          <span class="engine-tag">proof_scope Tagged</span>
+          <span class="engine-tag">Pluggable TLA+ Hub</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-## 2. Each Approach
-
-### Static Analysis
-
-Analyzes properties directly expressed in source code.
-
-```text
-Source code ──▶ Analyzer ──▶ Analysis results & violations
-```
-
-- **Focus**: Types, dependencies, control flow, data flow, reachability, and similar syntactic or static properties.
-- **Strength**: Mechanical extraction of facts and structural properties already present in code.
-- **Core question**: *"What properties does this code have?"*
-
-### Formal Methods (TLA+, Alloy, etc.)
-
-Verifies whether a formal model satisfies required behavioral properties.
-
-```text
-Formal specification ──▶ Model checker ──▶ Verdict & counterexamples
-```
-
-- **Focus**: State transitions, invariants, deadlocks, and liveness. TLA+, Alloy, and Quint are representative tools.
-- **Strength**: Exhaustive exploration of state spaces to uncover subtle concurrency or behavioral counterexamples.
-- **Core question**: *"Does this system satisfy the required properties?"*
-
-### Lean Theorem Proving
-
-Proves the correctness of mathematical propositions formally.
-
-```text
-Definitions & propositions ──▶ Proof construction & kernel check ──▶ Machine-checked proof
-```
-
-- **Focus**: General theorems derived from definitions and assumptions on a general-purpose foundation that also supports computable mathematics.
-- **Strength**: Rigorous kernel-level verification of mathematical truth.
-- **Core question**: *"Is this mathematical claim true?"*
-
-### SHIGURE Engine (ArchSig)
-
-Treats software architecture itself as a mathematical object of computation.
-
-```text
-Atom definitions (schemas) + Laws (properties to preserve) + ArchMaps (observations)
-    ──▶ Architectural geometry (objects, morphisms, local structures)
-    ──▶ Consistency, obstructions, repair candidates, change composition, next observations
-```
-
-- **Focus**: Shared structures built from observed facts (Atoms) and properties to preserve (Laws), together with changes and correspondences across local scopes.
-- **Strength**: Computing consistency verdicts, solution spaces, repair candidates, change composition, and required follow-up observations from one unified mathematical structure.
-- **Core question**: *"What can be derived from this architecture?"*
-
-## 3. Comparing on the Same Problem
-
-Consider a scenario where **multiple AI agents are concurrently modifying different services for a cross-service specification change**.
-
-| Approach | Example Output |
-| --- | --- |
-| **Static analysis** | Type mismatches, dependency graphs, and call sites |
-| **Formal methods** | An execution trace (counterexample) reaching an invalid state that violates an invariant |
-| **Lean theorem proving** | A proof that a conservation law holds for every permitted operation |
-| **SHIGURE engine (ArchSig)** | Preservation conditions for each change, composability across changes, obstructions blocking integration, concrete repair candidates, and the minimal next observations needed |
-
-The SHIGURE engine goes beyond detecting a problem—it **mathematically derives the next work required to resolve it**. Diagnostics (`verify`), repair search (`solve`), concurrent change composition (`compose`), and post-edit re-verification (`diff` / `verify`) connect directly within a single mathematical system.
-
-## 4. Relationship with Lean: Producing vs. Using Mathematics
-
-Lean and the SHIGURE engine stand in a **producer–consumer** relationship.
-
-```text
-                AAT / SHIGURE
-     Mathematics of Software Architecture
-     (definitions, constructions, theorems)
-             ╱                ╲
-  Formalization &          Algorithmic
-      proofs              implementation
-           ╱                    ╲
-          ▼                      ▼
-        Lean              SHIGURE Engine
-  Guarantees mathematical   Rust engine built on
-       correctness          proved general theory
-                                 │
-                                 ▼
-                              ArchSig
-               Delivers architectural computation
-         (design, verification, repair, review, merge)
-```
-
-Writing Lean proofs directly for an individual software project means formulating the mathematical problem and proving it in the Lean kernel separately for each project. In the SHIGURE engine, generalized mathematical results are accumulated as reusable computation algorithms. Within the SHIGURE engine's applicability bounds, engineers determine whether properties hold through exact computation grounded in proved general theory—together with inspectable audit evidence (`evidence`)—without writing bespoke theorem proofs for each codebase.
-
-In this sense, the SHIGURE engine **amortizes mathematical cost** across software projects. Because the engine is implemented in Rust for speed and practical integration, its guarantees are distinct from Lean kernel-level theorem proofs—instead, it brings exact computation grounded in proved general theory directly into everyday development. To inspect the formal theory and Lean verification status, visit [SHIGURE Research (AAT)](../../aat/).
-
-## 5. Standalone Core and Hub for Existing Tools
-
-ArchSig works **standalone**—completing rule verification, diagnostics, repair search, change composition, and impact analysis on its own—while also serving as a **hub** that connects upstream and downstream tools in a clean 3-layer architecture:
-
-```text
-[Upstream: Observation Layer (optional, pluggable)]
-  Static analyzers, type checkers, LSPs, and LLM code reading
-  ── Observe facts and usage context from source code into ArchMaps with distinct provenance
-            │
-            ▼
-[Core: ArchSig (SHIGURE engine — standalone, language-agnostic)]
-  Unified mathematical computation over software architecture
-  ── Verification, diagnostics, repair, design comparison, change composition, conflict triage, observation planning
-            │
-            ▼
-[Downstream: Specialized Verification Layer (optional, pluggable)]
-  TLA+ (TLC) and other formal methods
-  ── Bidirectional integration for concurrency, reachability, deadlock, and liveness (archsig tla)
-```
-
-ArchSig ingests mechanically confirmed facts from static analyzers (`static_analysis`) alongside semantic reading candidates from LLMs (`llm_candidate`), computes architectural structure and changes in the SHIGURE engine, and bridges bidirectionally to specialized formal methods such as TLA+ when concurrency or liveness checks are needed. External tools remain optional extensions; standalone use requires no external toolchain.
-
-Likewise, **observation fidelity to real source code** (tracked via `archsig.lock` freshness checks and re-observation), **mathematical theorem proofs** (Lean), and **Rust engine correctness** are treated as distinct guarantees and never conflated. When observations are missing or an input falls outside applicability bounds, ArchSig returns `undetermined` with explicit reason codes and next actions.
-
-## 6. Start Casually: All You Need Is a Single PRD
-
-In day-to-day engineering, the barrier to entry is designed to be lightweight:
-
-- **Static analysis (linters, type checkers)**: Easy to adopt in daily work, focused on syntax, types, and static structure.
-- **Formal methods (TLA+, Alloy, etc.)**: Powerful for concurrency and behavioral verification, with separate formal models to author and maintain.
-- **Lean theorem proving**: Built for formal mathematical proofs and general theory verification.
-- **ArchSig**: The SHIGURE engine handles the mathematics under the hood—you start from ordinary engineering requirements without writing algebraic geometry or formal specifications from scratch.
-
-With the [6 bundled AI agent SKILLs](../skills/) (`archsig-spec-check`, `archsig-diff-check`, `archsig-design-explore`, `archsig-visualize`, `archsig-observe`, and `archsig-help`), you can start from **a single PRD, a spec note, or a set of rules you want to preserve** alongside your existing repository. Your AI agent reads the spec and codebase to build the schema, Laws, and ArchMap, while ArchSig computes consistency and repair candidates. From there, you can expand gradually into PR diff checks, multi-PR composition, static-analyzer intake, and TLA+ bridging.
-
-## 7. The Core Distinction
-
-Expressed as concisely as possible:
-
-| Technology | Essence |
-| --- | --- |
-| **Static analysis** | Makes software **analyzable** |
-| **Formal methods** | Makes software properties **verifiable** |
-| **Lean** | Makes mathematical propositions **provable** |
-| **SHIGURE engine (ArchSig)** | Makes software architecture **computable** |
-
-Just as structural mechanics underpins civil engineering and control theory underpins control engineering, software architecture benefits from a mathematics for computing directly over its design objects. AAT builds that mathematics, the SHIGURE engine makes it executable, and ArchSig puts it to work in everyday software development—establishing **computational engineering for software architecture**.
-
-## Where to Go Next
-
-- [Architecture: Unified DSL & SHIGURE Engine](../architecture/) — Inside the three-layer separation, 7 Law primitives, and `archsig.lock` SSOT
-- [Quick Start (First 15 Minutes)](../quickstart/) — Build or verify the binary and run the full billing invariant demo
-- [6 Bundled SKILLs](../skills/) — Choose the right AI agent SKILL and explore `archsig-visualize`
-- [Practical Use Cases](../docs/use-cases/) — End-to-end playbooks including multi-PR merge checks, conflict triage, and TLA+ bridging
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">ADOPTION // SEC. 05 — ZERO MATH PREREQUISITE</span>
+        <h2>Start casually: all you need is a single PRD.</h2>
+      </div>
+      <a class="btn btn-arch-primary" href="../quickstart/">Start 15-Min Walkthrough →</a>
+    </div>
+    <p style="max-width:72ch; color:var(--sumi-soft); margin:0 0 28px;">
+      You do not need to know algebraic geometry or hand-write formal specifications to adopt ArchSig. Hand an existing repository and a single PRD or set of rules to your AI coding agent with the <strong>6 bundled SKILLs</strong>—it builds the schema, Laws, and ArchMap while the SHIGURE engine computes exact verdicts, minimal repairs, and next observations.
+    </p>
+    <div class="arch-next-grid">
+      <a class="arch-next-card" href="../architecture/">
+        <span class="coord">NEXT // ARCHITECTURE</span>
+        <h3>Unified DSL &amp; SHIGURE Engine →</h3>
+        <p>See the architectural blueprint diagram, the 7 Law primitives with exact types, and the Rust solver backends.</p>
+      </a>
+      <a class="arch-next-card" href="../skills/">
+        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
+        <h3>Bundled SKILLs &amp; Visualization →</h3>
+        <p>Pick the right SKILL for daily checks, PR diffs, design exploration, and Layer 1 + Layer 2+ HTML visualization.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/use-cases/">
+        <span class="coord">MANUAL // PLAYBOOKS</span>
+        <h3>Practical Use Cases →</h3>
+        <p>Step-by-step engineering playbooks for multi-PR merges, conflict triage, and TLA+ round-tripping.</p>
+      </a>
+    </div>
+  </div>
+</section>

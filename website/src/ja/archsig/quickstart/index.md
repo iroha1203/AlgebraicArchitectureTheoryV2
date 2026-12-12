@@ -2,85 +2,75 @@
 layout: archsig.njk
 lang: ja
 navSection: quickstart
-docsLayout: true
-title: "クイックスタート — ArchSig v0.6.0"
-heading: "クイックスタート（最初の15分）"
-eyebrow: "PRODUCT // QUICK START"
-description: "ArchSig v0.6.0 のバイナリ確認・31ケースのスモークテストから、billing 不変条件の init・record・verify・solve・explain・diff までを15分で完走する入門ガイド。"
+docsLayout: false
+title: "クイックスタート（最初の15分）— ArchSig v0.6.0"
+description: "ArchSig v0.6.0 単体 Rust バイナリの確認と 31 ケーススモークテストから、billing 不変条件の init・record・verify・solve・explain・diff までを 15 分で完走。"
 order: 253
 llmsLabel: "ArchSig Quick Start (JA)"
 ---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">HANDS-ON // 最初の 15 分</span>
+      <span class="coord">外部ランタイム不要 · 単体 RUST バイナリ</span>
+      <span class="coord">31 ケーススモークテスト ＋ 修復一周デモ</span>
+    </div>
+    <h1 class="arch-display arch-display-ja">導入から検証・修復計算まで、<br><span class="arch-accent">15 分で一周する。</span></h1>
+    <p class="arch-manifesto-sub">
+      単体 <code>archsig</code> バイナリの確認と 31 ケースの同梱スモークテストに続き、請求不変条件を題材に
+      <code>init</code> → <code>record</code> → <code>verify</code> → <code>solve</code> → <code>verify --on</code> → <code>diff</code> の完全サイクルを実行します。
+    </p>
+    <div class="install-box" style="max-width:740px;">
+      <code>cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</code>
+      <button class="copy-btn" type="button" data-copy-text="cargo build --manifest-path tools/archsig/Cargo.toml --release --locked">Copy</button>
+    </div>
+    <div class="pane-actions">
+      <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
+      <a class="btn btn-arch-ghost" href="../skills/">同梱 6 SKILL から始める →</a>
+    </div>
+  </div>
+</section>
 
-ArchSig {{ site.archsigVersion }} を 15 分で動かす入門ガイドです。単体 Rust バイナリの確認と 31 ケースのスモークテストに続き、請求金額の不変条件を題材に `init` → `record` → `verify` → `solve` → `verify --on` → `diff` の一周を完走します。
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">WALKTHROUGH // SEC. 01 — ステップ実行手順</span>
+        <h2>バイナリ検証、最小 Unified DSL 記述、そして修復候補の計算。</h2>
+      </div>
+      <span class="coord">/TMP/DEMO-ARCHSIG で完結</span>
+    </div>
 
-## 0. バイナリの入手
-
-[GitHub Releases（{{ site.archsigVersion }}）]({{ site.archsigReleaseUrl }}) から配布アーカイブを入手するか、Rust 2024 edition 対応のツールチェーンでソースからビルドします。
-
-```sh
-cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
-export PATH="$PWD/tools/archsig/target/release:$PATH"
-archsig version
-```
-
-（開発ビルドは `--release` を外すと `tools/archsig/target/debug` へ出力されます。）
-
-## 1. バンドルの確認と動作テスト
-
-リリースアーカイブを展開したディレクトリ（またはビルド済みバイナリ）でバージョンを確認します。
-
-```sh
-bundle='/path/to/extracted-bundle'
+    <div class="qs-steps">
+      <div class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">STEP 01</span>
+          <h3>リリースバンドルの確認と 31 ケーススモークテスト</h3>
+        </div>
+        <p><a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} リリースアーカイブ</a>を展開（または Rust 2024 edition でビルド）し、<code>archsig version</code> と純粋 POSIX <code>sh</code> のスモークテスト（Python / <code>jq</code> 不要）を実行します。</p>
+<pre class="qs-code">bundle='/path/to/extracted-bundle'
 cli="$bundle/bin/archsig"
 "$cli" version
-```
 
-正常時は標準出力へ 1 行の決定論的 JSON レスポンス（`archsig.response/1`）が返ります。
-
-```json
-{"candidates":[],"command":"version","evidence_ref":null,"exit_code":0,"findings":[{"code":"version_info","detail":{"format":"archsig.response/1","semantics":"archsig/0.6.0","version":"0.6.0"},"id":"version.info","kind":"candidate_solution","locations":[],"severity":"info","title":"ArchSig CLI version"}],"format":"archsig.response/1","handle":null,"interrupt_kind":null,"issues":[],"missing_slots":[],"next_actions":[],"proof_scope":null,"semantics":"archsig/0.6.0","summary":"archsig 0.6.0 (semantics archsig/0.6.0)","verdict":"established"}
-```
-
-同梱サンプル（全 10 アセット＋負例ケース＋SKILL リンク検査）を一時作業ディレクトリで一括検証するには次を実行します（POSIX `sh` のみ、Python・`jq` 不要）。
-
-```sh
+<span class="tok-muted"># 全 31 ケース（UC-1〜UC-10・負例契約・SKILL リンク）を一括検証</span>
 sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
-```
+<span class="tok-type"># =&gt; ALL CHECKS PASSED (31 cases)</span></pre>
+      </div>
 
-`ALL CHECKS PASSED (31 cases)` が表示されれば準備完了です。
-
-## 2. 推奨ルート: AI エージェント＋同梱 SKILL 群から始める
-
-実際のソースコードから `.atoms` / `.law` / `.archmap` を組み立てる作業は、同梱 SKILL 群（`skills/_shared/` と各 SKILL フォルダ）を AI エージェントに読み込ませ、目的に合う SKILL を選ぶのが最短です。
-
-- **まず相談したい（読み取り専用）**: `$archsig-help`
-- **仕様書・PRD・設計規約・コーディングルールへの適合チェック**: `$archsig-spec-check`
-- **PR / ローカル差分の適合・影響チェック（既存ワークスペース前提）**: `$archsig-diff-check`
-- **修復案・設計案・段階移行の探索**: `$archsig-design-explore`
-- **コード構造（Layer 1）と Law 幾何（Layer 2+）の対話 HTML 可視化**: `$archsig-visualize`
-- **複合タスク・大規模構築・TLA+ 連携・全 16 コマンド**: `$archsig-observe`
-
-対象リポジトリのディレクトリ（`--root`）、`cli` バイナリパス、ソースと分離した書込み先作業ディレクトリ（`$work`）を渡すと、エージェントが Unified DSL の記述、来歴つき `archsig record`、ハンドル連鎖を進め、4 つの人間判断関門（`HumanGate`）だけで確認を求めます（詳細は [同梱 SKILL 6本](../skills/)）。
-
-## 3. CLI 単体で最短一周する手順（統一 DSL）
-
-手元の一時ディレクトリでワークスペース初期化から検証・修復・差分確認まで一周します。
-
-```sh
-mkdir -p /tmp/demo-archsig/src
-cd /tmp/demo-archsig
-cat <<'EOF' > src/billing.rs
-pub fn calc() -> i64 { 800 }
+      <div class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">STEP 02</span>
+          <h3>一時ワークスペース初期化と最小 Unified DSL の作成</h3>
+        </div>
+        <p>対象ソースファイルとワークスペース骨格を作成し、<code>schemas/billing.atoms</code>・<code>laws/billing.law</code>・<code>maps/billing.archmap</code> を登録します。</p>
+<pre class="qs-code">mkdir -p /tmp/demo-archsig/src &amp;&amp; cd /tmp/demo-archsig
+cat &lt;&lt;'EOF' &gt; src/billing.rs
+pub fn calc() -&gt; i64 { 800 }
 EOF
 
-# 1. ワークスペース初期化（schemas/ laws/ maps/ archsig.workspace を生成）
 "$cli" init --name BillingDemo --root .
-```
 
-最小スキーマ（`schemas/billing.atoms`）・最小ルール（`laws/billing.law`）・空の観測マップ（`maps/billing.archmap`）を作成し、`archsig.workspace` へ登録します。
-
-```sh
-cat <<'EOF' > schemas/billing.atoms
+cat &lt;&lt;'EOF' &gt; schemas/billing.atoms
 schema Billing version 1 {
   entity Invoice "invoice" {
     subtotal: Q "gross amount";
@@ -90,83 +80,119 @@ schema Billing version 1 {
 }
 EOF
 
-cat <<'EOF' > laws/billing.law
+cat &lt;&lt;'EOF' &gt; laws/billing.law
 law BillingRules using Billing {
   invariant required balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total and i.total >= 0
+    i.subtotal - i.discount == i.total and i.total &gt;= 0
   }
-
   change adjust_discount(i: Invoice, dd: Q) {
-    fix i.subtotal;
-    fix i.total;
+    fix i.subtotal; fix i.total;
     allow i.discount = i.discount + dd;
   }
 }
 EOF
 
-cat <<'EOF' > maps/billing.archmap
-archmap BillingObs using Billing {
-}
+cat &lt;&lt;'EOF' &gt; maps/billing.archmap
+archmap BillingObs using Billing {}
 EOF
 
-cat <<'EOF' > archsig.workspace
+cat &lt;&lt;'EOF' &gt; archsig.workspace
 workspace BillingDemo {
   root ".";
   schemas ["schemas/billing.atoms"];
   laws ["laws/billing.law"];
   maps ["maps/billing.archmap"];
 }
-EOF
-```
+EOF</pre>
+      </div>
 
-書式確認のうえ、初期観測の記録（`archsig.lock` を自動更新）、検証、修復探索、根拠照会、候補上での再検証、修正後の差分確認を実行します。
-
-```sh
-# 2. 書式統一と初期観測記録（--set で即座に型検査＋archsig.lock 自動生成）
+      <div class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">STEP 03</span>
+          <h3>観測記録・検証（反証）・修復探索・候補ハンドル上での事前検証</h3>
+        </div>
+        <p>書式検査のうえ初期観測を記録（<code>archsig.lock</code> が自動生成）し、違反検出から修復候補ハンドルの生成・事前再検証までを一気に走らせます。</p>
+<pre class="qs-code"><span class="tok-muted"># 1. 書式検査と初期観測 v1 の記録（archsig.lock を自動更新）</span>
 "$cli" fmt --check
 "$cli" record --map maps/billing.archmap --snapshot v1 \
   --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-1 \
   --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
 
-# 3. 検証（-H で人間向け要約を表示。1000 - 300 != 800 のため exit 1）
+<span class="tok-muted"># 2. 検証 -&gt; exit 1（refuted: 1000 - 300 != 800）</span>
 "$cli" verify --snapshot v1 -H
 
-# 4. 修復候補を探索（exit 0 + 型付きハンドル h_sol_... を発行）
+<span class="tok-muted"># 3. 修復探索 -&gt; exit 0（established、型付きハンドル h_sol_... を発行）</span>
 "$cli" solve --change BillingRules.adjust_discount --snapshot v1
 
-# 5. 判定根拠の確認と、得られた候補ハンドル #<idx> 上での元ルール再検証
+<span class="tok-muted"># 4. 根拠照会と候補ハンドル上での再検証（h_sol_XXXXXX は実出力に置換）</span>
 "$cli" explain h_sol_XXXXXX -H
-"$cli" verify --on h_sol_XXXXXX#0 -H    # exit 0（修復候補上で成立）
+"$cli" verify --on h_sol_XXXXXX#0 -H   <span class="tok-type"># exit 0（修復候補上で成立）</span></pre>
+      </div>
 
-# 6. 実コード修正（discount = 200）後に差分スナップショット v2 を記録して解消を確認
-"$cli" record --map maps/billing.archmap --snapshot v2 --extends v1 \
+      <div class="qs-step">
+        <div class="qs-step-head">
+          <span class="qs-step-num">STEP 04</span>
+          <h3>差分スナップショット <code>v2</code> を記録し <code>diff</code> で解消を確認</h3>
+        </div>
+        <p>実コードを修正（<code>discount = 200</code>）した後、<code>v1</code> を継承した <code>v2</code> を記録して再検証・差分比較します。</p>
+<pre class="qs-code">"$cli" record --map maps/billing.archmap --snapshot v2 --extends v1 \
   --origin sa_core_v2 --mode observed --via static_analysis --at src/billing.rs:1-1 \
   --subject inv1:Invoice --set discount=200
-"$cli" verify --snapshot v2 -H          # exit 0（established）
-"$cli" diff v1 v2 -H                    # invariant_fixed を確認
-```
 
-`h_sol_XXXXXX` には `archsig solve` が返した実際のハンドルを指定してください。
+"$cli" verify --snapshot v2 -H         <span class="tok-type"># exit 0（established）</span>
+"$cli" diff v1 v2 -H                   <span class="tok-type"># invariant_fixed を確認</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
 
-## 4. 出力形式と終了コード
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">CLI CONTRACT // SEC. 02 — 決定論的出力と終了コード</span>
+        <h2 style="color:#f4f7fa;">既定は 1 行の正規 JSON。人間向け要約は <code>-H</code> で即表示。</h2>
+      </div>
+      <span class="coord">FORMAT: ARCHSIG.RESPONSE/1</span>
+    </div>
+    <p class="arch-manifesto-sub" style="margin-bottom:16px;">
+      スクリプト・AI エージェント連携には <code>--format json</code>（既定）、目視確認には <code>--format pretty</code> または 1 始まり行番号つきの <code>-H</code> / <code>--human</code> を使います。
+    </p>
+    <div class="verdict-strip">
+      <div class="verdict-card">
+        <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
+        <p>Law の成立または実行可能な修復候補が、検算可能な <code>evidence</code> と型付きハンドルつきで確定。</p>
+      </div>
+      <div class="verdict-card">
+        <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
+        <p>1 始まりソース行範囲つきで、具体的な Law 違反・競合・不成立条件を確定。</p>
+      </div>
+      <div class="verdict-card">
+        <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
+        <p>観測不足または適用範囲外。入力・実行系エラーは <code>64/65/69/70</code>、中断は <code>124/130/143</code> を返します。</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-すべてのコマンドは既定で 1 行の決定論的 JSON（`archsig.response/1`）を `stdout` へ出力します。
-
-- `--format json`（既定）: スクリプト・AI エージェント向けの 1 行 JSON。
-- `--format pretty`: 人間が読みやすい整形 JSON。
-- `-H` / `--human`: 1 始まりのソース位置つきターミナル要約。
-
-| 判定・ステータス | 終了コード | 意味 |
-| --- | --- | --- |
-| `established` | `0` | Law が成立した、または実行可能な修復候補が見つかった。 |
-| `refuted` | `1` | Law 違反・競合・不成立条件が具体的に見つかった。 |
-| `undetermined` | `2` | 必要な観測が不足している、または計算の適用範囲外。 |
-| `usage` / `invalid` / `unsupported` / `error` | `64` / `65` / `69` / `70` | CLI 引数誤り、DSL 構文・型エラー、未対応構成、内部エラー。 |
-| `interrupted` | `124` / `130` / `143` | タイムアウト、SIGINT、SIGTERM。 |
-
-## 次に読むページ
-
-- [同梱 SKILL 6本](../skills/) — Codex / Claude Code への導入手順と `archsig-visualize` 可視化ガイド
-- [アーキテクチャ：Unified DSL と SHIGURE エンジン](../architecture/) — 三層分離と 7 プリミティブの全体像
-- [実践ユースケース](../docs/use-cases/) — 複数 PR マージ判定（`compose --merge`）・競合トリアージ・TLA+ 連携
-- [CLI 16コマンドリファレンス](../docs/cli/) — 全 16 コマンドの構文とオプション
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-next-grid">
+      <a class="arch-next-card" href="../skills/">
+        <span class="coord">AI AGENT WORKFLOW</span>
+        <h3>同梱 SKILL 6 本と可視化 →</h3>
+        <p>Codex や Claude Code へ配置し、PRD 1 枚からワークフローを自動駆動する。</p>
+      </a>
+      <a class="arch-next-card" href="../architecture/">
+        <span class="coord">DEEP DIVE</span>
+        <h3>Unified DSL と SHIGURE エンジン →</h3>
+        <p>7 つの Law プリミティブ、厳密型システム、Rust 代数バックエンドの全体像。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/cli/">
+        <span class="coord">MANUAL // REFERENCE</span>
+        <h3>CLI 16 コマンドリファレンス →</h3>
+        <p>全フラグ、JSON スキーマ、<code>UndeterminedCode</code> 回復手順の詳細。</p>
+      </a>
+    </div>
+  </div>
+</section>

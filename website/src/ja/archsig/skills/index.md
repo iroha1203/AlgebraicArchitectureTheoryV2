@@ -2,122 +2,257 @@
 layout: archsig.njk
 lang: ja
 navSection: skills
-docsLayout: true
-title: "同梱 SKILL 6本 — ArchSig v0.6.0"
-heading: "AI エージェント向け同梱 SKILL 6本と可視化ガイド"
-eyebrow: "PRODUCT // BUNDLED SKILLS"
-description: "ArchSig v0.6.0 の同梱 SKILL 6本（archsig-help / spec-check / diff-check / design-explore / visualize / observe）の選択マトリクス、導入手順、HumanGate、archsig-visualize 単体 HTML 可視化ガイド。"
+docsLayout: false
+title: "同梱 SKILL 6 本と可視化ガイド — ArchSig v0.6.0"
+description: "ArchSig v0.6.0 の同梱 AI エージェント SKILL 6 本の使い分け、導入手順、4 つの HumanGate、そして Layer 1 コード＋Layer 2+ 幾何の単体 HTML 可視化（archsig-visualize）。"
 order: 254
 llmsLabel: "ArchSig Bundled SKILLs (JA)"
 ---
+<section class="arch-manifesto-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-meta-strip">
+      <span class="version-badge">AI-NATIVE // 同梱 SKILL 6 本</span>
+      <span class="coord">CODEX · CLAUDE CODE · 汎用エージェント</span>
+      <span class="coord">共有規律基盤: SKILLS/_SHARED/</span>
+    </div>
+    <h1 class="arch-display arch-display-ja">PRD を 1 枚、エージェントへ渡す。<br><span class="arch-accent">真偽の計算は SHIGURE に任せる。</span></h1>
+    <p class="arch-manifesto-sub">
+      ArchSig {{ site.archsigVersion }} は共有リファレンス基盤（<code>skills/_shared/</code>）に支えられた <strong>6 本の同梱 AI エージェント SKILL</strong> を備えます。
+      テストコードの混入防止、<code>static_analysis</code> と <code>llm_candidate</code> の来歴分離、<code>archsig.lock</code> による鮮度監視を自動化し、重要な 4 つの判断関門だけで人間へ確認を求めます。
+    </p>
+    <div class="pane-actions">
+      <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドルをダウンロード ↗</a>
+      <a class="btn btn-arch-ghost" href="#visualize-spotlight">archsig-visualize を見る →</a>
+      <a class="btn btn-arch-ghost" href="../quickstart/">クイックスタート（15分）</a>
+    </div>
+  </div>
+</section>
 
-実コードから設計モデルを作る作業では、型の抜け漏れ、テストコードの混入、推測値の確定扱い（`0`/`false` 埋め）、結論識別子の混入、ソース行移動による陳腐化の見落としが起きやすくなります。ArchSig {{ site.archsigVersion }} は用途別に整理した **6 本の同梱 SKILL** と共有リファレンス基盤（`skills/_shared/`）を備え、これらを標準ワークフローと禁止規律で防ぎながら全 16 コマンドを安全に駆動します。
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">ROSTER // SEC. 01 — 目的別 SKILL 選択</span>
+        <h2>開発のあらゆる局面をカバーする 6 本の専用 SKILL。</h2>
+      </div>
+      <span class="coord">全 16 コマンド対応 · ソルバ選定不要</span>
+    </div>
+    <div class="skill-grid">
+      <div class="skill-card">
+        <span class="coord">ADVISOR // 読み取り専用</span>
+        <div class="skill-name">archsig-help</div>
+        <p>ファイルを一切変更しない相談役。<em>「ArchSig でできるか？どの SKILL や Law プリミティブを選ぶべきか？」</em>に具体的な手順で答えます。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">version</span>
+          <span class="cmd-chip">help</span>
+        </div>
+      </div>
 
-## 1. SKILL 選択マトリクス
+      <div class="skill-card">
+        <span class="coord">DAILY DEV // 仕様・規約監査</span>
+        <div class="skill-name">archsig-spec-check</div>
+        <p>PRD・仕様書・設計規約・コーディングルールへのコード適合性を検証し、観測不足があれば最小の追加確認箇所を提示します。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">init</span>
+          <span class="cmd-chip">record</span>
+          <span class="cmd-chip">verify</span>
+          <span class="cmd-chip">plan-obs</span>
+          <span class="cmd-chip">triage</span>
+        </div>
+      </div>
 
-| やりたいこと | 推奨 SKILL | 区分・前提 | 主な使用コマンド |
-| --- | --- | --- | --- |
-| *「ArchSig でできるか知りたい／最適な SKILL・DSL・コマンドを相談したい」* | **`archsig-help`** | ガイド（**読み取り専用**・ファイル無変更） | `version`, `help` |
-| *「仕様書・PRD・設計規約・コーディングルールにコードが適合するか検査したい」* | **`archsig-spec-check`** | 専門（日常開発） | `init`, `record`, `verify`, `plan-obs`, `triage` |
-| *「PR やローカル差分の影響範囲・回帰・鮮度ずれをチェックしたい」* | **`archsig-diff-check`** | 専門（**既存ワークスペース前提**。未構築時は初期 Law 作成を案内して停止） | `status --freshness`, `diff --impact`, `lock`, `record`, `verify`, `compose --merge` |
-| *「違反の最小修復案、設計案比較、将来要求耐性、段階移行計画を探索したい」* | **`archsig-design-explore`** | 専門（日常開発） | `solve`（`--optimize`, `--future-req`, `--diagnose`, `--why-not`）, `verify --on`, `compose` |
-| *「コードがどう Law を実装しているか、単体 HTML 図で直感的に可視化したい」* | **`archsig-visualize`** | 専門（コード・モデル**非破壊**・単体 HTML 出力） | 読み取り専用 `status`, `verify`, `show`, `explain`, `diff` |
-| *「ゼロからの大規模モデリング、TLA+ 往復、複数サービス統合、複合タスク」* | **`archsig-observe`** | 統合（全 16 コマンド対応） | 全 16 コマンド + `tla export` / `ingest` |
+      <div class="skill-card">
+        <span class="coord">PR REVIEW // 既存ワークスペース前提</span>
+        <div class="skill-name">archsig-diff-check</div>
+        <p>PR やローカル差分のルール違反・鮮度ずれ・複数 PR 合流可否を検査。ワークスペース未構築時は初期 Law 作成を案内して停止します。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">status --freshness</span>
+          <span class="cmd-chip">diff --impact</span>
+          <span class="cmd-chip">lock</span>
+          <span class="cmd-chip">compose --merge</span>
+        </div>
+      </div>
 
-## 2. 注目 SKILL：`archsig-visualize`（Layer 1 コード＋Layer 2+ 幾何の単体 HTML 可視化）
+      <div class="skill-card">
+        <span class="coord">REPAIR &amp; DESIGN // 修復・設計探索</span>
+        <div class="skill-name">archsig-design-explore</div>
+        <p>最小修復候補の探索、パレート設計比較、不能原因の診断、将来要求への耐性検証、段階移行計画の立案を一貫実行します。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">solve --optimize</span>
+          <span class="cmd-chip">--diagnose</span>
+          <span class="cmd-chip">--future-req</span>
+          <span class="cmd-chip">verify --on</span>
+        </div>
+      </div>
 
-`archsig-visualize` は、ArchSig ワークスペース（`.atoms` / `.law` / `.archmap` / 検証結果）と実ソースコードを読み取り、**1 枚の自己完結した対話 HTML ファイル**（インライン CSS / SVG / バニラ JS・外部 CDN 依存ゼロ）を生成して認知負債を削減する SKILL です。
+      <div class="skill-card is-featured">
+        <span class="coord" style="color:var(--seiji);">SPOTLIGHT // 非破壊 HTML 可視化</span>
+        <div class="skill-name">archsig-visualize</div>
+        <p>ワークスペースと実コードから、<strong>Layer 2+ 幾何</strong> と <strong>Layer 1 コード構造</strong> が双方向連動する 1 枚の単体対話 HTML を生成します。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">status</span>
+          <span class="cmd-chip">verify</span>
+          <span class="cmd-chip">show</span>
+          <span class="cmd-chip">explain</span>
+          <span class="cmd-chip">単体 HTML</span>
+        </div>
+      </div>
 
-### 設計原則：必ず 2 つの層を双方向連動で対にする
+      <div class="skill-card">
+        <span class="coord">INTEGRATED // 全 16 コマンド統合</span>
+        <div class="skill-name">archsig-observe</div>
+        <p>ゼロからの大規模モデリング、静的解析出力の一括取り込み、複数サービス統合、TLA+（TLC）双方向往復をすべてカバーします。</p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">全 16 コマンド</span>
+          <span class="cmd-chip">record --batch</span>
+          <span class="cmd-chip">tla export/ingest</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-抽象的な幾何だけでも生のコードグラフだけでもなく、必ず **Layer 2+（幾何・Law）** と **Layer 1（コード構造）** を **縦方向の双方向リンク** で結びます。
+<section id="visualize-spotlight" class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">SPOTLIGHT // SEC. 02 — ARCHSIG-VISUALIZE</span>
+        <h2 style="color:#f4f7fa;">Layer 2+ アーキテクチャ幾何 ⇄ Layer 1 実コード構造。</h2>
+      </div>
+      <span class="coord">単体 HTML ファイル · 外部 CDN 依存ゼロ · 非破壊</span>
+    </div>
+    <div class="viz-spotlight">
+      <div>
+        <p class="arch-manifesto-sub" style="margin-bottom:16px;">
+          <code>archsig-visualize</code> はコードやモデルを一切変更せず、認知負債を減らす 1 枚の自己完結 HTML（<code>$ws/views/&lt;topic-slug&gt;.html</code>）を生成します。インライン CSS / SVG / バニラ JS のみで動作し、必ず 2 つの層を縦方向の双方向リンクで結びます。
+        </p>
+        <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
+          <li><strong style="color:#f4f7fa;">Layer 2+ 幾何をクリック／ホバー</strong>すると、それを支える Layer 1 のクラス・関数・依存辺がハイライトされ、Inspector Drawer に実コード抜粋（<code>path:L1-L2</code>）が開きます。</li>
+          <li><strong style="color:#f4f7fa;">Layer 1 コードをクリック／ホバー</strong>すると、そのコードが関与する Layer 2+ の境界・階層・Law がハイライトされます。</li>
+          <li><strong style="color:#f4f7fa;">誠実な追跡性</strong>: 各層 5〜15 ノードに整理し、2〜4 ステップの Guided Tour と折りたたみ式 Law/ArchMap 詳細を内蔵。未観測（<code>missing</code>）領域を緑や「OK」で塗ることは厳禁です。</li>
+        </ul>
+        <div class="engine-tags">
+          <span class="engine-tag">1. 事前偵察（読み取り専用）</span>
+          <span class="engine-tag">2. 2〜3 問の視点選定</span>
+          <span class="engine-tag">3. デフォルメと整理</span>
+          <span class="engine-tag">4. 単体 HTML 出力</span>
+          <span class="engine-tag">5. 注意点と深掘り</span>
+        </div>
+      </div>
+      <div class="blueprint-frame" style="margin-top:0;" role="img" aria-label="Layer 2+ アーキテクチャ幾何・Law と Layer 1 実コード構造・Inspector Drawer の縦方向双方向連動図">
+        <svg viewBox="0 0 540 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="min-width:0;">
+          <rect x="14" y="14" width="512" height="114" fill="#101b22" stroke="#4fd1c5" stroke-width="1.5"/>
+          <rect x="14" y="14" width="512" height="24" fill="#173437"/>
+          <text x="26" y="30" fill="#4fd1c5" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">LAYER 2+ // アーキテクチャ幾何 &amp; LAW</text>
+          <rect x="30" y="52" width="142" height="58" fill="#0b1117" stroke="#304152"/>
+          <text x="42" y="75" fill="#f4f7fa" font-family="Noto Sans JP, sans-serif" font-size="12" font-weight="600">階層と地層</text>
+          <text x="42" y="94" fill="#8fa3b5" font-family="IBM Plex Mono, monospace" font-size="10">Api · App · Domain</text>
+          <rect x="192" y="52" width="152" height="58" fill="#0b1117" stroke="#4fd1c5"/>
+          <text x="204" y="75" fill="#5eead4" font-family="Noto Sans JP, sans-serif" font-size="12" font-weight="600">境界の壁と鍵</text>
+          <text x="204" y="94" fill="#8fa3b5" font-family="IBM Plex Mono, monospace" font-size="10">invariant required</text>
+          <rect x="364" y="52" width="146" height="58" fill="#1d1214" stroke="#f06a57"/>
+          <text x="376" y="75" fill="#f06a57" font-family="Noto Sans JP, sans-serif" font-size="12" font-weight="600">違反の亀裂</text>
+          <text x="376" y="94" fill="#d9a19a" font-family="IBM Plex Mono, monospace" font-size="10">Domain ↛ Infra</text>
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│ Layer 2+ — アーキテクチャの幾何・Law（直感優先のデフォルメ表現）         │
-│  階層は地層・境界は壁と門・不変条件は鍵と橋・データ流は川・違反は亀裂    │
-└───────────────────────────────────▲─────────────────────────────────────┘
-                                    │ ホバー＆クリックによる双方向ハイライト
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ Layer 1 — 実コード構造（エンジニアに馴染みのある図）                     │
-│  クラス／型図・関数呼び出しグラフ・モジュール依存図                      │
-│  ＋ Inspector Drawer で実コード抜粋（path:L1-L2）と ArchMap 記録を表示   │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+          <line x1="270" y1="132" x2="270" y2="178" stroke="#ecc94b" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <polygon points="270,128 264,138 276,138" fill="#ecc94b"/>
+          <polygon points="270,182 264,172 276,172" fill="#ecc94b"/>
+          <rect x="122" y="144" width="296" height="22" fill="#080c10" stroke="#4a4022"/>
+          <text x="270" y="159" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10">ホバー＆クリックによる双方向ハイライト</text>
 
-- **Layer 2+ の幾何要素を選ぶ／ホバーすると**、それを支える Layer 1 のクラス・関数・依存辺がハイライトされ、Inspector Drawer に実コード抜粋が開きます。
-- **Layer 1 のコード要素を選ぶ／ホバーすると**、そのコードが関与する Layer 2+ の幾何領域・境界・Law がハイライトされます。
-- **誠実さと追跡性**: キャンバス主役は日常のエンジニアリング語彙（各層 5〜15 ノードに整理、2〜4 ステップの Guided Tour と総評カード付き）とし、形式的な Law 式や ArchMap 記録は折りたたみ詳細へ配置します。未観測（`missing`）領域を緑や「OK」として描くことは厳禁です。
+          <rect x="14" y="186" width="512" height="120" fill="#0e141b" stroke="#304152" stroke-width="1.4"/>
+          <rect x="14" y="186" width="512" height="24" fill="#16202a"/>
+          <text x="26" y="202" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">LAYER 1 // 実コード構造 ＋ INSPECTOR DRAWER</text>
+          <rect x="30" y="224" width="218" height="66" fill="#080c10" stroke="#25303c"/>
+          <text x="42" y="247" fill="#dce6ef" font-family="Noto Sans JP, sans-serif" font-size="12" font-weight="600">クラス・呼出・依存図</text>
+          <text x="42" y="266" fill="#7cc4fa" font-family="IBM Plex Mono, monospace" font-size="10">OrderSvc → RepoAdapter</text>
+          <text x="42" y="281" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="9.5">5〜15 ノードに整理した実構造</text>
+          <rect x="264" y="224" width="246" height="66" fill="#080c10" stroke="#4fd1c5"/>
+          <text x="276" y="247" fill="#5eead4" font-family="Inter, sans-serif" font-size="12" font-weight="600">Inspector Drawer</text>
+          <text x="276" y="266" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10">@ "src/billing.ts:1-4"</text>
+          <text x="276" y="281" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="9.5">実コード抜粋 ＋ ArchMap ＋ Law</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
 
-### 非破壊 5 ステップの可視化フロー
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">SETUP &amp; GOVERNANCE // SEC. 03 — 導入・バイナリ解決・4 つの判断関門</span>
+        <h2>Codex / Claude Code に配置するだけ。重要な 4 関門は人間が握る。</h2>
+      </div>
+      <span class="coord">POSIX SH スモークテスト（31 ケース）</span>
+    </div>
+    <div class="cap-grid">
+      <div class="cap-cell">
+        <span class="coord">INSTALLATION // 3 段階バイナリ解決</span>
+        <h3><code>skills/_shared/</code> と <code>skills/archsig-*/</code> を並列配置</h3>
+        <p><code>.codex/skills/</code>・<code>$CODEX_HOME/skills/</code>・<code>.claude/skills/</code> の同じ親ディレクトリへ配置します。各 SKILL は (1) 明示パス / <code>$ARCHSIG_BIN</code> → (2) <code>"$skill/../../bin/archsig"</code> → (3) <code>$PATH</code> の順で自動解決し、<code>archsig version</code> を検証します。</p>
+<pre class="qs-code">sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke</pre>
+      </div>
+      <div class="cap-cell">
+        <span class="coord">PROMPTING PATTERN // 4 つの依頼要素</span>
+        <h3>対象リポジトリ（<code>--root</code>）と書込み先（<code>$work</code>）を分離</h3>
+        <p>(1) 固定リビジョンの対象実装、(2) 守りたい <code>invariant required</code>、(3) 許容変更（<code>fix</code> / <code>allow</code>）、(4) 目的（検証・修復・合流・可視化・段階移行）を明示して依頼します。</p>
+<pre class="qs-code">$archsig-observe で repo=/path/to/repo (--root) と work=/tmp/archsig-work を分離初期化。
+保存: Domain -&gt; Infra 依存禁止と層別ファンアウト上限。
+許容: 依存先差し替え（from は fix）。verify / triage / solve まで実行。</pre>
+      </div>
+    </div>
 
-1. **事前偵察（読み取り専用）**: 質問の前に `archsig.workspace`・`*.atoms`・`*.law`・`*.archmap` とアンカー先の実コード（`@ "rel/path:L1-L2"`）を読み取ります。
-2. **発見に基づくヒアリング（2〜3 問）**: 見つけた Law や注目点を短く共有したうえで、**対象スコープ**・**Layer 2+ の視点**（*境界と階層マップ* / *Law→コード実装ツアー* / *状態・データ流幾何* / *テンション・変更影響マップ*）・**Layer 1 のコード表現**（*クラス・型図* / *呼び出しグラフ* / *モジュール依存図*）を確認します。
-3. **デフォルメと編集**: コードや判定を一切捏造せず、一目で掴める空間メタファーへ整理します。
-4. **単体 HTML 生成**: 対象コードやモデルファイルを一切変更せず `$ws/views/<topic-slug>.html` だけを出力します（ヘッダー制御・総評カード・Guided Tour・Layer 2+ / Layer 1 縦積み SVG・Inspector Drawer を内蔵）。
-5. **提示と反復**: 出力パス、図から読み取れる 3 つの要点、未観測点や `llm_candidate` のみの箇所・陳腐化アンカーの注意点を添え、深掘りや別視点への切替を提案します。
+    <div class="arch-compare-wrap" style="margin-top:24px;">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>HumanGate コード</th>
+            <th><code>action: "ask_human"</code> が返る局面</th>
+            <th class="col-archsig">人間が確認・決定すること</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>adopt_required_law</code></td>
+            <td>実装の慣習や仕様候補が見つかったとき</td>
+            <td class="col-archsig">今後も強制する <code>invariant required</code> として採用するか</td>
+          </tr>
+          <tr>
+            <td><code>confirm_observation</code></td>
+            <td><code>llm_candidate</code> や複数候補が競合したとき</td>
+            <td class="col-archsig">引用されたソース行を確認し、どれを確定事実とするか</td>
+          </tr>
+          <tr>
+            <td><code>review_constraints_or_scope</code></td>
+            <td>解なし（<code>refuted</code>）や計算上限に達したとき</td>
+            <td class="col-archsig">どの保存ルール・許容変更範囲・上限値を見直すか</td>
+          </tr>
+          <tr>
+            <td><code>choose_among_solutions</code></td>
+            <td>複数の有効候補ハンドル（<code>#0, #1, ...</code>）が出たとき</td>
+            <td class="col-archsig">どの修復候補・最小変更範囲・追加観測計画を採用するか</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-## 3. 導入手順と 3 段階バイナリ解決
-
-展開した [{{ site.archsigVersion }} リリースアーカイブ]({{ site.archsigReleaseUrl }})（`$bundle`）から、**`skills/_shared/` と利用する `skills/archsig-*/` フォルダを同じ親ディレクトリへ配置**します。
-
-- **OpenAI Codex**: `.codex/skills/` または `$CODEX_HOME/skills/`
-- **Claude Code**: `.claude/skills/`
-- **汎用エージェント環境**: `_shared/` と各 `archsig-*/`（`agents/openai.yaml` を含む）を並列に置けるスキルディレクトリ。
-
-### 3 段階 CLI バイナリ自動解決
-
-各実行 SKILL は次の順で `archsig` バイナリを解決します。
-
-1. 明示指定パスまたは環境変数 `$ARCHSIG_BIN`
-2. バンドル相対パス `"$skill/../../bin/archsig"`（Windows は `.exe`）
-3. `$PATH` 上の `command -v archsig`
-
-続いて `archsig version` で `format: "archsig.response/1"`・`semantics: "archsig/0.6.0"` を確認します。いずれにも見つからない・非互換の場合は未検証として停止し、エージェントが独自にソースビルドすることはありません。
-
-導入後、全 6 SKILL のリンク・UC-1〜UC-10 アセット・負例契約をまとめて確認するには次を実行します（POSIX `sh` のみ、Python・`jq` 不要）。
-
-```sh
-sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
-```
-
-## 4. 依頼テンプレートと標準ワークフロー
-
-AI エージェントへの最初の依頼は、対象リポジトリ（`--root`）と書込み先ワークスペース（`$work`）を分離したうえで **4 つの観点** で伝えるとスムーズです。
-
-1. **現状の実装**: 固定リビジョンで対象とするモジュール・操作・ファイル
-2. **保存する設計ルール（`invariant required`）**: 変更前後で壊してはならない仕様・制約
-3. **許容変更（`change`）**: 変更してよい項目（`allow`）と固定する境界（`fix`）
-4. **目的条件**: 仕様検証、最小修復探索、パレート最適化、複数 PR 統合、可視化、段階移行
-
-```text
-$archsig-observe を使い、repo=/path/to/repo（--root）、work=/tmp/archsig-work（ソースツリーと分離）でワークスペースを初期化してください。
-保存したいルール: Domain 層から Infra 層への直接依存を禁止し、各モジュールのファンアウト上限を守ること。
-許容変更: 依存先の差し替え（from は fix）。
-静的解析出力を static_analysis、コード読解を llm_candidate として記録し、verify / triage / solve まで実行して報告してください。
-```
-
-### `skills/_shared/` に組み込まれた規模対応と鮮度規律
-
-- **規模別の観測記録**: 小規模な差分は単発の `archsig record`、50〜100 個体以上の初期構築や静的解析出力は `archsig record --batch -`（JSONL）または `.archmap` 生成＋`fmt`＋`lock` で一括投入します。
-- **来歴の厳格分離**: コンパイラ・AST・リンタ出力は `static_analysis`、LLM 直接読解は `llm_candidate`（競合時は `--candidate` へ併存）、確定仕様は `specification via human_adopted` に分離します。
-- **4 段階の鮮度回復**: コード変更後は `status --freshness` と `diff --impact` で影響を検出し、行ずれは `lock --relocate` で自動追従、`stale_content` は 1 件ずつ確認して `record --extends` または対象限定の `lock --rehash --anchor "rel/path:L1-L2"` を適用し、`diff v1 v2` で確認します。
-
-## 5. 人間へ返される 4 つの判断関門（`HumanGate`）
-
-計算や読解の途中でエンジニアリング判断・ポリシー決定が必要な局面では、`next_actions[]` の `ask_human` として次の 4 関門のいずれかが返り、SKILL は人間の確認を待ちます。
-
-| 関門コード | 人間が確認・決定すること |
-| --- | --- |
-| `adopt_required_law` | 実装の慣習や仕様候補を、今後も守るべき `required invariant` として採用するか |
-| `confirm_observation` | `via llm_candidate` の読解や複数候補が競合している箇所のうち、どれを確定事実とするか |
-| `review_constraints_or_scope` | 解なし（`refuted`）や計算上限・有界検査限界到達時に、どの保存ルール・許容変更範囲・上限値を見直すか |
-| `choose_among_solutions` | 複数の有効候補解（`#0, #1, ...`）や最小変更範囲・追加観測計画のどれを採用するか |
-
-## 次に読むページ
-
-- [クイックスタート（最初の15分）](../quickstart/) — バイナリ確認から billing デモの完走まで
-- [アーキテクチャ：Unified DSL と SHIGURE エンジン](../architecture/) — 三層分離と 7 プリミティブの全体像
-- [TLA+ 双方向連携](../docs/tla/) — `archsig-observe` を使った TLC モデル検査との往復手順
-- [実践ユースケース](../docs/use-cases/) — 6 本の SKILL を活用した具体的な実践手順
+    <div class="arch-next-grid" style="margin-top:32px;">
+      <a class="arch-next-card" href="../quickstart/">
+        <span class="coord">HANDS-ON // 15 MIN</span>
+        <h3>クイックスタート（15 分）→</h3>
+        <p>バイナリ確認・31 ケーススモークテストから billing 修復一周まで。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/tla/">
+        <span class="coord">CONCURRENCY // TLC</span>
+        <h3>TLA+ 双方向連携 →</h3>
+        <p><code>archsig-observe</code> による状態遷移の TLA+ 出力と反例取り込み。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/use-cases/">
+        <span class="coord">MANUAL // PLAYBOOKS</span>
+        <h3>実践ユースケース集 →</h3>
+        <p>6 本の SKILL と全 16 コマンドを組み合わせた具体的な実践手順。</p>
+      </a>
+    </div>
+  </div>
+</section>
