@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: ja
 navSection: why
 docsLayout: false
-title: "Why ArchSig? — ArchSig の 7 つの強みと他ツールとの違い"
-description: "ArchSig を選ぶ理由となる 7 つの強み（言語非依存・単体 Rust バイナリ・自由なルール記述・AI 読解と厳密計算の分業・推測ゼロ・鮮度管理・既存ツール連携）と、Linter・LLM レビュー・形式手法との違いをわかりやすく整理します。"
+title: "Why ArchSig? — アーキテクチャを計算可能にする AI ネイティブ Rust CLI"
+description: "ArchSig の全体像と選ばれる理由：AI コーディングエージェントと決定論的数学エンジン（SHIGURE）の分業、既存手法の限界、7 つの具体的な強み、Lean 4 と Rust の関係を詳しく解説します。"
 order: 251
 llmsLabel: "Why ArchSig (JA)"
 ---
@@ -12,33 +12,36 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">7 つの強み · 他手法との比較 · 保証の範囲</span>
+      <span class="coord">AI ネイティブ RUST CLI · SHIGURE エンジン · 他手法との比較 · 保証の範囲</span>
     </div>
-    <h1 class="arch-display arch-display-ja">コードが増えるほど、目視レビューは追いつかなくなる。<br><span class="arch-accent">ArchSig は設計ルールを正確なチェックと修正案に変える。</span></h1>
+    <h1 class="arch-display arch-display-ja">AI がコードを書く速度は、人間の読解速度を超えた。<br><span class="arch-accent">ArchSig は、設計を「計算可能」にする AI ネイティブ Rust CLI です。</span></h1>
     <p class="arch-manifesto-sub">
-      このページでは、<strong>ArchSig</strong> の 7 つの具体的な強みと、Linter・AI コードレビュー・形式手法と比べてどこが違うのかを整理します。
+      <strong>ArchSig</strong> は、<strong>AI コーディングエージェント</strong>と人間のエンジニアの双方から使うことを前提に設計された、単一バイナリの <strong>Rust 製 CLI ツール</strong>です。ソースコードで守りたい性質を言語非依存の <strong>Law（設計ルール）</strong>として書き、AI エージェントと静的解析がコードから行番号つきの事実を観測し、決定論的な数学エンジン（<strong>SHIGURE エンジン</strong>）が合否判定・最小の修復案・複数 PR のマージ安全性・次に読むべき箇所を一貫して計算します。
+    </p>
+    <p class="arch-manifesto-sub" style="margin-top:-12px;">
+      AI 駆動開発の時代、開発のボトルネックは<em>「どう書くか」</em>から<em>「複数のサービス・設定ファイル・並行 PR をまたいで、守りたい性質を壊していないか確かめること」</em>へ移りました。ArchSig は<strong>「読解と下書きは AI と静的解析へ、判定と計算は数学エンジンへ」</strong>という明確な分業で、この課題に正面から答えます。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
-      <a class="btn btn-arch-ghost" href="../architecture/">仕組みを見る</a>
+      <a class="btn btn-arch-ghost" href="../architecture/">アーキテクチャと仕組みを見る</a>
       <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
     </div>
     <div class="arch-stat-row">
       <div class="arch-stat">
-        <span class="arch-stat-val">0</span>
-        <span class="arch-stat-label">外部ランタイム不要・単体 Rust バイナリ</span>
+        <span class="arch-stat-val">単体バイナリ</span>
+        <span class="arch-stat-label">外部ランタイム不要の Rust CLI（macOS / Linux / Windows）</span>
       </div>
       <div class="arch-stat">
-        <span class="arch-stat-val">7</span>
-        <span class="arch-stat-label">Unified DSL の 7 種類のルール構文</span>
+        <span class="arch-stat-val">同梱 6 SKILL</span>
+        <span class="arch-stat-label">Claude Code / Codex / Cursor から PRD 1 枚で開始</span>
       </div>
       <div class="arch-stat">
-        <span class="arch-stat-val">3 値判定</span>
-        <span class="arch-stat-label">established / refuted / undetermined</span>
+        <span class="arch-stat-val">全 16 コマンド</span>
+        <span class="arch-stat-label">verify / plan-obs / solve / compose / diff / triage / TLA+</span>
       </div>
       <div class="arch-stat">
-        <span class="arch-stat-val">PRD 1 枚</span>
-        <span class="arch-stat-label">同梱 6 SKILL で今日から開始</span>
+        <span class="arch-stat-val">厳密 3 値判定</span>
+        <span class="arch-stat-label">established / refuted / undetermined（推測合格ゼロ）</span>
       </div>
     </div>
   </div>
@@ -48,203 +51,105 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // ARCHSIG が選ばれる理由</span>
-        <h2>ArchSig の 7 つの強み。</h2>
+        <span class="coord">01 // 全体像（BIG PICTURE）</span>
+        <h2>ArchSig とは何か――AI 時代の新しい分業モデル。</h2>
       </div>
-      <span class="coord">実務の多言語リポジトリ向けに設計</span>
+      <span class="coord">CLI ＋ AI SKILL ＋ 数学計算エンジン</span>
     </div>
 
-    <div class="primitive-grid">
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">01 // 言語・フレームワークを問わない</span>
-        </div>
-        <p class="primitive-desc">TypeScript・Python・Go・Rust・SQL・JSON 設定ファイルをまとめて 1 つのルールで検証できます。言語ごとの専用プラグインは不要です。</p>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">02 // 単体 Rust バイナリで高速に動く</span>
-        </div>
-        <p class="primitive-desc">JVM も Python 環境も外部ソルバも不要。バイナリ 1 つで即座に動き、ローカル端末・CI・AI コーディングエージェントからそのまま呼べます。</p>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">03 // 固定ルール集ではなく、好きなルールを書ける</span>
-        </div>
-        <p class="primitive-desc">Linter の既製チェックに限られません。ビジネス上限・層間の依存境界・公開 API・安全なリファクタ・段階移行まで <code>.law</code> ファイルに自由に書けます。</p>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">04 // AI の読解力 ＋ Rust の正確な計算</span>
-        </div>
-        <p class="primitive-desc">AI エージェント（同梱 6 SKILL）がコードの意図を読み取り、決定論的な <strong>SHIGURE エンジン</strong>が合否判定・複数 PR のマージ安全性・最小の修正案を計算します。</p>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">05 // 読んでいないコードで推測合格にしない</span>
-        </div>
-        <p class="primitive-desc">必要なファイルが未読のときは推測で通さず <code>undetermined</code> を返します。さらに <code>plan-obs</code> が「次に読むべきファイルと項目」をピンポイントで教えます。</p>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">06 // 実ソースコードが常に正本（ズレない）</span>
-        </div>
-        <p class="primitive-desc">すべての事実をファイルパスと行番号にひもづけ、<code>archsig.lock</code> が SHA-256 ハッシュを管理します。コード変更で古くなったルールをすぐ検知でき、仕様が腐りません。</p>
-      </div>
-
-      <div class="primitive-card is-wide">
-        <div class="primitive-head">
-          <span class="primitive-kw">07 // 既存の静的解析・TLA+ とそのまま連携できる</span>
-        </div>
-        <p class="primitive-desc">いま使っている静的解析やコンパイラの出力を取り込めるほか、並行処理の状態遷移は TLA+ / TLC と往復検証できます。</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="arch-hero surface-arch-dark">
-  <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">02 // 何ができるようになるか</span>
-        <h2 style="color:#f4f7fa;">○／× の判定だけでなく、設計から答えを直接計算する。</h2>
-      </div>
-      <span class="coord">チェックから計算へ</span>
-    </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:20px;">
-      それぞれの技術には得意な問いがあります。ArchSig は、設計ルールから「どう直すか」「マージして安全か」「次にどこを読むべきか」を直接計算することに特化しています。
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 18px; font-size:0.98rem; line-height:1.82;">
+      複数の AI コーディングエージェントが、バックエンドのリファクタリング、DB スキーマの更新、クライアント API の変更を同じ午後に並行して進める――そんな開発がすでに日常になりました。人間がすべての差分を目視で精読するやり方は限界を迎えています。かといって、整合性の判定まで LLM 単体のコードレビューに丸投げしても安全ではありません。LLM は複雑なコードの業務意図を読み解く力に長ける一方、出力は確率的な推測にとどまり、実行のたびに判定が揺れたり、別サービスに潜むルール違反や複数 PR 合流時の衝突を見落としたりします。
     </p>
-    <div class="arch-essence-grid">
-      <div class="arch-essence-card">
-        <span class="coord">静的解析</span>
-        <strong>解析できる</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">ソースコードから構文・型・依存グラフを機械的に読み取る。</p>
-      </div>
-      <div class="arch-essence-card">
-        <span class="coord">形式手法（TLA+ / Alloy）</span>
-        <strong>検証できる</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">形式モデルの状態遷移が性質を満たすか網羅的に調べる。</p>
-      </div>
-      <div class="arch-essence-card">
-        <span class="coord">Lean 定理証明</span>
-        <strong>証明できる</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#93a6b8;">一般的な数学の定理を証明カーネルの上で厳密に証明する。</p>
-      </div>
-      <div class="arch-essence-card is-archsig">
-        <span class="coord" style="color:var(--seiji-bright);">SHIGURE エンジン（ArchSig）</span>
-        <strong>計算できる</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">最小の修正案・マージ可否・競合の原因・次に読むべき箇所まで直接計算する。</p>
-      </div>
-    </div>
-  </div>
-</section>
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.98rem; line-height:1.82;">
+      <strong>ArchSig</strong> は、このジレンマを<strong>「AI ネイティブな Rust 製 CLI」</strong>という明確な製品設計で解決します。人間が形式仕様を手書きして二重管理するのでもなく、LLM に合否を推測させるのでもありません。<strong>コードの読解</strong>と<strong>設計の計算</strong>を分離し、CLI の出力は標準で機械処理しやすい 1 行 JSON（<code>archsig.response/1</code>）＋検算可能な根拠（<code>evidence</code>）＋次の行動指示（<code>next_actions</code>）を返します。AI エージェントはこの構造化出力に従って「観測 → 検証 → 追加観測計画 → 修復探索」のループを自律的に回し、本当に人間の意思決定が必要な分岐だけを提示します。<code>-H</code> を付ければローカル端末や CI ログ向けの読みやすい要約もそのまま表示できます。
+    </p>
 
-<section class="arch-light-band surface-arch-light">
-  <div class="arch-shell">
-    <div class="arch-section-head">
-      <div>
-        <span class="coord">03 // 既存ツールとの違い</span>
-        <h2>なぜ Linter・LLM レビュー・独立した形式仕様だけでは足りないのか。</h2>
+    <div class="arch-flow-grid">
+      <div class="arch-flow-step">
+        <span class="coord">STEP 01 // 守りたい性質をコード化</span>
+        <h3><code>.atoms</code> と <code>.law</code> に設計ルールを書く</h3>
+        <p>業務上の不変条件、公開 API 境界、許容される修正範囲、段階移行ルールなどを言語非依存の統一 DSL で宣言します。ゼロから手書きする必要はなく、手元の PRD や設計メモから AI エージェントが最初の下書きを組み立てます。</p>
       </div>
-      <span class="coord">4 手法の比較</span>
-    </div>
-    <div class="trilemma-grid">
-      <div class="trilemma-card">
-        <span class="trilemma-tag">01 // LINTER・型チェッカ</span>
-        <h3>構文や型は見えても、ビジネスルールは見えない。</h3>
-        <p>1 つの言語の型や import は高速にチェックできますが、TypeScript と JSON にまたがる仕様ルールや、2 つの PR を合流したときの隠れた衝突までは見抜けません。</p>
-        <div class="trilemma-limit">弱点：局所的な構文チェック止まり。修正案の計算やマージ安全性は扱えない。</div>
+      <div class="arch-flow-step">
+        <span class="coord">STEP 02 // 実コードから事実を観測</span>
+        <h3><code>.archmap</code> と <code>archsig.lock</code> で行番号に固定</h3>
+        <p>静的解析から機械確定の事実（<code>static_analysis</code>）を取り込み、AI SKILL がコードの意味論や使用文脈（<code>llm_candidate</code>）を読み取ります。すべての事実に 1-based 行範囲と SHA-256 ハッシュを紐づけ、実ソースコードを常に正本（SSOT）に保ちます。</p>
       </div>
-      <div class="trilemma-card">
-        <span class="trilemma-tag">02 // LLM 単体のコードレビュー</span>
-        <h3>意図は読めるが、合否の判定が「推測」になる。</h3>
-        <p>多言語のコードを読む力は高い一方、文章生成ベースのためエッジケースを見落としたり、実行のたびに判定が揺れたりします。「別のルールを壊さない修正」も保証できません。</p>
-        <div class="trilemma-limit">弱点：再現性がなく、ルール同士がぶつかった原因を正確に特定できない。</div>
-      </div>
-      <div class="trilemma-card">
-        <span class="trilemma-tag">03 // 独立した形式仕様（TLA+ / Alloy 等）</span>
-        <h3>最初は正確でも、開発が進むとコードとズレていく。</h3>
-        <p>プロジェクトごとに形式モデルを手書きして保守するのは負担が大きく、日々の PR 更新に追いつけず実コードと食い違ってしまいがちです。</p>
-        <div class="trilemma-limit">弱点：日々の PR フローの外にあり、保守コストが高い。</div>
-      </div>
-    </div>
-    <div class="trilemma-break">
-      <div>
-        <span class="coord" style="color:var(--seiji-bright);">ARCHSIG の解決策</span>
-        <h3>コードを読むのは解析器と AI。ルール計算は Rust に任せる。</h3>
-        <p>静的解析や AI エージェントが実コードを読み、行番号と <code>archsig.lock</code> で固定。その事実とルールを <strong>Rust 製 SHIGURE エンジン</strong>に渡し、検証・最小の修正案・複数 PR のマージ安全性を決定論的に計算します。</p>
-      </div>
-      <div class="trilemma-split-box">
-<span class="tok-muted">// ステップ 1：コードを読む（言語ごと・差し替え可能）</span>
-静的解析 ＋ 同梱 AI SKILL 6 本 ──▶ <span class="tok-type">*.archmap</span> ＋ <span class="tok-str">archsig.lock</span>
-
-<span class="tok-muted">// ステップ 2：ルールを計算する（決定論的 Rust バイナリ）</span>
-<span class="tok-type">*.atoms</span> ＋ <span class="tok-type">*.law</span> ＋ <span class="tok-type">*.archmap</span> ──▶ <span class="tok-kw">SHIGURE エンジン</span>
-  ├── <span class="tok-type">verify</span>   （3 値判定 ＋ 行番号つきの証拠）
-  ├── <span class="tok-type">solve</span>    （最小の修正案、または直せない原因）
-  ├── <span class="tok-type">compose</span>  （複数 PR の同時マージ・段階移行チェック）
-  └── <span class="tok-type">plan-obs</span> （情報不足のときに次に読むべき最小箇所）
+      <div class="arch-flow-step">
+        <span class="coord">STEP 03 // 次の仕事まで一貫計算</span>
+        <h3>Rust 製 SHIGURE エンジンが答えを計算する</h3>
+        <p><code>verify</code>・<code>plan-obs</code>・<code>solve</code>・<code>compose</code> を実行します。単なるエラー一覧で終わらず、3 値判定、最小変更の修復候補、複数 PR のマージ安全性、情報不足のときに次に読むべき最小箇所までを一つの数学体系で導出します。</p>
       </div>
     </div>
 
-    <div class="arch-compare-wrap" style="margin-top:28px;">
+    <div class="arch-compare-wrap" style="margin-top:32px;">
       <table class="arch-compare-table">
         <thead>
           <tr>
-            <th>比較する点</th>
-            <th>静的解析</th>
-            <th>形式手法（TLA+ / Alloy）</th>
-            <th>Lean 定理証明</th>
-            <th class="col-archsig">SHIGURE エンジン（ArchSig）</th>
+            <th>比較軸</th>
+            <th>静的解析（Linter・型）</th>
+            <th>LLM 単体レビュー</th>
+            <th>形式手法（TLA+・Alloy）</th>
+            <th>案件ごとの Lean 証明</th>
+            <th class="col-archsig">ArchSig（SHIGURE エンジン）</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>主な対象</strong></td>
-            <td>ソースコード</td>
-            <td>形式仕様・状態遷移</td>
-            <td>数学の定理</td>
-            <td class="col-archsig">ソフトウェア設計・ルール</td>
+            <td>ソースコードの構文・型</td>
+            <td>差分と自然言語の意図</td>
+            <td>独立した形式状態モデル</td>
+            <td>数学的命題</td>
+            <td class="col-archsig">ソフトウェア設計（スキーマ・Law・行番号つき観測）</td>
           </tr>
           <tr>
-            <td><strong>主な問い</strong></td>
-            <td>コードに何が書いてあるか</td>
-            <td>この性質は成り立つか</td>
-            <td>この定理は証明できるか</td>
-            <td class="col-archsig">どの修正・マージ・移行なら安全か</td>
+            <td><strong>中心の問い</strong></td>
+            <td>コードに何があるか？</td>
+            <td>この差分は妥当そうか？</td>
+            <td>状態遷移は性質を満たすか？</td>
+            <td>この命題は証明できるか？</td>
+            <td class="col-archsig">どんな構造・修復・合流・追加観測が成立するか？</td>
           </tr>
           <tr>
-            <td><strong>修正案の探索</strong></td>
-            <td>ツール次第</td>
-            <td>手法次第</td>
-            <td>個別に組み立てる</td>
-            <td class="col-archsig">標準機能で計算（<code>archsig solve</code>）</td>
+            <td><strong>再現性・決定論</strong></td>
+            <td>単一言語内で決定論的</td>
+            <td>確率的で実行ごとに揺れる</td>
+            <td>手書きモデル上で決定論的</td>
+            <td>証明カーネルで厳密検証</td>
+            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
           </tr>
           <tr>
-            <td><strong>複数 PR のマージ確認</strong></td>
-            <td>限定的</td>
-            <td>案件ごとにモデル化</td>
-            <td>個別に組み立てる</td>
-            <td class="col-archsig">標準機能で計算（<code>archsig compose</code>）</td>
+            <td><strong>修復案の探索</strong></td>
+            <td>簡易な定型修正のみ</td>
+            <td>推測ベースの修正提案</td>
+            <td>反例のみ（修復計算はなし）</td>
+            <td>案件ごとに手動構成</td>
+            <td class="col-archsig">標準計算（<code>archsig solve</code>）と詰まり原因の特定</td>
           </tr>
           <tr>
-            <td><strong>未読箇所の洗い出し</strong></td>
-            <td>ツール次第</td>
-            <td>案件ごとに定式化</td>
-            <td>案件ごとに定式化</td>
-            <td class="col-archsig">標準機能で計算（<code>archsig plan-obs</code>）</td>
+            <td><strong>複数 PR の合流確認</strong></td>
+            <td>コンパイル・型衝突のみ</td>
+            <td>PR 間の隠れた衝突を見落とす</td>
+            <td>案件ごとに別モデル化</td>
+            <td>案件ごとに手動構成</td>
+            <td class="col-archsig">標準計算（<code>archsig compose</code>）で合流・内部置換を判定</td>
           </tr>
           <tr>
-            <td><strong>並行 PR で得られる出力</strong></td>
+            <td><strong>未読コードの扱い</strong></td>
+            <td>全 AST の解析が必要</td>
+            <td>未読箇所を推測で補完しがち</td>
+            <td>事前に完全なモデルが必要</td>
+            <td>全仮定を事前に明記が必要</td>
+            <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を計算</td>
+          </tr>
+          <tr>
+            <td><strong>複数 AI 並行 PR での出力</strong></td>
             <td>型エラー・呼び出し箇所</td>
-            <td>ルールを破る実行トレース</td>
-            <td>許容される操作の証明</td>
-            <td class="col-archsig">マージ可否・競合原因・優先度つき修正案・次に読むファイル</td>
+            <td>もっともらしい指摘と抜け漏れ</td>
+            <td>不正状態へ至る実行トレース</td>
+            <td>許容操作に関する証明</td>
+            <td class="col-archsig">各変更の保存条件・合成可否・競合原因・最小修復案・次に読むファイル</td>
           </tr>
         </tbody>
       </table>
@@ -256,30 +161,293 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">04 // 保証の範囲</span>
-        <h2 style="color:#f4f7fa;">Lean が数学を一度証明し、Rust が日々の開発で計算する。</h2>
+        <span class="coord">02 // なぜ既存アプローチだけでは足りないのか</span>
+        <h2 style="color:#f4f7fa;">4 つの実績ある手法――そして日々の開発に残る明確な空白。</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../../aat/">AAT 理論と Lean 検証状況 ↗</a>
+      <span class="coord">実務でぶつかる 4 つの壁</span>
     </div>
+    <p class="arch-manifesto-sub" style="margin-bottom:24px;">
+      静的解析・LLM レビュー・形式手法・Lean 定理証明はいずれも強力な技術です。問題はそのどれかが劣っていることではなく、<strong>日々変化する多言語リポジトリのアーキテクチャそのものを計算対象にする道具</strong>が欠けていたことにあります。
+    </p>
+
     <div class="engine-grid">
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">一度の証明を、何度でも使う</span>
-        <h3>プロジェクトごとに証明を書く必要はありません</h3>
-        <p><strong>AAT / SHIGURE</strong> の土台となる一般定理は Lean で一度証明し、<strong>Rust 製 SHIGURE エンジン</strong>に高速な計算処理として組み込みました。開発者はルールを書くだけで、あとから確かめられる証拠つきの結果を得られます。</p>
+        <span class="coord" style="color:var(--shu-bright);">01 // LINTER・静的解析</span>
+        <h3>単一言語の構文や型には強いが、言語をまたぐ業務ルールが見えない。</h3>
+        <p>型チェッカや Linter は、1 つのプログラミング言語の中にすでに書かれている構文・型・import 依存・到達可能性を機械的かつ高速に抜き出せます。CI に欠かせない基盤であることは間違いありません。</p>
+        <p>しかし、実務の設計ルールの多くはファイルと言語の境界をまたいで存在します。Go で実装したレート上限と TypeScript クライアントの上限、JSON 設定ファイル、SQL マイグレーションの整合性は単一言語の型チェッカでは見抜けません。さらに「単体では CI が通る 2 本の PR を合流すると業務不変条件が壊れる」といった問題や、違反を直す最小の修正案の計算も守備範囲外です。</p>
         <div class="engine-tags">
-          <span class="engine-tag">Lean: 一般定理の正しさ</span>
-          <span class="engine-tag">Rust: 高速な厳密計算</span>
-          <span class="engine-tag">archsig.lock: コード鮮度管理</span>
+          <span class="engine-tag">強み：高速な機械的事実の抽出</span>
+          <span class="engine-tag">限界：局所的な構文止まり・修復や合流計算は不可</span>
         </div>
       </div>
+
       <div class="engine-card">
-        <span class="coord" style="color:var(--yamabuki-bright);">はっきりした境界</span>
-        <h3>保証の範囲を混ぜず、足りない情報は推測しない</h3>
-        <p>コードの鮮度・Lean の証明・Rust の実行結果ははっきり分けて扱います。単体で完結して動きつつ必要なときは TLA+（TLC）とも連携し、情報が足りないときは推測で埋めず必ず <code>undetermined</code> を返します。</p>
+        <span class="coord" style="color:var(--shu-bright);">02 // LLM 単体のコードレビュー</span>
+        <h3>業務意図や文脈は読めるが、最後の合否判定が「推測」になる。</h3>
+        <p>LLM は TypeScript・Python・Terraform・自然言語の PRD をまとめて読み込み、静的解析では絶対に取れない業務上の意図や暗黙の前提をくみ取ることができます。この意味読解力は間違いなく大きな武器です。</p>
+        <p>一方で、LLM 単体に「守りたい性質が成り立つか」の最終判定まで任せると破綻します。文章生成は確率的であるため、同じ差分を見せても実行ごとに結論が揺れ、読んでいないファイルの内容をもっともらしい推測で補完してしまいます。整数制約や複雑な条件分岐のエッジケースを見落としやすく、「提案した修正が別のルールを壊さないか」「なぜ今の変更範囲では直せないのか」を正確に導くこともできません。</p>
         <div class="engine-tags">
-          <span class="engine-tag">未読の値を 0 / false で埋めない</span>
-          <span class="engine-tag">読み取り元（来歴）を記録</span>
-          <span class="engine-tag">任意で TLA+ 連携</span>
+          <span class="engine-tag">強み：多言語をまたぐ意味論の読解</span>
+          <span class="engine-tag">限界：非決定論的な推測・未読箇所の勝手な補完</span>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--shu-bright);">03 // 独立した形式手法（TLA+ / Alloy 等）</span>
+        <h3>導入初日は正確でも、スプリントが進むと実コードとズレていく。</h3>
+        <p>TLA+（TLC）や Alloy、Quint といったモデル検査器は、並行処理のインターリーブ、競合状態、デッドロック、活性（liveness）を状態空間全体にわたって網羅探索できる強力な道具です。分散プロトコルのバグを反例トレースで突き止める力は代替が効きません。</p>
+        <p>しかし日常のプロダクト開発では、<strong>独立した形式モデルの記述・保守コスト</strong>が大きな壁になります。専用記法で別モデルを手書きする学習負荷が高く、実コードの行範囲と自動連動していないため、日々の PR が積み重なるうちにモデルが古くなって形骸化しがちです。また、モデル検査は反例を返すのがゴールであり、最小の修復案や未読箇所の観測計画までは計算しません。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">強み：並行性・状態空間の網羅的な反例発見</span>
+          <span class="engine-tag">限界：手書きモデルの保守負担とコードとの乖離</span>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--shu-bright);">04 // 案件ごとの Lean 定理証明</span>
+        <h3>数学的には最高峰の厳密さだが、日々の機能開発サイクルには載らない。</h3>
+        <p>Lean 4 の依存型理論は、定義と証明のすべてのステップを小さなカーネルで機械検証する、数学的に最も高い保証水準を提供します。一般定理の証明や極めてクリティカルなアルゴリズムの正当性検証において、これに勝る手段はありません。</p>
+        <p>ただし、個別のアプリケーション開発で仕様変更のたびに命題を定式化し、Lean カーネルで証明を書き上げるアプローチは、高度な専門知識と膨大な工数を要します。現場の開発チームが求めているのは、毎チケットごとに証明職人が張り付く体制ではなく、10 分の PR レビューの中でそのまま叩ける厳密な計算です。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">強み：カーネル検証による数学的厳密性</span>
+          <span class="engine-tag">限界：案件ごとの証明コストが高く日常 PR に組み込みにくい</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="arch-essence-grid" style="margin-top:28px;">
+      <div class="arch-essence-card">
+        <span class="coord">静的解析</span>
+        <strong>解析可能にする</strong>
+        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.65;">ソースコードの構文・型・依存グラフを機械的に読み取れるようにする。</p>
+      </div>
+      <div class="arch-essence-card">
+        <span class="coord">形式手法（TLA+ / Alloy）</span>
+        <strong>検証可能にする</strong>
+        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.65;">明示的な形式モデルが要求仕様や活性を満たすか網羅的に検査する。</p>
+      </div>
+      <div class="arch-essence-card">
+        <span class="coord">Lean 定理証明</span>
+        <strong>証明可能にする</strong>
+        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.65;">一般的な数学的命題の正当性を証明カーネルの上で厳密に証明する。</p>
+      </div>
+      <div class="arch-essence-card is-archsig">
+        <span class="coord" style="color:var(--seiji-bright);">SHIGURE エンジン（ArchSig）</span>
+        <strong>計算可能にする</strong>
+        <p style="margin:8px 0 0; font-size:0.86rem; color:#c8dae9; line-height:1.65;">解空間・最小修復案・複数 PR 合流・構造的な詰まり・次の観測箇所まで設計から直接計算する。</p>
+      </div>
+    </div>
+
+    <p class="arch-manifesto-sub" style="margin:24px 0 0; max-width:76ch;">
+      建築に構造力学があり、制御工学に制御理論があるように、ソフトウェアアーキテクチャにも設計対象を直接計算するための数学があってよいはずです。<strong>AAT / SHIGURE</strong> がその数学を構築し、<strong>SHIGURE エンジン</strong>がそれを実行可能にし、<strong>ArchSig</strong> が開発現場で使える道具へ落とし込む――それが私たちが目指す<em>「ソフトウェアアーキテクチャの計算工学」</em>です。
+    </p>
+  </div>
+</section>
+
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">03 // ARCHSIG の 7 つの強み</span>
+        <h2>実務の多言語リポジトリで機能するための 7 つの設計思想。</h2>
+      </div>
+      <span class="coord">現場で効く 7 つの具体設計</span>
+    </div>
+
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.97rem; line-height:1.8;">
+      ArchSig は机上の実験ツールではありません。特定言語のパーサをあえて内蔵しない判断から、未読箇所を絶対に推測合格にしない 3 値判定まで、7 つの設計選択すべてが「既存リポジトリへ無理なく導入し、毎日の開発で使い続けられること」のために組まれています。
+    </p>
+
+    <div class="primitive-grid">
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">01 // 言語・フレームワークに一切依存しない</span>
+          <span class="coord">パーサ待ちゼロ</span>
+        </div>
+        <p class="primitive-desc">
+          ArchSig は特定言語のパーサや AST 解析器を内蔵していません。「コードからの観測（静的解析＋LLM 読解）」と「計算核（SHIGURE エンジン）」を明確に分離しているため、TypeScript・Python・Go・Rust・SQL・Terraform・JSON 設定が混在するモノレポやマイクロサービスでも、<strong>まったく同じスキーマ（<code>*.atoms</code>）と Law（<code>*.law</code>）で横断検証</strong>できます。
+        </p>
+        <p class="primitive-desc">
+          新しいプログラミング言語や社内独自の設定フォーマットが増えても、ツールのパーサ対応を待つ必要は一切ありません。必要な事実を <code>*.archmap</code> に観測するだけで即座に計算へ乗せられます。
+        </p>
+        <pre class="primitive-code"><span class="tok-muted">// Go・TypeScript・JSON 設定を 1 つの不変条件で横断チェック</span>
+<span class="tok-kw">invariant</span> required quota_matches(svc: <span class="tok-type">ApiService</span>) {
+  svc.go_rate_limit == svc.ts_client_cap
+  <span class="tok-kw">and</span> svc.go_rate_limit &lt;= svc.config_ceiling
+}</pre>
+      </div>
+
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">02 // 単体 Rust バイナリで高速に動く</span>
+          <span class="coord">外部ランタイム不要</span>
+        </div>
+        <p class="primitive-desc">
+          JVM も Python 仮想環境も Node.js も外部ソルバの追加セットアップも不要です。macOS（universal）・Linux（<code>x86_64</code> / <code>arm64</code>）・Windows（<code>x86_64</code>）向けの単一バイナリを展開するだけで、ミリ秒単位で動作します。
+        </p>
+        <p class="primitive-desc">
+          標準出力は CI スクリプトや AI エージェントが安定して処理できる 1 行 JSON（<code>archsig.response/1</code>）。さらに <code>-H</code> を付ければ同じバイナリが人間向けの読みやすい要約を出力するため、ローカル端末・GitHub Actions・AI エージェントのすべてで一貫した体験になります。
+        </p>
+        <pre class="primitive-code">$ archsig verify --snapshot v_pr42 -H
+<span class="tok-type">[ESTABLISHED]</span> verify (h_ver_9a3f...) — exit 0
+$ archsig verify --snapshot v_pr42   <span class="tok-muted"># 機械処理用の 1 行 JSON</span></pre>
+      </div>
+
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">03 // 高い表現力を持つ統一 .law DSL</span>
+          <span class="coord">7 プリミティブ・厳密数値型</span>
+        </div>
+        <p class="primitive-desc">
+          既製の Linter ルール集から選ぶのではなく、プロジェクト固有の「守りたい性質」を自由に記述できます。<code>view</code>・<code>expose</code>・<code>invariant</code>・<code>operation</code>・<code>change</code>・<code>correspondence</code>・<code>migration</code> の 7 プリミティブにより、業務上限・層境界・公開 API 契約・安全な内部置換・無停止の段階移行までを一つの文法で表現できます。
+        </p>
+        <p class="primitive-desc">
+          型システムは丸め誤差のない厳密数値型（整数 <code>Z</code>・有理数 <code>Q</code>・素体 <code>Fp</code>）、代数的データ型（<code>data</code>）、集合（<code>Set</code>）・マップ（<code>Map</code>）、所有関係（<code>Owned</code>）、有向辺（<code>arrow</code>）、量化子（<code>forall</code> / <code>exists</code>）、パターンマッチ（<code>match</code>）を備えています。
+        </p>
+        <pre class="primitive-code"><span class="tok-kw">change</span> adjust_reward(m: <span class="tok-type">Mission</span>) {
+  <span class="tok-kw">fix</span> m.tier;  <span class="tok-kw">fix</span> m.host;
+  <span class="tok-kw">allow</span> m.reward = 100 <span class="tok-kw">cost</span> 1;
+}</pre>
+      </div>
+
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">04 // AI ネイティブな読解 ＋ Rust の厳密計算</span>
+          <span class="coord">同梱 6 SKILL 群</span>
+        </div>
+        <p class="primitive-desc">
+          静的解析だけではコードの業務意図や暗黙の前提までは読み取れません。ArchSig は Claude Code・Codex・Cursor などの AI エージェントと組んで使うために、目的別の<strong>同梱 6 SKILL 群</strong>（<code>archsig-help</code> / <code>archsig-spec-check</code> / <code>archsig-diff-check</code> / <code>archsig-design-explore</code> / <code>archsig-visualize</code> / <code>archsig-observe</code>）を最初から備えています。
+        </p>
+        <p class="primitive-desc">
+          AI エージェントがコードから意味論を読み取って <code>llm_candidate</code> として記録し、決定論的な <strong>SHIGURE エンジン</strong>が合否・修復・合流を厳密に計算します。出力の <code>next_actions</code> に沿ってエージェントが自律的に追加確認や再検証を回し、人間は重要な設計判断だけに集中できます。
+        </p>
+        <pre class="primitive-code"><span class="tok-muted">// AI エージェントは構造化された next_actions に従う</span>
+Next Actions (1):
+  - [ask_human: choose_among_solutions] options=[#0, #1]
+    <span class="tok-str">2 finite repair candidates satisfy all targets</span></pre>
+      </div>
+
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">05 // 未読コードで絶対に推測合格にしない</span>
+          <span class="coord">UNDETERMINED ＋ PLAN-OBS</span>
+        </div>
+        <p class="primitive-desc">
+          数十万行のモノレポや仕様書のないレガシーコードを前にしたとき、「まず全部読んで完全なモデルを作る」のは現実的ではありません。かといって未読の項目を勝手に <code>0</code> や <code>false</code> で埋めて合格扱いにしてしまえば、見落としの温床になります。
+        </p>
+        <p class="primitive-desc">
+          ArchSig は厳格な 3 値判定（<code>established</code> / <code>refuted</code> / <code>undetermined</code>）を採用しています。分かっている範囲で結論が出るなら即座に判定し、情報が足りなければ推測せず <code>undetermined</code> を返したうえで、<code>plan-obs</code> が<strong>「次にどこを読めば結論が確定するか」</strong>を最小限で算出します。
+        </p>
+        <pre class="primitive-code">$ archsig plan-obs --snapshot v_partial -H
+<span class="tok-str">[UNDETERMINED]</span> missing: BillingPolicy.retry_cap
+  -&gt; inspect next: <span class="tok-type">services/billing/retry.go</span> (cost=1)</pre>
+      </div>
+
+      <div class="primitive-card">
+        <div class="primitive-head">
+          <span class="primitive-kw">06 // ソースコードが常に正本（archsig.lock）</span>
+          <span class="coord">モデル乖離を構造的に防ぐ</span>
+        </div>
+        <p class="primitive-desc">
+          従来の形式手法が現場で腐りやすかった最大の原因は、形式モデルと実コードが切り離されていたことでした。ArchSig では常に<strong>実ソースコードそのものを唯一の正本（SSOT）</strong>に置きます。すべての観測事実（Atom）に 1-based のファイル行範囲（<code>@ "rel/path:L1-L2"</code>）を紐づけ、<code>archsig.lock</code> がバイト範囲と SHA-256 抜粋ハッシュを自動管理します。
+        </p>
+        <p class="primitive-desc">
+          周囲の編集で行番号だけがずれた箇所は自動で安全に追従し、中身が実際に変わった箇所は影響を受けるルールと観測（無効化コーン）だけを絞り込んで再検証対象にします。そのため仕様モデルが静かに古びることがありません。
+        </p>
+        <pre class="primitive-code"><span class="tok-muted">// 行範囲・事実区分・取得手段を明示した観測データ</span>
+m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</span>
+  [observed / llm_candidate]  <span class="tok-muted">// archsig.lock が鮮度を監視</span></pre>
+      </div>
+
+      <div class="primitive-card is-wide">
+        <div class="primitive-head">
+          <span class="primitive-kw">07 // 単体完結 ＆ 既存静的解析・TLA+ を繋ぐハブ構成</span>
+          <span class="coord">3 レイヤ協調アーキテクチャ</span>
+        </div>
+        <p class="primitive-desc">
+          ArchSig は外部ツールを一切接続しなくても、単一バイナリだけで検証・修復探索・複数 PR 合流・競合トリアージ・観測計画が完結します。同時に、すでに現場で使っているツール群と分業して協調する<strong>ハブ</strong>としても機能します。
+        </p>
+        <p class="primitive-desc">
+          <strong>前段（観測レイヤ）</strong>では、型チェッカや Linter の機械確定事実（<code>static_analysis</code>）と LLM の意味読解（<code>llm_candidate</code>）・仕様書（<code>specification</code>）を取得手段ごとに区別して取り込み、食い違いがあれば <code>triage</code> が矛盾の最小原因セットと人間が確認すべき優先順位を計算します。<strong>後段（専門検証レイヤ）</strong>では、並行処理の競合やデッドロックを網羅検証したいときに <code>archsig tla export</code> が TLA+ 仕様（<code>.tla</code> / <code>.cfg</code>）を自動生成し、<code>archsig tla ingest</code> が TLC の通過結果や反例トレースを根拠付きのまま取り戻します。TLA+ を手書きして二重管理する必要はありません。
+        </p>
+      </div>
+    </div>
+
+    <div class="trilemma-break">
+      <div>
+        <span class="coord" style="color:var(--seiji-bright);">単体完結 ＋ 既存ツールを活かす 3 レイヤ構成</span>
+        <h3>コードを読むのは解析器と AI。設計を計算するのは Rust。</h3>
+        <p>外部ツールなしの単体利用から始められ、必要に応じて前段に既存静的解析、後段に TLA+（TLC）をそのまま接続できます。各レイヤの取得手段と保証範囲は常に区別して保持されます。</p>
+      </div>
+      <pre class="trilemma-split-box" style="margin:0; overflow-x:auto;"><span class="tok-muted">// 前段：観測レイヤ（任意・着脱可能）</span>
+既存静的解析 ＋ 同梱 AI SKILL 6 本 ──▶ <span class="tok-type">*.archmap</span> ＋ <span class="tok-str">archsig.lock</span>
+
+<span class="tok-muted">// 中核：ArchSig（単体完結 Rust SHIGURE エンジン）</span>
+<span class="tok-type">*.atoms</span> ＋ <span class="tok-type">*.law</span> ＋ <span class="tok-type">*.archmap</span> ──▶ <span class="tok-kw">SHIGURE エンジン</span>
+  ├── <span class="tok-type">verify</span>   （厳密 3 値判定 ＋ 行番号つき証拠）
+  ├── <span class="tok-type">plan-obs</span> （情報不足のときに次に読む最小箇所）
+  ├── <span class="tok-type">solve</span>    （最小変更の修復案、または直せない原因）
+  └── <span class="tok-type">compose</span>  （複数 PR 合流・公開 API 保存置換・段階移行）
+
+<span class="tok-muted">// 後段：専門検証レイヤ（任意・着脱可能）</span>
+<span class="tok-type">archsig tla export / ingest</span> ◀──▶ <span class="tok-str">TLA+ / TLC</span>（並行性・デッドロック）</pre>
+    </div>
+  </div>
+</section>
+
+<section class="arch-hero surface-arch-dark">
+  <div class="arch-shell">
+    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
+      <div>
+        <span class="coord">04 // LEAN 4 と SHIGURE エンジンの関係</span>
+        <h2 style="color:#f4f7fa;">Lean 4 が一般理論を一度証明し、Rust が日々の開発で高速に計算する。</h2>
+      </div>
+      <a class="btn btn-arch-ghost" href="../../aat/status/">AAT 理論と Lean 4 検証状況を見る ↗</a>
+    </div>
+
+    <p class="arch-manifesto-sub" style="margin-bottom:24px; max-width:78ch;">
+      「AAT / SHIGURE が Lean 4 で形式化されているなら、自分のチームも Lean で証明を書かないといけないのか？」とよく質問されます。答えは<strong>「いいえ」</strong>です。Lean 4 と Rust 製 SHIGURE エンジンは競合関係ではなく、数学の<strong>生産側と利用側</strong>という分業関係にあり、数学的コストをプロジェクト横断で償却する設計になっています。
+    </p>
+
+    <pre class="arch-dark-code">                <span class="tok-type">AAT / SHIGURE</span>
+      ソフトウェアアーキテクチャの数学
+         （定義・構成・一般定理）
+              ╱                      ╲
+     形式化・証明                計算アルゴリズム化
+            ╱                          ╲
+           ▼                            ▼
+    <span class="tok-kw">Lean 4（Formal/SHIGURE/）</span>    <span class="tok-type">SHIGURE エンジン（Rust）</span>
+  一般理論の数学的正当性を       証明された一般理論に基づく
+  カーネルで一度証明する         高速・決定論的な実装
+                                        │
+                                        ▼
+                                  <span class="tok-str">ArchSig CLI</span>
+                     日々のソフトウェア開発への提供
+              （verify · plan-obs · solve · compose · diff · tla）</pre>
+
+    <div class="engine-grid" style="margin-top:24px;">
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">生産側 → 利用側（数学的コストの償却）</span>
+        <h3>プロジェクトごとに証明を書く必要はありません</h3>
+        <p>案件ごとに Lean で仕様の命題と証明を書き上げるアプローチでは、開発チームが毎回ゼロから数学的問題を定式化する必要があります。ArchSig では、土台となる <strong>AAT / SHIGURE</strong> の一般定義・構成・一般定理を <code>Formal/SHIGURE/</code> で一度やり切って証明します。</p>
+        <p><strong>Rust 製 SHIGURE エンジン</strong>は、その証明された一般理論を再利用可能な計算アルゴリズムとして実装したものです。適用範囲内であれば、開発者は普通の <code>.law</code> ルールを書くだけで、Lean を一切書かずに厳密な計算結果とあとから検算可能な根拠データ（<code>evidence</code>）をミリ秒単位で得られます。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">Lean 4：一般理論の正当性証明</span>
+          <span class="engine-tag">Rust：現場で使える高速計算</span>
+          <span class="engine-tag">検算可能な evidence 出力</span>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--yamabuki-bright);">誠実な保証の境界</span>
+        <h3>3 つの保証を明確に分け、決して混ぜない</h3>
+        <p>SHIGURE エンジンは実用的な速度・単一バイナリ配布・CLI 統合のために Lean カーネル上ではなく Rust で実装しています。そのため ArchSig では、何がどの層で保証されているかをはっきり分離して扱います。</p>
+        <p><strong>1. 数学定理の正当性</strong>は Lean 4（<code>Formal/SHIGURE/</code>）で担保します。<strong>2. エンジンの計算実行</strong>は自動テスト群と検算可能な <code>evidence</code> を伴う決定論的 Rust 実装として提供します。<strong>3. 実ソースコードへの忠実さ</strong>は <code>archsig.lock</code> の鮮度ハッシュと来歴区別（<code>static_analysis</code> / <code>llm_candidate</code>）で管理します。観測不足や適用範囲外の入力では推測せず必ず <code>undetermined</code> を返します。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">未読値を 0 / false で埋めない</span>
+          <span class="engine-tag">取得手段（来歴）を常に保持</span>
+          <span class="engine-tag">適用範囲と上限を明示</span>
         </div>
       </div>
     </div>
@@ -291,28 +459,31 @@ llmsLabel: "Why ArchSig (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">05 // 始め方</span>
-        <h2>数学の知識は不要。手元の PRD 1 枚から始められます。</h2>
+        <h2>数学の知識は不要。手元の PRD 1 枚から気軽に始められます。</h2>
       </div>
       <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
     </div>
-    <p style="max-width:72ch; color:var(--sumi-soft); margin:0 0 28px;">
-      代数幾何を学んだり、形式仕様を手書きしたりする必要はありません。リポジトリと PRD 1 枚を <strong>同梱 6 SKILL</strong> を入れた AI エージェントへ渡すだけで、検証から修正案の計算まで始められます。
+    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 14px; font-size:0.97rem; line-height:1.8;">
+      代数幾何や形式手法との比較を読むと、専門知識が必須の重いツールに見えるかもしれません。しかし実際の導入障壁はその逆です。数学の計算はすべて SHIGURE エンジンが裏側で引き受け、最初のセットアップは<strong>同梱 6 SKILL 群</strong>を入れた AI エージェントが手伝います。
+    </p>
+    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.97rem; line-height:1.8;">
+      まずは手元のリポジトリと<strong>PRD 1 枚・仕様メモ・あるいは守りたい設計規約</strong>を、<code>archsig-spec-check</code> を読み込んだ Claude Code・Codex・Cursor へ渡してみてください。AI エージェントが <code>.atoms</code>・<code>.law</code>・<code>.archmap</code> を組み立て、ArchSig が整合性と最小修復案を計算します。そこから日々の PR 差分チェック、複数 PR の合流確認、既存静的解析の取り込み、TLA+ 連携へと、チームのペースに合わせて段階的に広げられます。
     </p>
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../architecture/">
         <span class="coord">NEXT // ARCHITECTURE</span>
-        <h3>Unified DSL と SHIGURE エンジン →</h3>
-        <p>5 段階の処理フロー、7 種類のルール構文、Rust 計算エンジンの仕組み。</p>
+        <h3>統一 DSL と SHIGURE エンジン →</h3>
+        <p>5 段階の全体パイプライン、7 つの Law プリミティブ、SHIGURE エンジンの 6 つの計算核を詳しく解説。</p>
       </a>
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI WORKFLOW // 6 SKILLS</span>
         <h3>同梱 SKILL 6 本と可視化ガイド →</h3>
-        <p>Claude Code・Codex・Cursor に 30 秒で導入し、対話 HTML 図を作る。</p>
+        <p>Claude Code・Codex・Cursor へ 30 秒で導入し、対話 HTML でアーキテクチャを可視化する手順。</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
         <h3>実践ユースケース集 →</h3>
-        <p>仕様チェック・複数 PR マージ・TLA+ 連携の具体的な手順。</p>
+        <p>PRD チェック・安全なリファクタ・複数 PR マージ・TLA+ 連携など 9 つの実践シナリオ。</p>
       </a>
     </div>
   </div>
