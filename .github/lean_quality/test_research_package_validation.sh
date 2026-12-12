@@ -151,9 +151,9 @@ main_advanced="$(git -C "$tmp/repo" rev-parse HEAD)"
 
 # 2a. Non-Lean PR (tools only) branched from base, merged onto main_advanced -> all false
 git -C "$tmp/repo" switch -q -C pr-tools-only "$base"
-mkdir -p "$tmp/repo/tools/archsig_v0.6.0/src"
-printf '%s\n' 'pub fn f() {}' > "$tmp/repo/tools/archsig_v0.6.0/src/lib.rs"
-git -C "$tmp/repo" add tools/archsig_v0.6.0/src/lib.rs
+mkdir -p "$tmp/repo/tools/archsig/src"
+printf '%s\n' 'pub fn f() {}' > "$tmp/repo/tools/archsig/src/lib.rs"
+git -C "$tmp/repo" add tools/archsig/src/lib.rs
 git -C "$tmp/repo" commit -q -m 'tools change'
 pr_tools_head="$(git -C "$tmp/repo" rev-parse HEAD)"
 merge_tools="$(make_synthetic_merge "$tmp/repo" "$main_advanced" "$pr_tools_head")"

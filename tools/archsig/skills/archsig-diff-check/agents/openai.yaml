@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Diff Check"
+  short_description: "Check PR or local diffs against an existing ArchSig 0.6.0 workspace for freshness drift, impacted laws, and regressions"
+  default_prompt: "Use $archsig-diff-check: confirm an existing ArchSig 0.6.0 workspace with schemas/laws/maps is present (if missing, stop and ask the user to create initial laws first), then run freshness check, `diff --impact`, 4-stage lock recovery, incremental `v2 extends v1` recording, `verify`, and `diff` to report regressions."
+policy:
+  allow_implicit_invocation: true

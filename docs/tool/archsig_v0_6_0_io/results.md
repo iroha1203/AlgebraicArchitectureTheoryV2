@@ -8,7 +8,7 @@
 
 ## 1. 統一出力封筒（`archsig.response/1`）
 
-すべてのコマンドは、成功・反証・判定不能・中断・エラーを問わず、標準出力へ以下の単一構造の正規 JSON を 1 行で出力する（エラー詳細を伴う場合は exit コードとともに `findings` / `issues` へ構造化して返す。実行失敗時に壊れた結果ファイルは作成しない）。
+すべてのコマンドは、成功・反証・判定不能・中断・エラーを問わず、標準出力へ以下の単一構造の正規 JSON を 1 行で出力する（エラー詳細を伴う場合は exit コードとともに `findings` / `issues` へ構造化して返す。実行失敗時に壊れた結果ファイルは作成しない）。正規 JSON では、オブジェクトキーを UTF-8 バイト順、非 ASCII UTF-8 は生バイトのまま保持し、`"` / `\` に加え制御文字 `< 0x20` は `\u00xx`（小文字 hex）でエスケープする（既定ネスト深度上限 256）。`--format pretty` 選択時は 2 スペース字下げの末尾単一 `\n` として出力する。
 
 ```json
 {
@@ -83,7 +83,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`、ならびに IR 構築段階の固定資源上限超過による `undetermined` / `resource_limit_exceeded`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。
@@ -98,23 +98,29 @@
 | `id` | `String` | 応答内一意の識別子（`f_01`, ...） |
 | `kind` | enum | `"violation"` \| `"counterexample"` \| `"obstruction"` \| `"conflict"` \| `"missing"` \| `"candidate_solution"` \| `"migration_step"` \| `"visibility_gap"` \| `"regression"` \| `"realization"` \| `"undetermined_reason"` |
 | `severity` | enum | `"blocking"` \| `"warning"` \| `"info"` |
-| `code` | `String` | 機械判定用コード（例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `high_llm_candidate` 等） |
+| `code` | `String` | 機械判定用コード（`FindingCode` 網羅定義: 26 種の `UndeterminedCode` ＋ 96 種のドメイン／保守系コード。例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `conflict_set` 等。なお `triage` の `high_llm_candidate` は `conflict_set` / `support_candidate` / `insufficient_candidates` の `detail.priority` 値として表現する） |
 | `title` | `String` | 平易な 1 行見出し（独自造語禁止・[公開用語集](../archsig_terminology.md)準拠） |
 | `detail` | `Object` | 種別固有の厳密値（必ず `WireJson::Obj` とし、全種別共通で機械検証される） |
 | `locations[]` | `Location[]` | 関連する全実コード位置。**`--root` が有効なすべてのコマンドで 1-based `line_start`/`line_end`、`origin_id`、`origin_mode`、`origin_kind` を自動付与する** |
 
 #### `findings[].detail` スキーマ仕様（`ResponseEnvelope::validate` で fail-closed 検証）
 
-* すべての `findings[].detail` は `Object`（非 `Null`）を必須とし、未知の `code` や必須キー欠落はシリアライズ前検証で拒否する。
+* すべての `findings[].detail` は `Object`（非 `Null`）を必須とし、未知の `code` や必須キー欠落は `FindingCode` 網羅検査（`ResponseEnvelope::validate`）によりシリアライズ前検証で拒否する。各 `code` は単一形状の厳密スキーマを持つ。
 
 | `findings[].code` 群 | 必須キー（抜粋） | 用途 |
 | --- | --- | --- |
 | 26 種の `UndeterminedCode` 共通 | `code`（`findings[].code` と一致）、`detail` | 判定不能理由の構造化 |
 | `unobserved_dependency` | 上記 ＋ `missing_slots: String[]` | 欠測スロット特定 |
 | `guarded_operation_requires_model_check` | 上記 ＋ `guarded_operations: String[]` | TLA+ 要導出 `operation` 特定 |
-| `invariant_violated` / `partial_refuted` / `protocol_direct_switch_rejected` / `migrate_protocol_refuted` / `hensel_local_obstruction` / `tower_lim1_obstruction` / `guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` / `symmetry_lift_h2_obstruction` / `modular_domain_expansion_leak` / `derived_intersection_tor1_nonzero` / `spectral_mode_mismatch` / `spectral_monodromy_obstruction` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `exponent`, `modulus`, `nodes_explored`, `cech_torsion_order`, `residue_class`, `mittag_leffler_holds`, `lhs_state`, `rhs_state`, `reason`, `word`, `lhs_defined`, `rhs_defined`, `class_index`, `candidate_states`, `op_name`, `fiber_class_index`, `fixed_rep`, `kernel_size`, `failing_pair`, `failing_word`, `vertical_group_order`, `vertical_group_abelian`, `target_domain`, `intersection_growth_dim`, `tor1_coker_dim`, `leaked_witness_vectors`, `value_map_descends`, `common_solution_exists`, `intersection_gb_len`, `product_gb_len`, `witness_polys`, `coarse_char_poly`, `fine_char_poly`, `coarse_sqfree`, `fine_sqfree`, `spectra_matched`, `sqfree_matched`, `param_var`, `total_degree_z`, `separable_degree_z`, `discriminant`, `global_section_count`, `global_mode_selectable`, `all_roots_split`, `verified`, `candidate`, `candidates`, 実行列検証詳細等） | 反証・競合・局所／$\lim^1$／商／正規化／$H^2$／モジュラ膨張／$\mathrm{Tor}_1$／スペクトル／モノドロミー障害・移行切替違反・候補証明 |
-| `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`facts`, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
-| `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`, `goal_kind`/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
+| `invariant_violated` / `partial_refuted` | `invariant`, `target_kind`, `bindings`（`invariant_violated` のみ）, `detail`（通常 `verify` 列挙時は `violation_index`, `total_violations`, `truncated` を併記） | 不変条件反証・複数違反列挙（既定 50 件、`--max-violations` / `--all-violations` 対応） |
+| `closed_scope_repair_impossible` / `revision_refuted` / `interpretation_robustness_refuted` | `detail: String`, `certificate: Object \| null` | 閉部分修復不能・改訂反証・解釈頑健性反証（単一形状） |
+| `compare_reading_law_incompatibility` | `detail: String`, `witness: Object` | 粗細解像度 Law 非両立反証（単一形状） |
+| `protocol_direct_switch_rejected` / `migrate_protocol_refuted` | `rejected: bool`, `detail: String`, `outcome: Object \| null`（`protocol_direct_switch_rejected`）、`verdict`, `coeff_domain`, `point_domain`（`migrate_protocol_refuted`） | 段階移行プロトコル直接切替拒否・手順反証（単一形状） |
+| `false_match_counterexample` | `local_selections: Object`, `mismatched_coord: String`, `left_patch`, `left_value`, `right_patch`, `right_value`, `verified: bool` | `compose --visibility` の偽一致反例 |
+| `conflict_set` / `support_candidate` / `insufficient_candidates` | `priority`（`"high_llm_candidate" \| "medium_conflict" \| "low_unverified"`）, `kind`, `source_ids`, `candidate_ids`, `origin_kinds`, `reason`, `locations` | `triage` 競合優先順位・最小根拠候補 |
+| `hensel_local_obstruction` / `tower_lim1_obstruction` / `guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` / `symmetry_lift_h2_obstruction` / `modular_domain_expansion_leak` / `derived_intersection_tor1_nonzero` / `spectral_mode_mismatch` / `spectral_monodromy_obstruction` / その他診断・合成系 | 種別固有キー（`prime`, `exponent`, `modulus`, `nodes_explored`, `cech_torsion_order`, `residue_class`, `mittag_leffler_holds`, `lhs_state`, `rhs_state`, `reason`, `word`, `lhs_defined`, `rhs_defined`, `class_index`, `candidate_states`, `op_name`, `fiber_class_index`, `fixed_rep`, `kernel_size`, `failing_pair`, `failing_word`, `vertical_group_order`, `vertical_group_abelian`, `target_domain`, `intersection_growth_dim`, `tor1_coker_dim`, `leaked_witness_vectors`, `value_map_descends`, `common_solution_exists`, `intersection_gb_len`, `product_gb_len`, `witness_polys`, `coarse_char_poly`, `fine_char_poly`, `coarse_sqfree`, `fine_sqfree`, `spectra_matched`, `sqfree_matched`, `param_var`, `total_degree_z`, `separable_degree_z`, `discriminant`, `global_section_count`, `global_mode_selectable`, `all_roots_split`, `verified` 等） | 局所／$\lim^1$／商／正規化／$H^2$／モジュラ膨張／$\mathrm{Tor}_1$／スペクトル／モノドロミー障害・候補証明 |
+| `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`fact_count`/`total_fact_count`/`truncated`/`omitted_count`/`missing_fact_count`/`facts_scope`/`facts`（読込・低下失敗時は `ir_sync_error` 併記）, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
+| `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`（未指定連動スロット競合時は `pinned_unspecified_slots` 併記）, `goal_kind`（`"goal" \| "invertible"`）/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
 
 ### 2.4 `next_actions[]`（AI 自律ループの機械可読ガイド）
 AI エージェントが次の 1 手を推測で誤らないよう、状態に応じて具体的な次アクションを返す。
@@ -124,7 +130,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
 | `"run_command"` | `command`, `reason` | 未決ハンドルに対する `archsig plan-obs --from ...`、鮮度ずれに対する `archsig diff --impact` や `archsig lock --relocate`、候補検算の `archsig verify --on ...` 等 |
 | `"record_observation"` | `snapshot`, `subject`, `field`, `suggested_locations`, `reason` | `unobserved_dependency` で不足スロットが特定されたとき |
 | `"run_tla"` | `command`, `reason` | ガード付き `operation` に `--all-words` を実行したとき、または並行インターリービング検証が必要なとき |
-| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | `resource_limit_exceeded` 発生時 |
+| `"adjust_limit"` | `limit_name`, `current`, `observed`, `command` | 設定可能な SHIGURE 50 項目上限の `resource_limit_exceeded` 発生時（`max_cech_simplices`・`max_view_depth` 等の固定上限超過時は `"ask_human"` / `review_constraints_or_scope` を発行） |
 | `"ask_human"` | `gate`, `options`, `reason` | 人間判断の 4 関門（`adopt_required_law` / `confirm_observation` / `review_constraints_or_scope` / `choose_among_solutions`）に到達したとき |
 
 ### 2.5 `proof_scope`（過大一般化の構造的防止）
@@ -156,7 +162,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
   1. `inputs`: 実行時点の `archsig.lock` スナップショット（全語彙 digest と全参照ファイルの SHA-256・`byte_span`）
   2. `ir_digest`: 計算対象となった統一 IR 部分グラフの canonical SHA-256
   3. `applicability_checks[]`: コンパイラが検査した全適用条件の合否と根拠
-  4. `certificates`: バックエンド別の厳密証明データ（Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、ガード付き商閉包 `totalized_quotient`、正規化切断・$K_Y$ 解析 `normalization_section`、対称変換 Holonomy / $H^2$ 判定 `holonomy_h2`、モジュラ定義域輸送・値降下 `modular_domain_transport`、導来交差 `derived_tor1`、スペクトル比較 `spectral_comparison`、モノドロミー大域切断 `spectral_monodromy`、閉包恒等式、MUS 等）
+  4. `certificates`: バックエンド別の厳密証明データ（通常 `verify` 複数違反列挙要約 `verify_violations`（`max_violations_per_invariant`, `reported_violations`, `total_violations`, `truncated`, `invariants[]`）、Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、ガード付き商閉包 `totalized_quotient`、正規化切断・$K_Y$ 解析 `normalization_section`、対称変換 Holonomy / $H^2$ 判定 `holonomy_h2`、モジュラ定義域輸送・値降下 `modular_domain_transport`、導来交差 `derived_tor1`、スペクトル比較 `spectral_comparison`、モノドロミー大域切断 `spectral_monodromy`、閉包恒等式、MUS 等）
   5. `reevaluation`: 元 Law・元操作への独立再評価検算ログ
 
 ---

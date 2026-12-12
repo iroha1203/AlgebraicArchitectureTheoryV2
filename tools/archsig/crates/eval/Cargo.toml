@@ -1,0 +1,22 @@
+[package]
+name = "archsig-eval"
+version = "0.6.0"
+edition = "2024"
+publish = false
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+
+[dependencies]
+archsig-common = { path = "../common" }
+archsig-lang = { path = "../lang" }
+archsig-ir = { path = "../ir" }
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+
+[dev-dependencies]
+archsig-common = { path = "../common", features = ["test-support"] }
+archsig-lang = { path = "../lang", features = ["test-support"] }

@@ -90,7 +90,7 @@ comparison 定理で接続する。AAT 専用の仮置きラッパーや名前�
 - **適用範囲**: 他モジュールから参照される公開 `def` / `structure` のインターフェースと、それを使う下流の主証明における明示的な定義展開（`unfold Foo`、`simp only [Foo]`、`dsimp [Foo]` 等）を対象とする。
 - **対象外**: 単一ファイル内・証明内部の補助定義（`private` 含む）、具体例・反例の証明、および通常の `semireducible` 定義に対する Lean の definitional equality（型照合、軽い `rfl`、`change`）は対象外とする。
 - **抜き打ち `irreducible` 試験の禁止**: 査読時に既存定義を局所的に `irreducible` にして暗黙の definitional equality 依存を洗い出す検査は行わない（mathlib と同じく、抽象化障壁や型検査性能の保護が必要な中核定義だけは、定義側で最初から `@[irreducible]` や `structure` として明示する）。
-- **重大度の区分**: §2.4 の不足は原則として非中心 finding（設計・保守性の指摘）とし、PR 単位の直接対応で扱う。数学的主張の成立を否定する中心 finding（Major）や `$prd-completion-review` の完了ブロック条件にはしない（定義の中身を利用して仮定や結論を迂回する欠陥は、§2.2 definitional escape の中心 finding として別途扱う）。
+- **重大度の区分**: §2.4 の不足は原則として Minor finding（設計・保守性の指摘）とし、PR 単位の直接対応で扱う。数学的主張の成立を否定する Major finding や `$prd-completion-review` の完了ブロック条件にはしない（定義の中身を利用して仮定や結論を迂回する欠陥は、§2.2 definitional escape の Major finding として別途扱う）。
 
 ### 2.5 Implementation notes [査読]
 

@@ -1,0 +1,145 @@
+//! `archsig-tla` 結合テスト用ワークスペース構築・実行ヘルパ。
+
+use archsig_common::control::Control;
+pub use archsig_common::test_support::TempWs;
+use archsig_ir::{
+    EvidenceDoc, IrError, ResponseEnvelope, SourceFreshness, UnifiedIr, lower_bundle,
+};
+use archsig_lang::check::load_workspace;
+use archsig_lang::error::LangExitKind;
+use archsig_tla::{
+    IntBound, TlaExportCtx, TlaExportRequest, TlaIngestRequest, TlaOutOptions, run_tla_export,
+};
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::path::{Path, PathBuf};
+
+pub type TRes<T = ()> = Result<T, Box<dyn Error>>;
+
+pub fn write_standard_ws(
+    ws: &TempWs,
+    schema_body: &str,
+    law_body: &str,
+    map_body: &str,
+) -> TRes<()> {
+    ws.write("src/seed.rs", "fn seed() {}\n")?;
+    ws.write(
+        "archsig.workspace",
+        "workspace T {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/l.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
+    )?;
+    ws.write("schemas/s.atoms", schema_body)?;
+    ws.write("laws/l.law", law_body)?;
+    ws.write("maps/m.archmap", map_body)?;
+    Ok(())
+}
+
+pub fn load_ir(ws: &TempWs) -> TRes<UnifiedIr> {
+    let checked = load_workspace(&ws.ws_path())?;
+    Ok(lower_bundle(&checked, Some(&ws.root))?)
+}
+
+pub fn default_export_req(
+    law_module: &str,
+    out_dir: PathBuf,
+    bounds: &[(&str, i64, i64)],
+    params: &[(&str, i64, i64)],
+) -> TlaExportRequest {
+    let mut bmap = BTreeMap::new();
+    for (k, min, max) in bounds {
+        bmap.insert(
+            (*k).to_owned(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+    let mut pmap = BTreeMap::new();
+    for (k, min, max) in params {
+        pmap.insert(
+            (*k).to_owned(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+    TlaExportRequest {
+        law_module: law_module.to_owned(),
+        bounds: bmap,
+        param_bounds: pmap,
+        out_dir,
+        out_opts: TlaOutOptions {
+            create_parents: true,
+            overwrite: false,
+            no_fsync: true,
+        },
+        ..TlaExportRequest::default()
+    }
+}
+
+pub fn exec_export(
+    ir: &UnifiedIr,
+    state_dir: Option<&Path>,
+    req: &TlaExportRequest,
+) -> TRes<(ResponseEnvelope, EvidenceDoc)> {
+    let ctrl = Control::unlimited();
+    Ok(run_tla_export(
+        TlaExportCtx {
+            ir,
+            state_dir,
+            control: &ctrl,
+            source_freshness: SourceFreshness::Fresh,
+        },
+        req,
+    )?)
+}
+
+pub fn base_ingest_req(
+    ws: &TempWs,
+    out_dir: &Path,
+    log_path: PathBuf,
+    snap_id: Option<&str>,
+) -> TlaIngestRequest {
+    TlaIngestRequest {
+        mapping_path: out_dir.join("tla-mapping.json"),
+        tlc_log_path: log_path,
+        map_path: ws.map_path(),
+        workspace_path: Some(ws.ws_path()),
+        root_dir: Some(ws.root.clone()),
+        state_dir: Some(ws.state_dir()),
+        snapshot_id: snap_id.map(str::to_owned),
+        record_entity: None,
+        record_subject: None,
+        out_opts: TlaOutOptions {
+            create_parents: true,
+            overwrite: true,
+            no_fsync: true,
+        },
+        limits: BTreeMap::new(),
+        no_root: false,
+        max_file_bytes: 0,
+        source_freshness: SourceFreshness::Fresh,
+    }
+}
+
+pub fn assert_exit_err<T>(res: Result<T, IrError>, expected_exit: i32, ctx: &str) -> TRes<IrError> {
+    match res {
+        Ok(_) => Err(format!("{ctx}: expected error exit {expected_exit}, got Ok").into()),
+        Err(err) => {
+            let code = match err.exit {
+                LangExitKind::Refuted => 1,
+                LangExitKind::Usage => 64,
+                LangExitKind::Invalid => 65,
+                LangExitKind::Unsupported => 69,
+                LangExitKind::Error => 70,
+            };
+            if code != expected_exit {
+                return Err(
+                    format!("{ctx}: expected exit {expected_exit}, got {code} ({err})").into(),
+                );
+            }
+            Ok(err)
+        }
+    }
+}
