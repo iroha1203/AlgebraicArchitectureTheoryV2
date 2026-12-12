@@ -1039,10 +1039,10 @@ variable {P Q : PrimitivePresentation.{u}} {U : DeclarationContext P} {V : Decla
   [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial]
   [IsEmpty Q.signature.Rel] [IsEmpty Q.signature.Partial]
 
-/-- The actual named native model retains all selected original required
+/-- Construction 7.5. The actual named native model retains all selected original required
 Laws by the proved native graph comparison. This is an object of the existing
 Model category, with no additional preservation or image certificate. -/
-private def ambientNativeModel {P : PrimitivePresentation.{u}}
+def ambientNativeModel {P : PrimitivePresentation.{u}}
     [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial]
     (A : Model P.theory) (U : DeclarationContext P) : Model (Selected.theory U) :=
   ⟨(Selected.names U).restrict A.obj, fun l =>
@@ -1051,9 +1051,9 @@ private def ambientNativeModel {P : PrimitivePresentation.{u}}
         (Declaration.lawBody_subset_of_mem l.val.property)).2
           (A.property ⟨l.val.val, l.property⟩)⟩
 
-/-- Original primitive preservation restricts to the actual selected native
+/-- Construction 7.5. Original primitive preservation restricts to the actual selected native
 models, on all raw carrier maps. No new target-preservation premise is used. -/
-private theorem ambientNativePreserves
+theorem ambientNativePreserves
     (support : RepresentativeSupported I U V) (A : Model P.theory) (B : Model Q.theory)
     (m : CarrierMaps I A B) (original : PrimitivePreserves I A B m) :
     PrimitivePreserves support.restrictedInterpretation (ambientNativeModel A U) (ambientNativeModel B V)
