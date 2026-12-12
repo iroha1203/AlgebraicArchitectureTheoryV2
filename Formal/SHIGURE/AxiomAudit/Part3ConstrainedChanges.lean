@@ -795,6 +795,19 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChart
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChartChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedChartInverse
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedDegree
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafVertex
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafTest
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafEdge
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafFixed
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafShared
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafDiagram
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeColumnsExt
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafColumns
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafPath
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafRelations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOnlySorts
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafExample
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4414,7 +4427,36 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_unitValue,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_extra_iff,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_positive,
-  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_negative
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properParameterReadout_negative,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.ambientNativeModel,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.ambientNativePreserves,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.namedDegree,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.namedTest,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafVertex,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.ambientSheafTest,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafTest,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafTest_eq,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.ambientSheafPreserves,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafPreserves,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafEdge,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafFixedTest,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafFixed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafShared,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafDiagram,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.nativeColumns_ext,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.originalSheafPath_base,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedColumn,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedColumn_injective,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.originalEdge_column,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafPath,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafRelations,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.selectedSheafRelations_iff_of_sorts,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.onlySorts,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.onlySorts_closed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSortsDiagram,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_omits,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_positive,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.pathSorts_negative
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
