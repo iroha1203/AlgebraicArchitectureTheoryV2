@@ -32,16 +32,15 @@
 .split-hero {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: calc(100vh - 46px);
   border-bottom: 1px solid var(--rule-washi-strong);
 }
 
 .split-pane {
   position: relative;
-  padding: clamp(36px, 5vw, 68px) clamp(24px, 4.5vw, 60px);
+  padding: clamp(40px, 5vw, 72px) clamp(24px, 4.5vw, 60px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   overflow: hidden;
 }
 .split-pane-washi {
@@ -53,8 +52,7 @@
   pointer-events: none;
   opacity: 0.42;
 }
-.pane-top, .pane-bottom { position: relative; z-index: 2; }
-.pane-bottom { margin-top: 32px; }
+.pane-top { position: relative; z-index: 2; }
 
 .pane-eyebrow {
   display: flex;
@@ -193,26 +191,7 @@
 }
 .split-pane-arch .portal-sublinks a:hover { color: var(--seiji-bright); border-bottom-color: var(--seiji-bright); }
 
-.pane-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--rule-washi);
-}
-.surface-arch-dark .pane-metrics { border-top-color: var(--kurotetsu-rule); }
-.metric-val {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 600;
-  display: block;
-}
-.split-pane-washi .metric-val { color: var(--ai); }
-.split-pane-arch .metric-val { color: var(--seiji-bright); }
-.metric-lbl { font-size: 0.75rem; color: var(--sumi-faint); }
-.surface-arch-dark .metric-lbl { color: #8395a7; }
-
-/* Lower Portal: "Two Worlds, One Author" — Outreach & Profile */
+/* Lower Portal: Outreach & Profile */
 .band {
   max-width: var(--max-shell);
   margin: 0 auto;
@@ -381,5 +360,4 @@
   .split-hero { grid-template-columns: 1fr; min-height: auto; }
   .split-pane-washi { border-right: 0; border-bottom: 1px solid var(--rule-washi-strong); }
   .portal-lower-grid, .portal-profile-top, .portal-profile-meta { grid-template-columns: 1fr; }
-  .pane-metrics { grid-template-columns: 1fr; }
 }
