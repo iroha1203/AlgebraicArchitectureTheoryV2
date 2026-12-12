@@ -70,6 +70,20 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedNerveReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedNervePseudofunctor
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedCoefficientLawExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionNerveLaws
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionNerveExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionPasting
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionTyped
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionFiberId
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionIdRoutes
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionIdNerve
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionCompRoutes
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionCompNerve
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedRestrictionId
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedRestrictionNerve
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedRestrictionComp
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedRestrictionCompNerve
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -429,7 +443,39 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.SemanticChanges.CoefficientLawExamples.associative,
   SHIGURE.SemanticChanges.CoefficientLawExamples.not_left,
   SHIGURE.SemanticChanges.CoefficientLawExamples.not_right,
-  SHIGURE.SemanticChanges.CoefficientLawExamples.not_associative
+  SHIGURE.SemanticChanges.CoefficientLawExamples.not_associative,
+  SHIGURE.PolynomialRealizations.FixedShared.NerveRestrictId,
+  SHIGURE.PolynomialRealizations.FixedShared.nerveRestrictId_of_components,
+  SHIGURE.PolynomialRealizations.FixedShared.NerveRestrictComp,
+  SHIGURE.PolynomialRealizations.FixedShared.nerveRestrictComp_of_components,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.C,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.selectFull,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.flipBoth,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.constantChain,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.identity,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.not_identity,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.composition,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.not_composition,
+  SHIGURE.PolynomialRealizations.FixedShared.fiberCastVal,
+  SHIGURE.PolynomialRealizations.FixedShared.refixMapCast,
+  SHIGURE.PolynomialRealizations.FixedShared.refixedRestrictionId,
+  SHIGURE.PolynomialRealizations.FixedShared.refixedRestrictionComp,
+  SHIGURE.PolynomialRealizations.FixedShared.compareRefixedRoutes,
+  SHIGURE.PolynomialRealizations.FixedShared.compareRefixedRoutes_castSquare,
+  SHIGURE.PolynomialRealizations.FixedShared.totalContext_id,
+  SHIGURE.PolynomialRealizations.FixedShared.totalContext_comp,
+  SHIGURE.PolynomialRealizations.FixedShared.namedTotalRestriction,
+  SHIGURE.PolynomialRealizations.FixedShared.namedRestrictionReduct,
+  SHIGURE.PolynomialRealizations.FixedShared.namedRestrictionComp,
+  SHIGURE.PolynomialRealizations.FixedShared.fiberRestrictionId,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictionIdRoutes,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictionIdNerve,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictionCompRoutes,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictionCompNerve,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContext_restrictId,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_restrictId,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContext_restrictComp,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedCoefficientContextNerve_restrictComp
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
