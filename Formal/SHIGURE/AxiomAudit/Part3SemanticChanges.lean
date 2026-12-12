@@ -309,6 +309,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComposite
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaCore
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaEndpointFiber
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedCommaPair
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedCommaContext
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictComparison
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedEndpoint
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveTransport
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2340,7 +2348,48 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.primitive_identity_square,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.primitive_identity_square_rejected,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.shared_identity_square,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.shared_identity_square_rejected
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.shared_identity_square_rejected,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransport,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransport_hom,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransport_comparison,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentTransport,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentTransportEvaluation,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.transport,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.transport_state,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.transportEvaluation,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictTransport,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.strictTransport_read,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.arrowOfPair,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pair_square,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairTransport,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairRestriction,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairEvaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedComma,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedComma_state,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedCore,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedCoreEvaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedCore_obj,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictFixedFiber,
+  SHIGURE.SemanticChanges.LiteralMixed.strictEndpointFiber_eq_of_identity_pair,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.quotientPullback,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.readFixed,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.comparisonEquivalence,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.comparisonHomEquiv,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.strictEndpointEquivalence,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChange.strictEndpoint_state,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.coefficient_square_fixed,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.context_square_fixed,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.coefficientEvaluation,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.coefficientStrictRead,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveCoefficientEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveContextSquare,
+  SHIGURE.SemanticChanges.TensorTheory.primitiveContextEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveCoefficientEvaluation,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveContextSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.primitiveContextEvaluation,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.coefficientEvaluation,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.contextEvaluation
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
