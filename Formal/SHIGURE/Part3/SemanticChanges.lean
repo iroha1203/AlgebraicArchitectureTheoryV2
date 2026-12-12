@@ -810,6 +810,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedSupportedContext
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedDataComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedRawEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedContextPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveMixedPasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCoefficientPasting
+import Formal.SHIGURE.Part3.SemanticChanges.TensorFixedPrimitivePasting
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedPrimitivePasting
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedPrimitivePasting
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
