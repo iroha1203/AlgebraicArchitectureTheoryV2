@@ -55,7 +55,7 @@ theorem selectedTwoSign_positive (r : charts.I₀) :
   (selectedTwoSign_iff false r).mpr (twoSignValid r)
 
 /-- Theorem 8.6. With the opposite prescription these very same
-selected tests cannot all pass, since this would admit an atlas
+selected tests cannot all pass, since this would produce an atlas
 of the original object at the forbidden value. -/
 theorem selectedTwoSign_negative :
     ¬ ∀ r : charts.I₀,
