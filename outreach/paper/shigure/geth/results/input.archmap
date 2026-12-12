@@ -1,0 +1,15 @@
+archmap Pilot using Credit {
+  origin code observed via static_analysis;
+  origin run proposed via runtime_observation note "S.trace.log single a";
+  origin fixture proposed via static_analysis note "probe_test.go recipient totals in CASES";
+  snapshot sites by code {
+    subject shared: Posting { factor = 0 by code @ "consensus/beacon/consensus.go:330-340"; }
+    subject built: Build { local = 0 by code @ "consensus/beacon/consensus.go:344-364"; }
+    subject checked: Replay { local = 0 by code @ "core/state_processor.go:59-98"; }
+  }
+  snapshot pilot extends sites by run {
+    update shared { gwei = 42 by fixture; }
+    update built { initial = 7; entry = 7; }
+    update checked { initial = 7; entry = 7; }
+  }
+}

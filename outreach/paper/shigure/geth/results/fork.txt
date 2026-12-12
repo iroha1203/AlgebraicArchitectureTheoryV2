@@ -1,0 +1,9 @@
+FORK -1 0 VALID true 0
+FORK -1 1 VALID false 0
+FORK -1 2 error Invalid payload attributes
+FORK 0 0 VALID false 0
+FORK 0 1 VALID false 0
+FORK 0 2 VALID false 1
+FORK 1 0 VALID false 0
+FORK 1 1 VALID false 0
+FORK 1 2 VALID false 1

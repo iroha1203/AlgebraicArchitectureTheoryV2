@@ -1,0 +1,5 @@
+law Location using Credit {
+  expose build_input(b: Build) { reads b.entry; }
+  expose replay_input(r: Replay) { reads r.entry; }
+  invariant required common(p: Posting) { p.factor == 1 }
+}

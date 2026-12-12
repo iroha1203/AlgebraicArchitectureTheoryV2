@@ -1,0 +1,11 @@
+variant,TestEth2AssembleBlock,TestT8n,TestB11r,TestWithdrawals,first_error
+P,PASS,PASS,PASS,NA,
+H,PASS,PASS,PASS,PASS,
+S,PASS,PASS,PASS,FAIL,1112: failed to process withdrawal 0
+C,PASS,PASS,PASS,PASS,
+G,PASS,PASS,PASS,FAIL,1094: invalid payload
+V,PASS,PASS,PASS,FAIL,1094: invalid payload
+GV,PASS,PASS,PASS,PASS,
+CG,PASS,PASS,PASS,FAIL,1094: invalid payload
+CV,PASS,PASS,PASS,FAIL,1094: invalid payload
+CGV,PASS,PASS,PASS,FAIL,1112: failed to process withdrawal 0
