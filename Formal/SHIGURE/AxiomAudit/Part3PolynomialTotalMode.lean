@@ -113,6 +113,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveComparison
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationCollapse
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePaths
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveObservation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathInterchange
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchange
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathSquare
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchangeExamples
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -561,7 +569,25 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.primitiveComparison_iff,
   SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.accepted_ne_id,
   SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.collapseComparison,
-  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rejectsIdentityComparison
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.rejectsIdentityComparison,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveArrowEquiv,
+  SHIGURE.PolynomialRealizations.FixedShared.PrimitiveChanges,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveEquivalence,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathEquivalence,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveComparisonEquiv,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveEquivalence_map,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.record,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.evaluateRecord,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.differentRecords,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathTransport,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveCoefficientEvaluation,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveRestrictionEvaluation,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathInterchange,
+  SHIGURE.PolynomialRealizations.FixedShared.PathInterchange,
+  SHIGURE.PolynomialRealizations.FixedShared.pathInterchange,
+  SHIGURE.PolynomialRealizations.FixedShared.PathInterchange.unique,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSquare,
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.rejectsWrongInterchange
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
