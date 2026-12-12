@@ -221,53 +221,133 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">02 // SHIGURE ENGINE — AUTOMATIC SOLVER DISPATCH</span>
-        <h2 style="color:#f4f7fa;">You write the rules. The Rust binary picks the right solver automatically.</h2>
+        <span class="coord">02 // SHIGURE ENGINE — THE COMPUTATION CORE</span>
+        <h2 style="color:#f4f7fa;">Six engine superpowers, zero external solver setup.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Inspect Lean-Verified Theory ↗</a>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:8px;">
-      You never have to wire up external solvers. ArchSig compiles your DSL into one internal model and routes each check to the right exact algorithm—backed by Lean-proved <strong>AAT / SHIGURE</strong> theorems.
+      ArchSig compiles your DSL into one <strong>Unified Architecture IR</strong> inside a standalone Rust binary, then automatically dispatches across 25 exact backends—grounded in Lean-proved <strong>AAT / SHIGURE</strong> theorems. Here is what the engine actually computes for you:
     </p>
+    <div class="engine-ir-bar" aria-label="Rust SHIGURE workspace pipeline">
+      <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
+      <span class="engine-ir-pill">archsig-lang</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-compiler (25 backends)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-eval · archsig-shigure · archsig-tla</span>
+    </div>
+
     <div class="engine-grid">
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 01 // PARTIAL READS &amp; CONFLICTS</span>
-        <h3>Handles unread files &amp; conflicting facts</h3>
-        <p>Evaluates rules honestly even when parts of the repo aren't read yet, and pinpoints the smallest set of conflicting facts when static analysis and LLM readings disagree.</p>
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 01 // ARIADNE RELATIVE REPAIR</span>
+        <h3>Compute minimal fixes—or prove why none exist</h3>
+        <p>Lock what must stay untouched (<code>fix</code>), mark where edits are allowed with costs (<code>allow</code>), and let Ariadne compute minimal-scope and minimal-cost repair candidates. When a constraint set is impossible, <code>--diagnose</code> pinpoints the exact obstruction, <code>--why-not</code> explains why a proposed patch fails, and <code>--future-req</code> tests whether your design can absorb upcoming requirements.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve -H --optimize scope,cost
+<span class="tok-muted">$</span> archsig solve --diagnose --why-not order.status=Shipped
+<span class="tok-muted">$</span> archsig solve --future-req budget_cap</pre>
         <div class="engine-tags">
+          <span class="engine-tag">solve --optimize</span>
+          <span class="engine-tag">--diagnose</span>
+          <span class="engine-tag">--why-not</span>
+          <span class="engine-tag">--future-req</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT Ch. 11: Ariadne Relative Repairs →</a>
+        </div>
+      </div>
+
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 02 // OBSERVATION PLANNING &amp; 3-VALUED EVAL</span>
+        <h3>Skip unread files—know the exact next slot to inspect</h3>
+        <p>Partial codebases never force guessing. SHIGURE proves what is already certain using Strong Kleene three-valued evaluation, honestly marks missing parts <code>undetermined</code> (exit 2), and uses <code>plan-obs</code> to return the minimal unread slots needed to settle a verdict—including adaptive decision trees when multiple code interpretations compete.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify -H
+<span class="tok-muted">$</span> archsig plan-obs --from h_ver_001
+<span class="tok-muted">$</span> archsig plan-obs --interpretation billing_mode --adaptive</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">verify</span>
+          <span class="engine-tag">plan-obs</span>
           <span class="engine-tag">Strong Kleene 3-Valued</span>
-          <span class="engine-tag">MUS Conflict Ranking</span>
-          <span class="engine-tag">verify / triage</span>
+          <span class="engine-tag">Adaptive Trees</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch18-partial-presentations/">Ch. 18: Partial Presentations →</a>
+          <a class="engine-link" href="../../aat/ch20-observation-sufficiency/">Ch. 20: Observation Sufficiency →</a>
         </div>
       </div>
+
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 02 // LINEAR &amp; INTEGER RULES</span>
-        <h3>Solves exact numbers &amp; integer limits</h3>
-        <p>Computes exact rational and finite-field solutions with zero rounding drift, detects when no integer fix exists, and bounds minimal repair costs.</p>
+        <span class="coord" style="color:var(--seiji-bright);">CORE 03 // MULTI-PR COMPOSITION &amp; STAGED MIGRATION</span>
+        <h3>Merge parallel PRs, verify refactors, and check rollouts</h3>
+        <p>Check if parallel PRs or AI agent edits combine safely without breaking shared Laws (<code>--merge</code>, <code>--assemble</code>), prove that an internal rewrite preserves external behavior behind a fixed public boundary (<code>--internal-replace</code>), and validate multi-step rollouts (<code>--migrate</code>) so every intermediate deploy phase stays safe.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1 h_pr2
+<span class="tok-muted">$</span> archsig compose --internal-replace --expose public_api
+<span class="tok-muted">$</span> archsig compose --migrate storage_rollout</pre>
         <div class="engine-tags">
+          <span class="engine-tag">compose --merge</span>
+          <span class="engine-tag">--assemble</span>
+          <span class="engine-tag">--internal-replace</span>
+          <span class="engine-tag">--migrate</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">Ch. 10: Descent &amp; Changes →</a>
+          <a class="engine-link" href="../../aat/appendix-e-change-paths-and-costs/">Appendix E: Change Paths →</a>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 04 // INVALIDATION CONES &amp; MULTI-SOURCE TRIAGE</span>
+        <h3>Re-read only what changed and reconcile conflicting facts</h3>
+        <p>After editing code, <code>archsig.lock</code> catches stale line spans and <code>diff --impact</code> traces the exact invalidation cone across the IR dependency graph so you only re-check what changed. When compiler/linter facts (<code>static_analysis</code>) clash with AI readings (<code>llm_candidate</code>), <code>triage</code> isolates minimal conflict sets (MUS) with full provenance.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig diff --impact
+<span class="tok-muted">$</span> archsig triage -H
+<span class="tok-muted">$</span> archsig triage --aliases</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">diff --impact</span>
+          <span class="engine-tag">triage</span>
+          <span class="engine-tag">archsig.lock</span>
+          <span class="engine-tag">MUS Conflicts</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch19-observation-revision/">Ch. 19: Observation Revision →</a>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 05 // EXACT ALGEBRAIC SOLVERS &amp; AUTO-DISPATCH</span>
+        <h3>One Unified IR across Z, Q, Fp, polynomials, and graphs</h3>
+        <p>Never wire up or tune external solvers. One IR dispatches automatically across exact arithmetic over integers (<code>Z</code>, catching integer-only obstructions via SNF/CRT), rationals (<code>Q</code>), and finite fields (<code>Fp</code>), plus Gröbner/Syzygy polynomial solvers, treewidth DP for large graphs, and Hankel realization—with zero floating-point drift and 50 explicit deterministic limits.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify --all-words --limit max_buchberger_pairs=4096
+<span class="tok-muted">$</span> archsig plan-obs --from-trace api_io --max-state-dim 4</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">Z SNF / CRT</span>
           <span class="engine-tag">Q / Fp RREF</span>
-          <span class="engine-tag">Integer SNF &amp; CRT</span>
-          <span class="engine-tag">Discrete Hodge</span>
+          <span class="engine-tag">Gröbner · Syzygy</span>
+          <span class="engine-tag">Treewidth DP · Hankel</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch04-coefficient-realizations/">Ch. 4: Coefficients →</a>
+          <a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">Ch. 5: Law Geometry →</a>
         </div>
       </div>
+
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 03 // NONLINEAR RULES</span>
-        <h3>Handles multi-variable &amp; polynomial rules</h3>
-        <p>Solves nonlinear equations, computes exact refutations, and characterizes the set of safe configurations directly over your design model.</p>
+        <span class="coord" style="color:var(--seiji-bright);">CORE 06 // TLA+ / TLC ROUND-TRIP</span>
+        <h3>Hand off concurrent state machines to TLC and pull traces back</h3>
+        <p>When guarded concurrent transitions go beyond static algebra, ArchSig bridges directly to TLA+. <code>tla export</code> generates <code>.tla</code>, <code>.cfg</code>, and mapping files from the same Unified IR for bounded model checking, and <code>tla ingest</code> brings pass verdicts or counterexample traces straight back into <code>.archmap</code> with provenance.</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig tla export --bound 8
+<span class="tok-muted">$</span> archsig tla ingest --tlc-out tlc.log</pre>
         <div class="engine-tags">
-          <span class="engine-tag">Gröbner &amp; Rabinowitsch</span>
-          <span class="engine-tag">Syzygy &amp; Artin</span>
-          <span class="engine-tag">Chevalley Images</span>
+          <span class="engine-tag">tla export</span>
+          <span class="engine-tag">tla ingest</span>
+          <span class="engine-tag">TLC Counterexamples</span>
+          <span class="engine-tag">Provenance</span>
         </div>
-      </div>
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 04 // GRAPHS &amp; CONCURRENCY</span>
-        <h3>Scales to large graphs &amp; concurrent flows</h3>
-        <p>Speeds up large dependency graphs with treewidth DP, infers linear models from I/O traces, and exchanges state machines with TLA+ / TLC.</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Auto Treewidth DP</span>
-          <span class="engine-tag">Hankel Realization</span>
-          <span class="engine-tag">TLA+ / TLC Bridge</span>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/tla/">TLA+ Round-Trip Guide →</a>
+          <a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a>
         </div>
       </div>
     </div>

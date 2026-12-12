@@ -608,16 +608,65 @@
 }
 
 /* SHIGURE Engine Deep-Dive Cards */
+.engine-ir-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  background: #080c10;
+  border: 1px solid var(--kurotetsu-rule);
+  border-left: 3px solid var(--seiji-bright);
+  padding: 12px 16px;
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #b4c4d4;
+}
+.engine-ir-pill {
+  padding: 3px 8px;
+  background: #121c25;
+  border: 1px solid #263645;
+  color: #eef4fa;
+  border-radius: 2px;
+}
+.engine-ir-pill.is-core {
+  background: rgba(79, 209, 197, 0.14);
+  border-color: rgba(79, 209, 197, 0.5);
+  color: var(--seiji-bright);
+  font-weight: 600;
+}
 .engine-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  margin-top: 24px;
+  margin-top: 20px;
 }
-.engine-card { background: #0a0f14; border: 1px solid var(--kurotetsu-rule); padding: 24px; }
+.engine-card {
+  background: #0a0f14;
+  border: 1px solid var(--kurotetsu-rule);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+.engine-card.is-featured {
+  border-top: 2px solid var(--seiji-bright);
+  background: linear-gradient(180deg, rgba(79, 209, 197, 0.07) 0%, #0a0f14 48%);
+}
 .engine-card h3 { margin: 8px 0 10px; font-size: 1.12rem; color: #f4f7fa; }
 .engine-card p { margin: 0 0 14px; font-size: 0.9rem; color: #a6b7c8; line-height: 1.65; }
-.engine-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.engine-cmd {
+  margin: 0 0 14px;
+  background: #06090d;
+  border: 1px solid #1f2b37;
+  border-left: 2px solid var(--seiji-bright);
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.56;
+  color: #dce6ef;
+  overflow-x: auto;
+}
+.engine-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .engine-tag {
   font-family: var(--font-mono);
   font-size: 0.71rem;
@@ -627,6 +676,21 @@
   color: var(--seiji-bright);
   border-radius: 2px;
 }
+.engine-links {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #1c2733;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.engine-link {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--seiji-bright);
+  text-decoration: none;
+}
+.engine-link:hover { text-decoration: underline; }
 .arch-dark-code {
   background: #080c10;
   border: 1px solid var(--kurotetsu-rule);

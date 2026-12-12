@@ -216,53 +216,133 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">02 // SHIGURE エンジン — ソルバ自動選択</span>
-        <h2 style="color:#f4f7fa;">ルールを書くだけ。最適な計算手法は Rust バイナリが自動で選ぶ。</h2>
+        <span class="coord">02 // SHIGURE エンジン — 計算核の 6 つの能力</span>
+        <h2 style="color:#f4f7fa;">直す、読む、合わせる、証明する。すべて単体 Rust エンジンが自動で解く。</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論を見る ↗</a>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:8px;">
-      外部ソルバをつなぎ込む手間はありません。ArchSig が DSL を自動で内部モデルへ変換し、Lean で検証された <strong>AAT / SHIGURE</strong> に基づく最適な計算手法を選びます。
+      ArchSig は DSL を 1 つの<strong>統一アーキテクチャ IR（UnifiedIR）</strong>へコンパイルし、Lean で検証された <strong>AAT / SHIGURE</strong> 理論に基づく 25 の厳密バックエンドへ自動振り分けします。外部ソルバの導入は不要。SHIGURE エンジンの計算核が現場でやってくれる 6 つの強みです。
     </p>
+    <div class="engine-ir-bar" aria-label="Rust SHIGURE ワークスペース構成">
+      <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
+      <span class="engine-ir-pill">archsig-lang</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-compiler (25 バックエンド)</span>
+      <span aria-hidden="true">→</span>
+      <span class="engine-ir-pill">archsig-eval · archsig-shigure · archsig-tla</span>
+    </div>
+
     <div class="engine-grid">
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 01 // 未読と食い違い</span>
-        <h3>未読ファイルや認識の食い違いを扱う</h3>
-        <p>まだ読んでいないファイルがあっても推測せず正確に判定し、静的解析と LLM の読み取りが食い違ったときは最小の衝突箇所を優先順で示します。</p>
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 01 // アリアドネ相対修復（ARIADNE）</span>
+        <h3>最小の修正案を計算し、直せない理由まで証明する</h3>
+        <p>触ってはいけない箇所を <code>fix</code> で固定し、変更してよい箇所とコストを <code>allow</code> で渡すと、アリアドネ核が最小範囲・最小コストの修正候補を計算します。どうしても解がないときは <code>--diagnose</code> で根本原因を特定し、<code>--why-not</code> で「なぜこの修正案はダメか」を説明、<code>--future-req</code> で将来の仕様追加に耐えられるかも先読みできます。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve -H --optimize scope,cost
+<span class="tok-muted">$</span> archsig solve --diagnose --why-not order.status=Shipped
+<span class="tok-muted">$</span> archsig solve --future-req budget_cap</pre>
         <div class="engine-tags">
-          <span class="engine-tag">強 Kleene 3 値論理</span>
-          <span class="engine-tag">MUS 最小競合抽出</span>
-          <span class="engine-tag">verify / triage</span>
+          <span class="engine-tag">solve --optimize</span>
+          <span class="engine-tag">--diagnose</span>
+          <span class="engine-tag">--why-not</span>
+          <span class="engine-tag">--future-req</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT 第11章：アリアドネ相対修復 →</a>
         </div>
       </div>
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 02 // 数値と整数ルール</span>
-        <h3>正確な数値計算と整数ルールを解く</h3>
-        <p>丸め誤差ゼロで分数・有限体の方程式を解き、整数制約のせいで直せない原因の特定や、最小修正コストの下限も算出します。</p>
+
+      <div class="engine-card is-featured">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 02 // 観測支援と 3 値評価（OBSERVATION PLANNING）</span>
+        <h3>未読ファイルがあっても推測せず、次に読むべき最小箇所を教える</h3>
+        <p>リポジトリ全体を読み切らなくても検証を始められます。SHIGURE は強 Kleene 3 値論理で「今の情報だけで確定できること」を計算し、足りない部分は無理に当てず <code>undetermined</code>（exit 2）と明示。<code>plan-obs</code> を叩けば判定を確定させるのに必要な最小の未読スロットだけを返します（複数解釈が競合する場面では適応的決定木も生成）。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify -H
+<span class="tok-muted">$</span> archsig plan-obs --from h_ver_001
+<span class="tok-muted">$</span> archsig plan-obs --interpretation billing_mode --adaptive</pre>
         <div class="engine-tags">
+          <span class="engine-tag">verify</span>
+          <span class="engine-tag">plan-obs</span>
+          <span class="engine-tag">強 Kleene 3 値</span>
+          <span class="engine-tag">適応的決定木</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch18-partial-presentations/">第18章：部分表示 →</a>
+          <a class="engine-link" href="../../aat/ch20-observation-sufficiency/">第20章：観測十分性 →</a>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 03 // 複数 PR 合流・内部置換・段階移行（COMPOSE）</span>
+        <h3>並行 PR の安全な合流、リファクタ検証、段階デプロイを一気に確認</h3>
+        <p>複数の PR や AI エージェントの並行編集が共有ルールを壊さず合流できるか（<code>--merge</code> / <code>--assemble</code>）、公開 API の内側だけを書き換えても外からの振る舞いが変わらないか（<code>--internal-replace</code>）、さらに複数ステップの移行で途中のデプロイ状態も安全か（<code>--migrate</code>）をまとめて検証できます。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1 h_pr2
+<span class="tok-muted">$</span> archsig compose --internal-replace --expose public_api
+<span class="tok-muted">$</span> archsig compose --migrate storage_rollout</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">compose --merge</span>
+          <span class="engine-tag">--assemble</span>
+          <span class="engine-tag">--internal-replace</span>
+          <span class="engine-tag">--migrate</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">第10章：実現と変更の降下 →</a>
+          <a class="engine-link" href="../../aat/appendix-e-change-paths-and-costs/">付録E：変更経路と費用 →</a>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 04 // 影響円錐と複数情報源トリアージ（DIFF &amp; TRIAGE）</span>
+        <h3>変わった範囲だけ再読し、静的解析と AI 読解の食い違いを裁く</h3>
+        <p>コードを編集したら <code>archsig.lock</code> が古い行参照を検知し、<code>diff --impact</code> が統一 IR の依存グラフから正確な影響範囲（invalidation cone）を算出。関係ないファイルを読み直す手間を省きます。静的解析（<code>static_analysis</code>）と AI の読み取り候補（<code>llm_candidate</code>）が衝突したときは、<code>triage</code> が来歴つきで最小の衝突集合（MUS）を優先順に出します。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig diff --impact
+<span class="tok-muted">$</span> archsig triage -H
+<span class="tok-muted">$</span> archsig triage --aliases</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">diff --impact</span>
+          <span class="engine-tag">triage</span>
+          <span class="engine-tag">archsig.lock</span>
+          <span class="engine-tag">MUS 衝突抽出</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch19-observation-revision/">第19章：観測改訂 →</a>
+        </div>
+      </div>
+
+      <div class="engine-card">
+        <span class="coord" style="color:var(--seiji-bright);">CORE 05 // 厳密代数ソルバと統一 IR 自動振り分け</span>
+        <h3>整数 Z・有理数 Q・有限体 Fp・多項式・グラフを丸め誤差ゼロで解く</h3>
+        <p>ソルバ選びやチューニングは不要です。1 つの統一 IR から、整数特有の詰まりを見抜く <code>Z</code>（SNF/CRT）、厳密有理数 <code>Q</code>、有限体 <code>Fp</code>、非線形多項式（Gröbner/Syzygy）、大規模グラフの木分解 DP、I/O トレースからの Hankel 復元まで自動選択。浮動小数点の丸め誤差は一切なく、50 項目の明示的な計算上限で決定論的に動きます。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify --all-words --limit max_buchberger_pairs=4096
+<span class="tok-muted">$</span> archsig plan-obs --from-trace api_io --max-state-dim 4</pre>
+        <div class="engine-tags">
+          <span class="engine-tag">Z SNF / CRT</span>
           <span class="engine-tag">Q / Fp RREF</span>
-          <span class="engine-tag">整数 SNF &amp; CRT</span>
-          <span class="engine-tag">離散 Hodge</span>
+          <span class="engine-tag">Gröbner · Syzygy</span>
+          <span class="engine-tag">木分解 DP · Hankel</span>
+        </div>
+        <div class="engine-links">
+          <a class="engine-link" href="../../aat/ch04-coefficient-realizations/">第4章：係数実現 →</a>
+          <a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">第5章：法則幾何 →</a>
         </div>
       </div>
+
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 03 // 複雑な条件式</span>
-        <h3>乗算を含む複雑なルールを解く</h3>
-        <p>非線形の多項式ルールや複数変数の制約を解き、厳密な反例やルールを満たす安全な状態のまとまりを計算します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">CORE 06 // TLA+ / TLC 双方向ブリッジ</span>
+        <h3>並行処理の状態遷移を TLC に渡し、反例トレースまで還流する</h3>
+        <p>静的代数だけでは扱い切れないガード付き並行状態遷移は、そのまま TLA+ / TLC の有界モデル検査へ渡せます。<code>tla export</code> が統一 IR から <code>.tla</code> / <code>.cfg</code> / 対応表を自動生成し、<code>tla ingest</code> が検証結果や反例トレースを来歴つきで <code>.archmap</code> へ取り込みます。</p>
+<pre class="engine-cmd"><span class="tok-muted">$</span> archsig tla export --bound 8
+<span class="tok-muted">$</span> archsig tla ingest --tlc-out tlc.log</pre>
         <div class="engine-tags">
-          <span class="engine-tag">Gröbner &amp; Rabinowitsch</span>
-          <span class="engine-tag">Syzygy &amp; Artin</span>
-          <span class="engine-tag">Chevalley 像</span>
+          <span class="engine-tag">tla export</span>
+          <span class="engine-tag">tla ingest</span>
+          <span class="engine-tag">TLC 反例トレース</span>
+          <span class="engine-tag">来歴つき還流</span>
         </div>
-      </div>
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 04 // 大規模グラフと並行性</span>
-        <h3>大規模な依存グラフと並行処理に対応する</h3>
-        <p>大きな依存グラフを木分解 DP で高速に処理し、入出力ログからモデルを復元、並行処理の状態遷移は TLA+ / TLC と往復検証します。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">自動木分解 DP</span>
-          <span class="engine-tag">Hankel 最小実現</span>
-          <span class="engine-tag">TLA+ / TLC 往復</span>
+        <div class="engine-links">
+          <a class="engine-link" href="../docs/tla/">TLA+ 往復検証ガイド →</a>
+          <a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a>
         </div>
       </div>
     </div>
