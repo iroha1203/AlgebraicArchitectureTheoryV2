@@ -20,8 +20,9 @@ class LeanPRTest(unittest.TestCase):
         self.put("Formal/Old.lean", "def f := 0")
         self.put("Formal/Gone.lean", "def g := 0")
         self.base = self.commit()
-        self.put("Formal/Old.lean", "import Formal.Core\ndef f := n")
+        self.put("Formal/Old.lean", "/- note --/\nimport Formal.Core\ndef f := n")
         self.put("Formal/New.lean", "/- import Formal.Gone -/\npublic import Formal.Old\ndef h := f")
+        self.put("Formal/notes.md", "notes")
         self.put("Formal.lean", "import Formal.New\nimport Formal.Core\n/-! Entry -/")
         self.put("Formal/AxiomAudit/Group.lean", "import Formal.New\n#check h")
         (self.root / "Formal/Gone.lean").unlink()
@@ -48,6 +49,12 @@ class LeanPRTest(unittest.TestCase):
         self.assertEqual(proc.returncode, status, proc.stderr)
         return json.loads(proc.stdout)
 
+    def test_comment_delimiters_in_headers(self):
+        source = "/- outer /- inner --/ end -/ import Formal.Core -- skip /-"
+        self.assertEqual(lean_pr.header(source), ({"Formal/Core.lean"}, True))
+        with self.assertRaises(ValueError):
+            lean_pr.header("/- open\nimport Formal.Core")
+
     def test_impact_counts_each_module_once(self):
         result = self.cli("impact", self.head, "Formal/Core.lean", "Formal/New.lean")
         self.assertEqual(result["including_self"], {"Formal/Core.lean": 5, "Formal/New.lean": 3})
@@ -61,17 +68,32 @@ class LeanPRTest(unittest.TestCase):
         self.assertEqual(result["shared"], ["Formal.lean", "Formal/AxiomAudit/Group.lean"])
         self.assertEqual(result["overlap"], {other: ["Formal.lean"]})
         self.assertEqual(result["removed"], ["Formal/Gone.lean"])
+        self.assertEqual(result["files"]["Formal/Old.lean"]["change"], "modified")
+        self.assertEqual(result["files"]["Formal/New.lean"]["change"], "added")
         self.assertEqual(result["pending"], ["Formal/New.lean", "Formal/Old.lean"])
         self.assertIsNone(result["max_seconds"])
 
-    def test_receipts_depend_on_sources_and_toolchain(self):
+    def record_inputs(self):
         report = self.cli("report", self.base, self.head, status=1)
         for target, row in report["files"].items():
             log = dict(target=target, sha256=row["sha256"], source_after=row["sha256"],
                        inputs_sha256=row["inputs_sha256"], seconds=30, exit=0, extra_options=[],
                        has_sorry_dependency=False)
             self.put("logs/" + Path(target).stem + ".json", json.dumps(log))
-        args = ("--receipts", "logs")
+        return ("--receipts", "logs")
+
+    def test_dependency_changed_only_on_base(self):
+        self.git("switch", "-q", "--detach", self.base)
+        self.put("Formal/Core.lean", "def n := 3")
+        newer = self.commit()
+        result = self.cli("report", newer, self.head, *self.record_inputs(), status=1)
+        for path in ("Formal/New.lean", "Formal/Old.lean"):
+            self.assertEqual(result["files"][path]["status"], "sync_required")
+            self.assertEqual(result["files"][path]["changed_on_base"], ["Formal/Core.lean"])
+        self.assertIsNone(result["max_seconds"])
+
+    def test_receipts_depend_on_sources_and_toolchain(self):
+        args = self.record_inputs()
         ok = self.cli("report", self.base, self.head, *args)
         self.assertEqual(ok["max_seconds"], 30)
         self.put("lean-toolchain", "v2")

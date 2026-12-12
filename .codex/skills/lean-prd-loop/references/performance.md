@@ -30,7 +30,7 @@ tool=.codex/skills/lean-prd-loop/scripts/lean_pr.py
 python3 "$tool" report "$base" "$head" --receipts "$logs" > .tmp/lean-pr.json
 ```
 
-- 初回は `--receipts` を省ける。各 head と base の merge base からの差分を使う。非集約の新規・既存変更・改名先を `files` に、import だけの入口と AxiomAudit を `shared` に、削除・改名前を `removed` に分ける。`overlap` は peer と重なる全パス。追加で指定していない PR・予定パスは [統合前に別途照合する](integration.md#共有ファイルの順番)。
+- 初回は `--receipts` を省ける。各 head と base の merge base からの差分を使う。`files` の `change` は新規・改名先を `added`、既存変更を `modified` とする。import だけの入口と AxiomAudit は `shared`、削除・改名前は `removed` に分ける。`overlap` は `Formal.lean` と `Formal/` 以下の Lean ファイルに限って peer と重なるパスを示す。他の変更や未指定の PR・予定パスは [統合前に別途照合する](integration.md#共有ファイルの順番)。
 - 計測前に対象と依存ソースが固定した commit に一致し、使うビルド済み依存もそのソースに対応することを確かめる。対象1件の計測ごとに次の形式で JSON を1ファイル保存する。`has_sorry_dependency` は検査で判明した結果を入れ、不明なら `null` とする。対象の SHA-256 は計測直前・直後に実ファイルで採り、`inputs_sha256` は**計測時点**の一覧から取る。事後に最新の値を古いログに書き足さない。
 
 ```json
@@ -38,6 +38,7 @@ python3 "$tool" report "$base" "$head" --receipts "$logs" > .tmp/lean-pr.json
 ```
 
 - `inputs_sha256` は対象・推移的な Formal 依存の各ソースと toolchain・Lake 設定・manifest のハッシュから生成する。ソースの静的照合なので使用した実行環境、生成物、特殊な import、集約の区分は別途確認する。入口に宣言もある場合は分類を点検し、集約をローカルで実行しない。
+- `matched` は固定した head での記録の一致を示す。共通祖先から base 側で対象・推移依存・設定が変わった場合は `sync_required` と `changed_on_base` を確認し、同期後に再集計する。統合予定 tree の CI は別に確認する。
 - `pending`、`overlap`、`head_in_base` のいずれかがあれば終了値1、実行エラーは2。`head_in_base` は対象が基準に含まれ、差分が空であることを示す。過去の PR は実マージの第1親を base、第2親を head にして照合する。未計測と結果不明はゼロ扱いしない。`verify_inputs` は旧ログ・探索用ログ・依存不一致などを示す。計測時の依存・検証条件とログの対応を独立に確認できる場合だけ根拠を添えて使う。`incomplete` は未記録、`check_failed` は検証失敗・上限超過・条件違反を含むので、欠けた項目を確認し、失敗は原因を直す。複数候補は現行の記録を選別する。証拠が不足した対象だけを親が個別に確認し、全件実行のループに渡さない。
 - PR 本文の件数、最長時間、上限変更とその理由、公開・監査登録数を最終差分と照合して更新する。`maxHeartbeats_hits` は変更ファイル内の文字列の候補。単体対象が0件のときは対象外と明記し、対象があるのに `max_seconds` が未確定ならそのまま合格にしない。集計はカーネル監査や内容査読を代替しない。
 
@@ -70,6 +71,6 @@ rg -n "^import\s+Mathlib(\s|$)" <changed-files>
 
 ## CI 時間の悪化防止と節目の振り返り
 
-- PR の統合予定 tree とマージ後の main を別行で記録する。各行に commit・tree・job URL・全体秒数・Build 秒数・再ビルド件数・キャッシュ再利用件数を残す。SHIGURE ではログの `Built Formal.SHIGURE` と `SHIGURE cache prune` を参照し、Lake の総 job 数と区別する。記録がない項目は未計測とする。
+- PR の統合予定 tree とマージ後の main を別行で記録する。各行に commit・tree・job URL・全体秒数・Build 秒数・再ビルド件数・キャッシュ再利用件数を残す。SHIGURE ではビルド後の `SHIGURE audit stamps verified` の `freshly built` と `reused from verified cache` を使う。`SHIGURE cache prune` の `kept` はビルド前の保持数であり、保持後に再ビルドするものも含む。記録がない項目は未計測とする。
 - **PR ごとの CI 増分チェック**: 差分ビルド工程が 5 分超に跳ね上がった場合や全体所要時間が直近 `main` より 2 分以上増えた場合は、単体の計測と CI の Build 時間・再コンパイル数・キャッシュ再利用数を分けて確認する。未計測は明記し、キャッシュ条件が違う実行の時間差だけで証明の性能劣化と判定しない。主因に応じて重い証明や上流 import を改善する。
 - **節目の点検**: 章・部の切れ目で、CI 実行時間の推移・`maxHeartbeats` 件数・最も重いファイル群・キャッシュの効き方を確認する。CI 完走を脅かす傾向があれば、次の機能追加より先に性能改善（抽象コア分離・import 最小化・単一集約ファイルの分割）を自走で入れてから先へ進む。

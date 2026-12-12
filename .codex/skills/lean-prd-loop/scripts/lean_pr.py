@@ -25,9 +25,10 @@ def merge_base(base, head):
 
 
 def changed(start, head):
-    paths = git("diff", "--no-renames", "--name-only", "-z", start, head,
-                "--", "Formal", "Formal.lean")
-    return {p for p in paths.decode().split("\0") if p.endswith(".lean")}
+    raw = git("diff", "--no-renames", "--name-status", "-z", start, head,
+              "--", "Formal", "Formal.lean", *CONFIG)
+    fields = raw.decode().split("\0")[:-1]
+    return dict(zip(fields[1::2], fields[::2]))
 
 
 def header(source):
@@ -37,16 +38,25 @@ def header(source):
     depth = 0
     for line in source.splitlines():
         code = []
-        for piece in re.split(r"(/-|-/|--)", line):
+        pos = 0
+        while pos < len(line):
+            # Inside block comments, the second dash of --/ starts the closing delimiter.
             if depth:
-                depth += (piece == "/-") - (piece == "-/")
-            elif piece == "/-":
-                depth = 1
-                code.append(" ")
-            elif piece == "--":
-                break
+                marker = re.search(r"/-|-/", line[pos:])
+                if not marker:
+                    break
+                depth += 1 if marker[0] == "/-" else -1
             else:
-                code.append(piece)
+                marker = re.search(r"/-|--", line[pos:])
+                if not marker:
+                    code.append(line[pos:])
+                    break
+                code.append(line[pos:pos + marker.start()])
+                if marker[0] == "--":
+                    break
+                code.append(" ")
+                depth = 1
+            pos += marker.end()
         line = "".join(code).strip()
         if not line or line in ("module", "prelude"):
             continue
@@ -59,6 +69,8 @@ def header(source):
         module = match[1]
         if module == "Formal" or module.startswith("Formal."):
             deps.add(module.replace(".", "/") + ".lean")
+    if depth:
+        raise ValueError("unterminated block comment in import header")
     return deps, imported
 
 
@@ -160,7 +172,9 @@ def match_receipt(candidates, sha, inputs):
 def report(base, head, peers, directory):
     graph, hashes, shared, options = snapshot(head)
     start = merge_base(base, head)
-    paths = changed(start, head)
+    changes = changed(start, head)
+    paths = {p for p in changes if p.endswith(".lean") and p not in CONFIG}
+    base_changes = changed(start, base) if start != base else {}
     removed = paths - graph.keys()
     logs = receipts(directory)
     entries = {}
@@ -172,12 +186,16 @@ def report(base, head, peers, directory):
         inputs = sorted((p, hashes.get(p)) for p in deps.union(CONFIG))
         digest = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
         row = match_receipt(logs[path], hashes[path], digest)
-        entries[path] = dict(sha256=hashes[path], inputs_sha256=digest,
+        drift = sorted(base_changes.keys() & deps.union(CONFIG))
+        if drift:
+            row.update(status="sync_required", changed_on_base=drift)
+        change = "added" if changes[path] == "A" else "modified"
+        entries[path] = dict(change=change, sha256=hashes[path], inputs_sha256=digest,
                              dependency_count=len(deps) - 1, **row)
     overlap = {}
     for peer in peers:
         other = commit(peer)
-        common = changed(merge_base(base, other), other) & paths
+        common = changed(merge_base(base, other), other).keys() & paths
         if common:
             overlap[other] = sorted(common)
     pending = [p for p, r in entries.items() if r["status"] != "matched"]
