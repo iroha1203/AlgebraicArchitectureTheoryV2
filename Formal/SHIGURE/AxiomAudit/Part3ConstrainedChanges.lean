@@ -729,6 +729,26 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFixedSectionCo
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFixedMatrixCounit
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoefficientRecordedFixed
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFixedChangedSigns
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIteratedFreeColumn
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIncludedColumn
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeColumnUnit
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativePullbackPairHom
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeColumnPair
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeCoefficientBase
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePairRoute
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIdentifiedColumn
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIdentifiedVertexBase
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateUnitRoute
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePairRoutePins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIdentityMarkedArrow
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateReadingMarkedArrow
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateReadingUnit
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateReadingPair
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalUnitArrow
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalPairArrow
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalCoefficientComponents
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComponentIndex
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignModTwoComponents
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4218,7 +4238,39 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAffineCandidate.recordedTests_fixedMatrix,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.coefficientRecordedObject_fixed,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.changedFixed_sign,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.changedFixed_distinct
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.changedFixed_distinct,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram.pullFreeColumn_unit,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram.pullFreeColumn_pair,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.inclusion_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.pullbackPoint_unit,
+  SHIGURE.ConstrainedChanges.literalPair,
+  SHIGURE.ConstrainedChanges.nativePullbackPair_hom,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.pullbackPoint_pair,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.nativeUnit_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.nativePair_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.pairRoute,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.pairAt,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.pairRoute_hom,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.identifiedPoint_unit,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.identifiedPoint_pair,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.identifiedUnit_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.identifiedPair_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.unitRoute,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.unitRoute_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.unitRoute_pin,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.pairRoute_base,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.pairRoute_pin,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.identityMarkedArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.readingMarkedArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.readingUnit,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.readingPair,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalUnitArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalPairArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalUnitComponent,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalPairComponent,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalUnitComponent_index,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalPairComponent_index,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_modTwo_components
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
