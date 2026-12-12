@@ -1,81 +1,87 @@
 # Website Sitemap
 
-この文書は、公開 website の canonical route と役割の一覧(人間向け)である。
-website の設計方針、読者導線、ページネーション、本文成熟度は
-[DESIGN.md](DESIGN.md) に置く。
-
-SEO 用の公開 `sitemap.xml` と `llms.txt` は Eleventy collections からの
-**自動生成物**である(`website/src/sitemap.njk` / `website/src/llms.njk`)。
-route の追加・削除は `website/src/**/index.html` の増減がそのまま反映されるため、
-この文書と手動同期する対象は「役割説明」だけになる。
+この文書は、公開 website（`https://iroha1203.dev/`）の canonical route と役割の一覧である。
+トラッキング Issue: `#7100`。
+SEO 用の `sitemap.xml`・`llms.txt`・`hreflang` は Eleventy collections と URL 規則から自動生成される。
 
 ## 公開設定
 
-- 公開ドメイン: `iroha1203.dev`
-- production base URL: `https://iroha1203.dev/`
-- sitemap / llms: ビルド出力 `_site/sitemap.xml` / `_site/llms.txt`(自動生成)
-- robots file: `website/src/robots.txt`(passthrough)
-- custom domain file: `website/src/CNAME`(passthrough)
+- 公開ドメイン: `iroha1203.dev`（`https://iroha1203.dev/`）
+- 言語方針: **英語（ルート canonical）＋日本語（`/ja/` プレフィックス）の 100% 対称構成**
+- SFT は一時公開対象外（旧 `/sft/*` は `_redirects` で `/vision/` へ 301）
 
-## Canonical Public Routes
+## 1. ホーム配下（ポータル：2つの世界、1人の作者）
 
-英語版が canonical route である。
-日本語は mirror route ではなく、outreach article への導線として扱う。
+| EN Route | JA Route | Layout | Role |
+| --- | --- | --- | --- |
+| `/` | `/ja/` | `portal.njk` | 50/50 スプリットポータル（左：SHIGURE Research / 右：ArchSig v0.6.0）＋ 下段に Featured Outreach & Profile |
+| `/outreach/` | `/ja/outreach/` | `portal.njk` | 論文（Zenodo）・モノグラフ PDF・技術記事（Hashnode / Zenn / Medium）アーカイブ |
 
-| Route | Source file | Role |
-| --- | --- | --- |
-| `/` | `website/src/index.html` | Top page、著者プロフィールの短い導入、AAT / SFT / ArchSig の入口、主要 article への導線。 |
-| `/vision/` | `website/src/vision/index.html` | Research Vision。研究全体目標(`docs/research_goal.md`)の公開版。Rising Sea、なぜ代数幾何か、Atom の純粋性・可搬性、AI 読解×決定論計測、研究計画の連鎖、AAT / SFT / ArchSig への導線。 |
-| `/aat/` | `website/src/aat/index.html` | AAT landing、相対幾何の入力枠(core reading / equation system)、central chain、読書順、Lean status / formal anchors への入口。 |
-| `/aat/atoms-objects-laws/` | `website/src/aat/atoms-objects-laws/index.html` | AAT Part I。Atom 公理系、atom family、architecture object、atom-indexed architectural equation system と law reading、obstruction circuit、lawfulness-zero obstruction。 |
-| `/aat/sites-and-sheaves/` | `website/src/aat/sites-and-sheaves/index.html` | AAT Part II。architecture context category、coverage requirements / overlap package、AAT Grothendieck topology、E-adequate cover、sheaf、descent。 |
-| `/aat/law-algebra-lawful-locus/` | `website/src/aat/law-algebra-lawful-locus/index.html` | AAT Part III。law algebra sheaf、equation witness ideal、obstruction ideal sheaf、lawful locus、affine chart、architecture scheme、equation lawfulness-ideal correspondence。 |
-| `/aat/obstruction-cohomology/` | `website/src/aat/obstruction-cohomology/index.html` | AAT Part IV。cover-relative Čech complex、H^0/H^1/H^2 の読み、hidden coupling、boundary residue。 |
-| `/aat/derived-geometry-repair/` | `website/src/aat/derived-geometry-repair/index.html` | AAT Part V。共通 ambient 上の lawful loci、derived intersection、Tor law conflict、repair transfer、well-founded repair。 |
-| `/aat/singularity-monodromy-stack/` | `website/src/aat/singularity-monodromy-stack/index.html` | AAT Part VI。deformation / obstruction、singularity criterion、monodromy、decomposition stack / gerbe。 |
-| `/aat/representations-periods/` | `website/src/aat/representations-periods/index.html` | AAT Part VII。graph / matrix / analytic representation、period pairing、representation conservativity。 |
-| `/aat/measurement-theory/` | `website/src/aat/measurement-theory/index.html` | AAT Part VIII。measurement profile、finite measurement regime、verdict discipline、finite computability。 |
-| `/aat/evolution-geometry/` | `website/src/aat/evolution-geometry/index.html` | AAT Part IX。architecture evolution profile、trace category、state transition presheaf、temporal descent、dissipative policy。 |
-| `/aat/semantic-repair-saga/` | `website/src/aat/semantic-repair-saga/index.html` | AAT Part X。独立生成された semantic / equation 両側の H^1 比較(SAGA 比較定理)と true sheaf descent による actual global repair。 |
-| `/aat/appendix/` | `website/src/aat/appendix/index.html` | AAT 付録。mathematical ambient、glossary、有限 worked examples(circle SAGA instance 含む)。 |
-| `/aat/related-work/` | `website/src/aat/related-work/index.html` | AAT References。Related work and novelty claim。 |
-| `/aat/status/` | `website/src/aat/status/index.html` | AAT Lean sourceのstatusと、proved / defined only / future obligationの読み方。 |
-| `/aat/formal-anchors/` | `website/src/aat/formal-anchors/index.html` | AAT 章の public claims と代表 Lean declarations の audit index。 |
-| `/sft/` | `website/src/sft/index.html` | SFT overview。短い abstract、章インデックス、status / glossary への入口。 |
-| `/sft/field-and-force/` | `website/src/sft/field-and-force/index.html` | 1. Field and Force。開発組織全体を field of forces として記述する第1部の入口。 |
-| `/sft/field-and-force/field/` | `website/src/sft/field-and-force/field/index.html` | 1-1. Field。コードベースと開発組織を、memory、artifact、agent、governance、feedback からなる development field として扱う。 |
-| `/sft/field-and-force/force/` | `website/src/sft/field-and-force/force/index.html` | 1-2. Force。PRD、issue、spec、review、incident、AI proposal を future operation support に作用する artifact force として扱う。 |
-| `/sft/field-and-force/organization/` | `website/src/sft/field-and-force/organization/index.html` | 1-3. Organization。開発者、AI agent、ownership、communication path、routine、recurrent path を field structure として扱う。 |
-| `/sft/field-and-force/governance/` | `website/src/sft/field-and-force/governance/index.html` | 1-4. Governance。review、CI、operational feedback、governance が future support を更新することを扱う。 |
-| `/sft/computation/` | `website/src/sft/computation/index.html` | 2. Making Software Evolution Computable。ソフトウェア進化を計算可能な対象にする第2部の入口。 |
-| `/sft/computation/interface/` | `website/src/sft/computation/interface/index.html` | 2-1. Interface。SFT の field estimate を AAT projection、ArchSig observation、observation boundary へ接続する。 |
-| `/sft/computation/computational-core/` | `website/src/sft/computation/computational-core/index.html` | 2-2. Computational Core。ArtifactAction、OperationSupport、OperationPolicy、StepRelation、bounded path を SFT 計算の中核として扱う。 |
-| `/sft/computation/forecast-cone/` | `website/src/sft/computation/forecast-cone/index.html` | 2-3. ForecastCone。support と step semantics から、horizon 付きの bounded reachable futures を計算する。 |
-| `/sft/computation/workbench/` | `website/src/sft/computation/workbench/index.html` | 2-4. Workbench。ForecastCone を ConsequenceEnvelope、proposal accounting、ArchSig artifact、calibration hook、計算問題へ接続する。 |
-| `/sft/software-evolution/` | `website/src/sft/software-evolution/index.html` | 3. Software Evolution。governance、attractor engineering、AI proposal policy、lifecycle feedback により field を steer する第3部の入口。 |
-| `/sft/software-evolution/field-shaping/` | `website/src/sft/software-evolution/field-shaping/index.html` | 3-1. Field Shaping。review、CI、type systems、runtime guards、ownership、feedback により support、policy、observation を変形する。 |
-| `/sft/software-evolution/attractor-engineering/` | `website/src/sft/software-evolution/attractor-engineering/index.html` | 3-2. Attractor Engineering。stable regions、design levers、measurement surface により望ましい futures を自然にする。 |
-| `/sft/software-evolution/ai-proposal-governance/` | `website/src/sft/software-evolution/ai-proposal-governance/index.html` | 3-3. AI Proposal Governance。AI-generated proposal support を theorem boundary、shortcut witness、review、CI の中で制御する。 |
-| `/sft/software-evolution/lifecycle-closed-loop/` | `website/src/sft/software-evolution/lifecycle-closed-loop/index.html` | 3-4. Lifecycle and Closed-Loop Evolution。repair、migration、contraction、deletion、posterior update により evolution loop を閉じる。 |
-| `/sft/references/` | `website/src/sft/references/index.html` | SFT reference appendix。formal anchors、research program、glossary への入口。 |
-| `/sft/references/formal-anchors/` | `website/src/sft/references/formal-anchors/index.html` | SFT formal anchors。Lean status、formalized carriers、theorem-shaped surfaces。 |
-| `/sft/references/research-program/` | `website/src/sft/references/research-program/index.html` | SFT research program。workbench、calibration、AI governance benchmark、closed-loop tooling へ進む研究計画。 |
-| `/sft/references/glossary/` | `website/src/sft/references/glossary/index.html` | SFT glossary。field、force、attractor、ForecastCone、ConsequenceEnvelope などの用語境界と参照先。 |
-| `/archsig/` | `website/src/archsig/index.html` | ArchSig v0.5.0 landing。one-cent drift、計測/投影/進化の三分業、Skill 5本、install。 |
-| `/archsig/getting-started/` | `website/src/archsig/getting-started/index.html` | 保証された最初の15分。デモ script 4ステップ、同じ手順を手で、ArchView、自リポジトリへの導線。全コマンド実走確認済み。 |
-| `/archsig/concepts/` | `website/src/archsig/concepts/index.html` | 三層入力の仕様、観測≠判定、5値 verdict、profile 相対性、comparability、判断不能の規則、理論参照への導線。 |
-| `/archsig/contracts/` | `website/src/archsig/contracts/index.html` | 入力 artifact authoring: ArchMap survey、LawPolicy / MeasurementProfile、gate policy、repair plan、validator。 |
-| `/archsig/analyses/` | `website/src/archsig/analyses/index.html` | evaluator カタログ(10本+foundation 行): 各 evaluator の問い・判断不能の条件・理論参照。 |
-| `/archsig/manual/` | `website/src/archsig/manual/index.html` | run directory の読み順(readThisFirst → insight → packet → gate / compare)とタスク別レシピ(CI / PR review / repair)。 |
-| `/archsig/reference/` | `website/src/archsig/reference/index.html` | CLI 10 subcommand、exit code、schema catalog、無互換方針、troubleshooting。 |
-| `/archsig/archview/` | `website/src/archsig/archview/index.html` | ArchView 解説+live demo(one-cent drift の実測3フレーム sequence。viewer assets は `viewer/` passthrough)。 |
-| `/outreach/` | `website/src/outreach/index.html` | Outreach article index と canonical technical pages への戻り導線。 |
+## 2. サイトA：SHIGURE Research（和紙の世界）
 
-## sitemap 対応ルール
+ヘッダーナビ: `Vision` / `Monograph` / `Lean Status` ｜ 右端: `EN / 日本語` + `ArchSig Tool ↗`
 
-- `sitemap.xml` / `llms.txt` は Eleventy collections から自動生成されるため、
-  route の増減で手動更新するファイルはない。
-- route を追加・削除・rename した場合は、この文書の役割一覧を更新し、
-  新ページの front matter に `order`(読書順)と `llmsLabel` を設定する。
-- sitemap に `docs/website/` や GitHub repository 内部文書を載せない。
-- source document への GitHub link は sitemap ではなく、各公開ページ本文の canonical source link として扱う。
+| EN Route | JA Route | Layout | Role |
+| --- | --- | --- | --- |
+| `/vision/` | `/ja/vision/` | `research.njk` | Research Vision（`docs/research_goal.md` 同期） |
+| `/aat/` | `/ja/aat/` | `research.njk` | SHIGURE Monograph トップ（全体像・問いから定理へ・全7部24章目次・PDF 導線） |
+| `/aat/introduction/` | `/ja/aat/introduction/` | `research.njk` (`monographLayout`) | 序論（`introduction.md`） |
+| `/aat/notation/` | `/ja/aat/notation/` | `research.njk` (`monographLayout`) | 共通記号（`notation.md`） |
+| `/aat/ch01-atoms-laws-theories/` | `/ja/aat/ch01-atoms-laws-theories/` | `research.njk` (`monographLayout`) | Part I / Ch. 1: Atoms, Laws, and Theories |
+| `/aat/ch02-models-and-morphisms/` | `/ja/aat/ch02-models-and-morphisms/` | `research.njk` (`monographLayout`) | Part I / Ch. 2: Semantic Objects and Morphisms |
+| `/aat/ch03-contexts-and-local-models/` | `/ja/aat/ch03-contexts-and-local-models/` | `research.njk` (`monographLayout`) | Part I / Ch. 3: Contexts and Local Models |
+| `/aat/ch04-coefficient-realizations/` | `/ja/aat/ch04-coefficient-realizations/` | `research.njk` (`monographLayout`) | Part II / Ch. 4: Coefficient Realizations and Semantic Recovery |
+| `/aat/ch05-quantities-and-law-geometry/` | `/ja/aat/ch05-quantities-and-law-geometry/` | `research.njk` (`monographLayout`) | Part II / Ch. 5: Relative Geometry from Quantities and Laws |
+| `/aat/ch06-families-and-moduli/` | `/ja/aat/ch06-families-and-moduli/` | `research.njk` (`monographLayout`) | Part II / Ch. 6: Families of Structures and Moduli of Realizations |
+| `/aat/ch07-semantic-changes-and-composition/` | `/ja/aat/ch07-semantic-changes-and-composition/` | `research.njk` (`monographLayout`) | Part III / Ch. 7: Semantic-Preserving Changes and Composition |
+| `/aat/ch08-constrained-changes-and-completions/` | `/ja/aat/ch08-constrained-changes-and-completions/` | `research.njk` (`monographLayout`) | Part III / Ch. 8: Constrained Changes and Diagram Completions |
+| `/aat/ch09-quotients-symmetry-and-lifts/` | `/ja/aat/ch09-quotients-symmetry-and-lifts/` | `research.njk` (`monographLayout`) | Part III / Ch. 9: Quotients, Symmetry, and Classification of Lifts |
+| `/aat/ch10-descent-of-realizations-and-changes/` | `/ja/aat/ch10-descent-of-realizations-and-changes/` | `research.njk` (`monographLayout`) | Part IV / Ch. 10: Descent of Realizations and Changes |
+| `/aat/ch11-ariadne-relative-repairs/` | `/ja/aat/ch11-ariadne-relative-repairs/` | `research.njk` (`monographLayout`) | Part IV / Ch. 11: Relative Repairs — Ariadne |
+| `/aat/ch12-deformations-and-obstructions/` | `/ja/aat/ch12-deformations-and-obstructions/` | `research.njk` (`monographLayout`) | Part IV / Ch. 12: Deformations, Singularities, and Obstructions |
+| `/aat/ch13-fragments-and-globalization/` | `/ja/aat/ch13-fragments-and-globalization/` | `research.njk` (`monographLayout`) | Part IV / Ch. 13: From Finite Fragments to Globalization |
+| `/aat/ch14-transport-along-readings/` | `/ja/aat/ch14-transport-along-readings/` | `research.njk` (`monographLayout`) | Part V / Ch. 14: Transport along Readings and Coefficients |
+| `/aat/ch15-generated-comparisons/` | `/ja/aat/ch15-generated-comparisons/` | `research.njk` (`monographLayout`) | Part V / Ch. 15: Generated Comparisons and Normalization |
+| `/aat/ch16-diagnostic-families/` | `/ja/aat/ch16-diagnostic-families/` | `research.njk` (`monographLayout`) | Part V / Ch. 16: Diagnostic Families and Obstruction Comparison |
+| `/aat/ch17-occurrence-identity/` | `/ja/aat/ch17-occurrence-identity/` | `research.njk` (`monographLayout`) | Part VI / Ch. 17: Occurrence Identity and Observation Vocabulary |
+| `/aat/ch18-partial-presentations/` | `/ja/aat/ch18-partial-presentations/` | `research.njk` (`monographLayout`) | Part VI / Ch. 18: Partial Presentations, Missing Data, and Open Domains |
+| `/aat/ch19-observation-revision/` | `/ja/aat/ch19-observation-revision/` | `research.njk` (`monographLayout`) | Part VI / Ch. 19: Observation Revision, Invalidation, and Multi-Source Integration |
+| `/aat/ch20-observation-sufficiency/` | `/ja/aat/ch20-observation-sufficiency/` | `research.njk` (`monographLayout`) | Part VI / Ch. 20: Observation Sufficiency and Selection |
+| `/aat/ch21-repair-and-observation/` | `/ja/aat/ch21-repair-and-observation/` | `research.njk` (`monographLayout`) | Part VI / Ch. 21: Repair and Observation |
+| `/aat/ch22-reconstruction-from-local-models/` | `/ja/aat/ch22-reconstruction-from-local-models/` | `research.njk` (`monographLayout`) | Part VII / Ch. 22: Reconstruction from Local Models |
+| `/aat/ch23-finite-determination/` | `/ja/aat/ch23-finite-determination/` | `research.njk` (`monographLayout`) | Part VII / Ch. 23: Finite Determination and Minimal Realizations |
+| `/aat/ch24-uniform-finiteness/` | `/ja/aat/ch24-uniform-finiteness/` | `research.njk` (`monographLayout`) | Part VII / Ch. 24: Uniform Finiteness of Polynomial Operations |
+| `/aat/appendix-a-positive-logic/` | `/ja/aat/appendix-a-positive-logic/` | `research.njk` (`monographLayout`) | Appendix A: Positive Logic Deduction and Soundness |
+| `/aat/appendix-b-coefficients-and-descent/` | `/ja/aat/appendix-b-coefficients-and-descent/` | `research.njk` (`monographLayout`) | Appendix B: Coefficients, Affine Constructions, and Descent |
+| `/aat/appendix-c-homological-constructions/` | `/ja/aat/appendix-c-homological-constructions/` | `research.njk` (`monographLayout`) | Appendix C: Homological Constructions and Integer Obstructions |
+| `/aat/appendix-d-finite-roots-and-stalks/` | `/ja/aat/appendix-d-finite-roots-and-stalks/` | `research.njk` (`monographLayout`) | Appendix D: Finite Root Schemes, Diagnostic Dimension, and Descent |
+| `/aat/appendix-e-change-paths-and-costs/` | `/ja/aat/appendix-e-change-paths-and-costs/` | `research.njk` (`monographLayout`) | Appendix E: Change Paths, Migration Width, and Costs |
+| `/aat/related-work/` | `/ja/aat/related-work/` | `research.njk` (`monographLayout`) | Related Work and Novelty |
+| `/aat/status/` | `/ja/aat/status/` | `research.njk` | Lean 4 Verification Status（`Formal/SHIGURE/` 基準） |
+| `/aat/formal-anchors/` | `/ja/aat/formal-anchors/` | `research.njk` | Formal Anchors Audit Index（定理 ↔ Lean 宣言対応表） |
+
+## 3. サイトB：ArchSig v0.6.0（現代和建築のプロダクトサイト）
+
+ヘッダーナビ: `Why` / `Architecture` / `Quick Start` / `SKILLs` / `Docs` ｜ 右端: `EN / 日本語` + `Research ↗`
+
+### プロダクト面（5ページ × 日英）
+
+| EN Route | JA Route | Layout | Role |
+| --- | --- | --- | --- |
+| `/archsig/` | `/ja/archsig/` | `archsig.njk` | Landing（ヒーロー・ライブタブ標本・4大機能・比較表・6 SKILLs・インストール） |
+| `/archsig/why/` | `/ja/archsig/why/` | `archsig.njk` | Why ArchSig?（`WHY_ARCHSIG.{md,jp.md}`） |
+| `/archsig/architecture/` | `/ja/archsig/architecture/` | `archsig.njk` | Architecture（三層分離・Unified DSL 7プリミティブ・Rust SHIGURE エンジン・`archsig.lock` SSOT） |
+| `/archsig/quickstart/` | `/ja/archsig/quickstart/` | `archsig.njk` | Quick Start（最初の15分・billing デモ：`02-quickstart.md`） |
+| `/archsig/skills/` | `/ja/archsig/skills/` | `archsig.njk` | Bundled SKILLs（6本の同梱 SKILL ガイド・選択マトリクス・`archsig-visualize` 可視化デモ統合） |
+
+### Docs ハブ（左サイドバー付き・7ページ × 日英）
+
+| EN Route | JA Route | Layout | Role |
+| --- | --- | --- | --- |
+| `/archsig/docs/` | `/ja/archsig/docs/` | `archsig.njk` (`docsLayout`) | Docs トップ（目的別読み順ガイド） |
+| `/archsig/docs/concepts/` | `/ja/archsig/docs/concepts/` | `archsig.njk` (`docsLayout`) | Concepts（三層分離・SSOT/`archsig.lock`・`undetermined` 規律） |
+| `/archsig/docs/dsl/` | `/ja/archsig/docs/dsl/` | `archsig.njk` (`docsLayout`) | Unified DSL & I/O（`.atoms` / `.law` / `.archmap` / `archsig.response/1`） |
+| `/archsig/docs/use-cases/` | `/ja/archsig/docs/use-cases/` | `archsig.njk` (`docsLayout`) | Use Cases（仕様検証・複数PRマージ・修復探索・段階移行） |
+| `/archsig/docs/tla/` | `/ja/archsig/docs/tla/` | `archsig.njk` (`docsLayout`) | TLA+ Bridge（`archsig tla export / ingest`） |
+| `/archsig/docs/cli/` | `/ja/archsig/docs/cli/` | `archsig.njk` (`docsLayout`) | CLI Reference（16コマンド・終了コード・スキーマ） |
+| `/archsig/docs/troubleshooting/` | `/ja/archsig/docs/troubleshooting/` | `archsig.njk` (`docsLayout`) | Troubleshooting（よくある詰まりと対処） |

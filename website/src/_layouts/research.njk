@@ -1,0 +1,168 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set langPrefix = '/ja' if isJaPage else '' -%}
+<!doctype html>
+<html lang="{{ langCode }}">
+  <head>
+{% include "head-common.njk" %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/research.css">
+  </head>
+  <body data-world="research" class="surface-washi">
+    <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <line x1="6" y1="3" x2="4" y2="21" opacity="0.5"/>
+              <line x1="12" y1="2" x2="10" y2="22"/>
+              <line x1="18" y1="4" x2="16" y2="20" opacity="0.5"/>
+            </svg>
+          </span>
+          <span>AAT <span class="brand-sub">Research</span></span>
+        </a>
+
+        <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Toggle navigation">Menu</button>
+
+        <nav class="nav-links" data-nav-links aria-label="{{ '研究サイトナビゲーション' if isJaPage else 'Research navigation' }}">
+          <a href="{{ (langPrefix + '/vision/') | relTo(page.url) }}"{% if navSection == 'vision' %} aria-current="page"{% endif %}>{{ '研究ビジョン' if isJaPage else 'Vision' }}</a>
+          <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}"{% if navSection == 'aat' %} aria-current="page"{% endif %}>{{ 'モノグラフ' if isJaPage else 'Monograph' }}</a>
+          <a href="{{ (langPrefix + '/aat/status/') | relTo(page.url) }}"{% if navSection == 'status' %} aria-current="page"{% endif %}>{{ 'Lean 4 Status' if isJaPage else 'Lean Status' }}</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" aria-label="Language">
+            {%- if isJaPage %}
+            <a href="{{ altUrl | relTo(page.url) }}">EN</a>
+            <span class="lang-active" aria-current="true">日本語</span>
+            {%- else %}
+            <span class="lang-active" aria-current="true">EN</span>
+            <a href="{{ altUrl | relTo(page.url) }}">日本語</a>
+            {%- endif %}
+          </div>
+          <a class="portal-link" href="{{ (langPrefix + '/') | relTo(page.url) }}">Portal</a>
+          <a class="world-switch world-switch-to-arch" href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig Tool ↗</a>
+        </div>
+      </div>
+    </header>
+
+{%- if monographLayout %}
+    {%- set pn = aatNav | prevNext(page.url, langCode) %}
+    <div class="monograph-shell">
+      <aside class="mono-sidebar" aria-label="{{ 'SHIGURE モノグラフ目次' if isJaPage else 'SHIGURE Monograph Contents' }}">
+        {%- for grp in aatNav %}
+        <div class="mono-part-group">
+          <p class="mono-part-label">{{ grp.groupJa if isJaPage else grp.groupEn }}</p>
+          <ul class="mono-nav-list">
+            {%- for item in grp.items %}
+            {%- set itemUrl = langPrefix + item.path %}
+            <li>
+              <a href="{{ itemUrl | relTo(page.url) }}"{% if page.url == itemUrl %} aria-current="page"{% endif %}>
+                {{ item.ja if isJaPage else item.en }}
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+        {%- endfor %}
+      </aside>
+
+      <main id="main" class="mono-article">
+        <header class="mono-hero">
+          {%- if eyebrow %}<span class="coord">{{ eyebrow }}</span>{% endif %}
+          <h1>{{ heading or title }}</h1>
+          {%- if abstract %}<p class="mono-abstract">{{ abstract }}</p>{% endif %}
+        </header>
+
+{{ content | safe }}
+
+        {%- if pn.prev or pn.next %}
+        <nav class="page-nav" aria-label="{{ '前後の章' if isJaPage else 'Chapter pagination' }}">
+          <div>
+            {%- if pn.prev %}
+            <a href="{{ pn.prev.url | relTo(page.url) }}">
+              <span class="page-nav-dir">← {{ '前の章' if isJaPage else 'Previous' }}</span>
+              <span class="page-nav-title">{{ pn.prev.title }}</span>
+            </a>
+            {%- endif %}
+          </div>
+          <div class="page-nav-next">
+            {%- if pn.next %}
+            <a href="{{ pn.next.url | relTo(page.url) }}">
+              <span class="page-nav-dir">{{ '次の章' if isJaPage else 'Next' }} →</span>
+              <span class="page-nav-title">{{ pn.next.title }}</span>
+            </a>
+            {%- endif %}
+          </div>
+        </nav>
+        {%- endif %}
+      </main>
+
+      <aside class="mono-rail" aria-label="{{ 'ページ情報' if isJaPage else 'Chapter metadata' }}">
+        <div class="rail-card">
+          <h3>{{ 'このページの目次' if isJaPage else 'On This Page' }}</h3>
+          <ul class="rail-toc" data-auto-toc></ul>
+        </div>
+        {%- if leanStatus %}
+        <div class="rail-card">
+          <h3>Lean 4 Status</h3>
+          <p style="margin:0 0 8px; color:var(--sumi-soft);"><code>Formal/SHIGURE/</code></p>
+          <span class="status-pill status-verified"><span class="status-dot"></span>{{ leanStatus }}</span>
+        </div>
+        {%- endif %}
+        <div class="rail-card">
+          <h3>{{ '関連リンク' if isJaPage else 'Editions & Links' }}</h3>
+          <ul class="rail-toc">
+            <li><a href="{{ altUrl | relTo(page.url) }}">{{ 'Read in English' if isJaPage else '日本語版を読む' }}</a></li>
+            {%- if sourcePath %}
+            <li><a href="{{ site.repository }}/blob/main/{{ sourcePath }}" target="_blank" rel="noopener noreferrer">{{ 'GitHub 原本' if isJaPage else 'Japanese Source (GitHub)' }}</a></li>
+            {%- endif %}
+            <li><a href="{{ (langPrefix + '/aat/status/') | relTo(page.url) }}">{{ 'Lean 4 証明状況' if isJaPage else 'Lean 4 Status' }}</a></li>
+            <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ 'ArchSig エンジンへ →' if isJaPage else 'See in ArchSig Engine →' }}</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+{%- else %}
+    <div class="research-shell">
+      <main id="main" class="mono-article">
+        <header class="mono-hero">
+          {%- if eyebrow %}<span class="coord">{{ eyebrow }}</span>{% endif %}
+          <h1>{{ heading or title }}</h1>
+          {%- if abstract %}<p class="mono-abstract">{{ abstract }}</p>{% endif %}
+        </header>
+{{ content | safe }}
+      </main>
+      <aside class="mono-rail" aria-label="{{ 'ページ情報' if isJaPage else 'Page metadata' }}">
+        <div class="rail-card">
+          <h3>{{ 'このページの目次' if isJaPage else 'On This Page' }}</h3>
+          <ul class="rail-toc" data-auto-toc></ul>
+        </div>
+        <div class="rail-card">
+          <h3>AAT Research</h3>
+          <ul class="rail-toc">
+            <li><a href="{{ (langPrefix + '/vision/') | relTo(page.url) }}">{{ '研究ビジョン' if isJaPage else 'Research Vision' }}</a></li>
+            <li><a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">{{ 'AAT モノグラフ (SHIGURE)' if isJaPage else 'AAT Monograph (SHIGURE)' }}</a></li>
+            <li><a href="{{ (langPrefix + '/aat/status/') | relTo(page.url) }}">{{ 'Lean 4 証明状況' if isJaPage else 'Lean 4 Status' }}</a></li>
+            <li><a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">{{ 'ArchSig v0.6.0 へ ↗' if isJaPage else 'ArchSig v0.6.0 ↗' }}</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+{%- endif %}
+
+    <footer class="footer-washi">
+      <div class="footer-inner">
+        <span>AAT — Algebraic Architecture Theory (SHIGURE) · {{ site.author }} ({{ site.handle }})</span>
+        <span>
+          <a href="{{ (langPrefix + '/') | relTo(page.url) }}">← Portal</a> ·
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a> ·
+          <a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig Tool ↗</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

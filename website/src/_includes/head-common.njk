@@ -1,0 +1,52 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set enUrl = altUrl if isJaPage else page.url -%}
+{%- set jaUrl = page.url if isJaPage else altUrl -%}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ description }}">
+    <title>{{ title }}</title>
+    <meta property="og:site_name" content="{{ site.name }}">
+    <meta property="og:type" content="{{ 'website' if (page.url == '/' or page.url == '/ja/') else 'article' }}">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="{{ ogDescription or description }}">
+    <meta property="og:url" content="{{ site.url }}{{ page.url }}">
+    <meta property="og:image" content="{{ site.url }}{{ site.ogImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ title }}">
+    <meta name="twitter:description" content="{{ twitterDescription or ogDescription or description }}">
+    <meta name="twitter:image" content="{{ site.url }}{{ site.ogImage }}">
+    <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+    <link rel="alternate" hreflang="en" href="{{ site.url }}{{ enUrl }}">
+    <link rel="alternate" hreflang="ja" href="{{ site.url }}{{ jaUrl }}">
+    <link rel="alternate" hreflang="x-default" href="{{ site.url }}{{ enUrl }}">
+    <link rel="icon" href="{{ prefix }}assets/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="{{ prefix }}assets/favicon-16.png" sizes="16x16" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;family=Shippori+Mincho:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap"
+      rel="stylesheet"
+    >
+    <link rel="stylesheet" href="{{ prefix }}assets/css/tokens.css">
+    <link rel="stylesheet" href="{{ prefix }}assets/css/base.css">
+{%- if katex %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+      onload="renderMathInElement(document.body, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true}, {left: '$', right: '$', display: false}, {left: '\\(', right: '\\)', display: false}], throwOnError: false });"
+    ></script>
+{%- endif %}
+    <script defer src="{{ prefix }}assets/site.js"></script>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ site.gaId }}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', '{{ site.gaId }}');
+    </script>

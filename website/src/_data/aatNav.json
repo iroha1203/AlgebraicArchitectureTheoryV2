@@ -1,0 +1,91 @@
+[
+  {
+    "groupEn": "Front Matter",
+    "groupJa": "導入・記号",
+    "items": [
+      { "path": "/aat/", "en": "Monograph Overview", "ja": "モノグラフ概要" },
+      { "path": "/aat/introduction/", "en": "Introduction", "ja": "序論" },
+      { "path": "/aat/notation/", "en": "Common Notation", "ja": "共通記号" }
+    ]
+  },
+  {
+    "groupEn": "Part I · Foundations of Laws",
+    "groupJa": "第I部 Lawと意味の基礎",
+    "items": [
+      { "path": "/aat/ch01-atoms-laws-theories/", "en": "1. Atoms, Laws & Theories", "ja": "1. Atom・Law・理論の指定" },
+      { "path": "/aat/ch02-models-and-morphisms/", "en": "2. Semantic Objects & Morphisms", "ja": "2. 意味の対象と射" },
+      { "path": "/aat/ch03-contexts-and-local-models/", "en": "3. Contexts & Local Models", "ja": "3. 文脈と局所モデル" }
+    ]
+  },
+  {
+    "groupEn": "Part II · Families & Law Geometry",
+    "groupJa": "第II部 実現の族とLawの幾何",
+    "items": [
+      { "path": "/aat/ch04-coefficient-realizations/", "en": "4. Coefficient Realizations", "ja": "4. 係数的実現と意味の回復" },
+      { "path": "/aat/ch05-quantities-and-law-geometry/", "en": "5. Quantities & Law Geometry", "ja": "5. 量とLawから生じる相対幾何" },
+      { "path": "/aat/ch06-families-and-moduli/", "en": "6. Families & Moduli", "ja": "6. 構造の族と実現のモジュライ" }
+    ]
+  },
+  {
+    "groupEn": "Part III · Semantic Changes",
+    "groupJa": "第III部 意味を保つ変更の全体",
+    "items": [
+      { "path": "/aat/ch07-semantic-changes-and-composition/", "en": "7. Semantic Changes & Composition", "ja": "7. 意味保存変更と合成の幾何" },
+      { "path": "/aat/ch08-constrained-changes-and-completions/", "en": "8. Constrained Changes", "ja": "8. 条件を満たす変更と図式補完" },
+      { "path": "/aat/ch09-quotients-symmetry-and-lifts/", "en": "9. Quotients, Symmetry & Lifts", "ja": "9. 商・対称性・持ち上げの分類" }
+    ]
+  },
+  {
+    "groupEn": "Part IV · Repair & Obstruction",
+    "groupJa": "第IV部 局所変更・修復・障害",
+    "items": [
+      { "path": "/aat/ch10-descent-of-realizations-and-changes/", "en": "10. Descent of Realizations", "ja": "10. 実現と変更のdescent" },
+      { "path": "/aat/ch11-ariadne-relative-repairs/", "en": "11. Relative Repairs — Ariadne", "ja": "11. 相対修復の全体――アリアドネ" },
+      { "path": "/aat/ch12-deformations-and-obstructions/", "en": "12. Deformations & Obstructions", "ja": "12. 変形・特異性・修復の障害" },
+      { "path": "/aat/ch13-fragments-and-globalization/", "en": "13. Fragments to Globalization", "ja": "13. 有限部分から大域へ" }
+    ]
+  },
+  {
+    "groupEn": "Part V · Transport & Diagnostics",
+    "groupJa": "第V部 輸送・比較・診断",
+    "items": [
+      { "path": "/aat/ch14-transport-along-readings/", "en": "14. Transport along Readings", "ja": "14. readingと係数に沿う輸送" },
+      { "path": "/aat/ch15-generated-comparisons/", "en": "15. Generated Comparisons", "ja": "15. 生成比較と正規化" },
+      { "path": "/aat/ch16-diagnostic-families/", "en": "16. Diagnostic Families", "ja": "16. 診断の族と障害の比較" }
+    ]
+  },
+  {
+    "groupEn": "Part VI · Observation & Information",
+    "groupJa": "第VI部 観測と必要情報",
+    "items": [
+      { "path": "/aat/ch17-occurrence-identity/", "en": "17. Occurrence Identity", "ja": "17. 出現の同定と観測語彙" },
+      { "path": "/aat/ch18-partial-presentations/", "en": "18. Partial Presentations", "ja": "18. 部分提示・欠測と開領域" },
+      { "path": "/aat/ch19-observation-revision/", "en": "19. Revision & Multi-Source", "ja": "19. 観測改訂・無効化・多源統合" },
+      { "path": "/aat/ch20-observation-sufficiency/", "en": "20. Observation Sufficiency", "ja": "20. 観測の十分性と選択" },
+      { "path": "/aat/ch21-repair-and-observation/", "en": "21. Repair & Observation", "ja": "21. 修復と観測" }
+    ]
+  },
+  {
+    "groupEn": "Part VII · Reconstruction",
+    "groupJa": "第VII部 再構成と有限決定",
+    "items": [
+      { "path": "/aat/ch22-reconstruction-from-local-models/", "en": "22. Reconstruction from Locals", "ja": "22. 局所モデルからの再構成" },
+      { "path": "/aat/ch23-finite-determination/", "en": "23. Finite Determination", "ja": "23. 有限決定と最小実現の復元" },
+      { "path": "/aat/ch24-uniform-finiteness/", "en": "24. Uniform Finiteness", "ja": "24. 全域多項式操作の一様有限性" }
+    ]
+  },
+  {
+    "groupEn": "Appendices & Audit",
+    "groupJa": "付録・形式化監査",
+    "items": [
+      { "path": "/aat/appendix-a-positive-logic/", "en": "Appendix A · Positive Logic", "ja": "付録A 正の論理の導出と健全性" },
+      { "path": "/aat/appendix-b-coefficients-and-descent/", "en": "Appendix B · Coefficients & Descent", "ja": "付録B 係数・アフィン構成・descent" },
+      { "path": "/aat/appendix-c-homological-constructions/", "en": "Appendix C · Homological Constructions", "ja": "付録C 関係・解消・整数障害" },
+      { "path": "/aat/appendix-d-finite-roots-and-stalks/", "en": "Appendix D · Finite Roots & Stalks", "ja": "付録D 有限根スキーム・診断次元" },
+      { "path": "/aat/appendix-e-change-paths-and-costs/", "en": "Appendix E · Change Paths & Costs", "ja": "付録E 変更経路・移行幅・費用" },
+      { "path": "/aat/related-work/", "en": "Related Work & Novelty", "ja": "関連研究と新規性" },
+      { "path": "/aat/status/", "en": "Lean 4 Status", "ja": "Lean 4 証明状況" },
+      { "path": "/aat/formal-anchors/", "en": "Formal Anchors Audit", "ja": "Formal Anchors 監査索引" }
+    ]
+  }
+]

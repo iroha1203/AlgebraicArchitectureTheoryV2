@@ -1,0 +1,99 @@
+---json
+{
+  "layout": "portal.njk",
+  "lang": "ja",
+  "title": "Outreach — 論文・技術記事 | iroha1203.dev",
+  "description": "Zenodo プレプリント、Zenn 日本語記事、Hashnode 英語記事、Medium エッセイの一覧。",
+  "order": 6,
+  "llmsLabel": "Outreach Archive (JA)"
+}
+---
+    <div class="outreach-shell">
+      <header class="outreach-hero">
+        <span class="coord">HOME // OUTREACH ARCHIVE</span>
+        <h1>論文・プレプリント・技術記事</h1>
+        <p style="font-family:var(--font-serif); color:var(--sumi-soft); margin:0; max-width:64ch;">
+          SHIGURE Research と ArchSig の双方にまたがる、Zenodo プレプリント・Zenn・Hashnode・Medium の公開記事アーカイブです。
+        </p>
+      </header>
+
+      <section class="outreach-section" id="paper">
+        <h2>論文・プレプリント</h2>
+        <ul class="outreach-list">
+          <li>
+            <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">
+              SAGA: A Comparison Theorem for Local-to-Global Software Architecture
+            </a>
+            <p>
+              Preprint, Zenodo, 2026（CC BY 4.0 · DOI: <code>10.5281/zenodo.21603761</code>）。
+              修復の言葉で測る障害と方程式の言葉で測る障害が同じコホモロジー類になる比較定理を Lean 4 で証明し、
+              実在マイクロサービス train-ticket（42サービス）で計測した最初の論文。
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="outreach-section" id="japanese">
+        <h2>日本語記事（Zenn）</h2>
+        <ul class="outreach-list">
+          <li>
+            <a href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">ArchSig v0.6.0 をリリースしました — 守りたい性質を「計算可能」にする新しいツール</a>
+            <p>守りたい性質を Law として記述し、言語に依存せず検証・観測計画・修復・複数 PR 合流までを SHIGURE エンジンで一貫して計算する Rust 製 CLI ツールのリリース記事。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/496cff14471f5a" target="_blank" rel="noopener noreferrer">【Atlas定理】反証4回・Lean 13,000行の末に掴んだ解像度不変性定理</a>
+            <p>診断は観測の解像度に依らない ―― AI エージェントループが4回の反証と no-go を経て実働5日で証明を登り切るまでの記録。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/2591fb5c16f884" target="_blank" rel="noopener noreferrer">【Lean最適化】約40分かかっていたCIを劇的に改善した話</a>
+            <p>41分かかっていた Lean 4 CI を3ラウンドの計測主導改善で12分まで短縮した記録。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/084d26f42dde32" target="_blank" rel="noopener noreferrer">[論文解説]SAGA比較定理の論文プレプリントを公開しました</a>
+            <p>Zenodo 公開プレプリントの日本語解説。中心定理を「二つの測り方の一致」として解説。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/1cb68cbdc71734" target="_blank" rel="noopener noreferrer">SAGAの喜望峰 — コホモロジーが捉えた1セント</a>
+            <p>train-ticket で1セント未満のずれを非零コホモロジー類として捉え、修復ループを一周したドッグフーディング報告。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/27d3d934b10fd5" target="_blank" rel="noopener noreferrer">ソフトウェア工学のRising Sea — 代数幾何でソフトウェア工学を作り直す</a>
+            <p>なぜ代数幾何なのかをグロタンディークの「上昇する海」から語る研究姿勢の解説。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/31b2683d4828fa" target="_blank" rel="noopener noreferrer">SAGA定理 — ソフトウェアアーキテクチャが本物の代数幾何になった日</a>
+            <p>局所修復の貼り合わせを descent として読み、障害がコホモロジー類になるまでの物語。</p>
+          </li>
+          <li>
+            <a href="https://zenn.dev/iroha1203/articles/93ee3d4c5d5174" target="_blank" rel="noopener noreferrer">五反田式: スティグマジーを応用した自律型マルチエージェントシステム【日本語訳】</a>
+            <p>リポジトリ上の痕跡を介したスティグマジー協調による自律型マルチエージェント運用。</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="outreach-section" id="blogs">
+        <h2>英語記事・エッセイ（Hashnode / Medium）</h2>
+        <ul class="outreach-list">
+          <li>
+            <a href="https://blog.iroha1203.dev/atlas-theorem-how-far-can-you-zoom-out" target="_blank" rel="noopener noreferrer">Atlas Theorem: How Far Can You Zoom Out?</a>
+            <p>Atlas 定理の英語速報（Hashnode）。</p>
+          </li>
+          <li>
+            <a href="https://blog.iroha1203.dev/taming-a-40-minute-lean-ci" target="_blank" rel="noopener noreferrer">Taming a 40-Minute Lean CI: Three Rounds, Three Wrong Suspects</a>
+            <p>Lean 4 CI 最適化の英語記事（Hashnode）。</p>
+          </li>
+          <li>
+            <a href="https://blog.iroha1203.dev/two-rulers-one-reading" target="_blank" rel="noopener noreferrer">The SAGA Comparison Theorem Preprint Is Out: Two Rulers, One Reading</a>
+            <p>SAGA 比較定理プレプリントの英語解説（Hashnode）。</p>
+          </li>
+          <li>
+            <a href="https://ideal.iroha1203.dev/thursday-morning-and-grothendieck-05c0fec11561" target="_blank" rel="noopener noreferrer">Thursday Morning and Grothendieck (Spec Z)</a>
+            <p>Medium 連載「Spec Z」エッセイ：局所最適が得意な AI と、基礎から空間を築く大域の仕事。</p>
+          </li>
+          <li>
+            <a href="https://ideal.iroha1203.dev/spec-z-and-ideals-030b1e3720d2" target="_blank" rel="noopener noreferrer">Spec Z and Ideals (Spec Z)</a>
+            <p>Medium 連載「Spec Z」第1回エッセイ。</p>
+          </li>
+        </ul>
+      </section>
+    </div>

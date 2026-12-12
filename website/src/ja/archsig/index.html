@@ -1,0 +1,174 @@
+---json
+{
+  "layout": "archsig.njk",
+  "lang": "ja",
+  "navSection": "overview",
+  "title": "ArchSig v0.6.0 — SHIGURE エンジン搭載の決定論的アーキテクチャ計算 CLI",
+  "description": "守りたい性質を Law に記述し、SHIGURE エンジンで整合性検証・複数 PR マージ判定・最小修復探索・TLA+ 連携を実行する Rust 単体バイナリ CLI。",
+  "order": 250,
+  "llmsLabel": "ArchSig v0.6.0 Landing (JA)"
+}
+---
+    <section class="arch-hero surface-arch-dark">
+      <div class="arch-shell">
+        <div class="arch-meta-strip">
+          <span class="version-badge">{{ site.archsigVersion }}</span>
+          <span class="coord">CORE: SHIGURE ENGINE (RUST)</span>
+          <span class="coord">CLI: 16 コマンド</span>
+          <span class="coord">SKILLS: 同梱 6 本</span>
+        </div>
+
+        <div class="arch-hero-grid">
+          <div>
+            <h1 class="arch-title" style="line-height: 1.24;">守りたい性質を Law に書く。<br>整合性検証から修復探索まで。</h1>
+            <p class="arch-lede">
+              <strong>ArchSig</strong> は <strong>SHIGURE エンジン</strong>を搭載した高速な単体 Rust バイナリ CLI です。
+              ソースコードの観測（静的解析＋同梱 SKILL 6本による LLM 意味読解）と厳密計算を分離し、
+              要件検証・複数 PR 同時マージ判定・最小修復探索・TLA+ 双方向連携を再現可能な証拠つきで実行します。
+            </p>
+
+            <div class="install-box">
+              <code>cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</code>
+              <button class="copy-btn" type="button" data-copy-text="cargo build --manifest-path tools/archsig/Cargo.toml --release --locked">Copy</button>
+            </div>
+
+            <div class="pane-actions">
+              <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
+              <a class="btn btn-arch-ghost" href="quickstart/">クイックスタート（15分）→</a>
+              <a class="btn btn-arch-ghost" href="architecture/">アーキテクチャ</a>
+            </div>
+          </div>
+
+          <div class="arch-tabs">
+            <div class="arch-tab-list" role="tablist" aria-label="ArchSig v0.6.0 標本">
+              <button class="arch-tab-btn" role="tab" aria-selected="true" data-tab="dsl">01. Unified DSL</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="cli">02. 検証と修復</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="skills">03. 同梱 SKILL 6本</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="tla">04. TLA+ 連携</button>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="dsl">
+<pre><span class="tok-muted">// schemas/billing.atoms</span>
+<span class="tok-kw">schema</span> <span class="tok-type">Billing</span> <span class="tok-kw">version</span> 1 {
+  <span class="tok-kw">entity</span> Invoice <span class="tok-str">"invoice"</span> {
+    subtotal: <span class="tok-type">Q</span>; discount: <span class="tok-type">Q</span>; total: <span class="tok-type">Q</span>;
+  }
+}
+
+<span class="tok-muted">// laws/billing.law</span>
+<span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
+  <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+  }
+}</pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="cli" hidden>
+<pre><span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
+<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
+
+<span class="tok-muted">$ archsig solve --workspace archsig.workspace --optimize</span>
+<span class="tok-type">✓ candidate #1</span>  inv_1.total := 700     <span class="tok-muted">変更コスト 1 · BillingRules 維持</span>
+<span class="tok-type">✓ candidate #2</span>  inv_1.discount := 200  <span class="tok-muted">変更コスト 1 · BillingRules 維持</span></pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="skills" hidden>
+<pre><span class="tok-type">archsig-help</span>            迷ったときの相談役（最適な SKILL・DSL・コマンドを提案）
+<span class="tok-type">archsig-spec-check</span>      仕様・PRD・設計規約に対するコードの整合検証
+<span class="tok-type">archsig-diff-check</span>      PR やローカル差分の既存ワークスペース検証
+<span class="tok-type">archsig-design-explore</span>  修復候補・設計案・段階移行の探索
+<span class="tok-type">archsig-visualize</span>       単体 HTML 可視化（Layer 1 コード＋Layer 2+ 幾何）
+<span class="tok-type">archsig-observe</span>         大規模モデリング・TLA+ 往復・全16コマンド対応</pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="tla" hidden>
+<pre><span class="tok-muted"># 状態遷移と並行動作を TLA+ へ出力して TLC モデル検査</span>
+$ archsig tla export --workspace archsig.workspace --out tla/
+<span class="tok-type">✓ exported</span>  tla/OrderFlow.tla  tla/OrderFlow.cfg
+
+<span class="tok-muted"># TLC の合格結果や反例トレースを来歴つきで取り込み</span>
+$ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
+<span class="tok-type">✓ ingested</span>  provenance=tlc_model_check · linked to archsig.lock</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-light-band surface-arch-light">
+      <div class="arch-shell">
+        <div class="arch-section-head">
+          <div>
+            <span class="coord">PLAN // SEC. 01 — CORE CAPABILITIES</span>
+            <h2>言語非依存で動く、4つの決定論的ワークフロー。</h2>
+          </div>
+          <span class="coord">SSOT: ソースコード + ARCHSIG.LOCK</span>
+        </div>
+
+        <div class="cap-grid">
+          <div class="cap-cell">
+            <span class="coord">01 // VERIFY &amp; PLAN OBSERVATION</span>
+            <h3>仕様・ビジネス不変条件・設計規約の検証</h3>
+            <p>割引上限・請求整合・API 互換境界・マイクロサービス間の整合性を 1 始まりのソース行番号つき証拠で検証。観測不足は推測せず <code>undetermined</code> と次に読むべき最小項目を返します。</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig verify</span>
+              <span class="cmd-chip">archsig plan-obs</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">02 // MULTI-PR &amp; MIGRATION COMPOSITION</span>
+            <h3>複数 PR の同時マージ判定と段階移行の検証</h3>
+            <p>複数チームや AI エージェントの並行変更が Law を壊さず合流できるか（<code>--merge</code>）、公開境界を保った内部置換や段階移行の妥当性を計算します。</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig compose --merge</span>
+              <span class="cmd-chip">--assemble</span>
+              <span class="cmd-chip">--migrate</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">03 // ARIADNE REPAIR SEARCH</span>
+            <h3>Law を保つ最小修復候補の探索と不能原因の診断</h3>
+            <p>固定部分と変更許可範囲を宣言すると、すべての Law を満たす具体候補を列挙・最適化。解がない場合は <code>--diagnose</code> / <code>--why-not</code> で原因を特定します。</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig solve --optimize</span>
+              <span class="cmd-chip">--diagnose</span>
+              <span class="cmd-chip">archsig diff</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">04 // STATIC ANALYSIS &amp; TLA+ ROUND-TRIP</span>
+            <h3>静的解析の取り込みと TLA+ 双方向連携</h3>
+            <p>コンパイラやリンタの確定事実と LLM 読解候補を来歴分離したまま突き合わせ（<code>triage</code>）、並行状態遷移は TLA+ (TLC) へ出力・反例取り込みまで往復します。</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig triage</span>
+              <span class="cmd-chip">archsig tla export</span>
+              <span class="cmd-chip">archsig tla ingest</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-hero surface-arch-dark">
+      <div class="arch-shell">
+        <span class="coord">SECTION // SEC. 02 — JUDGMENT DISCIPLINE</span>
+        <h2 style="margin: 8px 0 6px; font-size: 1.65rem;">「未観測」と「問題なし（0）」を決して混同しない。</h2>
+        <div class="verdict-strip">
+          <div class="verdict-card">
+            <span class="status-pill status-verified"><span class="status-dot"></span>verified · 青磁</span>
+            <p>必要な Atom がすべて観測され、選択した Law の成立が監査可能な証拠つきで確定した状態。</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-violated"><span class="status-dot"></span>violated · 朱</span>
+            <p>1始まりのソース行範囲と来歴つきで、Law に反する具体的反例が確定した状態。</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · 山吹</span>
+            <p>判定に必要な観測が不足。推測で埋めず、<code>plan-obs</code> で次に読むべき最小スロットを提示します。</p>
+          </div>
+        </div>
+      </div>
+    </section>

@@ -1,8 +1,15 @@
 {
   "url": "https://iroha1203.dev",
-  "name": "AAT / SFT Research Notes",
+  "name": "AAT Research & ArchSig",
+  "archsigVersion": "v0.6.0",
+  "archsigReleaseUrl": "https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0",
   "author": "Hiroyuki Nakahata",
+  "handle": "@iroha1203",
+  "orcid": "0009-0008-5928-0234",
   "repository": "https://github.com/iroha1203/AlgebraicArchitectureTheoryV2",
+  "github": "https://github.com/iroha1203",
+  "blog": "https://blog.iroha1203.dev/",
+  "essays": "https://ideal.iroha1203.dev/",
   "gaId": "G-YQMFH2FG9V",
   "ogImage": "/assets/ogp-aat-sft.png"
 }

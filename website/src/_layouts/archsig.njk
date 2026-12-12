@@ -1,0 +1,121 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set langPrefix = '/ja' if isJaPage else '' -%}
+<!doctype html>
+<html lang="{{ langCode }}">
+  <head>
+{% include "head-common.njk" %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/archsig.css">
+  </head>
+  <body data-world="archsig" class="{{ 'surface-arch-light' if docsLayout else 'surface-arch-dark' }}">
+    <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <div style="display:inline-flex; align-items:center; gap:8px;">
+          <a class="brand" href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="3" width="18" height="18" opacity="0.45"/>
+                <line x1="12" y1="3" x2="12" y2="21"/>
+                <line x1="3" y1="12" x2="21" y2="12"/>
+              </svg>
+            </span>
+            <span>ARCHSIG</span>
+          </a>
+          <a class="version-badge" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">{{ site.archsigVersion }} ↗</a>
+        </div>
+
+        <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-label="Toggle navigation">Menu</button>
+
+        <nav class="nav-links" data-nav-links aria-label="{{ 'ArchSig ナビゲーション' if isJaPage else 'ArchSig navigation' }}">
+          <a href="{{ (langPrefix + '/archsig/why/') | relTo(page.url) }}"{% if navSection == 'why' %} aria-current="page"{% endif %}>Why</a>
+          <a href="{{ (langPrefix + '/archsig/architecture/') | relTo(page.url) }}"{% if navSection == 'architecture' %} aria-current="page"{% endif %}>{{ 'アーキテクチャ' if isJaPage else 'Architecture' }}</a>
+          <a href="{{ (langPrefix + '/archsig/quickstart/') | relTo(page.url) }}"{% if navSection == 'quickstart' %} aria-current="page"{% endif %}>{{ 'クイックスタート' if isJaPage else 'Quick Start' }}</a>
+          <a href="{{ (langPrefix + '/archsig/skills/') | relTo(page.url) }}"{% if navSection == 'skills' %} aria-current="page"{% endif %}>SKILLs</a>
+          <a href="{{ (langPrefix + '/archsig/docs/') | relTo(page.url) }}"{% if navSection == 'docs' %} aria-current="page"{% endif %}>Docs</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" aria-label="Language">
+            {%- if isJaPage %}
+            <a href="{{ altUrl | relTo(page.url) }}">EN</a>
+            <span class="lang-active" aria-current="true">日本語</span>
+            {%- else %}
+            <span class="lang-active" aria-current="true">EN</span>
+            <a href="{{ altUrl | relTo(page.url) }}">日本語</a>
+            {%- endif %}
+          </div>
+          <a class="portal-link" href="{{ (langPrefix + '/') | relTo(page.url) }}">Portal</a>
+          <a class="world-switch world-switch-to-research" href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">Research (AAT) ↗</a>
+        </div>
+      </div>
+    </header>
+
+{%- if docsLayout %}
+    {%- set pn = archsigNav | prevNext(page.url, langCode) %}
+    <div class="docs-shell">
+      <aside class="docs-sidebar" aria-label="{{ 'ArchSig ドキュメント目次' if isJaPage else 'ArchSig Docs navigation' }}">
+        {%- for grp in archsigNav %}
+        <div class="docs-sidebar-group">
+          <p class="docs-sidebar-label">{{ grp.groupJa if isJaPage else grp.groupEn }}</p>
+          <ul>
+            {%- for item in grp.items %}
+            {%- set itemUrl = langPrefix + item.path %}
+            <li>
+              <a href="{{ itemUrl | relTo(page.url) }}"{% if page.url == itemUrl %} aria-current="page"{% endif %}>
+                {{ item.ja if isJaPage else item.en }}
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+        {%- endfor %}
+      </aside>
+
+      <main id="main" class="docs-article">
+        {%- if eyebrow %}<span class="coord">{{ eyebrow }}</span>{% endif %}
+        <h1>{{ heading or title }}</h1>
+{{ content | safe }}
+        {%- if pn.prev or pn.next %}
+        <nav class="page-nav" aria-label="{{ '前後のドキュメント' if isJaPage else 'Docs pagination' }}">
+          <div>
+            {%- if pn.prev %}
+            <a href="{{ pn.prev.url | relTo(page.url) }}">
+              <span class="page-nav-dir">← {{ '前へ' if isJaPage else 'Previous' }}</span>
+              <span class="page-nav-title">{{ pn.prev.title }}</span>
+            </a>
+            {%- endif %}
+          </div>
+          <div class="page-nav-next">
+            {%- if pn.next %}
+            <a href="{{ pn.next.url | relTo(page.url) }}">
+              <span class="page-nav-dir">{{ '次へ' if isJaPage else 'Next' }} →</span>
+              <span class="page-nav-title">{{ pn.next.title }}</span>
+            </a>
+            {%- endif %}
+          </div>
+        </nav>
+        {%- endif %}
+      </main>
+    </div>
+{%- else %}
+    <main id="main">
+{{ content | safe }}
+    </main>
+{%- endif %}
+
+    <footer class="footer-arch">
+      <div class="footer-inner">
+        <span>ArchSig <span class="version-badge" style="margin-left:4px;">{{ site.archsigVersion }}</span> — Deterministic Computation Engine powered by SHIGURE</span>
+        <span>
+          <a href="{{ (langPrefix + '/') | relTo(page.url) }}">← Portal</a> ·
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a> ·
+          <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}" style="color:#f6f3ec;">Research (AAT) ↗</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

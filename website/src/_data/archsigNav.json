@@ -1,0 +1,15 @@
+[
+  {
+    "groupEn": "Documentation",
+    "groupJa": "ドキュメント",
+    "items": [
+      { "path": "/archsig/docs/", "en": "Docs Overview", "ja": "Docs 概要" },
+      { "path": "/archsig/docs/concepts/", "en": "Concepts & Discipline", "ja": "基本概念と判断規律" },
+      { "path": "/archsig/docs/dsl/", "en": "Unified DSL & I/O", "ja": "Unified DSL と入出力仕様" },
+      { "path": "/archsig/docs/use-cases/", "en": "Use Cases", "ja": "実践ユースケース" },
+      { "path": "/archsig/docs/tla/", "en": "TLA+ Bridge", "ja": "TLA+ 双方向連携" },
+      { "path": "/archsig/docs/cli/", "en": "CLI & Query Reference", "ja": "CLI 16コマンドリファレンス" },
+      { "path": "/archsig/docs/troubleshooting/", "en": "Troubleshooting", "ja": "トラブルシューティング" }
+    ]
+  }
+]

@@ -1,15 +1,37 @@
-# Legacy classical-AAT routes -> algebraic-geometric edition (Wave 1a)
-/aat/atoms/ /aat/atoms-objects-laws/ 301
-/aat/architecture-objects/ /aat/atoms-objects-laws/ 301
-/aat/laws/ /aat/atoms-objects-laws/ 301
-/aat/obstruction-circuits/ /aat/obstruction-cohomology/ 301
-/aat/zero-curvature/ /aat/law-algebra-lawful-locus/ 301
-# Legacy classical-AAT routes -> algebraic-geometric edition (Wave 1b)
-/aat/architecture-signature/ /aat/representations-periods/ 301
-/aat/design-principle-layers/ /aat/law-algebra-lawful-locus/ 301
-/aat/operations-and-calculus/ /aat/derived-geometry-repair/ 301
-/aat/dynamics-and-geometry/ /aat/evolution-geometry/ 301
-/aat/representations-and-effects/ /aat/representations-periods/ 301
-/aat/canonical-examples-and-readings/ /aat/appendix/ 301
-# ArchSig manual restructuring (v0.5.0 product manual)
-/archsig/examples/ /archsig/getting-started/ 301
+# SFT temporarily retired from public site -> Research Vision
+/sft/* /vision/ 301
+
+# Legacy classical & 10-part AAT routes -> SHIGURE Monograph
+/aat/atoms/* /aat/ch01-atoms-laws-theories/ 301
+/aat/architecture-objects/* /aat/ch02-models-and-morphisms/ 301
+/aat/laws/* /aat/ch01-atoms-laws-theories/ 301
+/aat/obstruction-circuits/* /aat/ch12-deformations-and-obstructions/ 301
+/aat/zero-curvature/* /aat/ch05-quantities-and-law-geometry/ 301
+/aat/atoms-objects-laws/* /aat/ch01-atoms-laws-theories/ 301
+/aat/sites-and-sheaves/* /aat/ch03-contexts-and-local-models/ 301
+/aat/law-algebra-lawful-locus/* /aat/ch05-quantities-and-law-geometry/ 301
+/aat/obstruction-cohomology/* /aat/ch12-deformations-and-obstructions/ 301
+/aat/derived-geometry-repair/* /aat/ch11-ariadne-relative-repairs/ 301
+/aat/singularity-monodromy-stack/* /aat/ch12-deformations-and-obstructions/ 301
+/aat/representations-periods/* /aat/ch14-transport-along-readings/ 301
+/aat/measurement-theory/* /aat/ch17-occurrence-identity/ 301
+/aat/evolution-geometry/* /aat/ch07-semantic-changes-and-composition/ 301
+/aat/semantic-repair-saga/* /aat/ch11-ariadne-relative-repairs/ 301
+/aat/appendix/* /aat/appendix-a-positive-logic/ 301
+/aat/architecture-signature/* /aat/ch14-transport-along-readings/ 301
+/aat/design-principle-layers/* /aat/ch05-quantities-and-law-geometry/ 301
+/aat/operations-and-calculus/* /aat/ch07-semantic-changes-and-composition/ 301
+/aat/dynamics-and-geometry/* /aat/ch07-semantic-changes-and-composition/ 301
+/aat/representations-and-effects/* /aat/ch14-transport-along-readings/ 301
+/aat/canonical-examples-and-readings/* /aat/ 301
+
+# Legacy ArchSig v0.5.0 routes -> ArchSig v0.6.0 product & docs structure
+/archsig/examples/* /archsig/quickstart/ 301
+/archsig/getting-started/* /archsig/quickstart/ 301
+/archsig/concepts/* /archsig/docs/concepts/ 301
+/archsig/contracts/* /archsig/docs/dsl/ 301
+/archsig/analyses/* /archsig/docs/use-cases/ 301
+/archsig/manual/* /archsig/docs/ 301
+/archsig/reference/* /archsig/docs/cli/ 301
+/archsig/archview/* /archsig/skills/ 301
+/archsig/visualize/* /archsig/skills/ 301

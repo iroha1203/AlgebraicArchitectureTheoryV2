@@ -1,0 +1,53 @@
+{%- set isJaPage = page.url | isJa -%}
+{%- set langCode = lang or ('ja' if isJaPage else 'en') -%}
+{%- set prefix = page.url | relprefix -%}
+{%- set altUrl = page.url | altLangUrl -%}
+{%- set langPrefix = '/ja' if isJaPage else '' -%}
+<!doctype html>
+<html lang="{{ langCode }}">
+  <head>
+{% include "head-common.njk" %}
+    <link rel="stylesheet" href="{{ prefix }}assets/css/portal.css">
+{%- if page.url == '/' or page.url == '/ja/' %}
+    {% include "jsonld-home.njk" %}
+{%- endif %}
+  </head>
+  <body data-world="portal" class="surface-washi">
+    <a class="skip-link" href="#main">{{ '本文へスキップ' if isJaPage else 'Skip to content' }}</a>
+
+    <div class="portal-bar">
+      <a href="{{ (langPrefix + '/') | relTo(page.url) }}" style="text-decoration:none; color:inherit;">
+        IROHA1203.DEV // AAT &amp; ARCHSIG
+      </a>
+      <div class="portal-bar-actions">
+        <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}" style="text-decoration:none; color:#9bb0c2;">
+          {{ 'Outreach（記事・論文）' if isJaPage else 'Outreach' }}
+        </a>
+        <div class="lang-switch" aria-label="Language">
+          {%- if isJaPage %}
+          <a href="{{ altUrl | relTo(page.url) }}">EN</a>
+          <span class="lang-active" aria-current="true">日本語</span>
+          {%- else %}
+          <span class="lang-active" aria-current="true">EN</span>
+          <a href="{{ altUrl | relTo(page.url) }}">日本語</a>
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+
+    <main id="main">
+{{ content | safe }}
+    </main>
+
+    <footer class="footer-washi">
+      <div class="footer-inner">
+        <span>iroha1203.dev — AAT &amp; ArchSig · {{ site.author }} ({{ site.handle }})</span>
+        <span>
+          <a href="{{ (langPrefix + '/aat/') | relTo(page.url) }}">AAT Research</a> ·
+          <a href="{{ (langPrefix + '/archsig/') | relTo(page.url) }}">ArchSig</a> ·
+          <a href="{{ (langPrefix + '/outreach/') | relTo(page.url) }}">Outreach</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

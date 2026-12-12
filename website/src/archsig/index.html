@@ -1,113 +1,174 @@
 ---json
 {
-  "layout": "base.njk",
-  "title": "ArchSig — Measured Architecture Analysis",
-  "description": "ArchSig v0.5.4 measures whether locally correct modules still glue into a consistent whole. Run it through LLM Skills or the CLI, block bad PRs in CI, and see the result in ArchView.",
-  "order": 36,
-  "llmsLabel": "ArchSig overview",
-  "navSection": "archsig"
+  "layout": "archsig.njk",
+  "lang": "en",
+  "navSection": "overview",
+  "title": "ArchSig v0.6.0 — Deterministic Architecture Computation Engine",
+  "description": "Encode the properties you want to preserve as Laws. ArchSig computes consistency, multi-PR merge safety, minimal repairs, and TLA+ round-trips using the SHIGURE engine.",
+  "order": 200,
+  "llmsLabel": "ArchSig v0.6.0 Landing (EN)"
 }
 ---
-    <main id="main">
-      <section class="article-hero section-band">
-        <div class="site-shell">
-          <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../">Home</a><span>ArchSig</span></nav>
-          <p class="hero-version-badge">ArchSig v0.5.4</p>
-          <p class="eyebrow">Architecture measurement for fast-moving code</p>
-          <h1>Every module is correct. The system still overcharges by one cent.</h1>
-          <p class="lede">ArchSig measures the one thing file-by-file review cannot see: whether a set of individually correct modules still glues into a consistent whole. It reads declared evidence, computes a bounded verdict, and blocks the PR in CI with the exact modules that carry the mismatch.</p>
+    <section class="arch-hero surface-arch-dark">
+      <div class="arch-shell">
+        <div class="arch-meta-strip">
+          <span class="version-badge">{{ site.archsigVersion }}</span>
+          <span class="coord">CORE: SHIGURE ENGINE (RUST)</span>
+          <span class="coord">CLI: 16 COMMANDS</span>
+          <span class="coord">SKILLS: 6 BUNDLED</span>
         </div>
-      </section>
-      <section class="section-band">
-        <div class="site-shell article-layout">
-          <aside class="article-sidebar" aria-label="ArchSig page navigation">
-            <nav class="toc-panel" aria-labelledby="toc-title"><h2 id="toc-title">On this page</h2><ol><li><a href="#story">The one-cent drift</a></li><li><a href="#tools">Three tools, one contract</a></li><li><a href="#skills">Five Skills</a></li><li><a href="#returns">What you get back</a></li><li><a href="#install">Install</a></li><li><a href="#next">Where to go next</a></li></ol></nav>
-            <div class="source-panel" data-sidebar-open="true"><h2>ArchSig</h2><ul><li><a href="./" aria-current="page">Overview</a></li><li><a href="getting-started/">Getting Started</a></li><li><a href="concepts/">Concepts</a></li><li><a href="contracts/">Contracts</a></li><li><a href="analyses/">Analyses</a></li><li><a href="manual/">Manual</a></li><li><a href="reference/">Reference</a></li><li><a href="archview/">ArchView</a></li></ul></div>
-          </aside>
-          <div class="article-main">
-            <section id="story" class="article-section">
-              <h2>The one-cent drift</h2>
-              <p>A pull request lands in a realistic Rust commerce service. Every unit test is green in every build configuration. Every hunk of the diff is locally justified and defensible in review. And the customer's card gets charged one cent more than the checkout page displayed.</p>
-              <p>Three modules handle money under three different conventions — each one exactly what its owner's spec demands. The defect is not in any diff hunk; it lives on the loop <em>checkout&nbsp;→ payment&nbsp;→ settlement&nbsp;→ checkout</em>, which no single file view contains. With three conventions on a cycle, no per-module fix reconciles the loop: the disagreement is global. That distinction — repairable locally versus obstructed globally — is exactly what ArchSig measures, and it is invisible to pairwise interface checks.</p>
-              <figure class="code-panel">
-                <figcaption>The shipped demo, end to end</figcaption>
-                <pre><code>[grounding head]         measured_zero (every chart's own law holds)
-[descent head]           measured_nonzero (residual class in Z1/B1)
-[analyze head]           MEASURED_NONGLUING_RESIDUAL_CLASS
-[gate head]              BLOCKED_BY_GATE_POLICY
-[analyze repaired]       REPAIR_GLUES_WITHIN_SELECTED_COMPLEX
-[compare head-&gt;repaired] MEASURED_OBSTRUCTION_NO_LONGER_RECORDED_AFTER_CHANGE
-[gate repaired]          PASS_WITHIN_GATE_POLICY</code></pre>
-              </figure>
-              <p>You can reproduce this in about fifteen minutes with one script — see <a href="getting-started/">Getting Started</a>. Every conclusion above is a real, deterministic measurement over declared evidence, not a heuristic score.</p>
-            </section>
-            <section id="tools" class="article-section">
-              <h2>Three tools, one contract</h2>
-              <p>The tool layer has three components with one shared discipline: measurement first, and no component speaks beyond its inputs.</p>
-              <ul class="status-list">
-                <li><strong>ArchSig measures</strong><span>A Rust CLI that reads declared architecture evidence (ArchMap), a selected policy bundle (LawPolicy + law-equation-surface + MeasurementProfile), and computes bounded structural verdicts. <code>analyze</code> is the primary workflow; <code>compare</code> and <code>gate</code> are the PR / CI decision surfaces.</span></li>
-                <li><strong>ArchView projects</strong><span>A no-build 3D viewer that renders the measured geometry — patches, overlaps, and the exact seams that fail to glue. It adds no new verdict; it shows what ArchSig measured. <a href="archview/">Open the live demo</a>.</span></li>
-                <li><strong>FieldSig previews evolution</strong><span>An evolution-measurement layer that reads ArchSig measurement packets as bounded input for software-evolution analysis. It is not part of this manual; it grows with <a href="../sft/">SFT</a>.</span></li>
-              </ul>
-            </section>
-            <section id="skills" class="article-section">
-              <h2>Five Skills: the agent operates, you supervise</h2>
-              <p>ArchSig is Skill-first: the primary operator is an LLM agent, and the release bundle ships the Skill documents the agent follows. You do not need to learn the input schemas — you ask for an analysis, approve the scope, and read the returned findings.</p>
-              <ul class="status-list">
-                <li><strong><code>archmap-creater</code></strong><span>Surveys your repository in two independent passes and builds a source-grounded <code>archmap/v0.5.4</code> evidence file, with a scope manifest you approve first.</span></li>
-                <li><strong><code>law-policy-creater</code></strong><span>Selects evaluators from the registry, authors <code>law-policy/v0.5.4</code>, <code>law-equation-surface/v0.5.4</code>, and <code>measurement-profile/v0.5.4</code>, then fixes them with an <code>archsig-policy-bundle/v0.5.4</code>. If evidence does not justify a selector, it asks instead of guessing.</span></li>
-                <li><strong><code>archsig-reader</code></strong><span>Runs <code>analyze</code>, reads every output artifact, checks the cited source, and returns bounded review findings.</span></li>
-                <li><strong><code>archsig-pr-reviewer</code></strong><span>Runs base/head measurement, <code>compare</code>, and <code>gate</code>, then turns the result into source-first review questions for the PR.</span></li>
-                <li><strong><code>repair-plan-creater</code></strong><span>Authors <code>archsig-repair-plan/v0.5.7</code> artifacts for SAGA descent runs — the measured path from "blocked" to "repaired".</span></li>
-              </ul>
-              <figure class="code-panel">
-                <figcaption>Skill request shape</figcaption>
-                <pre><code>Run the ArchSig Skills on this PR.
-The tests are green, but I want to know whether the payment,
-coupon, and settlement modules still agree on one convention.
-Return findings with code refs and repair candidates.</code></pre>
-              </figure>
-            </section>
-            <section id="returns" class="article-section">
-              <h2>What you get back</h2>
-              <p>The output is a small set of JSON artifacts designed to be read — by the agent first, then by you. The headline is always a positive, bounded conclusion, never a vague score.</p>
-              <ul class="status-list">
-                <li><strong>A conclusion you can act on</strong><span><code>MEASURED_H1_OBSTRUCTION_UNDER_PROFILE</code> means "a cross-context glue mismatch was measured under the selected profile". <code>NO_MEASURED_H1_OBSTRUCTION_UNDER_PROFILE</code> is a real measured zero, not an absence of data. When SAGA repair data is supplied and validated, the vocabulary sharpens further: <code>MEASURED_NONGLUING_RESIDUAL_CLASS</code> and <code>REPAIR_GLUES_WITHIN_SELECTED_COMPLEX</code> speak at the level of the residual class itself.</span></li>
-                <li><strong>The exact support</strong><span>The measurement packet names the overlap edges and evidence atoms that carry the mismatch, with references back to source paths and symbols.</span></li>
-                <li><strong>A CI decision</strong><span><code>gate</code> maps the five-valued verdict to <code>pass</code> / <code>pass_with_boundary</code> / <code>block</code> under a policy your CI owns — and exits nonzero on block.</span></li>
-                <li><strong>Declared silence</strong><span>What the selected evidence cannot support is recorded as <code>unmeasured</code> or <code>not_computed</code> with a boundary statement — never rounded up to "safe" or down to "error".</span></li>
-              </ul>
-              <p>How to read each artifact, field by field, is in the <a href="manual/">Manual</a>. What each verdict word is allowed to mean is in <a href="concepts/">Concepts</a>.</p>
-            </section>
-            <section id="install" class="article-section">
-              <h2>Install</h2>
-              <p>Download the release bundle for your platform, or build from source. The bundle ships the CLI, the five Skills, the command docs, and ArchView.</p>
-              <figure class="code-panel">
-                <figcaption>Release bundle layout (archsig-v0.5.4-&lt;platform&gt;.tar.gz)</figcaption>
-                <pre><code>bin/archsig          # the CLI
-skills/              # the five Skill documents your agent follows
-docs/                # commands.md, artifacts-and-boundaries.md
-archview/            # archview.html + README</code></pre>
-              </figure>
-              <ul class="chapter-list">
-                <li><a href="https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a><span>Prebuilt archives for Linux (x86_64, arm64), macOS (universal), and Windows, with <code>SHA256SUMS.txt</code>.</span></li>
-                <li><a href="https://github.com/iroha1203/AlgebraicArchitectureTheoryV2" target="_blank" rel="noopener noreferrer">Build from source</a><span><code>cargo build --release --manifest-path tools/archsig/Cargo.toml</code> in the repository checkout. The demo and fixtures live in the same repo.</span></li>
-              </ul>
-            </section>
-            <section id="next" class="article-section">
-              <h2>Where to go next</h2>
-              <ul class="chapter-list">
-                <li><a href="getting-started/">Getting Started</a><span>Reproduce the one-cent drift — analyze, block, repair, pass — in fifteen minutes.</span></li>
-                <li><a href="concepts/">Concepts</a><span>The three-layer input contract, the five-valued verdict vocabulary, and why observation never contains judgment.</span></li>
-                <li><a href="contracts/">Contracts</a><span>How ArchMap, LawPolicy, law-equation-surface, MeasurementProfile, policy bundles, gate policy, and repair plans get written for your repository.</span></li>
-                <li><a href="analyses/">Analyses</a><span>The evaluator catalog: ten structural measurements, each with its theory anchor.</span></li>
-                <li><a href="manual/">Manual</a><span>How to read every output artifact, plus task recipes for CI gating, PR review, and repair planning.</span></li>
-                <li><a href="reference/">Reference</a><span>All twelve CLI commands, exit codes, schema catalog, compatibility policy, and troubleshooting.</span></li>
-                <li><a href="archview/">ArchView</a><span>The live 3D projection of the one-cent drift: watch the seam ignite and the repaired sheet close.</span></li>
-              </ul>
-            </section>
-            <nav class="page-nav" aria-label="Reading sequence"><a class="page-nav-next" href="getting-started/"><span>Next</span><strong>Getting Started</strong></a></nav>
+
+        <div class="arch-hero-grid">
+          <div>
+            <h1 class="arch-title">Encode what must hold.<br>Verify code &amp; compute repairs.</h1>
+            <p class="arch-lede">
+              <strong>ArchSig</strong> is a standalone Rust CLI powered by the <strong>SHIGURE engine</strong>.
+              Separate observation (static analyzers + LLM semantic reading via 6 bundled SKILLs) from
+              exact mathematical verification, multi-PR merge checks, repair search, and TLA+ round-tripping.
+            </p>
+
+            <div class="install-box">
+              <code>cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</code>
+              <button class="copy-btn" type="button" data-copy-text="cargo build --manifest-path tools/archsig/Cargo.toml --release --locked">Copy</button>
+            </div>
+
+            <div class="pane-actions">
+              <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
+              <a class="btn btn-arch-ghost" href="quickstart/">Quick Start (15 min) →</a>
+              <a class="btn btn-arch-ghost" href="architecture/">Architecture</a>
+            </div>
+          </div>
+
+          <div class="arch-tabs">
+            <div class="arch-tab-list" role="tablist" aria-label="ArchSig v0.6.0 specimens">
+              <button class="arch-tab-btn" role="tab" aria-selected="true" data-tab="dsl">01. Unified DSL</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="cli">02. Verify &amp; Solve</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="skills">03. 6 Bundled SKILLs</button>
+              <button class="arch-tab-btn" role="tab" aria-selected="false" data-tab="tla">04. TLA+ Bridge</button>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="dsl">
+<pre><span class="tok-muted">// schemas/billing.atoms</span>
+<span class="tok-kw">schema</span> <span class="tok-type">Billing</span> <span class="tok-kw">version</span> 1 {
+  <span class="tok-kw">entity</span> Invoice <span class="tok-str">"invoice"</span> {
+    subtotal: <span class="tok-type">Q</span>; discount: <span class="tok-type">Q</span>; total: <span class="tok-type">Q</span>;
+  }
+}
+
+<span class="tok-muted">// laws/billing.law</span>
+<span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
+  <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+  }
+}</pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="cli" hidden>
+<pre><span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
+<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
+
+<span class="tok-muted">$ archsig solve --workspace archsig.workspace --optimize</span>
+<span class="tok-type">✓ candidate #1</span>  inv_1.total := 700     <span class="tok-muted">cost: 1 edit · preserves BillingRules</span>
+<span class="tok-type">✓ candidate #2</span>  inv_1.discount := 200  <span class="tok-muted">cost: 1 edit · preserves BillingRules</span></pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="skills" hidden>
+<pre><span class="tok-type">archsig-help</span>            Read-only advisor: picks SKILL, DSL primitives &amp; commands
+<span class="tok-type">archsig-spec-check</span>      Verify code against specs, PRDs, or coding rules
+<span class="tok-type">archsig-diff-check</span>      Check a PR or local diff against an existing workspace
+<span class="tok-type">archsig-design-explore</span>  Search repairs, design options, and staged migrations
+<span class="tok-type">archsig-visualize</span>       Standalone HTML (Layer 1 code + Layer 2+ geometry)
+<span class="tok-type">archsig-observe</span>         All-in-one modeling, TLA+ round-trip, all 16 commands</pre>
+            </div>
+
+            <div class="arch-tab-panel" data-panel="tla" hidden>
+<pre><span class="tok-muted"># Export guarded transitions to TLA+ for TLC model checking</span>
+$ archsig tla export --workspace archsig.workspace --out tla/
+<span class="tok-type">✓ exported</span>  tla/OrderFlow.tla  tla/OrderFlow.cfg
+
+<span class="tok-muted"># Ingest TLC pass or counterexample trace back with provenance</span>
+$ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
+<span class="tok-type">✓ ingested</span>  provenance=tlc_model_check · linked to archsig.lock</pre>
+            </div>
           </div>
         </div>
-      </section>
-    </main>
+      </div>
+    </section>
+
+    <section class="arch-light-band surface-arch-light">
+      <div class="arch-shell">
+        <div class="arch-section-head">
+          <div>
+            <span class="coord">PLAN // SEC. 01 — CORE CAPABILITIES</span>
+            <h2>Four deterministic workflows, language-agnostic by design.</h2>
+          </div>
+          <span class="coord">SSOT: SOURCE CODE + ARCHSIG.LOCK</span>
+        </div>
+
+        <div class="cap-grid">
+          <div class="cap-cell">
+            <span class="coord">01 // VERIFY &amp; PLAN OBSERVATION</span>
+            <h3>Verify Business Specs &amp; Architecture Rules</h3>
+            <p>Check invariants, API compatibility boundaries, and cross-service consistency with 1-based source line ranges. Missing facts return <code>undetermined</code> plus minimal next observations.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig verify</span>
+              <span class="cmd-chip">archsig plan-obs</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">02 // MULTI-PR &amp; MIGRATION COMPOSITION</span>
+            <h3>Compose Concurrent PRs &amp; Staged Migrations</h3>
+            <p>Test whether concurrent PRs from multiple teams or AI agents merge safely under preserved Laws, verify internal replacements, and validate staged migrations.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig compose --merge</span>
+              <span class="cmd-chip">--assemble</span>
+              <span class="cmd-chip">--migrate</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">03 // ARIADNE REPAIR SEARCH</span>
+            <h3>Search Minimal Repairs &amp; Diagnose Obstructions</h3>
+            <p>Declare what stays fixed and what may change. Enumerate valid repairs, optimize edit scope, diagnose unsatisfiable constraints, and inspect post-edit impact.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig solve --optimize</span>
+              <span class="cmd-chip">--diagnose</span>
+              <span class="cmd-chip">archsig diff</span>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">04 // STATIC ANALYSIS &amp; TLA+ ROUND-TRIP</span>
+            <h3>Triage Multi-Source Evidence &amp; Bridge TLA+</h3>
+            <p>Ingest compiler/linter facts as <code>static_analysis</code> provenance, triage conflicts against LLM candidates, and round-trip concurrent state machines with TLC.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig triage</span>
+              <span class="cmd-chip">archsig tla export</span>
+              <span class="cmd-chip">archsig tla ingest</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-hero surface-arch-dark">
+      <div class="arch-shell">
+        <span class="coord">SECTION // SEC. 02 — JUDGMENT DISCIPLINE</span>
+        <h2 style="margin: 8px 0 6px; font-size: 1.65rem;">Measured zero is never confused with unmeasured.</h2>
+        <div class="verdict-strip">
+          <div class="verdict-card">
+            <span class="status-pill status-verified"><span class="status-dot"></span>verified · 青磁</span>
+            <p>All required Atoms observed and every selected Law holds with inspectable audit evidence.</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-violated"><span class="status-dot"></span>violated · 朱</span>
+            <p>Concrete counterexample found with exact 1-based source line ranges and provenance.</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · 山吹</span>
+            <p>Required observations are missing. ArchSig refuses to guess and emits minimal next slots via <code>plan-obs</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
