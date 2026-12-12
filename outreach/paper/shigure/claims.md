@@ -33,6 +33,12 @@
 二つの極小範囲は、実験用の中間版で操作を三か所に制限したときの予測である。
 [独立検算](geth/check_design.py)は二値配置と上流の期待残高を扱う。[アリアドネの証跡](geth/results/place.json)、[上流試験](geth/results/upstream.csv)、[実測結果と限界](geth/results.md)を参照する。
 
+## 出金一覧の追加実験
+
+[最小編集と入力額の下限](geth/positions/README.md)は、位置ごとに独立な二値の加算処理、等しい変更単価、同一宛先への非負整数額、指定した残高観測を仮定する。紙上の議論と有限計算であり、Lean 未検証である。
+[7件の求解](geth/positions/data/edits.csv)は重み付きの式の候補を与え、[配置別の照合](geth/positions/data/outcomes.csv)で二値配置での実行可能性と最小性を検査する。
+[Go ソースでの2例](geth/positions/data/static/results.csv)と試験設定の変更は別々に数える。診断の所要時間は Geth の試験プロセスで測った。
+
 ## 付録A の証拠と適用範囲
 
 [応用例](applications/README.md)は有限モデルの計算例である。各例の紙上の議論と[独立検算](applications/check.py)を対応させる。付録固有の結論は Lean 未検証である。

@@ -1,0 +1,13 @@
+law ProbeLaw using Probe {
+  invariant required balanced(t: Trace) {
+    t.y + 3 * (if t.c == Edit.Keep then 0 else (if t.c == Edit.Add then 1 else -1))
+    + (if t.g == Edit.Keep then 0 else (if t.g == Edit.Add then 1 else -1))
+    + 2 * (if t.v == Edit.Keep then 0 else (if t.v == Edit.Add then 1 else -1)) == 3
+  }
+  change repair(t: Trace, x: Edit, y: Edit, z: Edit) {
+    fix t.y;
+    allow t.c = x cost 1;
+    allow t.g = y cost 1;
+    allow t.v = z cost 1;
+  }
+}
