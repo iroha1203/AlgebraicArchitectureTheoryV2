@@ -15,7 +15,7 @@ llmsLabel: "ArchSig Features (EN)"
       <span class="coord">5 CAPABILITY AREAS · 31 IMPLEMENTED CAPABILITIES</span>
       <span class="coord">16 CLI COMMANDS · 6 BUNDLED AI SKILLS · SHIGURE ENGINE</span>
     </div>
-    <h1 class="arch-display">Five pillars, 31 capabilities<br><span class="arch-accent">computed directly from your code.</span></h1>
+    <h1 class="arch-display">Five pillars, 31 capabilities<br><span class="arch-accent">computed from your Laws and observations.</span></h1>
     <p class="arch-manifesto-sub">
       ArchSig v0.6.0 connects observed facts and declared design rules in one offline Rust binary—from cross-language diagnosis and incomplete-information planning to Ariadne minimal repairs, multi-PR composition, and auditable CI trails.
     </p>
@@ -68,7 +68,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell">
         <span class="coord">A3 // PROVENANCE TRACKING</span>
         <h3>Cross-check static analysis, runtime logs, and LLM readings</h3>
-        <p>Record every observation with its 1-based source line range and origin (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_approved</code>) without mixing trust levels.</p>
+        <p>Record every observation with its 1-based source line range and provenance (<code>Origin.mode</code>: <code>observed</code>, <code>proposed</code>, <code>specification</code>; <code>Origin.kind</code>: <code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) without mixing trust levels.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig record</span>
           <span class="cmd-chip">origin</span>
@@ -128,7 +128,7 @@ llmsLabel: "ArchSig Features (EN)"
     <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
       <div>
         <span class="coord">PILLAR B · 5 CAPABILITIES // DECIDING UNDER INCOMPLETE INFORMATION</span>
-        <h2 style="color:#f4f7fa;">Never guess on unread code—settle what you can and plan what to read next.</h2>
+        <h2 style="color:#f4f7fa;">Settle what you can locally, and plan the minimal next observation for unread code.</h2>
         <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
           Large codebases and legacy specs are rarely 100% observed upfront. ArchSig distinguishes unread facts from confirmed absence and tells you the exact next slot to inspect.
         </p>
@@ -140,7 +140,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B1 // LOCAL VERDICTS</span>
         <h3>Decide locally before reading the entire repository</h3>
-        <p>Run <code>verify --closed-scope</code> to establish local invariants or construct local unfixability evidence on a bounded subsystem without ingesting the rest of the codebase.</p>
+        <p>Run <code>verify --closed-scope</code> to establish local invariants or construct local unfixability evidence on a bounded subsystem without observing the rest of the codebase.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">verify --closed-scope</span>
         </div>
@@ -149,7 +149,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B2 // THREE-VALUED DISCIPLINE</span>
         <h3>Distinguish unread facts from confirmed absence</h3>
-        <p>Keep <code>missing</code> (unobserved), <code>none</code> (confirmed absent), and <code>complete</code> (exhaustively observed) strictly separate so unread code yields <code>undetermined</code> rather than a silent pass.</p>
+        <p>Keep <code>missing</code> (unobserved), <code>none</code> (confirmed absent), and <code>complete</code> (exhaustively observed) strictly separate so unobserved slots yield <code>undetermined</code> rather than a silent pass.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">missing</span>
           <span class="engine-tag">none</span>
@@ -370,7 +370,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">D4 // INTERNAL REFACTORING</span>
         <h3>Verify behavior-preserving internal replacements</h3>
-        <p>Prove that replacing an internal module implementation preserves every externally observable requirement behind a fixed <code>expose</code> API boundary.</p>
+        <p>Verify that replacing an internal module implementation preserves every externally observable requirement behind a fixed <code>expose</code> API boundary.</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">compose --internal-replace</span>
           <span class="engine-tag">expose</span>
@@ -445,7 +445,7 @@ llmsLabel: "ArchSig Features (EN)"
       <article class="cap-cell">
         <span class="coord">E2 // INCREMENTAL IMPACT</span>
         <h3>Compute exact edit impact and re-check targets</h3>
-        <p>Given changed source files, pinpoint only the impacted Laws and slots so incremental verification skips untouched parts of the codebase without blind spots.</p>
+        <p>Given changed source files, pinpoint only the impacted Laws and slots so incremental verification skips untouched parts of the model without blind spots.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig diff --impact</span>
         </div>

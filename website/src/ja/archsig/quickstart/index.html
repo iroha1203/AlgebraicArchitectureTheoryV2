@@ -4,7 +4,7 @@ lang: ja
 navSection: quickstart
 docsLayout: false
 title: "クイックスタート — 5 分で試す ArchSig"
-description: "ArchSig v0.6.0 を 5 分で体験。未読箇所を教えてくれる undetermined と plan-obs、ファイル横断バグの行番号つき検出、最小コストの修正案計算（solve --optimize）までを通しで試せます。"
+description: "ArchSig v0.6.0 を 5 分で体験。未観測スロットを教えてくれる undetermined と plan-obs、ファイル横断バグの行番号つき検出、最小コストの修正案計算（solve --optimize）までを通しで試せます。"
 order: 254
 llmsLabel: "ArchSig Quick Start (JA)"
 ---
@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">ファイル横断バグを見つけて、修正案まで計算する。</span></h1>
     <p class="arch-manifesto-sub">
-      TypeScript と JSON にまたがるバグを題材に、未読箇所の特定（<code>plan-obs</code>）、行番号つきの違反検出（<code>verify</code>）、編集前の最小修正案計算（<code>solve --optimize</code>）までを 5 分で体験します。
+      TypeScript と JSON にまたがるバグを題材に、未観測スロットの特定（<code>plan-obs</code>）、行番号つきの違反検出（<code>verify</code>）、編集前の最小修正案計算（<code>solve --optimize</code>）までを 5 分で体験します。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
@@ -175,7 +175,7 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 <pre class="qs-code" style="margin-top:8px;">archsig plan-obs --from &lt;h_ver_...&gt; -H
 <span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>ポイント：</strong>推測で合格にせず <code>undetermined</code>（exit 2）を返し、次に確認すべき 1 項目（<code>m_intro.budget</code>）を特定しました。</p>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>ポイント：</strong>未観測のまま合格にせず <code>undetermined</code>（exit 2）を返し、次に確認すべき 1 項目（<code>m_intro.budget</code>）を特定しました。</p>
       </div>
 
       <div class="qs-step">

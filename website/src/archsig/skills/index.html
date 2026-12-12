@@ -50,7 +50,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
       <div class="arch-flow-step">
         <span class="coord">03 // START FROM 1 PRD</span>
         <h3>Zero upfront DSL syntax; humans stay in charge</h3>
-        <p>Pass a single PRD and let the agent scaffold models and check code. It never edits source files or promotes rules without your sign-off.</p>
+        <p>Pass a single PRD and let the agent scaffold models, extract observations, and verify rules. It never edits source files or promotes rules without your sign-off.</p>
       </div>
     </div>
     <div class="trilemma-break">
@@ -87,7 +87,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
       <div class="cap-cell">
         <span class="coord">STEP 02 // PROMPT</span>
         <h3>Point a SKILL at your repo and PRD</h3>
-        <p>Test files are excluded automatically so only production code is checked:</p>
+        <p>The SKILL excludes test files automatically so observations focus on production code:</p>
 <pre class="qs-code">$archsig-spec-check Verify src/ against docs/prd.md.
 Report every violation with exact file and line numbers.</pre>
       </div>

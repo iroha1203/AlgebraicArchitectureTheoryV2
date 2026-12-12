@@ -193,7 +193,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     <div class="engine-card is-featured">
       <span class="coord" style="color:var(--seiji-bright);">STEP 03 // 式分類と自動振り分け — archsig-compiler</span>
       <h3>式クラス判定・Čech 被覆分解・25 バックエンド自動ルーティング</h3>
-      <p>手動のソルバ指定は不要です。<code>archsig-compiler</code> は降下済み <code>UnifiedIR</code> を解析し、各制約・変更式を <code>Finite</code>・<code>AffineZ</code>・<code>AffineQ</code>・<code>AffineFp</code>・<code>Polynomial</code> へ自動分類します。さらに <code>DependencyGraph</code> と Čech 被覆（<code>CechCover</code>）から独立な部分問題を分解し、Ariadne 部分グラフキャッシュを参照しながら明示的な計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
+      <p><code>archsig-compiler</code> は手動のソルバ指定なしで降下済み <code>UnifiedIR</code> を解析し、各制約・変更式を <code>Finite</code>・<code>AffineZ</code>・<code>AffineQ</code>・<code>AffineFp</code>・<code>Polynomial</code> へ自動分類します。さらに <code>DependencyGraph</code> と Čech 被覆（<code>CechCover</code>）から独立な部分問題を分解し、Ariadne 部分グラフキャッシュを参照しながら明示的な計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
 <pre class="engine-cmd"><span class="tok-muted">// mission の UnifiedIR に対する実際のルーティング：</span>
 budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ ExprClass::AffineZ</span>
   <span class="tok-kw">archsig verify</span>  → <span class="tok-type">archsig-eval</span>    へ振り分け（m_intro 上の 3 値厳密評価）
@@ -229,7 +229,7 @@ budget_cap(m): m.base + m.bonus &lt;= m.budget   <span class="tok-type">→ Expr
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">STEP 04b // 厳密代数＆アリアドネ求解コア</span>
         <h3>Z / Q / Fp 厳密消去・Ariadne 修復範囲・双対障害証明書</h3>
-        <p><code>archsig-shigure</code> は浮動小数点を使わず、<code>Z</code> の SNF・CRT・Hodge–Laplacian 下界、<code>Q</code> の厳密 RREF・半空間、<code>Fp</code> 有限体、非線形多項式の Gröbner・Syzygy・Artin 近似、安全スキーム昇鎖、木分解 DP、Hankel 実現を厳密演算します。<code>fix</code>/<code>allow</code> 枠に対する局所消去により包含極小の <strong>Ariadne</strong> 修復範囲と機械検査済みの双対障害証明書（<code>empty_witness</code>）を算出し、複数 PR の降下・Holonomy 障害も検出します。</p>
+        <p><code>archsig-shigure</code> は浮動小数点を使わず、<code>Z</code> の SNF・CRT・Hodge–Laplacian 下界、<code>Q</code> の厳密 RREF・半空間、<code>Fp</code> 有限体、非線形多項式の Gröbner・Syzygy・Artin 近似、安全スキーム昇鎖、木分解 DP、Hankel 実現を厳密演算します。<code>fix</code>/<code>allow</code> 枠に対する局所消去により包含極小の <strong>Ariadne</strong> 修復範囲と検算可能な双対障害証明書（<code>empty_witness</code>）を算出し、複数 PR の降下・Holonomy 障害も検出します。</p>
         <div class="engine-tags">
           <span class="engine-tag">archsig-shigure</span>
           <span class="engine-tag">Z / Q / Fp・Gröbner</span>

@@ -4,7 +4,7 @@ lang: en
 navSection: quickstart
 docsLayout: false
 title: "Quick Start — Try ArchSig in 5 Minutes"
-description: "Try ArchSig v0.6.0 in 5 minutes: see how it flags unread files with undetermined and plan-obs, catches a cross-file bug with exact line numbers, and computes the lowest-cost repair with solve --optimize."
+description: "Try ArchSig v0.6.0 in 5 minutes: see how it flags missing observations with undetermined and plan-obs, catches a cross-file bug with exact line numbers, and computes the lowest-cost repair with solve --optimize."
 order: 204
 llmsLabel: "ArchSig Quick Start (EN)"
 ---
@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Quick Start (EN)"
     </div>
     <h1 class="arch-display">Try ArchSig in 5 Minutes.<br><span class="arch-accent">Catch a cross-file bug and compute the fix.</span></h1>
     <p class="arch-manifesto-sub">
-      Follow one real-world bug split across TypeScript and JSON: flag unread files with <code>plan-obs</code>, pinpoint the cross-file violation by line number, and compute the lowest-cost fix before editing code.
+      Follow one real-world bug split across TypeScript and JSON: pinpoint missing observations with <code>plan-obs</code>, catch the cross-file violation with line-anchored facts, and compute the lowest-cost fix before editing code.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download Prebuilt {{ site.archsigVersion }} ↗</a>
@@ -175,7 +175,7 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 <pre class="qs-code" style="margin-top:8px;">archsig plan-obs --from &lt;h_ver_...&gt; -H
 <span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> No silent pass—ArchSig returns <code>undetermined</code> (exit 2) and names the exact single missing slot (<code>m_intro.budget</code>).</p>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> ArchSig refuses a silent pass—it returns <code>undetermined</code> (exit 2) and names the exact single missing slot (<code>m_intro.budget</code>).</p>
       </div>
 
       <div class="qs-step">
@@ -228,7 +228,7 @@ archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
 
 archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0 ([ESTABLISHED])</span>
 archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fixed</span></pre>
-        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> SHIGURE ranks valid repairs by scope and cost (<code>#0: bonus=40, cost=1</code>), proves the fix pre-edit via <code>verify --on</code>, and confirms <code>invariant_fixed</code> afterward.</p>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> SHIGURE ranks valid repairs by scope and cost (<code>#0: bonus=40, cost=1</code>), verifies the fix pre-edit via <code>verify --on</code>, and confirms <code>invariant_fixed</code> afterward.</p>
       </div>
     </div>
   </div>

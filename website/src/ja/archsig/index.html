@@ -4,7 +4,7 @@
   "lang": "ja",
   "navSection": "overview",
   "title": "ArchSig v0.6.0 — 守りたい設計ルールを計算可能にする AI ネイティブ Rust CLI",
-  "description": "ArchSig は、AI コーディングエージェント向けの同梱 6 SKILL 群と、決定論的な SHIGURE 数学計算エンジンを搭載した言語非依存の Rust 製単一バイナリ CLI ツールです。コード読解は AI と静的解析へ、設計ルールの検証・複数 PR 合流・最小修復案の計算は ArchSig CLI が厳密に担います。",
+  "description": "ArchSig は、AI コーディングエージェント向けの 6 本の同梱 SKILL と、決定論的な SHIGURE 数学計算エンジンを搭載した言語非依存の Rust 製単一バイナリ CLI ツールです。コード読解は AI と静的解析へ、設計ルールの検証・複数 PR 合流・最小修復案の計算は ArchSig CLI が厳密に担います。",
   "order": 250,
   "llmsLabel": "ArchSig v0.6.0 Landing (JA)"
 }
@@ -20,7 +20,7 @@
           <div>
             <h1 class="arch-title" style="line-height: 1.24;">守りたい設計ルールを「計算可能」にする、<br><span class="arch-accent">AI ネイティブ Rust CLI。</span></h1>
             <p class="arch-lede">
-              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>同梱 6 AI SKILL 群</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。仕様・要件・設計規約・コーディングルールなど、ソフトウェアで<strong>「守りたい性質」を一般化したものが Law</strong> です。TS・Python・Go・Rust・SQL・JSON などのコード読解は AI エージェントと静的解析へ任せ、ArchSig は抽出された観測事実から Law を検証し、最小修復案まで計算します。
+              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>6 本の同梱 AI SKILL</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。仕様・要件・設計規約・コーディングルールなど、ソフトウェアで<strong>「守りたい性質」を一般化したものが Law</strong> です。TS・Python・Go・Rust・SQL・JSON などのコード読解は AI エージェントと静的解析へ任せ、ArchSig は抽出された観測事実から Law を検証し、最小修復案まで計算します。
             </p>
 
             <div class="pane-actions">
@@ -46,7 +46,7 @@
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · CLI で実コードを検証する</span>
+                <span>02 · 観測事実を CLI で検証する</span>
                 <span class="tok-muted">archsig verify --snapshot v_bad_dep -H</span>
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反
@@ -210,7 +210,7 @@ PRD・設計ルール ＋ ソースコード
               <span class="coord">おすすめ · MAC / LINUX / WIN</span>
             </div>
             <p class="primitive-desc">
-              <code>bin/archsig</code>、<strong>同梱 6 AI SKILL 群</strong>（<code>skills/</code>）、日英マニュアル全 7 章を 1 本に同梱。外部ランタイム不要です。
+              <code>bin/archsig</code>、<strong>6 本の同梱 AI SKILL</strong>（<code>skills/</code>）、日英マニュアル全 7 章を 1 本に同梱。外部ランタイム不要です。
             </p>
             <pre class="primitive-code">./bin/archsig version
 ./bin/archsig help
@@ -235,7 +235,7 @@ archsig version</pre>
           <a class="arch-next-card" href="why/">
             <span class="coord">01 // 立ち位置と比較</span>
             <h3>Why ArchSig? →</h3>
-            <p>既存ツールとの詳細比較表、主要な強み、Lean 4 定理証明と Rust 製 SHIGURE エンジンの分業を解説。</p>
+            <p>ArchSig を選ぶ 12 の理由と、Linter・LLM・TLA+・Lean との立ち位置比較表を解説。</p>
           </a>
 
           <a class="arch-next-card" href="features/">
@@ -247,7 +247,7 @@ archsig version</pre>
           <a class="arch-next-card" href="architecture/">
             <span class="coord">03 // 内部構造</span>
             <h3>アーキテクチャ →</h3>
-            <p>5 段階パイプライン、7 プリミティブの統一 DSL、SHIGURE ソルバ構成、<code>archsig.lock</code> 鮮度管理。</p>
+            <p>5 段階パイプライン、Unified DSL・UnifiedIR、25 バックエンドの SHIGURE 構成、Lean 4 と Rust の分業。</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">

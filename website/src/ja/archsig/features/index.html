@@ -15,7 +15,7 @@ llmsLabel: "ArchSig Features (JA)"
       <span class="coord">5 つの機能領域 · 実装済み 31 機能</span>
       <span class="coord">全 16 CLI コマンド · 同梱 6 AI SKILL · SHIGURE エンジン</span>
     </div>
-    <h1 class="arch-display arch-display-ja">5 つの領域、全 31 機能。<br><span class="arch-accent">コードから直接ここまで計算できる。</span></h1>
+    <h1 class="arch-display arch-display-ja">5 つの領域、全 31 機能。<br><span class="arch-accent">Law と観測事実からここまで計算できる。</span></h1>
     <p class="arch-manifesto-sub">
       ArchSig v0.6.0 は、観測した事実と守りたい設計規則を単一のオフライン Rust バイナリへ束ね、言語横断の診断・不完全情報下の観測計画・アリアドネ最小修復・複数 PR 合流・監査可能な CI 証跡までを一気通貫で計算します。
     </p>
@@ -68,7 +68,7 @@ llmsLabel: "ArchSig Features (JA)"
       <article class="cap-cell">
         <span class="coord">A3 // 由来つき観測統合</span>
         <h3>静的解析、実行観測、LLM 読解候補を由来付きで突き合わせられる</h3>
-        <p>すべての観測を 1 始まりのソース行範囲と由来（<code>static_analysis</code> / <code>runtime_observation</code> / <code>llm_candidate</code> / <code>human_approved</code>）つきで記録し、信頼水準を混ぜずに追跡できます。</p>
+        <p>すべての観測を 1 始まりのソース行範囲と由来（<code>Origin.mode</code>：<code>observed</code> / <code>proposed</code> / <code>specification</code>、<code>Origin.kind</code>：<code>static_analysis</code> / <code>runtime_observation</code> / <code>llm_candidate</code> / <code>human_adopted</code>）つきで記録し、信頼水準を混ぜずに追跡できます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig record</span>
           <span class="cmd-chip">origin</span>
@@ -128,7 +128,7 @@ llmsLabel: "ArchSig Features (JA)"
     <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
       <div>
         <span class="coord">PILLAR B · 5 機能 // 不完全な情報で判断する</span>
-        <h2 style="color:#f4f7fa;">全体を読み切る前に局所で判断し、未読コードは推測せず次の一手を計算する。</h2>
+        <h2 style="color:#f4f7fa;">全体を読み切る前に局所で判断し、未観測箇所は最小の次手を計算する。</h2>
         <p style="margin:8px 0 0; color:#a9b8c7; max-width:68ch;">
           大規模コードや曖昧なレガシー仕様でも、未観測と不在を厳密に区別し、結論確定に最小限必要な確認箇所と順序を提示します。
         </p>
@@ -140,7 +140,7 @@ llmsLabel: "ArchSig Features (JA)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B1 // 局所判定</span>
         <h3>全体を読む前に局所的な判断を下せる</h3>
-        <p><code>verify --closed-scope</code> により、リポジトリ全体を読み込まなくても閉じたサブシステム範囲で局所の成立・修復不能証拠を確定できます。</p>
+        <p><code>verify --closed-scope</code> により、リポジトリ全体を観測し切らなくても閉じたサブシステム範囲で局所の成立・修復不能証拠を確定できます。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">verify --closed-scope</span>
         </div>
@@ -149,7 +149,7 @@ llmsLabel: "ArchSig Features (JA)"
       <article class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">B2 // 3 値判定の規律</span>
         <h3>未観測と不在を区別できる</h3>
-        <p><code>missing</code>（未観測）・<code>none</code>（不在確定）・<code>complete</code>（網羅観測）を区別し、未読コードに対して誤って合格を出さず <code>undetermined</code> を返します。</p>
+        <p><code>missing</code>（未観測）・<code>none</code>（不在確定）・<code>complete</code>（網羅観測）を区別し、未観測スロットに対して誤って合格を出さず <code>undetermined</code> を返します。</p>
         <div class="engine-tags" style="margin-bottom:0; margin-top:auto;">
           <span class="engine-tag">missing</span>
           <span class="engine-tag">none</span>
@@ -445,7 +445,7 @@ llmsLabel: "ArchSig Features (JA)"
       <article class="cap-cell">
         <span class="coord">E2 // 差分影響の特定</span>
         <h3>変更の影響範囲と再確認箇所を計算できる</h3>
-        <p>編集したファイルから影響を受ける Law とスロットだけを <code>diff --impact</code> で抽出し、見落としを防ぎつつ不要な全件再検査を省きます。</p>
+        <p>編集したファイルから影響を受ける Law とスロットだけを <code>diff --impact</code> で抽出し、見落としを防ぎつつ未変更部分の不要な再検査を省きます。</p>
         <div class="cmd-chips">
           <span class="cmd-chip">archsig diff --impact</span>
         </div>

@@ -4,7 +4,7 @@ lang: ja
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — アーキテクチャを計算可能にする AI ネイティブ Rust CLI"
-description: "開発チームが ArchSig を選ぶ 12 の理由：AI コーディングエージェントと決定論的数学エンジン（SHIGURE）の分業による価値、他手法との比較、Lean 4 と Rust の役割分担を解説します。"
+description: "開発チームが ArchSig を選ぶ 12 の理由（AI コーディングエージェントと決定論的 SHIGURE エンジンの分業）と、Linter・LLM・TLA+・Lean との比較表を解説します。"
 order: 251
 llmsLabel: "Why ArchSig (JA)"
 ---
@@ -81,7 +81,7 @@ llmsLabel: "Why ArchSig (JA)"
         <span class="coord">06 // 誠実な 3 値判定</span>
         <h3>未読コードは誠実に「未確定」と判定</h3>
         <p style="margin:0;">
-          成立（<code>established</code>）・反証（<code>refuted</code>）と未観測（<code>undetermined</code>）を厳格に分離し、未読箇所を <code>0</code> や <code>false</code> で補完しません。情報が足りないときは、次に読むべき最小のファイルと項目を示します。
+          成立（<code>established</code>）・反証（<code>refuted</code>）と判定不能（<code>undetermined</code>）を厳格に分離し、未観測箇所を <code>0</code> や <code>false</code> で補完しません。情報が足りないときは、次に確認すべき最小の項目を示します。
         </p>
       </article>
 
@@ -217,7 +217,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>もっともらしい指摘と抜け漏れ</td>
             <td>不正状態へ至る実行トレース</td>
             <td>許容操作に関する証明</td>
-            <td class="col-archsig">保存条件・合成可否・競合原因・最小修復案・次に読むファイル</td>
+            <td class="col-archsig">保存条件・合成可否・競合原因・最小修復案・次の確認項目</td>
           </tr>
         </tbody>
       </table>
