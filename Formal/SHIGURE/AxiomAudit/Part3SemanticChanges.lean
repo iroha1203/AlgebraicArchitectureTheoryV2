@@ -305,6 +305,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoeff
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextRowLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextTotalLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawContextComposition
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComposite
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaCore
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaEndpointFiber
@@ -2261,6 +2262,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.EvaluatedTransportCompositeSimplexLaw,
   SHIGURE.SemanticChanges.evaluatedTransportCompositeSimplexComponents,
   SHIGURE.SemanticChanges.EvaluatedTransportCompositeSimplexLaw.components,
+  SHIGURE.SemanticChanges.evaluatedTransportComposite_simplex,
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientUnit_simplex,
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_simplex,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples.changedComparison_fails_composite_law,

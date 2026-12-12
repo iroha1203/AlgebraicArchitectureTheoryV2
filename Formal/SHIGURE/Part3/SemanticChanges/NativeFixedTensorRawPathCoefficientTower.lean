@@ -2,7 +2,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficients
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTower
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
 
-/-! # The actual refixed coefficient tower on every ordinary Tensor path -/
+/-! # The actual refixed coefficient tower on every ordinary Tensor path
+
+## Implementation notes
+
+Identify postcomposition by the composite with successive postcomposition
+before inserting the fixed Tensor categories. Doing this directly in
+`rootedTotalCoefficientNerveTower` expands the concrete coefficient functors
+during type checking. The comparison itself is still `changeNerveMapIso`.
+-/
 
 universe u j h
 
@@ -29,11 +37,18 @@ local notation "paths[" f "," n "]" => rootedRawPathCoefficient E names rep rep_
 local notation "pathSquare[" f "," n "]" => rootedRawPathCoefficient_evaluation E names rep rep_eq kept data f n
 local notation "coefficients" f => rootedTotalCoefficient E names rep rep_eq kept data f
 
+/-- Theorem 7.7. Read the nerve comparison for a composite functor
+with the two successive nerve maps as its source. -/
+private def nerveTower {A B C : Type*} [Category* A] [Category* B] [Category* C]
+    {F : A ⥤ B} {G : B ⥤ C} {H : A ⥤ C} (κ : F ⋙ G ≅ H) (n : ℕ) :
+    changeNerveMap F n ⋙ changeNerveMap G n ≅ changeNerveMap H n :=
+  changeNerveMapIso κ n
+
 /-- The actual refixed two-step coefficient comparison on the whole ordinary tensor nerve. -/
 def rootedTotalCoefficientNerveTower {S T U : Under R} (f : S ⟶ T) (g : T ⟶ U) (n : ℕ) :
     changeNerveMap (coefficients f) n ⋙ changeNerveMap (coefficients g) n ≅
       changeNerveMap (coefficients (f ≫ g)) n :=
-  changeNerveMapIso (rootedTotalCoefficientTower E names rep rep_eq kept data f g) n
+  nerveTower (rootedTotalCoefficientTower E names rep rep_eq kept data f g) n
 
 /-- The path compositor compares pasted and direct native coefficient change on full primitive paths. -/
 def rootedRawPathCoefficientTower {S T U : Under R} (f : S ⟶ T) (g : T ⟶ U) (n : ℕ) :
