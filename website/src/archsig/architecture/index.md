@@ -17,8 +17,8 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
     </div>
     <h1 class="arch-display">One Unified DSL.<br><span class="arch-accent">One Rust Algebraic Engine.</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig v0.6.0 enforces a clean boundary between <strong>language-specific code observation</strong> and <strong>exact algebraic computation</strong>.
-      Every polyglot repository compiles into one canonical UTF-8 DSL and one Unified Architecture IR—verified, repaired, merged, and audited inside a single standalone Rust binary.
+      ArchSig v0.6.0 separates <strong>language-specific code observation</strong> from <strong>exact algebraic computation</strong>.
+      Any polyglot repository compiles into one UTF-8 DSL—verified, repaired, merged, and audited inside a single standalone Rust binary.
     </p>
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 five-stage architecture: Source Code SSOT and archsig.lock, Observation Layer with Static Analysis and 6 LLM SKILLs, Unified DSL (.atoms, .law, .archmap), Rust SHIGURE Engine, and Auditable Output with TLA+ Round-Trip">
       <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -87,9 +87,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
         <rect x="924" y="54" width="172" height="26" fill="#151f29"/>
         <text x="936" y="71" fill="#8395a7" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="0.08em">05 // OUTPUT</text>
         <text x="936" y="106" fill="#f4f7fa" font-family="Inter, sans-serif" font-size="14" font-weight="600">Auditable Output</text>
-        <text x="936" y="129" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">archsig.response/1</text>
-        <text x="936" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">Handles (h_sol_...)</text>
-        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">evidence.json + L1-L2</text>
+        <text x="936" y="129" fill="#5eead4" font-family="IBM Plex Mono, monospace" font-size="10.5">Canonical JSON / -H</text>
+        <text x="936" y="147" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">Typed Handles (h_...)</text>
+        <text x="936" y="165" fill="#dce6ef" font-family="IBM Plex Mono, monospace" font-size="10.5">Evidence + Line Refs</text>
         <line x1="936" y1="179" x2="1084" y2="179" stroke="#25303c"/>
         <text x="936" y="198" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">⇄ TLA+ / TLC Bridge</text>
         <!-- Feedback loop: next_actions / plan-obs & TLA+ ingest back to Observation -->
@@ -99,7 +99,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       </svg>
       <div class="blueprint-caption">
         <span>FIG. 01 — THREE-LAYER SEPARATION &amp; FEEDBACK LOOP</span>
-        <span>NO VERDICT INJECTION · PROVENANCE PRESERVED · DETERMINISTIC CANONICAL JSON</span>
+        <span>NO VERDICT INJECTION · PROVENANCE PRESERVED · DETERMINISTIC JSON</span>
       </div>
     </div>
   </div>
@@ -109,13 +109,13 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">UNIFIED DSL // SEC. 01 — EXACT TYPE SYSTEM &amp; 7 ORTHOGONAL PRIMITIVES</span>
-        <h2>Express any architectural property in one canonical grammar.</h2>
+        <span class="coord">UNIFIED DSL // SEC. 01 — EXACT TYPES &amp; 7 PRIMITIVES</span>
+        <h2>Express any architectural rule in one clean grammar.</h2>
       </div>
       <span class="coord">NO FLOATING-POINT · FORMATTED BY ARCHSIG FMT</span>
     </div>
     <p style="max-width:74ch; color:var(--sumi-soft); margin:0 0 12px;">
-      General-purpose config formats (JSON, YAML, TOML) are intentionally excluded from workspace inputs. Every schema (<code>*.atoms</code>), rule (<code>*.law</code>), and observation snapshot (<code>*.archmap</code>) shares one exact type system—rejecting implicit number-type mixing and banning pre-judged verdict flags.
+      Schemas (<code>*.atoms</code>), rules (<code>*.law</code>), and observations (<code>*.archmap</code>) share one exact type system—no floating-point drift, no implicit type mixing, and no pre-baked pass/fail flags.
     </p>
     <div class="type-ribbon" aria-label="Unified DSL exact types">
       <span class="type-pill"><strong>Z</strong> exact integers</span>
@@ -132,9 +132,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <div class="primitive-card">
         <div class="primitive-head">
           <span class="primitive-kw">01 // view</span>
-          <span class="coord">PURE DERIVED QUANTITIES</span>
+          <span class="coord">DERIVED HELPERS</span>
         </div>
-        <p class="primitive-desc">Define reusable pure helper functions, pattern matches, and derived metrics over Atoms across every Law.</p>
+        <p class="primitive-desc">Pure helper functions and pattern matches reused across Laws.</p>
 <pre class="primitive-code"><span class="tok-kw">view</span> layer_rank(l: <span class="tok-type">Layer</span>): <span class="tok-type">Z</span> = <span class="tok-kw">match</span> l {
   Layer.Api =&gt; 0; Layer.App =&gt; 1;
   Layer.Domain =&gt; 2; Layer.Infra =&gt; 3;
@@ -146,7 +146,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
           <span class="primitive-kw">02 // expose</span>
           <span class="coord">PUBLIC API BOUNDARIES</span>
         </div>
-        <p class="primitive-desc">Declare observable public interfaces and observation costs—used by <code>verify</code>, <code>plan-obs</code>, and <code>compose --assemble</code>.</p>
+        <p class="primitive-desc">Declare public interfaces and observation costs for <code>verify</code> and <code>plan-obs</code>.</p>
 <pre class="primitive-code"><span class="tok-kw">expose</span> public_api(b: <span class="tok-type">BillingService</span>) {
   read b.total_due <span class="tok-kw">cost</span> 1;
   read b.currency  <span class="tok-kw">cost</span> 1;
@@ -158,7 +158,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
           <span class="primitive-kw">03 // invariant</span>
           <span class="coord">REQUIRED &amp; ADVISORY RULES</span>
         </div>
-        <p class="primitive-desc">Codify business conservation laws, dependency boundaries, or schema rules with quantifiers and exact arithmetic.</p>
+        <p class="primitive-desc">Express business conservation laws and layer dependency boundaries.</p>
 <pre class="primitive-code"><span class="tok-kw">invariant required</span> no_domain_to_infra(s: <span class="tok-type">System</span>) {
   <span class="tok-kw">forall</span> d <span class="tok-kw">in</span> owned&lt;Dependency&gt;(s).
     layer_rank(d.from.layer) &lt;= layer_rank(d.to.layer)
@@ -169,9 +169,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <div class="primitive-card">
         <div class="primitive-head">
           <span class="primitive-kw">04 // operation</span>
-          <span class="coord">GUARDED STATE TRANSITIONS</span>
+          <span class="coord">STATE TRANSITIONS</span>
         </div>
-        <p class="primitive-desc">Model guarded behavioral transitions (<code>when</code>) checked directly or exported automatically to TLA+ / TLC via <code>archsig tla export</code>.</p>
+        <p class="primitive-desc">Guarded state transitions—checked directly or exported to TLA+ / TLC.</p>
 <pre class="primitive-code"><span class="tok-kw">operation</span> ship_order(o: <span class="tok-type">Order</span>)
   <span class="tok-kw">when</span> o.status == Status.Paid <span class="tok-kw">and</span> o.stock &gt;= o.qty {
   o.status' = Status.Shipped;
@@ -182,9 +182,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <div class="primitive-card">
         <div class="primitive-head">
           <span class="primitive-kw">05 // change</span>
-          <span class="coord">PERMITTED EDITS &amp; COSTS</span>
+          <span class="coord">PERMITTED REPAIRS</span>
         </div>
-        <p class="primitive-desc">Pin what stays <code>fix</code>ed and declare what may vary (<code>allow ... cost C</code>) so <code>solve</code> and <code>compose --merge</code> compute valid repairs.</p>
+        <p class="primitive-desc">Pin what stays <code>fix</code>ed and declare what <code>solve</code> may edit with costs.</p>
 <pre class="primitive-code"><span class="tok-kw">change</span> reroute(s: <span class="tok-type">System</span>, d: Owned&lt;Dependency, s&gt;, target: Owned&lt;Module, s&gt;) {
   <span class="tok-kw">fix</span> d.from;
   <span class="tok-kw">allow</span> d.to = target <span class="tok-kw">cost</span> 1;
@@ -195,9 +195,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <div class="primitive-card">
         <div class="primitive-head">
           <span class="primitive-kw">06 // correspondence</span>
-          <span class="coord">CROSS-SERVICE MORPHISMS</span>
+          <span class="coord">SAFE REPLACEMENTS</span>
         </div>
-        <p class="primitive-desc">Link equivalent structures across services or refactored internals to verify behavior-preserving replacement via <code>compose --assemble</code>.</p>
+        <p class="primitive-desc">Link equivalent structures across services to verify behavior-preserving refactors.</p>
 <pre class="primitive-code"><span class="tok-kw">correspondence</span> legacy_to_v2(old: <span class="tok-type">LegacyStore</span>, new: <span class="tok-type">BucketStore</span>) {
   <span class="tok-kw">preserve</span> old.total_progress == sum_buckets(new.buckets);
 }</pre>
@@ -206,9 +206,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <div class="primitive-card is-wide">
         <div class="primitive-head">
           <span class="primitive-kw">07 // migration</span>
-          <span class="coord">MULTI-PHASE STAGED ROLLOUTS</span>
+          <span class="coord">STAGED ROLLOUTS</span>
         </div>
-        <p class="primitive-desc">Verify multi-step schema or service migrations (<code>phase</code>, <code>step</code>, <code>bridge</code>, <code>max_steps</code>) so every intermediate deployment state preserves required Laws via <code>compose --migrate</code>.</p>
+        <p class="primitive-desc">Verify multi-phase migrations so every intermediate deployment state keeps all required Laws intact.</p>
 <pre class="primitive-code"><span class="tok-kw">migration</span> storage_rollout(s: <span class="tok-type">System</span>) {
   <span class="tok-kw">phase</span> dual_write; <span class="tok-kw">phase</span> backfill; <span class="tok-kw">phase</span> cutover;
   <span class="tok-kw">bridge</span> legacy_to_v2; <span class="tok-kw">max_steps</span> 3;
@@ -222,59 +222,59 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">SHIGURE ENGINE // SEC. 02 — AUTOMATIC PROBLEM COMPILER</span>
+        <span class="coord">SHIGURE ENGINE // SEC. 02 — AUTOMATIC SOLVER DISPATCH</span>
         <h2 style="color:#f4f7fa;">No manual solver wiring. One deterministic Rust binary.</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../../aat/">Inspect Lean-Verified Theory (Formal/SHIGURE/) ↗</a>
+      <a class="btn btn-arch-ghost" href="../../aat/">Inspect Lean-Verified Theory ↗</a>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:8px;">
-      ArchSig compiles your Unified DSL into a <strong>Unified Architecture IR</strong>. The built-in Problem Compiler inspects types, coefficient rings, guards, and change counts, checks applicability bounds, and dispatches automatically to exact mathematical backends grounded in Lean-formalized <strong>AAT / SHIGURE</strong>.
+      ArchSig compiles your DSL automatically and dispatches to the right exact mathematical backend—grounded in Lean-formalized <strong>AAT / SHIGURE</strong>.
     </p>
     <div class="engine-grid">
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 01 // PARTIAL OBSERVATION LOGIC</span>
-        <h3>3-Valued Kleene Evaluation &amp; MUS Triage</h3>
-        <p>Evaluates invariants faithfully even when parts of a large codebase remain unobserved, and computes Minimal Unsatisfiable Subsets (MUS) when static analysis and LLM readings conflict.</p>
+        <span class="coord" style="color:var(--seiji-bright);">BACKEND 01 // PARTIAL OBSERVATION</span>
+        <h3>3-Valued Kleene &amp; MUS Triage</h3>
+        <p>Evaluates rules faithfully even with unobserved files, and ranks minimal conflicts when static analysis and LLM readings disagree.</p>
         <div class="engine-tags">
           <span class="engine-tag">Strong Kleene 3-Valued</span>
           <span class="engine-tag">MUS Conflict Ranking</span>
-          <span class="engine-tag">archsig verify / triage</span>
+          <span class="engine-tag">verify / triage</span>
         </div>
       </div>
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 02 // EXACT LINEAR &amp; INTEGER ALGEBRA</span>
-        <h3>Q / Fp RREF, Integer SNF / CRT &amp; Discrete Hodge</h3>
-        <p>Solves exact rational and finite-field systems with zero floating-point drift, detects integer-only obstructions via Smith Normal Form and prime-power CRT, and bounds repair costs with Hodge–Laplacian harmonics.</p>
+        <span class="coord" style="color:var(--seiji-bright);">BACKEND 02 // LINEAR &amp; INTEGER ALGEBRA</span>
+        <h3>Q / Fp RREF, Integer SNF / CRT &amp; Hodge</h3>
+        <p>Solves exact rational and finite-field systems with zero rounding drift, catches integer-only obstructions, and bounds repair costs.</p>
         <div class="engine-tags">
           <span class="engine-tag">Q / Fp RREF</span>
           <span class="engine-tag">Integer SNF &amp; CRT</span>
-          <span class="engine-tag">Discrete Hodge Bounds</span>
+          <span class="engine-tag">Discrete Hodge</span>
         </div>
       </div>
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">BACKEND 03 // ALGEBRAIC GEOMETRY CORE</span>
-        <h3>Gröbner Bases, Syzygy, Artin &amp; Chevalley Images</h3>
-        <p>Computes nonlinear polynomial invariants, Rabinowitsch refutations, syzygy modules, Artin quotients, Chevalley constructible images, and safe-state schemes directly over the architecture.</p>
+        <span class="coord" style="color:var(--seiji-bright);">BACKEND 03 // ALGEBRAIC GEOMETRY</span>
+        <h3>Gröbner, Syzygy, Artin &amp; Chevalley</h3>
+        <p>Handles nonlinear polynomial invariants, exact refutations, quotient spaces, and safe-state sets directly over the architecture.</p>
         <div class="engine-tags">
           <span class="engine-tag">Gröbner &amp; Rabinowitsch</span>
-          <span class="engine-tag">Syzygy &amp; Artin Quotients</span>
-          <span class="engine-tag">Chevalley &amp; Safe-State</span>
+          <span class="engine-tag">Syzygy &amp; Artin</span>
+          <span class="engine-tag">Chevalley Images</span>
         </div>
       </div>
       <div class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">BACKEND 04 // GRAPHS, TRACES &amp; CONCURRENCY</span>
-        <h3>Treewidth DP, Hankel Realization &amp; TLA+ Round-Trip</h3>
-        <p>Accelerates bounded-treewidth dependency graphs via automatic treewidth DP, recovers minimal linear models from I/O traces via Hankel realization, and exports/ingests TLC model checks with provenance.</p>
+        <h3>Treewidth DP, Hankel &amp; TLA+ Bridge</h3>
+        <p>Accelerates dependency graphs via treewidth DP, recovers linear models from I/O traces, and round-trips state machines with TLC.</p>
         <div class="engine-tags">
           <span class="engine-tag">Auto Treewidth DP</span>
           <span class="engine-tag">Hankel Realization</span>
-          <span class="engine-tag">TLA+ / TLC Round-Trip</span>
+          <span class="engine-tag">TLA+ / TLC Bridge</span>
         </div>
       </div>
     </div>
 
     <div class="arch-dark-code" style="margin-top:24px;">
-<span class="tok-muted">// 16 high-level commands — every command emits canonical JSON (archsig.response/1) + typed handles</span>
+<span class="tok-muted">// 16 CLI commands — canonical JSON by default, concise summaries with -H</span>
 <span class="tok-kw">Setup &amp; SSOT (5)</span>      init · fmt · lock · record · status
 <span class="tok-kw">Compute &amp; Verify (6)</span>  verify · solve · compose · triage · plan-obs · diff
 <span class="tok-kw">Inspect &amp; Bridge (3)</span>  show · explain · tla (export / ingest)
@@ -288,15 +288,15 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">SSOT &amp; DISCIPLINE // SEC. 03 — NO MODEL DRIFT, NO GUESSING</span>
-        <h2>Source code is the single source of truth. Every verdict records its proof_scope.</h2>
+        <h2>Source code is the single source of truth.</h2>
       </div>
-      <span class="coord">4-STAGE FRESHNESS RECOVERY</span>
+      <span class="coord">FRESHNESS TRACKING + 3-VALUED VERDICTS</span>
     </div>
     <div class="cap-grid">
       <div class="cap-cell">
         <span class="coord">SSOT LOCKING // ARCHSIG.LOCK</span>
-        <h3>Human-Readable Anchors, CLI-Managed Hashes</h3>
-        <p>Write <code>@ "src/billing.ts:1-4"</code> in <code>*.archmap</code>—never hand-compute hashes or byte offsets. <code>archsig lock</code> pins file SHA-256 digests and UTF-8 byte spans automatically, relocates pure line shifts (<code>lock --relocate</code>), and isolates content drift (<code>stale_content</code>) to affected Laws.</p>
+        <h3>Human-Readable Line Anchors, CLI-Managed Hashes</h3>
+        <p>Reference code with <code>@ "src/billing.ts:1-4"</code>. <code>archsig lock</code> tracks SHA-256 hashes automatically, follows pure line shifts (<code>lock --relocate</code>), and flags only the Laws affected when code changes.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">status --freshness</span>
           <span class="cmd-chip">lock --relocate</span>
@@ -304,9 +304,9 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
         </div>
       </div>
       <div class="cap-cell">
-        <span class="coord">JUDGMENT DISCIPLINE // EXIT 0 · 1 · 2</span>
+        <span class="coord">VERDICT DISCIPLINE // EXIT 0 · 1 · 2</span>
         <h3>Strict Three-Valued Verdicts</h3>
-        <p><code>established</code> (exit 0) confirms all required Atoms and Laws with audit evidence. <code>refuted</code> (exit 1) cites exact 1-based source ranges. <code>undetermined</code> (exit 2) refuses to invent <code>0</code> or <code>false</code> when facts are missing or outside bounds, emitting minimal next slots via <code>plan-obs</code>.</p>
+        <p><code>established</code> (0) proves Laws hold. <code>refuted</code> (1) pinpoints violations by line number. <code>undetermined</code> (2) refuses to guess when facts are missing and tells you what to inspect next via <code>plan-obs</code>.</p>
         <div class="cmd-chips">
           <span class="cmd-chip">established · 0</span>
           <span class="cmd-chip">refuted · 1</span>
@@ -317,19 +317,19 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
 
     <div class="arch-next-grid" style="margin-top:32px;">
       <a class="arch-next-card" href="../quickstart/">
-        <span class="coord">HANDS-ON // 15 MIN</span>
-        <h3>Quick Start Walkthrough →</h3>
-        <p>Verify the release binary, run the 31-case smoke test, and execute the full billing repair cycle.</p>
+        <span class="coord">HANDS-ON // 5 MIN</span>
+        <h3>5-Min Quick Start →</h3>
+        <p>Install the binary, catch a billing bug, compute the repair, and verify the fix.</p>
       </a>
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI WORKFLOW // 6 SKILLS</span>
         <h3>Bundled SKILLs &amp; Visualization →</h3>
-        <p>Drive all 16 commands with AI coding agents and inspect Layer 1 + Layer 2+ HTML diagrams.</p>
+        <p>Drive ArchSig from Claude Code, Codex, or Cursor and generate interactive HTML diagrams.</p>
       </a>
       <a class="arch-next-card" href="../docs/dsl/">
         <span class="coord">MANUAL // REFERENCE</span>
         <h3>Unified DSL &amp; CLI Docs →</h3>
-        <p>Full grammar, <code>archsig.response/1</code> JSON envelope schema, flags, and exit codes.</p>
+        <p>Full grammar reference, CLI flags, JSON output format, and exit codes.</p>
       </a>
     </div>
   </div>

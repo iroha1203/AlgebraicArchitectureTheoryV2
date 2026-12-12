@@ -4,7 +4,7 @@ lang: en
 navSection: skills
 docsLayout: false
 title: "6 Bundled AI Agent SKILLs & Visualization — ArchSig v0.6.0"
-description: "Drive all 16 ArchSig CLI commands with 6 bundled AI agent SKILLs—including archsig-visualize for standalone interactive Layer 1 code + Layer 2+ geometry HTML diagrams."
+description: "Install 6 ready-to-use ArchSig SKILLs into Claude Code, Codex, Cursor, or Antigravity—pick a goal, type one prompt, and verify specs, review PRs, compute fixes, or generate interactive HTML architecture diagrams."
 order: 204
 llmsLabel: "ArchSig Bundled SKILLs (EN)"
 ---
@@ -12,18 +12,18 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">AI-NATIVE // 6 BUNDLED SKILLS</span>
-      <span class="coord">CODEX · CLAUDE CODE · GENERIC AGENTS</span>
-      <span class="coord">SHARED DISCIPLINE: SKILLS/_SHARED/</span>
+      <span class="coord">CLAUDE CODE · CODEX · CURSOR · ANTIGRAVITY</span>
+      <span class="coord">READY IN 30 SECONDS</span>
     </div>
     <h1 class="arch-display">Hand your agent a PRD.<br><span class="arch-accent">Let SHIGURE compute the verdict.</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig {{ site.archsigVersion }} ships <strong>6 ready-to-use AI agent SKILLs</strong> backed by a shared rule set (<code>skills/_shared/</code>).
-      They keep test code out of observations, separate <code>static_analysis</code> from <code>llm_candidate</code> provenance, track code freshness via <code>archsig.lock</code>, and pause only at 4 explicit human decision gates.
+      Copy the bundled <code>skills/</code> folder into your AI coding agent, pick one of the 6 SKILLs for your task, and type a plain prompt.
+      Your agent reads the codebase while the <strong>Rust SHIGURE engine</strong> computes exact verdicts, minimal repairs, and interactive diagrams—and <strong>never edits your code without asking you first</strong>.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} Bundle ↗</a>
-      <a class="btn btn-arch-ghost" href="#visualize-spotlight">Inspect archsig-visualize →</a>
-      <a class="btn btn-arch-ghost" href="../quickstart/">Quick Start (15 min)</a>
+      <a class="btn btn-arch-ghost" href="#skill-matrix">Pick a SKILL →</a>
+      <a class="btn btn-arch-ghost" href="#visualize-spotlight">Inspect archsig-visualize</a>
     </div>
   </div>
 </section>
@@ -32,83 +32,93 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">ROSTER // SEC. 01 — CHOOSE THE RIGHT SKILL</span>
-        <h2>Six purpose-built SKILLs covering every stage of engineering.</h2>
+        <span class="coord">SETUP // SEC. 01 — START IN 30 SECONDS</span>
+        <h2>Drop <code>skills/</code> into your AI agent and run your first prompt.</h2>
       </div>
-      <span class="coord">ALL 16 CLI COMMANDS · ZERO MANUAL SOLVER PICKING</span>
+      <span class="coord">ZERO MANUAL DSL WRITING</span>
     </div>
-    <div class="skill-grid">
-      <div class="skill-card">
-        <span class="coord">ADVISOR // READ-ONLY</span>
-        <div class="skill-name">archsig-help</div>
-        <p>Modifies no files. Ask <em>"Can ArchSig do X? Which SKILL, Law primitive, or command fits?"</em> and get a concrete plan before touching a workspace.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">version</span>
-          <span class="cmd-chip">help</span>
-        </div>
+    <div class="cap-grid">
+      <div class="cap-cell">
+        <span class="coord">STEP 01 // INSTALL SKILLS</span>
+        <h3>Copy <code>skills/_shared/</code> + <code>skills/archsig-*/</code></h3>
+        <p>From the extracted <a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} bundle</a>, copy both folders into your agent's skills directory (<code>.claude/skills/</code>, <code>.codex/skills/</code>, Cursor, or Antigravity) and put <code>bin/archsig</code> on your <code>PATH</code>.</p>
+<pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/</pre>
       </div>
-
-      <div class="skill-card">
-        <span class="coord">DAILY DEV // SPEC AUDIT</span>
-        <div class="skill-name">archsig-spec-check</div>
-        <p>Verify whether your repository conforms to a PRD, specification, architectural rule, or coding guideline—and plan minimal follow-up observations on gaps.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">init</span>
-          <span class="cmd-chip">record</span>
-          <span class="cmd-chip">verify</span>
-          <span class="cmd-chip">plan-obs</span>
-          <span class="cmd-chip">triage</span>
-        </div>
-      </div>
-
-      <div class="skill-card">
-        <span class="coord">PR REVIEW // EXISTING WORKSPACE</span>
-        <div class="skill-name">archsig-diff-check</div>
-        <p>Check a PR or local diff for Law regressions, freshness drift, and multi-PR merge safety. Stops and guides setup if no workspace exists yet.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">status --freshness</span>
-          <span class="cmd-chip">diff --impact</span>
-          <span class="cmd-chip">lock</span>
-          <span class="cmd-chip">compose --merge</span>
-        </div>
-      </div>
-
-      <div class="skill-card">
-        <span class="coord">REPAIR &amp; DESIGN // ARIADNE</span>
-        <div class="skill-name">archsig-design-explore</div>
-        <p>Search minimal repairs, compare Pareto design options, diagnose why constraints are unsatisfiable, test future-requirement resilience, and plan staged migrations.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">solve --optimize</span>
-          <span class="cmd-chip">--diagnose</span>
-          <span class="cmd-chip">--future-req</span>
-          <span class="cmd-chip">verify --on</span>
-        </div>
-      </div>
-
-      <div class="skill-card is-featured">
-        <span class="coord" style="color:var(--seiji);">SPOTLIGHT // READ-ONLY VISUALIZATION</span>
-        <div class="skill-name">archsig-visualize</div>
-        <p>Turns your ArchSig workspace and source code into a single self-contained interactive HTML diagram pairing <strong>Layer 2+ geometry</strong> with <strong>Layer 1 code structure</strong>.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">status</span>
-          <span class="cmd-chip">verify</span>
-          <span class="cmd-chip">show</span>
-          <span class="cmd-chip">explain</span>
-          <span class="cmd-chip">standalone HTML</span>
-        </div>
-      </div>
-
-      <div class="skill-card">
-        <span class="coord">INTEGRATED // ALL-IN-ONE</span>
-        <div class="skill-name">archsig-observe</div>
-        <p>Full 16-command workbench for modeling systems from scratch, bulk static-analyzer intake, service assembly, and bidirectional TLA+ (TLC) round-trips.</p>
-        <div class="cmd-chips">
-          <span class="cmd-chip">all 16 commands</span>
-          <span class="cmd-chip">record --batch</span>
-          <span class="cmd-chip">tla export/ingest</span>
-        </div>
+      <div class="cap-cell">
+        <span class="coord">STEP 02 // TYPE A PROMPT</span>
+        <h3>Point a SKILL at your repo and goal</h3>
+        <p>Start with <code>$archsig-spec-check</code> on any PRD, architecture rule, or coding guideline. ArchSig keeps test code out of observations and pauses to ask you whenever a rule is ambiguous or multiple valid fixes exist.</p>
+<pre class="qs-code">Use $archsig-spec-check on this repo against docs/prd.md.
+Check for rule violations and show exact file and line numbers.</pre>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="skill-matrix" class="arch-light-band surface-arch-light" style="padding-top:0;">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">ROSTER // SEC. 02 — PICK THE RIGHT SKILL</span>
+        <h2>Six SKILLs mapped directly to your goal.</h2>
+      </div>
+      <span class="coord">GOAL → SKILL → PROMPT → OUTPUT</span>
+    </div>
+
+    <div class="arch-compare-wrap" style="margin-bottom:28px;">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>Your Goal</th>
+            <th>SKILL</th>
+            <th>Example Prompt You Literally Type</th>
+            <th class="col-archsig">What You Get</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Not sure where to start</strong></td>
+            <td><code>archsig-help</code></td>
+            <td><code>$archsig-help Can ArchSig check our layer dependency rules?</code></td>
+            <td class="col-archsig">Concrete plan &amp; right SKILL pick (read-only, touches no files)</td>
+          </tr>
+          <tr>
+            <td><strong>Check code against a PRD</strong></td>
+            <td><code>archsig-spec-check</code></td>
+            <td><code>$archsig-spec-check Verify src/ against docs/billing-prd.md</code></td>
+            <td class="col-archsig">Violations with exact line numbers + minimal next files to inspect</td>
+          </tr>
+          <tr>
+            <td><strong>Review a PR before merge</strong></td>
+            <td><code>archsig-diff-check</code></td>
+            <td><code>$archsig-diff-check Check this branch for rule regressions and merge conflicts</code></td>
+            <td class="col-archsig">Impact diff, stale-lock check, and multi-PR merge safety</td>
+          </tr>
+          <tr>
+            <td><strong>Compute fixes or compare designs</strong></td>
+            <td><code>archsig-design-explore</code></td>
+            <td><code>$archsig-design-explore Find minimal repairs for the failing billing rule</code></td>
+            <td class="col-archsig">Ranked repair options, root-cause diagnosis, and migration plans</td>
+          </tr>
+          <tr>
+            <td><strong>Visualize architecture &amp; code</strong></td>
+            <td><code>archsig-visualize</code></td>
+            <td><code>$archsig-visualize Create an HTML diagram linking our layers to code</code></td>
+            <td class="col-archsig">Single self-contained interactive HTML diagram (no CDN)</td>
+          </tr>
+          <tr>
+            <td><strong>Full modeling &amp; TLA+</strong></td>
+            <td><code>archsig-observe</code></td>
+            <td><code>$archsig-observe Model our order state machine and export to TLA+</code></td>
+            <td class="col-archsig">All 16 CLI commands, bulk analyzer import, and TLC round-trip</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p style="max-width:74ch; color:var(--sumi-soft); font-size:0.92rem; margin:0;">
+      <strong>Human-in-the-loop by default:</strong> ArchSig never edits your source code or promotes a new rule without asking you first. Whenever observations conflict, constraints are unsatisfiable, or multiple valid fixes exist, the SKILL pauses and asks for your decision.
+    </p>
   </div>
 </section>
 
@@ -116,27 +126,25 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">SPOTLIGHT // SEC. 02 — ARCHSIG-VISUALIZE</span>
+        <span class="coord">SPOTLIGHT // SEC. 03 — ARCHSIG-VISUALIZE</span>
         <h2 style="color:#f4f7fa;">Layer 2+ Architectural Geometry ⇄ Layer 1 Concrete Code.</h2>
       </div>
-      <span class="coord">SINGLE HTML FILE · ZERO EXTERNAL CDN · NON-DESTRUCTIVE</span>
+      <span class="coord">SINGLE HTML FILE · ZERO EXTERNAL CDN · READ-ONLY</span>
     </div>
     <div class="viz-spotlight">
       <div>
         <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-          <code>archsig-visualize</code> helps you grasp both design and implementation without modifying source code or workspace models. Every output (<code>$ws/views/&lt;topic-slug&gt;.html</code>) bundles inline CSS, inline SVG, and inline vanilla JS—always pairing two bidirectionally linked layers:
+          <code>archsig-visualize</code> turns your workspace and source code into one self-contained HTML file (<code>views/&lt;topic&gt;.html</code>) with inline SVG and vanilla JS—linking architectural rules directly to real code:
         </p>
         <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
-          <li><strong style="color:#f4f7fa;">Hover or click Layer 2+ geometry</strong> (tiers, walls/gates, invariant locks, violation cracks) to highlight the supporting Layer 1 classes, functions, and edges—and open real source snippets (<code>path:L1-L2</code>) in the Inspector Drawer.</li>
-          <li><strong style="color:#f4f7fa;">Hover or click Layer 1 code</strong> (class/type diagrams, call graphs, module dependency maps) to highlight every architectural boundary and Law it participates in.</li>
-          <li><strong style="color:#f4f7fa;">Honest traceability</strong>: 5–15 curated nodes per layer, a 2–4 step Guided Tour, and collapsible Law/ArchMap details. Unobserved (<code>missing</code>) regions are never painted green/"OK".</li>
+          <li><strong style="color:#f4f7fa;">Click Layer 2+ geometry</strong> (tiers, boundaries, violation cracks) to highlight the supporting classes and open real code snippets (<code>path:L1-L2</code>) in the Inspector Drawer.</li>
+          <li><strong style="color:#f4f7fa;">Click Layer 1 code</strong> (classes, call graphs, module edges) to see every architectural rule and boundary it participates in.</li>
+          <li><strong style="color:#f4f7fa;">Zero guesswork</strong>: curated to 5–15 nodes per layer with a 2–4 step Guided Tour. Unobserved regions are never painted green/"OK".</li>
         </ul>
         <div class="engine-tags">
-          <span class="engine-tag">1. Scout First (Read-Only)</span>
-          <span class="engine-tag">2. 2–3 Question Lens Pick</span>
-          <span class="engine-tag">3. Curate &amp; Simplify</span>
-          <span class="engine-tag">4. Standalone HTML</span>
-          <span class="engine-tag">5. Caveats &amp; Drill-Down</span>
+          <span class="engine-tag">Read-Only Scout</span>
+          <span class="engine-tag">Guided Tour Built-In</span>
+          <span class="engine-tag">Zero External CDN</span>
         </div>
       </div>
       <div class="blueprint-frame" style="margin-top:0;" role="img" aria-label="Bidirectional vertical link between Layer 2+ Architectural Geometry and Layer 1 Concrete Code Structure with Inspector Drawer">
@@ -180,79 +188,21 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
 
 <section class="arch-light-band surface-arch-light">
   <div class="arch-shell">
-    <div class="arch-section-head">
-      <div>
-        <span class="coord">SETUP &amp; GOVERNANCE // SEC. 03 — INSTALL, BINARY RESOLUTION &amp; HUMANGATES</span>
-        <h2>Drop into Codex or Claude Code—humans stay in control of 4 gates.</h2>
-      </div>
-      <span class="coord">PURE POSIX SH SMOKE TEST (31 CASES)</span>
-    </div>
-    <div class="cap-grid">
-      <div class="cap-cell">
-        <span class="coord">INSTALLATION // 3-STEP BINARY RESOLUTION</span>
-        <h3>Copy <code>skills/_shared/</code> + <code>skills/archsig-*/</code></h3>
-        <p>Place both directories side by side under <code>.codex/skills/</code>, <code>$CODEX_HOME/skills/</code>, or <code>.claude/skills/</code>. Each SKILL resolves the CLI strictly in order: (1) explicit path / <code>$ARCHSIG_BIN</code>, (2) bundle-relative <code>"$skill/../../bin/archsig"</code>, (3) <code>$PATH</code>, then verifies <code>archsig version</code>.</p>
-<pre class="qs-code">sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke</pre>
-      </div>
-      <div class="cap-cell">
-        <span class="coord">PROMPTING PATTERN // 4 EXPLICIT PARTS</span>
-        <h3>Keep <code>--root</code> Separate from Writable <code>$work</code></h3>
-        <p>Specify (1) target files at a fixed revision, (2) preserved <code>invariant required</code> rules, (3) permitted <code>change</code> scope (<code>fix</code> / <code>allow</code>), and (4) target goal (verify, solve, merge, visualize, or migrate).</p>
-<pre class="qs-code">Use $archsig-observe with repo=/path/to/repo (--root) and work=/tmp/archsig-work.
-Preserve: forbid Domain -&gt; Infra dependencies; keep fan-out within layer limits.
-Allow: rerouting dependency edges (from stays fix). Run verify / triage / solve.</pre>
-      </div>
-    </div>
-
-    <div class="arch-compare-wrap" style="margin-top:24px;">
-      <table class="arch-compare-table">
-        <thead>
-          <tr>
-            <th>HumanGate Code</th>
-            <th>When ArchSig Emits <code>action: "ask_human"</code></th>
-            <th class="col-archsig">Human Decision Required</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>adopt_required_law</code></td>
-            <td>Observed convention or optional hypothesis found</td>
-            <td class="col-archsig">Promote into an enforced <code>invariant required</code> or leave advisory</td>
-          </tr>
-          <tr>
-            <td><code>confirm_observation</code></td>
-            <td>Conflicting readings or <code>llm_candidate</code> ambiguity</td>
-            <td class="col-archsig">Confirm which reading matches the cited source lines</td>
-          </tr>
-          <tr>
-            <td><code>review_constraints_or_scope</code></td>
-            <td><code>refuted</code> (unsatisfiable) or bound / limit reached</td>
-            <td class="col-archsig">Decide which invariant, edit scope, or compute bound to adjust</td>
-          </tr>
-          <tr>
-            <td><code>choose_among_solutions</code></td>
-            <td>Multiple valid candidate handles (<code>#0, #1, ...</code>)</td>
-            <td class="col-archsig">Select the preferred repair, minimal scope, or next observation plan</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="arch-next-grid" style="margin-top:32px;">
+    <div class="arch-next-grid">
       <a class="arch-next-card" href="../quickstart/">
-        <span class="coord">HANDS-ON // 15 MIN</span>
-        <h3>Quick Start Walkthrough →</h3>
-        <p>Verify the binary, run the 31-case smoke test, and execute the billing repair cycle.</p>
+        <span class="coord">HANDS-ON // 5 MIN</span>
+        <h3>5-Min Quick Start →</h3>
+        <p>Install the binary, catch a billing bug, compute the repair, and verify the fix.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/use-cases/">
+        <span class="coord">MANUAL // PLAYBOOKS</span>
+        <h3>Practical Use Cases →</h3>
+        <p>End-to-end playbooks for spec audits, multi-PR merges, and staged migrations.</p>
       </a>
       <a class="arch-next-card" href="../docs/tla/">
         <span class="coord">CONCURRENCY // TLC</span>
         <h3>TLA+ Bidirectional Bridge →</h3>
         <p>Export guarded operations to TLA+ and ingest TLC counterexamples via <code>archsig-observe</code>.</p>
-      </a>
-      <a class="arch-next-card" href="../docs/use-cases/">
-        <span class="coord">MANUAL // PLAYBOOKS</span>
-        <h3>Practical Use Cases →</h3>
-        <p>End-to-end playbooks across all 6 bundled SKILLs and 16 CLI commands.</p>
       </a>
     </div>
   </div>
