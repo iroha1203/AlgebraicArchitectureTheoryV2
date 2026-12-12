@@ -33,8 +33,9 @@ def chartValues (w : ChartWords P R) :
     ∀ s : DiagramAssemblySlot P, diagramRuleData P R (diagramAssemblyType P s) :=
   fun s => (w s).eval
 
-/-- Definition 8.5. The underlying array, before Law, fixed
-identification, and additional equations have been checked. -/
+/-- Definition 8.5. The underlying array after the individual
+vertex rules have checked degrees and Laws, before checking the
+whole diagram, fixed identifications and additional equations. -/
 def chartData (w : ChartWords P R) : P.RawData R :=
   diagramAssemblyRaw P (chartValues P w)
 
@@ -42,9 +43,34 @@ def chartData (w : ChartWords P R) : P.RawData R :=
 def chartInverses (w : ChartWords P R) : P.UnitName → R :=
   diagramAssemblyInverse P (chartValues P w)
 
-/-- Theorem 8.6. The bound is checked on the full expressions,
-before reading only the bounded list of coefficients. -/
+/-- Theorem 8.6. The full expression is checked before
+reading the bounded list of coefficients. No defined ChartWords
+can fail this test, since the only rule returning a vertex record
+is primitive assembly, whose domain already checks the bound. -/
 def ChartBounded (w : ChartWords P R) : Prop :=
   ∀ v, (chartValues P w (.inl v)).HasDegreeBounds (P.degree v)
+
+/-- Theorem 8.6. Every defined vertex word is already bounded
+by the degree check of its last rule. -/
+theorem chartWords_bounded (w : ChartWords P R) : ChartBounded P w := by
+  let good : (t : DiagramRuleType P) → diagramRuleData P R t → Prop
+    | some (.inl ⟨v, none⟩), C => C.HasDegreeBounds (P.degree v)
+    | _, _ => True
+  have closed : ∀ {t : (diagramRuleShape P).TypeName}
+      {e : RuleExpr (wholeDiagramRules P R) t} {x : (wholeDiagramRules P R).Data t},
+      RuleEvaluates e x → good t x := by
+    intro t e x ev
+    cases ev with
+    | app r p args values eval dom =>
+      change DiagramRule P at r
+      cases r with
+      | scalar => exact True.intro
+      | assemble => exact True.intro
+      | vertex v rule =>
+        cases rule with
+        | arithmetic => exact True.intro
+        | assemble => exact dom.1
+  intro v
+  exact closed (w (.inl v)).evaluates
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent
