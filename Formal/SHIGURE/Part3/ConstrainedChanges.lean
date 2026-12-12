@@ -800,5 +800,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePulledOriginal
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAllowedAtlas
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAtlasCriteria
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeAtlasRejection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalFramedAtlas
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAtlasExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAtlasWitness
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalAtlasMarks
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeOriginalEvaluation
 
 /-! # Admissible rules and conditional changes with fixed identification -/
