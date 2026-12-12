@@ -131,6 +131,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathTower
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathRestrictionUnit
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathRestrictionTower
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathCells
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedContravariantPathAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedContravariantPathCells
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathCoefficientCells
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedStrictPathAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedStrictPathCells
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathContextCells
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -609,7 +619,17 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_unit,
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_tower,
   SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_restrictId,
-  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_restrictComp
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_restrictComp,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathAction,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathAction_cells,
+  SHIGURE.PolynomialRealizations.FixedShared.contravariantPathAction,
+  SHIGURE.PolynomialRealizations.FixedShared.contravariantPathAction_cells,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientAction,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientAction_cells,
+  SHIGURE.PolynomialRealizations.FixedShared.strictPathAction,
+  SHIGURE.PolynomialRealizations.FixedShared.strictPathAction_cells,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextAction,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextAction_cells
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
