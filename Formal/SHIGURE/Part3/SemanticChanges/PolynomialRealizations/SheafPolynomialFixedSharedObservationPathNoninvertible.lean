@@ -30,6 +30,6 @@ and read its actual change. Its edge remains noninvertible. -/
 theorem acceptedPath_not_isIso :
     let E := primitivePathOne chosen larger data
     ¬ IsIso (E.functor.obj (E.inverse.obj (change _ accepted))).of.hom :=
-  counit_not_isIso (primitivePathOne chosen larger data) accepted accepted_notIso
+  counit_not_isIso (primitivePathOne chosen larger data) accepted accepted_not_isIso
 
 end SHIGURE.PolynomialRealizations.FixedShared.ObservationExample
