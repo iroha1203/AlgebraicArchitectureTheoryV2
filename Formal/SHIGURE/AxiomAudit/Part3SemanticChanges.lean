@@ -337,6 +337,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCoefficientPasting
 import Formal.SHIGURE.Part3.SemanticChanges.TensorFixedPrimitivePasting
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedPrimitivePasting
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedPrimitivePasting
+import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveStrictPasting
+import Formal.SHIGURE.Part3.SemanticChanges.SetFixedNamedPasting
+import Formal.SHIGURE.Part3.SemanticChanges.SetFixedPairPasting
+import Formal.SHIGURE.Part3.SemanticChanges.SetFixedCoefficientPasting
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveCoefficientBetween
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveContextComposition
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveMixedPasting
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
@@ -2495,7 +2502,40 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientAction_eq,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientUnit,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientComposition,
-  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientContext
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveSheafChange.primitiveCoefficientContext,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.reflectFixedActions,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportUnitOfEq,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.nativeTransportTowerOfEq,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentUnitOfEq,
+  SHIGURE.SemanticChanges.FixedPrimitiveChange.presentTowerOfEq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.restrictNamed,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.restrictNamed_forget,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.restrictNamed_id,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.namesTrans,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.restrictNamed_comp,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.namedPairSquare,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.fixedNominalAction,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.fixedNominalUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.fixedNominalComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.fixedNominalMixed,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ContextPair.pairCoefficientContext,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.coefficientBetween,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.coefficientBetween_forget,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.functor_eq_of_forget,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.coefficientBetween_id,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.coefficientBetween_comp,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.coefficientBetween_square,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveCoefficientUnit,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveCoefficientComposition,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextTriangle_id,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextTriangle_comp,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextPullback_id,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.contextPullback_comp,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveContextUnit,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveContextComposition,
+  SHIGURE.SemanticChanges.CopyingTheory.SharedPrimitiveChange.primitiveCoefficientContext
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
