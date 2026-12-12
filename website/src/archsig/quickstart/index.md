@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: en
 navSection: quickstart
 docsLayout: false
-title: "Quick Start — See ArchSig Catch a Bug and Compute the Fix"
-description: "In 5 minutes, experience ArchSig v0.6.0: refuse to guess on missing facts (undetermined + plan-obs), catch a cross-file bug with exact line ranges, and compute minimal repairs with solve --optimize."
+title: "Quick Start — Try ArchSig in 5 Minutes"
+description: "In 5 minutes, try ArchSig v0.6.0: surface missing facts with undetermined and plan-obs, catch a cross-file bug with exact line ranges, and compute minimal repairs with solve --optimize."
 order: 203
 llmsLabel: "ArchSig Quick Start (EN)"
 ---
@@ -15,19 +15,19 @@ llmsLabel: "ArchSig Quick Start (EN)"
       <span class="coord">SINGLE RUST BINARY · ZERO RUNTIME</span>
       <span class="coord">UNDETERMINED → REFUTED → COMPUTED FIX</span>
     </div>
-    <h1 class="arch-display">Don't just run commands.<br><span class="arch-accent">See architecture get computed.</span></h1>
+    <h1 class="arch-display">Try ArchSig in 5 Minutes.<br><span class="arch-accent">From spec violation to computed repair.</span></h1>
     <p class="arch-manifesto-sub">
-      In 5 minutes, you will walk through a real cross-file bug in a game's Season 2 mission reward system—watching ArchSig refuse to guess on unread files, pinpoint the exact violation across TypeScript and JSON, and compute the lowest-cost repair automatically.
+      Walk through a real cross-file bug in a game's Season 2 mission reward system: see ArchSig flag what is still unread, pinpoint the exact violation across TypeScript and JSON, and compute the lowest-cost repair automatically.
     </p>
 
     <div class="verdict-strip" style="margin-top:20px; margin-bottom:28px;">
       <div class="verdict-card">
         <span class="status-pill status-undetermined"><span class="status-dot"></span>OUTCOME 01 · undetermined</span>
-        <p><strong style="color:#f4f7fa;">Never guess on missing data.</strong> Run verification with half the codebase unread and let <code>plan-obs</code> tell you the exact file and field to inspect next.</p>
+        <p><strong style="color:#f4f7fa;">Surface missing facts explicitly.</strong> Run verification with only part of the codebase read, and let <code>plan-obs</code> pinpoint the exact file and field to inspect next.</p>
       </div>
       <div class="verdict-card">
         <span class="status-pill status-violated"><span class="status-dot"></span>OUTCOME 02 · refuted</span>
-        <p><strong style="color:#f4f7fa;">Catch what linters &amp; tests miss.</strong> Detect a cross-file invariant violation between TypeScript code and JSON config, anchored to exact 1-based line ranges.</p>
+        <p><strong style="color:#f4f7fa;">Pinpoint cross-file violations.</strong> Detect an invariant violation spanning TypeScript code and JSON config, anchored to exact 1-based line ranges.</p>
       </div>
       <div class="verdict-card">
         <span class="status-pill status-verified"><span class="status-dot"></span>OUTCOME 03 · solve --optimize</span>
@@ -57,7 +57,7 @@ llmsLabel: "ArchSig Quick Start (EN)"
       <div class="cap-cell" style="border-top:3px solid var(--seiji);">
         <span class="coord" style="color:var(--seiji);">FASTEST LANE // 2 MINUTES (RECOMMENDED FOR REAL REPOS)</span>
         <h3>Drive ArchSig from 1 PRD with AI SKILLs</h3>
-        <p>On a real repository, <strong>you never write DSL files by hand</strong>. Drop the bundled <code>skills/</code> folder into Claude Code, Codex, Cursor, or Antigravity, hand your agent a PRD or design rule, and run <code>$archsig-spec-check</code>.</p>
+        <p>On a real repository, <strong>your AI agent generates the DSL for you</strong>. Drop the bundled <code>skills/</code> folder into Claude Code, Codex, Cursor, or Antigravity, hand your agent a PRD or design rule, and run <code>$archsig-spec-check</code>.</p>
 <pre class="qs-code"><span class="tok-muted"># 1. Extract the v0.6.0 bundle &amp; copy skills into your agent</span>
 cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
@@ -65,7 +65,7 @@ cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/sk
 $archsig-spec-check Check src/ against docs/prd.md.
 Report every violation with exact file line numbers.</pre>
         <div style="margin-top:14px; padding:12px 14px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>What you achieve:</strong> Your AI reads the code; the Rust SHIGURE engine does the exact math—no hallucinated passes and no unapproved edits.
+          <strong>What you achieve:</strong> Your AI reads the code while the Rust SHIGURE engine computes exact verdicts and inspectable evidence before any edit is applied.
         </div>
         <div class="pane-actions" style="margin-top:14px;">
           <a class="btn btn-arch-primary" href="../skills/">Set Up the 6 Bundled SKILLs →</a>
@@ -163,7 +163,7 @@ EOF</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">ACT 01 // UNDETERMINED</span>
-          <h3>Run Verification with Half the Codebase Unread — Watch ArchSig Refuse to Guess</h3>
+          <h3>Run Verification on Partial Observations — Let <code>plan-obs</code> Guide the Next Read</h3>
         </div>
         <p><strong style="color:var(--kurotetsu);">The Situation:</strong> Suppose you have only read <code>src/missions.ts</code> so far and have <em>not</em> opened <code>config/season2.json</code> yet. Record only what you know in snapshot <code>v1</code>, run <code>verify</code>, and pass the returned handle to <code>plan-obs</code>:</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
@@ -179,7 +179,7 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
         <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
           <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">WHAT YOU JUST ACHIEVED</strong>
-          Normal scripts default missing values to <code>0</code>, and LLMs often guess when context is incomplete. ArchSig returned <strong><code>undetermined</code> (exit 2)</strong> and computed the exact single missing fact (<code>m_intro.budget</code>) needed to settle the rule—proving you can verify large repositories incrementally without reading everything upfront.
+          ArchSig returned <strong><code>undetermined</code> (exit 2)</strong> and computed the exact single missing fact (<code>m_intro.budget</code>) needed to settle the rule. You can verify large repositories incrementally, reading only the files each Law depends on.
         </div>
       </div>
 
@@ -212,7 +212,7 @@ Findings (1):
           <span class="qs-step-num">ACT 03 // COMPUTED FIX</span>
           <h3>Let SHIGURE Compute the Lowest-Cost Repair — and Verify It Before Editing Code</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">The Situation:</strong> You must keep <code>budget = 100</code> fixed. Instead of guessing which field to edit, ask the SHIGURE engine to optimize for minimal edit scope and lowest cost (<code>--optimize scope,cost</code>):</p>
+        <p><strong style="color:var(--kurotetsu);">The Situation:</strong> With <code>budget = 100</code> fixed (<code>fix m.budget</code>), ask the SHIGURE engine to compute the repair with minimal edit scope and lowest cost (<code>--optimize scope,cost</code>):</p>
 <pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H</pre>
 <pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--seiji-bright);"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
 Candidates (2):
@@ -238,7 +238,7 @@ archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0 ([ESTABLISHED]
 archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fixed</span></pre>
         <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
           <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">WHAT YOU JUST ACHIEVED</strong>
-          Instead of a linter stopping at an error message or an LLM proposing a risky guess, SHIGURE <strong>computed the exact solution space</strong>, ranked repairs by edit scope and cost (<code>#0: bonus=40, cost=1</code>), let you prove the fix before touching code (<code>verify --on</code>), and verified <code>invariant_fixed</code> after the edit.
+          SHIGURE <strong>computed the exact solution space</strong>, ranked repairs by edit scope and cost (<code>#0: bonus=40, cost=1</code>), verified the candidate before any code changed (<code>verify --on</code>), and confirmed <code>invariant_fixed</code> after applying the edit.
         </div>
       </div>
     </div>
@@ -271,7 +271,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
       </div>
       <div class="verdict-card">
         <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
-        <p>Missing observations or applicability bound reached—ArchSig refuses to guess and tells you what to inspect next.</p>
+        <p>Missing observations or applicability bound reached—ArchSig reports the gap and points to what to inspect next.</p>
       </div>
     </div>
   </div>

@@ -3,8 +3,8 @@ layout: archsig.njk
 lang: ja
 navSection: quickstart
 docsLayout: false
-title: "クイックスタート — 5 分で体感する「計算できる設計」"
-description: "ArchSig v0.6.0 を 5 分で体感。未観測に対する undetermined と観測計画（plan-obs）、ファイル横断バグの行番号つき検出、SHIGURE エンジンによる最小修復計算（solve --optimize）までをストーリー形式で体験します。"
+title: "クイックスタート — 5 分で試す ArchSig"
+description: "ArchSig v0.6.0 を 5 分で体験。未観測に対する undetermined と観測計画（plan-obs）、ファイル横断バグの行番号つき検出、SHIGURE エンジンによる最小修復計算（solve --optimize）までをストーリー形式で試します。"
 order: 253
 llmsLabel: "ArchSig Quick Start (JA)"
 ---
@@ -15,23 +15,23 @@ llmsLabel: "ArchSig Quick Start (JA)"
       <span class="coord">単体 RUST バイナリ · 外部ランタイム不要</span>
       <span class="coord">UNDETERMINED → REFUTED → 最小修復計算</span>
     </div>
-    <h1 class="arch-display arch-display-ja">コマンドを流すだけで終わらない。<br><span class="arch-accent">5 分で「計算できる設計」を体感する。</span></h1>
+    <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">仕様違反の発見から修復候補の計算まで。</span></h1>
     <p class="arch-manifesto-sub">
-      ゲームのシーズン 2 ミッション報酬バグを題材に、5 分で 3 つの体験を一気に通します。未読ファイルがあっても推測せず次の一手を示し、TypeScript と JSON をまたぐ違反を行番号つきで突き止め、SHIGURE エンジンが最小コストの修正案を自動計算するまでを確かめます。
+      ゲームのシーズン 2 ミッション報酬バグを題材に、未読箇所の特定（<code>plan-obs</code>）、TypeScript と JSON をまたぐ仕様違反の行番号つき検出（<code>verify</code>）、SHIGURE エンジンによる最小コスト修復案の計算（<code>solve --optimize</code>）までを 5 分で通して確認します。
     </p>
 
     <div class="verdict-strip" style="margin-top:20px; margin-bottom:28px;">
       <div class="verdict-card">
         <span class="status-pill status-undetermined"><span class="status-dot"></span>達成 01 · undetermined</span>
-        <p><strong style="color:#f4f7fa;">未観測を推測で埋めない。</strong>コードの一部しか読んでいない状態で検証し、<code>plan-obs</code> が「次に読むべき 1 項目」をピンポイントで示す体験。</p>
+        <p><strong style="color:#f4f7fa;">不足している観測を明示する。</strong>コードの一部だけを読んだ状態で検証し、<code>plan-obs</code> で「次に確認すべき 1 項目」をピンポイントで算出します。</p>
       </div>
       <div class="verdict-card">
         <span class="status-pill status-violated"><span class="status-dot"></span>達成 02 · refuted</span>
-        <p><strong style="color:#f4f7fa;">Linter が見逃す横断バグを捕まえる。</strong>TypeScript コードと JSON 設定の食い違いを、両ファイルの 1-based 行範囲つきで検出する体験。</p>
+        <p><strong style="color:#f4f7fa;">ファイル横断の仕様違反を特定する。</strong>TypeScript コードと JSON 設定の食い違いを、両ファイルの 1-based 行範囲つきで検出します。</p>
       </div>
       <div class="verdict-card">
         <span class="status-pill status-verified"><span class="status-dot"></span>達成 03 · solve --optimize</span>
-        <p><strong style="color:#f4f7fa;">最小コストの修復案を計算する。</strong>固定制約を守ったまま SHIGURE エンジンが最小変更案を算出し、コードを直す<em>前</em>に正しさを検算する体験。</p>
+        <p><strong style="color:#f4f7fa;">最小コストの修復案を計算する。</strong>固定制約を守ったまま SHIGURE エンジンが最小変更案を算出し、コードを直す<em>前</em>に正しさを検算します。</p>
       </div>
     </div>
 
@@ -56,8 +56,8 @@ llmsLabel: "ArchSig Quick Start (JA)"
     <div class="cap-grid">
       <div class="cap-cell" style="border-top:3px solid var(--seiji);">
         <span class="coord" style="color:var(--seiji);">最短レーン // 2 分（実プロジェクトにおすすめ）</span>
-        <h3>PRD 1 枚＋同梱 AI SKILL で DSL 手書きゼロ</h3>
-        <p>実リポジトリで <strong>DSL を手書きする必要はありません</strong>。同梱の <code>skills/</code> を Claude Code・Codex・Cursor・Antigravity へ配置し、PRD や設計規約を渡して <code>$archsig-spec-check</code> を実行するだけです。</p>
+        <h3>PRD 1 枚＋同梱 AI SKILL で始める</h3>
+        <p>実リポジトリでは、<strong>AI エージェントが DSL の生成と観測を担います</strong>。同梱の <code>skills/</code> を Claude Code・Codex・Cursor・Antigravity へ配置し、PRD や設計規約を渡して <code>$archsig-spec-check</code> を実行するだけです。</p>
 <pre class="qs-code"><span class="tok-muted"># 1. v0.6.0 バンドルを展開し、skills/ をエージェントへコピー</span>
 cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
@@ -65,7 +65,7 @@ cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/sk
 $archsig-spec-check で src/ を docs/prd.md と照合して。
 違反があれば該当ファイルと行番号を教えて。</pre>
         <div style="margin-top:14px; padding:12px 14px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>達成できること：</strong>コード読解は AI、厳密な判定は Rust 製 SHIGURE エンジンが分業。推測による見逃しも勝手なコード改変も起きません。
+          <strong>達成できること：</strong>コード読解は AI、厳密な判定は Rust 製 SHIGURE エンジンが分業し、根拠つきの判定と事前検算された修復案を得られます。
         </div>
         <div class="pane-actions" style="margin-top:14px;">
           <a class="btn btn-arch-primary" href="../skills/">同梱 AI SKILL 6 本をセットアップ →</a>
@@ -163,7 +163,7 @@ EOF</pre>
       <div class="qs-step">
         <div class="qs-step-head">
           <span class="qs-step-num">第 1 幕 // UNDETERMINED</span>
-          <h3>半分しか読んでいない状態で検証する — 推測せず次の一手を出させる</h3>
+          <h3>一部だけ読んだ状態で検証する — <code>plan-obs</code> で次の観測対象を計算する</h3>
         </div>
         <p><strong style="color:var(--kurotetsu);">状況：</strong>まだ <code>src/missions.ts</code> だけを読み、<code>config/season2.json</code> は開いていない状態だとします。わかっている事実だけをスナップショット <code>v1</code> に記録して <code>verify</code> を叩き、返ってきたハンドルを <code>plan-obs</code> へ渡します。</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
@@ -179,7 +179,7 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
         <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
           <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">ここで達成したこと</strong>
-          通常のスクリプトは未設定値を黙って <code>0</code> とみなし、LLM は情報不足のまま推測で答えてしまいます。ArchSig は <strong><code>undetermined</code>（exit 2）</strong> を返し、「次に <code>m_intro.budget</code> だけ確認すれば結論が確定する」と最小の調査範囲を計算しました。大規模コードベースでも全部読み切る前に検証を始められます。
+          ArchSig は <strong><code>undetermined</code>（exit 2）</strong> を返し、「次に <code>m_intro.budget</code> だけ確認すれば結論が確定する」と最小の調査範囲を計算しました。大規模なコードベースでも、必要なファイルだけを段階的に読み込みながら検証を進められます。
         </div>
       </div>
 
@@ -212,7 +212,7 @@ Findings (1):
           <span class="qs-step-num">第 3 幕 // 最小修復計算</span>
           <h3>SHIGURE に最小コストの修復案を計算させ、編集前に検算して直す</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">状況：</strong>予算 <code>budget = 100</code> は固定（<code>fix m.budget</code>）です。勘で値をいじる代わりに、SHIGURE エンジンへ変更範囲とコストを最小化する修復案を計算させます（<code>--optimize scope,cost</code>）。</p>
+        <p><strong style="color:var(--kurotetsu);">状況：</strong>予算 <code>budget = 100</code> を固定（<code>fix m.budget</code>）した条件のもと、SHIGURE エンジンで変更範囲とコストを最小化する修復案を計算します（<code>--optimize scope,cost</code>）。</p>
 <pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H</pre>
 <pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--seiji-bright);"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
 Candidates (2):
@@ -238,7 +238,7 @@ archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0（[ESTABLISHED
 archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を確認</span></pre>
         <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
           <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">ここで達成したこと</strong>
-          エラーを出して終わりの Linter や、当てずっぽうのパッチを出す LLM とは異なり、SHIGURE エンジンが<strong>解空間を計算して変更範囲・コスト順に候補を提示</strong>し（<code>#0: bonus=40, cost=1</code>）、編集前の事前検算（<code>verify --on</code>）から修正後の解消確認（<code>invariant_fixed</code>）までを一貫して完了しました。
+          SHIGURE エンジンが<strong>解空間を計算して変更範囲・コスト順に候補を提示</strong>し（<code>#0: bonus=40, cost=1</code>）、編集前の事前検算（<code>verify --on</code>）から修正後の解消確認（<code>invariant_fixed</code>）までを一貫して完了しました。
         </div>
       </div>
     </div>
@@ -271,7 +271,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
       </div>
       <div class="verdict-card">
         <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
-        <p>観測不足または適用範囲外です。推測で埋めず、次に確認すべき箇所を提示します。</p>
+        <p>観測不足または適用範囲外です。不足している観測を明示し、次に確認すべき箇所を提示します。</p>
       </div>
     </div>
   </div>
