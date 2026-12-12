@@ -1,7 +1,18 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextRoutes
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientTowerComponent
 
-/-! # Rooted polynomial coefficient change along supported contexts -/
+/-! # Rooted polynomial coefficient change along supported contexts
+
+## Implementation notes
+
+Construction 7.5 keeps the same shared data on both sides. For Theorem 7.6
+the two pullback routes first land over the iterated pullback of that datum.
+Faithfulness of the fiber inclusion can detect equality of lifts but cannot
+supply a lift of an ambient isomorphism. We therefore transport both models
+along the same datum isomorphism from the slice triangle. The two reduct
+squares show that conjugating the original comparison fixes the prescribed
+datum. This gives the comparison inside the strict fiber on every state map.
+-/
 
 universe u j h
 

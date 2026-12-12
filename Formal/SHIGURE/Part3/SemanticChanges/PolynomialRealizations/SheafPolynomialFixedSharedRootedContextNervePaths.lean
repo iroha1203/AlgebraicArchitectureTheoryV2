@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedContextNerve
 
-/-! # Witnessed paths and Segal compatibility of the rooted context comparison -/
+/-! # Witnessed paths and Segal compatibility of the rooted context comparison
+
+## Implementation notes
+
+The paths of Theorem 7.7 carry isomorphisms between adjacent endpoints.
+Comparing only vertices and edges would leave compatibility with these
+witnesses to be proved separately. We lift the comparison of complete
+chains along the fully faithful inverse of the path equivalence. The
+evaluation square then identifies this lift with the original comparison
+after gluing, including the chosen endpoint isomorphisms.
+-/
 
 universe u j h
 
@@ -20,6 +30,9 @@ private def pathRouteComparison {C E : Type*} [Category* C] [Category* E]
     (changePathsToNerveNaturalityIso L n) (changePathsToNerveNaturalityIso R n)
     (changeNerveMapIso χ n)
 
+/-- API for Theorem 7.7. Given the comparison of the two semantic routes
+from Theorem 7.6, evaluation of its path lift recovers the comparison on
+chains via the naturality isomorphisms of the path equivalence. -/
 private theorem pathRouteComparison_evaluation {C E : Type*} [Category* C] [Category* E]
     {L R : C ⥤ E} (χ : L ≅ R) (n : ℕ) :
     Functor.isoWhiskerRight (pathRouteComparison χ n) (changePathsToNerve E n) ≪≫
