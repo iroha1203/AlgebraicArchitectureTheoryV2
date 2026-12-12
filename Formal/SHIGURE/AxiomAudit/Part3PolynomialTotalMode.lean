@@ -157,6 +157,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveFace
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveDegeneracy
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveCompositeExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveLowDegrees
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveSegal
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationPathNoninvertible
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -666,7 +671,23 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.primitiveFace_comp,
   SHIGURE.PolynomialRealizations.FixedShared.primitiveDegeneracy_identity,
   SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.composite_accepted,
-  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.composite_ne_id
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.composite_ne_id,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathZero,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathOne,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathZero_vertex,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathOne_source,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathOne_target,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSegal,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSegalNaturality,
+  SHIGURE.PolynomialRealizations.FixedShared.primitivePathSegalInverseNaturality,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveCoefficientSegal,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveCoefficientSegalInverse,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextSegal,
+  SHIGURE.PolynomialRealizations.FixedShared.primitiveContextSegalInverse,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientSegal,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitiveCoefficientSegalInverse,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.accepted_not_isIso,
+  SHIGURE.PolynomialRealizations.FixedShared.ObservationExample.acceptedPath_not_isIso
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
