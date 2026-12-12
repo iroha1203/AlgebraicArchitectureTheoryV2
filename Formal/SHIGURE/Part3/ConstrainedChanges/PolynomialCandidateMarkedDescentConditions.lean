@@ -42,14 +42,17 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 variable (decl : OriginalExtraCoordinates P T)
 
-/-- A family of local semantic conditions gives a valid atlas on the
+/-- This descent lemma for Theorem 8.6 uses the prescribed equations and units on the chosen
+cover.
+A family of local semantic conditions gives a valid atlas on the
 descended marked object, including the actual prescribed scalar values. -/
 theorem counitTest_valid (records : ∀ r, B.prescribedConditions decl r) (r : U.I₀) :
     (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections).HasOriginalExtrasOn decl
       (B.counitTest (T := T) (U := U) law shared marks fixed common sections r) :=
   (B.counitTest_valid_iff law shared marks fixed common sections decl r).mpr ⟨records r⟩
 
-/-- Every allowed affine presentation of the same descended diagram
+/-- This extension step in Theorem 8.6 needs the comparison invariance of Definition 8.5.
+Every allowed affine presentation of the same descended diagram
 satisfies the extra conditions, including on nonflat tests. -/
 theorem extra_of_marked_descent (records : ∀ r, B.prescribedConditions decl r)
     (inv : (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections).OriginalAllowedExtrasInvariant decl)

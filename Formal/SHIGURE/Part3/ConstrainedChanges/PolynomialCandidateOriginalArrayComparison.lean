@@ -25,7 +25,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- The actual matrix evaluation gives the same global marked diagram
+/-- This object comparison in Theorem 8.6 uses the atlas inverse law and the recovery of each
+fixed name.
+The actual matrix evaluation gives the same global marked diagram
 as direct descent of the originally supplied native charts. -/
 theorem evaluateOriginalArrays_eq :
     A.evaluateOriginalArrays law U tests = A.regluedDiagram law U tests :=

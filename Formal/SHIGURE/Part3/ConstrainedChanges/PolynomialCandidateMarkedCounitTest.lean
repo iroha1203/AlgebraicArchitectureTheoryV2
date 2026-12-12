@@ -40,7 +40,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
         (P.rank (P.parameterVertex p)) (P.degree (P.parameterVertex p)).toSheaf (affineAtlasCover U)
         (B.native.vertex (P.parameterVertex p)) (P.parameterSort p)) (fun r => B.param r p))
 
-/-- The actual test on the global object induced by one chart frame. -/
+/-- Theorem 8.6 uses this test to read the local frames back through the counit of Proposition
+7.9.
+The actual test on the global object induced by one chart frame. -/
 def counitTest (r : U.I₀) :
     (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections).OriginalAffineTest (U.f r) where
   frame z s := B.frame r z s ≪≫
@@ -52,7 +54,9 @@ def counitTest (r : U.I₀) :
     apply Iso.ext
     simp only [Iso.trans_hom, Iso.symm_hom, Category.assoc, Iso.hom_inv_id, Category.comp_id]
 
-/-- Forgetting the extra locus gives the original untested chart. -/
+/-- For coefficient extraction in Theorem 8.6, this chart uses only the given shared frames and
+local laws.
+Forgetting the extra locus gives the original untested chart. -/
 def localTestData (r : U.I₀) : FramedTestData P (Spec (U.X r)) where
   model := B.model r
   edge := B.edge r

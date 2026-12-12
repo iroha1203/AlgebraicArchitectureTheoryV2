@@ -40,7 +40,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
     (decl : OriginalExtraCoordinates P T)
 
-/-- A chart on the evaluated diagram satisfies the prescribed conditions
+/-- This criterion for Theorem 8.6 uses the unique inverses of the units in Definition 8.5.
+A chart on the evaluated diagram satisfies the prescribed conditions
 precisely when the given arrays possess their inverse record. -/
 theorem evaluationTest_valid_iff (r : U.I₀) :
     (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).HasOriginalExtrasOn decl
@@ -51,7 +52,8 @@ theorem evaluationTest_valid_iff (r : U.I₀) :
     fixed common sections decl r).trans
     (D.prescribedRecordEquiv decl r).symm.nonempty_congr
 
-/-- The local records give an actual valid presentation of the evaluated
+/-- This existence step in Theorem 8.6 only needs the prescribed records on the given cover.
+The local records give an actual valid presentation of the evaluated
 independent diagram on the original base. -/
 theorem evaluateMarked_hasAtlas (records : ∀ r, D.prescribedRecord decl r) :
     ∃ tests : ∀ r, (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).OriginalAffineTest (U.f r),
@@ -59,7 +61,8 @@ theorem evaluateMarked_hasAtlas (records : ∀ r, D.prescribedRecord decl r) :
   ⟨(D.evaluationTest (T := T) (U := U) overlap arrays fixed common sections), fun r =>
     (D.evaluationTest_valid_iff (T := T) (U := U) overlap arrays fixed common sections decl r).mpr ⟨records r⟩⟩
 
-/-- Extra equations and units hold on every allowed test of the
+/-- Theorem 8.6 uses the invariance in Definition 8.5 here to pass beyond the given charts.
+Extra equations and units hold on every allowed test of the
 evaluation whenever the prescribed locus is invariant. -/
 theorem evaluateMarked_allTests (records : ∀ r, D.prescribedRecord decl r)
     (inv : (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).OriginalAllowedExtrasInvariant decl)

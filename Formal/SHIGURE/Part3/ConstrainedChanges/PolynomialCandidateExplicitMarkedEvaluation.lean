@@ -39,20 +39,25 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
         (P.rank (P.parameterVertex p)) (P.degree (P.parameterVertex p)).toSheaf (affineAtlasCover U)
         (D.vertex (P.parameterVertex p)) (P.parameterSort p)) (fun r => (D.core r).parameterOn (D.carrier r) (D.frame r) p))
 
-/-- The global marked diagram evaluated from the actual chart matrices. -/
+/-- For Theorem 8.6 this construction uses the mixed overlap and the three gluing conditions on
+marks.
+The global marked diagram evaluated from the actual chart matrices. -/
 def evaluateMarked : IndependentMarkedDiagram P T :=
   D.toFramedNative.gluedDiagram (T := T) (U := U) (D.matrix_iff_native_laws.mp overlap)
     D.toFramedNative_shared (fun r f => (D.fixedIdentificationEquiv T r f).symm (arrays r f))
     fixed common sections
 
-/-- The evaluation respects every original named relation. -/
+/-- This step in Theorem 8.6 descends the given local path relations by Proposition 7.9.
+The evaluation respects every original named relation. -/
 theorem evaluateMarked_relations :
     (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).OriginalRelations :=
   D.toFramedNative.gluedDiagram_relations (T := T) (U := U) (D.matrix_iff_native_laws.mp overlap)
     D.toFramedNative_shared (fun r f => (D.fixedIdentificationEquiv T r f).symm (arrays r f))
     fixed common sections
 
-/-- The same matrix evaluation acts on the whole execution quotient. -/
+/-- This comparison for Theorem 8.6 uses the same mixed matrices in the two descent
+constructions.
+The same matrix evaluation acts on the whole execution quotient. -/
 theorem evaluateMarked_execution :
     (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).originalExecution
       (D.evaluateMarked_relations (T := T) (U := U) overlap arrays fixed common sections) = D.executionOfMatrices overlap :=
@@ -60,14 +65,17 @@ theorem evaluateMarked_execution :
     D.toFramedNative_shared (fun r f => (D.fixedIdentificationEquiv T r f).symm (arrays r f))
     fixed common sections
 
-/-- The test for the original chart on the evaluated marked diagram. -/
+/-- For Theorem 8.6 the input frames induce this test via the counit of Proposition 7.9.
+The test for the original chart on the evaluated marked diagram. -/
 def evaluationTest (r : U.I₀) :
     (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections).OriginalAffineTest (U.f r) :=
   D.toFramedNative.counitTest (T := T) (U := U) (D.matrix_iff_native_laws.mp overlap)
     D.toFramedNative_shared (fun r f => (D.fixedIdentificationEquiv T r f).symm (arrays r f))
     fixed common sections r
 
-/-- The readout of the evaluated global diagram is exactly the chart data
+/-- This inverse law for Theorem 8.6 uses the given matrix compatibility and the three overlaps
+on marks.
+The readout of the evaluated global diagram is exactly the chart data
 from which it was generated, including all coefficients and columns. -/
 theorem evaluationTest_data (r : U.I₀) :
     OriginalAffineTest.readout (D.evaluateMarked (T := T) (U := U) overlap arrays fixed common sections)

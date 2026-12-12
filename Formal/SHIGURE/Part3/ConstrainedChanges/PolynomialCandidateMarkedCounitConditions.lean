@@ -38,7 +38,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
         (P.rank (P.parameterVertex p)) (P.degree (P.parameterVertex p)).toSheaf (affineAtlasCover U)
         (B.native.vertex (P.parameterVertex p)) (P.parameterSort p)) (fun r => B.param r p))
 
-/-- Extracting the coefficients on the descended carriers in their
+/-- For Theorem 8.6 this lemma passes from global sections to the chart ring by the affine
+identification.
+Extracting the coefficients on the descended carriers in their
 counit frames returns precisely the original local arrays. -/
 theorem counitTest_data (r : U.I₀) :
     OriginalAffineTest.readout (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections)
@@ -52,7 +54,9 @@ theorem counitTest_data (r : U.I₀) :
   rw [B.counitTest_readout law shared marks fixed common sections r]
   exact framedSpec_readout (T := T) (q := U.f r) (B.localTestData r)
 
-/-- The prescribed conditions before descent agree with the conditions
+/-- This test for Theorem 8.6 uses the fixed coordinates and polynomial conditions of Definition
+8.5.
+The prescribed conditions before descent agree with the conditions
 on the actual original test of the new independent object. -/
 theorem counitTest_valid_iff (decl : OriginalExtraCoordinates P T) (r : U.I₀) :
     (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections).HasOriginalExtrasOn decl

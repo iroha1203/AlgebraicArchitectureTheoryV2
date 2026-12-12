@@ -25,7 +25,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- The original candidate carries canonical tests on its evaluation. -/
+/-- For the inverse law of Theorem 8.6 this construction uses the counit frames on the original
+cover.
+The original candidate carries canonical tests on its evaluation. -/
 def evaluatedArrayTest (r : U.I₀) :
     (A.evaluateOriginalArrays law U tests).OriginalAffineTest (U.f r) :=
   (A.originalExplicitAtlas law U tests).evaluationTest (T := T) (U := U)
@@ -33,7 +35,9 @@ def evaluatedArrayTest (r : U.I₀) :
     (A.originalFixedArrays_compatible law U tests) (A.originalArrays_sharedCompatible law U tests)
     (A.originalColumns_compatible law U tests) r
 
-/-- Neither the prescribed coordinates nor the unit and equation tests
+/-- This reflection lemma for Theorem 8.6 compares the two tests at the same prescribed
+coordinates of Definition 8.5.
+Neither the prescribed coordinates nor the unit and equation tests
 can be changed by evaluation of these arrays. -/
 theorem evaluatedArrayTest_valid_iff (decl : OriginalExtraCoordinates P T) (r : U.I₀) :
     (A.evaluateOriginalArrays law U tests).HasOriginalExtrasOn decl

@@ -54,7 +54,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
         (P.rank (P.parameterVertex p)) (P.degree (P.parameterVertex p)).toSheaf (affineAtlasCover U)
         (B'.native.vertex (P.parameterVertex p)) (P.parameterSort p)) (fun r => B'.param r p))
 
-/-- Equality of the native framed data and all fixed isomorphisms
+/-- This comparison lemma for Theorem 8.6 requires agreement of the framed data and the
+individual fixed names.
+Equality of the native framed data and all fixed isomorphisms
 identifies the global evaluations, independently of the proof terms. -/
 theorem gluedDiagram_congr (native : B = B') (isos : HEq marks marks') :
     B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections =

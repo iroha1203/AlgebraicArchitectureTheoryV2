@@ -26,18 +26,23 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- Use each original identification with its own prescribed source frame. -/
+/-- For extraction in Theorem 8.6 the given frames supply coordinates for each fixed name
+separately.
+Use each original identification with its own prescribed source frame. -/
 def originalFixedArrays (r : U.I₀) : (A.originalExplicitAtlas law U tests).chartFixedArrays T r :=
   A.affineFixedIdentificationMatrices (OriginalAffineTest.toFramedAffineChart A (tests r))
 
-/-- The full family of decoded fixed maps recovers the actual pullbacks. -/
+/-- This inverse law for Theorem 8.6 uses the isomorphism condition on the given fixed maps.
+The full family of decoded fixed maps recovers the actual pullbacks. -/
 theorem originalFixedArrays_recovered :
     (fun r f => ((A.originalExplicitAtlas law U tests).fixedIdentificationEquiv T r f).symm
       ((A.originalFixedArrays law U tests) r f)) =
       (fun r f => A.affineFixedMark (OriginalAffineTest.toFramedAffineChart A (tests r)) f) :=
   funext fun r => funext (A.originalExplicitAtlas_fixedMark law U tests r)
 
-/-- Every fixed block of the actual arrays satisfies the original
+/-- This gluing lemma for Theorem 8.6 uses the pullbacks of one global fixed identification per
+name.
+Every fixed block of the actual arrays satisfies the original
 overlap equation for the vertex to which it belongs. -/
 theorem originalFixedArrays_compatible (f : P.FixedBlock) :
     PolynomialFixedReductCompatible (P.equation (P.fixedVertex f)) (P.rank (P.fixedVertex f))
@@ -50,7 +55,8 @@ theorem originalFixedArrays_compatible (f : P.FixedBlock) :
       (originalFixedSource P T f) ((P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f)))) read)
     (A.originalFramedAtlas_fixedCompatible law U tests f)
 
-/-- The parameter decoded from the array satisfies its original overlap
+/-- This gluing lemma for Theorem 8.6 uses the restrictions of the given global section.
+The parameter decoded from the array satisfies its original overlap
 condition on the same vertex datum. -/
 theorem originalColumns_compatible (p : P.Parameter) :
     ParameterDatumCompatible (affineAtlasCover U)

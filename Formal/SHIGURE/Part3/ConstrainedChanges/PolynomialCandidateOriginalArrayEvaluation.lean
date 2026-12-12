@@ -24,7 +24,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- Apply the candidate evaluation itself to the extracted arrays. -/
+/-- For Theorem 8.6 the original relations and chart tests supply all the overlaps for this
+construction.
+Apply the candidate evaluation itself to the extracted arrays. -/
 def evaluateOriginalArrays : IndependentMarkedDiagram P T :=
   (A.originalExplicitAtlas law U tests).evaluateMarked (T := T) (U := U)
     (A.originalExplicitAtlas_overlap law U tests) (A.originalFixedArrays law U tests)

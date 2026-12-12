@@ -24,7 +24,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- Shared names are preserved by the actual decoded frames. -/
+/-- Theorem 8.6 uses this overlap lemma to transfer the prescribed shared frames along the atlas
+inverse law.
+Shared names are preserved by the actual decoded frames. -/
 theorem originalArrays_sharedCompatible (z : P.shape.Vertex) (s : (P.signature z).SortType)
     (hs : IsOriginalSharedSort P z s) :
     PolynomialFixedMarkCompatible (P.equation z) (P.rank z) (P.degree z).toSheaf (affineAtlasCover U)

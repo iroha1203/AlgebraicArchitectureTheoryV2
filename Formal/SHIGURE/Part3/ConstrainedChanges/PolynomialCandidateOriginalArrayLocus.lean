@@ -26,7 +26,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (law : A.OriginalRelations) (U : Scheme.AffineOpenCover.{u,u} T.left)
     (tests : ∀ r, A.OriginalAffineTest (U.f r))
 
-/-- All the named relations hold on this matrix evaluation. -/
+/-- This step in Theorem 8.6 uses the original path relations through the extracted charts.
+All the named relations hold on this matrix evaluation. -/
 theorem evaluateOriginalArrays_relations :
     (A.evaluateOriginalArrays law U tests).OriginalRelations :=
   (A.originalExplicitAtlas law U tests).evaluateMarked_relations (T := T) (U := U)
@@ -34,7 +35,8 @@ theorem evaluateOriginalArrays_relations :
     (A.originalFixedArrays_compatible law U tests) (A.originalArrays_sharedCompatible law U tests)
     (A.originalColumns_compatible law U tests)
 
-/-- The array evaluation acts as the original diagram on the full quotient. -/
+/-- The comparison in Theorem 8.6 uses the vertex counits of Proposition 7.9 on every path.
+The array evaluation acts as the original diagram on the full quotient. -/
 def evaluateOriginalArrays_executionIso :
     (A.evaluateOriginalArrays law U tests).originalExecution
       (A.evaluateOriginalArrays_relations law U tests) ≅ A.originalExecution law :=
@@ -44,7 +46,8 @@ def evaluateOriginalArrays_executionIso :
     (A.originalColumns_compatible law U tests)) ≪≫
     A.originalExplicitAtlas_executionIso law U tests
 
-/-- A valid original family gives the prescribed inverse records on
+/-- This extraction step for Theorem 8.6 uses Definition 8.5 on each of the given tests.
+A valid original family gives the prescribed inverse records on
 the same arrays, with no choice of a second presentation. -/
 def originalPrescribedRecords (decl : OriginalExtraCoordinates P T)
     (valid : ∀ r, A.HasOriginalExtrasOn decl (tests r)) (r : U.I₀) :
@@ -52,7 +55,8 @@ def originalPrescribedRecords (decl : OriginalExtraCoordinates P T)
   have h := (A.originalExplicitAtlas_chart_iff law U tests decl r).mp (valid r)
   exact ⟨Classical.choice h.2, h.1⟩
 
-/-- The evaluated original candidate lies in the same allowed locus. -/
+/-- For Theorem 8.6 this existence lemma needs validity only on the original affine cover.
+The evaluated original candidate lies in the same allowed locus. -/
 theorem evaluateOriginalArrays_hasAtlas (decl : OriginalExtraCoordinates P T)
     (valid : ∀ r, A.HasOriginalExtrasOn decl (tests r)) :
     ∃ t : ∀ r, (A.evaluateOriginalArrays law U tests).OriginalAffineTest (U.f r),
