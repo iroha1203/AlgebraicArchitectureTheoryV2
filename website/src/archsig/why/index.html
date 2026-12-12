@@ -4,7 +4,7 @@ lang: en
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — An AI-Native Rust CLI for Computable Architecture"
-description: "12 concrete reasons to choose ArchSig: an AI-native Rust CLI pairing AI coding agents with the deterministic SHIGURE mathematical engine, plus tool comparison and how Lean 4 and Rust work together."
+description: "12 reasons engineering teams choose ArchSig: pairing AI coding agents with the deterministic SHIGURE mathematical engine, plus tool comparison and how Lean 4 and Rust work together."
 order: 201
 llmsLabel: "Why ArchSig (EN)"
 ---
@@ -20,7 +20,7 @@ llmsLabel: "Why ArchSig (EN)"
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
-      <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
+      <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
       <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
     </div>
   </div>
@@ -33,170 +33,105 @@ llmsLabel: "Why ArchSig (EN)"
         <span class="coord">01 // 12 REASONS</span>
         <h2>12 Reasons to Choose ArchSig.</h2>
       </div>
-      <span class="coord">CONCRETE · VERIFIABLE IN V0.6.0</span>
+      <a class="btn btn-arch-ghost" href="../features/" style="color:var(--kurotetsu); border-color:var(--rule-arch-strong);">See All 31 Capabilities &amp; CLI →</a>
     </div>
 
-    <div class="primitive-grid">
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">01 // Language &amp; framework agnostic</span>
-          <span class="coord">POLYGLOT BY DESIGN</span>
-        </div>
-        <p class="primitive-desc">
-          Verify TypeScript, Go, Rust, Python, SQL, and JSON together in one model. Separating observation from computation lets a single <code>*.atoms</code> + <code>*.law</code> check cross-language boundaries without waiting for dedicated language parsers.
+    <div class="cap-grid">
+      <article class="cap-cell">
+        <span class="coord">01 // POLYGLOT BY DESIGN</span>
+        <h3>Language &amp; framework agnostic</h3>
+        <p style="margin:0;">
+          Architecture rarely stops at one language boundary. Because ArchSig separates observation from computation, one set of rules verifies invariants spanning TypeScript, Go, Rust, Python, SQL, and config files together—without waiting for dedicated language plugins.
         </p>
-        <pre class="primitive-code"><span class="tok-muted">// One invariant spanning Go, TypeScript, and JSON config</span>
-<span class="tok-kw">invariant</span> required quota_matches(svc: <span class="tok-type">ApiService</span>) {
-  svc.go_rate_limit == svc.ts_client_cap
-  <span class="tok-kw">and</span> svc.go_rate_limit &lt;= svc.config_ceiling
-}</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">02 // Single Rust binary, zero external runtime</span>
-          <span class="coord">INSTANT STARTUP</span>
-        </div>
-        <p class="primitive-desc">
-          Runs natively on macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows with zero JVM, Python, Node.js, or external solver dependencies—dropping straight into CI pipelines and AI agent environments.
+      <article class="cap-cell">
+        <span class="coord">02 // ZERO RUNTIME OVERHEAD</span>
+        <h3>Single Rust binary, instant CI &amp; local runs</h3>
+        <p style="margin:0;">
+          Ships as one native executable for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows with zero JVM, Python, Node.js, or external solver setup. Drop it into local AI agent loops and CI pipelines with sub-second startup and deterministic exit codes.
         </p>
-        <pre class="primitive-code">$ archsig verify --snapshot v_pr42 -H
-<span class="tok-type">[ESTABLISHED]</span> verify (h_ver_9a3f...) — exit 0
-$ archsig verify --snapshot v_pr42   <span class="tok-muted"># canonical 1-line JSON</span></pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">03 // Write any rule you care about (Unified DSL)</span>
-          <span class="coord">7 COMPOSABLE PRIMITIVES</span>
-        </div>
-        <p class="primitive-desc">
-          Express business invariants, API boundaries (<code>expose</code>), refactors (<code>change</code>), and staged rollouts (<code>migration</code>) alongside <code>view</code>, <code>operation</code>, and <code>correspondence</code>—going far beyond fixed linter catalogs.
+      <article class="cap-cell">
+        <span class="coord">03 // EXPRESSIVE DESIGN RULES</span>
+        <h3>Capture the rules your team actually cares about</h3>
+        <p style="margin:0;">
+          Go beyond fixed linter catalogs. Express domain invariants, public API boundaries, planned refactors, and staged migrations in one unified, human-readable DSL so critical architectural decisions live as executable specs instead of stale wiki pages.
         </p>
-        <pre class="primitive-code"><span class="tok-kw">expose</span> public_api(svc: <span class="tok-type">BillingService</span>) { svc.charge_endpoint }
-<span class="tok-kw">change</span> adjust_reward(m: <span class="tok-type">Mission</span>) {
-  <span class="tok-kw">fix</span> m.tier;  <span class="tok-kw">allow</span> m.reward = 100 <span class="tok-kw">cost</span> 1;
-}</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">04 // Exact arithmetic with zero rounding drift</span>
-          <span class="coord">Z · Q · FP · ADTS</span>
-        </div>
-        <p class="primitive-desc">
-          Compute natively over exact integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), algebraic data types (<code>data</code>), <code>Set</code>/<code>Map</code> collections, and quantifiers—catching 1-cent rounding errors and integer-only obstructions cleanly.
+      <article class="cap-cell">
+        <span class="coord">04 // EXACT ARITHMETIC</span>
+        <h3>Exact math with zero rounding drift</h3>
+        <p style="margin:0;">
+          Computes natively over exact integers (<code>Z</code>), rationals (<code>Q</code>), finite fields (<code>Fp</code>), algebraic data types, collections, and quantifiers. Financial splits, rate limits, and quota budgets are checked without floating-point drift or silent truncation.
         </p>
-        <pre class="primitive-code"><span class="tok-muted">// Exact rational (Q) &amp; integer (Z) checks—zero float drift</span>
-<span class="tok-kw">invariant</span> required exact_split(inv: <span class="tok-type">Invoice</span>) {
-  inv.fee_rate == 1/3 <span class="tok-kw">and</span> inv.part_a + inv.part_b == inv.total_cents
-}</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">05 // AI-native with 6 bundled SKILLs</span>
-          <span class="coord">AGENT-READY LOOP</span>
-        </div>
-        <p class="primitive-desc">
-          Start from a single PRD in Claude Code, Codex, Cursor, or Antigravity using 6 bundled SKILLs (<code>help</code>, <code>spec-check</code>, <code>diff-check</code>, <code>design-explore</code>, <code>visualize</code>, <code>observe</code>). Canonical JSON (<code>archsig.response/1</code>), typed handles, and <code>next_actions[]</code> make agent loops deterministic.
+      <article class="cap-cell">
+        <span class="coord">05 // AGENT-READY LOOP</span>
+        <h3>AI-native out of the box with 6 bundled SKILLs</h3>
+        <p style="margin:0;">
+          Works directly inside Claude Code, Codex, Cursor, and Antigravity starting from a single PRD. Canonical JSON responses, typed handles, and structured next actions keep AI coding agents grounded in computed facts instead of guesswork.
         </p>
-        <pre class="primitive-code"><span class="tok-muted">// Agent reads typed handles and follows next_actions[]</span>
-Next Actions (1):
-  - [ask_human: choose_among_solutions] options=[#0, #1]
-    <span class="tok-str">2 finite repair candidates satisfy all targets</span></pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">06 // Refuses to guess on unread code</span>
-          <span class="coord">UNDETERMINED + PLAN-OBS</span>
-        </div>
-        <p class="primitive-desc">
-          Strict three-valued logic separates <code>established</code> and <code>refuted</code> facts from <code>undetermined</code> missing observations—never substituting <code>0</code> or <code>false</code>—while <code>plan-obs</code> computes the minimal next files and fields to read.
+      <article class="cap-cell">
+        <span class="coord">06 // HONEST UNCERTAINTY</span>
+        <h3>Explicit uncertainty on unread code</h3>
+        <p style="margin:0;">
+          Strict three-valued logic keeps proven (<code>established</code>) and disproven (<code>refuted</code>) facts distinct from missing observations (<code>undetermined</code>)—never substituting <code>0</code> or <code>false</code>. When context is incomplete, ArchSig pinpoints the minimal next files to inspect.
         </p>
-        <pre class="primitive-code">$ archsig plan-obs --snapshot v_partial -H
-<span class="tok-str">[UNDETERMINED]</span> missing: BillingPolicy.retry_cap
-  -&gt; inspect next: <span class="tok-type">services/billing/retry.go</span> (cost=1)</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">07 // Computes minimal repairs automatically</span>
-          <span class="coord">ARIADNE SOLVE</span>
-        </div>
-        <p class="primitive-desc">
-          <code>archsig solve</code> computes minimal-scope and minimal-cost repair candidates (<code>--optimize</code>), explains why a candidate is rejected (<code>--why-not</code>), diagnoses structural conflicts (<code>--diagnose</code>), and tests future requirements (<code>--future-req</code>).
+      <article class="cap-cell">
+        <span class="coord">07 // COMPUTED REPAIRS</span>
+        <h3>Minimal repair candidates, not just red errors</h3>
+        <p style="margin:0;">
+          Rather than stopping at a failed check, the Ariadne solver computes minimal-scope and minimal-cost repairs, explains why alternative edits break invariants, and checks whether today's design leaves room for upcoming requirements.
         </p>
-        <pre class="primitive-code">$ archsig solve -H --optimize scope,cost
-$ archsig solve --diagnose --why-not order.status=Shipped
-$ archsig solve --future-req budget_cap</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">08 // Catches multi-PR merge conflicts before merge</span>
-          <span class="coord">ARCHSIG COMPOSE</span>
-        </div>
-        <p class="primitive-desc">
-          <code>archsig compose</code> verifies parallel PR merges (<code>--merge</code>), team model assembly (<code>--assemble</code>), behavior-preserving internal replacements (<code>--internal-replace</code>), and staged rollouts (<code>--migrate</code>) before anything hits <code>main</code>.
+      <article class="cap-cell">
+        <span class="coord">08 // SAFE PARALLEL PRS</span>
+        <h3>Verify multi-PR merges before hitting main</h3>
+        <p style="margin:0;">
+          When multiple engineers or AI agents ship PRs in parallel, locally green changes can still collide at the architectural level. ArchSig checks cross-PR merge compatibility, internal replacements under public APIs, and staged rollouts ahead of merge.
         </p>
-        <pre class="primitive-code">$ archsig compose --merge h_pr1 h_pr2
-$ archsig compose --internal-replace --expose client_api \
-    --before-law Legacy --after-law V2</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">09 // Source code stays the Single Source of Truth</span>
-          <span class="coord">ARCHSIG.LOCK + DIFF</span>
-        </div>
-        <p class="primitive-desc">
-          Every observed Atom binds to a 1-based line range (<code>@ "rel/path:L1-L2"</code>) with SHA-256 excerpt hashes in <code>archsig.lock</code>. Pure line shifts relocate automatically, and <code>diff</code> computes the exact invalidation cone to keep models synced with code.
+      <article class="cap-cell">
+        <span class="coord">09 // CODE AS SSOT</span>
+        <h3>Source code always stays the Single Source of Truth</h3>
+        <p style="margin:0;">
+          Every observed fact anchors to an exact file and line range with a SHA-256 excerpt hash. Routine line shifts relocate automatically, and incremental diffing flags only the rules impacted by real code edits—preventing model drift.
         </p>
-        <pre class="primitive-code"><span class="tok-muted">// Line-anchored fact tracked by SHA-256 in archsig.lock</span>
-m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</span>
-  [observed / llm_candidate]  <span class="tok-muted">// diff flags only impacted laws</span></pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">10 // Reconciles static analyzers &amp; LLM reading cleanly</span>
-          <span class="coord">PROVENANCE + TRIAGE</span>
-        </div>
-        <p class="primitive-desc">
-          Every fact keeps its <code>Origin.kind</code> (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) and <code>Origin.mode</code> (<code>observed</code> / <code>specification</code>) separate, and <code>triage</code> isolates minimal conflict cores when sources disagree.
+      <article class="cap-cell">
+        <span class="coord">10 // TRUST SEPARATION</span>
+        <h3>Reconcile static analyzers and LLM reading cleanly</h3>
+        <p style="margin:0;">
+          Keeps provenance explicit—distinguishing static analysis, runtime observations, LLM candidates, and human-approved facts. When sources disagree, ArchSig isolates the minimal conflict core so teams resolve real discrepancies fast.
         </p>
-        <pre class="primitive-code">$ archsig triage -H
-$ archsig triage --aliases
-<span class="tok-type">[CONFLICTS]</span> minimal core: static_analysis vs llm_candidate</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">11 // Bidirectional TLA+ (TLC) round-trip</span>
-          <span class="coord">ARCHSIG TLA</span>
-        </div>
-        <p class="primitive-desc">
-          Export concurrent state transitions directly to TLA+/TLC specs with <code>tla export</code>, run TLC, and ingest pass scopes or counterexample traces back via <code>tla ingest</code> with full provenance—no hand-maintained TLA+ duplicates.
+      <article class="cap-cell">
+        <span class="coord">11 // CONCURRENCY BRIDGE</span>
+        <h3>Seamless round-trip with TLA+ (TLC)</h3>
+        <p style="margin:0;">
+          Export concurrent state transitions directly into TLA+ specs for TLC model checking, then bring pass bounds and counterexample traces back into ArchSig with full provenance—gaining concurrency verification without maintaining duplicate models by hand.
         </p>
-        <pre class="primitive-code">$ archsig tla export --bound 8
-$ archsig tla ingest --tlc-out tlc.log
-<span class="tok-type">[INGESTED]</span> TLC counterexample anchored to UnifiedIR</pre>
-      </div>
+      </article>
 
-      <div class="primitive-card">
-        <div class="primitive-head">
-          <span class="primitive-kw">12 // Standalone interactive HTML visualization</span>
-          <span class="coord">ARCHSIG-VISUALIZE</span>
-        </div>
-        <p class="primitive-desc">
-          Generate a single self-contained HTML report with <code>archsig-visualize</code> to inspect architecture layers, <code>.law</code> rules, and real source lines side-by-side in any browser—completely offline with no server required.
+      <article class="cap-cell">
+        <span class="coord">12 // OFFLINE VISUALIZATION</span>
+        <h3>Shareable interactive architecture views</h3>
+        <p style="margin:0;">
+          Turn architectural laws and line-anchored source evidence into a single self-contained HTML view. Review system boundaries, rules, and real code side by side in any browser—completely offline with zero server setup.
         </p>
-        <pre class="primitive-code"><span class="tok-muted"># Run via bundled SKILL in your AI coding agent</span>
-$archsig-visualize Build an HTML view linking laws to code
-<span class="tok-type">-&gt;</span> self-contained HTML report (zero server, offline-ready)</pre>
-      </div>
+      </article>
     </div>
   </div>
 </section>
@@ -320,8 +255,8 @@ $archsig-visualize Build an HTML view linking laws to code
     <div class="engine-grid" style="margin-top:24px;">
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">PRODUCER → CONSUMER (AMORTIZED MATH)</span>
-        <h3>Zero per-project proof writing</h3>
-        <p>Instead of writing bespoke Lean proofs per application, the general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> are proved once in <code>Formal/SHIGURE/</code>. The Rust <strong>SHIGURE engine</strong> turns them into fast reusable solvers—teams write plain <code>.law</code> rules and get exact results plus inspectable <code>evidence</code> in milliseconds without touching Lean.</p>
+        <h3>Proved once in Lean, reused daily via .law</h3>
+        <p>The general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> are proved once in <code>Formal/SHIGURE/</code>. The Rust <strong>SHIGURE engine</strong> turns them into fast reusable solvers—teams write plain <code>.law</code> rules and get exact results plus inspectable <code>evidence</code> in milliseconds without writing bespoke per-project proofs.</p>
         <div class="engine-tags">
           <span class="engine-tag">Lean 4: Proved General Theory</span>
           <span class="engine-tag">Rust: Everyday Fast Execution</span>
@@ -331,10 +266,10 @@ $archsig-visualize Build an HTML view linking laws to code
 
       <div class="engine-card">
         <span class="coord" style="color:var(--yamabuki-bright);">HONEST GUARANTEE BOUNDARIES</span>
-        <h3>Three separate guarantees—never conflated</h3>
+        <h3>Three distinct, auditable guarantee layers</h3>
         <p><strong>1. Mathematical soundness</strong> is established in Lean 4 (<code>Formal/SHIGURE/</code>). <strong>2. Engine execution</strong> is deterministic Rust computation validated by test suites and inspectable <code>evidence</code>. <strong>3. Source fidelity</strong> is tracked by <code>archsig.lock</code> hashes and provenance (<code>static_analysis</code> vs <code>llm_candidate</code>). Missing facts or out-of-bounds inputs always return <code>undetermined</code>.</p>
         <div class="engine-tags">
-          <span class="engine-tag">No Silent 0 / false Substitution</span>
+          <span class="engine-tag">Explicit Three-Valued Verdicts</span>
           <span class="engine-tag">Provenance Always Preserved</span>
           <span class="engine-tag">Explicit Scope &amp; Bounds</span>
         </div>
@@ -344,12 +279,12 @@ $archsig-visualize Build an HTML view linking laws to code
     <div style="margin-top:36px; padding-top:28px; border-top:1px solid var(--kurotetsu-rule); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
         <span class="coord">NEXT STEP</span>
-        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">No math background needed—start with a single PRD and your repository in 5 minutes.</p>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">Start with a single PRD and your repository in 5 minutes—zero math background required.</p>
       </div>
       <div class="pane-actions">
         <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
+        <a class="btn btn-arch-ghost" href="../features/">Explore 31 Features</a>
         <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
-        <a class="btn btn-arch-ghost" href="../skills/">Explore 6 Bundled SKILLs</a>
       </div>
     </div>
   </div>
