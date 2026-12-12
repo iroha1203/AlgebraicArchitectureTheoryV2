@@ -3,7 +3,7 @@
   "layout": "portal.njk",
   "lang": "ja",
   "title": "Outreach — 論文・技術記事 | iroha1203.dev",
-  "description": "Zenodo プレプリント、Zenn 日本語記事、Hashnode 英語記事、Medium エッセイの一覧。",
+  "description": "arXiv・Zenodo プレプリント、Zenn 日本語技術記事、blog.iroha1203.dev 英語技術記事、Medium Spec Z エッセイの一覧。",
   "order": 6,
   "llmsLabel": "Outreach Archive (JA)"
 }
@@ -12,87 +12,311 @@
       <header class="outreach-hero">
         <span class="coord">HOME // OUTREACH ARCHIVE</span>
         <h1>論文・プレプリント・技術記事</h1>
-        <p style="font-family:var(--font-serif); color:var(--sumi-soft); margin:0; max-width:64ch;">
-          SHIGURE Research と ArchSig の双方にまたがる、Zenodo プレプリント・Zenn・Hashnode・Medium の公開記事アーカイブです。
+        <p class="outreach-lede">
+          SHIGURE Research と ArchSig の双方にまたがる、arXiv・Zenodo のプレプリント、
+          Zenn・Hashnode の技術記事、Medium「Spec Z」エッセイの公開アーカイブです。
         </p>
+
+        <nav class="outreach-platform-bar" aria-label="セクションへ移動">
+          <a class="outreach-jump" href="#paper">論文・プレプリント <span class="outreach-jump-count">2</span></a>
+          <a class="outreach-jump" href="#japanese">日本語記事 · Zenn <span class="outreach-jump-count">19</span></a>
+          <a class="outreach-jump" href="#blogs">英語記事 · Hashnode <span class="outreach-jump-count">22</span></a>
+          <a class="outreach-jump" href="#essays">エッセイ · Medium <span class="outreach-jump-count">2</span></a>
+        </nav>
+
+        <div class="outreach-ext-links" aria-label="外部プラットフォーム">
+          <span>PLATFORMS:</span>
+          <a href="https://arxiv.org/abs/2609.27638v1" target="_blank" rel="noopener noreferrer">arXiv ↗</a>
+          <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">Zenodo ↗</a>
+          <a href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">zenn.dev/iroha1203 ↗</a>
+          <a href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">blog.iroha1203.dev ↗</a>
+          <a href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">Medium · Spec Z ↗</a>
+        </div>
       </header>
 
       <section class="outreach-section" id="paper">
-        <h2>論文・プレプリント</h2>
+        <div class="outreach-section-head">
+          <h2>論文・プレプリント</h2>
+          <a class="outreach-section-link" href="https://orcid.org/0009-0008-5928-0234" target="_blank" rel="noopener noreferrer">ORCID 0009-0008-5928-0234 ↗</a>
+        </div>
         <ul class="outreach-list">
-          <li>
+          <li class="outreach-paper-card">
+            <div class="outreach-meta">
+              <span class="outreach-tag outreach-tag-accent">arXiv · 2609.27638v1</span>
+              <span>2026-09-23</span>
+              <span>cs.SE · cs.PL</span>
+            </div>
+            <a href="https://arxiv.org/abs/2609.27638v1" target="_blank" rel="noopener noreferrer">
+              Foundations of Algebraic Architecture Theory: A Rising Sea of Geometry, Transport, Comparison, and Reconstruction
+            </a>
+            <p>
+              Hiroyuki Nakahata。Atom と Law から代数的アーキテクチャ論（AAT）の基礎を構築した論文。
+              貼り合わせ、Čech 障害、診断の解像度不変性、完全変更に沿った輸送、経路比較、レンズ・プロトコル意味論の符号化、
+              そして完全幾何の圏と局所モデルの圏の同値を与える主再構成定理までを定式化し、付録に対応する Lean 4 宣言一覧を収録。
+            </p>
+            <div class="outreach-paper-links">
+              <a href="https://arxiv.org/abs/2609.27638v1" target="_blank" rel="noopener noreferrer">arXiv:2609.27638v1 ↗</a>
+              <a href="https://doi.org/10.5281/zenodo.22913488" target="_blank" rel="noopener noreferrer">Zenodo DOI: 10.5281/zenodo.22913488 ↗</a>
+            </div>
+          </li>
+          <li class="outreach-paper-card">
+            <div class="outreach-meta">
+              <span class="outreach-tag outreach-tag-accent">Zenodo Preprint</span>
+              <span>2026-07</span>
+              <span>CC BY 4.0 · DOI: 10.5281/zenodo.21603761</span>
+            </div>
             <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">
               SAGA: A Comparison Theorem for Local-to-Global Software Architecture
             </a>
             <p>
-              Preprint, Zenodo, 2026（CC BY 4.0 · DOI: <code>10.5281/zenodo.21603761</code>）。
-              修復の言葉で測る障害と方程式の言葉で測る障害が同じコホモロジー類になる比較定理を Lean 4 で証明し、
-              実在マイクロサービス train-ticket（42サービス）で計測した最初の論文。
+              Hiroyuki Nakahata。修復の言葉で測る障害と方程式の言葉で測る障害が同じコホモロジー類になる比較定理を
+              Lean 4 で機械検査証明し、実在マイクロサービス train-ticket（42サービス）で計測した最初のプレプリント。
             </p>
+            <div class="outreach-paper-links">
+              <a href="https://doi.org/10.5281/zenodo.21603761" target="_blank" rel="noopener noreferrer">Zenodo DOI: 10.5281/zenodo.21603761 ↗</a>
+            </div>
           </li>
         </ul>
       </section>
 
       <section class="outreach-section" id="japanese">
-        <h2>日本語記事（Zenn）</h2>
+        <div class="outreach-section-head">
+          <h2>日本語技術記事（Zenn）</h2>
+          <a class="outreach-section-link" href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">zenn.dev/iroha1203 を開く ↗</a>
+        </div>
         <ul class="outreach-list">
           <li>
-            <a href="https://zenn.dev/iroha1203" target="_blank" rel="noopener noreferrer">ArchSig v0.6.0 をリリースしました — 守りたい性質を「計算可能」にする新しいツール</a>
+            <div class="outreach-meta"><span>2026-12-12</span><span class="outreach-tag outreach-tag-accent">Tech · ArchSig</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/8cd856cd4ff8d8" target="_blank" rel="noopener noreferrer">ArchSig v0.6.0 をリリースしました — 守りたい性質を「計算可能」にする新しいツール</a>
             <p>守りたい性質を Law として記述し、言語に依存せず検証・観測計画・修復・複数 PR 合流までを SHIGURE エンジンで一貫して計算する Rust 製 CLI ツールのリリース記事。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-12-06</span><span class="outreach-tag">Idea · SHIGURE</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/71f6b4954db6ff" target="_blank" rel="noopener noreferrer">SHIGURE: スキームとスタックでソフトウェア工学を再設計する</a>
+            <p>スキームと代数的スタックをソフトウェア工学に持ち込み、設計・PR・コードレビュー・リファクタリング・AI コーディングを計算可能にする SHIGURE の全体像。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-11-20</span><span class="outreach-tag">Idea · AAT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/d11820a16c4abd" target="_blank" rel="noopener noreferrer">「コードを読むか、読まないか」の先に — PRを計算可能にするRising Sea構想</a>
+            <p>静的解析・LLM・テスト・形式手法を AAT でつなぎ、PR を計算可能にする Rising Sea 構想の解説。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-11-09</span><span class="outreach-tag">Tech · ArchSig</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/dc7c3dede51502" target="_blank" rel="noopener noreferrer">ArchSig: HowではなくWhyを問うツール</a>
+            <p>コードが「どう書かれているか」ではなく「なぜ成り立つのか」を Law と Atom から問い直す ArchSig の思想。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-10-25</span><span class="outreach-tag">Tech · ArchSig</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/138dfbf70a9167" target="_blank" rel="noopener noreferrer">守りたい性質からはじめるコード観測</a>
+            <p>AI がレビュー速度を上回る速さでコードを書く時代に、守るべき性質（Law）から逆算してコードを観測するアプローチ。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-10-04</span><span class="outreach-tag">Tech · AAT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/ea587d66e535ec" target="_blank" rel="noopener noreferrer">アリアドネ：AI時代のリファクタリングの数学</a>
+            <p>変更許可範囲に対して何が変えられ、いつ修復が可能で、一つの修復を特定するのに何の情報が必要かを扱う相対修復（アリアドネ）の解説。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-09-08</span><span class="outreach-tag">Idea · AAT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/9b1daac47c2411" target="_blank" rel="noopener noreferrer">AI時代のセマンティックレイヤーとしてのAAT【日本語版】</a>
+            <p>コードベース理解をセッションごとに忘却しないセマンティックレイヤーとして AAT を位置づける日本語版記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-09-06</span><span class="outreach-tag">Tech · Lean 4</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/386c09eacbfabc" target="_blank" rel="noopener noreferrer">The Goddess of Plenty Smiles at the Summit【日本語版】</a>
+            <p>AI エージェントループが5週間で Lean 4 定理16本を証明・2本を反証した記録と、テストやメトリクスだけでは設計変更を保証できない理由。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-17</span><span class="outreach-tag">Tech · AI Loop</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/c136054852d4b6" target="_blank" rel="noopener noreferrer">未知なる海域の航海術: 定理7本を証明したループエンジニアリングの規律と記録</a>
+            <p>AI の証明を信用しないための実践規律と、15日間で Lean 4 定理7本を敵対レビュー付きで証明したループ運用の記録。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-12</span><span class="outreach-tag">Idea · AAT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/c6502762f73699" target="_blank" rel="noopener noreferrer">Semantic Geometry of Architecture【日本語版】</a>
+            <p>ソフトウェアアーキテクチャの意味は空間をなす――Lean 証明済み定理、1セントの障害、頂上予想を語る日本語版。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-09</span><span class="outreach-tag">Tech · Lean 4</span></div>
             <a href="https://zenn.dev/iroha1203/articles/496cff14471f5a" target="_blank" rel="noopener noreferrer">【Atlas定理】反証4回・Lean 13,000行の末に掴んだ解像度不変性定理</a>
             <p>診断は観測の解像度に依らない ―― AI エージェントループが4回の反証と no-go を経て実働5日で証明を登り切るまでの記録。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-08-02</span><span class="outreach-tag">Tech · Lean 4</span></div>
             <a href="https://zenn.dev/iroha1203/articles/2591fb5c16f884" target="_blank" rel="noopener noreferrer">【Lean最適化】約40分かかっていたCIを劇的に改善した話</a>
             <p>41分かかっていた Lean 4 CI を3ラウンドの計測主導改善で12分まで短縮した記録。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-07-28</span><span class="outreach-tag">Tech · Paper</span></div>
             <a href="https://zenn.dev/iroha1203/articles/084d26f42dde32" target="_blank" rel="noopener noreferrer">[論文解説]SAGA比較定理の論文プレプリントを公開しました</a>
             <p>Zenodo 公開プレプリントの日本語解説。中心定理を「二つの測り方の一致」として解説。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-07-19</span><span class="outreach-tag">Tech · SAGA</span></div>
             <a href="https://zenn.dev/iroha1203/articles/1cb68cbdc71734" target="_blank" rel="noopener noreferrer">SAGAの喜望峰 — コホモロジーが捉えた1セント</a>
             <p>train-ticket で1セント未満のずれを非零コホモロジー類として捉え、修復ループを一周したドッグフーディング報告。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-07-08</span><span class="outreach-tag">Idea · AAT</span></div>
             <a href="https://zenn.dev/iroha1203/articles/27d3d934b10fd5" target="_blank" rel="noopener noreferrer">ソフトウェア工学のRising Sea — 代数幾何でソフトウェア工学を作り直す</a>
             <p>なぜ代数幾何なのかをグロタンディークの「上昇する海」から語る研究姿勢の解説。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-07-03</span><span class="outreach-tag">Tech · SAGA</span></div>
             <a href="https://zenn.dev/iroha1203/articles/31b2683d4828fa" target="_blank" rel="noopener noreferrer">SAGA定理 — ソフトウェアアーキテクチャが本物の代数幾何になった日</a>
             <p>局所修復の貼り合わせを descent として読み、障害がコホモロジー類になるまでの物語。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-05-22</span><span class="outreach-tag">Tech · SFT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/039598ea7f0ec3" target="_blank" rel="noopener noreferrer">Software Architecture as a Field: ソフトウェアアーキテクチャの場の理論【日本語版】</a>
+            <p>ソフトウェア進化を「場」として捉え直す AAT/SFT 導入記事の日本語版。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-14</span><span class="outreach-tag">Tech · Agents</span></div>
             <a href="https://zenn.dev/iroha1203/articles/93ee3d4c5d5174" target="_blank" rel="noopener noreferrer">五反田式: スティグマジーを応用した自律型マルチエージェントシステム【日本語訳】</a>
             <p>リポジトリ上の痕跡を介したスティグマジー協調による自律型マルチエージェント運用。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-09</span><span class="outreach-tag">Tech · SFT</span></div>
+            <a href="https://zenn.dev/iroha1203/articles/1452a2dcc2c38b" target="_blank" rel="noopener noreferrer">アトラクターエンジニアリングという発見 ――ソフトウェア開発を場の力学として見る</a>
+            <p>コードベースを場、PR を力として捉え、ソフトウェア進化の力学を論じる初期記事。</p>
           </li>
         </ul>
       </section>
 
       <section class="outreach-section" id="blogs">
-        <h2>英語記事・エッセイ（Hashnode / Medium）</h2>
+        <div class="outreach-section-head">
+          <h2>英語技術記事（blog.iroha1203.dev）</h2>
+          <a class="outreach-section-link" href="https://blog.iroha1203.dev/" target="_blank" rel="noopener noreferrer">blog.iroha1203.dev を開く ↗</a>
+        </div>
         <ul class="outreach-list">
           <li>
+            <div class="outreach-meta"><span>2026-12-11</span><span class="outreach-tag outreach-tag-accent">ArchSig</span></div>
+            <a href="https://blog.iroha1203.dev/announcing-archsig-v0-6-0" target="_blank" rel="noopener noreferrer">Announcing ArchSig v0.6.0 — Making the Properties You Care About Computable</a>
+            <p>ArchSig v0.6.0 英語リリース記事。SHIGURE エンジン搭載の言語非依存 Rust CLI の紹介。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-12-06</span><span class="outreach-tag">SHIGURE</span></div>
+            <a href="https://blog.iroha1203.dev/shigure-redesigning-software-engineering-with-schemes-and-stacks" target="_blank" rel="noopener noreferrer">SHIGURE: Redesigning Software Engineering with Schemes and Stacks</a>
+            <p>スキームと代数的スタックによるソフトウェア工学の再設計（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-11-19</span><span class="outreach-tag">AAT</span></div>
+            <a href="https://blog.iroha1203.dev/making-pull-requests-computable-with-the-rising-sea" target="_blank" rel="noopener noreferrer">Beyond &ldquo;Read or Don&rsquo;t Read&rdquo;: Making Pull Requests Computable with the Rising Sea</a>
+            <p>PR を計算可能にする Rising Sea 構想の英語解説。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-11-08</span><span class="outreach-tag">ArchSig</span></div>
+            <a href="https://blog.iroha1203.dev/archsig-a-tool-that-asks-why-not-how" target="_blank" rel="noopener noreferrer">ArchSig: A Tool That Asks Why, Not How</a>
+            <p>How ではなく Why を問うツールとしての ArchSig（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-10-25</span><span class="outreach-tag">ArchSig</span></div>
+            <a href="https://blog.iroha1203.dev/code-review-starts-with-what-must-stay-true" target="_blank" rel="noopener noreferrer">Code Review Starts with What Must Stay True</a>
+            <p>守りたい性質からはじめるコードレビューと観測（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-10-04</span><span class="outreach-tag">AAT</span></div>
+            <a href="https://blog.iroha1203.dev/ariadne-the-mathematics-of-refactoring-in-the-age-of-ai" target="_blank" rel="noopener noreferrer">Ariadne: The Mathematics of Refactoring in the Age of AI</a>
+            <p>AI 時代のリファクタリングの数学・アリアドネ（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-09-24</span><span class="outreach-tag">Paper</span></div>
+            <a href="https://blog.iroha1203.dev/the-mathematics-of-software-change" target="_blank" rel="noopener noreferrer">The Mathematics of Software Change</a>
+            <p>arXiv 論文『Foundations of Algebraic Architecture Theory』の英語紹介記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-09-07</span><span class="outreach-tag">AAT</span></div>
+            <a href="https://blog.iroha1203.dev/ai-reads-your-codebase-then-it-forgets-everything" target="_blank" rel="noopener noreferrer">AI Reads Your Codebase. Then It Forgets Everything.</a>
+            <p>AI 時代のセマンティックレイヤーとしての AAT（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-09-06</span><span class="outreach-tag">Lean 4</span></div>
+            <a href="https://blog.iroha1203.dev/the-goddess-of-plenty-smiles-at-the-summit" target="_blank" rel="noopener noreferrer">The Goddess of Plenty Smiles at the Summit</a>
+            <p>5週間で Lean 4 定理16本を証明・2本を反証した研究ループの英語報告。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-16</span><span class="outreach-tag">AI Loop</span></div>
+            <a href="https://blog.iroha1203.dev/uncharted-waters-thirteen-rules-for-not-trusting-an-ai-s-proofs" target="_blank" rel="noopener noreferrer">Uncharted Waters: Thirteen Rules for Not Trusting an AI&rsquo;s Proofs</a>
+            <p>AI の証明を信用しないための13のルール（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-11</span><span class="outreach-tag">AAT</span></div>
+            <a href="https://blog.iroha1203.dev/semantic-geometry-of-architecture" target="_blank" rel="noopener noreferrer">Semantic Geometry of Architecture</a>
+            <p>ソフトウェアアーキテクチャの意味論的幾何学（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-08-08</span><span class="outreach-tag">Lean 4</span></div>
             <a href="https://blog.iroha1203.dev/atlas-theorem-how-far-can-you-zoom-out" target="_blank" rel="noopener noreferrer">Atlas Theorem: How Far Can You Zoom Out?</a>
             <p>Atlas 定理の英語速報（Hashnode）。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-08-02</span><span class="outreach-tag">Lean 4</span></div>
             <a href="https://blog.iroha1203.dev/taming-a-40-minute-lean-ci" target="_blank" rel="noopener noreferrer">Taming a 40-Minute Lean CI: Three Rounds, Three Wrong Suspects</a>
             <p>Lean 4 CI 最適化の英語記事（Hashnode）。</p>
           </li>
           <li>
+            <div class="outreach-meta"><span>2026-07-27</span><span class="outreach-tag">Paper</span></div>
             <a href="https://blog.iroha1203.dev/two-rulers-one-reading" target="_blank" rel="noopener noreferrer">The SAGA Comparison Theorem Preprint Is Out: Two Rulers, One Reading</a>
             <p>SAGA 比較定理プレプリントの英語解説（Hashnode）。</p>
           </li>
           <li>
-            <a href="https://ideal.iroha1203.dev/thursday-morning-and-grothendieck-05c0fec11561" target="_blank" rel="noopener noreferrer">Thursday Morning and Grothendieck (Spec Z)</a>
+            <div class="outreach-meta"><span>2026-07-18</span><span class="outreach-tag">SAGA</span></div>
+            <a href="https://blog.iroha1203.dev/saga-cape-of-good-hope" target="_blank" rel="noopener noreferrer">SAGA&rsquo;s Cape of Good Hope: The One Cent That Cohomology Caught</a>
+            <p>train-ticket の1セントのずれをコホモロジーで捉えた英語記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-07-07</span><span class="outreach-tag">AAT</span></div>
+            <a href="https://blog.iroha1203.dev/the-rising-sea-of-software-engineering" target="_blank" rel="noopener noreferrer">The Rising Sea of Software Engineering — Rebuilding the Discipline on Algebraic Geometry</a>
+            <p>代数幾何でソフトウェア工学を作り直す Rising Sea の英語記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-07-02</span><span class="outreach-tag">SAGA</span></div>
+            <a href="https://blog.iroha1203.dev/the-saga-theorem" target="_blank" rel="noopener noreferrer">The SAGA Theorem: The Day Software Architecture Became Genuine Algebraic Geometry</a>
+            <p>SAGA 定理の英語紹介記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-31</span><span class="outreach-tag">ArchSig</span></div>
+            <a href="https://blog.iroha1203.dev/atom-is-all-you-need" target="_blank" rel="noopener noreferrer">Atom Is All You Need: Read a Codebase as an Atom Map, Not a Dependency Graph</a>
+            <p>依存グラフではなく Atom Map としてコードベースを読む英語記事。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-22</span><span class="outreach-tag">SFT</span></div>
+            <a href="https://blog.iroha1203.dev/forecast-cone-a-grand-theorem-for-computable-software-evolution" target="_blank" rel="noopener noreferrer">Forecast Cone: A Grand Theorem for Computable Software Evolution</a>
+            <p>計算可能なソフトウェア進化の長期構想 Forecast Cone（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-13</span><span class="outreach-tag">SFT</span></div>
+            <a href="https://blog.iroha1203.dev/software-architecture-as-a-field" target="_blank" rel="noopener noreferrer">Software Architecture as a Field: Asking Better Questions About Software Evolution</a>
+            <p>ソフトウェアアーキテクチャの場の理論（英語記事）。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-11</span><span class="outreach-tag">Agents</span></div>
+            <a href="https://blog.iroha1203.dev/ai-agents-don-t-need-meetings-gotanda-style-for-stigmergic-software-maintenance" target="_blank" rel="noopener noreferrer">AI Agents Don&rsquo;t Need Meetings: Gotanda Style for Stigmergic Software Maintenance</a>
+            <p>スティグマジー協調「五反田式」マルチエージェント設計の英語原典。</p>
+          </li>
+          <li>
+            <div class="outreach-meta"><span>2026-05-09</span><span class="outreach-tag">SFT</span></div>
+            <a href="https://blog.iroha1203.dev/attractor-engineering-seeing-software-development-as-field-dynamics" target="_blank" rel="noopener noreferrer">Attractor Engineering: Seeing Software Development as Field Dynamics</a>
+            <p>ソフトウェア開発を場の力学として見るアトラクターエンジニアリング（英語記事）。</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="outreach-section" id="essays">
+        <div class="outreach-section-head">
+          <h2>エッセイ（Medium · Spec Z）</h2>
+          <a class="outreach-section-link" href="https://ideal.iroha1203.dev/" target="_blank" rel="noopener noreferrer">ideal.iroha1203.dev を開く ↗</a>
+        </div>
+        <ul class="outreach-list">
+          <li>
+            <div class="outreach-meta"><span class="outreach-tag">Spec Z · Essay</span></div>
+            <a href="https://ideal.iroha1203.dev/thursday-morning-and-grothendieck-05c0fec11561" target="_blank" rel="noopener noreferrer">Thursday Morning and Grothendieck</a>
             <p>Medium 連載「Spec Z」エッセイ：局所最適が得意な AI と、基礎から空間を築く大域の仕事。</p>
           </li>
           <li>
-            <a href="https://ideal.iroha1203.dev/spec-z-and-ideals-030b1e3720d2" target="_blank" rel="noopener noreferrer">Spec Z and Ideals (Spec Z)</a>
-            <p>Medium 連載「Spec Z」第1回エッセイ。</p>
+            <div class="outreach-meta"><span class="outreach-tag">Spec Z · Essay</span></div>
+            <a href="https://ideal.iroha1203.dev/spec-z-and-ideals-030b1e3720d2" target="_blank" rel="noopener noreferrer">Spec Z and Ideals</a>
+            <p>Medium 連載「Spec Z」第1回エッセイ：なぜ Spec Z と名づけ、ideal サブドメインに置くのか。</p>
           </li>
         </ul>
       </section>

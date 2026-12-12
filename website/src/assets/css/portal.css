@@ -308,7 +308,7 @@
 }
 .outreach-hero {
   padding-bottom: 24px;
-  margin-bottom: 36px;
+  margin-bottom: 28px;
   border-bottom: 1px solid var(--rule-washi-strong);
 }
 .outreach-hero h1 {
@@ -318,42 +318,170 @@
   margin: 10px 0 14px;
   line-height: 1.22;
 }
-.outreach-section { margin-top: 48px; }
-.outreach-section h2 {
+.outreach-lede {
   font-family: var(--font-serif);
-  font-size: 1.5rem;
-  font-weight: 600;
+  color: var(--sumi-soft);
+  margin: 0;
+  max-width: 66ch;
+  line-height: 1.72;
+}
+.outreach-platform-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule-washi);
+}
+.outreach-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: var(--washi-paper);
+  border: 1px solid var(--rule-washi-strong);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ai);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.outreach-jump:hover {
+  border-color: var(--ai);
+  background: #ffffff;
+}
+.outreach-jump-count {
+  color: var(--sumi-faint);
+  font-size: 0.7rem;
+}
+.outreach-ext-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--sumi-faint);
+}
+.outreach-ext-links a {
+  color: var(--sumi-soft);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule-washi-strong);
+  padding-bottom: 1px;
+}
+.outreach-ext-links a:hover {
+  color: var(--ai);
+  border-bottom-color: var(--ai);
+}
+.outreach-section { margin-top: 48px; }
+.outreach-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   padding-bottom: 8px;
   margin: 0 0 18px;
-  border-bottom: 1px solid var(--rule-washi);
+  border-bottom: 1px solid var(--rule-washi-strong);
 }
+.outreach-section h2 {
+  font-family: var(--font-serif);
+  font-size: 1.46rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.outreach-section-link {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ai);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(29, 53, 87, 0.3);
+}
+.outreach-section-link:hover { border-bottom-color: var(--ai); }
 .outreach-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .outreach-list li {
   background: var(--washi-paper);
   border: 1px solid var(--rule-washi);
-  padding: 16px 20px;
+  padding: 15px 18px;
+  min-width: 0;
+  transition: border-color 0.15s;
+}
+.outreach-list li:hover { border-color: var(--rule-washi-strong); }
+.outreach-list li.outreach-paper-card {
+  border-left: 3px solid var(--ai);
+  padding: 18px 20px;
+}
+.outreach-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--sumi-faint);
+}
+.outreach-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--rule-washi-strong);
+  background: var(--washi);
+  color: var(--sumi-soft);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+.outreach-tag-accent {
+  border-color: rgba(29, 53, 87, 0.35);
+  color: var(--ai);
+  background: rgba(29, 53, 87, 0.05);
 }
 .outreach-list a {
   display: inline-block;
   font-family: var(--font-serif);
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   font-weight: 600;
   color: var(--ai);
   text-decoration: none;
-  margin-bottom: 6px;
+  line-height: 1.42;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
 }
 .outreach-list a:hover { text-decoration: underline; }
 .outreach-list p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   color: var(--sumi-soft);
-  line-height: 1.65;
+  line-height: 1.64;
+  overflow-wrap: anywhere;
+}
+.outreach-paper-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+.outreach-paper-links a {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  margin: 0;
+  border-bottom: 1px solid rgba(29, 53, 87, 0.3);
+}
+.outreach-paper-links a:hover {
+  text-decoration: none;
+  border-bottom-color: var(--ai);
 }
 
 @media (max-width: 900px) {
