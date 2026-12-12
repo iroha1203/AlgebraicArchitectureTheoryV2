@@ -17,24 +17,8 @@ llmsLabel: "ArchSig Quick Start (EN)"
     </div>
     <h1 class="arch-display">Try ArchSig in 5 Minutes.<br><span class="arch-accent">Catch a cross-file bug and compute the fix.</span></h1>
     <p class="arch-manifesto-sub">
-      Follow one small, real-world bug split across TypeScript and JSON: see ArchSig point out what you haven't read yet, pinpoint the violation by line number, and compute the lowest-cost repair before you edit a single line of code.
+      Follow one real-world bug split across TypeScript and JSON: flag unread files with <code>plan-obs</code>, pinpoint the cross-file violation by line number, and compute the lowest-cost fix before editing code.
     </p>
-
-    <div class="verdict-strip" style="margin-top:20px; margin-bottom:28px;">
-      <div class="verdict-card">
-        <span class="status-pill status-undetermined"><span class="status-dot"></span>STEP 01 · undetermined</span>
-        <p><strong style="color:#f4f7fa;">See what hasn't been read yet.</strong> Run a check on partial files and let <code>plan-obs</code> tell you the exact missing field to inspect next.</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-violated"><span class="status-dot"></span>STEP 02 · refuted</span>
-        <p><strong style="color:#f4f7fa;">Catch the cross-file violation.</strong> Spot a broken rule spanning TypeScript and JSON—with exact file paths and line numbers.</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-verified"><span class="status-dot"></span>STEP 03 · solve --optimize</span>
-        <p><strong style="color:#f4f7fa;">Compute the smallest safe fix.</strong> Calculate the lowest-cost edit that keeps fixed rules intact, and verify it <em>before</em> touching code.</p>
-      </div>
-    </div>
-
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download Prebuilt {{ site.archsigVersion }} ↗</a>
       <a class="btn btn-arch-ghost" href="#choose-lane">Start with AI SKILLs (2 min) ↓</a>
@@ -48,42 +32,34 @@ llmsLabel: "ArchSig Quick Start (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // PICK YOUR STARTING PATH</span>
-        <h2>Two ways in: 2 minutes with AI SKILLs, or 5 minutes in your terminal.</h2>
+        <h2>2 minutes with AI SKILLs, or 5 minutes in your terminal.</h2>
       </div>
       <span class="coord">NO EXTERNAL RUNTIME REQUIRED</span>
     </div>
 
     <div class="cap-grid">
       <div class="cap-cell" style="border-top:3px solid var(--seiji);">
-        <span class="coord" style="color:var(--seiji);">FASTEST PATH // 2 MINUTES (BEST FOR REAL REPOS)</span>
+        <span class="coord" style="color:var(--seiji);">FAST LANE // 2 MINUTES (REAL REPOS)</span>
         <h3>Start from 1 PRD with AI SKILLs</h3>
-        <p>On a real repository, <strong>your AI coding agent writes the DSL for you</strong>. Copy the bundled <code>skills/</code> folder into Claude Code, Codex, Cursor, or Antigravity, point it at a PRD or rule doc, and run <code>$archsig-spec-check</code>.</p>
-<pre class="qs-code"><span class="tok-muted"># 1. Extract the v0.6.0 bundle &amp; copy skills into your agent</span>
-cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
+        <p>Your AI agent writes the DSL and reads code while SHIGURE computes exact verdicts. Copy <code>skills/</code> into Claude Code, Codex, Cursor, or Antigravity and run <code>$archsig-spec-check</code>:</p>
+<pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
-<span class="tok-muted"># 2. Prompt your agent in plain English</span>
+<span class="tok-muted"># Prompt your agent in plain English</span>
 $archsig-spec-check Check src/ against docs/prd.md.
 Report every violation with exact file line numbers.</pre>
-        <div style="margin-top:14px; padding:12px 14px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>What you get:</strong> Your AI reads the code while the Rust SHIGURE engine computes exact verdicts and checkable evidence before any edit is applied.
-        </div>
         <div class="pane-actions" style="margin-top:14px;">
           <a class="btn btn-arch-primary" href="../skills/">Set Up the 6 Bundled SKILLs →</a>
         </div>
       </div>
 
       <div class="cap-cell">
-        <span class="coord">HANDS-ON CLI PATH // 5 MINUTES</span>
-        <h3>Run a 5-minute demo in <code>/tmp/demo-archsig</code></h3>
-        <p>Want to see <code>undetermined</code>, <code>plan-obs</code>, <code>refuted</code>, and <code>solve --optimize</code> directly in your terminal? Put <code>bin/archsig</code> on your <code>PATH</code> (or build from source) and check that it runs:</p>
-<pre class="qs-code"><span class="tok-muted"># Verify prebuilt binary (or build from source with cargo)</span>
-archsig version
-<span class="tok-muted"># Building from source:</span>
+        <span class="coord">CLI PATH // 5 MINUTES</span>
+        <h3>Run the self-contained demo in <code>/tmp/demo-archsig</code></h3>
+        <p>Put <code>bin/archsig</code> on your <code>PATH</code> (or build from source) and verify it runs—then follow the 4-act walkthrough below:</p>
+<pre class="qs-code">archsig version
+<span class="tok-muted"># Or build from source:</span>
 cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
-        <div style="margin-top:14px; padding:12px 14px; background:var(--concrete); border-left:3px solid var(--kurotetsu); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>What you get:</strong> A self-contained 4-step walkthrough below—from partial code reading to a verified minimal repair.
-        </div>
-        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">Need checksum verification or platform notes? See <a href="../docs/troubleshooting/">Troubleshooting</a>.</p>
+        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">Checksums or platform notes: <a href="../docs/troubleshooting/">Troubleshooting</a>.</p>
       </div>
     </div>
   </div>
@@ -94,7 +70,7 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
     <div class="arch-section-head">
       <div>
         <span class="coord">02 // HANDS-ON DEMO — THE SEASON 2 REWARD BUG</span>
-        <h2>One bug split across TypeScript &amp; JSON. Four steps to catch and fix it.</h2>
+        <h2>One bug split across TypeScript &amp; JSON. Four acts to catch and fix it.</h2>
       </div>
       <span class="coord">SELF-CONTAINED IN /TMP/DEMO-ARCHSIG</span>
     </div>
@@ -102,10 +78,10 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
     <div class="qs-steps">
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">SETUP // 1 MIN</span>
+          <span class="qs-step-num">ACT 0 // SETUP (1 MIN)</span>
           <h3>Create the 2-file project and 1 design rule</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">The setup:</strong> A game's Season 2 update sets Tutorial mission rewards in TypeScript (<code>src/missions.ts</code>: <code>base = 60</code>, <code>bonus = 90</code>), while the reward budget lives in JSON (<code>config/season2.json</code>: <code>tutorial_budget = 100</code>). Both files are valid syntax, so TypeScript and JSON linters report zero errors—yet <code>60 + 90 = 150</code> breaks the <code>100</code> budget. We encode that rule in one <code>.law</code> file where adjusting seasonal <code>bonus</code> is cheap (<code>cost 1</code>) and changing core <code>base</code> is expensive (<code>cost 3</code>):</p>
+        <p><code>src/missions.ts</code> sets <code>base = 60</code> and <code>bonus = 90</code>; <code>config/season2.json</code> caps <code>tutorial_budget = 100</code>. Both files pass their linters, yet <code>60 + 90 = 150</code> breaks the budget. Encode the rule with cheap <code>bonus</code> edits (<code>cost 1</code>) and expensive <code>base</code> edits (<code>cost 3</code>):</p>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
 
 cat &lt;&lt;'EOF' &gt; src/missions.ts
@@ -162,10 +138,10 @@ EOF</pre>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 01 // UNDETERMINED</span>
-          <h3>Check with only one file read — let <code>plan-obs</code> tell you what's missing</h3>
+          <span class="qs-step-num">ACT 1 // UNDETERMINED</span>
+          <h3>Check with only one file read — let <code>plan-obs</code> pinpoint what's missing</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">What we do:</strong> Suppose we have only read <code>src/missions.ts</code> so far and haven't opened <code>config/season2.json</code> yet. Record what we know in snapshot <code>v1</code>, run <code>verify</code>, and pass the handle to <code>plan-obs</code>:</p>
+        <p>Record only <code>src/missions.ts</code> in <code>v1</code>, run <code>verify</code>, and feed the returned handle to <code>plan-obs</code>:</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
   --origin obs_ts --mode observed --via static_analysis --at src/missions.ts:1-4 \
   --subject m_intro:Mission --set base=60 --set bonus=90
@@ -177,18 +153,15 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 <pre class="qs-code" style="margin-top:8px;">archsig plan-obs --from &lt;h_ver_...&gt; -H
 <span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">WHAT JUST HAPPENED</strong>
-          Instead of guessing or silently passing, ArchSig returned <strong><code>undetermined</code> (exit 2)</strong> and pinpointed the single missing field (<code>m_intro.budget</code>). On large repos, this lets you inspect only the files each rule actually depends on.
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> No silent pass—ArchSig returns <code>undetermined</code> (exit 2) and names the exact single missing slot (<code>m_intro.budget</code>).</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 02 // REFUTED</span>
+          <span class="qs-step-num">ACT 2 // REFUTED</span>
           <h3>Record the JSON config — catch the cross-file bug with exact line numbers</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">What we do:</strong> Following <code>plan-obs</code>, we open <code>config/season2.json</code>, see <code>"tutorial_budget": 100</code>, and extend <code>v1</code> into <code>v2</code> (no need to re-record <code>src/missions.ts</code>). Now run <code>verify</code> again:</p>
+        <p>Extend <code>v1</code> into <code>v2</code> with <code>config/season2.json</code> and re-run <code>verify</code>:</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v2 --extends v1 \
   --origin obs_cfg --mode observed --via static_analysis --at config/season2.json:1-3 \
   --subject m_intro:Mission --set budget=100
@@ -201,28 +174,25 @@ Findings (1):
   1. [violation / blocking] invariant `MissionRules.budget_balanced` violated at m=@v2/m_intro (invariant_violated)
      at <span class="tok-str">src/missions.ts:1-4</span> [observed / static_analysis]
      at <span class="tok-str">config/season2.json:1-3</span> [observed / static_analysis]</pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">WHAT JUST HAPPENED</strong>
-          Both files were valid TypeScript and JSON, yet together they broke the budget rule (<code>60 + 90 != 100</code>). ArchSig caught the mismatch across languages, pointed to exact line numbers in both files, and recorded their hashes in <code>archsig.lock</code>.
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> ArchSig catches the cross-language mismatch (<code>60 + 90 != 100</code>) with exact line spans in both files and hashes them in <code>archsig.lock</code>.</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">STEP 03 // COMPUTED FIX</span>
+          <span class="qs-step-num">ACT 3 // COMPUTED FIX</span>
           <h3>Compute the lowest-cost repair — and verify it before editing code</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">What we do:</strong> Keeping <code>budget = 100</code> fixed (<code>fix m.budget</code>), ask SHIGURE to find the smallest, lowest-cost repair (<code>--optimize scope,cost</code>):</p>
+        <p>With <code>m.budget</code> locked, ask SHIGURE for the minimal-scope, lowest-cost repair:</p>
 <pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H</pre>
 <pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--seiji-bright);"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
 Candidates (2):
   <span class="tok-type">#0: [repair] m_intro.bonus=40</span> (dn=-50, cost=1)   <span class="tok-muted">&lt;-- minimal scope &amp; lowest cost (base untouched)</span>
   #1: [repair] m_intro.base=10  (db=-50, cost=3)   <span class="tok-muted">&lt;-- touches core balance table</span></pre>
-        <p style="margin-top:14px;">Verify candidate <code>#0</code> <em>before</em> editing any file, then update <code>bonus: 40</code> in <code>src/missions.ts</code>, record <code>v3</code>, and confirm the fix with <code>diff</code>:</p>
+        <p style="margin-top:12px;">Verify candidate <code>#0</code> before editing, then apply <code>bonus: 40</code>, record <code>v3</code>, and confirm with <code>diff</code>:</p>
 <pre class="qs-code"><span class="tok-muted"># 1. Verify candidate #0 before touching code -&gt; exit 0</span>
 archsig verify --on &lt;h_sol_...&gt;#0 -H
 
-<span class="tok-muted"># 2. Apply bonus: 40 to src/missions.ts, record v3, and confirm invariant_fixed</span>
+<span class="tok-muted"># 2. Apply bonus: 40, record v3, and confirm invariant_fixed</span>
 cat &lt;&lt;'EOF' &gt; src/missions.ts
 export const tutorialMission = {
   base: 60,
@@ -236,10 +206,7 @@ archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
 
 archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0 ([ESTABLISHED])</span>
 archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fixed</span></pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">WHAT JUST HAPPENED</strong>
-          SHIGURE computed every valid repair, ranked them by edit scope and cost (<code>#0: bonus=40, cost=1</code>), verified the chosen fix before code changed (<code>verify --on</code>), and confirmed <code>invariant_fixed</code> afterward.
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>Takeaway:</strong> SHIGURE ranks valid repairs by scope and cost (<code>#0: bonus=40, cost=1</code>), proves the fix pre-edit via <code>verify --on</code>, and confirms <code>invariant_fixed</code> afterward.</p>
       </div>
     </div>
   </div>
@@ -250,30 +217,16 @@ archsig diff v2 v3 -H             <span class="tok-type"># confirms invariant_fi
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">03 // NEXT: SCALE TO REAL REPOS</span>
-        <h2 style="color:#f4f7fa;">You just saw all 3 verdicts. The same engine scales to real repos.</h2>
+        <h2 style="color:#f4f7fa;">Same engine for API-safe refactors, multi-PR merges, and CI.</h2>
       </div>
       <span class="coord">-H FOR HUMANS · JSON FOR CI &amp; AI</span>
     </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:18px;">
-      With the exact same DSL and CLI, you can verify an internal refactor won't break a public API (<code>compose --internal-replace</code>), check whether two PRs collide on merge (<code>compose --merge</code>), or run all 31 bundled scenario checks in one command:
+    <p class="arch-manifesto-sub" style="margin-bottom:16px;">
+      Run all 31 bundled scenario checks (<code>compose --internal-replace</code>, <code>compose --merge</code>, triage, and negative cases) in one command, or review <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">Architecture</a> and <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">Core Concepts</a> for 3-valued verdict semantics and exit codes:
     </p>
-<pre class="qs-code" style="margin-top:0; margin-bottom:24px;"><span class="tok-muted"># Run all 31 bundled scenario cases (UC-1..UC-10 + negatives) in an isolated temp dir</span>
+<pre class="qs-code" style="margin:0;"><span class="tok-muted"># Run all 31 bundled scenario cases (UC-1..UC-10 + negatives)</span>
 sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
 <span class="tok-type"># -&gt; ALL CHECKS PASSED (31 cases)</span></pre>
-    <div class="verdict-strip">
-      <div class="verdict-card">
-        <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
-        <p>All required rules hold, or valid repair candidates were found with checkable evidence.</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
-        <p>A concrete rule violation, conflict, or impossible constraint was found with exact file line numbers.</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
-        <p>Required facts are missing or outside the rule's scope—ArchSig reports the gap and tells you what to inspect next.</p>
-      </div>
-    </div>
   </div>
 </section>
 

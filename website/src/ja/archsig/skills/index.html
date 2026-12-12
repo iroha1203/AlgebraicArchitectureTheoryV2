@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">PRD を 1 枚、エージェントに渡す。<br><span class="arch-accent">ルールの検証は SHIGURE に任せる。</span></h1>
     <p class="arch-manifesto-sub">
-      このページでは、同梱の 6 本の SKILL を AI コーディングエージェントに入れる手順、目的に合う SKILL の選び方、そして設計と実コードをつなぐ対話 HTML 図の作り方を案内します。
+      同梱の 6 本の SKILL をエージェントに配置し、仕様照合・PR レビュー・最小修正案の計算・対話 HTML 図の生成までを非破壊で実行できます。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドルをダウンロード ↗</a>
@@ -32,50 +32,43 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // なぜ AI ネイティブ設計なのか</span>
-        <h2>読解は AI へ、厳密計算は SHIGURE へ分業する。</h2>
+        <h2>AI が読む。SHIGURE が厳密に計算する。人間が決める。</h2>
       </div>
       <span class="coord">AI が読む · SHIGURE が計算する · 人間が決める</span>
     </div>
     <div class="arch-flow-grid">
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 01 // 読解と計算の分業</span>
-        <h3>AI が意図を読み、SHIGURE が厳密に計算する</h3>
-        <p>複数言語が混在するコードベース・PRD・暗黙の業務意図を読み解く力は AI コーディングエージェントの強みです。一方、ルール検証・複数 PR の合流判定・最小修正案の探索は Rust 製 SHIGURE エンジンが厳密に計算し、推測による見落としを防ぎます。</p>
+        <span class="coord">01 // 読解と計算の分業</span>
+        <h3>意味読解 × 厳密数学</h3>
+        <p>多言語コードと PRD の読解は AI に任せ、ルール検証・複数 PR 合流・最小修復探索は Rust 製 SHIGURE が厳密に計算します。</p>
       </div>
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 02 // エージェントループ前提の設計</span>
-        <h3>画面スクレイピング不要の正規 JSON と型付きハンドル</h3>
-        <p>すべての <code>archsig</code> コマンドは構造化された正規 JSON（<code>archsig.response/1</code>）を出力し、型付きハンドル（<code>h_...</code>）と明示的な <code>next_actions[]</code> を返します。エージェントは次の一手を推測せず、<code>record → verify → plan-obs → solve</code> を確実に連鎖できます。</p>
+        <span class="coord">02 // エージェント前提プロトコル</span>
+        <h3>スクレイピング不要の正規 JSON とハンドル</h3>
+        <p>全コマンドが <code>archsig.response/1</code> JSON と型付きハンドル（<code>h_...</code>）・<code>next_actions[]</code> を返し、<code>record → verify → plan-obs → solve</code> を確実に連鎖できます。</p>
       </div>
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 03 // PRD 1 枚から始められる</span>
-        <h3>DSL の事前習得は不要、変更の判断は常に人間へ</h3>
-        <p>最初に専用 DSL の文法を覚え込む必要はありません。<code>skills/</code> を Claude Code・Codex・Cursor・Antigravity に配置して PRD を 1 枚渡すだけで、エージェントがひな型作成とコード照合を進め、すべてのコード編集と設計判断は人間が握り続けます。</p>
+        <span class="coord">03 // PRD 1 枚から開始</span>
+        <h3>DSL の事前習得は不要、判断は常に人間へ</h3>
+        <p>PRD を渡すだけでひな型生成とコード照合を開始。確認なしにソース編集や必須ルール昇格を行うことはありません。</p>
       </div>
     </div>
     <div class="trilemma-break">
       <div>
-        <span class="coord">AGENT–ENGINE CONTRACT // ARCHSIG.RESPONSE/1</span>
-        <h3>観測から修正までを破綻なく回す出力契約</h3>
-        <p>端末の自由文をスクレイピングさせるのではなく、毎ステップ 1 通の正規 JSON で判定（<code>verdict</code>）・型付きハンドル（<code>handle</code>）・次に取るべき行動（<code>next_actions[]</code>）を返し、自律ループと人間確認の境界を明確に保ちます。</p>
+        <span class="coord">CONTRACT // ARCHSIG.RESPONSE/1</span>
+        <h3>毎ステップ 1 通の正規 JSON 契約</h3>
+        <p>判定・ハンドルに加え、情報源の衝突や複数修復候補では <code>ask_human</code> ゲートで人間確認を明示します。</p>
       </div>
       <pre class="qs-code" style="margin:0;">{
-  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>,
-  <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
-  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>,
-  <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
-  <span class="tok-str">"next_actions"</span>: [
-    {
-      <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>,
-      <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span>
-    }
-  ]
+  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>, <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
+  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>, <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
+  <span class="tok-str">"next_actions"</span>: [{ <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>, <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span> }]
 }</pre>
     </div>
   </div>
 </section>
 
-<section class="arch-light-band surface-arch-light">
+<section class="arch-light-band surface-arch-light" style="padding-top:0;">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
@@ -86,15 +79,15 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
     </div>
     <div class="cap-grid">
       <div class="cap-cell">
-        <span class="coord">STEP 01 // SKILL をコピー</span>
-        <h3><code>skills/_shared/</code> と <code>skills/archsig-*/</code> を配置する</h3>
-        <p><a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドル</a>を展開し、両フォルダをエージェントの skills フォルダ（<code>.claude/skills/</code>・<code>.codex/skills/</code>・Cursor・Antigravity）にコピーします。<code>bin/archsig</code> には <code>PATH</code> を通しておきます。</p>
+        <span class="coord">STEP 01 // 配置</span>
+        <h3><code>skills/_shared/</code> と <code>skills/archsig-*/</code> をコピー</h3>
+        <p><a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドル</a>から <code>.claude/skills/</code>・<code>.codex/skills/</code>・Cursor・Antigravity へコピーし、<code>bin/archsig</code> に <code>PATH</code> を通します：</p>
 <pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/</pre>
       </div>
       <div class="cap-cell">
-        <span class="coord">STEP 02 // プロンプトを打つ</span>
-        <h3>リポジトリと目的をそのまま伝える</h3>
-        <p>まずは手元の PRD や設計ルールに対して <code>$archsig-spec-check</code> を試してみてください。テストコードは自動で除外されるため本番コードだけを正確にチェックでき、曖昧なルールや複数案の選択は必ずあなたに確認します。</p>
+        <span class="coord">STEP 02 // 実行</span>
+        <h3>リポジトリと PRD を渡す</h3>
+        <p>テストコードは自動除外され、本番コードだけを照合します：</p>
 <pre class="qs-code">$archsig-spec-check でこのリポジトリを docs/prd.md と照合して。
 違反があれば該当ファイルと行番号を教えて。</pre>
       </div>
@@ -106,34 +99,28 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // 目的別 SKILL 早見表</span>
-        <h2>やりたいことから、6 本の SKILL を選ぶ。</h2>
+        <span class="coord">03 // 同梱 SKILL 6 本</span>
+        <h2>目的 → SKILL → プロンプト → 結果。</h2>
       </div>
-      <span class="coord">目的 → SKILL → プロンプト例 → 得られる結果</span>
+      <span class="coord">曖昧な点・複数案は自動で人間へ確認</span>
     </div>
-
-    <div class="arch-compare-wrap" style="margin-bottom:28px;">
+    <div class="arch-compare-wrap">
       <table class="arch-compare-table">
         <thead>
-          <tr>
-            <th>やりたいこと</th>
-            <th>SKILL</th>
-            <th>そのまま打てるプロンプト例</th>
-            <th class="col-archsig">得られる結果</th>
-          </tr>
+          <tr><th>やりたいこと</th><th>SKILL</th><th>プロンプト例</th><th class="col-archsig">得られる結果</th></tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>何から始めるか相談したい</strong></td>
             <td><code>archsig-help</code></td>
             <td><code>$archsig-help 層間依存ルールを ArchSig で検査できる？</code></td>
-            <td class="col-archsig">最適な SKILL と手順の提案（読み取り専用・ファイル無変更）</td>
+            <td class="col-archsig">最適な SKILL と手順の提案（読み取り専用・無変更）</td>
           </tr>
           <tr>
             <td><strong>PRD や仕様書とコードを照合</strong></td>
             <td><code>archsig-spec-check</code></td>
             <td><code>$archsig-spec-check src/ が docs/billing-prd.md を満たすか検証して</code></td>
-            <td class="col-archsig">行番号つきの違反一覧と、次に確認すべき最小ファイル群</td>
+            <td class="col-archsig">行番号つき違反一覧 ＋ 次に確認すべき最小ファイル群</td>
           </tr>
           <tr>
             <td><strong>PR マージ前の影響チェック</strong></td>
@@ -145,7 +132,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
             <td><strong>最小修正案や設計案を比較</strong></td>
             <td><code>archsig-design-explore</code></td>
             <td><code>$archsig-design-explore 失敗している請求ルールの最小修正案を探して</code></td>
-            <td class="col-archsig">優先度つきの修正案・「なぜ直せないか」の原因・段階的な移行手順</td>
+            <td class="col-archsig">優先度つき修正案・不能原因の診断・段階移行手順</td>
           </tr>
           <tr>
             <td><strong>設計とコードを可視化したい</strong></td>
@@ -162,10 +149,6 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
         </tbody>
       </table>
     </div>
-
-    <p style="max-width:74ch; color:var(--sumi-soft); font-size:0.92rem; margin:0;">
-      <strong>判断はいつでも人間が握ります：</strong>ArchSig があなたの確認なしにソースコードを書き換えたり、新しい必須ルールを勝手に採用したりすることはありません。読み取り結果が食い違ったとき、ルールを同時に満たせないとき、複数の修正案があるときは、自動で止まって判断を求めます。
-    </p>
   </div>
 </section>
 
@@ -176,23 +159,18 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
         <span class="coord">04 // インタラクティブ可視化 — ARCHSIG-VISUALIZE</span>
         <h2 style="color:#f4f7fa;">設計ルールと実コードを、1 枚の対話 HTML 図でつなぐ。</h2>
       </div>
-      <span class="coord">単体 HTML ファイル · 外部 CDN 依存ゼロ · 読み取り専用</span>
+      <span class="coord">単体 HTML · 外部 CDN ゼロ · 読み取り専用</span>
     </div>
     <div class="viz-spotlight">
       <div>
-        <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-          <code>archsig-visualize</code> はコードやモデルを一切変更せず、インライン SVG とバニラ JS だけで動く 1 枚の HTML 図（<code>views/&lt;topic&gt;.html</code>）を生成し、上段の設計ルールと下段の実コードを双方向に結びます。
+        <p class="arch-manifesto-sub" style="margin-bottom:14px;">
+          インライン SVG とバニラ JS だけで動く 1 枚の HTML 図（<code>views/&lt;topic&gt;.html</code>）を生成し、設計ルールと実コードを双方向に結びます：
         </p>
-        <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
-          <li><strong style="color:#f4f7fa;">上段の層構造・境界・違反箇所をクリック</strong>すると、下段の対応するクラスや依存関係がハイライトされ、Inspector Drawer に実コード抜粋（<code>path:L1-L2</code>）が開きます。</li>
-          <li><strong style="color:#f4f7fa;">下段のクラス・モジュール・呼び出し関係をクリック</strong>すると、そのコードが関わるすべての層やルールが即座に浮かび上がります。</li>
-          <li><strong style="color:#f4f7fa;">見やすく、正直な表示</strong>：各層 5〜15 ノードに整理し、2〜4 ステップの Guided Tour を内蔵。まだ読んでいない領域を緑や「OK」で塗ることはありません。</li>
+        <ul style="margin:0; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.7;">
+          <li><strong style="color:#f4f7fa;">上段 → 下段：</strong>層・境界・違反をクリックすると対応クラスが強調され、Inspector Drawer に実コード（<code>path:L1-L2</code>）が開きます。</li>
+          <li><strong style="color:#f4f7fa;">下段 → 上段：</strong>クラスや依存をクリックすると、関わるすべてのルールと境界が浮かび上がります。</li>
+          <li><strong style="color:#f4f7fa;">整理かつ正直：</strong>各層 5〜15 ノード＋ 2〜4 ステップの Guided Tour 付き。未読領域は緑に塗りません。</li>
         </ul>
-        <div class="engine-tags">
-          <span class="engine-tag">非破壊・読み取り専用</span>
-          <span class="engine-tag">Guided Tour 内蔵</span>
-          <span class="engine-tag">外部 CDN 依存ゼロ</span>
-        </div>
       </div>
       <div class="blueprint-frame" style="margin-top:0;" role="img" aria-label="上段の設計ルール・境界と下段の実コード構造・Inspector Drawer の縦方向双方向連動図">
         <svg viewBox="0 0 540 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="min-width:0;">
@@ -208,13 +186,11 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
           <rect x="364" y="52" width="146" height="58" fill="#1d1214" stroke="#f06a57"/>
           <text x="376" y="75" fill="#f06a57" font-family="Noto Sans JP, sans-serif" font-size="12" font-weight="600">違反の亀裂</text>
           <text x="376" y="94" fill="#d9a19a" font-family="IBM Plex Mono, monospace" font-size="10">Domain ↛ Infra</text>
-
           <line x1="270" y1="132" x2="270" y2="178" stroke="#ecc94b" stroke-width="1.8" stroke-dasharray="4 3"/>
           <polygon points="270,128 264,138 276,138" fill="#ecc94b"/>
           <polygon points="270,182 264,172 276,172" fill="#ecc94b"/>
           <rect x="122" y="144" width="296" height="22" fill="#080c10" stroke="#4a4022"/>
           <text x="270" y="159" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10">ホバー＆クリックによる双方向ハイライト</text>
-
           <rect x="14" y="186" width="512" height="120" fill="#0e141b" stroke="#304152" stroke-width="1.4"/>
           <rect x="14" y="186" width="512" height="24" fill="#16202a"/>
           <text x="26" y="202" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">LAYER 1 // 実コード構造 ＋ INSPECTOR DRAWER</text>
@@ -238,7 +214,7 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>
         <h3>5 分で試す →</h3>
-        <p>バイナリ導入からファイル横断バグの検出・修正案の計算・再検証までを 5 分で体験。</p>
+        <p>ファイル横断バグの検出・修正案の計算・再検証までを 5 分で体験。</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>

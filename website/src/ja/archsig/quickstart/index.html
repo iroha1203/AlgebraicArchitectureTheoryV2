@@ -17,24 +17,8 @@ llmsLabel: "ArchSig Quick Start (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">5 分で試す ArchSig。<br><span class="arch-accent">ファイル横断バグを見つけて、修正案まで計算する。</span></h1>
     <p class="arch-manifesto-sub">
-      TypeScript と JSON にまたがる小さなバグを題材に、まだ読んでいない箇所の特定（<code>plan-obs</code>）、行番号つきの違反検出（<code>verify</code>）、コードを触る前の最小修正案の計算（<code>solve --optimize</code>）までを 5 分で体験します。
+      TypeScript と JSON にまたがるバグを題材に、未読箇所の特定（<code>plan-obs</code>）、行番号つきの違反検出（<code>verify</code>）、編集前の最小修正案計算（<code>solve --optimize</code>）までを 5 分で体験します。
     </p>
-
-    <div class="verdict-strip" style="margin-top:20px; margin-bottom:28px;">
-      <div class="verdict-card">
-        <span class="status-pill status-undetermined"><span class="status-dot"></span>ステップ 01 · undetermined</span>
-        <p><strong style="color:#f4f7fa;">まだ読んでいない箇所を教えてくれる。</strong>一部だけ読んだ状態で検証し、<code>plan-obs</code> で次に確認すべき 1 項目をピンポイントで出します。</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-violated"><span class="status-dot"></span>ステップ 02 · refuted</span>
-        <p><strong style="color:#f4f7fa;">ファイル横断の違反を見つける。</strong>TypeScript と JSON の食い違いを、両ファイルの正確な行番号つきで特定します。</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-verified"><span class="status-dot"></span>ステップ 03 · solve --optimize</span>
-        <p><strong style="color:#f4f7fa;">最小コストの修正案を計算する。</strong>守るべき条件を保った最小の直し方を算出し、コードを編集する<em>前</em>に正しさを確認します。</p>
-      </div>
-    </div>
-
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バイナリをダウンロード ↗</a>
       <a class="btn btn-arch-ghost" href="#choose-lane">最短：AI SKILL で始める（2 分）↓</a>
@@ -55,18 +39,14 @@ llmsLabel: "ArchSig Quick Start (JA)"
 
     <div class="cap-grid">
       <div class="cap-cell" style="border-top:3px solid var(--seiji);">
-        <span class="coord" style="color:var(--seiji);">最短コース // 2 分（実プロジェクトにおすすめ）</span>
+        <span class="coord" style="color:var(--seiji);">最短コース // 2 分（実プロジェクト向け）</span>
         <h3>PRD 1 枚と AI SKILL で始める</h3>
-        <p>実リポジトリでは、<strong>AI エージェントが DSL の作成とコード読み取りを担当します</strong>。同梱の <code>skills/</code> を Claude Code・Codex・Cursor・Antigravity にコピーし、PRD を渡して <code>$archsig-spec-check</code> を実行するだけです。</p>
-<pre class="qs-code"><span class="tok-muted"># 1. v0.6.0 バンドルを展開し、skills/ をエージェントへコピー</span>
-cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
+        <p>AI が DSL 作成とコード読解を担い、SHIGURE が厳密判定を返します。<code>skills/</code> をエージェントへコピーして <code>$archsig-spec-check</code> を実行するだけです：</p>
+<pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/
 
-<span class="tok-muted"># 2. 普通の日本語でプロンプトを打つ</span>
+<span class="tok-muted"># 日本語でそのままプロンプトを打つ</span>
 $archsig-spec-check で src/ を docs/prd.md と照合して。
 違反があれば該当ファイルと行番号を教えて。</pre>
-        <div style="margin-top:14px; padding:12px 14px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>得られるもの：</strong>AI がコードを読み、Rust 製 SHIGURE エンジンが正確な判定と確認済みの修正案を返します。
-        </div>
         <div class="pane-actions" style="margin-top:14px;">
           <a class="btn btn-arch-primary" href="../skills/">同梱 AI SKILL 6 本をセットアップ →</a>
         </div>
@@ -74,16 +54,12 @@ $archsig-spec-check で src/ を docs/prd.md と照合して。
 
       <div class="cap-cell">
         <span class="coord">CLI 体験コース // 5 分</span>
-        <h3><code>/tmp/demo-archsig</code> で 5 分デモを動かす</h3>
-        <p><code>undetermined</code> → <code>plan-obs</code> → <code>refuted</code> → <code>solve --optimize</code> の動きを自分のターミナルで確かめたい方は、<code>bin/archsig</code> に <code>PATH</code> を通して動作確認します。</p>
-<pre class="qs-code"><span class="tok-muted"># ビルド済みバイナリを確認（ソースからビルドしても可）</span>
-archsig version
+        <h3><code>/tmp/demo-archsig</code> で完結する 4 幕デモ</h3>
+        <p><code>bin/archsig</code> に <code>PATH</code> を通す（またはソースからビルド）して動作確認し、下の 4 ステップを実行します：</p>
+<pre class="qs-code">archsig version
 <span class="tok-muted"># ソースからビルドする場合:</span>
 cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
-        <div style="margin-top:14px; padding:12px 14px; background:var(--concrete); border-left:3px solid var(--kurotetsu); font-size:0.86rem; color:var(--kurotetsu);">
-          <strong>得られるもの：</strong>下の 4 ステップで、未読箇所の洗い出しからファイル横断バグの検出・最小修正案の計算までを手元で体験できます。
-        </div>
-        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">チェックサム確認や環境別の注意点は <a href="../docs/troubleshooting/">トラブルシューティング</a> を参照してください。</p>
+        <p style="margin-top:12px; margin-bottom:0; font-size:0.84rem; color:var(--sumi-soft);">チェックサム確認や環境別の注意点は <a href="../docs/troubleshooting/">トラブルシューティング</a> へ。</p>
       </div>
     </div>
   </div>
@@ -94,7 +70,7 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
     <div class="arch-section-head">
       <div>
         <span class="coord">02 // ハンズオンデモ — シーズン 2 報酬バグ</span>
-        <h2>TypeScript と JSON にまたがるバグを、4 ステップで突き止めて直す。</h2>
+        <h2>TypeScript と JSON にまたがるバグを、4 幕で突き止めて直す。</h2>
       </div>
       <span class="coord">/TMP/DEMO-ARCHSIG で完結</span>
     </div>
@@ -102,10 +78,10 @@ cargo build --manifest-path tools/archsig/Cargo.toml --release --locked</pre>
     <div class="qs-steps">
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">準備 // 1 分</span>
+          <span class="qs-step-num">ACT 0 // 準備（1 分）</span>
           <h3>2 ファイルのサンプルと、ルール 1 本を用意する</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">状況：</strong>ゲームのシーズン 2 更新で、チュートリアル報酬は TypeScript（<code>src/missions.ts</code>：基本報酬 <code>base = 60</code>、シーズン加算 <code>bonus = 90</code>）、予算上限は JSON（<code>config/season2.json</code>：<code>tutorial_budget = 100</code>）に分かれています。どちらも構文エラーはないため型チェッカも JSON Linter も素通りしますが、合計 <code>150</code> で予算 <code>100</code> を超えています。季節限定の <code>bonus</code> は直しやすく（<code>cost 1</code>）、基本報酬の <code>base</code> は直しにくい（<code>cost 3</code>）ルールとして 1 本の <code>.law</code> に書きます。</p>
+        <p><code>src/missions.ts</code> は <code>base = 60</code>・<code>bonus = 90</code>、<code>config/season2.json</code> は上限 <code>tutorial_budget = 100</code>。どちらも構文エラーはゼロですが合計 <code>150</code> で予算超過です。<code>bonus</code> は変更コスト <code>1</code>、<code>base</code> はコスト <code>3</code> として <code>.law</code> に書きます：</p>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src /tmp/demo-archsig/config &amp;&amp; cd /tmp/demo-archsig
 
 cat &lt;&lt;'EOF' &gt; src/missions.ts
@@ -162,10 +138,10 @@ EOF</pre>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">ステップ 01 // UNDETERMINED</span>
-          <h3>1 ファイルだけ読んだ状態で検証 — <code>plan-obs</code> で不足分を特定する</h3>
+          <span class="qs-step-num">ACT 1 // UNDETERMINED</span>
+          <h3>1 ファイルだけ読んだ状態で検証 — <code>plan-obs</code> で不足分を特定</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">やること：</strong>まだ <code>src/missions.ts</code> しか読んでおらず、<code>config/season2.json</code> は開いていないとします。わかっている値だけをスナップショット <code>v1</code> に記録して <code>verify</code> を実行し、返ってきたハンドルを <code>plan-obs</code> に渡します。</p>
+        <p><code>src/missions.ts</code> だけを <code>v1</code> に記録して <code>verify</code> し、返ったハンドルを <code>plan-obs</code> に渡します：</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v1 \
   --origin obs_ts --mode observed --via static_analysis --at src/missions.ts:1-4 \
   --subject m_intro:Mission --set base=60 --set bonus=90
@@ -177,18 +153,15 @@ Next Actions: run `archsig plan-obs --from h_ver_...` to compute the minimal nex
 <pre class="qs-code" style="margin-top:8px;">archsig plan-obs --from &lt;h_ver_...&gt; -H
 <span class="tok-type">[ESTABLISHED]</span> plan-obs — exit 0
 Next observation needed: <span class="tok-str">m_intro.budget</span>  (1 missing slot settles the verdict)</pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">ここでわかったこと</strong>
-          ArchSig は推測で合格にせず <strong><code>undetermined</code>（exit 2）</strong> を返し、「次に <code>m_intro.budget</code> だけ確認すれば結論が出る」と教えてくれました。大きなリポジトリでも、ルールに関係するファイルだけを順に見ながら検証できます。
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>ポイント：</strong>推測で合格にせず <code>undetermined</code>（exit 2）を返し、次に確認すべき 1 項目（<code>m_intro.budget</code>）を特定しました。</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">ステップ 02 // REFUTED</span>
-          <h3>JSON 設定を記録 — ファイル横断バグを行番号つきで検出する</h3>
+          <span class="qs-step-num">ACT 2 // REFUTED</span>
+          <h3>JSON 設定を記録 — ファイル横断バグを行番号つきで検出</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">やること：</strong><code>plan-obs</code> の案内どおり <code>config/season2.json</code> を開くと <code>"tutorial_budget": 100</code> が見つかりました。<code>--extends v1</code> でその 1 項目だけを追加記録して <code>v2</code> を作り、もう一度 <code>verify</code> を実行します。</p>
+        <p><code>--extends v1</code> で <code>config/season2.json</code> を <code>v2</code> に追記し、再度 <code>verify</code> を実行します：</p>
 <pre class="qs-code">archsig record --map maps/mission.archmap --snapshot v2 --extends v1 \
   --origin obs_cfg --mode observed --via static_analysis --at config/season2.json:1-3 \
   --subject m_intro:Mission --set budget=100
@@ -201,28 +174,25 @@ Findings (1):
   1. [violation / blocking] invariant `MissionRules.budget_balanced` violated at m=@v2/m_intro (invariant_violated)
      at <span class="tok-str">src/missions.ts:1-4</span> [observed / static_analysis]
      at <span class="tok-str">config/season2.json:1-3</span> [observed / static_analysis]</pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">ここでわかったこと</strong>
-          TypeScript 単体でも JSON 単体でも通ってしまう「言語をまたぐ予算違反（<code>60 + 90 != 100</code>）」を検出し、両ファイルの正確な行番号つきで原因を特定しました。同時に <code>archsig.lock</code> がファイルハッシュを自動記録します。
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>ポイント：</strong>言語をまたぐ予算違反（<code>60 + 90 != 100</code>）を両ファイルの正確な行番号つきで検出し、<code>archsig.lock</code> にハッシュを記録しました。</p>
       </div>
 
       <div class="qs-step">
         <div class="qs-step-head">
-          <span class="qs-step-num">ステップ 03 // 最小修正案</span>
+          <span class="qs-step-num">ACT 3 // 最小修正案</span>
           <h3>最小コストの修正案を計算し、編集前に確認してから直す</h3>
         </div>
-        <p><strong style="color:var(--kurotetsu);">やること：</strong>予算 <code>budget = 100</code> を固定したまま（<code>fix m.budget</code>）、変更範囲が小さくコストの低い修正案を SHIGURE に計算させます（<code>--optimize scope,cost</code>）。</p>
+        <p><code>m.budget</code> を固定したまま、最小範囲・最小コストの修正案を計算します：</p>
 <pre class="qs-code">archsig solve --change MissionRules.rebalance_reward --snapshot v2 --optimize scope,cost -H</pre>
 <pre class="qs-code" style="margin-top:8px; border-left:3px solid var(--seiji-bright);"><span class="tok-type">[ESTABLISHED]</span> solve (h_sol_...) — <span class="tok-type">exit 0</span>
 Candidates (2):
   <span class="tok-type">#0: [repair] m_intro.bonus=40</span> (dn=-50, cost=1)   <span class="tok-muted">&lt;-- 最小変更範囲＆最小コスト（base 無変更）</span>
   #1: [repair] m_intro.base=10  (db=-50, cost=3)   <span class="tok-muted">&lt;-- 基礎バランスへ影響する案</span></pre>
-        <p style="margin-top:14px;">実コードを 1 行も触る<em>前</em>に候補 <code>#0</code> を <code>verify --on</code> で確認し、<code>src/missions.ts</code> を <code>bonus: 40</code> に直して <code>v3</code> を記録、<code>diff</code> で解消を確かめます。</p>
+        <p style="margin-top:12px;">編集前に候補 <code>#0</code> を <code>verify --on</code> で検証し、<code>bonus: 40</code> を適用して <code>v3</code> と <code>diff</code> で解消を確認します：</p>
 <pre class="qs-code"><span class="tok-muted"># 1. コードを編集する前に、候補 #0 が全ルールを満たすことを確認 -&gt; exit 0</span>
 archsig verify --on &lt;h_sol_...&gt;#0 -H
 
-<span class="tok-muted"># 2. src/missions.ts を bonus: 40 に修正し、v3 を記録して invariant_fixed を確認</span>
+<span class="tok-muted"># 2. bonus: 40 を適用し、v3 を記録して invariant_fixed を確認</span>
 cat &lt;&lt;'EOF' &gt; src/missions.ts
 export const tutorialMission = {
   base: 60,
@@ -236,10 +206,7 @@ archsig record --map maps/mission.archmap --snapshot v3 --extends v2 \
 
 archsig verify --snapshot v3 -H   <span class="tok-type"># exit 0（[ESTABLISHED]）</span>
 archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を確認</span></pre>
-        <div style="margin-top:16px; padding:14px 18px; background:rgba(31, 122, 110, 0.08); border-left:3px solid var(--seiji); font-size:0.9rem; color:var(--kurotetsu);">
-          <strong style="display:block; font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--seiji); margin-bottom:4px;">ここでわかったこと</strong>
-          SHIGURE エンジンがルールを満たす修正案をすべて計算し、変更が小さくコストの低い順に並べました（<code>#0: bonus=40, cost=1</code>）。編集前の確認（<code>verify --on</code>）から修正後の解消確認（<code>invariant_fixed</code>）までを一貫して完了できます。
-        </div>
+        <p style="margin:12px 0 0; padding:10px 14px; background:rgba(31,122,110,0.08); border-left:3px solid var(--seiji); font-size:0.88rem; color:var(--kurotetsu);"><strong>ポイント：</strong>SHIGURE が修正案を範囲・費用順に並べ（<code>#0: bonus=40, cost=1</code>）、編集前の <code>verify --on</code> から修正後の <code>invariant_fixed</code> まで一貫して確認しました。</p>
       </div>
     </div>
   </div>
@@ -250,30 +217,16 @@ archsig diff v2 v3 -H             <span class="tok-type"># invariant_fixed を�
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">03 // 実プロジェクトへ広げる</span>
-        <h2 style="color:#f4f7fa;">3 つの判定をすべて体験しました。同じ仕組みがそのまま実務で使えます。</h2>
+        <h2 style="color:#f4f7fa;">API 保存リファクタ、複数 PR 合流、CI まで同じエンジンで。</h2>
       </div>
       <span class="coord">人間向けは -H · CI / AI 向けは JSON</span>
     </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:18px;">
-      いま使ったのと同じ DSL と CLI で、公開 API を保ったまま内部構造を差し替えられるかのチェック（<code>compose --internal-replace</code>）や、2 つの PR を合流しても安全かのチェック（<code>compose --merge</code>）も動きます。同梱の 31 シナリオを一括で試すこともできます。
+    <p class="arch-manifesto-sub" style="margin-bottom:16px;">
+      同梱の 31 シナリオ（<code>compose --internal-replace</code>・<code>compose --merge</code>・トリアージ等）を一括検証できます。3 値判定と終了コードの仕様は <a href="../architecture/" style="color:var(--seiji-bright); text-decoration:underline;">アーキテクチャ</a> および <a href="../docs/concepts/" style="color:var(--seiji-bright); text-decoration:underline;">基本概念</a> を参照してください：
     </p>
-<pre class="qs-code" style="margin-top:0; margin-bottom:24px;"><span class="tok-muted"># 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証</span>
+<pre class="qs-code" style="margin:0;"><span class="tok-muted"># 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証</span>
 sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-smoke
 <span class="tok-type"># -&gt; ALL CHECKS PASSED (31 cases)</span></pre>
-    <div class="verdict-strip">
-      <div class="verdict-card">
-        <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
-        <p>必須ルールをすべて満たしているか、証拠つきの有効な修正案が見つかりました。</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
-        <p>具体的なルール違反・競合・同時に満たせない条件が、ファイルの行番号つきで見つかりました。</p>
-      </div>
-      <div class="verdict-card">
-        <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
-        <p>情報が足りないか、判定の前提がそろっていません。不足している項目と次に確認すべき箇所を示します。</p>
-      </div>
-    </div>
   </div>
 </section>
 

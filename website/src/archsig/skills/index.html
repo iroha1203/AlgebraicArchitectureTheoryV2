@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
     </div>
     <h1 class="arch-display">Hand your AI agent a PRD.<br><span class="arch-accent">Let SHIGURE compute the verdict.</span></h1>
     <p class="arch-manifesto-sub">
-      This page shows how to drop the 6 bundled SKILLs into your AI coding agent, pick the right one for your task, and generate interactive HTML architecture diagrams—without ever editing your source code unasked.
+      Drop 6 bundled SKILLs into your coding agent to verify specs, review PRs, compute minimal repairs, and generate interactive HTML architecture diagrams—without editing code unasked.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} Bundle ↗</a>
@@ -32,71 +32,64 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">01 // WHY ARCHSIG IS AI-NATIVE</span>
-        <h2>Built for AI agents and exact math to split the work.</h2>
+        <h2>AI reads messy code. SHIGURE computes exact math. Humans decide.</h2>
       </div>
       <span class="coord">AI READS · SHIGURE COMPUTES · HUMAN DECIDES</span>
     </div>
     <div class="arch-flow-grid">
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 01 // DIVISION OF LABOR</span>
-        <h3>AI reads messy code; SHIGURE runs exact math</h3>
-        <p>AI coding agents excel at reading multi-language codebases, PRDs, and implicit business intent. The Rust SHIGURE engine takes over for exact verification, multi-PR composition, and minimal repair search—combining semantic reach with deterministic rigor.</p>
+        <span class="coord">01 // DIVISION OF LABOR</span>
+        <h3>Semantic reach meets deterministic rigor</h3>
+        <p>Agents extract facts from multi-language code and PRDs; Rust SHIGURE handles exact verification, multi-PR composition, and minimal repair search.</p>
       </div>
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 02 // BUILT FOR AGENT LOOPS</span>
-        <h3>Canonical JSON &amp; handles—never screen-scraping</h3>
-        <p>Every <code>archsig</code> command emits structured canonical JSON (<code>archsig.response/1</code>) with typed handles (<code>h_...</code>) and explicit <code>next_actions[]</code>. Agents chain <code>record → verify → plan-obs → solve</code> reliably without hallucinating the next step.</p>
+        <span class="coord">02 // AGENT-FIRST PROTOCOL</span>
+        <h3>Canonical JSON &amp; handles—no screen-scraping</h3>
+        <p>Every command emits <code>archsig.response/1</code> JSON with typed handles (<code>h_...</code>) and explicit <code>next_actions[]</code> so agents chain <code>record → verify → plan-obs → solve</code> reliably.</p>
       </div>
       <div class="arch-flow-step">
-        <span class="coord">PILLAR 03 // START FROM 1 PRD</span>
-        <h3>No upfront DSL syntax—humans stay in control</h3>
-        <p>Teams do not need to learn DSL grammar before getting value. Drop <code>skills/</code> into Claude Code, Codex, Cursor, or Antigravity and pass a single PRD: the agent scaffolds and checks against your code while keeping humans in control of every code edit.</p>
+        <span class="coord">03 // START FROM 1 PRD</span>
+        <h3>Zero upfront DSL syntax; humans stay in charge</h3>
+        <p>Pass a single PRD and let the agent scaffold models and check code. It never edits source files or promotes rules without your sign-off.</p>
       </div>
     </div>
     <div class="trilemma-break">
       <div>
-        <span class="coord">AGENT–ENGINE CONTRACT // ARCHSIG.RESPONSE/1</span>
-        <h3>Deterministic loop from observation to repair</h3>
-        <p>Instead of scraping prose from terminal logs, your agent reads one canonical JSON envelope per step—carrying the verdict, typed handle, and exact <code>next_actions[]</code> for what to inspect, solve, or ask you next.</p>
+        <span class="coord">CONTRACT // ARCHSIG.RESPONSE/1</span>
+        <h3>One JSON envelope per step</h3>
+        <p>Carries the verdict, handle, and explicit human-decision gates (<code>ask_human</code>) when observations clash or multiple repairs exist.</p>
       </div>
       <pre class="qs-code" style="margin:0;">{
-  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>,
-  <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
-  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>,
-  <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
-  <span class="tok-str">"next_actions"</span>: [
-    {
-      <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>,
-      <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span>
-    }
-  ]
+  <span class="tok-str">"format"</span>: <span class="tok-str">"archsig.response/1"</span>, <span class="tok-str">"command"</span>: <span class="tok-str">"solve"</span>,
+  <span class="tok-str">"verdict"</span>: <span class="tok-type">"established"</span>, <span class="tok-str">"handle"</span>: <span class="tok-kw">"h_sol_f2a0e0a0c6c0"</span>,
+  <span class="tok-str">"next_actions"</span>: [{ <span class="tok-str">"action"</span>: <span class="tok-kw">"ask_human"</span>, <span class="tok-str">"gate"</span>: <span class="tok-str">"choose_among_solutions"</span> }]
 }</pre>
     </div>
   </div>
 </section>
 
-<section class="arch-light-band surface-arch-light">
+<section class="arch-light-band surface-arch-light" style="padding-top:0;">
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">02 // SETUP IN 30 SECONDS</span>
-        <h2>Copy <code>skills/</code> into your AI agent and run your first prompt.</h2>
+        <span class="coord">02 // 30-SECOND SETUP</span>
+        <h2>Copy <code>skills/</code> and run your first prompt.</h2>
       </div>
       <span class="coord">NO MANUAL DSL WRITING</span>
     </div>
     <div class="cap-grid">
       <div class="cap-cell">
-        <span class="coord">STEP 01 // INSTALL SKILLS</span>
+        <span class="coord">STEP 01 // INSTALL</span>
         <h3>Copy <code>skills/_shared/</code> + <code>skills/archsig-*/</code></h3>
-        <p>From the extracted <a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} bundle</a>, copy both folders into your agent's skills directory (<code>.claude/skills/</code>, <code>.codex/skills/</code>, Cursor, or Antigravity) and put <code>bin/archsig</code> on your <code>PATH</code>.</p>
+        <p>Copy both from the <a href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} bundle</a> into <code>.claude/skills/</code>, <code>.codex/skills/</code>, Cursor, or Antigravity, with <code>bin/archsig</code> on <code>PATH</code>:</p>
 <pre class="qs-code">cp -r /path/to/bundle/skills/_shared /path/to/bundle/skills/archsig-* .claude/skills/</pre>
       </div>
       <div class="cap-cell">
-        <span class="coord">STEP 02 // TYPE A PROMPT</span>
-        <h3>Point a SKILL at your repo and goal</h3>
-        <p>Start with <code>$archsig-spec-check</code> on any PRD, architecture rule, or design doc. Test code is automatically kept out of observations so only production code is checked, and the agent always asks you before deciding ambiguous rules.</p>
-<pre class="qs-code">Use $archsig-spec-check on this repo against docs/prd.md.
-Check for rule violations and show exact file and line numbers.</pre>
+        <span class="coord">STEP 02 // PROMPT</span>
+        <h3>Point a SKILL at your repo and PRD</h3>
+        <p>Test files are excluded automatically so only production code is checked:</p>
+<pre class="qs-code">$archsig-spec-check Verify src/ against docs/prd.md.
+Report every violation with exact file and line numbers.</pre>
       </div>
     </div>
   </div>
@@ -106,52 +99,46 @@ Check for rule violations and show exact file and line numbers.</pre>
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // PICK THE RIGHT SKILL</span>
-        <h2>Six SKILLs mapped directly to everyday tasks.</h2>
+        <span class="coord">03 // 6 BUNDLED SKILLS</span>
+        <h2>Goal → SKILL → Prompt → Output.</h2>
       </div>
-      <span class="coord">GOAL → SKILL → PROMPT → OUTPUT</span>
+      <span class="coord">PAUSES FOR HUMAN CALL ON AMBIGUITY</span>
     </div>
-
-    <div class="arch-compare-wrap" style="margin-bottom:28px;">
+    <div class="arch-compare-wrap">
       <table class="arch-compare-table">
         <thead>
-          <tr>
-            <th>Your Goal</th>
-            <th>SKILL</th>
-            <th>Example Prompt You Type</th>
-            <th class="col-archsig">What You Get</th>
-          </tr>
+          <tr><th>Your Goal</th><th>SKILL</th><th>Example Prompt</th><th class="col-archsig">Output</th></tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>Not sure where to start</strong></td>
             <td><code>archsig-help</code></td>
             <td><code>$archsig-help Can ArchSig check our layer dependency rules?</code></td>
-            <td class="col-archsig">Concrete plan &amp; right SKILL pick (read-only, touches no files)</td>
+            <td class="col-archsig">Plan &amp; SKILL pick (read-only, touches no files)</td>
           </tr>
           <tr>
             <td><strong>Check code against a PRD</strong></td>
             <td><code>archsig-spec-check</code></td>
             <td><code>$archsig-spec-check Verify src/ against docs/billing-prd.md</code></td>
-            <td class="col-archsig">Violations with exact line numbers + minimal next files to inspect</td>
+            <td class="col-archsig">Line-anchored violations + minimal next files to inspect</td>
           </tr>
           <tr>
             <td><strong>Review a PR before merge</strong></td>
             <td><code>archsig-diff-check</code></td>
-            <td><code>$archsig-diff-check Check this branch for rule regressions and merge conflicts</code></td>
+            <td><code>$archsig-diff-check Check this branch for regressions and merge conflicts</code></td>
             <td class="col-archsig">Impact diff, stale-lock check, and multi-PR merge safety</td>
           </tr>
           <tr>
             <td><strong>Compute fixes or compare designs</strong></td>
             <td><code>archsig-design-explore</code></td>
             <td><code>$archsig-design-explore Find minimal repairs for the failing billing rule</code></td>
-            <td class="col-archsig">Ranked repair options, why a rule cannot be satisfied, and migration plans</td>
+            <td class="col-archsig">Ranked repairs, obstruction diagnosis, and migration plans</td>
           </tr>
           <tr>
             <td><strong>Visualize rules &amp; code together</strong></td>
             <td><code>archsig-visualize</code></td>
             <td><code>$archsig-visualize Create an HTML diagram linking our layers to code</code></td>
-            <td class="col-archsig">Single self-contained interactive HTML diagram (no external CDN)</td>
+            <td class="col-archsig">Self-contained interactive HTML diagram (zero external CDN)</td>
           </tr>
           <tr>
             <td><strong>Full modeling &amp; TLA+</strong></td>
@@ -162,10 +149,6 @@ Check for rule violations and show exact file and line numbers.</pre>
         </tbody>
       </table>
     </div>
-
-    <p style="max-width:74ch; color:var(--sumi-soft); font-size:0.92rem; margin:0;">
-      <strong>You stay in control:</strong> ArchSig never edits your source code or promotes a new rule without asking you first. Whenever observations disagree, constraints cannot all be met, or multiple valid fixes exist, the SKILL pauses and asks for your call.
-    </p>
   </div>
 </section>
 
@@ -174,25 +157,20 @@ Check for rule violations and show exact file and line numbers.</pre>
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">04 // INTERACTIVE VISUALIZATION — ARCHSIG-VISUALIZE</span>
-        <h2 style="color:#f4f7fa;">See your architecture rules and real code side by side.</h2>
+        <h2 style="color:#f4f7fa;">See architecture rules and real code side by side.</h2>
       </div>
-      <span class="coord">SINGLE HTML FILE · ZERO EXTERNAL CDN · READ-ONLY</span>
+      <span class="coord">SINGLE HTML · ZERO CDN · READ-ONLY</span>
     </div>
     <div class="viz-spotlight">
       <div>
-        <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-          <code>archsig-visualize</code> generates one standalone HTML file (<code>views/&lt;topic&gt;.html</code>) with inline SVG and vanilla JS—linking your high-level architecture rules directly to the real code underneath:
+        <p class="arch-manifesto-sub" style="margin-bottom:14px;">
+          Generates one standalone HTML file (<code>views/&lt;topic&gt;.html</code>) with inline SVG and vanilla JS linking rules directly to code:
         </p>
-        <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
-          <li><strong style="color:#f4f7fa;">Click any rule, layer, or violation in the upper diagram</strong> to highlight the related classes below and open the real code snippet (<code>path:L1-L2</code>) in the Inspector Drawer.</li>
-          <li><strong style="color:#f4f7fa;">Click any class, module, or call edge in the lower diagram</strong> to see every architecture rule and boundary it touches.</li>
-          <li><strong style="color:#f4f7fa;">Clear and honest</strong>: kept to 5–15 focused nodes per layer with a 2–4 step Guided Tour. Unread areas are never painted green or marked "OK".</li>
+        <ul style="margin:0; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.7;">
+          <li><strong style="color:#f4f7fa;">Top → Bottom:</strong> click any rule, layer, or violation to highlight related classes and open the real snippet (<code>path:L1-L2</code>) in the Inspector Drawer.</li>
+          <li><strong style="color:#f4f7fa;">Bottom → Top:</strong> click any class, module, or call edge to see every rule and boundary it touches.</li>
+          <li><strong style="color:#f4f7fa;">Focused &amp; honest:</strong> 5–15 nodes per layer with a 2–4 step Guided Tour; unread areas are never painted green.</li>
         </ul>
-        <div class="engine-tags">
-          <span class="engine-tag">Read-Only (Zero Code Edits)</span>
-          <span class="engine-tag">Guided Tour Built-In</span>
-          <span class="engine-tag">Zero External CDN</span>
-        </div>
       </div>
       <div class="blueprint-frame" style="margin-top:0;" role="img" aria-label="Bidirectional vertical link between upper Architecture Rules and Layers and lower Concrete Code Structure with Inspector Drawer">
         <svg viewBox="0 0 540 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="min-width:0;">
@@ -208,14 +186,11 @@ Check for rule violations and show exact file and line numbers.</pre>
           <rect x="364" y="52" width="146" height="58" fill="#1d1214" stroke="#f06a57"/>
           <text x="376" y="75" fill="#f06a57" font-family="Inter, sans-serif" font-size="12" font-weight="600">Violation Crack</text>
           <text x="376" y="94" fill="#d9a19a" font-family="IBM Plex Mono, monospace" font-size="10">Domain ↛ Infra</text>
-
-          <!-- Bidirectional Vertical Link -->
           <line x1="270" y1="132" x2="270" y2="178" stroke="#ecc94b" stroke-width="1.8" stroke-dasharray="4 3"/>
           <polygon points="270,128 264,138 276,138" fill="#ecc94b"/>
           <polygon points="270,182 264,172 276,172" fill="#ecc94b"/>
           <rect x="132" y="144" width="276" height="22" fill="#080c10" stroke="#4a4022"/>
           <text x="270" y="159" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10">Bidirectional Hover &amp; Click Linking</text>
-
           <rect x="14" y="186" width="512" height="120" fill="#0e141b" stroke="#304152" stroke-width="1.4"/>
           <rect x="14" y="186" width="512" height="24" fill="#16202a"/>
           <text x="26" y="202" fill="#9eb1c4" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">LAYER 1 // CONCRETE CODE STRUCTURE + INSPECTOR DRAWER</text>
@@ -239,7 +214,7 @@ Check for rule violations and show exact file and line numbers.</pre>
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>
         <h3>Try in 5 Minutes →</h3>
-        <p>Install the binary, catch a cross-file mission reward bug, compute the fix, and verify it.</p>
+        <p>Catch a cross-file mission reward bug, compute the fix, and verify it.</p>
       </a>
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
