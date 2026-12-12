@@ -26,6 +26,8 @@ def chartEntryMap : R →+* S :=
   (Scheme.ΓSpecIso (.of S)).commRingCatIsoToRingEquiv.toRingHom.comp
     (g.appTop.hom.comp (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.symm.toRingHom)
 
+/-- For the entry calculation in Theorem 8.6 use the Gamma-Spec
+normalization of the chosen affine test of Definition 8.5. -/
 private theorem normalizedEntry (i : P.Coordinate) :
     (OriginalAffineTest.readout A t).coordinates i =
       (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv ((A.framedExtraTest t).readout.coordinates i) := by

@@ -22,6 +22,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {R : Type u} [CommRing R] (q : Spec (.of R) ⟶ U.left)
     (t : (A.pullback f).OriginalAffineTest q)
 
+/-- Theorem 8.6 uses two algebra structures from the two factorizations
+of a test. A common ring map suffices to identify all entries. -/
 private theorem sameReadout {S : Type u} [CommRing S] (x : P.RawData S)
     (a b : Algebra k S) (c d : Algebra k R)
     (g : letI := a; letI := c; S →ₐ[k] R)

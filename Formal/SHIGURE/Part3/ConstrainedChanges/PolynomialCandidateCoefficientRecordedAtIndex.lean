@@ -39,6 +39,8 @@ def coefficientRecordedFamily (X : Σ i, RecordedCandidate decl i) :
     Σ i, RecordedCandidate pulled i :=
   ⟨X.1, coefficientRecordedObject f decl X.1 X.2⟩
 
+/-- In Theorem 8.6 a comparison with the prescribed translation lifts
+to the admitted locus by fullness, preserving that translation. -/
 private def fullAtIndex (J : OriginalDiagramIndex P S same)
     (d : ∀ i, OriginalExtraCoordinates (P i) U) :
     letI := independentLawfulGroupoid J U

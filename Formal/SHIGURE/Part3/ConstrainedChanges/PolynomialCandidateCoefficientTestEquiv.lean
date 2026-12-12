@@ -29,6 +29,8 @@ def OriginalExtraCoordinates.pullback (decl : OriginalExtraCoordinates P T) :
   labels := decl.labels
   value i := f.left.appTop.hom (decl.value i)
 
+/-- At each original sort use the module composition comparison of
+Proposition 7.9 to move test frames in Theorem 8.6. -/
 private abbrev baseTestIso (z : P.shape.Vertex) (s : (P.signature z).SortType) :=
   moduleCompositionIso f.left q (q ≫ f.left) rfl ((A.model z).str.carrier s)
 

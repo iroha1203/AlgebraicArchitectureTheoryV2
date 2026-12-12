@@ -28,11 +28,15 @@ new base using the actual commutative square of the refinement. -/
 def coefficientSquareTest : (A.pullback f).OriginalAffineTest q :=
   (A.coefficientTestEquiv f q).symm (w ▸ A.pulledOriginalTest t g)
 
+/-- The inverse law of the test equivalence in Theorem 8.6 identifies
+the new frame with the original one restricted along the chart leg. -/
 private theorem squareTest_composite :
     A.compositeTest f q (A.coefficientSquareTest f q p g w t) =
       (w ▸ A.pulledOriginalTest t g) :=
   (A.coefficientTestEquiv f q).apply_symm_apply _
 
+/-- Transport the two conditions of Definition 8.5 along equality of
+the base maps in the refinement square of Theorem 8.6. -/
 private theorem transportValid (decl : OriginalExtraCoordinates P T)
     {x y : Spec (.of R) ⟶ T.left} (e : x = y) (b : A.OriginalAffineTest x)
     (h : A.HasOriginalExtrasOn decl b) :

@@ -33,6 +33,8 @@ local notation "N" => recordedMatrixGroupoid J pulled
 local notation "E" => recordedMatrixLocusEquivalence J decl
 local notation "F" => recordedMatrixLocusEquivalence J pulled
 
+/-- Projecting the coefficient square in Theorem 8.6 leaves two
+identity translations from the counits, which cancel in the index groupoid. -/
 private theorem removeIdentities {a b : I} {i j : a ⟶ b} {u : a ⟶ a} {v : b ⟶ b}
     (square : i ≫ v = u ≫ j) (left : u = 𝟙 a) (right : v = 𝟙 b) : i = j := by
   simpa only [left, right, Category.id_comp, Category.comp_id] using square

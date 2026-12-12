@@ -37,6 +37,8 @@ private abbrev special : Over (Spec (.of ℤ)) := Over.mk reduction
 /-- The given reduction of the integer model of Definition 8.5. -/
 private def modTwo : special ⟶ integral := Over.homMk reduction (Category.comp_id _)
 
+/-- For the example of Theorem 8.6 the affine flatness criterion
+reduces the test to the original integer module obstruction. -/
 private theorem modTwo_not_flat : ¬ Flat modTwo.left := by
   intro h
   have flatRing : (Int.castRingHom (ZMod 2)).Flat :=
