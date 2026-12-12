@@ -13,7 +13,7 @@ original model, so no admissibility of the ambient raw datum is required.
 ## Implementation notes
 
 Use the full pair of model fibers of Theorem 7.6. Requiring the raw
-diagram to admit completion in advance would discard coefficient images
+diagram to be admissible in advance would discard coefficient images
 whose support is known only from a model in the original fiber.
 -/
 
