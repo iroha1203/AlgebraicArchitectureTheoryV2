@@ -121,6 +121,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchange
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitivePathSquare
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathInterchangeExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathUnitLaw
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathTowerLaw
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathUnit
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathTower
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathRestrictionUnit
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathRestrictionTower
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathUnit
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathTower
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathRestrictionUnit
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRootedPathRestrictionTower
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -587,7 +597,19 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.FixedShared.pathInterchange,
   SHIGURE.PolynomialRealizations.FixedShared.PathInterchange.unique,
   SHIGURE.PolynomialRealizations.FixedShared.primitivePathSquare,
-  SHIGURE.SemanticChanges.RestrictionNerveExamples.rejectsWrongInterchange
+  SHIGURE.SemanticChanges.RestrictionNerveExamples.rejectsWrongInterchange,
+  SHIGURE.PolynomialRealizations.FixedShared.ContextUnitLaw.reflect,
+  SHIGURE.PolynomialRealizations.FixedShared.ContextTowerLaw.reflect,
+  SHIGURE.PolynomialRealizations.FixedShared.pathUnit,
+  SHIGURE.PolynomialRealizations.FixedShared.ContextUnitLaw.paths,
+  SHIGURE.PolynomialRealizations.FixedShared.pathTower,
+  SHIGURE.PolynomialRealizations.FixedShared.ContextTowerLaw.paths,
+  SHIGURE.PolynomialRealizations.FixedShared.NerveRestrictId.paths,
+  SHIGURE.PolynomialRealizations.FixedShared.NerveRestrictComp.paths,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_unit,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_tower,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_restrictId,
+  SHIGURE.PolynomialRealizations.FixedShared.rootedPrimitivePath_restrictComp
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
