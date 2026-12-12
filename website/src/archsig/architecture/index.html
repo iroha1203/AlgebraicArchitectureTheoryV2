@@ -3,29 +3,29 @@ layout: archsig.njk
 lang: en
 navSection: architecture
 docsLayout: false
-title: "Architecture — Unified DSL & SHIGURE Engine | ArchSig v0.6.0"
-description: "Technical architecture of ArchSig v0.6.0: the language-agnostic Unified DSL (.atoms, .law with 7 primitives, .archmap), the Rust SHIGURE Engine and its 25 exact algebraic backends over UnifiedIR, and archsig.lock freshness tracking."
+title: "Architecture — Design Decisions & SHIGURE Engine | ArchSig v0.6.0"
+description: "Systems architecture of ArchSig v0.6.0: why observation is decoupled from computation, how .atoms / .law / .archmap prevent conclusion injection, how UnifiedIR dispatches across 25 exact algebraic backends, and how archsig.lock and 3-valued verdicts keep models honest."
 order: 202
-llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
+llmsLabel: "ArchSig Architecture: Design Decisions & SHIGURE Engine (EN)"
 ---
 <section class="arch-manifesto-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-meta-strip">
-      <span class="version-badge">ARCHITECTURE</span>
+      <span class="version-badge">SYSTEMS ARCHITECTURE</span>
       <span class="coord">UNIFIED DSL (.atoms / .law / .archmap)</span>
       <span class="coord">RUST SHIGURE ENGINE</span>
       <span class="coord">SINGLE BINARY · 25 BACKENDS</span>
     </div>
-    <h1 class="arch-display">Unified DSL &amp; the SHIGURE Engine.<br><span class="arch-accent">Language-agnostic specs compiled into exact mathematical computation.</span></h1>
+    <h1 class="arch-display">How ArchSig Works.<br><span class="arch-accent">Decoupled observation, one exact IR, and 25 algebraic solvers.</span></h1>
     <p class="arch-manifesto-sub">
-      One zero-runtime Rust binary with two clean layers: the <strong>Unified DSL</strong> separates schemas, rules, and anchored code facts (from compilers, linters, or <a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">bundled AI SKILLs</a>), and the <strong>SHIGURE Engine</strong> compiles them into an immutable <code>UnifiedIR</code> to compute verdicts, minimal repairs, observation plans, safe merges, and TLA+ models.
+      ArchSig is a single zero-runtime Rust binary built around one hard boundary: compilers, linters, traces, or <a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">bundled AI SKILLs</a> extract raw code facts into the <strong>Unified DSL</strong>, and the <strong>SHIGURE Engine</strong> compiles them into an immutable <code>UnifiedIR</code> to compute verdicts, minimal repairs, observation plans, safe merges, and TLA+ models.
     </p>
 
     <div class="arch-stat-row" aria-label="ArchSig v0.6.0 architecture at a glance">
-      <div class="arch-stat"><span class="arch-stat-val">3 DSL Files</span><span class="arch-stat-label"><code>.atoms</code> schema · <code>.law</code> rules · <code>.archmap</code> code facts</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">7 Primitives</span><span class="arch-stat-label"><code>view</code> · <code>expose</code> · <code>invariant</code> · <code>operation</code> · <code>change</code> · <code>correspondence</code> · <code>migration</code></span></div>
-      <div class="arch-stat"><span class="arch-stat-val">25 Backends</span><span class="arch-stat-label">Exact <code>Z</code>/<code>Q</code>/<code>Fp</code>, Gröbner, Ariadne &amp; treewidth DP (<code>Formal/SHIGURE/</code>)</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">16 CLI Commands</span><span class="arch-stat-label">Canonical JSON (<code>archsig.response/1</code>) · handles (<code>h_...</code>) · <code>-H</code></span></div>
+      <div class="arch-stat"><span class="arch-stat-val">0 Built-in Parsers</span><span class="arch-stat-label">Language-agnostic via decoupled observation (TS, Go, Rust, Py, SQL, JSON)</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">3-Layer Separation</span><span class="arch-stat-label"><code>.atoms</code> schema · <code>.law</code> rules · <code>.archmap</code> raw facts (zero verdict injection)</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">1 IR → 25 Backends</span><span class="arch-stat-label">Exact <code>Z</code>/<code>Q</code>/<code>Fp</code>, Gröbner, Ariadne &amp; treewidth DP (<code>Formal/SHIGURE/</code>)</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">3 Honest Verdicts</span><span class="arch-stat-label"><code>established</code> (0) · <code>refuted</code> (1) · <code>undetermined</code> (2) + <code>archsig.lock</code></span></div>
     </div>
 
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 five-stage data and computation pipeline: 1. Source Code (SSOT), 2. Observation, 3. Unified DSL (.atoms, .law, .archmap), 4. SHIGURE Engine, 5. Auditable Output and TLA+">
@@ -106,109 +106,75 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // UNIFIED DSL — 3 FILES &amp; 7 PRIMITIVES</span>
-        <h2>Separate vocabulary, rules, and code facts under one exact type system.</h2>
+        <span class="coord">01 // FOUR ARCHITECTURAL DECISIONS</span>
+        <h2>Four architectural decisions that make ArchSig work.</h2>
       </div>
-      <span class="coord">ZERO FLOATING-POINT · ARCHSIG FMT</span>
+      <span class="coord">DECOUPLED · EXACT · SYNCED TO CODE</span>
     </div>
 
-    <div class="arch-flow-grid" style="margin-bottom:24px;">
-      <div class="arch-flow-step">
-        <span class="coord">FILE 01 // *.atoms</span>
-        <h3>Schema (Shared Vocabulary)</h3>
-        <p>Language-agnostic entities, algebraic data types (<code>data</code>), ownership (<code>Owned</code>), references (<code>Ref</code>), and relations (<code>arrow</code>) shared across services and Laws.</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">FILE 02 // *.law</span>
-        <h3>Rules &amp; Allowed Changes</h3>
-        <p>Version-independent architectural intent—invariants, public boundaries, transitions, repair scopes, correspondences, and rollouts—expressed in 7 composable primitives.</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">FILE 03 // *.archmap</span>
-        <h3>Code Observations (Facts Only)</h3>
-        <p>Concrete values, competing candidates, and traces anchored to <code>@ "path:L1-L2"</code> with provenance (<code>static_analysis</code>, <code>llm_candidate</code>, <code>human_adopted</code>). <strong>No verdict injection:</strong> SHIGURE computes every pass/fail.</p>
-      </div>
-    </div>
-
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 12px; line-height:1.65;">
-      No floating-point types—every numeric and structural type in the DSL is exact:
-    </p>
-    <div class="type-ribbon" aria-label="Unified DSL exact types">
-      <span class="type-pill"><strong>Z</strong> exact integers</span>
-      <span class="type-pill"><strong>Q</strong> exact rationals (3/2)</span>
-      <span class="type-pill"><strong>Fp(p)</strong> prime finite fields</span>
-      <span class="type-pill"><strong>data</strong> algebraic ADTs</span>
-      <span class="type-pill"><strong>Set&lt;T&gt; · Map&lt;K,V&gt; · List&lt;T&gt;</strong></span>
-      <span class="type-pill"><strong>Ref&lt;E&gt; · Owned&lt;E, owner&gt;</strong></span>
-      <span class="type-pill"><strong>arrow</strong> directed relations</span>
-      <span class="type-pill"><strong>forall / exists</strong> quantifiers</span>
-      <span class="type-pill"><strong>match / when</strong> guards</span>
-    </div>
-
-    <div class="primitive-grid">
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">01 // view</span><span class="coord">DERIVED HELPERS</span></div>
-        <p class="primitive-desc">Shared pure functions and pattern matches so every rule computes ranks and derived values identically.</p>
-<pre class="primitive-code"><span class="tok-kw">view</span> layer_rank(l: <span class="tok-type">Layer</span>): <span class="tok-type">Z</span> = <span class="tok-kw">match</span> l {
-  Layer.Api =&gt; 0; Layer.App =&gt; 1;
-  Layer.Domain =&gt; 2; Layer.Infra =&gt; 3;
-};</pre>
+    <div class="cap-grid">
+      <div class="cap-cell">
+        <span class="coord">DECISION 01 // NO BUILT-IN LANGUAGE PARSERS</span>
+        <h3>Why observation is separated from computation</h3>
+        <p>
+          Real architecture bugs rarely live inside a single compiler boundary: a TypeScript frontend, a Go or Rust API, a Python worker, a SQL schema, and JSON configs all share one invariant. Tools that embed language parsers spend their life chasing twenty moving compiler ASTs and still lose sight of cross-service contracts.
+        </p>
+        <p>
+          ArchSig embeds <strong>zero language parsers</strong>. Compilers, LSPs, linters, runtime traces, or bundled AI SKILLs extract anchored facts; the engine only consumes the language-agnostic Unified DSL. Polyglot stacks model as one system on day one without touching the Rust core.
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">TS · Go · Rust</span>
+          <span class="cmd-chip">Python · SQL · JSON</span>
+          <span class="cmd-chip">Zero AST Maintenance</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">02 // expose</span><span class="coord">API BOUNDARIES &amp; COSTS</span></div>
-        <p class="primitive-desc">Declares externally observable slots (<code>reads</code>) and inspection costs (<code>observe_cost</code>) for <code>plan-obs</code> and API-preserving refactors.</p>
-<pre class="primitive-code"><span class="tok-kw">expose</span> client_api(r: <span class="tok-type">ProgressRecord</span>) {
-  <span class="tok-kw">reads</span> r.claimed_reward, r.remaining_quota;
-  <span class="tok-kw">observe_cost</span> r.remaining_quota = 1;
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 02 // THREE-LAYER SEPARATION</span>
+        <h3>Separate vocabulary, rules, and raw facts—zero conclusion injection</h3>
+        <p>
+          Mixing design intent with code observations invites confirmation bias, especially when a human or LLM summarizes code and writes "compliant" directly into the model. ArchSig enforces a strict three-file split: <code>.atoms</code> defines shared vocabulary, <code>.law</code> states version-independent rules, and <code>.archmap</code> records raw code facts only.
+        </p>
+        <p>
+          Because pass/fail conclusions are forbidden in <code>.archmap</code>, SHIGURE computes every verdict from scratch—and you can evaluate brand-new Laws or <code>--future-req</code> scenarios on the exact same snapshot without re-reading the codebase. Need the full 7-primitive syntax? Read the <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL Reference →</a>
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">.atoms (Schema)</span>
+          <span class="cmd-chip">.law (Rules)</span>
+          <span class="cmd-chip">.archmap (Raw Facts)</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">03 // invariant</span><span class="coord">RULES THAT MUST HOLD</span></div>
-        <p class="primitive-desc">Conservation laws, forbidden dependencies, and cross-service constraints (<code>required</code> / <code>optional</code>, <code>when</code> guards, and future-requirement parameters).</p>
-<pre class="primitive-code"><span class="tok-kw">invariant required</span> no_domain_to_infra(s: <span class="tok-type">System</span>) {
-  <span class="tok-kw">forall</span> d <span class="tok-kw">in</span> owned&lt;Dependency&gt;(s).
-    layer_rank(d.from.layer) &lt;= layer_rank(d.to.layer)
-    <span class="tok-kw">and not</span> (d.from.layer == Layer.Domain <span class="tok-kw">and</span> d.to.layer == Layer.Infra)
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 03 // ONE UNIFIED IR &amp; AUTO-DISPATCH</span>
+        <h3>Declare the model once; dispatch automatically to exact algebra</h3>
+        <p>
+          Traditional formal verification forces engineers to pick a solver up front (SMT, ILP, model checker, SAT) and rewrite the same design in incompatible dialects. ArchSig lowers all three DSL files into a single immutable <code>UnifiedIR</code> and dispatches each query automatically across 25 built-in Rust backends.
+        </p>
+        <p>
+          Floating-point arithmetic is banned by design: every calculation runs over exact integers (<code>Z</code>), rationals (<code>Q</code>), or prime finite fields (<code>Fp</code>) with zero rounding drift. All solver loops obey 50 explicit resource limits (<code>--limit KEY=N</code>) and cooperative <code>SIGINT</code> / <code>--timeout</code>, degrading deterministically to <code>undetermined</code> instead of hanging CI.
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">UnifiedIR</span>
+          <span class="cmd-chip">Exact Z · Q · Fp</span>
+          <span class="cmd-chip">50 Resource Bounds</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">04 // operation</span><span class="coord">GUARDED TRANSITIONS</span></div>
-        <p class="primitive-desc">Guarded state mutations (<code>x' = ...</code>); polynomial ops verify across all sequences via <code>verify --all-words</code>, and concurrent flows export to TLA+ / TLC.</p>
-<pre class="primitive-code"><span class="tok-kw">operation</span> ship_order(o: <span class="tok-type">Order</span>)
-  <span class="tok-kw">when</span> o.status == Status.Paid <span class="tok-kw">and</span> o.stock &gt;= o.qty {
-  o.status' = Status.Shipped;
-  o.stock'  = o.stock - o.qty;
-}</pre>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">05 // change</span><span class="coord">REPAIR &amp; DESIGN SPACE</span></div>
-        <p class="primitive-desc">Defines what <code>solve</code> may edit: lock fields with <code>fix</code>, price edits with <code>allow ... cost N</code>, and set <code>goal</code> / <code>invertible</code> targets.</p>
-<pre class="primitive-code"><span class="tok-kw">change</span> reroute(s: <span class="tok-type">System</span>, d: Owned&lt;Dependency, s&gt;, target: Owned&lt;Module, s&gt;) {
-  <span class="tok-kw">fix</span> d.from;
-  <span class="tok-kw">allow</span> d.to = target <span class="tok-kw">cost</span> 1;
-  <span class="tok-kw">goal</span> <span class="tok-kw">not</span> (d.from.layer == Layer.Domain <span class="tok-kw">and</span> d.to'.layer == Layer.Infra);
-}</pre>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">06 // correspondence</span><span class="coord">REFACTOR &amp; SERVICE MAPS</span></div>
-        <p class="primitive-desc">Maps entities and operations across versions or services (<code>map</code>, <code>lift</code>, <code>preserve</code>, <code>symmetry</code>) so <code>compose</code> can prove behavioral equivalence.</p>
-<pre class="primitive-code"><span class="tok-kw">correspondence</span> legacy_to_v2(old: <span class="tok-type">LegacyStore</span>, new: <span class="tok-type">BucketStore</span>) {
-  <span class="tok-kw">preserve</span> old.total_progress == sum_buckets(new.buckets);
-}</pre>
-      </div>
-
-      <div class="primitive-card is-wide">
-        <div class="primitive-head"><span class="primitive-kw">07 // migration</span><span class="coord">ZERO-DOWNTIME ROLLOUTS</span></div>
-        <p class="primitive-desc">Declares rollout phases (<code>phase</code>), transitions (<code>step</code>), temporary bridges (<code>bridge</code>), and <code>max_steps</code> so <code>compose --migrate</code> proves every intermediate state stays valid.</p>
-<pre class="primitive-code"><span class="tok-kw">migration</span> storage_rollout(s: <span class="tok-type">System</span>) {
-  <span class="tok-kw">phase</span> dual_write; <span class="tok-kw">phase</span> backfill; <span class="tok-kw">phase</span> cutover;
-  <span class="tok-kw">bridge</span> legacy_to_v2; <span class="tok-kw">max_steps</span> 3;
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 04 // SOURCE CODE AS SSOT</span>
+        <h3>Stop model rot with <code>archsig.lock</code> and invalidation cones</h3>
+        <p>
+          Standalone formal models almost always rot after a few sprints: code moves on, the model silently goes stale, and teams stop trusting it. In ArchSig, your repository is the only source of truth—every fact in <code>.archmap</code> carries a readable 1-based anchor like <code>@ "src/billing.ts:12-28"</code>.
+        </p>
+        <p>
+          <code>archsig lock</code> records exact SHA-256 excerpt hashes and byte spans in <code>archsig.lock</code>. Pure line shifts relocate cleanly via <code>lock --relocate</code>, while content edits trigger <code>diff --impact</code> to trace the <strong>invalidation cone</strong> in <code>UnifiedIR</code> and re-verify only affected rules while reusing unchanged decompositions.
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">archsig.lock</span>
+          <span class="cmd-chip">SHA-256 Spans</span>
+          <span class="cmd-chip">diff --impact</span>
+        </div>
       </div>
     </div>
   </div>
@@ -336,22 +302,26 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // SOURCE CODE AS SSOT — ZERO MODEL DRIFT</span>
-        <h2>Your codebase is the only source of truth.</h2>
+        <span class="coord">03 // 3-VALUED VERDICT DISCIPLINE &amp; PROVENANCE</span>
+        <h2>Never fake a pass. Track provenance and honor 3-valued verdicts.</h2>
       </div>
-      <span class="coord">ARCHSIG.LOCK + PROVENANCE + 3-VALUED VERDICTS</span>
+      <span class="coord">PROVENANCE · 5 NO-CONFLATION RULES · EXIT 0 / 1 / 2</span>
     </div>
 
     <div class="cap-grid">
       <div class="cap-cell">
-        <span class="coord">FRESHNESS // ARCHSIG.LOCK</span>
-        <h3>Line anchors, SHA-256 hashes &amp; invalidation cones</h3>
-        <p>Write readable 1-based anchors like <code>@ "src/billing.ts:12-28"</code>; <code>archsig lock</code> records exact SHA-256 excerpt hashes and byte spans in <code>archsig.lock</code>. Line shifts relocate cleanly via <code>lock --relocate</code>, while content edits trigger <code>diff --impact</code> to re-verify only affected rules.</p>
+        <span class="coord">PROVENANCE // KIND × ORIGIN</span>
+        <h3>Keep evidence sources separate until humans reconcile conflicts</h3>
+        <p>
+          Every fact in <code>.archmap</code> separates epistemic <strong>kind</strong> (<code>observed</code>, <code>specification</code>, <code>hypothesis</code>) from acquisition <strong>origin</strong> (<code>static_analysis</code>, <code>llm_candidate</code>, <code>human_adopted</code>, <code>tla_verified</code>). When sources disagree, ArchSig never silently overwrites one with another—<code>triage</code> computes Minimal Unsatisfiable Subsets (MUS) so reviewers resolve real conflicts explicitly.
+        </p>
       </div>
       <div class="cap-cell">
-        <span class="coord">DISCIPLINE // PROVENANCE &amp; 5 NO-CONFLATION RULES</span>
-        <h3>Track every source and never blur mathematical boundaries</h3>
-        <p>Every fact separates <strong>kind</strong> (<code>observed</code>, <code>specification</code>, <code>hypothesis</code>) and <strong>origin</strong> (<code>static_analysis</code>, <code>llm_candidate</code>, <code>human_adopted</code>, <code>tla_verified</code>). All 25 backends enforce five rules: <em>unobserved ≠ zero/false/none</em>; <em>algebraic-closure point ≠ Q/Z solution</em>; <em>multiple solutions ≠ refuted</em>; <em>empty fiber ≠ vacuously established</em>; and <em>model verification ≠ runtime proof</em>.</p>
+        <span class="coord">MATHEMATICAL BOUNDARIES // 5 NO-CONFLATION RULES</span>
+        <h3>Five distinctions enforced across all 25 backends</h3>
+        <p>
+          Every solver in the SHIGURE engine obeys five non-negotiable boundaries: <em>unobserved ≠ zero/false/none</em>; <em>algebraic-closure point ≠ Q/Z solution</em>; <em>multiple solutions ≠ refuted</em>; <em>empty fiber ≠ vacuously established</em>; and <em>model verification ≠ runtime proof</em>.
+        </p>
       </div>
     </div>
 
@@ -371,20 +341,20 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
     </div>
 
     <div class="arch-next-grid" style="margin-top:32px;">
+      <a class="arch-next-card" href="../docs/dsl/">
+        <span class="coord">DOCS // SYNTAX REFERENCE</span>
+        <h3>Unified DSL Reference →</h3>
+        <p>Full grammar of <code>.atoms</code>, all 7 <code>.law</code> primitives, <code>.archmap</code> anchors, and exact types.</p>
+      </a>
+      <a class="arch-next-card" href="../docs/cli/">
+        <span class="coord">DOCS // 16 COMMANDS</span>
+        <h3>CLI &amp; JSON Reference →</h3>
+        <p>Every subcommand, <code>archsig.response/1</code> JSON schema, typed handles (<code>h_...</code>), and exit codes.</p>
+      </a>
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>
         <h3>Try in 5 Minutes →</h3>
-        <p>Catch a cross-file mission reward bug, compute the minimal fix, and verify it.</p>
-      </a>
-      <a class="arch-next-card" href="../skills/">
-        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
-        <h3>Bundled SKILLs &amp; Visualization →</h3>
-        <p>Drive ArchSig from Claude Code, Codex, or Cursor and generate interactive HTML diagrams.</p>
-      </a>
-      <a class="arch-next-card" href="../docs/dsl/">
-        <span class="coord">MANUAL // REFERENCE</span>
-        <h3>Unified DSL &amp; CLI Docs →</h3>
-        <p>Full grammar reference, all 16 CLI commands, JSON schema, and exit codes.</p>
+        <p>Catch a cross-file mission reward bug, compute the minimal Ariadne fix, and verify it.</p>
       </a>
     </div>
   </div>

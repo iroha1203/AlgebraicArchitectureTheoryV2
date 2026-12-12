@@ -3,29 +3,29 @@ layout: archsig.njk
 lang: ja
 navSection: architecture
 docsLayout: false
-title: "アーキテクチャ — Unified DSL と SHIGURE エンジン | ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の技術アーキテクチャ。言語非依存の Unified DSL（.atoms / 7 構文の .law / .archmap）、UnifiedIR を起点とする Rust 製 SHIGURE エンジン計算核の 6 大能力と 25 バックエンド、archsig.lock による鮮度管理を解説。"
+title: "アーキテクチャ — 設計判断と SHIGURE エンジン | ArchSig v0.6.0"
+description: "ArchSig v0.6.0 のシステムアーキテクチャ。なぜパーサを内蔵せず観測と計算を分離するのか、.atoms / .law / .archmap が結論注入を防ぐ仕組み、UnifiedIR から 25 の厳密代数バックエンドへの自動振り分け、archsig.lock と 3 値判定の規律を解説。"
 order: 252
-llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
+llmsLabel: "ArchSig Architecture: Design Decisions & SHIGURE Engine (JA)"
 ---
 <section class="arch-manifesto-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-meta-strip">
-      <span class="version-badge">ARCHITECTURE</span>
+      <span class="version-badge">SYSTEMS ARCHITECTURE</span>
       <span class="coord">UNIFIED DSL (.atoms / .law / .archmap)</span>
       <span class="coord">RUST SHIGURE エンジン</span>
       <span class="coord">単一バイナリ · 25 バックエンド</span>
     </div>
-    <h1 class="arch-display arch-display-ja">Unified DSL と SHIGURE エンジン。<br><span class="arch-accent">言語非依存の仕様を、厳密な数学計算へコンパイルする。</span></h1>
+    <h1 class="arch-display arch-display-ja">ArchSig のシステム構造。<br><span class="arch-accent">観測と計算を分離し、1 つの厳密 IR から 25 の代数ソルバを駆動する。</span></h1>
     <p class="arch-manifesto-sub">
-      外部ランタイム不要の単一 Rust バイナリを 2 層で構成。<strong>Unified DSL</strong> がスキーマ・ルール・行範囲つきコード事実（静的解析や<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> から抽出）を分離し、<strong>SHIGURE エンジン</strong>が不変の <code>UnifiedIR</code> 上で判定・最小修復・観測計画・複数 PR 合流・TLA+ 連携を計算します。
+      ArchSig は外部ランタイム不要の単一 Rust バイナリであり、明確な境界線の上に設計されています。型チェッカ・実行トレース・<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> がコードから生の事実だけを <strong>Unified DSL</strong> へ抽出し、<strong>SHIGURE エンジン</strong>が不変の <code>UnifiedIR</code> 上で判定・最小修復・観測計画・複数 PR 合流・TLA+ 連携を厳密計算します。
     </p>
 
-    <div class="arch-stat-row" aria-label="ArchSig v0.6.0 の全体像">
-      <div class="arch-stat"><span class="arch-stat-val">3 つの DSL ファイル</span><span class="arch-stat-label"><code>.atoms</code> スキーマ · <code>.law</code> ルール · <code>.archmap</code> 観測事実</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">7 つのルール構文</span><span class="arch-stat-label"><code>view</code> · <code>expose</code> · <code>invariant</code> · <code>operation</code> · <code>change</code> · <code>correspondence</code> · <code>migration</code></span></div>
-      <div class="arch-stat"><span class="arch-stat-val">25 バックエンド</span><span class="arch-stat-label">厳密 <code>Z</code>/<code>Q</code>/<code>Fp</code>・Gröbner・Ariadne・木分解 DP（Lean 根拠）</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">全 16 コマンド</span><span class="arch-stat-label">正規 JSON（<code>archsig.response/1</code>）· ハンドル（<code>h_...</code>）· <code>-H</code></span></div>
+    <div class="arch-stat-row" aria-label="ArchSig v0.6.0 の設計要点">
+      <div class="arch-stat"><span class="arch-stat-val">内蔵パーサ 0</span><span class="arch-stat-label">観測と計算を分離し、TS / Go / Rust / Py / SQL / JSON を単一モデルで横断</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">3 層分離構造</span><span class="arch-stat-label"><code>.atoms</code> 語彙 · <code>.law</code> ルール · <code>.archmap</code> 生事実（結論注入禁止）</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">1 IR → 25 バックエンド</span><span class="arch-stat-label">厳密 <code>Z</code>/<code>Q</code>/<code>Fp</code>・Gröbner・Ariadne・木分解 DP（Lean 根拠）</span></div>
+      <div class="arch-stat"><span class="arch-stat-val">正直な 3 値判定</span><span class="arch-stat-label"><code>established</code> (0) · <code>refuted</code> (1) · <code>undetermined</code> (2) ＋ <code>archsig.lock</code></span></div>
     </div>
 
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体データ・計算パイプライン図：1. 実ソースコード（SSOT）、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
@@ -106,109 +106,75 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // UNIFIED DSL — 3 ファイルと 7 ルール構文</span>
-        <h2>語彙・ルール・観測事実を分離し、1 つの厳密型で書く。</h2>
+        <span class="coord">01 // 4 つの設計判断</span>
+        <h2>ArchSig を機能させる 4 つのアーキテクチャ上の決断。</h2>
       </div>
-      <span class="coord">浮動小数点なし · ARCHSIG FMT</span>
+      <span class="coord">観測分離 · 厳密計算 · 実コード同期</span>
     </div>
 
-    <div class="arch-flow-grid" style="margin-bottom:24px;">
-      <div class="arch-flow-step">
-        <span class="coord">FILE 01 // *.atoms</span>
-        <h3>スキーマ（共通語彙）</h3>
-        <p>エンティティ・代数的データ型（<code>data</code>）・所有（<code>Owned</code>）・参照（<code>Ref</code>）・有向関係（<code>arrow</code>）を言語非依存で宣言し、複数 Law で共有します。</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">FILE 02 // *.law</span>
-        <h3>ルールと許容変更</h3>
-        <p>不変条件・公開境界・状態遷移・修復範囲・対応関係・段階移行を 7 構文で宣言。特定のコード版から独立して設計規約を管理できます。</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">FILE 03 // *.archmap</span>
-        <h3>観測事実（ファクトのみ）</h3>
-        <p>具体値・競合候補・トレースを行範囲（<code>@ "path:L1-L2"</code>）と来歴（<code>static_analysis</code> / <code>llm_candidate</code> / <code>human_adopted</code>）つきで記録。<strong>結論注入は禁止</strong>です。</p>
-      </div>
-    </div>
-
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 12px; line-height:1.65;">
-      浮動小数点を持たず、すべての数値・構造を厳密型で扱います：
-    </p>
-    <div class="type-ribbon" aria-label="Unified DSL の厳密型">
-      <span class="type-pill"><strong>Z</strong> 厳密整数</span>
-      <span class="type-pill"><strong>Q</strong> 厳密有理数 (3/2)</span>
-      <span class="type-pill"><strong>Fp(p)</strong> 素数有限体</span>
-      <span class="type-pill"><strong>data</strong> 代数的データ型</span>
-      <span class="type-pill"><strong>Set&lt;T&gt; · Map&lt;K,V&gt; · List&lt;T&gt;</strong></span>
-      <span class="type-pill"><strong>Ref&lt;E&gt; · Owned&lt;E, owner&gt;</strong></span>
-      <span class="type-pill"><strong>arrow</strong> 有向関係</span>
-      <span class="type-pill"><strong>forall / exists</strong> 量化子</span>
-      <span class="type-pill"><strong>match / when</strong> 条件分岐</span>
-    </div>
-
-    <div class="primitive-grid">
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">01 // view</span><span class="coord">補助計算</span></div>
-        <p class="primitive-desc">複数ルールで共有する純粋な補助関数やパターンマッチを 1 箇所に定義します。</p>
-<pre class="primitive-code"><span class="tok-kw">view</span> layer_rank(l: <span class="tok-type">Layer</span>): <span class="tok-type">Z</span> = <span class="tok-kw">match</span> l {
-  Layer.Api =&gt; 0; Layer.App =&gt; 1;
-  Layer.Domain =&gt; 2; Layer.Infra =&gt; 3;
-};</pre>
+    <div class="cap-grid">
+      <div class="cap-cell">
+        <span class="coord">DECISION 01 // 言語パーサを内蔵しない</span>
+        <h3>なぜ観測層を計算エンジンから分離するのか</h3>
+        <p>
+          実務のアーキテクチャ破綻は単一言語に収まりません。TypeScript の UI、Go / Rust の API、Python ワーカー、SQL スキーマ、JSON 設定が 1 つの不変条件を共有しています。言語パーサを内蔵した検証器は 20 個のコンパイラ AST の変化を追い続ける羽目になり、しかもサービス境界を跨いだ瞬間に見えなくなります。
+        </p>
+        <p>
+          ArchSig は<strong>言語パーサを一切内蔵しません</strong>。事実の抽出は型チェッカ・LSP・Linter・実行トレース・同梱 AI SKILL に任せ、エンジン自体は言語非依存の Unified DSL だけを受け取ります。多言語スタックを初日から 1 つのモデルで横断検証できる理由がここにあります。
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">TS · Go · Rust</span>
+          <span class="cmd-chip">Python · SQL · JSON</span>
+          <span class="cmd-chip">AST 追従コスト 0</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">02 // expose</span><span class="coord">公開境界と観測コスト</span></div>
-        <p class="primitive-desc">外部から見える項目（<code>reads</code>）と確認費用（<code>observe_cost</code>）を宣言し、<code>plan-obs</code> や API 保存リファクタの境界にします。</p>
-<pre class="primitive-code"><span class="tok-kw">expose</span> client_api(r: <span class="tok-type">ProgressRecord</span>) {
-  <span class="tok-kw">reads</span> r.claimed_reward, r.remaining_quota;
-  <span class="tok-kw">observe_cost</span> r.remaining_quota = 1;
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 02 // 3 層分離と結論注入の禁止</span>
+        <h3>語彙・ルール・生事実を分け、判定の誠実さを構造で守る</h3>
+        <p>
+          設計意図とコード観測を同じファイルに混ぜると、人間や LLM がコードを読みながら「問題なし」と先回りして結論を書き込む確証バイアスが起きます。ArchSig は <code>.atoms</code>（共通語彙）・<code>.law</code>（版非依存のルール）・<code>.archmap</code>（生のコード事実のみ）の 3 層分離を強制します。
+        </p>
+        <p>
+          <code>.archmap</code> への合否結論の注入を禁じることで、すべての判定を SHIGURE がゼロから計算します。さらに同じスナップショットに対して新しい Law や <code>--future-req</code>（将来要求）をそのまま再評価できます。7 構文の文法詳細は <a href="../docs/dsl/" style="color:var(--seiji); font-weight:600; text-decoration:underline;">Unified DSL リファレンス →</a> を参照してください。
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">.atoms (語彙)</span>
+          <span class="cmd-chip">.law (ルール)</span>
+          <span class="cmd-chip">.archmap (生事実)</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">03 // invariant</span><span class="coord">常に守るべきルール</span></div>
-        <p class="primitive-desc">保存則・禁止依存・サービス間整合性（<code>required</code> / <code>optional</code>、<code>when</code> ガード、将来要求パラメータ対応）。</p>
-<pre class="primitive-code"><span class="tok-kw">invariant required</span> no_domain_to_infra(s: <span class="tok-type">System</span>) {
-  <span class="tok-kw">forall</span> d <span class="tok-kw">in</span> owned&lt;Dependency&gt;(s).
-    layer_rank(d.from.layer) &lt;= layer_rank(d.to.layer)
-    <span class="tok-kw">and not</span> (d.from.layer == Layer.Domain <span class="tok-kw">and</span> d.to.layer == Layer.Infra)
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 03 // 統一 IR と厳密ソルバ自動振り分け</span>
+        <h3>1 つの UnifiedIR へ降ろし、厳密代数ソルバを自動選択する</h3>
+        <p>
+          従来の形式手法では、利用者が SMT・ILP・モデル検査器を手動で選び分け、ツールごとに別々の記述言語へ書き直す必要がありました。ArchSig は 3 つの DSL ファイルを 1 つの不変な <code>UnifiedIR</code> へコンパイルし、25 の内蔵 Rust バックエンドへ自動振り分けします。
+        </p>
+        <p>
+          浮動小数点は設計上排除されており、すべての計算は厳密整数（<code>Z</code>）・有理数（<code>Q</code>）・素数有限体（<code>Fp</code>）の上で丸め誤差ゼロで実行されます。全ループが 50 項目の計算上限（<code>--limit KEY=N</code>）と <code>SIGINT</code> / <code>--timeout</code> に従うため、難しい入力でも CI を固めず決定的に <code>undetermined</code> を返します。
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">UnifiedIR</span>
+          <span class="cmd-chip">厳密 Z · Q · Fp</span>
+          <span class="cmd-chip">50 項目の計算上限</span>
+        </div>
       </div>
 
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">04 // operation</span><span class="coord">ガード付き状態遷移</span></div>
-        <p class="primitive-desc">条件つき遷移（<code>x' = ...</code>）。多項式遷移は <code>verify --all-words</code> で任意長検証し、並行遷移は TLA+ / TLC へ出力します。</p>
-<pre class="primitive-code"><span class="tok-kw">operation</span> ship_order(o: <span class="tok-type">Order</span>)
-  <span class="tok-kw">when</span> o.status == Status.Paid <span class="tok-kw">and</span> o.stock &gt;= o.qty {
-  o.status' = Status.Shipped;
-  o.stock'  = o.stock - o.qty;
-}</pre>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">05 // change</span><span class="coord">修復・設計空間</span></div>
-        <p class="primitive-desc"><code>solve</code> の探索範囲を定義：<code>fix</code> で固定し、<code>allow ... cost N</code> で変更費用、<code>goal</code> / <code>invertible</code> で目標を与えます。</p>
-<pre class="primitive-code"><span class="tok-kw">change</span> reroute(s: <span class="tok-type">System</span>, d: Owned&lt;Dependency, s&gt;, target: Owned&lt;Module, s&gt;) {
-  <span class="tok-kw">fix</span> d.from;
-  <span class="tok-kw">allow</span> d.to = target <span class="tok-kw">cost</span> 1;
-  <span class="tok-kw">goal</span> <span class="tok-kw">not</span> (d.from.layer == Layer.Domain <span class="tok-kw">and</span> d.to'.layer == Layer.Infra);
-}</pre>
-      </div>
-
-      <div class="primitive-card">
-        <div class="primitive-head"><span class="primitive-kw">06 // correspondence</span><span class="coord">版間・サービス間対応</span></div>
-        <p class="primitive-desc">旧構造と新構造の対応（<code>map</code> / <code>lift</code> / <code>preserve</code> / <code>symmetry</code>）を書き、<code>compose</code> で振る舞い保存を証明します。</p>
-<pre class="primitive-code"><span class="tok-kw">correspondence</span> legacy_to_v2(old: <span class="tok-type">LegacyStore</span>, new: <span class="tok-type">BucketStore</span>) {
-  <span class="tok-kw">preserve</span> old.total_progress == sum_buckets(new.buckets);
-}</pre>
-      </div>
-
-      <div class="primitive-card is-wide">
-        <div class="primitive-head"><span class="primitive-kw">07 // migration</span><span class="coord">無停止段階移行</span></div>
-        <p class="primitive-desc">中間フェーズ（<code>phase</code>）・ステップ（<code>step</code>）・一時橋（<code>bridge</code>）・上限（<code>max_steps</code>）を宣言し、<code>compose --migrate</code> で全中間状態の安全性を検証します。</p>
-<pre class="primitive-code"><span class="tok-kw">migration</span> storage_rollout(s: <span class="tok-type">System</span>) {
-  <span class="tok-kw">phase</span> dual_write; <span class="tok-kw">phase</span> backfill; <span class="tok-kw">phase</span> cutover;
-  <span class="tok-kw">bridge</span> legacy_to_v2; <span class="tok-kw">max_steps</span> 3;
-}</pre>
+      <div class="cap-cell">
+        <span class="coord">DECISION 04 // 実コードが唯一の正本（SSOT）</span>
+        <h3><code>archsig.lock</code> と影響円錐で形式モデルの陳腐化を防ぐ</h3>
+        <p>
+          コードから切り離された形式モデルは、数スプリント後には実装とズレて誰も信じなくなります。ArchSig では実リポジトリだけが唯一の正本（SSOT）であり、<code>.archmap</code> の全事実は <code>@ "src/billing.ts:12-28"</code> のような 1-based 行範囲アンカーに紐づきます。
+        </p>
+        <p>
+          <code>archsig lock</code> が抜粋の SHA-256 ハッシュとバイト範囲を <code>archsig.lock</code> に固定。単なる行ズレは <code>lock --relocate</code> で自動追従し、実コードの変更時は <code>diff --impact</code> が <code>UnifiedIR</code> 上の<strong>影響円錐</strong>だけを辿って影響ルールのみを再検証します。
+        </p>
+        <div class="cmd-chips">
+          <span class="cmd-chip">archsig.lock</span>
+          <span class="cmd-chip">SHA-256 抜粋検証</span>
+          <span class="cmd-chip">diff --impact</span>
+        </div>
       </div>
     </div>
   </div>
@@ -336,22 +302,26 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // 実コードが唯一の正本（SSOT）— 陳腐化を防ぐ構造</span>
-        <h2>正本はいつも実ソースコード。モデルとのズレを構造で防ぐ。</h2>
+        <span class="coord">03 // 3 値判定の規律と来歴分離</span>
+        <h2>推測で合格にしない。来歴を分け、3 値判定を徹底する。</h2>
       </div>
-      <span class="coord">ARCHSIG.LOCK ＋ 来歴管理 ＋ 3 値判定</span>
+      <span class="coord">来歴分離 · 5 つの混同禁止 · EXIT 0 / 1 / 2</span>
     </div>
 
     <div class="cap-grid">
       <div class="cap-cell">
-        <span class="coord">鮮度管理 // ARCHSIG.LOCK</span>
-        <h3>行範囲アンカー・SHA-256 ハッシュ・影響円錐</h3>
-        <p>書くのは <code>@ "src/billing.ts:12-28"</code> だけ。<code>archsig lock</code> が SHA-256 抜粋ハッシュとバイト範囲を <code>archsig.lock</code> に記録し、行ズレは <code>lock --relocate</code> で追従、内容変更は <code>diff --impact</code> で影響ルールだけを再確認します。</p>
+        <span class="coord">PROVENANCE // 区分 × 取得手段</span>
+        <h3>出どころの異なる事実を混ぜず、衝突は明示的に裁く</h3>
+        <p>
+          <code>.archmap</code> の全事実は<strong>区分</strong>（<code>observed</code> / <code>specification</code> / <code>hypothesis</code>）と<strong>取得手段</strong>（<code>static_analysis</code> / <code>llm_candidate</code> / <code>human_adopted</code> / <code>tla_verified</code>）を分離して記録します。複数ソースが食い違っても暗黙に上書きせず、<code>triage</code> が極小衝突集合（MUS）を算出して人間の判断へ渡します。
+        </p>
       </div>
       <div class="cap-cell">
-        <span class="coord">厳格規律 // 来歴分離と 5 つの混同禁止ルール</span>
-        <h3>出どころを混ぜず、数学的境界を絶対にぼかさない</h3>
-        <p>全事実は<strong>区分</strong>（<code>observed</code> / <code>specification</code> / <code>hypothesis</code>）と<strong>取得手段</strong>（<code>static_analysis</code> / <code>llm_candidate</code> / <code>human_adopted</code> / <code>tla_verified</code>）を分離。25 バックエンド共通で <em>未観測 ≠ 零/偽/none</em>、<em>代数閉包点 ≠ Q/Z 解</em>、<em>複数解 ≠ 不能</em>、<em>空ファイバー ≠ 成立</em>、<em>モデル検算 ≠ 実行証明</em> を徹底します。</p>
+        <span class="coord">MATHEMATICAL BOUNDARIES // 5 つの混同禁止ルール</span>
+        <h3>25 バックエンド共通で守り抜く 5 つの数学的境界</h3>
+        <p>
+          SHIGURE エンジンの全ソルバは 5 つの区別を厳守します：<em>未観測 ≠ 零/偽/none</em>、<em>代数閉包点 ≠ Q/Z 解</em>、<em>複数解 ≠ 不能</em>、<em>空ファイバー ≠ 空虚な成立</em>、<em>モデル検算 ≠ 実行時証明</em>。
+        </p>
       </div>
     </div>
 
@@ -371,20 +341,20 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
     </div>
 
     <div class="arch-next-grid" style="margin-top:32px;">
+      <a class="arch-next-card" href="../docs/dsl/">
+        <span class="coord">DOCS // 文法リファレンス</span>
+        <h3>Unified DSL リファレンス →</h3>
+        <p><code>.atoms</code>・7 構文の <code>.law</code>・<code>.archmap</code> アンカーと厳密型の全文法。</p>
+      </a>
+      <a class="arch-next-card" href="../docs/cli/">
+        <span class="coord">DOCS // 全 16 コマンド</span>
+        <h3>CLI &amp; JSON リファレンス →</h3>
+        <p>全サブコマンド、<code>archsig.response/1</code> JSON 仕様、型付きハンドル（<code>h_...</code>）、終了コード。</p>
+      </a>
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>
         <h3>5 分で試す →</h3>
-        <p>ファイル横断バグの検出・最小修正案の計算・再検証までを 5 分で体験。</p>
-      </a>
-      <a class="arch-next-card" href="../skills/">
-        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
-        <h3>同梱 SKILL 6 本と可視化 →</h3>
-        <p>Claude Code・Codex・Cursor から動かし、対話 HTML 図を生成する手順。</p>
-      </a>
-      <a class="arch-next-card" href="../docs/dsl/">
-        <span class="coord">MANUAL // REFERENCE</span>
-        <h3>Unified DSL &amp; CLI リファレンス →</h3>
-        <p>文法・全 16 コマンド・JSON 出力仕様・終了コードの詳細。</p>
+        <p>ファイル横断の報酬バグ検出から最小修復案の算出・再検証までを 5 分で体験。</p>
       </a>
     </div>
   </div>
