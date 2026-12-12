@@ -55,10 +55,13 @@ python3 "$tool" report "$base" "$head" --receipts "$logs" > .tmp/lean-pr.json
 
 ## 計測・プロファイル
 
-PR 前に変更・新規ファイルで確認し、重いファイルの計測結果とオプション指定件数を PR 本文に載せる。ファイルを編集せず CLI フラグでプロファイルすると、オプションの消し忘れを防げる。
+PR 本文には追加オプションなしの単体計測結果とオプション指定件数を載せる。集計用の `--receipts` ディレクトリには通常計測（`extra_options` は `[]`）だけを保存する。診断用の profiler・trace のログは別のディレクトリに保存し、通常計測と混ぜない。
 
 ```bash
-# 単一ファイルの時間・elaboration / type checking 内訳
+# 集計用の通常計測。親が指定した非集約ファイル1件の real 秒を記録する
+/usr/bin/time -p lake env lean <target-file>
+
+# 以下は診断用。elaboration / type checking 内訳
 /usr/bin/time -p lake env lean -Dprofiler=true -Dprofiler.threshold=500 <target-file>
 
 # 型クラス探索の詰まりを調べる場合
