@@ -107,14 +107,14 @@
           </div>
 
           <div class="arch-flow-step">
-            <span class="qs-step-num">02 · YOUR AI AGENT READS</span>
-            <h3>Bundled SKILLs inspect any language</h3>
-            <p>Claude Code, Codex, Cursor, or Antigravity reads your codebase and records line-anchored facts (<code>@ "rel/path:L1-L2"</code>) in <code>*.archmap</code>.</p>
+            <span class="qs-step-num">02 · AI &amp; STATIC ANALYSIS READ</span>
+            <h3>Extract facts into one Unified DSL</h3>
+            <p>Bundled SKILLs and static analyzers read any language and record line-anchored facts (<code>@ "rel/path:L1-L2"</code>) in <code>*.archmap</code> with explicit provenance.</p>
           </div>
 
           <div class="arch-flow-step">
-            <span class="qs-step-num">03 · ARCHSIG CLI COMPUTES</span>
-            <h3>Deterministic SHIGURE engine decides</h3>
+            <span class="qs-step-num">03 · RUST SHIGURE ENGINE COMPUTES</span>
+            <h3>Deterministic math decides &amp; repairs</h3>
             <p>Evaluates <code>*.law</code> rules against observed facts to return 3-valued verdicts, next files to read (<code>plan-obs</code>), merge checks (<code>compose</code>), and minimal repairs (<code>solve</code>).</p>
           </div>
         </div>
@@ -154,81 +154,57 @@ PRD / Rules + Code
       <div class="arch-shell">
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
-            <span class="coord">02 // CORE CAPABILITIES</span>
-            <h2 style="color:#f4f7fa;">Four core capabilities: verify, compose, repair, and bridge.</h2>
+            <span class="coord">02 // 5 CAPABILITY AREAS</span>
+            <h2 style="color:#f4f7fa;">31 capabilities across 5 areas—from modeling to CI.</h2>
           </div>
-          <a class="btn btn-arch-ghost" href="why/">Compare vs. Linters, LLMs &amp; TLA+ →</a>
+          <a class="btn btn-arch-primary" href="features/">See all 31 capabilities with CLI examples →</a>
         </div>
 
         <div class="engine-grid" style="margin-top:0;">
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">01 // VERIFY &amp; OBSERVATION PLANNING</span>
-            <h3>Verify cross-file rules without reading the whole repo</h3>
-            <p>
-              <code>archsig verify</code> evaluates Laws across languages and pinpoints violations to exact line ranges (<code>@ "src/billing.ts:1-4"</code>) with auditable evidence. When facts are missing, <code>plan-obs</code> refuses to guess and computes the <strong>minimal next files or fields to inspect</strong>.
-            </p>
-            <div class="engine-cmd">$ archsig verify --snapshot v1 -H
-[REFUTED] BillingRules.balanced violated at src/billing.ts:1-4
-$ archsig plan-obs --snapshot v_partial -H
-Next minimal observation: config/limits.json (tier_cap)</div>
-            <div class="engine-tags">
-              <span class="engine-tag">archsig verify</span>
-              <span class="engine-tag">archsig plan-obs</span>
-              <span class="engine-tag">archsig-spec-check</span>
-              <span class="engine-tag">archsig-diff-check</span>
+            <span class="coord" style="color:var(--seiji-bright);">A · 5 CAPABILITIES // MODELING SOFTWARE MEANING</span>
+            <h3>Cross-language Laws &amp; provenance-aware facts</h3>
+            <p>Declare reusable Laws once across languages, keep fact status (<code>observed</code>, <code>proposed</code>, <code>specification</code>) and acquisition method (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) distinct, and triage conflicts.</p>
+            <div class="engine-links">
+              <a class="engine-link" href="features/#pillar-a">Explore Pillar A (5 capabilities) →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">02 // MULTI-PR MERGE &amp; SAFE REFACTORING</span>
-            <h3>Check parallel merges, internal refactors &amp; migrations</h3>
-            <p>
-              <code>compose --merge</code> catches shared-invariant breaks across individually green PRs before merge. <code>--internal-replace</code> proves behavioral equivalence behind a fixed public boundary (<code>expose</code>), while <code>--assemble</code> and <code>--migrate</code> validate team models and staged rollouts.
-            </p>
-            <div class="engine-cmd">$ archsig compose --internal-replace \
-    --expose LegacyLayout.client_api \
-    --before-law LegacyLayout --after-law MilestoneLayoutValid -H
-[ESTABLISHED] shared relations match behind client_api</div>
-            <div class="engine-tags">
-              <span class="engine-tag">compose --merge</span>
-              <span class="engine-tag">compose --internal-replace</span>
-              <span class="engine-tag">compose --assemble</span>
-              <span class="engine-tag">compose --migrate</span>
+            <span class="coord" style="color:var(--seiji-bright);">B · 5 CAPABILITIES // INCOMPLETE INFORMATION</span>
+            <h3>Decide locally &amp; plan minimal next observations</h3>
+            <p>Settle local invariants before reading the whole repo, distinguish unread (<code>missing</code>) from confirmed absence (<code>none</code>), hold competing spec readings, and compute the next minimal files to inspect.</p>
+            <div class="engine-links">
+              <a class="engine-link" href="features/#pillar-b">Explore Pillar B (5 capabilities) →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">03 // MINIMAL REPAIRS &amp; OBSTRUCTIONS</span>
-            <h3>Compute minimal fixes—or prove why none exists (Ariadne)</h3>
-            <p>
-              Declare what stays fixed (<code>fix</code>) and what may change (<code>allow</code>); <code>solve --optimize</code> ranks minimal-scope repairs by edit cost. When unsatisfiable, <code>--diagnose</code> / <code>--why-not</code> pinpoints structural blockers (e.g., solvable over <code>Q</code> but not <code>Z</code>), and <code>diff</code> confirms <code>invariant_fixed</code>.
-            </p>
-            <div class="engine-cmd">$ archsig solve --change adjust_discount --optimize -H
-[ESTABLISHED] #0 discount = 200 (cost=1 edit)
-$ archsig diff v1 v2 -H
-BillingRules.balanced: invariant_fixed</div>
-            <div class="engine-tags">
-              <span class="engine-tag">archsig solve</span>
-              <span class="engine-tag">solve --diagnose / --why-not</span>
-              <span class="engine-tag">solve --future-req</span>
-              <span class="engine-tag">archsig diff</span>
+            <span class="coord" style="color:var(--seiji-bright);">C · 8 CAPABILITIES // COMPUTING REPAIRS</span>
+            <h3>Minimal repairs, Ariadne scopes &amp; unfixability proofs</h3>
+            <p>Lock untouchable modules (<code>fix</code>), compute Pareto-optimal repairs and inclusion-minimal scopes, emit mathematical unfixability certificates, explain rejections, and test future requirements.</p>
+            <div class="engine-links">
+              <a class="engine-link" href="features/#pillar-c">Explore Pillar C (8 capabilities) →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">04 // STATIC ANALYSIS, LLM &amp; TLA+ HUB</span>
-            <h3>Unify static analysis, LLM semantics &amp; bidirectional TLA+</h3>
-            <p>
-              Every fact records its provenance (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) alongside whether it is <code>observed</code> or <code>specification</code>, and <code>triage</code> computes minimal conflict sets when sources disagree. For concurrency, <code>tla export</code> generates TLA+/TLC specs and <code>tla ingest</code> brings counterexamples back with provenance.
-            </p>
-            <div class="engine-cmd">$ archsig triage --snapshot v1 -H
-Minimal conflict #1: static_analysis vs specification (src/auth.ts:18-29)
-$ archsig tla export --out tla/ &amp;&amp; archsig tla ingest tlc_out.json</div>
-            <div class="engine-tags">
-              <span class="engine-tag">archsig triage</span>
-              <span class="engine-tag">archsig tla export / ingest</span>
-              <span class="engine-tag">archsig-observe</span>
-              <span class="engine-tag">archsig.lock</span>
+            <span class="coord" style="color:var(--seiji-bright);">D · 6 CAPABILITIES // MULTIPLE CHANGES</span>
+            <h3>Multi-PR merges, safe refactors &amp; staged migrations</h3>
+            <p>Assemble team models, verify semantic mergeability of parallel PRs, prove behavior-preserving internal replacements behind <code>expose</code> boundaries, and validate step-by-step rollouts.</p>
+            <div class="engine-links">
+              <a class="engine-link" href="features/#pillar-d">Explore Pillar D (6 capabilities) →</a>
+            </div>
+          </div>
+
+          <div class="engine-card" style="grid-column: 1 / -1;">
+            <span class="coord" style="color:var(--seiji-bright);">E · 7 CAPABILITIES // CONTINUOUS DEVELOPMENT &amp; VERIFICATION</span>
+            <h3>Freshness locks, edit impact, TLA+ round-trip &amp; auditable CI</h3>
+            <p>Detect stale observations via <code>archsig.lock</code>, compute exact edit impact, reuse subgraph caches, bridge bidirectionally with TLA+/TLC, and hand off between humans and AI with machine-readable audit trails.</p>
+            <div class="engine-links">
+              <a class="engine-link" href="features/#pillar-e">Explore Pillar E (7 capabilities) →</a>
+              <a class="engine-link" href="features/">See all 31 capabilities with CLI examples →</a>
+              <a class="engine-link" href="why/">Compare vs. Linters, LLMs &amp; TLA+ →</a>
             </div>
           </div>
         </div>
@@ -281,9 +257,9 @@ archsig version</pre>
           </a>
 
           <a class="arch-next-card" href="features/">
-            <span class="coord">02 // CAPABILITIES</span>
+            <span class="coord">02 // 5 AREAS · 31 CAPABILITIES</span>
             <h3>Features →</h3>
-            <p>All 6 core feature areas with real CLI commands and <code>-H</code> outputs: verify, plan-obs, solve, compose, diff/triage, and TLA+.</p>
+            <p>All 31 capabilities across 5 areas with real CLI commands, <code>-H</code> outputs, and theory links.</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
