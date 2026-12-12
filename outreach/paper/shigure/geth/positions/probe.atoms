@@ -1,0 +1,9 @@
+schema Probe version 1 {
+  data Edit "Change to one loop" { Keep "unchanged"; Add "insert"; Drop "delete"; }
+  entity Trace "One normalized observation and an initially empty edit" {
+    y: Z "weighted credit";
+    c: Edit "common";
+    g: Edit "generation";
+    v: Edit "replay";
+  }
+}

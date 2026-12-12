@@ -1,0 +1,38 @@
+archmap Run using Probe {
+  origin t observed via runtime_observation;
+  snapshot s0 by t {
+    subject sample: Trace @ "observations.csv:1-1" {
+      y = 0; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s1 by t {
+    subject sample: Trace @ "observations.csv:2-2" {
+      y = 1; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s2 by t {
+    subject sample: Trace @ "observations.csv:3-3" {
+      y = 2; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s3 by t {
+    subject sample: Trace @ "observations.csv:4-4" {
+      y = 3; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s4 by t {
+    subject sample: Trace @ "observations.csv:5-5" {
+      y = 4; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s5 by t {
+    subject sample: Trace @ "observations.csv:6-6" {
+      y = 5; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+  snapshot s6 by t {
+    subject sample: Trace @ "observations.csv:7-7" {
+      y = 6; c = Edit.Keep; g = Edit.Keep; v = Edit.Keep;
+    }
+  }
+}

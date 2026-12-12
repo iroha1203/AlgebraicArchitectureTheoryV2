@@ -1,0 +1,11 @@
+base,readout,values,ambiguous,affected,example
+1,pair,19,13,58,01 06 10 24 42 60
+1,weighted,13,11,62,01 06 10 24 42 60
+2,pair,37,12,30,01 06 70
+2,weighted,19,15,60,01 06 32 44 70
+3,pair,49,0,0,
+3,weighted,25,19,58,01 06 14 64 72
+6,pair,49,0,0,
+6,weighted,43,6,14,01 06 74
+7,pair,49,0,0,
+7,weighted,49,0,0,

@@ -1,0 +1,68 @@
+{
+  "2": {
+    "cases": 64,
+    "edits": 96,
+    "edit_histogram": {
+      "0": 4,
+      "1": 24,
+      "2": 36
+    },
+    "targets": 4,
+    "mix": {
+      "before": 4,
+      "after": 64,
+      "equal_root_wrong": 12
+    },
+    "tx": {
+      "before": 4,
+      "after": 64,
+      "equal_root_wrong": 12
+    },
+    "repeat": {
+      "before": 4,
+      "after": 64,
+      "equal_root_wrong": 12
+    },
+    "cancel": {
+      "before": 16,
+      "after": 64,
+      "equal_root_wrong": 16
+    }
+  },
+  "16": {
+    "cases": 72,
+    "edits": 858,
+    "edit_histogram": {
+      "0": 2,
+      "9": 4,
+      "10": 9,
+      "11": 12,
+      "12": 15,
+      "13": 15,
+      "14": 7,
+      "15": 1,
+      "16": 7
+    },
+    "targets": 66,
+    "mix": {
+      "before": 2,
+      "after": 72,
+      "equal_root_wrong": 2
+    },
+    "tx": {
+      "before": 2,
+      "after": 72,
+      "equal_root_wrong": 2
+    },
+    "repeat": {
+      "before": 2,
+      "after": 72,
+      "equal_root_wrong": 3
+    },
+    "cancel": {
+      "before": 20,
+      "after": 72,
+      "equal_root_wrong": 16
+    }
+  }
+}
