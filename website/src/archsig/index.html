@@ -3,8 +3,8 @@
   "layout": "archsig.njk",
   "lang": "en",
   "navSection": "overview",
-  "title": "ArchSig v0.6.0 — Write the Rules Your Code Must Never Break",
-  "description": "A language-agnostic Rust CLI (with AI coding agent SKILLs) that checks real code against your business specs and architecture rules—and calculates minimal repairs when something breaks.",
+  "title": "ArchSig v0.6.0 — AI-Native Rust CLI for Computable Software Architecture",
+  "description": "ArchSig is an AI-native, language-agnostic Rust CLI tool with 6 bundled AI coding agent SKILLs and the deterministic SHIGURE mathematical engine. Your AI agent reads your code; ArchSig verifies architecture rules, checks multi-PR merges, plans minimal observations, and computes exact repairs.",
   "order": 200,
   "llmsLabel": "ArchSig v0.6.0 Landing (EN)"
 }
@@ -13,49 +13,79 @@
       <div class="arch-shell">
         <div class="arch-meta-strip">
           <span class="version-badge">{{ site.archsigVersion }}</span>
-          <span class="coord">ARCHITECTURE VERIFICATION &amp; REPAIR CLI</span>
+          <span class="coord">AI-NATIVE RUST CLI · 6 BUNDLED AGENT SKILLS · SHIGURE COMPUTATION ENGINE</span>
         </div>
 
         <div class="arch-hero-grid">
           <div>
-            <h1 class="arch-title">Write the rules your code must never break.<br><span class="arch-accent">ArchSig verifies them—and computes the fix.</span></h1>
+            <h1 class="arch-title">An AI-native Rust CLI that makes your architecture <span class="arch-accent">computable.</span></h1>
             <p class="arch-lede">
-              A language-agnostic Rust CLI (with AI coding agent SKILLs) that checks real code against your business specs and architecture rules—and calculates minimal repairs when something breaks.
+              <strong>ArchSig</strong> is a standalone, single-binary <strong>Rust CLI tool</strong> (zero external runtime) shipped with <strong>6 ready-to-use AI coding agent SKILLs</strong> and powered by the deterministic <strong>SHIGURE mathematical computation engine</strong>.
+            </p>
+            <p class="arch-lede">
+              <strong>Your AI coding agent reads the code; the ArchSig CLI computes whether your architecture rules hold—and calculates minimal repairs when they break.</strong> Works across TypeScript, Python, Go, Rust, SQL, and JSON with no language-specific parsers required.
             </p>
 
             <div class="pane-actions">
               <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
-              <a class="btn btn-arch-ghost" href="quickstart/">Try in 5 Minutes →</a>
+              <a class="btn btn-arch-ghost" href="quickstart/">Quick Start (5 Min) →</a>
+              <a class="btn btn-arch-ghost" href="skills/">See 6 AI SKILLs</a>
             </div>
           </div>
 
-          <div class="arch-demo-card" aria-label="Rule, Check, and Fix example">
+          <div class="arch-demo-card" aria-label="Mission Rule, Verify, and Solve CLI preview">
             <div class="arch-demo-step">
               <div class="arch-demo-label">
-                <span>01 · Rule</span>
-                <span class="tok-muted">mission.law</span>
+                <span>01 · Declare what must hold</span>
+                <span class="tok-muted">laws/mission.law</span>
               </div>
-<pre><span class="tok-kw">invariant</span> budget_cap(m: <span class="tok-type">Mission</span>) {
-  m.base + m.bonus &lt;= m.budget
+<pre><span class="tok-kw">invariant required</span> mission_integrity(b: <span class="tok-type">MissionBoard</span>) {
+  (<span class="tok-kw">forall</span> p <span class="tok-kw">in</span> owned&lt;<span class="tok-type">Prerequisite</span>&gt;(b).
+    tier_rank(p.from.tier) &lt;= tier_rank(p.to.tier))
+  <span class="tok-kw">and</span> (<span class="tok-kw">forall</span> m <span class="tok-kw">in</span> b.missions.
+    m.reward &lt;= b.max_reward[m.tier])
 }</pre>
             </div>
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · Check</span>
-                <span class="tok-muted">archsig verify</span>
+                <span>02 · Verify real code via CLI</span>
+                <span class="tok-muted">archsig verify --snapshot v_bad_dep -H</span>
               </div>
-<pre><span class="tok-err">✗ REFUTED</span>  src/missions.ts:4 + config/season2.json:2
-           <span class="tok-muted">(60 + 50 &gt; 100)</span></pre>
+<pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 invariant violation
+  MissionRules.mission_integrity violated at board1
+  at <span class="tok-str">game/missions/season2.json:1-10</span> <span class="tok-muted">[observed / llm_candidate]</span></pre>
             </div>
 
             <div class="arch-demo-step is-fix">
               <div class="arch-demo-label">
-                <span>03 · Fix</span>
-                <span class="tok-muted">archsig solve</span>
+                <span>03 · Compute minimal repair</span>
+                <span class="tok-muted">archsig solve --change adjust_reward -H</span>
               </div>
-<pre><span class="tok-type">✓ candidate #1</span>  bonus := 40 <span class="tok-muted">(cost: 1 edit)</span></pre>
+<pre><span class="tok-type">[ESTABLISHED]</span> solve (exit 0) — 2 candidates found
+  <span class="tok-type">#0</span> m_intro.reward = 100 <span class="tok-muted">(cost=1, minimal scope)</span>
+  #1 m_dragon.reward = 100, m_intro.reward = 100 <span class="tok-muted">(cost=2)</span>
+  next_actions: <span class="tok-str">ask_human: choose_among_solutions [#0, #1]</span></pre>
             </div>
+          </div>
+        </div>
+
+        <div class="arch-stat-row">
+          <div class="arch-stat">
+            <span class="arch-stat-val">Single Binary</span>
+            <span class="arch-stat-label">Fast Rust CLI · zero Python, Node, or JVM runtime</span>
+          </div>
+          <div class="arch-stat">
+            <span class="arch-stat-val">6 AI SKILLs</span>
+            <span class="arch-stat-label">Bundled for Claude Code, Codex, Cursor &amp; Antigravity</span>
+          </div>
+          <div class="arch-stat">
+            <span class="arch-stat-val">16 Commands</span>
+            <span class="arch-stat-label">Deterministic SHIGURE engine · JSON &amp; human output</span>
+          </div>
+          <div class="arch-stat">
+            <span class="arch-stat-val">Any Language</span>
+            <span class="arch-stat-label">TS, Python, Go, Rust, SQL, JSON under one Unified DSL</span>
           </div>
         </div>
       </div>
@@ -65,29 +95,75 @@
       <div class="arch-shell">
         <div class="arch-section-head">
           <div>
-            <span class="coord">01 // HOW IT WORKS</span>
-            <h2>How it works in 3 steps.</h2>
+            <span class="coord">01 // THE BIG PICTURE</span>
+            <h2>How ArchSig works: AI reads the code, Rust does the math.</h2>
           </div>
-          <span class="coord">LANGUAGE-AGNOSTIC · ZERO RUNTIME</span>
+          <span class="coord">AI-NATIVE CLI WORKFLOW</span>
         </div>
+
+        <p style="max-width: 78ch; color: var(--sumi-soft); font-size: 0.98rem; margin: 0 0 28px; line-height: 1.75;">
+          AI coding agents now write code faster than humans can review it. The bottleneck has shifted from <em>"how do we write this?"</em> to <em>"how do we know we haven't broken the business rules, API contracts, and architectural boundaries that must stay true?"</em> Asking humans to read every diff no longer scales—yet delegating verification purely to probabilistic LLM reviews leaves edge cases, silent passes, and hidden multi-PR conflicts behind.
+          <strong>ArchSig splits the job cleanly:</strong> your AI coding agent and existing static analyzers read the repository, while the deterministic <code>archsig</code> Rust CLI computes exact answers with the <strong>SHIGURE engine</strong>.
+        </p>
 
         <div class="arch-flow-grid">
           <div class="arch-flow-step">
-            <span class="qs-step-num">STEP 01</span>
-            <h3>Write what must stay true (<code>.law</code>)</h3>
-            <p>Declare business invariants, API boundaries, or migration rules in plain <code>.law</code> files—completely independent of TypeScript, Python, Go, Rust, or any framework.</p>
+            <span class="qs-step-num">01 · YOU BRING</span>
+            <h3>A PRD, design rule, or PR diff</h3>
+            <p>Start from what you already have: a product spec, a business invariant (such as discount caps or unlock order), a public API contract, or a branch ready for review. You do <strong>not</strong> need to hand-write formal math or learn a new modeling language upfront.</p>
           </div>
 
           <div class="arch-flow-step">
-            <span class="qs-step-num">STEP 02</span>
-            <h3>Read facts from your codebase</h3>
-            <p>Static analyzers or your AI coding agent (via bundled SKILLs) inspect your repository and extract facts tied to exact file paths and line numbers.</p>
+            <span class="qs-step-num">02 · YOUR AI AGENT READS</span>
+            <h3>Bundled SKILLs inspect any language</h3>
+            <p>Your AI coding agent (<strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, or <strong>Antigravity</strong>) loads the bundled ArchSig SKILLs, reads your TypeScript, Python, Go, Rust, SQL, or JSON files, and records source-grounded facts anchored to real line ranges (<code>@ "rel/path:L1-L2"</code>) in a <code>*.archmap</code> file.</p>
           </div>
 
           <div class="arch-flow-step">
-            <span class="qs-step-num">STEP 03</span>
-            <h3>Get an exact verdict—or a repair</h3>
-            <p>Powered by the deterministic SHIGURE engine: <strong>Pass</strong> (<code>established</code>), <strong>Broken</strong> (<code>refuted</code> + line range), <strong>Need more info</strong> (<code>undetermined</code> + what to read next), or <strong>Minimal fix</strong> (<code>solve</code>).</p>
+            <span class="qs-step-num">03 · ARCHSIG CLI COMPUTES</span>
+            <h3>Deterministic SHIGURE engine decides</h3>
+            <p>The <code>archsig</code> Rust binary evaluates your rules (<code>*.law</code>) against recorded facts—returning exact 3-valued verdicts, auditable evidence, minimal next files to inspect (<code>plan-obs</code>), multi-PR merge checks (<code>compose</code>), and minimal repair candidates (<code>solve</code>).</p>
+          </div>
+        </div>
+
+        <div class="trilemma-break">
+          <div>
+            <span class="coord" style="color:var(--seiji-bright);">TWO WAYS TO RUN ARCHSIG</span>
+            <h3>AI-agent-first by default—or direct CLI in CI.</h3>
+            <p style="margin-bottom: 12px;">
+              <strong>1. AI-Agent-First (Recommended):</strong> Drop the bundled <code>skills/</code> folder into your AI coding agent and hand it 1 PRD + your repository. The agent drafts the workspace, runs <code>archsig</code> commands, follows structured <code>next_actions</code> to gather missing observations, and pauses to ask you only when a real design decision is required.
+            </p>
+            <p>
+              <strong>2. Direct CLI &amp; CI Automation:</strong> Invoke <code>archsig</code> directly in terminals, pre-merge hooks, or CI pipelines. Every command outputs deterministic single-line JSON (<code>archsig.response/1</code>) by default, or readable terminal summaries with <code>-H</code>, with predictable exit codes (<code>0</code> pass, <code>1</code> refuted, <code>2</code> undetermined).
+            </p>
+          </div>
+          <div class="trilemma-split-box" style="overflow-x:auto;">
+<span class="tok-muted">// Your repo (TS, Python, Go, Rust, SQL, JSON)</span>
+PRD / Rules + Code
+  │
+  ▼ <span class="tok-type">AI Coding Agent (6 SKILLs)</span> + Static Analyzers
+  │  records facts @ "path:L1-L2" + archsig.lock
+  ▼
+<span class="tok-kw">archsig CLI</span> <span class="tok-muted">(single Rust binary · SHIGURE engine)</span>
+  ├── <span class="tok-type">verify</span>   ──▶ established | refuted | undetermined
+  ├── <span class="tok-type">plan-obs</span> ──▶ minimal next files to inspect
+  ├── <span class="tok-type">compose</span>  ──▶ multi-PR merge &amp; safe refactor check
+  └── <span class="tok-type">solve</span>    ──▶ minimal repairs &amp; obstruction proof
+          </div>
+        </div>
+
+        <div class="verdict-strip">
+          <div class="verdict-card">
+            <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
+            <p>Every required fact is observed and fresh, and the Law holds—or feasible repair/merge candidates were computed with inspectable audit evidence.</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
+            <p>A concrete Law violation, merge conflict, or unsatisfiable constraint was found, pinpointed to exact 1-based file line ranges and source provenance.</p>
+          </div>
+          <div class="verdict-card">
+            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
+            <p>Required facts haven't been observed yet (or fall outside solver bounds). ArchSig never guesses <code>0</code> or <code>false</code>—it tells you exactly what to read next.</p>
           </div>
         </div>
       </div>
@@ -97,46 +173,98 @@
       <div class="arch-shell">
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
-            <span class="coord">02 // REAL-WORLD USE CASES</span>
-            <h2 style="color:#f4f7fa;">4 everyday problems ArchSig solves.</h2>
+            <span class="coord">02 // WHAT ARCHSIG ACTUALLY DOES</span>
+            <h2 style="color:#f4f7fa;">4 core capabilities that take you beyond pass/fail checks.</h2>
           </div>
+          <span class="coord">VERIFY · COMPOSE · SOLVE · INTEGRATE</span>
         </div>
 
+        <p class="arch-manifesto-sub" style="margin-bottom: 24px;">
+          Traditional checkers stop at a list of warnings. Because the SHIGURE engine models your rules and observed facts as a unified mathematical structure, the same CLI verifies code, plans what to read next, checks parallel PR merges, computes minimal fixes, and bridges to TLA+.
+        </p>
+
         <div class="engine-grid">
-          <div class="engine-card">
-            <span class="coord">01 // AI-GENERATED CODE</span>
-            <h3>Catch AI-generated spec bugs</h3>
-            <p>Your AI agent wrote a clean-looking PR and unit tests pass—did it silently violate a PRD rule or business limit? Verify the actual code against your Laws before merging.</p>
+          <div class="engine-card is-featured">
+            <span class="coord" style="color:var(--seiji-bright);">01 // VERIFY &amp; OBSERVATION PLANNING</span>
+            <h3>Verify business specs &amp; architecture rules—without reading the whole repo</h3>
+            <p>
+              <strong>The problem:</strong> An AI agent opens a clean PR and all unit tests pass, yet a cross-file business rule (discount caps, balance equations, unlock progression, layer boundaries) silently broke. Worse, in a large or legacy repository, reading every file before checking is impossible.
+            </p>
+            <p>
+              <strong>What ArchSig computes:</strong> <code>archsig verify</code> evaluates your Laws across files and languages, reporting exact line ranges (<code>@ "src/billing.ts:1-4"</code>) and auditable evidence. When facts are still missing, <code>archsig plan-obs</code> refuses to guess and calculates the <strong>minimal next files or fields to inspect</strong> to settle the verdict.
+            </p>
+            <div class="engine-cmd">$ archsig verify --snapshot v1 -H
+[REFUTED] BillingRules.balanced violated at src/billing.ts:1-4
+$ archsig plan-obs --snapshot v_partial -H
+Next minimal observation: config/limits.json (tier_cap)</div>
             <div class="engine-tags">
               <span class="engine-tag">archsig verify</span>
+              <span class="engine-tag">archsig plan-obs</span>
               <span class="engine-tag">archsig-spec-check</span>
+              <span class="engine-tag">archsig-diff-check</span>
             </div>
           </div>
 
-          <div class="engine-card">
-            <span class="coord">02 // CONCURRENT PRS</span>
-            <h3>Prevent "works alone, breaks on merge"</h3>
-            <p>Two PRs pass CI separately, yet combining them breaks a shared invariant. Verify whether merging both preserves every rule before hitting merge.</p>
+          <div class="engine-card is-featured">
+            <span class="coord" style="color:var(--seiji-bright);">02 // MULTI-PR MERGE &amp; SAFE REFACTORING</span>
+            <h3>Check multi-PR merge safety, internal refactors &amp; staged migrations</h3>
+            <p>
+              <strong>The problem:</strong> Two PRs from different engineers—or two parallel AI agents—each pass CI on their own branch, yet combining them violates a shared invariant. Or you want to rewrite an internal data layout without changing the public API visible to clients.
+            </p>
+            <p>
+              <strong>What ArchSig computes:</strong> <code>archsig compose --merge</code> checks whether concurrent branches preserve all Laws together before you hit merge. <code>--internal-replace</code> verifies exact behavioral equivalence behind a fixed public boundary (<code>expose</code>), <code>--assemble</code> merges team/service models, and <code>--migrate</code> validates zero-downtime staged rollout steps.
+            </p>
+            <div class="engine-cmd">$ archsig compose --internal-replace \
+    --expose LegacyLayout.client_api \
+    --before-law LegacyLayout --after-law MilestoneLayoutValid -H
+[ESTABLISHED] shared relations match behind client_api</div>
             <div class="engine-tags">
               <span class="engine-tag">compose --merge</span>
+              <span class="engine-tag">compose --internal-replace</span>
+              <span class="engine-tag">compose --assemble</span>
+              <span class="engine-tag">compose --migrate</span>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord">03 // MINIMAL REPAIRS</span>
-            <h3>Stop guessing fixes</h3>
-            <p>Instead of trial-and-error edits that fix one rule while breaking another, compute the smallest change that satisfies every rule at once.</p>
+            <span class="coord" style="color:var(--seiji-bright);">03 // MINIMAL REPAIRS &amp; IMPOSSIBILITY DIAGNOSTICS</span>
+            <h3>Compute minimal repairs—and prove why a fix is impossible (Ariadne)</h3>
+            <p>
+              <strong>The problem:</strong> Fixing a broken rule by trial and error often breaks another constraint elsewhere—or burns hours trying to satisfy constraints that have no valid integer solution at all.
+            </p>
+            <p>
+              <strong>What ArchSig computes:</strong> Declare what must stay fixed (<code>fix</code>) and what may change (<code>allow</code>). <code>archsig solve --optimize</code> computes ranked minimal-scope repair candidates with explicit edit costs. When no fix exists, <code>--diagnose</code> and <code>--why-not</code> (powered by the Ariadne obstruction engine) pinpoint the exact structural blocker—for example, a system solvable over rationals (<code>Q</code>) that has <em>no</em> valid integer solution (<code>Z</code>). After editing, <code>archsig diff</code> confirms the violation is <code>invariant_fixed</code>.
+            </p>
+            <div class="engine-cmd">$ archsig solve --change adjust_discount --optimize -H
+[ESTABLISHED] #0 discount = 200 (cost=1 edit)
+$ archsig diff v1 v2 -H
+BillingRules.balanced: invariant_fixed</div>
             <div class="engine-tags">
-              <span class="engine-tag">solve --optimize</span>
+              <span class="engine-tag">archsig solve</span>
+              <span class="engine-tag">solve --diagnose / --why-not</span>
+              <span class="engine-tag">solve --future-req</span>
+              <span class="engine-tag">archsig diff</span>
+              <span class="engine-tag">archsig-design-explore</span>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord">04 // NO SILENT PASSES</span>
-            <h3>Never trust a silent pass</h3>
-            <p>When required code wasn't read yet, ArchSig refuses to guess—returning <code>undetermined</code> and telling you the exact file to inspect next.</p>
+            <span class="coord" style="color:var(--seiji-bright);">04 // STATIC ANALYSIS, LLM READING &amp; TLA+ HUB</span>
+            <h3>Unify static analysis, LLM semantics &amp; bidirectional TLA+ model checking</h3>
+            <p>
+              <strong>The problem:</strong> Linters and type checkers capture syntax accurately but miss business intent; LLMs read intent but can disagree with specs or static facts; and hand-maintained TLA+ specs drift away from production code.
+            </p>
+            <p>
+              <strong>What ArchSig computes:</strong> ArchSig records every fact with its provenance—<code>static_analysis</code>, <code>llm_candidate</code>, <code>specification</code>, or <code>human_confirmed</code>—so trust boundaries never blur. When sources disagree, <code>archsig triage</code> computes minimal conflict sets and ranks what humans should inspect first. For concurrency and deadlocks, <code>archsig tla export</code> generates TLA+/TLC specs automatically and <code>tla ingest</code> brings counterexample traces back with provenance.
+            </p>
+            <div class="engine-cmd">$ archsig triage --snapshot v1 -H
+Minimal conflict #1: static_analysis vs specification (src/auth.ts:18-29)
+$ archsig tla export --out tla/ &amp;&amp; archsig tla ingest tlc_out.json</div>
             <div class="engine-tags">
-              <span class="engine-tag">plan-obs</span>
+              <span class="engine-tag">archsig triage</span>
+              <span class="engine-tag">archsig tla export / ingest</span>
+              <span class="engine-tag">archsig-observe</span>
+              <span class="engine-tag">archsig.lock</span>
             </div>
           </div>
         </div>
@@ -147,35 +275,223 @@
       <div class="arch-shell">
         <div class="arch-section-head">
           <div>
-            <span class="coord">03 // GO DEEPER</span>
-            <h2>Ready to explore further?</h2>
+            <span class="coord">03 // WHY ARCHSIG?</span>
+            <h2>How ArchSig compares to linters, LLM reviews &amp; formal methods.</h2>
+          </div>
+          <a class="btn btn-arch-primary" href="why/">Read Full Comparison →</a>
+        </div>
+
+        <p style="max-width: 78ch; color: var(--sumi-soft); font-size: 0.96rem; margin: 0 0 24px; line-height: 1.72;">
+          ArchSig does not ask you to throw away your type checker, your AI coding agent, or TLA+. It acts as the <strong>deterministic calculation hub</strong> that connects them—keeping <strong>your source code as the Single Source of Truth (SSOT)</strong> via <code>archsig.lock</code> so architectural models never silently rot.
+        </p>
+
+        <div class="arch-compare-wrap">
+          <table class="arch-compare-table">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Linters &amp; Type Checkers</th>
+                <th>Standalone LLM Code Review</th>
+                <th>Standalone Formal Methods (TLA+, Alloy)</th>
+                <th class="col-archsig">ArchSig (AI Reading + Rust SHIGURE + Code SSOT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>What it checks</strong></td>
+                <td>Single-language syntax, types, and static imports</td>
+                <td>Broad context &amp; business intent across files</td>
+                <td>Abstract state machines &amp; formal specifications</td>
+                <td class="col-archsig">Business specs, cross-language invariants, API boundaries &amp; migrations</td>
+              </tr>
+              <tr>
+                <td><strong>Determinism &amp; evidence</strong></td>
+                <td>Deterministic for built-in rules</td>
+                <td>Probabilistic; varies across runs, no proof</td>
+                <td>Deterministic on the hand-written model</td>
+                <td class="col-archsig">Deterministic Rust SHIGURE engine with inspectable <code>evidence</code> JSON</td>
+              </tr>
+              <tr>
+                <td><strong>Model-to-code drift</strong></td>
+                <td>Reads code directly (no separate model)</td>
+                <td>Reads code directly (ephemeral review)</td>
+                <td>High drift—separate model rots as PRs land</td>
+                <td class="col-archsig">Source code is SSOT; <code>archsig.lock</code> tracks hashes &amp; line ranges</td>
+              </tr>
+              <tr>
+                <td><strong>Missing information</strong></td>
+                <td>Limited to what AST can see</td>
+                <td>Often guesses or silently assumes "looks fine"</td>
+                <td>Requires full model upfront</td>
+                <td class="col-archsig">Returns <code>undetermined</code> + minimal next files via <code>plan-obs</code></td>
+              </tr>
+              <tr>
+                <td><strong>Repairs &amp; multi-PR merges</strong></td>
+                <td>Local lint auto-fixes only</td>
+                <td>Unverified text suggestions</td>
+                <td>Manual re-modeling per case</td>
+                <td class="col-archsig">Built-in <code>solve</code> (minimal fixes + obstructions) &amp; <code>compose --merge</code></td>
+              </tr>
+              <tr>
+                <td><strong>Adoption barrier</strong></td>
+                <td>Low (per language)</td>
+                <td>Low (prompt-based)</td>
+                <td>High (specialist notation &amp; upkeep)</td>
+                <td class="col-archsig">Start from 1 PRD using 6 bundled AI SKILLs—no per-project proofs</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cap-grid" style="margin-top: 28px;">
+          <div class="cap-cell">
+            <span class="coord">MATHEMATICAL FOUNDATION</span>
+            <h3>Proved once in Lean. Computed daily in Rust.</h3>
+            <p>The general theory behind ArchSig—<strong>Algebraic Architecture Theory (AAT / SHIGURE)</strong>, built on schemes and stacks—is formalized and proved in Lean. The <strong>SHIGURE engine</strong> compiles those proved algorithms into a fast Rust CLI, so you never write Lean proofs per project.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">Lean 4: General Theory</span>
+              <span class="cmd-chip">Rust: Fast Daily CLI</span>
+            </div>
+          </div>
+          <div class="cap-cell">
+            <span class="coord">SOURCE CODE AS SSOT</span>
+            <h3>Zero silent model rot with <code>archsig.lock</code></h3>
+            <p>Every observed Atom carries a 1-based file span (<code>@ "rel/path:L1-L2"</code>) and content hash in <code>archsig.lock</code>. Pure line shifts relocate automatically; real code edits pinpoint only the affected rules that need re-observation.</p>
+            <div class="cmd-chips">
+              <span class="cmd-chip">archsig status</span>
+              <span class="cmd-chip">archsig diff</span>
+              <span class="cmd-chip">archsig.lock</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-hero surface-arch-dark">
+      <div class="arch-shell">
+        <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
+          <div>
+            <span class="coord">04 // GET STARTED &amp; BUNDLED SKILLS</span>
+            <h2 style="color:#f4f7fa;">Install in seconds. Start from a single PRD.</h2>
           </div>
           <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
         </div>
 
-        <div class="arch-next-grid is-four">
+        <div class="engine-grid" style="margin-top: 0; margin-bottom: 32px;">
+          <div class="engine-card">
+            <span class="coord" style="color:var(--seiji-bright);">OPTION A // PRE-BUILT RELEASE ARCHIVE (RECOMMENDED)</span>
+            <h3>Single archive for macOS, Linux &amp; Windows</h3>
+            <p>Every release archive bundles <code>bin/archsig</code>, all <strong>6 AI agent SKILLs</strong> (<code>skills/</code>), and the 7-chapter English &amp; Japanese manuals—no Python, Node.js, or JVM required.</p>
+            <div class="engine-cmd"># Extract archive for macOS (universal), Linux (x86_64/arm64), or Windows
+./bin/archsig version
+./bin/archsig help
+
+# Verify all 31 bundled scenario cases in a temp directory
+sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-verify</div>
+            <div class="pane-actions">
+              <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">GitHub Releases ({{ site.archsigVersion }}) ↗</a>
+              <a class="btn btn-arch-ghost" href="quickstart/">5-Minute Quick Start →</a>
+            </div>
+          </div>
+
+          <div class="engine-card">
+            <span class="coord" style="color:var(--seiji-bright);">OPTION B // BUILD FROM SOURCE (RUST 2024 EDITION)</span>
+            <h3>Compile directly from the monorepo</h3>
+            <p>Clone the repository and build the standalone release binary with Cargo. Then copy <code>tools/archsig/skills/</code> into your AI coding agent's skills directory (<code>.claude/skills/</code>, <code>.codex/skills/</code>, Cursor, or Antigravity).</p>
+            <div class="engine-cmd">cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
+export PATH="$PWD/tools/archsig/target/release:$PATH"
+archsig version</div>
+            <div class="pane-actions">
+              <a class="btn btn-arch-ghost" href="skills/">AI Agent Setup Guide →</a>
+              <a class="btn btn-arch-ghost" href="docs/cli/">CLI Reference (16 Commands)</a>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <span class="coord" style="color:var(--seiji-bright);">INCLUDED IN EVERY RELEASE // 6 BUNDLED AI AGENT SKILLS</span>
+          <h3 style="color:#f4f7fa; margin: 8px 0 6px; font-size: 1.28rem;">Pick a SKILL by goal—no manual DSL writing needed.</h3>
+        </div>
+
+        <div class="skill-grid">
+          <div class="skill-card is-featured" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">ENTRY POINT · READ-ONLY</span>
+            <div class="skill-name" style="color:var(--seiji-bright);">archsig-help</div>
+            <p style="color:#a6b7c8;">Not sure where to start? Ask in plain language and get the exact SKILL, DSL primitives, and CLI command sequence for your codebase.</p>
+          </div>
+
+          <div class="skill-card is-featured" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">SPEC &amp; PRD COMPLIANCE</span>
+            <div class="skill-name" style="color:var(--seiji-bright);">archsig-spec-check</div>
+            <p style="color:#a6b7c8;">Hand it a PRD, business rule, or architecture convention—it reads production code, runs <code>verify</code> &amp; <code>plan-obs</code>, and reports line-grounded findings.</p>
+          </div>
+
+          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">PR &amp; BRANCH REVIEW</span>
+            <div class="skill-name" style="color:#f4f7fa;">archsig-diff-check</div>
+            <p style="color:#a6b7c8;">Checks local diffs and pull requests for rule regressions, stale lock entries, impact scope, and multi-PR merge conflicts.</p>
+          </div>
+
+          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">REPAIR &amp; MIGRATION</span>
+            <div class="skill-name" style="color:#f4f7fa;">archsig-design-explore</div>
+            <p style="color:#a6b7c8;">Searches minimal repairs (<code>solve</code>), compares design options, tests resilience to future requirements, and validates staged migrations.</p>
+          </div>
+
+          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">INTERACTIVE HTML</span>
+            <div class="skill-name" style="color:#f4f7fa;">archsig-visualize</div>
+            <p style="color:#a6b7c8;">Generates a standalone interactive HTML diagram linking your architecture rules (Layer 2+) directly to concrete code snippets (Layer 1).</p>
+          </div>
+
+          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
+            <span class="coord">FULL SUITE &amp; TLA+</span>
+            <div class="skill-name" style="color:#f4f7fa;">archsig-observe</div>
+            <p style="color:#a6b7c8;">All-in-one integrated SKILL covering all 16 CLI commands, large-scale workspace modeling, static analyzer intake, and TLA+ / TLC round-tripping.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-light-band surface-arch-light">
+      <div class="arch-shell">
+        <div class="arch-section-head">
+          <div>
+            <span class="coord">05 // EXPLORE ARCHSIG</span>
+            <h2>Where to go next.</h2>
+          </div>
+          <span class="coord">5 GUIDES · FULL REFERENCE</span>
+        </div>
+
+        <div class="arch-next-grid">
           <a class="arch-next-card" href="why/">
-            <span class="coord">WHY ARCHSIG</span>
+            <span class="coord">01 // POSITIONING</span>
             <h3>Why ArchSig? →</h3>
-            <p>Compare ArchSig against linters, standalone LLM code review, and formal provers to see where it fits.</p>
+            <p>7 concrete strengths, full tool comparison matrix, and how Lean proofs power the Rust SHIGURE engine.</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
-            <span class="coord">UNDER THE HOOD</span>
+            <span class="coord">02 // UNDER THE HOOD</span>
             <h3>Architecture →</h3>
-            <p>See how the language-agnostic Unified DSL and the deterministic Rust SHIGURE engine work together.</p>
+            <p>Explore the 5-stage pipeline, the 7-primitive Unified DSL, and the Rust SHIGURE solver backends.</p>
+          </a>
+
+          <a class="arch-next-card" href="quickstart/">
+            <span class="coord">03 // HANDS-ON</span>
+            <h3>Quick Start →</h3>
+            <p>Install the binary, write a real Law, catch a cross-file bug, compute the minimal fix, and confirm it passes.</p>
           </a>
 
           <a class="arch-next-card" href="skills/">
-            <span class="coord">AI AGENT WORKFLOW</span>
-            <h3>SKILLs →</h3>
-            <p>Pick from 6 bundled AI coding agent SKILLs for spec checks, PR diffs, repair search, and HTML visualization.</p>
+            <span class="coord">04 // AI WORKFLOW</span>
+            <h3>Bundled SKILLs →</h3>
+            <p>Set up Claude Code, Codex, Cursor, or Antigravity in 30 seconds and see <code>archsig-visualize</code> in action.</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
-            <span class="coord">REFERENCE</span>
+            <span class="coord">05 // REFERENCE MANUAL</span>
             <h3>Docs →</h3>
-            <p>Read the full CLI command reference, DSL syntax, static analysis adapters, and TLA+ integration guides.</p>
+            <p>Complete reference for all 16 CLI commands, Unified DSL syntax, 11 practical use cases, and TLA+ integration.</p>
           </a>
         </div>
       </div>
