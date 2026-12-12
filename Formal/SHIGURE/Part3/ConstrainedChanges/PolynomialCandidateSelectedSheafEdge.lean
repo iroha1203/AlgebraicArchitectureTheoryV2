@@ -1,11 +1,11 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedSheafTest
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSelectedCrossChange
 
 /-! # Selecting translated sheaf changes of Theorem 8.6
 
 ## Implementation notes
 
-Apply the finite diagram's native preservation theorem at every test,
-then return to the original named polynomial equations.
+Specialize the same supported change as for comparisons between
+translation indices to the two endpoints of one diagram generator.
 -/
 
 universe u
@@ -32,12 +32,8 @@ variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
 translated primitive conditions of the original sheaf change. -/
 theorem ambientSheafPreserves (Y : Scheme.{u}) (g : Y ⟶ X) :
     PrimitivePreserves (diagramRepresentative (P := P) e)
-      (ambientSheafTest P B Y g) (ambientSheafTest P C Y g) (H.onSort.eval Y g) where
-  total := (H.preserves Y g).total
-  quantity := (H.preserves Y g).quantity
-  relation r := isEmptyElim r
-  partialDomain p := isEmptyElim p
-  partialValue p := isEmptyElim p
+      (ambientSheafTest P B Y g) (ambientSheafTest P C Y g) (H.onSort.eval Y g) :=
+  ambientCrossPreserves (P.interpretation e) H Y g
 
 /-- Theorem 8.6, step 5. The retained components preserve all selected
 replacement terms by closure under the original generator. This works
@@ -45,31 +41,16 @@ for rectangular sheaf maps of arbitrary rank. -/
 theorem selectedSheafPreserves (Y : Scheme.{u}) (g : Y ⟶ X) :
     PrimitivePreserves (diagramSelectedEdge P U trees closed e)
       (selectedSheafTest P U B Y g) (selectedSheafTest P U C Y g)
-      (fun s : Selected.SortName (U e.1) => H.onSort.eval Y g s.val) := by
-  have native := ambientNativePreserves (I := diagramRepresentative (P := P) e)
-    (U := U e.1) (V := U e.2.1) (closed.representative (Quiver.Hom.toPath e.2.2))
-    _ _ _ (ambientSheafPreserves P H Y g)
-  let f := eqToHom (selectedSheafTest_eq P U B Y g) ≫ native.toModelHom ≫
-    (diagramSelectedEdge P U trees closed e).pullback.map
-      (eqToHom (selectedSheafTest_eq P U C Y g).symm)
-  apply (PrimitiveModelMap.preserves_iff_exists_modelHom _).2
-  refine ⟨f, ?_⟩
-  intro s x
-  simp only [f, Model.comp_apply, Model.eqToHom_apply, Interpretation.pullback_map_apply,
-    PrimitivePreserves.toModelHom_apply]
-  rfl
+      (fun s : Selected.SortName (U e.1) => H.onSort.eval Y g s.val) :=
+  selectedCrossPreserves U U (P.interpretation e)
+    (closed.representative (Quiver.Hom.toPath e.2.2)) H Y g
 
 /-- Theorem 8.6, step 5. The selected equation generator takes the
 actual sheaf change to one with the same retained module maps. -/
 def selectedSheafEdge :
     SheafPolynomialChange (diagramSelectedEquationEdge P U trees closed e)
-      (selectedSheafVertex P U B) (selectedSheafVertex P U C) where
-  onSort s := H.onSort s.val
-  preserves Y g := {
-    total := (selectedSheafPreserves P U trees closed H Y g).total
-    quantity := (selectedSheafPreserves P U trees closed H Y g).quantity
-    relation r := isEmptyElim r
-    partialDomain p := isEmptyElim p
-    partialValue p := isEmptyElim p }
+      (selectedSheafVertex P U B) (selectedSheafVertex P U C) :=
+  selectedCrossChange U U (P.interpretation e)
+    (closed.representative (Quiver.Hom.toPath e.2.2)) H
 
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals
