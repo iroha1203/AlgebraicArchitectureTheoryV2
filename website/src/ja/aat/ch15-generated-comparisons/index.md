@@ -7,7 +7,8 @@ katex: true
 title: "第15章 生成比較と正規化"
 heading: "第15章 生成比較と正規化"
 eyebrow: "第V部 · 第15章"
-description: "reading や係数変更により生成される比較射の同値性、正規化、および標準代表の構成を扱う。"
+abstract: "輸送と制限の順序が異なる二つの経路を、随伴から得られる比較射で結ぶ。同型な比較射に冪等正規化を施したときに残る情報を、Karoubi 圏での像の同型として記述する。"
+description: "随伴から生成される比較射、冪等正規化、変更の保存・反映・持ち上げを扱う。"
 order: 170
 llmsLabel: "AAT 第15章: 生成比較と正規化"
 sourcePath: "docs/aat/algebraic_geometric_theory/part_5/chapter_15_generated_comparisons_and_normalization.md"

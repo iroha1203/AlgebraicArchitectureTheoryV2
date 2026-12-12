@@ -7,7 +7,7 @@ katex: true
 title: "Chapter 23: Finite Determination and Minimal Realizations"
 heading: "Chapter 23: Finite Determination and Minimal Realizations"
 eyebrow: "Part VII · Chapter 23"
-abstract: "Investigates finite determination (separation and extension from a single finite reading) and constructs finite algorithms recovering all solutions and comparison morphisms from finite carriers or effective finite matrices. Also analyzes finite-order Artin tests, the impossibility of representing all automorphisms by countable syntax, and the unique reconstruction of minimal linear realizations over arbitrary commutative rings from finite Hankel tables of words of length at most 2N-1."
+abstract: "Investigates finite determination (separation and extension from a single finite reading) and constructs finite algorithms recovering all solutions and comparison morphisms from finite carriers or effective finite matrices. Also analyzes finite-order Artin tests, the impossibility of representing all automorphisms by countable syntax, and the reconstruction of minimal linear realizations over arbitrary commutative rings. Under the reachability and dual observation hypotheses, public words of length at most 2N−1 determine a realization of total rank N up to unique isomorphism."
 description: "Finite determination, executable full-solution reconstruction, finite-order Artin tests, countable syntax obstructions, and Hankel reconstruction of minimal linear realizations in AAT."
 order: 128
 llmsLabel: "AAT Ch. 23: Finite Determination and Minimal Realizations"

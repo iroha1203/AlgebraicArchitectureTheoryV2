@@ -374,4 +374,4 @@ When contexts or coefficients are also changed simultaneously, the corresponding
 
 A structure-preserving morphism $h$ transports state Atoms and graph Atoms via its component maps, and relation Atoms and domain Atoms via Theorem 1.8. In this way, concrete Atom facts are linked to evaluation in the declared language. In the next chapter, we use these same preservation conditions to construct categories of models and pullback functors along theory interpretations.
 
-[Part I](../) · [Common Notation](../notation/) · [Next: Chapter 2 — Semantic Objects and Morphisms](../ch02-models-and-morphisms/)
+[Part I](../#part-i-foundations-of-laws-and-meaning-chapters-13-appendix-a) · [Common Notation](../notation/)

@@ -7,7 +7,7 @@ katex: true
 title: "Chapter 8: Constrained Changes and Diagram Completions — AAT Monograph"
 heading: "Chapter 8: Constrained Changes and Diagram Completions"
 eyebrow: "Part III · Chapter 8"
-abstract: "Formulates constrained change problems by separating syntactic candidates from independently defined admissible changes, proves completeness for finite polynomial families, constructs constrained change families with fixed identifications and diagram completions, and develops paths of one-step changes and state transport."
+abstract: "Formulates constrained change problems by separating syntactic candidates from independently defined admissible changes, proves completeness for bounded-degree polynomial families with finite free carriers and linear state maps, constructs constrained change families with fixed identifications and diagram completions, and develops paths of one-step changes and state transport."
 description: "Chapter 8 of the AAT Monograph: admissibility rules, syntactic vs. semantic change groupoids, polynomial completeness, constrained change families, diagram completions, change paths, and state transport."
 order: 110
 llmsLabel: "AAT Ch. 8: Constrained Changes and Completions"
@@ -681,5 +681,5 @@ Construct concrete repairs from primitive operations for a specified fixed part 
 Construct not only the repair of objects, but also re-identifications preserving Equation (8.2) and naturality of evaluation and recovery.
 When the projection kernel is commutative and satisfies the setup of Chapter 11, Proposition 11.5a constructs an equivalence between the repair groupoid and the constrained change family from primitive group actions, and Theorem 22.5 provides its local reconstruction and naturality of evaluation and recovery. The remaining task is to construct the same correspondence from primitive operations for noncommutative kernels and nonlinear repair actions that fall outside those hypotheses.
 
-[Previous Chapter: Semantic-Preserving Changes and Composition](../ch07-semantic-changes-and-composition/) ·
+[Previous Chapter: Semantics-Preserving Changes and Composition](../ch07-semantic-changes-and-composition/) ·
 [Part III](../) · [Next Chapter: Quotients, Symmetry, and Lifts](../ch09-quotients-symmetry-and-lifts/)

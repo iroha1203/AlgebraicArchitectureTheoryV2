@@ -31,7 +31,7 @@ Algebraic Architecture Theory（AAT）は、Atom と Law によって意味の�
 - [付録D 有限根スキーム・診断次元・降下](appendix-d-finite-roots-and-stalks/)：診断次元の原始実現、幾何点の茎、スペクトル根診断の降下と選択。
 - [付録E 変更経路・移行幅・費用](appendix-e-change-paths-and-costs/)：移行の一時資源、有限グラフの最適語、時間を含む局所費用合成と全比較の再構成。
 - [関連研究と新規性](related-work/)：institution、層の意味論、contextuality、抽象解釈、関手的データ移送、lens、sketch 等との位置づけと比較。
-- [Lean 4 証明状況](status/) および [Formal Anchors 監査索引](formal-anchors/)：`Formal/SHIGURE/` における機械検査状況と定理 ↔ Lean 宣言の対応表。
+- [Lean 4 証明状況](status/) および [Formal Anchors 監査索引](formal-anchors/)：各部の形式化の範囲、代表的な Lean 宣言と公理監査。
 
 ## 全7部24章の構成
 
@@ -100,11 +100,11 @@ reading と係数に沿う輸送、生成される比較と正規化、および
 
 | 問い | 主な構成と証明 |
 | --- | --- |
-| 同じ名前の出現をどこまで同一視し、何を属性として分離すべきか | [最小機能閉包と使用文脈](ch17-occurrence-identity/#172-使用文脈と健全な商)、[補助属性の最小値域](ch17-occurrence-identity/#173-補助属性の最小値域) |
+| 同じ名前の出現をどこまで同一視し、何を属性として分離すべきか | [最小機能閉包](ch17-occurrence-identity/#171-原始出現と機能的な同一視)、[使用文脈](ch17-occurrence-identity/#172-使用文脈と健全な商)、[補助属性の最小値域](ch17-occurrence-identity/#173-補助属性の最小値域) |
 | 欠測や開いた担体から、何が確定し次に何を読むべきか | [補完と超評価](ch18-partial-presentations/#182-超評価と三値評価)、[解の一意性と必要スロット](ch18-partial-presentations/#183-解の量化と必要なスロット)、[局所網羅](ch18-partial-presentations/#184-担体の開領域と局所網羅) |
 | 観測の訂正後に何を保ち、複数の記録のどこを検証すべきか | [無効化錐と射影の不変性](ch19-observation-revision/#192-構造制約から作る無効化錐)、[多源衝突](ch19-observation-revision/#194-多源提示と高次の構造衝突)、[最小由来支持](ch19-observation-revision/#195-検証後に結論を支える最小項目) |
 | 指定した補正や修復全体を比較先から戻せるか | [指定補正・全解・残差](ch16-diagnostic-families/#167-指定した補正をそのまま持ち上げる)、[原始比較と修復のファイバー](ch11-ariadne-relative-repairs/#1110-原始操作の比較と指定修復のファイバー) |
-| 診断は表示変更や局所貼り合わせでどう変わるか | [支持付き細分と実セル交差](ch16-diagnostic-families/#168-支持と整合する表示変更)、[安全性と有限観測幅](ch20-observation-sufficiency/#206-全-law-族に対する安全性と有限幅観測) |
+| 診断は表示変更や局所貼り合わせでどう変わるか | [支持付き細分](ch16-diagnostic-families/#168-支持と整合する表示変更)、[実セル交差](ch16-diagnostic-families/#169-実セル交差による二領域の貼り合わせ)、[安全性と有限観測幅](ch20-observation-sufficiency/#206-全-law-族に対する安全性と有限幅観測) |
 | 修復に必要な情報は構造と範囲によってどう変わるか | [構成可能な層別化](ch21-repair-and-observation/#216-構造パラメータと必要情報の層別化)、[凍結範囲の保存則](ch21-repair-and-observation/#219-凍結範囲と必要情報の三項保存則) |
 | 未定義状態・係数変更・Law の変更は何を変えるか | [単項部分操作の商](ch09-quotients-symmetry-and-lifts/#96-単項部分操作の商と保存切断)、[線形定義域と $\mathrm{Tor}$](ch14-transport-along-readings/#146-線形定義域の交差と値写像)、[Law 生成余法係数](ch12-deformations-and-obstructions/#127-lawが生成する余法係数と指定切断の一次持ち上げ) |
 | 有限の公開語から実現とモジュライを構成できるか | [有限ハンケル表](ch23-finite-determination/#234-有限ハンケル表からの最小実現)、[内在的生成元と Grassmann 表示](ch06-families-and-moduli/#66-入力語による内在的生成元と最小実現) |
@@ -116,6 +116,6 @@ reading と係数に沿う輸送、生成される比較と正規化、および
 | 全域多項式操作のすべての語を有限に判定できるか | [一様語長と安全スキーム](ch24-uniform-finiteness/#244-最大安全状態スキームと係数変更)、[普遍係数の停止算法](ch24-uniform-finiteness/#243-普遍係数と計算可能な一様語長) |
 | どの幅と資源で移行でき、最適経路をどう戻せるか | [移行幅と接続資源](appendix-e-change-paths-and-costs/#e2-law同時変更数一時資源)、[最適経路 groupoid](appendix-e-change-paths-and-costs/#e4-時間を含む局所合成と全最小解) |
 
-## 数学本文の自立性
+## 数学の基礎と参照先
 
-このモノグラフの一次ソース（`docs/aat/algebraic_geometric_theory/`）は自立した数学正典であり、定義、命題、定理、証明を数学本文自身の公理、構成、仮定だけで閉じる。Lean 4 形式化の進捗・宣言アンカー・先行研究との比較は数学本文の外で独立に管理し、[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。
+モノグラフでは[共通記号](notation/)で基礎となる規約を定め、各結果に必要な仮定を明示する。先行研究との比較、Lean 4 での形式化の範囲、対応する宣言は、それぞれ[関連研究と新規性](related-work/)、[Lean 4 証明状況](status/)、[Formal Anchors 監査索引](formal-anchors/) にまとめている。

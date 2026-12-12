@@ -7,7 +7,7 @@ katex: true
 title: "Chapter 18: Partial Presentations, Missing Data, and Open Domains"
 heading: "Chapter 18: Partial Presentations, Missing Data, and Open Domains"
 eyebrow: "Part VI · Chapter 18"
-abstract: "Develops completion fibers of partial presentations with named unobserved slots, compares supervaluation with strong Kleene three-valued evaluation, characterizes required slots and solution quantifiers, and establishes preservation of counterexamples and repairs over open carrier domains."
+abstract: "Develops completion fibers of partial presentations with named unobserved slots, compares supervaluation with strong Kleene three-valued evaluation, characterizes required slots and solution quantifiers, and identifies counterexamples that persist under full substructure embeddings. Examines how external constraints affect the existence and uniqueness of repairs."
 description: "Chapter 18 of the SHIGURE monograph on Algebraic Architecture Theory: named slots, completion fibers, supervaluation vs. three-valued evaluation, open domains, local exhaustiveness, and repair fibers."
 order: 123
 llmsLabel: "AAT Ch. 18: Partial Presentations and Open Domains"

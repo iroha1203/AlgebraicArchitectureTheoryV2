@@ -1,0 +1,202 @@
+{
+  "revision": "db752db3d612342513b0c24edf09f25825c074ef",
+  "parts": [
+    {
+      "number": "I",
+      "items": [
+        {
+          "section": "1.5",
+          "path": "ch01-atoms-laws-theories",
+          "anchor": {
+            "en": "15-observations-and-readings",
+            "ja": "15-観測とreading"
+          },
+          "en": "Reading and shared inputs",
+          "ja": "reading と入力の共有",
+          "declaration": "SHIGURE.Chapter1.AdditionalCoefficientInputs.extra_keeps_original_sharing",
+          "source": "Part1/ReadingExamples.lean#L1405",
+          "audit": "Part1.lean#L104"
+        },
+        {
+          "section": "2.3",
+          "path": "ch02-models-and-morphisms",
+          "anchor": {
+            "en": "23-structure-preserving-morphisms-and-theory-interpretations",
+            "ja": "23-構造保存射と理論の解釈"
+          },
+          "en": "Pullback by name interpretation",
+          "ja": "名前の解釈による引き戻し",
+          "declaration": "SHIGURE.NameOnlyBasicExamples.positive_pullback",
+          "source": "Part1/NameOnlyBasicExamples.lean#L69",
+          "audit": "Part1NameInterpretations.lean#L25"
+        },
+        {
+          "section": "3.3",
+          "path": "ch03-contexts-and-local-models",
+          "anchor": {
+            "en": "33-covers-and-locally-compatible-data",
+            "ja": "33-被覆と局所整合データ"
+          },
+          "en": "Restriction after gluing",
+          "ja": "貼り合わせ後の制限",
+          "declaration": "SHIGURE.DeclarationContext.Match.glue_restrict",
+          "source": "Part1/ContextGluing.lean#L182",
+          "audit": "Part1.lean#L1117"
+        }
+      ]
+    },
+    {
+      "number": "II",
+      "items": [
+        {
+          "section": "B.1",
+          "path": "appendix-b-coefficients-and-descent",
+          "anchor": {
+            "en": "b1-coefficients-and-affine-constructions",
+            "ja": "b1-係数とアフィン構成"
+          },
+          "en": "Idempotents and clopen sets",
+          "ja": "冪等元と開閉集合",
+          "declaration": "SHIGURE.coe_clopenOfIdempotent",
+          "source": "Part2/AffineFoundations.lean#L44",
+          "audit": "Part2Foundations.lean#L50"
+        },
+        {
+          "section": "4.2",
+          "path": "ch04-coefficient-realizations",
+          "anchor": {
+            "en": "42-coalgebras-preserving-copying-and-discarding",
+            "ja": "42-複製消去を保つ余代数"
+          },
+          "en": "Morphisms of copying representations",
+          "ja": "複製表示の射",
+          "declaration": "SHIGURE.Copying.copyingHomEquiv",
+          "source": "Part2/CopyingCoalgebra.lean#L45",
+          "audit": "Part2Foundations.lean#L102"
+        },
+        {
+          "section": "5.3",
+          "path": "ch05-quantities-and-law-geometry",
+          "anchor": {
+            "en": "53-representability-and-recovery-of-ordinary-affine-geometry",
+            "ja": "53-表現と通常のアフィン幾何の回復"
+          },
+          "en": "Representing quantity models",
+          "ja": "量モデルの表現",
+          "declaration": "SHIGURE.Quantities.Presentation.modelAlgHomEquiv",
+          "source": "Part2/Quantities/Representation.lean#L62",
+          "audit": "Part2Foundations.lean#L1123"
+        },
+        {
+          "section": "6.4",
+          "path": "ch06-families-and-moduli",
+          "anchor": {
+            "en": "64-frames-automorphisms-and-quotient-stacks",
+            "ja": "64-フレーム自己同型商スタック"
+          },
+          "en": "Points of a relative representation",
+          "ja": "相対表示の点",
+          "declaration": "SHIGURE.Copying.RelativeRepresentation.pointEquiv_apply",
+          "source": "Part2/Quotient/FrameNativeActions.lean#L98",
+          "audit": "Part2QuotientAndStack.lean#L591"
+        },
+        {
+          "section": "6.5",
+          "path": "ch06-families-and-moduli",
+          "anchor": {
+            "en": "65-relative-spec-and-conditions-for-representability",
+            "ja": "65-相対specと表示の成立条件"
+          },
+          "en": "Quantity models on an affine chart",
+          "ja": "アフィンチャート上の量モデル",
+          "declaration": "SHIGURE.StackQuantities.quantityModelsAlgHomEquiv",
+          "source": "Part2/StackQuantities/QuantityLaws.lean#L891",
+          "audit": "Part2MinimalAndMarked.lean#L1164"
+        },
+        {
+          "section": "6.6",
+          "path": "ch06-families-and-moduli",
+          "anchor": {
+            "en": "66-intrinsic-generators-from-input-words-and-minimal-realizations",
+            "ja": "66-入力語による内在的生成元と最小実現"
+          },
+          "en": "Sharpness of the reachability bound",
+          "ja": "到達語長の上界の最良性",
+          "declaration": "SHIGURE.Minimal.SharpnessExample.bound_is_sharp",
+          "source": "Part2/Minimal/SharpnessExample.lean#L79",
+          "audit": "Part2MinimalAndMarked.lean#L321"
+        }
+      ]
+    },
+    {
+      "number": "III",
+      "items": [
+        {
+          "section": "7.3",
+          "path": "ch07-semantic-changes-and-composition",
+          "anchor": {
+            "en": "73-the-functor-of-all-changes-and-comparison-presentations",
+            "ja": "73-すべての変更からなる関手と比較表示"
+          },
+          "en": "Source of a change",
+          "ja": "変更の始域",
+          "declaration": "SHIGURE.SemanticChanges.source_change",
+          "source": "Part3/SemanticChanges/ChangeCategory.lean#L44",
+          "audit": "Part3SemanticChanges.lean#L673"
+        },
+        {
+          "section": "7.5",
+          "path": "ch07-semantic-changes-and-composition",
+          "anchor": {
+            "en": "75-conditions-for-geometric-representation-and-recovery-of-original-changes",
+            "ja": "75-幾何的表現の条件と元の変更への回復"
+          },
+          "en": "Effective descent for polynomial realizations",
+          "ja": "多項式実現の有効降下",
+          "declaration": "SHIGURE.PolynomialRealizations.fppfPolynomialComparison_isEquivalence",
+          "source": "Part3/SemanticChanges/PolynomialRealizations/SheafPolynomialEffectiveDescent.lean#L66",
+          "audit": "Part3PolynomialEffectiveDescent.lean#L196"
+        },
+        {
+          "section": "8.3",
+          "path": "ch08-constrained-changes-and-completions",
+          "anchor": {
+            "en": "83-completions-preserving-fixed-diagrams-and-trivializations",
+            "ja": "83-固定図式と自明化を保つ補完の全体"
+          },
+          "en": "Diagram completions as a categorical pullback",
+          "ja": "図式補完の圏論的引き戻し",
+          "declaration": "SHIGURE.ConstrainedChanges.diagramCompletionTwoFiberEquivalence",
+          "source": "Part3/ConstrainedChanges/DiagramCompletionBase.lean#L50",
+          "audit": "Part3QuotientsSymmetry.lean#L285"
+        },
+        {
+          "section": "9.2",
+          "path": "ch09-quotients-symmetry-and-lifts",
+          "anchor": {
+            "en": "92-the-interval-of-quotient-repairs-and-composition-of-requirements",
+            "ja": "92-商修復の区間と要求の合成"
+          },
+          "en": "Classification of quotient repairs",
+          "ja": "商修復の分類",
+          "declaration": "SHIGURE.QuotientsSymmetry.quotientRepairEquivalence",
+          "source": "Part3/QuotientsSymmetry/QuotientRepairs.lean#L257",
+          "audit": "Part3QuotientsSymmetry.lean#L164"
+        },
+        {
+          "section": "9.5",
+          "path": "ch09-quotients-symmetry-and-lifts",
+          "anchor": {
+            "en": "95-lift-fibers-and-coherence-of-choices",
+            "ja": "95-持ち上げのファイバーと選択の整合"
+          },
+          "en": "A group extension with no section",
+          "ja": "群切断が存在しない例",
+          "declaration": "SHIGURE.AbelianKernelLifts.CyclicFour.cyclic_four_no_two_cycle_section_of_obstruction",
+          "source": "Part3/QuotientsSymmetry/AbelianKernelExamples.lean#L154",
+          "audit": "Part3QuotientsSymmetry.lean#L611"
+        }
+      ]
+    }
+  ]
+}

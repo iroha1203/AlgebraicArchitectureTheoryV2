@@ -187,7 +187,7 @@ When a family of finite declaration fragments covers $U$, Theorems 3.4 and 3.5 a
 By contrast, whether a compatible family of finite value fragments fully recovers global models and morphisms is nontrivial, leading to the following problem:
 
 **Problem 3.9 (Complete Description by Finite Value Fragments).**
-For a small theory $\mathbb T$, give a finite restriction scheme specifying state samples, queries, admissible finite values, and their preserving maps from primitive data. Let the index set of finite fragments be a directed set $I$, and construct for each $i\in I$ a category $\mathcal F_i$ of local data and preserving maps, forgetful functors $r_{ji}:\mathcal F_j\to\mathcal F_i$ for $i\le j$, and restriction functors $r_i:\mathcal A_{\mathbb T}\to\mathcal F_i$ from global models, satisfying unit/composition laws for $r_{ji}$ and compatibility $r_{ji}r_j=r_i$. Importantly, each category $\mathcal F_i$ must be defined independently from the consistency conditions of its finite schema, not replaced by the image already coming from global models.
+For a small theory $\mathbb T$, give a finite restriction scheme specifying state samples, queries, admissible finite values, and their preserving maps from primitive data. Let the index set of finite fragments be a directed set $I$, and construct for each $i\in I$ a category $\mathcal F_i$ of local data and preserving maps, forgetful functors $r_{ji}:\mathcal F_j\to\mathcal F_i$ for $i\le j$, and restriction functors $r_i:\mathcal A_{\mathbb T}\to\mathcal F_i$ from global models, satisfying unit/composition laws for $r_{ji}$ and compatibility $r_{ji}r_j=r_i$. Define each category $\mathcal F_i$ from the consistency conditions of its finite schema, independently of global realizability. Include all locally consistent data, even when their global realizability is unknown.
 
 Under this setting, find conditions—in terms of operation arities, query coverage, output witnesses, and carrier/support conditions—under which both of the following hold:
 
@@ -208,7 +208,7 @@ is essentially surjective and fully faithful, where the inverse-limit category o
 The next example shows that even when every finite fragment is realizable as an observation of a global model, if output witnesses or supports keep escaping beyond each finite stage, totality or finite-support conditions can be lost in the limit.
 
 **Example 3.10 (Loss of Totality from Finite Answers).**
-Fix the carrier $\mathbb N$ and consider a total operation $f:\mathbb N\to\mathbb N$. For each $n\ge 0$, take the finite fragment answering both true and false to all graph queries on the finite grid $Q_n=\{0,\ldots,n\}^2$. In the finite table $F_n$, answer true to $(i,j)\in Q_n$ if and only if $i\ge 1$ and $j=i$. The tables $(F_n)$ are strictly compatible under table truncation, and each $F_n$ individually is realized as the observation of the total map
+Fix the carrier $\mathbb N$ and consider a total operation $f:\mathbb N\to\mathbb N$. For each $n\ge 0$, take the finite fragment that records the answer (true or false) to each graph query on the finite grid $Q_n=\{0,\ldots,n\}^2$. In the finite table $F_n$, answer true to $(i,j)\in Q_n$ if and only if $i\ge 1$ and $j=i$. The tables $(F_n)$ are strictly compatible under table truncation, and each $F_n$ individually is realized as the observation of the total map
 
 **Equation (3.7)**
 
@@ -261,4 +261,4 @@ Meanwhile, $B_W$ is isomorphic to the localized ring $\mathbb Q[x,x^{-1}]$ (with
 
 In Part I we have constructed the language of signatures and Laws, the semantic category of models and all structure-preserving morphisms, pullbacks along theory interpretations, and strict assembly of objects and morphisms over declaration covers. Coefficient realizations and geometric representations from Part II onward take these objects as input; descent via isomorphisms continues in [Chapter 10](../ch10-descent-of-realizations-and-changes/), reconstruction from compatible families of finite value fragments in [Chapter 13](../ch13-fragments-and-globalization/) and [Chapter 22](../ch22-reconstruction-from-local-models/), and finite determination in [Chapter 23](../ch23-finite-determination/).
 
-[Previous: Chapter 2](../ch02-models-and-morphisms/) · [Part I](../) · [Common Notation](../notation/) · [Monograph Overview](../)
+[Part I](../#part-i-foundations-of-laws-and-meaning-chapters-13-appendix-a) · [Common Notation](../notation/)

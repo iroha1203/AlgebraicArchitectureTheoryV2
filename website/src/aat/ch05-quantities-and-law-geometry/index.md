@@ -246,5 +246,4 @@ Depending on the base ring and the data, regular extensions may fail to be uniqu
 
 The classification of Theorem 5.11 also directly detects insufficient information in the chosen tuple of quantities: if there exist $d,d'$ with $q(d)=q(d')$ and $\varepsilon(d)\ne\varepsilon(d')$, then no polynomial can return two distinct values on the same input, so $E(k)$ is empty. Moreover, when comparing extensions across multiple contexts, the condition that the pullback of native expressions via Theorem 5.8 agrees with the extending polynomial can be imposed as coefficient equations at the universal tuple.
 
-[Part II](../) · [Notation](../notation/) ·
-[Next chapter: Families of Structures and Moduli of Realizations](../ch06-families-and-moduli/)
+[Part II](../#part-ii-families-of-realizations-and-law-geometry-chapters-46-appendix-b) · [Common Notation](../notation/)

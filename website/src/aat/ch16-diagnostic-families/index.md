@@ -442,7 +442,7 @@ By exactness, $H^1(r)$ is injective if and only if $H^0(\rho)$ is surjective, an
 This comparison is given by restriction maps from the post-coalescence block to the two pre-coalescence blocks; rather than assuming a specialization morphism exists automatically between arbitrary realizations, it is a comparison obtained from the union and intersection of fixed supports.
 When three or more values coalesce simultaneously, for each cell we take the finite set of blocks containing it and form the alternating complex of all their intersections. Choosing a vertex of the index set gives a contracting homotopy showing that the augmented complex is exact on each cell, yielding a finite Mayer–Vietoris complex using all intersections. Moreover, maps returning to the union via different orders of coalescence are all restrictions to the same cells, so the comparisons commute.
 
-**Example 16.11 (A semantic-preserving family of ledgers and a jump in diagnostics).**
+**Example 16.11 (A semantics-preserving family of ledgers and a jump in diagnostics).**
 Take the base $B=\mathrm{Spec}\,k[t]$, and on the split ledger $R^2$ define the public quantity $q(x,y)=x$ and the operation $\mathrm{apply}_t(u)(x,y)=(x+u,y+tu)$.
 The map $h_t(x,y)=(x,y+tx)$ has inverse $h_t^{-1}(x,y)=(x,y-tx)$ and satisfies $h_t\mathrm{apply}_0=\mathrm{apply}_t h_t$ and $qh_t=q$.
 Thus this family admits a semantic isomorphism preserving the public quantity across all parameters $t$.

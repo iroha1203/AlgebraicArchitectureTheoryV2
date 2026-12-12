@@ -7,8 +7,8 @@ katex: true
 title: "Chapter 9: Quotients, Symmetry, and Classification of Lifts — AAT Monograph"
 heading: "Chapter 9: Quotients, Symmetry, and Classification of Lifts"
 eyebrow: "Part III · Chapter 9"
-abstract: "Classifies quotient repairs via intervals of operational congruences, representative selections via splittings of preserving idempotents, and lifts of visible symmetries via holonomy equations, centralizers, and abelian-kernel group extensions."
-description: "Complete classification of quotients, preserving sections, holonomy centralizers, lifts of visible changes, partial-operation quotients, and final behavioral realizations in AAT."
+abstract: "Classifies quotients and choices of representatives for unary operations. For invertible protocols, holonomy equations describe individual lifts of visible changes. Group extensions capture the additional requirement that the choices respect composition."
+description: "Quotients and operation-preserving sections for unary operations, including partial operations with domain preservation and reflection, and individual lifts of visible symmetries for invertible protocols."
 order: 111
 llmsLabel: "AAT Ch. 9: Quotients, Symmetry, and Lifts"
 sourcePath: "docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md"

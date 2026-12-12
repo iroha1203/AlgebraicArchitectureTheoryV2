@@ -253,5 +253,4 @@ This proposition distinguishes between a family of morphisms natural over all co
 
 In summary, the copying scheme transports any positive Law of any native structure onto sheaves, whereas the tensor scheme uses identities satisfying Proposition 4.10 or Laws verified separately together with their primitive domains. In Chapter 5 we vary quantities independently while keeping the state structure fixed, and in Chapter 6 we vary the finite locally free tensor realizations themselves.
 
-[Part II](../) · [Notation](../notation/) ·
-[Next chapter: Relative Geometry Arising from Quantities and Laws](../ch05-quantities-and-law-geometry/)
+[Part II](../#part-ii-families-of-realizations-and-law-geometry-chapters-46-appendix-b) · [Common Notation](../notation/)
