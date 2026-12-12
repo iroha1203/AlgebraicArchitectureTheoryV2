@@ -51,25 +51,33 @@
 <pre><span class="tok-muted">// schemas/billing.atoms</span>
 <span class="tok-kw">schema</span> <span class="tok-type">Billing</span> <span class="tok-kw">version</span> 1 {
   <span class="tok-kw">entity</span> Invoice <span class="tok-str">"invoice"</span> {
-    subtotal: <span class="tok-type">Q</span>; discount: <span class="tok-type">Q</span>; total: <span class="tok-type">Q</span>;
+    subtotal: <span class="tok-type">Q</span> <span class="tok-str">"gross amount"</span>;
+    discount: <span class="tok-type">Q</span> <span class="tok-str">"discount"</span>;
+    total: <span class="tok-type">Q</span> <span class="tok-str">"net total"</span>;
   }
 }
 
 <span class="tok-muted">// laws/billing.law</span>
 <span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
   <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
+  }
+  <span class="tok-kw">change</span> adjust_discount(i: Invoice, dd: <span class="tok-type">Q</span>) {
+    <span class="tok-kw">fix</span> i.subtotal; <span class="tok-kw">fix</span> i.total;
+    <span class="tok-kw">allow</span> i.discount = i.discount + dd;
   }
 }</pre>
             </div>
 
             <div class="arch-tab-panel" data-panel="cli" hidden>
-<pre><span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
-<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
+<pre><span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>     BillingRules.balanced(inv1)  <span class="tok-muted">src/billing.ts:1-4 (1000 - 300 != 800)</span>
 
-<span class="tok-muted">$ archsig solve --workspace archsig.workspace --optimize</span>
-<span class="tok-type">✓ candidate #1</span>  inv_1.total := 700     <span class="tok-muted">変更コスト 1 · BillingRules 維持</span>
-<span class="tok-type">✓ candidate #2</span>  inv_1.discount := 200  <span class="tok-muted">変更コスト 1 · BillingRules 維持</span></pre>
+<span class="tok-muted">$ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H</span>
+<span class="tok-type">[ESTABLISHED]</span> handle h_sol_XXXXXX  <span class="tok-muted">dd = -100 (inv1.discount := 200) · BillingRules 維持</span>
+
+<span class="tok-muted">$ archsig verify --on h_sol_XXXXXX#0 -H</span>
+<span class="tok-type">[ESTABLISHED]</span> BillingRules.balanced(inv1)  <span class="tok-muted">exit 0 · 監査証跡を保存</span></pre>
             </div>
 
             <div class="arch-tab-panel" data-panel="skills" hidden>
@@ -83,11 +91,11 @@
 
             <div class="arch-tab-panel" data-panel="tla" hidden>
 <pre><span class="tok-muted"># 状態遷移と並行動作を TLA+ へ出力して TLC モデル検査</span>
-$ archsig tla export --workspace archsig.workspace --out tla/
+$ archsig tla export --out tla/
 <span class="tok-type">✓ exported</span>  tla/OrderFlow.tla  tla/OrderFlow.cfg
 
 <span class="tok-muted"># TLC の合格結果や反例トレースを来歴つきで取り込み</span>
-$ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
+$ archsig tla ingest --trace tla/tlc-out.json
 <span class="tok-type">✓ ingested</span>  provenance=tlc_model_check · linked to archsig.lock</pre>
             </div>
           </div>
@@ -130,7 +138,7 @@ $ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
           <div class="cap-cell">
             <span class="coord">03 // ARIADNE REPAIR SEARCH</span>
             <h3>Law を保つ最小修復候補の探索と不能原因の診断</h3>
-            <p>固定部分と変更許可範囲を宣言すると、すべての Law を満たす具体候補を列挙・最適化。解がない場合は <code>--diagnose</code> / <code>--why-not</code> で原因を特定します。</p>
+            <p>固定部分と変更許可範囲を宣言すると、すべての Law を満たす具体候補を列挙・最適化。解がない場合は <code>--diagnose</code> / <code>--why-not</code> で原因を特定し、将来要求耐性や変更後差分も解析します。</p>
             <div class="cmd-chips">
               <span class="cmd-chip">archsig solve --optimize</span>
               <span class="cmd-chip">--diagnose</span>
@@ -158,16 +166,67 @@ $ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
         <h2 style="margin: 8px 0 6px; font-size: 1.65rem;">「未観測」と「問題なし（0）」を決して混同しない。</h2>
         <div class="verdict-strip">
           <div class="verdict-card">
-            <span class="status-pill status-verified"><span class="status-dot"></span>verified · 青磁</span>
-            <p>必要な Atom がすべて観測され、選択した Law の成立が監査可能な証拠つきで確定した状態。</p>
+            <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
+            <p>必要な Atom がすべて観測され、選択した Law の成立または実行可能な修復候補が監査可能な証拠つきで確定した状態。</p>
           </div>
           <div class="verdict-card">
-            <span class="status-pill status-violated"><span class="status-dot"></span>violated · 朱</span>
-            <p>1始まりのソース行範囲と来歴つきで、Law に反する具体的反例が確定した状態。</p>
+            <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
+            <p>1始まりのソース行範囲と来歴つきで、Law 違反・競合・不成立条件が具体的に確定した状態。</p>
           </div>
           <div class="verdict-card">
-            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · 山吹</span>
-            <p>判定に必要な観測が不足。推測で埋めず、<code>plan-obs</code> で次に読むべき最小スロットを提示します。</p>
+            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
+            <p>判定に必要な観測が不足または適用範囲外。推測で埋めず、<code>plan-obs</code> で次に読むべき最小スロットを提示します。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-light-band surface-arch-light">
+      <div class="arch-shell">
+        <div class="arch-section-head">
+          <div>
+            <span class="coord">MAP // SEC. 03 — EXPLORE ARCHSIG {{ site.archsigVersion }}</span>
+            <h2>まずは PRD 1 枚から、あるいは設計の深部へ。</h2>
+          </div>
+          <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
+        </div>
+
+        <div class="cap-grid">
+          <div class="cap-cell">
+            <span class="coord">POSITIONING</span>
+            <h3>Why ArchSig?</h3>
+            <p>静的解析・LLM 単体レビュー・TLA+/Alloy 等の形式手法・Lean 定理証明との違いと、SHIGURE エンジンが担う計算の役割を整理します。</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="why/" style="text-decoration:none;">Why ArchSig を読む →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">DESIGN &amp; ENGINE</span>
+            <h3>アーキテクチャ：Unified DSL と SHIGURE エンジン</h3>
+            <p>三層分離、Unified DSL（<code>.atoms</code>・<code>.law</code> 7 プリミティブ・<code>.archmap</code>）、<code>archsig.lock</code> SSOT、Rust 製 SHIGURE エンジンの内部構造を解説します。</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="architecture/" style="text-decoration:none;">アーキテクチャを見る →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">HANDS-ON</span>
+            <h3>クイックスタート（最初の15分）</h3>
+            <p>バンドル検証・31 ケースのスモークテストから、billing 不変条件の <code>init</code> → <code>verify</code> → <code>solve</code> → <code>diff</code> までを一周します。</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="quickstart/" style="text-decoration:none;">15 分デモを始める →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">AI AGENT WORKFLOW</span>
+            <h3>同梱 SKILL 6本と可視化ガイド</h3>
+            <p>日常チェック・PR 差分・設計探索・TLA+ 連携・Layer 1 コード＋Layer 2+ 幾何の単体 HTML 可視化（<code>archsig-visualize</code>）の使い分けを案内します。</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="skills/" style="text-decoration:none;">6 本の SKILL を見る →</a>
+              <a class="cmd-chip" href="docs/" style="text-decoration:none;">技術ドキュメント →</a>
+            </div>
           </div>
         </div>
       </div>

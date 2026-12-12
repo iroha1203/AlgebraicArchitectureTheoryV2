@@ -51,25 +51,33 @@
 <pre><span class="tok-muted">// schemas/billing.atoms</span>
 <span class="tok-kw">schema</span> <span class="tok-type">Billing</span> <span class="tok-kw">version</span> 1 {
   <span class="tok-kw">entity</span> Invoice <span class="tok-str">"invoice"</span> {
-    subtotal: <span class="tok-type">Q</span>; discount: <span class="tok-type">Q</span>; total: <span class="tok-type">Q</span>;
+    subtotal: <span class="tok-type">Q</span> <span class="tok-str">"gross amount"</span>;
+    discount: <span class="tok-type">Q</span> <span class="tok-str">"discount"</span>;
+    total: <span class="tok-type">Q</span> <span class="tok-str">"net total"</span>;
   }
 }
 
 <span class="tok-muted">// laws/billing.law</span>
 <span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
   <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total &amp;&amp; i.total &gt;= 0
+    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
+  }
+  <span class="tok-kw">change</span> adjust_discount(i: Invoice, dd: <span class="tok-type">Q</span>) {
+    <span class="tok-kw">fix</span> i.subtotal; <span class="tok-kw">fix</span> i.total;
+    <span class="tok-kw">allow</span> i.discount = i.discount + dd;
   }
 }</pre>
             </div>
 
             <div class="arch-tab-panel" data-panel="cli" hidden>
-<pre><span class="tok-muted">$ archsig verify --workspace archsig.workspace</span>
-<span class="tok-err">✗ violated</span>     balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (1000 - 300 != 800)</span>
+<pre><span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
+<span class="tok-err">[REFUTED]</span>     BillingRules.balanced(inv1)  <span class="tok-muted">src/billing.ts:1-4 (1000 - 300 != 800)</span>
 
-<span class="tok-muted">$ archsig solve --workspace archsig.workspace --optimize</span>
-<span class="tok-type">✓ candidate #1</span>  inv_1.total := 700     <span class="tok-muted">cost: 1 edit · preserves BillingRules</span>
-<span class="tok-type">✓ candidate #2</span>  inv_1.discount := 200  <span class="tok-muted">cost: 1 edit · preserves BillingRules</span></pre>
+<span class="tok-muted">$ archsig solve --change BillingRules.adjust_discount --snapshot v1 -H</span>
+<span class="tok-type">[ESTABLISHED]</span> handle h_sol_XXXXXX  <span class="tok-muted">dd = -100 (inv1.discount := 200) · preserves BillingRules</span>
+
+<span class="tok-muted">$ archsig verify --on h_sol_XXXXXX#0 -H</span>
+<span class="tok-type">[ESTABLISHED]</span> BillingRules.balanced(inv1)  <span class="tok-muted">exit 0 · auditable evidence saved</span></pre>
             </div>
 
             <div class="arch-tab-panel" data-panel="skills" hidden>
@@ -83,11 +91,11 @@
 
             <div class="arch-tab-panel" data-panel="tla" hidden>
 <pre><span class="tok-muted"># Export guarded transitions to TLA+ for TLC model checking</span>
-$ archsig tla export --workspace archsig.workspace --out tla/
+$ archsig tla export --out tla/
 <span class="tok-type">✓ exported</span>  tla/OrderFlow.tla  tla/OrderFlow.cfg
 
 <span class="tok-muted"># Ingest TLC pass or counterexample trace back with provenance</span>
-$ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
+$ archsig tla ingest --trace tla/tlc-out.json
 <span class="tok-type">✓ ingested</span>  provenance=tlc_model_check · linked to archsig.lock</pre>
             </div>
           </div>
@@ -119,7 +127,7 @@ $ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
           <div class="cap-cell">
             <span class="coord">02 // MULTI-PR &amp; MIGRATION COMPOSITION</span>
             <h3>Compose Concurrent PRs &amp; Staged Migrations</h3>
-            <p>Test whether concurrent PRs from multiple teams or AI agents merge safely under preserved Laws, verify internal replacements, and validate staged migrations.</p>
+            <p>Test whether concurrent PRs from multiple teams or AI agents merge safely under preserved Laws, verify internal replacements behind fixed boundaries, and validate staged migrations.</p>
             <div class="cmd-chips">
               <span class="cmd-chip">archsig compose --merge</span>
               <span class="cmd-chip">--assemble</span>
@@ -130,7 +138,7 @@ $ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
           <div class="cap-cell">
             <span class="coord">03 // ARIADNE REPAIR SEARCH</span>
             <h3>Search Minimal Repairs &amp; Diagnose Obstructions</h3>
-            <p>Declare what stays fixed and what may change. Enumerate valid repairs, optimize edit scope, diagnose unsatisfiable constraints, and inspect post-edit impact.</p>
+            <p>Declare what stays fixed and what may change. Enumerate valid repairs, optimize edit scope, diagnose unsatisfiable constraints, check future-requirement resilience, and inspect post-edit impact.</p>
             <div class="cmd-chips">
               <span class="cmd-chip">archsig solve --optimize</span>
               <span class="cmd-chip">--diagnose</span>
@@ -158,16 +166,67 @@ $ archsig tla ingest --trace tla/tlc-out.json --workspace archsig.workspace
         <h2 style="margin: 8px 0 6px; font-size: 1.65rem;">Measured zero is never confused with unmeasured.</h2>
         <div class="verdict-strip">
           <div class="verdict-card">
-            <span class="status-pill status-verified"><span class="status-dot"></span>verified · 青磁</span>
-            <p>All required Atoms observed and every selected Law holds with inspectable audit evidence.</p>
+            <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
+            <p>All required Atoms observed and every selected Law holds (or feasible repair candidates exist) with inspectable audit evidence.</p>
           </div>
           <div class="verdict-card">
-            <span class="status-pill status-violated"><span class="status-dot"></span>violated · 朱</span>
-            <p>Concrete counterexample found with exact 1-based source line ranges and provenance.</p>
+            <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
+            <p>Concrete counterexample, conflict, or unsatisfiable condition found with exact 1-based source line ranges and provenance.</p>
           </div>
           <div class="verdict-card">
-            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · 山吹</span>
-            <p>Required observations are missing. ArchSig refuses to guess and emits minimal next slots via <code>plan-obs</code>.</p>
+            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
+            <p>Required observations are missing or outside applicability bounds. ArchSig refuses to guess and emits minimal next slots via <code>plan-obs</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arch-light-band surface-arch-light">
+      <div class="arch-shell">
+        <div class="arch-section-head">
+          <div>
+            <span class="coord">MAP // SEC. 03 — EXPLORE ARCHSIG {{ site.archsigVersion }}</span>
+            <h2>Start from a single PRD, or dive into the architecture.</h2>
+          </div>
+          <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
+        </div>
+
+        <div class="cap-grid">
+          <div class="cap-cell">
+            <span class="coord">POSITIONING</span>
+            <h3>Why ArchSig?</h3>
+            <p>Compare ArchSig and the SHIGURE engine with static analyzers, standalone LLM reviews, TLA+/Alloy formal methods, and Lean theorem proving.</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="why/" style="text-decoration:none;">Read Why ArchSig →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">DESIGN &amp; ENGINE</span>
+            <h3>Architecture: Unified DSL &amp; SHIGURE Engine</h3>
+            <p>Inspect the three-layer separation, the Unified DSL (<code>.atoms</code>, <code>.law</code> 7 primitives, <code>.archmap</code>), <code>archsig.lock</code> SSOT, and the Rust SHIGURE computation core.</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="architecture/" style="text-decoration:none;">Explore Architecture →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">HANDS-ON</span>
+            <h3>Quick Start (First 15 Minutes)</h3>
+            <p>Verify the release bundle, run the 31-case smoke test, and walk through the full billing invariant cycle from <code>init</code> to <code>verify</code>, <code>solve</code>, and <code>diff</code>.</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="quickstart/" style="text-decoration:none;">Start 15-Min Walkthrough →</a>
+            </div>
+          </div>
+
+          <div class="cap-cell">
+            <span class="coord">AI AGENT WORKFLOW</span>
+            <h3>6 Bundled SKILLs &amp; Visualization</h3>
+            <p>Pick the right SKILL for daily checks, PR diffs, design exploration, TLA+ bridging, or interactive Layer 1 + Layer 2+ HTML visualization with <code>archsig-visualize</code>.</p>
+            <div class="cmd-chips">
+              <a class="cmd-chip" href="skills/" style="text-decoration:none;">Browse 6 SKILLs →</a>
+              <a class="cmd-chip" href="docs/" style="text-decoration:none;">Technical Docs →</a>
+            </div>
           </div>
         </div>
       </div>
