@@ -19,12 +19,6 @@ llmsLabel: "ArchSig Architecture: Unified DSL, UnifiedIR & SHIGURE Engine (JA)"
     <h1 class="arch-display arch-display-ja">ArchSig を支える 2 つの柱。<br><span class="arch-accent">言語横断の Unified DSL と、Rust 製 SHIGURE エンジン。</span></h1>
     <p class="arch-manifesto-sub">型チェッカ・実行トレース・<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> で集めた事実を言語横断の <strong>Unified DSL</strong> に書き、単一バイナリの Rust 製 <strong>SHIGURE エンジン</strong>内部で 8 要素の不変な <code>UnifiedIR</code> へコンパイルして計算します。</p>
 
-    <div class="arch-stat-row" aria-label="ArchSig v0.6.0 の 2 本柱">
-      <div class="arch-stat"><span class="arch-stat-val">3 つの DSL ファイル</span><span class="arch-stat-label"><code>.atoms</code> 語彙 · <code>.law</code> ルール · <code>.archmap</code> 行範囲付き事実</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">8 要素 UnifiedIR</span><span class="arch-stat-label"><code>archsig-lang</code> と <code>archsig-ir</code> が降下する不変の中間表現</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">25 バックエンド</span><span class="arch-stat-label">厳密 <code>Z</code>/<code>Q</code>/<code>Fp</code>・Gröbner・Ariadne・木分解 DP（Lean 根拠）</span></div>
-      <div class="arch-stat"><span class="arch-stat-val">8 Rust クレート</span><span class="arch-stat-label">外部ランタイム不要の単一バイナリ、正規 JSON ＋ <code>-H</code> 要約</span></div>
-    </div>
 
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体パイプライン図：1. 実コード、2. 観測層、3. 統一 DSL（.atoms / .law / .archmap）、4. SHIGURE エンジン、5. 監査可能出力と TLA+ 連携">
       <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
