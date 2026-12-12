@@ -11,14 +11,8 @@ namespace SHIGURE.PolynomialRealizations.FixedShared
 
 open CategoryTheory
 
-/-- Substitute the ambient context comparison into the square for a refixed arrow. -/
-theorem readMixedArrow {C : Type*} [Category* C] {A B D E : C}
-    {a : A ⟶ B} {b : B ⟶ E} {c c' : A ⟶ D} {d : D ⟶ E}
-    (square : a ≫ b = c ≫ d) (read : c = c') :
-    a ≫ b = c' ≫ d :=
-  square.trans (congrArg (fun k => k ≫ d) read)
-
-/-- A mixed unit square follows from the two unit squares at its endpoints. -/
+/-- A mixed unit square follows from the two unit squares at its endpoints.
+API for Theorem 7.6 using the two inclusions of Construction 7.4. -/
 theorem refixedContextUnit {C D : Type*} [Category* C] [Category* D]
     (R : D ⥤ C) {A B : C} {X Y Z : D}
     (a : A ≅ B) (b : X ⟶ Y) (c : B ⟶ R.obj Y) (v : Y ⟶ Z) (u : B ⟶ R.obj Z)
@@ -31,7 +25,8 @@ theorem refixedContextUnit {C D : Type*} [Category* C] [Category* D]
   rw [← Category.assoc, read, Category.assoc, ← R.map_comp, readV, nativeSquare, readU]
 
 /-- Paste the two mixed comparisons through both successive refixes.
-The upper and lower compositors are allowed to be nontrivial maps. -/
+The upper and lower compositors are allowed to be nontrivial maps.
+API for Theorem 7.6 using the two inclusions of Construction 7.4. -/
 theorem refixedContextTower {C D E H : Type*}
     [Category* C] [Category* D] [Category* E] [Category* H]
     (P : D ⥤ C) (R : H ⥤ E) (F : C ⥤ E) (G : D ⥤ H)

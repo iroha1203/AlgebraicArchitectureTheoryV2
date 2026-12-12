@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedNativeContextComponents
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedNativeContextVertical
 
 /-! # Native polynomial context unit on complete total categories
 
@@ -15,31 +15,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Pseudofunctor Opposite Sema
 open SheafContextFamilies NativeFixedReduct NativeSetFixedTheory LocallyFreePolynomialModels
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
-/-- Read a vertical comparison after applying a strong row map. This applies
-to the coefficient unit and compositor and to the context comparison. -/
-theorem map_verticalComparison {J : Type j} [Category.{h} J]
-    {F G : Jᵒᵖ ⥤ Cat.{v,u}} (α : F.toPseudoFunctor' ⟶ G.toPseudoFunctor')
-    (i : J) {A B : F.obj (op i)}
-    {a : (⟨i, A⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨i, B⟩} {H : A ⟶ B}
-    (read : a = verticalArrow F i H) :
-    (CoGrothendieck.map α).map a =
-      verticalArrow G i ((α.app ⟨op i⟩).toFunctor.map H) := by
-  rw [read]
-  exact map_verticalArrow (F := F) (G := G) α i H
-
-/-- A unit rectangle of the original models gives the same rectangle on
-their original vertical total arrows. -/
-theorem verticalUnitSquare {J : Type j} [Category.{h} J]
-    (F : Jᵒᵖ ⥤ Cat.{v,u}) (i : J) {A B C : F.obj (op i)}
-    {a : (⟨i, A⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨i, B⟩}
-    {b : (⟨i, B⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨i, C⟩}
-    {c : (⟨i, A⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨i, C⟩}
-    {a' : A ⟶ B} {b' : B ⟶ C} {c' : A ⟶ C}
-    (h₁ : a = verticalArrow F i a') (h₂ : b = verticalArrow F i b')
-    (h₃ : c = verticalArrow F i c') (square : a' ≫ b' = c') : a ≫ b = c := by
-  rw [h₁, h₂, h₃, verticalArrow_comp, square]
-
-/-- The unit uses the original module unit at every retained sort. -/
+/-- The unit uses the original module unit at every retained sort.
+Unit part of Theorem 7.6 in the polynomial mode of Setting 7.1. -/
 theorem originalUnitFiber {P : PrimitivePresentation.{u}}
     [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial]
     {U V : DeclarationContext P} (inside : U ≤ V) (S : Scheme.{u})
@@ -57,7 +34,8 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 /-- At a single theory index read the assembled coefficient unit in the
-original model category before applying the context transformation. -/
+original model category before applying the context transformation.
+Unit part of Theorem 7.6 in the polynomial mode of Setting 7.1. -/
 theorem originalUnitComponent (C : D.ClosedContextFamily) (S : Scheme.{u})
     (A : TotalCategory (chosenModels D C S).toPseudoFunctor') :
     (totalCoefficientUnit D C S).hom.app A =
