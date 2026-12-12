@@ -4,7 +4,7 @@ lang: en
 navSection: architecture
 docsLayout: false
 title: "Architecture — Unified DSL & SHIGURE Engine | ArchSig v0.6.0"
-description: "Inside ArchSig v0.6.0: the language-agnostic Unified DSL (.atoms, .law, .archmap) and the Rust SHIGURE Engine—exact algebraic verification, Ariadne minimal repair, observation planning, multi-PR merge, and TLA+ round-trip."
+description: "Inside ArchSig v0.6.0: how the language-agnostic Unified DSL (.atoms, .law, .archmap) lowers into UnifiedIR and runs inside the Rust SHIGURE Engine—25-backend compiler, exact algebraic and Ariadne solver core, 3-valued incremental evaluation, and canonical JSON / TLA+ bridge."
 order: 203
 llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
 ---
@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
       <span class="coord">SINGLE BINARY · 25 BACKENDS</span>
     </div>
     <h1 class="arch-display">Two Core Building Blocks.<br><span class="arch-accent">One Unified DSL and the Rust SHIGURE Engine.</span></h1>
-    <p class="arch-manifesto-sub">Describe your system once in the language-agnostic <strong>Unified DSL</strong>—fed by compilers, traces, or <a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">bundled AI SKILLs</a>—and let the single-binary <strong>SHIGURE Engine</strong> compute exact verdicts, minimal repairs, next reads, safe merges, and TLA+ models.</p>
+    <p class="arch-manifesto-sub">Describe your system once in the language-agnostic <strong>Unified DSL</strong>—fed by compilers, traces, or <a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">bundled AI SKILLs</a>—and compile it into one immutable <code>UnifiedIR</code> inside the single-binary Rust <strong>SHIGURE Engine</strong>.</p>
 
     <div class="arch-stat-row" aria-label="ArchSig v0.6.0 two core pillars">
       <div class="arch-stat"><span class="arch-stat-val">3 DSL Files</span><span class="arch-stat-label"><code>.atoms</code> schema · <code>.law</code> rules · <code>.archmap</code> anchored code facts</span></div>
@@ -167,17 +167,20 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">02 // SHIGURE ENGINE — WHAT IT COMPUTES</span>
-        <h2 style="color:#f4f7fa;">Six Computations Inside the SHIGURE Engine.</h2>
+        <span class="coord">02 // SHIGURE ENGINE — INTERNAL ARCHITECTURE</span>
+        <h2 style="color:#f4f7fa;">Four Architectural Layers Inside the SHIGURE Engine.</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../features/">All 31 Capabilities →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean-Verified Theory ↗</a>
+      </div>
     </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:10px;">Grounded in Lean-proved Algebraic Architecture Theory (<code>Formal/SHIGURE/</code>), the Rust SHIGURE engine compiles all three DSL files into one immutable <code>UnifiedIR</code> and auto-dispatches across <strong>25 exact backends</strong>—chained via typed handles (<code>h_...</code>).</p>
+    <p class="arch-manifesto-sub" style="margin-bottom:10px;">Grounded in Lean-proved Algebraic Architecture Theory (<code>Formal/SHIGURE/</code>), the Rust SHIGURE engine lowers all three DSL files into one immutable 8-component <code>UnifiedIR</code>, routes each subproblem across <strong>25 exact backends</strong>, and emits deterministic JSON chained by typed handles (<code>h_...</code>).</p>
     <div class="engine-ir-bar" aria-label="Rust SHIGURE workspace pipeline">
       <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
       <span class="engine-ir-pill">archsig-lang</span>
       <span aria-hidden="true">→</span>
-      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR · 8 components)</span>
+      <span class="engine-ir-pill is-core">archsig-ir (UnifiedIR · 8 elements)</span>
       <span aria-hidden="true">→</span>
       <span class="engine-ir-pill">archsig-compiler (25 backends)</span>
       <span aria-hidden="true">→</span>
@@ -186,61 +189,62 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
 
     <div class="engine-grid">
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 01 // ARIADNE RELATIVE REPAIR (SOLVE)</span>
-        <h3>Compute minimal-scope repairs—or prove the exact obstruction</h3>
-        <p>Lock untouched fields with <code>fix</code> and price edits with <code>allow</code>. <strong>Ariadne</strong> computes inclusion-minimal repair scopes (<code>--optimize scope</code>) and Pareto edit/observation frontiers (<code>--optimize scope,cost</code>). When no repair exists, <code>--diagnose</code> pinpoints minimal conflicting rules and obstructions, <code>--why-not</code> explains rejected patches, and <code>--future-req</code> tests absorption of upcoming requirements.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve -H --optimize scope,cost
-<span class="tok-muted">$</span> archsig solve --diagnose --why-not order.status=Shipped
-<span class="tok-muted">$</span> archsig solve --future-req budget_cap</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT Ch. 11: Ariadne Relative Repairs →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 01 // UNIFIED IR &amp; PROBLEM COMPILER</span>
+        <h3>8-component UnifiedIR &amp; 25-backend auto-dispatch</h3>
+        <p><code>archsig-lang</code> parses and type-checks <code>.atoms</code>, <code>.law</code>, and <code>.archmap</code>, then <code>archsig-ir</code> lowers them into one immutable <code>UnifiedIR</code> (ObjectModel, ConstraintSystem, OperationSystem, ChangeModel, CorrespondenceModel, DependencyGraph, VisibilityCover, CandidateFamily). <code>archsig-compiler</code> classifies expression domains (<code>Finite</code>, <code>AffineZ/Q/Fp</code>, <code>Polynomial</code>) and Čech covers to auto-dispatch each subproblem to the matching solver among <strong>25 exact backends</strong> under explicit resource limits.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-lang</span>
+          <span class="engine-tag">archsig-ir</span>
+          <span class="engine-tag">archsig-compiler</span>
+          <span class="engine-tag">25 Backends</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch01-atoms-laws-theories/">Ch. 1: Atoms, Laws &amp; Theories →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">Ch. 5: Law Geometry →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
       </div>
 
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 02 // OBSERVATION PLANNING &amp; UNDETERMINED</span>
-        <h3>Never read the whole repo—compute the minimal next slot to inspect</h3>
-        <p>Unread code never turns into a silent pass: settled rules return <code>established</code> or <code>refuted</code> immediately, while unread dependencies return <code>undetermined</code>. Hand that result to <code>plan-obs --from</code> to get the exact minimal unread slots to inspect next, <code>--interpretation --adaptive</code> for stratified decision trees, or <code>--from-trace</code> for Hankel model realization from I/O logs.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify -H
-<span class="tok-muted">$</span> archsig plan-obs --from h_ver_001
-<span class="tok-muted">$</span> archsig plan-obs --interpretation billing_mode --adaptive</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">Ch. 18: Partial Presentations →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">Ch. 20: Observation Sufficiency →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 02 // EXACT ALGEBRAIC &amp; ARIADNE SOLVER CORE</span>
+        <h3>Exact Z / Q / Fp elimination, Ariadne scopes &amp; dual obstructions</h3>
+        <p><code>archsig-shigure</code> computes over exact rings and fields—SNF, CRT, and Hodge–Laplacian bounds over <code>Z</code>; exact RREF and halfspaces over <code>Q</code>; finite-field solvers over <code>Fp</code>; Gröbner, Syzygy, and Artin approximation for polynomials; safe-scheme ascending chains; and treewidth DP. Relative to declared <code>fix</code>/<code>allow</code> frames, local elimination computes inclusion-minimal <strong>Ariadne</strong> repair scopes, machine-checked dual obstruction certificates (<code>empty_witness</code>), and multi-PR descent / holonomy obstructions.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-shigure</span>
+          <span class="engine-tag">Z / Q / Fp</span>
+          <span class="engine-tag">Local Elimination</span>
+          <span class="engine-tag">Dual Obstructions</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">Ch. 4: Coefficients →</a><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">Ch. 10: Descent &amp; Changes →</a><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">Ch. 11: Ariadne Repairs →</a></div>
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 03 // MULTI-PR COMPOSE &amp; STAGED MIGRATION</span>
-        <h3>Merge parallel PRs, prove internal refactors, and validate rollouts</h3>
-        <p><code>compose --merge</code> completes 2-PR commutative merges and catches 3+-PR triple-lift and holonomy conflicts. <code>--assemble</code> glues partial snapshots cleanly, <code>--internal-replace</code> proves external equivalence behind a fixed <code>expose</code> API boundary, and <code>--migrate</code> validates staged zero-downtime rollout paths.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1 h_pr2
-<span class="tok-muted">$</span> archsig compose --internal-replace --expose client_api --before-law Legacy --after-law V2
-<span class="tok-muted">$</span> archsig compose --migrate storage_rollout</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">Ch. 10: Descent &amp; Changes →</a><a class="engine-link" href="../../aat/appendix-e-change-paths-and-costs/">Appendix E: Change Paths →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 03 // 3-VALUED EVALUATION &amp; INCREMENTAL INVALIDATION</span>
+        <h3>Honest missing / none / complete semantics &amp; subgraph caching</h3>
+        <p><code>archsig-eval</code> keeps unread fields (<code>missing</code>), explicit absence (<code>none</code>), and closed-world declarations (<code>complete</code>) strictly disjoint—evaluating partial snapshots cleanly to <code>established</code>, <code>refuted</code>, or <code>undetermined</code> (26 exact <code>UndeterminedCode</code>s). Across edits, <code>archsig.lock</code> tracks file SHA-256 hashes, 0-based byte spans, and excerpt digests so the IR dependency graph traces minimal invalidation cones while subgraph caching reuses unchanged decompositions.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-eval</span>
+          <span class="engine-tag">missing / none / complete</span>
+          <span class="engine-tag">Subgraph Cache</span>
+          <span class="engine-tag">archsig.lock</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">Ch. 18: Partial Presentations →</a><a class="engine-link" href="../../aat/ch19-observation-revision/">Ch. 19: Observation Revision →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">Ch. 20: Observation Sufficiency →</a></div>
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 04 // INVALIDATION CONES &amp; TRIAGE</span>
-        <h3>Re-check only what changed and reconcile clashing sources</h3>
-        <p>After code edits, <code>archsig.lock</code> spots stale spans and <code>diff --impact</code> traces the exact <strong>invalidation cone</strong> in <code>UnifiedIR</code>—re-verifying only affected rules while reusing unchanged decompositions. When static analysis, specs, and LLM candidates disagree, <code>triage</code> computes prioritized Minimal Unsatisfiable Subsets (MUS) and checks contextual aliases.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig diff --impact
-<span class="tok-muted">$</span> archsig triage -H
-<span class="tok-muted">$</span> archsig triage --aliases</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch19-observation-revision/">Ch. 19: Observation Revision →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 04 // CANONICAL JSON, TYPED HANDLES &amp; TLA+ BRIDGE</span>
+        <h3>Deterministic envelopes, h_... handles &amp; pure-Rust TLA+ lowering</h3>
+        <p>Every command emits canonical <code>archsig.response/1</code> JSON with 1-based <code>locations[]</code>, <code>evidence.json</code>, explicit <code>proof_scope</code>, and content-addressed typed handles (<code>h_...</code>) for composable pipelines. When numeric-guarded concurrent operations exceed static algebra, <code>archsig-tla</code> lowers bounded <code>UnifiedIR</code> entities and transitions into <code>.tla</code>, <code>.cfg</code>, and <code>archsig.tla-mapping/1</code>—and ingests TLC counterexamples and raw metrics back into <code>.archmap</code> with bounded proof discipline.</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-cli</span>
+          <span class="engine-tag">archsig-tla</span>
+          <span class="engine-tag">archsig.response/1</span>
+          <span class="engine-tag">h_... Handles</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ Bridge Guide →</a><a class="engine-link" href="../docs/cli/">CLI &amp; JSON Schema →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
       </div>
+    </div>
 
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 05 // EXACT ALGEBRAIC SOLVERS &amp; AUTO-DISPATCH</span>
-        <h3>Exact Z / Q / Fp, polynomials, and graphs—dispatched automatically</h3>
-        <p>Write the model once and let SHIGURE pick the solver: <strong>SNF, CRT, and Hodge–Laplacian bounds</strong> over <code>Z</code>; exact RREF and halfspaces over <code>Q</code>; finite-field solvers over <code>Fp</code>; <strong>Gröbner, Syzygy, and Artin approximation</strong> for polynomials; <strong>safe-scheme ascending chains</strong> (<code>--all-words</code>); and <strong>treewidth DP</strong>—all bounded by explicit resource limits and timeouts.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify --all-words --limit max_buchberger_pairs=4096
-<span class="tok-muted">$</span> archsig plan-obs --from-trace api_io --max-state-dim 4</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">Ch. 4: Coefficients →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">Ch. 5: Law Geometry →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 06 // TLA+ / TLC ROUND-TRIP</span>
-        <h3>Export concurrent state machines to TLC and pull counterexamples back</h3>
-        <p>When guarded concurrent operations go beyond static algebra, <code>tla export</code> generates <code>.tla</code>, <code>.cfg</code>, and <code>tla-mapping.json</code> directly from <code>UnifiedIR</code>. Run TLC, then feed the log to <code>tla ingest</code> to import verified scopes and counterexamples straight back into <code>.archmap</code> for downstream <code>solve</code> and <code>compose</code>.</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig tla export --bound 8
-<span class="tok-muted">$</span> archsig tla ingest --tlc-out tlc.log</pre>
-        <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ Round-Trip Guide →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">Ch. 24: Uniform Finiteness →</a></div>
+    <div class="arch-manifesto-strip" style="margin-top:24px; padding:20px 22px; border:1px solid var(--kurotetsu-rule);">
+      <div class="arch-manifesto-strip-inner">
+        <p class="arch-manifesto-quote">Looking for what you can run from the CLI?<span>Explore all 31 user-facing capabilities across 5 engineering pillars—verification, incomplete-info planning, Ariadne repairs, multi-PR composition, and continuous CI.</span></p>
+        <a class="btn btn-arch-primary" href="../features/">Explore All 31 Capabilities →</a>
       </div>
     </div>
   </div>
@@ -249,6 +253,11 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
 <section class="arch-light-band surface-arch-light">
   <div class="arch-shell">
     <div class="arch-next-grid is-four">
+      <a class="arch-next-card" href="../features/">
+        <span class="coord">CAPABILITIES // 5 PILLARS · 31 FEATURES</span>
+        <h3>All 31 CLI Capabilities →</h3>
+        <p>See every user-facing workflow powered by this engine—from cross-language checks to Ariadne repairs and multi-PR merges.</p>
+      </a>
       <a class="arch-next-card" href="../docs/dsl/">
         <span class="coord">DOCS // DSL SYNTAX</span>
         <h3>Unified DSL Reference →</h3>
@@ -258,11 +267,6 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (EN)"
         <span class="coord">DOCS // CONCEPTS &amp; GUARANTEES</span>
         <h3>3-Valued Verdicts &amp; Provenance →</h3>
         <p>Exit codes (<code>0</code>/<code>1</code>/<code>2</code>), provenance tracking, and the mathematical boundaries behind honest verdicts.</p>
-      </a>
-      <a class="arch-next-card" href="../docs/cli/">
-        <span class="coord">DOCS // 16 COMMANDS</span>
-        <h3>CLI &amp; JSON Reference →</h3>
-        <p>Every subcommand, <code>archsig.response/1</code> JSON schema, typed handles (<code>h_...</code>), and limits.</p>
       </a>
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>

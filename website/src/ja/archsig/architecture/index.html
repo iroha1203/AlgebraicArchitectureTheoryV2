@@ -4,7 +4,7 @@ lang: ja
 navSection: architecture
 docsLayout: false
 title: "アーキテクチャ — Unified DSL と SHIGURE エンジン | ArchSig v0.6.0"
-description: "ArchSig v0.6.0 の 2 本柱である言語非依存の Unified DSL（.atoms / .law / .archmap）と Rust 製 SHIGURE エンジンを紹介。厳密検証、アリアドネ最小修復、観測計画、複数 PR 合流、TLA+ 往復検証まで。"
+description: "ArchSig v0.6.0 の内部アーキテクチャ：言語非依存の Unified DSL（.atoms / .law / .archmap）が 8 要素の UnifiedIR へ降下し、Rust 製 SHIGURE エンジン（25 バックエンド自動振り分け・厳密代数＆Ariadne コア・3 値増分評価・正規 JSON＆TLA+ ブリッジ）で動く仕組み。"
 order: 253
 llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
 ---
@@ -17,7 +17,7 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
       <span class="coord">単一バイナリ · 25 バックエンド</span>
     </div>
     <h1 class="arch-display arch-display-ja">ArchSig を支える 2 つの柱。<br><span class="arch-accent">言語横断の Unified DSL と、Rust 製 SHIGURE エンジン。</span></h1>
-    <p class="arch-manifesto-sub">型チェッカ・実行トレース・<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> で集めた事実を言語横断の <strong>Unified DSL</strong> に書き、単一バイナリの <strong>SHIGURE エンジン</strong>が厳密検証・最小修復・最小観測計画・複数 PR 合流・TLA+ 連携まで一貫計算します。</p>
+    <p class="arch-manifesto-sub">型チェッカ・実行トレース・<a href="../skills/" style="color:var(--seiji-bright); text-decoration:underline;">同梱 AI SKILL</a> で集めた事実を言語横断の <strong>Unified DSL</strong> に書き、単一バイナリの Rust 製 <strong>SHIGURE エンジン</strong>内部で不変の <code>UnifiedIR</code> へコンパイルして計算します。</p>
 
     <div class="arch-stat-row" aria-label="ArchSig v0.6.0 の 2 本柱">
       <div class="arch-stat"><span class="arch-stat-val">3 つの DSL ファイル</span><span class="arch-stat-label"><code>.atoms</code> 語彙 · <code>.law</code> ルール · <code>.archmap</code> 行範囲付き事実</span></div>
@@ -167,12 +167,15 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">02 // SHIGURE エンジン — 計算できること</span>
-        <h2 style="color:#f4f7fa;">SHIGURE エンジンが計算する 6 つのこと。</h2>
+        <span class="coord">02 // SHIGURE エンジン — 内部アーキテクチャ</span>
+        <h2 style="color:#f4f7fa;">SHIGURE エンジンを支える 4 つの内部レイヤー。</h2>
       </div>
-      <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論を見る ↗</a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-ghost" href="../features/">全 31 機能を見る →</a>
+        <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論を見る ↗</a>
+      </div>
     </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:10px;">Lean で証明した代数的アーキテクチャ論（<code>Formal/SHIGURE/</code>）の Rust 実装。3 つの DSL から不変の <code>UnifiedIR</code> を構成し、<strong>25 の厳密バックエンドへ自動振り分け</strong>て型付きハンドル（<code>h_...</code>）で結果を受け渡します。</p>
+    <p class="arch-manifesto-sub" style="margin-bottom:10px;">Lean で証明した代数的アーキテクチャ論（<code>Formal/SHIGURE/</code>）の Rust 実装。3 つの DSL を 8 要素の不変な <code>UnifiedIR</code> へ降下させ、<strong>25 の厳密バックエンドへ自動振り分け</strong>て型付きハンドル（<code>h_...</code>）付きの正規 JSON を生成します。</p>
     <div class="engine-ir-bar" aria-label="Rust SHIGURE ワークスペース構成">
       <span class="coord" style="color:var(--seiji-bright);">RUST CORE</span>
       <span class="engine-ir-pill">archsig-lang</span>
@@ -186,61 +189,62 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
 
     <div class="engine-grid">
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 01 // アリアドネ相対修復（SOLVE）</span>
-        <h3>最小の修正案を算出し、直せないときは構造的障害を証明</h3>
-        <p>触らない箇所を <code>fix</code>、変更許可と費用を <code>allow</code> で渡すと、<strong>Ariadne</strong> が包含極小の修復範囲（<code>--optimize scope</code>）や費用パレート前線（<code>--optimize scope,cost</code>）を算出。不能時は <code>--diagnose</code> が極小衝突ルールと障害を特定し、<code>--why-not</code> で棄却理由、<code>--future-req</code> で将来要求への耐性も検証します。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig solve -H --optimize scope,cost
-<span class="tok-muted">$</span> archsig solve --diagnose --why-not order.status=Shipped
-<span class="tok-muted">$</span> archsig solve --future-req budget_cap</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">AAT 第11章：アリアドネ相対修復 →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 01 // UNIFIED IR と問題コンパイラ</span>
+        <h3>8 要素 UnifiedIR と 25 バックエンド自動振り分け</h3>
+        <p><code>archsig-lang</code> が <code>.atoms</code>・<code>.law</code>・<code>.archmap</code> を構文解析・型検査し、<code>archsig-ir</code> が 8 要素（ObjectModel・ConstraintSystem・OperationSystem・ChangeModel・CorrespondenceModel・DependencyGraph・VisibilityCover・CandidateFamily）からなる不変の <code>UnifiedIR</code> を構成します。<code>archsig-compiler</code> は式クラス（<code>Finite</code>・<code>AffineZ/Q/Fp</code>・<code>Polynomial</code>）と Čech 被覆を解析し、明示的な計算上限のもとで <strong>25 の厳密バックエンド</strong>へ自動振り分けします。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-lang</span>
+          <span class="engine-tag">archsig-ir</span>
+          <span class="engine-tag">archsig-compiler</span>
+          <span class="engine-tag">25 バックエンド</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch01-atoms-laws-theories/">第1章：Atom・Law・理論 →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">第5章：法則幾何 →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
       </div>
 
       <div class="engine-card is-featured">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 02 // 観測計画と UNDETERMINED</span>
-        <h3>全コードを読まずに進め、次に読むべき最小箇所だけを計算</h3>
-        <p>未読箇所を推測で合格にせず、確定済みのルールは即座に <code>established</code> / <code>refuted</code>、不足分は <code>undetermined</code> を返します。結果を <code>plan-obs --from</code> へ渡せば判定確定に必要な最小の未読スロットを算出し、<code>--interpretation --adaptive</code> で適応的決定木、<code>--from-trace</code> で入出力ログから Hankel モデルも復元できます。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify -H
-<span class="tok-muted">$</span> archsig plan-obs --from h_ver_001
-<span class="tok-muted">$</span> archsig plan-obs --interpretation billing_mode --adaptive</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">第18章：部分表示 →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">第20章：観測十分性 →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 02 // 厳密代数＆アリアドネ求解コア</span>
+        <h3>Z / Q / Fp 厳密消去・Ariadne 修復範囲・双対障害証明書</h3>
+        <p><code>archsig-shigure</code> は浮動小数点を使わず、<code>Z</code> の SNF・CRT・Hodge–Laplacian 下界、<code>Q</code> の厳密 RREF・半空間、<code>Fp</code> 有限体、非線形多項式の Gröbner・Syzygy・Artin 近似、安全スキーム昇鎖、木分解 DP を厳密演算します。<code>fix</code>/<code>allow</code> 枠に対する局所消去により包含極小の <strong>Ariadne</strong> 修復範囲と機械検査済みの双対障害証明書（<code>empty_witness</code>）を算出し、複数 PR の降下・Holonomy 障害も検出します。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-shigure</span>
+          <span class="engine-tag">Z / Q / Fp</span>
+          <span class="engine-tag">局所消去</span>
+          <span class="engine-tag">双対障害証明書</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">第4章：係数実現 →</a><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">第10章：実現と変更の降下 →</a><a class="engine-link" href="../../aat/ch11-ariadne-relative-repairs/">第11章：アリアドネ相対修復 →</a></div>
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 03 // 複数 PR 合流と段階移行（COMPOSE）</span>
-        <h3>並行 PR の合流、API 保存リファクタ、無停止移行を証明</h3>
-        <p><code>compose --merge</code> は 2 本の PR の可換合流に加え、3 本以上の 3 重持ち上げ・Holonomy 競合まで検出。<code>--assemble</code> で部分モデルを統合し、<code>--internal-replace</code> で <code>expose</code> 境界外の振る舞い保存を証明、<code>--migrate</code> で安全な多段移行経路を検証します。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig compose --merge h_pr1 h_pr2
-<span class="tok-muted">$</span> archsig compose --internal-replace --expose client_api --before-law Legacy --after-law V2
-<span class="tok-muted">$</span> archsig compose --migrate storage_rollout</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch10-descent-of-realizations-and-changes/">第10章：実現と変更の降下 →</a><a class="engine-link" href="../../aat/appendix-e-change-paths-and-costs/">付録E：変更経路と費用 →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 03 // 3 値評価と増分無効化エンジン</span>
+        <h3>missing / none / complete の厳密分離と部分グラフキャッシュ</h3>
+        <p><code>archsig-eval</code> は未観測（<code>missing</code>）・明示的不在（<code>none</code>）・閉世界宣言（<code>complete</code>）を厳格に区別し、部分観測から <code>established</code>・<code>refuted</code>・<code>undetermined</code>（26 種の <code>UndeterminedCode</code>）を誠実に算出します。コード変更時は <code>archsig.lock</code> の SHA-256 ハッシュ・0 始まりバイト範囲・抜粋ダイジェストと IR 依存グラフを照合し、最小の影響円錐だけを無効化しつつ部分グラフキャッシュで未変更の分解を再利用します。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-eval</span>
+          <span class="engine-tag">missing / none / complete</span>
+          <span class="engine-tag">部分グラフキャッシュ</span>
+          <span class="engine-tag">archsig.lock</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../../aat/ch18-partial-presentations/">第18章：部分表示 →</a><a class="engine-link" href="../../aat/ch19-observation-revision/">第19章：観測改訂 →</a><a class="engine-link" href="../../aat/ch20-observation-sufficiency/">第20章：観測十分性 →</a></div>
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 04 // 影響円錐と情報源トリアージ（DIFF ＋ TRIAGE）</span>
-        <h3>変わった範囲だけ再検証し、情報源の食い違いを裁く</h3>
-        <p>コード変更時は <code>archsig.lock</code> が陳腐化箇所を検知し、<code>diff --impact</code> が <code>UnifiedIR</code> 上の<strong>影響円錐</strong>だけを辿って対象ルールのみを再検証します。静的解析・仕様書・AI 候補が食い違ったときは、<code>triage</code> が優先度付きの極小衝突集合（MUS）と文脈同値性を算出します。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig diff --impact
-<span class="tok-muted">$</span> archsig triage -H
-<span class="tok-muted">$</span> archsig triage --aliases</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch19-observation-revision/">第19章：観測改訂 →</a></div>
+        <span class="coord" style="color:var(--seiji-bright);">LAYER 04 // 正規 JSON・型付きハンドル・TLA+ ブリッジ</span>
+        <h3>決定論的封筒・h_... ハンドル・純 Rust の TLA+ 変換層</h3>
+        <p>全コマンドは 1 始まり行範囲 <code>locations[]</code>・<code>evidence.json</code>・明示的 <code>proof_scope</code>・内容アドレス化された型付きハンドル（<code>h_...</code>）を含む正規 <code>archsig.response/1</code> JSON を出力し、後続コマンドへ安全に連結します。静的代数を超える数値ガード付き並行遷移に対しては、<code>archsig-tla</code> が有界な <code>UnifiedIR</code> を純 Rust で <code>.tla</code> / <code>.cfg</code> / <code>archsig.tla-mapping/1</code> へ変換し、TLC 反例と生メトリクスを有界証明規律のまま <code>.archmap</code> へ還流します。</p>
+        <div class="engine-tags">
+          <span class="engine-tag">archsig-cli</span>
+          <span class="engine-tag">archsig-tla</span>
+          <span class="engine-tag">archsig.response/1</span>
+          <span class="engine-tag">h_... ハンドル</span>
+        </div>
+        <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ 往復検証ガイド →</a><a class="engine-link" href="../docs/cli/">CLI &amp; JSON 仕様 →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
       </div>
+    </div>
 
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 05 // 厳密代数ソルバと自動振り分け</span>
-        <h3>Z / Q / Fp・多項式・グラフを丸め誤差ゼロで自動求解</h3>
-        <p>モデルを書けばソルバ選択は SHIGURE にお任せ。<code>Z</code> の <strong>SNF・CRT・Hodge–Laplacian 下界</strong>、<code>Q</code> の厳密消去・半空間、<code>Fp</code>、非線形多項式の <strong>Gröbner・Syzygy・Artin 近似</strong>、任意長操作列の<strong>安全スキーム昇鎖</strong>（<code>--all-words</code>）、<strong>木分解 DP</strong> を計算上限とタイムアウトの範囲内で自動実行します。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig verify --all-words --limit max_buchberger_pairs=4096
-<span class="tok-muted">$</span> archsig plan-obs --from-trace api_io --max-state-dim 4</pre>
-        <div class="engine-links"><a class="engine-link" href="../../aat/ch04-coefficient-realizations/">第4章：係数実現 →</a><a class="engine-link" href="../../aat/ch05-quantities-and-law-geometry/">第5章：法則幾何 →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">CORE 06 // TLA+ / TLC 双方向ラウンドトリップ</span>
-        <h3>並行状態遷移を TLA+ へ出力し、TLC の反例まで還流する</h3>
-        <p>静的代数を超えるガード付き並行遷移には、<code>tla export</code> が <code>UnifiedIR</code> から <code>.tla</code> / <code>.cfg</code> / <code>tla-mapping.json</code> を自動生成。TLC 実行後、<code>tla ingest</code> が検証範囲と反例トレースをそのまま <code>.archmap</code> へ取り戻し、後続の <code>solve</code> や <code>compose</code> に直結します。</p>
-<pre class="engine-cmd"><span class="tok-muted">$</span> archsig tla export --bound 8
-<span class="tok-muted">$</span> archsig tla ingest --tlc-out tlc.log</pre>
-        <div class="engine-links"><a class="engine-link" href="../docs/tla/">TLA+ 往復検証ガイド →</a><a class="engine-link" href="../../aat/ch24-uniform-finiteness/">第24章：一様有限性 →</a></div>
+    <div class="arch-manifesto-strip" style="margin-top:24px; padding:20px 22px; border:1px solid var(--kurotetsu-rule);">
+      <div class="arch-manifesto-strip-inner">
+        <p class="arch-manifesto-quote">CLI で使えるユーザー向け機能の一覧をお探しですか？<span>5 つの領域・全 31 機能（横断検証・部分観測計画・Ariadne 修復・複数 PR 合流・継続的 CI）をまとめて確認できます。</span></p>
+        <a class="btn btn-arch-primary" href="../features/">全 31 機能を見る →</a>
       </div>
     </div>
   </div>
@@ -249,6 +253,11 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
 <section class="arch-light-band surface-arch-light">
   <div class="arch-shell">
     <div class="arch-next-grid is-four">
+      <a class="arch-next-card" href="../features/">
+        <span class="coord">CAPABILITIES // 5 領域・全 31 機能</span>
+        <h3>全 31 の CLI 機能を見る →</h3>
+        <p>このエンジンが支えるユーザー向け機能（多言語検証・Ariadne 修復・複数 PR 合流など）を一覧で確認。</p>
+      </a>
       <a class="arch-next-card" href="../docs/dsl/">
         <span class="coord">DOCS // DSL 文法</span>
         <h3>Unified DSL リファレンス →</h3>
@@ -258,11 +267,6 @@ llmsLabel: "ArchSig Architecture: Unified DSL & SHIGURE Engine (JA)"
         <span class="coord">DOCS // 概念と保証</span>
         <h3>3 値判定と来歴分離 →</h3>
         <p>終了コード（<code>0</code>/<code>1</code>/<code>2</code>）、来歴管理、正直な判定を支える数学的境界の解説。</p>
-      </a>
-      <a class="arch-next-card" href="../docs/cli/">
-        <span class="coord">DOCS // 全 16 コマンド</span>
-        <h3>CLI &amp; JSON リファレンス →</h3>
-        <p>全サブコマンド、<code>archsig.response/1</code> JSON 仕様、型付きハンドル（<code>h_...</code>）、計算上限。</p>
       </a>
       <a class="arch-next-card" href="../quickstart/">
         <span class="coord">HANDS-ON // 5 MIN</span>
