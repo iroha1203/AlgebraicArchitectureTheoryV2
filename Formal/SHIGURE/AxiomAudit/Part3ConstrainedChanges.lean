@@ -942,6 +942,18 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoefficientInv
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSignedInverse
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSignedInverseOverlap
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignInverseFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEvaluatedRecoveryOver
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedEndpointRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedEndpointProjection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedEndpointObject
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedStrictRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedFixedProbe
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedSchemeValue
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRecoverEvaluatedLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignSolutionLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignSolutionSingleton
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4906,7 +4918,23 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signedInverse_cocycle,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signedInverse_overlap,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_inverseFamily,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_inverseFamily_modTwo
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSign_inverseFamily_modTwo,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.evaluatedRecoveryOver,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedEndpointRecovery,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedEndpointRecovery_record,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedEndpointRecovery_object,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedStrictRecovery,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedFixedProbeEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.framedSchemeValueEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recoverEvaluatedLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signEdge,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signAdmitted,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signLoop_ne,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signLoop_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signEndpointLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signSolutionLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signSolution_singleton
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
