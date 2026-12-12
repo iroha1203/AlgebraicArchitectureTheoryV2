@@ -725,6 +725,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawCoefficientCom
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplex
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComparison
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComposite
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexRouteComparison
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedEdgeTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCompositeEdges

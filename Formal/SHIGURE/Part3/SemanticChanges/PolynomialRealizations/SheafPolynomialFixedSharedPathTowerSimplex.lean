@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPathTower
-import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComparison
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedSimplexComposite
 
 /-! # Ordinal naturality of the path compositor
 
@@ -25,13 +25,12 @@ variable {A B C : Type u} [Category.{v} A] [Category.{v} B] [Category.{v} C]
 with the direct map on the complete primitive paths. -/
 theorem pathTower_simplex (F : A ⥤ B) (G : B ⥤ C) (H : A ⥤ C)
     (κ : F ⋙ G ≅ H) {m n : SimplexCategory} (θ : m ⟶ n) :
-    EvaluatedTransportComparisonSimplexLaw (pathEquivalence a) (pathEquivalence c)
-      (F := F ⋙ G) (G := H)
+    EvaluatedTransportCompositeSimplexLaw (pathEquivalence a) (pathEquivalence c) F G H
       (fun r => RawArrowPaths.map a b F r ⋙ RawArrowPaths.map b c G r) (RawArrowPaths.map a c H)
       (fun r => paste (map_evaluation a b F r) (map_evaluation b c G r)) (map_evaluation a c H)
       (pathTower a b c κ) θ :=
-  evaluatedTransportComparison_simplex (pathEquivalence a) (pathEquivalence c)
-    κ (fun r => RawArrowPaths.map a b F r ⋙ RawArrowPaths.map b c G r) (RawArrowPaths.map a c H)
-    (fun r => paste (map_evaluation a b F r) (map_evaluation b c G r)) (map_evaluation a c H) θ
+  evaluatedTransportComposite_simplex (pathEquivalence a) (pathEquivalence c) F G H
+    (fun r => RawArrowPaths.map a b F r ⋙ RawArrowPaths.map b c G r) (RawArrowPaths.map a c H)
+    (fun r => paste (map_evaluation a b F r) (map_evaluation b c G r)) (map_evaluation a c H) κ θ
 
 end SHIGURE.PolynomialRealizations.FixedShared
