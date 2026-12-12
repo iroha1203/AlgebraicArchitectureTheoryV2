@@ -4,7 +4,7 @@ lang: en
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — An AI-Native Rust CLI for Computable Architecture"
-description: "Why teams choose ArchSig: an AI-native Rust CLI pairing AI coding agents with the deterministic SHIGURE mathematical engine—why existing tools fall short, 7 concrete strengths, and how Lean 4 and Rust work together."
+description: "Why teams choose ArchSig: an AI-native Rust CLI pairing AI coding agents with the deterministic SHIGURE mathematical engine—7 concrete strengths, tool comparison, and how Lean 4 and Rust work together."
 order: 201
 llmsLabel: "Why ArchSig (EN)"
 ---
@@ -12,7 +12,7 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">AI-ERA BOTTLENECK · TOOL COMPARISON · 7 STRENGTHS · LEAN 4 ↔ RUST</span>
+      <span class="coord">7 STRENGTHS · TOOL COMPARISON · LEAN 4 ↔ RUST</span>
     </div>
     <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Make your architecture computable.</span></h1>
     <p class="arch-manifesto-sub">
@@ -30,150 +30,7 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // COMPARISON MATRIX</span>
-        <h2>How ArchSig fits alongside existing tools.</h2>
-      </div>
-      <span class="coord">ANALYZABLE · VERIFIABLE · PROVABLE · COMPUTABLE</span>
-    </div>
-
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
-      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>—<strong>ArchSig</strong> makes everyday software architecture <strong>computable</strong>, returning canonical 1-line JSON (<code>archsig.response/1</code>) for AI agents and <code>-H</code> summaries for humans.
-    </p>
-
-    <div class="arch-compare-wrap">
-      <table class="arch-compare-table">
-        <thead>
-          <tr>
-            <th>Dimension</th>
-            <th>Static Analysis (Linters / Types)</th>
-            <th>Standalone LLM Code Review</th>
-            <th>Formal Methods (TLA+ / Alloy)</th>
-            <th>Per-Project Lean Proofs</th>
-            <th class="col-archsig">ArchSig (SHIGURE Engine)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Primary target</strong></td>
-            <td>Source code syntax &amp; types</td>
-            <td>Diffs &amp; natural-language intent</td>
-            <td>Standalone formal state models</td>
-            <td>Mathematical propositions</td>
-            <td class="col-archsig">Software architecture (schemas, Laws &amp; anchored observations)</td>
-          </tr>
-          <tr>
-            <td><strong>Core question</strong></td>
-            <td>What syntactic properties are in this code?</td>
-            <td>Does this diff look reasonable?</td>
-            <td>Does this state machine satisfy a property?</td>
-            <td>Can this theorem be proved in the kernel?</td>
-            <td class="col-archsig">What structures, repairs, merges, or next reads follow from this design?</td>
-          </tr>
-          <tr>
-            <td><strong>Determinism</strong></td>
-            <td>Deterministic within one language</td>
-            <td>Probabilistic; varies across runs</td>
-            <td>Deterministic on the hand-written model</td>
-            <td>Kernel-checked mathematical proof</td>
-            <td class="col-archsig">Deterministic 3-valued verdicts with auditable <code>evidence</code></td>
-          </tr>
-          <tr>
-            <td><strong>Repair search</strong></td>
-            <td>Limited quick-fixes</td>
-            <td>Best-effort text suggestions</td>
-            <td>Counterexample only (no repair solver)</td>
-            <td>Constructed manually per case</td>
-            <td class="col-archsig">Built-in exact search (<code>archsig solve</code>) &amp; obstruction diagnosis</td>
-          </tr>
-          <tr>
-            <td><strong>Multi-PR merge safety</strong></td>
-            <td>Only catches compile/type clashes</td>
-            <td>Often misses cross-PR interactions</td>
-            <td>Must be modeled separately per case</td>
-            <td>Constructed manually per case</td>
-            <td class="col-archsig">Built-in composition &amp; internal replacement checks (<code>archsig compose</code>)</td>
-          </tr>
-          <tr>
-            <td><strong>Unread code handling</strong></td>
-            <td>Requires full parseable AST</td>
-            <td>Silently assumes or hallucinates context</td>
-            <td>Model must be complete up front</td>
-            <td>All hypotheses must be stated up front</td>
-            <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>archsig plan-obs</code>)</td>
-          </tr>
-          <tr>
-            <td><strong>Output on concurrent AI PRs</strong></td>
-            <td>Type mismatches &amp; call sites</td>
-            <td>Plausible comments, missed edge cases</td>
-            <td>Execution trace reaching an invalid state</td>
-            <td>Proof for permitted operations</td>
-            <td class="col-archsig">Preservation conditions, composability verdict, conflicts, ranked repairs &amp; next reads</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<section class="arch-hero surface-arch-dark">
-  <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">02 // WHY EXISTING APPROACHES FALL SHORT</span>
-        <h2 style="color:#f4f7fa;">Four proven tools—and the daily gap each leaves behind.</h2>
-      </div>
-      <span class="coord">CONCRETE ENGINEERING LIMITS</span>
-    </div>
-
-    <div class="engine-grid" style="margin-top:0;">
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">01 // LINTERS &amp; STATIC ANALYSIS</span>
-        <h3>Fast on local syntax—blind to cross-service business rules.</h3>
-        <p>Type checkers and linters extract mechanical facts within one language fast, but cannot check whether a Go rate limit matches a TypeScript client cap, a JSON table, and a SQL migration—or compute multi-PR merge safety and minimal repairs.</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Strength: Fast mechanical extraction</span>
-          <span class="engine-tag">Gap: Single-language syntax only; no repair or merge math</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">02 // STANDALONE LLM CODE REVIEW</span>
-        <h3>Reads intent across languages—then guesses the verdict.</h3>
-        <p>LLMs read polyglot code and prose PRDs in one pass, but probabilistic judgment varies across runs, silently fills in unread files with plausible guesses, misses integer/combinatorial edge cases, and cannot prove that a fix won't break another rule.</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Strength: Semantic reading across languages</span>
-          <span class="engine-tag">Gap: Non-deterministic guesses; silent assumptions on unread code</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">03 // FORMAL METHODS (TLA+ / ALLOY)</span>
-        <h3>Exhaustive on day one—quietly out of date by sprint two.</h3>
-        <p>Model checkers excel at concurrency interleavings, deadlocks, and liveness, but hand-written models live outside daily PRs without line-level code locks—so they drift fast, and return counterexamples rather than minimal repairs or observation plans.</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Strength: Exhaustive concurrency &amp; state-space checking</span>
-          <span class="engine-tag">Gap: High hand-writing cost; model drift from daily PRs</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">04 // PER-PROJECT LEAN PROOFS</span>
-        <h3>Gold-standard kernel proofs—too heavy for every sprint.</h3>
-        <p>Lean 4 offers unmatched kernel-checked mathematical truth, but formulating evolving application rules and proving each service change interactively requires specialist effort outside a 10-minute PR loop.</p>
-        <div class="engine-tags">
-          <span class="engine-tag">Strength: Machine-checked mathematical truth</span>
-          <span class="engine-tag">Gap: Bespoke proof cost per project; outside daily PR loops</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="arch-light-band surface-arch-light">
-  <div class="arch-shell">
-    <div class="arch-section-head">
-      <div>
-        <span class="coord">03 // 7 CORE STRENGTHS</span>
+        <span class="coord">01 // 7 CORE STRENGTHS</span>
         <h2>Seven design choices built for real polyglot repositories.</h2>
       </div>
       <span class="coord">PRACTICAL BY CONSTRUCTION</span>
@@ -275,11 +132,100 @@ m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</
   </div>
 </section>
 
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">02 // COMPARISON MATRIX</span>
+        <h2>How ArchSig fits alongside existing tools.</h2>
+      </div>
+      <span class="coord">ANALYZABLE · VERIFIABLE · PROVABLE · COMPUTABLE</span>
+    </div>
+
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
+      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>—<strong>ArchSig</strong> makes everyday software architecture <strong>computable</strong>, returning canonical 1-line JSON (<code>archsig.response/1</code>) for AI agents and <code>-H</code> summaries for humans.
+    </p>
+
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Static Analysis (Linters / Types)</th>
+            <th>Standalone LLM Code Review</th>
+            <th>Formal Methods (TLA+ / Alloy)</th>
+            <th>Per-Project Lean Proofs</th>
+            <th class="col-archsig">ArchSig (SHIGURE Engine)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Primary target</strong></td>
+            <td>Source code syntax &amp; types</td>
+            <td>Diffs &amp; natural-language intent</td>
+            <td>Standalone formal state models</td>
+            <td>Mathematical propositions</td>
+            <td class="col-archsig">Software architecture (schemas, Laws &amp; anchored observations)</td>
+          </tr>
+          <tr>
+            <td><strong>Core question</strong></td>
+            <td>What syntactic properties are in this code?</td>
+            <td>Does this diff look reasonable?</td>
+            <td>Does this state machine satisfy a property?</td>
+            <td>Can this theorem be proved in the kernel?</td>
+            <td class="col-archsig">What structures, repairs, merges, or next reads follow from this design?</td>
+          </tr>
+          <tr>
+            <td><strong>Determinism</strong></td>
+            <td>Deterministic within one language</td>
+            <td>Probabilistic; varies across runs</td>
+            <td>Deterministic on the hand-written model</td>
+            <td>Kernel-checked mathematical proof</td>
+            <td class="col-archsig">Deterministic 3-valued verdicts with auditable <code>evidence</code></td>
+          </tr>
+          <tr>
+            <td><strong>Repair search</strong></td>
+            <td>Limited quick-fixes</td>
+            <td>Best-effort text suggestions</td>
+            <td>Counterexample only (no repair solver)</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Built-in exact search (<code>archsig solve</code>) &amp; obstruction diagnosis</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-PR merge safety</strong></td>
+            <td>Only catches compile/type clashes</td>
+            <td>Often misses cross-PR interactions</td>
+            <td>Must be modeled separately per case</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Built-in composition &amp; internal replacement checks (<code>archsig compose</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Unread code handling</strong></td>
+            <td>Requires full parseable AST</td>
+            <td>Silently assumes or hallucinates context</td>
+            <td>Model must be complete up front</td>
+            <td>All hypotheses must be stated up front</td>
+            <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>archsig plan-obs</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Output on concurrent AI PRs</strong></td>
+            <td>Type mismatches &amp; call sites</td>
+            <td>Plausible comments, missed edge cases</td>
+            <td>Execution trace reaching an invalid state</td>
+            <td>Proof for permitted operations</td>
+            <td class="col-archsig">Preservation conditions, composability verdict, conflicts, ranked repairs &amp; next reads</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <section class="arch-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">04 // LEAN 4 ↔ SHIGURE ENGINE</span>
+        <span class="coord">03 // LEAN 4 ↔ SHIGURE ENGINE</span>
         <h2 style="color:#f4f7fa;">Lean 4 proves the general theory once. Rust runs it daily.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/status/">Inspect AAT &amp; Lean 4 Status ↗</a>
@@ -325,37 +271,17 @@ m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</
         </div>
       </div>
     </div>
-  </div>
-</section>
 
-<section class="arch-light-band surface-arch-light">
-  <div class="arch-shell">
-    <div class="arch-section-head">
+    <div style="margin-top:36px; padding-top:28px; border-top:1px solid var(--kurotetsu-rule); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
-        <span class="coord">05 // START FROM ONE PRD</span>
-        <h2>No math background needed—start with a single PRD.</h2>
+        <span class="coord">NEXT STEP</span>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">No math background needed—start with a single PRD and your repository in 5 minutes.</p>
       </div>
-      <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
-    </div>
-    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
-      Hand your repo and one PRD or design rule to Claude Code, Codex, or Cursor with <code>archsig-spec-check</code>. Your agent drafts <code>.atoms</code>, <code>.law</code>, and <code>.archmap</code> while ArchSig computes verdicts and repairs—then grow into PR checks, multi-PR merges, and TLA+ as needed.
-    </p>
-    <div class="arch-next-grid">
-      <a class="arch-next-card" href="../architecture/">
-        <span class="coord">NEXT // ARCHITECTURE</span>
-        <h3>Unified DSL &amp; SHIGURE Engine →</h3>
-        <p>5-stage pipeline, all 7 Law primitives, and the 6 computation cores inside SHIGURE.</p>
-      </a>
-      <a class="arch-next-card" href="../skills/">
-        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
-        <h3>Bundled SKILLs &amp; Visualization →</h3>
-        <p>Drop the 6 SKILLs into Claude Code, Codex, or Cursor in 30 seconds and generate interactive HTML diagrams.</p>
-      </a>
-      <a class="arch-next-card" href="../docs/use-cases/">
-        <span class="coord">MANUAL // PLAYBOOKS</span>
-        <h3>Practical Use Cases →</h3>
-        <p>Concrete playbooks from single-PRD checks and safe refactors to multi-PR merges and TLA+ round-tripping.</p>
-      </a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
+        <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
+        <a class="btn btn-arch-ghost" href="../skills/">Explore 6 Bundled SKILLs</a>
+      </div>
     </div>
   </div>
 </section>

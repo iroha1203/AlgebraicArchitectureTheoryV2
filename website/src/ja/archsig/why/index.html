@@ -4,7 +4,7 @@ lang: ja
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — アーキテクチャを計算可能にする AI ネイティブ Rust CLI"
-description: "ArchSig の全体像と選ばれる理由：AI コーディングエージェントと決定論的数学エンジン（SHIGURE）の分業、既存手法の限界、7 つの具体的な強み、Lean 4 と Rust の関係を詳しく解説します。"
+description: "ArchSig の全体像と選ばれる理由：AI コーディングエージェントと決定論的数学エンジン（SHIGURE）の分業、7 つの具体的な強み、他手法との比較、Lean 4 と Rust の関係を解説します。"
 order: 251
 llmsLabel: "Why ArchSig (JA)"
 ---
@@ -12,7 +12,7 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">AI 時代のボトルネック · 他手法との比較 · 7 つの強み · LEAN 4 ↔ RUST</span>
+      <span class="coord">7つの強み · 他手法との比較 · LEAN 4 ↔ RUST</span>
     </div>
     <h1 class="arch-display arch-display-ja">AI がコードを書く速度は、人間の読解速度を超えた。<br><span class="arch-accent">設計を「計算可能」にする AI ネイティブ Rust CLI。</span></h1>
     <p class="arch-manifesto-sub">
@@ -30,151 +30,8 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // COMPARISON MATRIX</span>
-        <h2>既存ツールと ArchSig の立ち位置。</h2>
-      </div>
-      <span class="coord">解析可能 · 検証可能 · 証明可能 · 計算可能</span>
-    </div>
-
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.75;">
-      静的解析はコードを<strong>解析可能</strong>にし、モデル検査は仕様を<strong>検証可能</strong>にし、Lean は定理を<strong>証明可能</strong>にします。<strong>ArchSig</strong> は日々のソフトウェア設計そのものを<strong>計算可能</strong>にし、AI 向けの 1 行 JSON（<code>archsig.response/1</code>）と人間向けの <code>-H</code> 要約を返します。
-    </p>
-
-    <div class="arch-compare-wrap">
-      <table class="arch-compare-table">
-        <thead>
-          <tr>
-            <th>比較軸</th>
-            <th>静的解析（Linter・型）</th>
-            <th>LLM 単体レビュー</th>
-            <th>形式手法（TLA+・Alloy）</th>
-            <th>案件ごとの Lean 証明</th>
-            <th class="col-archsig">ArchSig（SHIGURE エンジン）</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>主な対象</strong></td>
-            <td>ソースコードの構文・型</td>
-            <td>差分と自然言語の意図</td>
-            <td>独立した形式状態モデル</td>
-            <td>数学的命題</td>
-            <td class="col-archsig">ソフトウェア設計（スキーマ・Law・行番号つき観測）</td>
-          </tr>
-          <tr>
-            <td><strong>中心の問い</strong></td>
-            <td>コードに何があるか？</td>
-            <td>この差分は妥当そうか？</td>
-            <td>状態遷移は性質を満たすか？</td>
-            <td>この命題は証明できるか？</td>
-            <td class="col-archsig">どんな構造・修復・合流・追加観測が成立するか？</td>
-          </tr>
-          <tr>
-            <td><strong>再現性・決定論</strong></td>
-            <td>単一言語内で決定論的</td>
-            <td>確率的で実行ごとに揺れる</td>
-            <td>手書きモデル上で決定論的</td>
-            <td>証明カーネルで厳密検証</td>
-            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
-          </tr>
-          <tr>
-            <td><strong>修復案の探索</strong></td>
-            <td>簡易な定型修正のみ</td>
-            <td>推測ベースの修正提案</td>
-            <td>反例のみ（修復計算はなし）</td>
-            <td>案件ごとに手動構成</td>
-            <td class="col-archsig">標準計算（<code>archsig solve</code>）と詰まり原因の特定</td>
-          </tr>
-          <tr>
-            <td><strong>複数 PR の合流確認</strong></td>
-            <td>コンパイル・型衝突のみ</td>
-            <td>PR 間の隠れた衝突を見落とす</td>
-            <td>案件ごとに別モデル化</td>
-            <td>案件ごとに手動構成</td>
-            <td class="col-archsig">標準計算（<code>archsig compose</code>）で合流・内部置換を判定</td>
-          </tr>
-          <tr>
-            <td><strong>未読コードの扱い</strong></td>
-            <td>全 AST の解析が必要</td>
-            <td>未読箇所を推測で補完しがち</td>
-            <td>事前に完全なモデルが必要</td>
-            <td>全仮定を事前に明記が必要</td>
-            <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を計算</td>
-          </tr>
-          <tr>
-            <td><strong>複数 AI 並行 PR での出力</strong></td>
-            <td>型エラー・呼び出し箇所</td>
-            <td>もっともらしい指摘と抜け漏れ</td>
-            <td>不正状態へ至る実行トレース</td>
-            <td>許容操作に関する証明</td>
-            <td class="col-archsig">保存条件・合成可否・競合原因・最小修復案・次に読むファイル</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<section class="arch-hero surface-arch-dark">
-  <div class="arch-shell">
-    <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
-      <div>
-        <span class="coord">02 // WHY EXISTING APPROACHES FALL SHORT</span>
-        <h2 style="color:#f4f7fa;">4 つの実績ある手法――そして日々の開発に残る空白。</h2>
-      </div>
-      <span class="coord">実務でぶつかる 4 つの壁</span>
-    </div>
-
-    <div class="engine-grid" style="margin-top:0;">
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">01 // LINTER・静的解析</span>
-        <h3>単一言語の構文には強いが、言語をまたぐ業務ルールが見えない。</h3>
-        <p>型チェッカや Linter は単一言語内の構文・型を高速に抽出しますが、Go のレート上限・TypeScript クライアント・JSON 設定・SQL 移行の整合性や、並行 PR の合流破壊・最小修復案の計算は守備範囲外です。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">強み：高速な機械的事実の抽出</span>
-          <span class="engine-tag">限界：局所的な構文止まり・修復や合流計算は不可</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">02 // LLM 単体のコードレビュー</span>
-        <h3>業務意図や文脈は読めるが、最後の合否判定が「推測」になる。</h3>
-        <p>多言語コードと PRD の意味論をまとめて読める一方、確率的な判定は実行ごとに揺れ、未読ファイルを推測で補完してしまいます。整数制約のエッジケースや、修正案が別ルールを壊さない保証も出せません。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">強み：多言語をまたぐ意味論の読解</span>
-          <span class="engine-tag">限界：非決定論的な推測・未読箇所の勝手な補完</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">03 // 独立した形式手法（TLA+ / Alloy 等）</span>
-        <h3>導入初日は正確でも、スプリントが進むと実コードとズレていく。</h3>
-        <p>並行性やデッドロックの網羅探索は強力ですが、実コードと行単位で連動しない別モデルを手書き保守する負担が大きく、PR が進むほど乖離しがちです。また反例提示が主目的で、最小修復や追加観測計画は計算しません。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">強み：並行性・状態空間の網羅的な反例発見</span>
-          <span class="engine-tag">限界：手書きモデルの保守負担とコードとの乖離</span>
-        </div>
-      </div>
-
-      <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">04 // 案件ごとの Lean 定理証明</span>
-        <h3>数学的には最高峰の厳密さだが、日々の PR サイクルには載らない。</h3>
-        <p>Lean 4 のカーネル検証は最高水準の厳密さを持ちますが、仕様変更のたびにアプリ固有の命題を定式化して証明を書き上げるコストは、10 分の PR ループに組み込むには重すぎます。</p>
-        <div class="engine-tags">
-          <span class="engine-tag">強み：カーネル検証による数学的厳密性</span>
-          <span class="engine-tag">限界：案件ごとの証明コストが高く日常 PR に組み込みにくい</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="arch-light-band surface-arch-light">
-  <div class="arch-shell">
-    <div class="arch-section-head">
-      <div>
-        <span class="coord">03 // 7 CORE STRENGTHS</span>
-        <h2>実務の多言語リポジトリで機能する 7 つの設計思想。</h2>
+        <span class="coord">01 // 7 CORE STRENGTHS</span>
+        <h2>実務の多言語リポジトリで機能する 7 つの強み。</h2>
       </div>
       <span class="coord">現場で効く 7 つの具体設計</span>
     </div>
@@ -275,11 +132,100 @@ m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</
   </div>
 </section>
 
+<section class="arch-light-band surface-arch-light">
+  <div class="arch-shell">
+    <div class="arch-section-head">
+      <div>
+        <span class="coord">02 // COMPARISON MATRIX</span>
+        <h2>他手法との比較――既存ツールと ArchSig の立ち位置。</h2>
+      </div>
+      <span class="coord">解析可能 · 検証可能 · 証明可能 · 計算可能</span>
+    </div>
+
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.75;">
+      静的解析はコードを<strong>解析可能</strong>にし、モデル検査は仕様を<strong>検証可能</strong>にし、Lean は定理を<strong>証明可能</strong>にします。<strong>ArchSig</strong> は日々のソフトウェア設計そのものを<strong>計算可能</strong>にし、AI 向けの 1 行 JSON（<code>archsig.response/1</code>）と人間向けの <code>-H</code> 要約を返します。
+    </p>
+
+    <div class="arch-compare-wrap">
+      <table class="arch-compare-table">
+        <thead>
+          <tr>
+            <th>比較軸</th>
+            <th>静的解析（Linter・型）</th>
+            <th>LLM 単体レビュー</th>
+            <th>形式手法（TLA+・Alloy）</th>
+            <th>案件ごとの Lean 証明</th>
+            <th class="col-archsig">ArchSig（SHIGURE エンジン）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>主な対象</strong></td>
+            <td>ソースコードの構文・型</td>
+            <td>差分と自然言語の意図</td>
+            <td>独立した形式状態モデル</td>
+            <td>数学的命題</td>
+            <td class="col-archsig">ソフトウェア設計（スキーマ・Law・行番号つき観測）</td>
+          </tr>
+          <tr>
+            <td><strong>中心の問い</strong></td>
+            <td>コードに何があるか？</td>
+            <td>この差分は妥当そうか？</td>
+            <td>状態遷移は性質を満たすか？</td>
+            <td>この命題は証明できるか？</td>
+            <td class="col-archsig">どんな構造・修復・合流・追加観測が成立するか？</td>
+          </tr>
+          <tr>
+            <td><strong>再現性・決定論</strong></td>
+            <td>単一言語内で決定論的</td>
+            <td>確率的で実行ごとに揺れる</td>
+            <td>手書きモデル上で決定論的</td>
+            <td>証明カーネルで厳密検証</td>
+            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
+          </tr>
+          <tr>
+            <td><strong>修復案の探索</strong></td>
+            <td>簡易な定型修正のみ</td>
+            <td>推測ベースの修正提案</td>
+            <td>反例のみ（修復計算はなし）</td>
+            <td>案件ごとに手動構成</td>
+            <td class="col-archsig">標準計算（<code>archsig solve</code>）と詰まり原因の特定</td>
+          </tr>
+          <tr>
+            <td><strong>複数 PR の合流確認</strong></td>
+            <td>コンパイル・型衝突のみ</td>
+            <td>PR 間の隠れた衝突を見落とす</td>
+            <td>案件ごとに別モデル化</td>
+            <td>案件ごとに手動構成</td>
+            <td class="col-archsig">標準計算（<code>archsig compose</code>）で合流・内部置換を判定</td>
+          </tr>
+          <tr>
+            <td><strong>未読コードの扱い</strong></td>
+            <td>全 AST の解析が必要</td>
+            <td>未読箇所を推測で補完しがち</td>
+            <td>事前に完全なモデルが必要</td>
+            <td>全仮定を事前に明記が必要</td>
+            <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を計算</td>
+          </tr>
+          <tr>
+            <td><strong>複数 AI 並行 PR での出力</strong></td>
+            <td>型エラー・呼び出し箇所</td>
+            <td>もっともらしい指摘と抜け漏れ</td>
+            <td>不正状態へ至る実行トレース</td>
+            <td>許容操作に関する証明</td>
+            <td class="col-archsig">保存条件・合成可否・競合原因・最小修復案・次に読むファイル</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <section class="arch-hero surface-arch-dark">
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">04 // LEAN 4 ↔ SHIGURE エンジン</span>
+        <span class="coord">03 // LEAN 4 ↔ SHIGURE エンジン</span>
         <h2 style="color:#f4f7fa;">Lean 4 が一般理論を一度証明し、Rust が毎日高速に計算する。</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/status/">AAT 理論と Lean 4 検証状況を見る ↗</a>
@@ -324,37 +270,17 @@ m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</
         </div>
       </div>
     </div>
-  </div>
-</section>
 
-<section class="arch-light-band surface-arch-light">
-  <div class="arch-shell">
-    <div class="arch-section-head">
+    <div style="margin-top:36px; padding-top:28px; border-top:1px solid var(--kurotetsu-rule); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px;">
       <div>
-        <span class="coord">05 // 始め方</span>
-        <h2>数学の知識は不要。手元の PRD 1 枚から始められます。</h2>
+        <span class="coord">NEXT STEP</span>
+        <p style="margin:6px 0 0; color:#dce6ef; font-size:1rem;">数学の知識は不要。手元の PRD 1 枚とリポジトリから 5 分で始められます。</p>
       </div>
-      <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
-    </div>
-    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.75;">
-      リポジトリと PRD 1 枚（または設計規約）を <code>archsig-spec-check</code> 導入済みの Claude Code・Codex・Cursor へ渡すだけ。初期ファイル作成から整合性検証・最小修復まで進められ、必要に応じて PR 差分・複数 PR 合流・TLA+ 連携へ広げられます。
-    </p>
-    <div class="arch-next-grid">
-      <a class="arch-next-card" href="../architecture/">
-        <span class="coord">NEXT // ARCHITECTURE</span>
-        <h3>統一 DSL と SHIGURE エンジン →</h3>
-        <p>5 段階パイプライン、7 つの Law プリミティブ、SHIGURE エンジンの 6 つの計算核を詳しく解説。</p>
-      </a>
-      <a class="arch-next-card" href="../skills/">
-        <span class="coord">AI WORKFLOW // 6 SKILLS</span>
-        <h3>同梱 SKILL 6 本と可視化ガイド →</h3>
-        <p>Claude Code・Codex・Cursor へ 30 秒で導入し、対話 HTML でアーキテクチャを可視化する手順。</p>
-      </a>
-      <a class="arch-next-card" href="../docs/use-cases/">
-        <span class="coord">MANUAL // PLAYBOOKS</span>
-        <h3>実践ユースケース集 →</h3>
-        <p>PRD チェック・安全なリファクタ・複数 PR マージ・TLA+ 連携などの実践シナリオ。</p>
-      </a>
+      <div class="pane-actions">
+        <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
+        <a class="btn btn-arch-ghost" href="../architecture/">アーキテクチャと仕組みを見る</a>
+        <a class="btn btn-arch-ghost" href="../skills/">同梱 SKILL 6 本を見る</a>
+      </div>
     </div>
   </div>
 </section>
