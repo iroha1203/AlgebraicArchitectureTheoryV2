@@ -33,7 +33,7 @@ def pulledOriginalTest : A.OriginalAffineTest (f ≫ q) where
     exact pullFreeFrame_composition q f rfl (A.sharedFrame v s h)
 
 /-- The comparison of Proposition 7.9 on the original vertex after two restrictions. -/
-private abbrev comparison (v : P.shape.Vertex) := testCompositionIso q f rfl (A.model v)
+private abbrev comparison (v : P.shape.Vertex) := (A.model v).pullbackCompIso q f
 
 /-- Transport the chosen basis along the canonical comparison. -/
 private theorem frame_square (v : P.shape.Vertex) (s : (P.signature v).SortType) :

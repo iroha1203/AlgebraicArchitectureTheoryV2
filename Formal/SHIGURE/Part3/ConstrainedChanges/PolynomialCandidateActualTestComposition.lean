@@ -19,40 +19,18 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations Reali
 
 variable {X Y Z : Scheme.{u}} (f : Y ⟶ X) (g : Z ⟶ Y) {q : Z ⟶ X} (h : g ≫ f = q)
 
-/-- Coherent composition at the actual test map, retaining the whole
-locally free model and all its independent original operations. -/
-noncomputable def testCompositionIso {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {n : T.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds T.signature}
-    (M : SheafPolynomialModel X T n d) : (M.pullback f).pullback g ≅ M.pullback q :=
-  M.pullbackCompIso f g ≪≫ eqToIso (congrArg M.pullback h)
-
 /-- The model comparison has the actual canonical module composition
 component. -/
 theorem testCompositionIso_hom_onSort {T : Theory.{u}}
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {n : T.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds T.signature}
     (M : SheafPolynomialModel X T n d) (s : T.signature.SortType) :
-    (testCompositionIso f g h M).hom.onSort s =
-      (moduleCompositionIso f g q h (M.str.carrier s)).hom := by
-  cases h
-  change (M.pullbackCompIso f g ≪≫ eqToIso rfl).hom.onSort s = _
-  rw [eqToIso_refl, Iso.trans_refl]
+    (M.pullbackCompIso f g).hom.onSort s =
+      (moduleCompositionIso f g (g ≫ f) rfl (M.str.carrier s)).hom := by
+  rw [SheafPolynomialModel.pullbackCompIso_hom_onSort]
   change (Scheme.Modules.pullbackComp g f).hom.app (M.str.carrier s) =
     (Scheme.Modules.pullbackComp g f).hom.app (M.str.carrier s) ≫ 𝟙 _
   exact (Category.comp_id _).symm
-
-/-- The inverse whole comparison has the inverse of the same actual
-module comparison. -/
-theorem testCompositionIso_inv_onSort {T : Theory.{u}}
-    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {n : T.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds T.signature}
-    (M : SheafPolynomialModel X T n d) (s : T.signature.SortType) :
-    (testCompositionIso f g h M).inv.onSort s =
-      (moduleCompositionIso f g q h (M.str.carrier s)).inv := by
-  have c : (sheafPolynomialCarrier s).mapIso (testCompositionIso f g h M) =
-      moduleCompositionIso f g q h (M.str.carrier s) :=
-    Iso.ext (testCompositionIso_hom_onSort f g h M s)
-  exact congrArg Iso.inv c
 
 /-- The independently provided rectangular H commutes with the same two
 actual canonical module comparisons. -/
