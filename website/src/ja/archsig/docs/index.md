@@ -11,35 +11,35 @@ order: 260
 llmsLabel: "ArchSig Docs Overview (JA)"
 ---
 
-ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単一バイナリの AI ネイティブ・アーキテクチャ検証 CLI です。ソースコードの行範囲に紐づいた観測事実と設計ルールを照合し、不足観測の最小確認計画、公開境界を保った修復案探索、複数情報源の競合トリアージ、並行 PR 合流・段階移行検証、さらに TLA+（TLC）との双方向連携を一貫して計算します。
+> **このページでわかること**: ArchSig v0.6.0 の 6 つの技術ドキュメントがそれぞれ何を扱っているか、全体像をひと目で把握できます。今の目的に合わせて、最初に読むべきページを選べます。
 
-このドキュメントハブでは、ArchSig v0.6.0 の全仕様と実践ガイドを 6 つのリファレンスに体系化しています。
+ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単体バイナリの Rust 製 CLI です。コードから読み取った事実（行番号つき）と設計ルールを照合し、不足している情報の確認計画、最小の修正案計算、情報源の食い違い整理、並行 PR の合流チェック、必要に応じた TLA+（TLC）連携までを一貫して行えます。
 
-## ドキュメント構成
+## ドキュメント一覧
 
-| セクション | 対象テーマ | 内容の概要 |
+| セクション | テーマ | 書いてあること |
 | --- | --- | --- |
-| [基本概念と判断規律](concepts/) | コアモデルと判定規律 | 三層分離、最小核概念 6 語、3 値判定（`established` / `refuted` / `undetermined`）、由来の 3 分離、`archsig.lock` 鮮度管理、対象範囲 |
-| [Unified DSL と入出力仕様](dsl/) | 入力文法と出力契約 | `archsig.workspace`・`*.atoms`・`*.law`（全 7 プリミティブ）・`*.archmap`・`archsig.lock`、厳密数値域（`Z` / `Q` / `Fp(p)`）、`archsig.response/1`、全 10 終了コード、`-H` / `evidence.json` |
-| [実践ユースケース](use-cases/) | 11 の実践プレイブック | 単一コードベースの仕様チェック・レイヤード構成から、修正案最適化、変更影響分析、競合トリアージ、並行 PR 合流、段階移行、TLA+ 連携まで |
-| [TLA+ 双方向連携](tla/) | 有界モデル検査連携 | `archsig tla export` / `archsig tla ingest`、`archsig.tla-mapping/1`、対応関係の 5 区分、`proof_scope.bounded = true`、fail-closed 検証 |
-| [CLI 16コマンドリファレンス](cli/) | 全コマンド・オプション | 全 16 コマンド一覧、20 の共通グローバルフラグ、自動バックエンド選択、ハンドル連鎖（`h_...#0`）、代表的な実用パターン |
-| [トラブルシューティング](troubleshooting/) | 診断コードと上限一覧 | 全 26 種の判定不能理由（`UndeterminedCode`）と対処、5 つの混同禁止ルール、全 50 項目の SHIGURE 計算上限（`--limit KEY=N`）、よくあるエラーと日英用語対照表 |
+| [基本概念と判断規律](concepts/) | コアの考え方と判定ルール | 3 層構造、基本用語 6 つ、3 値判定（`established` / `refuted` / `undetermined`）、情報源の区別、`archsig.lock` の役割、対応範囲 |
+| [Unified DSL と入出力仕様](dsl/) | ファイル書式と出力仕様 | `archsig.workspace`・`*.atoms`・`*.law`（全 7 プリミティブ）・`*.archmap`・`archsig.lock`、厳密数値型（`Z` / `Q` / `Fp(p)`）、`archsig.response/1`、全 10 終了コード、`-H` / `evidence.json` |
+| [実践ユースケース](use-cases/) | 11 の実践手順 | 仕様チェックやレイヤード構成から、最小修正案、変更影響、競合整理、並行 PR 合流、段階移行、TLA+ 連携までの具体的な手順 |
+| [TLA+ 双方向連携](tla/) | モデル検査との連携 | `archsig tla export` / `archsig tla ingest`、`archsig.tla-mapping/1`、対応関係の 5 区分、`proof_scope.bounded = true`、安全停止ルール |
+| [CLI 16コマンドリファレンス](cli/) | 全コマンドとオプション | 全 16 コマンド一覧、20 の共通グローバルフラグ、ソルバ自動選択、ハンドル連携（`h_...#0`）、すぐ使えるコマンド例 |
+| [トラブルシューティング](troubleshooting/) | エラー対処と上限一覧 | 全 26 種の判定不能理由（`UndeterminedCode`）と対処法、5 つの混同禁止ルール、全 50 項目の計算上限（`--limit KEY=N`）、よくあるエラーと日英用語表 |
 
-## 目的別の読み順
+## 目的に合わせた読み進め方
 
-- **初めて使うとき**: [基本概念と判断規律](concepts/) を読んだうえで、[クイックスタート](../quickstart/) と [同梱 SKILLs](../skills/) へ進むと最短で運用に入れます。
-- **実際の開発タスクに当てはめたいとき**: [実践ユースケース](use-cases/) から近いシナリオを選び、必要に応じて [Unified DSL と入出力仕様](dsl/) と [CLI 16コマンドリファレンス](cli/) を参照してください。
-- **条件付き状態遷移を TLA+ / TLC で検証したいとき**: [TLA+ 双方向連携](tla/) で境界指定・デッドロック検査・ログ還流の手順を確認してください。
-- **`undetermined` や CLI エラーの原因を調べたいとき**: [トラブルシューティング](troubleshooting/) から該当コードを直接引けます。
+- **初めて触るとき**: まず [基本概念と判断規律](concepts/) を読み、続けて 5 分で動かせる [クイックスタート](../quickstart/) と [同梱 SKILLs](../skills/) へ進むのが最短です。
+- **目の前の開発課題に使いたいとき**: [実践ユースケース](use-cases/) から近いシナリオを選び、文法やフラグの確認に [Unified DSL と入出力仕様](dsl/) と [CLI 16コマンドリファレンス](cli/) を引いてください。
+- **条件付きの状態遷移を TLA+ / TLC で検証したいとき**: [TLA+ 双方向連携](tla/) で範囲指定・デッドロック検査・ログ取り込みの手順を確認できます。
+- **`undetermined` や CLI エラーが出たとき**: [トラブルシューティング](troubleshooting/) で該当コードの原因と対処法をそのまま引けます。
 
-## 全体構成
+## 全体の流れ
 
 ```text
 スキーマ (*.atoms) + 設計ルール (*.law) + 観測データ (*.archmap) + Workspace / Lock
     ── ArchSig CLI (全 16 コマンド -> 統一 IR -> SHIGURE エンジン) ──>
     archsig.response/1 (established / refuted / undetermined + handle + locations[] + next_actions[])
-    <── 任意の後段連携: archsig tla export / ingest (TLA+ / TLC) ──>
+    <── 任意の双方向連携: archsig tla export / ingest (TLA+ / TLC) ──>
 ```
 
-製品全体の設計思想と理論的背景は、[アーキテクチャ](../architecture/)・[Why ArchSig?](../why/)・[SHIGURE Research (AAT)](../../aat/) を参照してください。
+製品全体の狙いや数学的な背景については、[アーキテクチャ](../architecture/)・[Why ArchSig?](../why/)・[SHIGURE Research (AAT)](../../aat/) をご覧ください。

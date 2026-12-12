@@ -11,26 +11,28 @@ order: 211
 llmsLabel: "ArchSig Docs: Concepts & Discipline (EN)"
 ---
 
-ArchSig separates vocabulary, design rules, and code observations into strict layers so every verification, repair, and composition result remains reproducible, source-anchored, and mathematically sound.
+> **What you will learn**: This page explains ArchSig's core mental model—how it separates vocabulary, rules, and code facts, and what its three verdicts (`established`, `refuted`, `undetermined`) mean. You will also learn how ArchSig tracks where each fact came from and keeps line numbers in sync via `archsig.lock`.
+
+ArchSig keeps vocabulary, design rules, and observed code facts in separate files. Because those layers never mix, every check, repair suggestion, and merge verdict stays reproducible, traceable to exact source lines, and free of silent guesswork.
 
 ## 1. What ArchSig Computes
 
-From a single self-contained binary and Unified DSL inputs, ArchSig computes six families of engineering analyses:
+With one standalone binary and plain-text DSL files, ArchSig handles six everyday verification jobs:
 
-- **Design-rule & specification verification (`verify`)**: Check whether observed code facts satisfy your rules and pinpoint violations with 1-based source file line ranges and auditable evidence.
-- **Incremental verification & next-read planning (`verify` / `plan-obs`)**: When observations are incomplete, ArchSig never guesses—it reports what can be decided now and computes the minimal slots to inspect next.
-- **Repair search & design comparison (`solve`)**: Declare what stays fixed (`fix`) and what may change (`allow`) to find valid repairs, inclusion-minimal edit scopes, complete explanations of why a proposed edit fails (`--why-not`), and resilience to future requirements (`--future-req`).
-- **Conflict prioritization & alias checks (`triage`)**: Rank disagreements across static analysis, LLM code readings, and specifications via minimal conflict sets (MUS), and test whether cross-service IDs can be safely merged as aliases.
-- **Multi-team assembly, PR merging & staged rollouts (`compose`)**: Assemble subsystem models, verify whether concurrent PRs merge cleanly, verify internal refactoring behind a fixed public API, and plan step-bounded migrations.
-- **Freshness tracking & edit impact analysis (`lock` / `status` / `diff`)**: Track pure line shifts automatically, narrow down only the rules affected by edited files, and compare verdicts before and after changes.
+- **Check code against specs (`verify`)**: Test whether facts read from your codebase satisfy your rules, and report violations with 1-based file paths, line ranges, and auditable evidence.
+- **Verify incrementally and plan next reads (`verify` / `plan-obs`)**: When some code has not been read yet, ArchSig refuses to guess. It decides what it can now and lists the smallest set of fields to inspect next.
+- **Compute repairs and compare designs (`solve`)**: Declare what must stay untouched (`fix`) and what may change (`allow`). ArchSig finds valid repairs, minimizes edit scope and cost, explains every reason a proposed edit fails (`--why-not`), and tests resilience to future requirements (`--future-req`).
+- **Sort out conflicting sources and aliases (`triage`)**: When static analysis, LLM code readings, and specs disagree, ArchSig isolates minimal conflict sets (MUS) so you inspect the highest-value lines first—and checks whether two service IDs can safely be merged as aliases.
+- **Combine team models, PRs, and staged rollouts (`compose`)**: Join models owned by different teams, check if concurrent PRs merge safely, verify internal refactors behind a fixed public API, and plan step-bounded migrations.
+- **Track code edits and narrow impact (`lock` / `status` / `diff`)**: Follow pure line shifts automatically, list only the rules affected by edited files, and compare verdicts before and after a change.
 
-## 2. Three-Layer Separation & System Flow
+## 2. Three-Layer Separation & Data Flow
 
-ArchSig v0.6.0 uses one strict Unified DSL sharing a single lexical grammar and type system across three orthogonal layers:
+ArchSig v0.6.0 uses one Unified DSL with a single grammar and type system split into three clean layers:
 
-1. **Schema layer (`*.atoms`)**: Code-independent vocabulary—entities, fields, enums/algebraic `data` types, ownership (`Owned`), references (`Ref`), directed edges (`arrow`), and cross-model alignments (`align`).
-2. **Law layer (`*.law`)**: Architecture and design rules declared exclusively via 7 orthogonal primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`).
-3. **Observation layer (`*.archmap`)**: Source-anchored code facts (`subject`, `update`, `remove`, `complete`), disputed hypotheses (`candidate`), multi-interpretation branches (`interpretation`), and black-box I/O logs (`trace`). Observation files can never reference `.law` declarations or inject verdict flags.
+1. **Schema (`*.atoms`)**: Your shared, language-independent vocabulary—entities, fields, enums and algebraic `data` types, ownership (`Owned`), references (`Ref`), directed edges (`arrow`), and cross-model alignments (`align`).
+2. **Law (`*.law`)**: Your rules and allowed changes, written with 7 orthogonal primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`).
+3. **Observation (`*.archmap`)**: Source-anchored facts read from real code (`subject`, `update`, `remove`, `complete`), unconfirmed hypotheses (`candidate`), competing interpretations (`interpretation`), and black-box I/O logs (`trace`). Observation files can never reference `.law` rules or smuggle in pre-baked verdict flags.
 
 ```text
 User (Policy & Human Gate Approval)
@@ -51,68 +53,68 @@ archsig.response/1 + evidence.json           ▼
 
 ## 3. Six Core Terms
 
-ArchSig keeps its domain vocabulary minimal—six core terms paired with plain engineering meanings:
+ArchSig keeps its terminology small—six terms with straightforward engineering meanings:
 
-| Term | Plain Engineering Meaning | Role |
+| Term | Plain Meaning | Role |
 | --- | --- | --- |
-| **ArchSig** | Architecture verification CLI | Single-binary CLI powered by the SHIGURE engine, driving all 16 commands over Unified IR |
-| **SHIGURE engine** | Algebraic & constraint solver engine | The Rust implementation of SHIGURE—exact solver for linear, polynomial, integer, and graph constraints |
+| **ArchSig** | Architecture verification CLI | Single-binary CLI powered by the SHIGURE engine, running all 16 commands over Unified IR |
+| **SHIGURE engine** | Exact constraint solver | The Rust implementation of SHIGURE that solves linear, polynomial, integer, and graph constraints |
 | **Schema (`*.atoms`)** | Shared vocabulary & types | Code-independent entities, fields, algebraic `data` types, ownership, and cross-model alignments |
-| **Atom** | Single observation fact | Source-anchored datum with 1-based line range (`@ "rel/path:L1-L2"`), origin mode, and acquisition method |
-| **ArchMap (`*.archmap`)** | Observation snapshot bundle | Observed facts, conflicting `candidate`s, `interpretation` branches, and black-box `trace` tables |
-| **Law (`*.law`)** | Architecture & design rules | Declared exclusively via the 7 primitives in `*.law` |
+| **Atom** | One observed fact | A single fact tied to a 1-based line range (`@ "rel/path:L1-L2"`), fact status, and acquisition method |
+| **ArchMap (`*.archmap`)** | Observation snapshot file | Collected facts, disputed `candidate`s, `interpretation` branches, and black-box `trace` tables |
+| **Law (`*.law`)** | Architecture & design rules | Rules, boundaries, transitions, repairs, and migrations declared via the 7 primitives in `*.law` |
 
-## 4. Three-Valued Verdict Discipline
+## 4. Three-Valued Verdicts (No Silent Passes)
 
-Every compute command returns one of three primary mathematical verdicts (corresponding to the verified / violated / undetermined discipline):
+Every compute command returns one of three clear verdicts (following the verified / violated / undetermined discipline):
 
-| CLI Verdict | Exit Code | Status | Mathematical Meaning |
+| CLI Verdict | Exit Code | Plain Meaning | What It Tells You |
 | --- | ---: | --- | --- |
-| `established` | `0` | Verified | Rules hold on the observed model, or valid repair / composition / migration candidates were synthesized and independently re-evaluated on the model. |
-| `refuted` | `1` | Violated | A rule violation (with 1-based `locations[]`), conflicting candidate set, unsolvable obstruction (with machine-checked `empty_witness`), or source freshness drift was found. |
-| `undetermined` | `2` | Undetermined | Missing observations (`missing`), empty interpretation fiber, numeric-guarded operation under `--all-words`, nonlinear rational/integer boundary, or resource limit exceeded. |
+| `established` | `0` | Pass (Verified) | The rules hold on the observed model—or valid repair, merge, or migration candidates were computed and independently re-checked on the model. |
+| `refuted` | `1` | Broken (Violated) | A rule violation (with 1-based `locations[]`), conflicting candidate set, provably unsolvable repair (with machine-checked `empty_witness`), or stale source anchor was found. |
+| `undetermined` | `2` | Need more info (Undetermined) | Required facts are `missing`, zero interpretation branches match, a numeric-guarded operation needs model checking under `--all-words`, a nonlinear `Q`/`Z` boundary was hit, or a solver limit was reached. |
 
-An `undetermined` verdict is never a crash or silent fallback: ArchSig never coerces missing observations to `0`, `false`, `[]`, or `none`. Instead, it emits one of 26 exact `UndeterminedCode`s alongside `missing_slots[]` and structured `next_actions[]`.
+An `undetermined` verdict is not a crash or a fallback. ArchSig never fills in missing facts with `0`, `false`, `[]`, or `none`. Instead, it returns one of 26 exact `UndeterminedCode`s along with `missing_slots[]` and actionable `next_actions[]`.
 
 ### Five Non-Confusion Rules
 
-1. **Unobserved (`missing`) is not `0`, `false`, `[]`, or `none`**: Missing facts preserve uncertainty rather than fabricating defaults.
-2. **Algebraic/complex solution is not a `Q` or `Z` point**: Rational or integer existence is verified over the declared domain; integer-only fields never silently accept fractional fixes.
-3. **Multiple solutions (`>= 2` candidates) is not no solution (`refuted`)**: Non-unique repairs are returned as indexed candidates (`h_...#0, #1, ...`) for selection or optimization.
-4. **Empty interpretation fiber (`0` matching branches) is not universally established**: When zero interpretation branches match observations, ArchSig reports `empty_interpretation_fiber` (`undetermined`, `proof_scope.vacuously_true_empty_fiber: true`).
-5. **Model re-evaluation is not proof of unmodeled runtime behavior**: `exact_algebraic_model` and `bounded_model_check` certify the modeled equations or bounded state space; real code changes still require `archsig diff` and runtime tests.
+1. **Missing (`missing`) is not `0`, `false`, `[]`, or `none`**: Unread code stays unread—ArchSig never fabricates default values.
+2. **A rational/complex solution is not a `Q` or `Z` point**: Existence is checked over the declared numeric type; integer-only fields never silently accept fractional fixes.
+3. **Multiple valid fixes (`>= 2` candidates) is not failure (`refuted`)**: When more than one repair works, ArchSig returns indexed candidates (`h_...#0, #1, ...`) so you can compare or optimize them.
+4. **Zero matching interpretations (`empty_interpretation_fiber`) is not a pass**: If no interpretation branch fits the observed code, ArchSig returns `undetermined` (`proof_scope.vacuously_true_empty_fiber: true`) instead of falsely declaring every branch satisfied.
+5. **Model verification is not proof of unmodeled runtime behavior**: `exact_algebraic_model` and `bounded_model_check` certify the modeled rules or bounded state space. After editing real code, still run `archsig diff` and your test suite.
 
 ## 5. Three-Way Provenance Separation
 
-To prevent mixing unverified guesses with deterministic facts, ArchSig separates provenance along three independent axes:
+To keep unverified guesses separate from hard facts, ArchSig tracks provenance on three independent axes:
 
-| Axis | Representation | Allowed Values & Meaning |
+| Axis | Where It Lives | Allowed Values & Meaning |
 | --- | --- | --- |
-| **1. Rule basis** | Where the Law comes from | Specification / API contract, explicit design convention, or observed implementation behavior |
-| **2. Fact status** | `Origin.mode` | `observed` (measured from target implementation code), `proposed` (unverified hypothesis or candidate), `specification` (stated in specification documents) |
-| **3. Acquisition method** | `Origin.kind` (`--via`) | `static_analysis` (compiler/linter/AST), `runtime_observation` (execution trace/TLC log), `llm_candidate` (LLM code reading), `human_adopted` (explicitly confirmed by an engineer) |
+| **1. Rule basis** | Why a Law exists | Specification / API contract, explicit team convention, or observed implementation behavior |
+| **2. Fact status** | `Origin.mode` | `observed` (read from implementation code), `proposed` (unverified hypothesis or candidate), `specification` (stated in a spec document) |
+| **3. Acquisition method** | `Origin.kind` (`--via`) | `static_analysis` (compiler/linter/AST), `runtime_observation` (execution trace/TLC log), `llm_candidate` (LLM code reading), `human_adopted` (confirmed by an engineer) |
 
-Key provenance rules:
-- `observed` origins require a valid 1-based source anchor `@ "rel/path:L1-L2"` pointing to target implementation code under `workspace.root` (never test fixtures or transient logs).
-- `proposed` and `specification` origins require either a source anchor or a non-empty `note "..."`.
-- Anchors resolve with precedence `fact > container (subject/update/branch) > origin`, allowing multiple facts sharing `(mode, kind)` to carry distinct line ranges under one `origin`.
+Key rules:
+- `observed` facts must carry a valid 1-based anchor `@ "rel/path:L1-L2"` pointing to real implementation code under `workspace.root` (never test fixtures or transient logs).
+- `proposed` and `specification` facts need either a source anchor or a non-empty `note "..."`.
+- Anchors resolve in order `fact > container (subject/update/branch) > origin`. That lets you group facts with the same `(mode, kind)` under one `origin` while giving each fact its own line range.
 
-## 6. `archsig.lock` as Source-Freshness SSOT
+## 6. Keeping Line Numbers Fresh (`archsig.lock`)
 
-Source-code anchors are verified against real files through `archsig.lock`, which is **managed exclusively by the CLI** (`archsig lock` and `archsig record`). It stores canonical schema digests, file SHA-256 hashes, 0-based `byte_span start..end`, and `excerpt_digest`.
+Code moves around as you edit. `archsig.lock` is the single source of truth that checks whether your recorded anchors still match the real files on disk. It is **managed exclusively by the CLI** (`archsig lock` and `archsig record`) and stores canonical schema digests, file SHA-256 hashes, 0-based `byte_span start..end`, and `excerpt_digest`.
 
-| Freshness State | Meaning | Safe Recovery |
+| Freshness State | What Happened | Safe Recovery |
 | --- | --- | --- |
-| `fresh` | All locked schemas and anchored excerpts match source files byte-for-byte | No action needed |
-| `line_shifted` | Exact excerpt text moved uniquely to another line range in the same file | Run `archsig lock --relocate` to update `.archmap` and `archsig.lock` atomically |
-| `stale_content` | Source text at the anchored lines changed | Inspect the diff; record `v2 extends v1` if semantics changed, or run `archsig lock --rehash --anchor "rel/path:L1-L2"` only if semantics are unchanged |
-| `missing_file` | Anchored source file no longer exists | Re-observe moved or deleted files into a new snapshot |
+| `fresh` | All locked schemas and anchored excerpts match disk byte-for-byte | Nothing to do |
+| `line_shifted` | The exact excerpt moved uniquely to different line numbers in the same file | Run `archsig lock --relocate` to update `.archmap` and `archsig.lock` atomically |
+| `stale_content` | The source text inside the anchored lines changed | Check the diff. Record `v2 extends v1` if behavior changed, or run `archsig lock --rehash --anchor "rel/path:L1-L2"` only if behavior stayed the same |
+| `missing_file` | The anchored file was moved or deleted | Re-observe the updated files into a new snapshot |
 
-Plain `archsig lock` never silently overwrites drifted digests. Passing `--locked` forbids any lock modification and fails fast with exit `65` on drift.
+Plain `archsig lock` never silently overwrites drifted digests. Adding `--locked` forbids any lock edit and exits `65` immediately on drift.
 
-## 7. Standalone Execution & Scope Boundaries
+## 7. Standalone by Default & Scope Boundaries
 
-- **Zero external runtime**: The standalone `archsig` binary and a plain text editor suffice—no Python, Node.js, or Java required.
-- **Static analyzer cooperation**: Feed deterministic analyzer output with `--via static_analysis` alongside direct code readings (`--via llm_candidate`) and let `archsig triage` rank conflicts.
-- **Optional TLA+ (TLC) bridge**: Export numeric-guarded `operation`s directly from Unified IR via `archsig tla export` and ingest TLC logs via `archsig tla ingest`.
-- **Out of scope**: Automatically editing target application source code or unit tests, runtime latency profiling, or treating bounded/algebraic model re-evaluation as proof of arbitrary unmodeled runtime behavior.
+- **No runtime dependencies**: One `archsig` binary and a text editor are all you need—no Python, Node.js, or Java.
+- **Works alongside static analyzers**: Feed compiler or linter facts with `--via static_analysis` alongside LLM readings (`--via llm_candidate`), then use `archsig triage` to rank disagreements.
+- **Optional TLA+ (TLC) bridge**: Export numeric-guarded `operation`s directly with `archsig tla export` and import TLC logs back with `archsig tla ingest`.
+- **What ArchSig does not do**: It does not auto-edit your application code or unit tests, does not profile runtime latency, and does not claim that a model check proves unmodeled runtime behavior.

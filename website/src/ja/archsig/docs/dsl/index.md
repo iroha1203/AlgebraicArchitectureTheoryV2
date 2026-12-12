@@ -11,28 +11,30 @@ order: 262
 llmsLabel: "ArchSig Docs: Unified DSL & I/O (JA)"
 ---
 
-ArchSig v0.6.0 では、すべての入力を単一の **統一 DSL（Unified DSL）** で記述し、全 16 コマンドの出力を単一の決定論的 JSON 封筒 **（`archsig.response/1`）** に統一しています。
+> **このページでわかること**: ArchSig が使う 5 種類の入力ファイル（全 7 つの Law プリミティブと厳密な数値型を含む）の書き方と、全 16 コマンド共通の出力形式がわかります。`archsig.response/1` の各フィールドや終了コード、`-H` 表示・証跡ファイルの確認方法もここで引けます。
 
-## 1. 入力ファイルの 5 種別（統一 DSL ＋自動ロック）
+ArchSig v0.6.0 では、すべての入力を 1 つの **統一 DSL（Unified DSL）** で書き、全 16 コマンドの出力を 1 つの決定論的な JSON 形式 **（`archsig.response/1`）** に揃えています。
 
-| ファイル | 記述内容 | 管理主体 |
+## 1. 入力ファイルの 5 つの役割
+
+| ファイル | 書く内容 | 管理する人・ツール |
 | --- | --- | --- |
-| `archsig.workspace` | `root`、明示的な `schemas` / `laws` / `maps`、`default_snapshot`、`limit KEY = N;` 上書き | 人間 / AI（`archsig init` 生成可） |
-| `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align`（各項目の非空説明文が必須） | 人間 / AI |
+| `archsig.workspace` | リポジトリの `root`、読み込む `schemas` / `laws` / `maps` の一覧、任意の `default_snapshot`、`limit KEY = N;` の上書き | 人間 / AI（`archsig init` で生成可） |
+| `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align`（すべての項目に空でない説明文が必須） | 人間 / AI |
 | `*.law` | `law`: 7 つの直交プリミティブ（`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`） | 人間 / AI |
 | `*.archmap` | `origin`, `snapshot`（`subject` / `update` / `remove` / `complete` / `candidate`）, `interpretation`, `trace` | AI（`archsig record`）/ 人間 |
-| `archsig.lock` | スキーマの正規ダイジェスト、実ファイル SHA-256、0-based `byte_span start..end`、`excerpt_digest` | **CLI 自動管理のみ** |
+| `archsig.lock` | スキーマの正規ダイジェスト、実ファイル SHA-256、0-based の `byte_span start..end`、`excerpt_digest` | **CLI が自動管理（手編集しない）** |
 
-すべての入力ファイルは UTF-8（BOM なし）です。JSON 形式の入力は syntax error（exit `65`）として拒否されます。行コメント（`// ...`）は整形時に破棄されますが、宣言直前のドキュメントコメント（`/// ...`）は `archsig fmt`・`archsig record` で冪等に保持されます。
+入力ファイルはすべて UTF-8（BOM なし）です。旧来の JSON 形式は syntax error（exit `65`）として拒否されます。通常の行コメント（`// ...`）は整形時に取り除かれますが、宣言の直前に書いたドキュメントコメント（`/// ...`）は `archsig fmt` や `archsig record` でもそのまま残ります。
 
-### 厳密数値ドメインと字句ガード
+### 厳密な数値型と命名・禁止ルール
 
-- **厳密数値型**: 任意精度整数 `Z`、厳密有理数 `Q`（`3/2`。期待型が `Q` の文脈では整数リテラルも有理数として型付け）、素体 `Fp(p)`（`2 mod 7`、`p` は素数必須）。
-- **拒否されるリテラル（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭不要ゼロ（`01`）、合成数の `mod`。
-- **識別子の字句分離**: 型・モジュール・コンストラクタ名は `UpperIdent`（`[A-Z]...`）、フィールド・変数・宣言・スナップショット／対象 ID は `LowerIdent`（`[a-z]...`）。
-- **結論注入の型レベル禁止（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, `cohomology`, `syzygy` 等の結論・診断識別子を `.atoms` / `.archmap` に含めること（`is_valid` や `type_ok_violated` 等の業務・観測名は許容）、および `fix` 指定フィールドを `allow` で書き換えることは `conclusion_injection` として拒否されます。
+- **扱える数値型**: 任意精度の整数 `Z`、厳密な分数 `Q`（`3/2`。`Q` が期待される場所では整数リテラルもそのまま書けます）、素体 `Fp(p)`（`2 mod 7`、`p` は素数のみ）。
+- **エラーになる数値（exit `65`）**: 浮動小数点（`1.5`, `1e-3`）、`-0`、`-0/k`、`1/0`、先頭の不要なゼロ（`01`）、素数でない `mod`。
+- **大文字・小文字のルール**: 型・モジュール・コンストラクタ名は大文字始まり（`UpperIdent`: `[A-Z]...`）。フィールド・変数・宣言・スナップショット／対象 ID は小文字始まり（`LowerIdent`: `[a-z]...`）。
+- **結論の先回り入力を禁止（exit `65`）**: `is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, `cohomology`, `syzygy` のような判定・診断用の名前は `.atoms` / `.archmap` で使えません（`is_valid` や `type_ok_violated` のような通常の業務・観測名は使えます）。また、`fix` で固定したフィールドを `allow` で書き換える記述も `conclusion_injection` として拒否されます。
 
-## 2. ワークスペース宣言（`archsig.workspace`）
+## 2. ワークスペース設定（`archsig.workspace`）
 
 ```text
 workspace BillingAudit {
@@ -46,17 +48,17 @@ workspace BillingAudit {
 }
 ```
 
-- `root` を基準に `.archmap` 内のすべての `@ "rel/path:L1-L2"` アンカー（1-based 閉区間。絶対パスや `..` は禁止）を解決します。
-- `default_snapshot` 省略時は `extends` DAG に唯一の極大スナップショットがあれば自動選択し、複数ある分岐 DAG では `ambiguous_default_snapshot`（exit `64`）で安全停止します。
+- `root` を基準に、`.archmap` 内の `@ "rel/path:L1-L2"` アンカー（1-based で両端を含む行範囲。絶対パスと `..` は禁止）を解決します。
+- `default_snapshot` を省略した場合、`extends` の履歴に最新の先端が 1 つだけあればそれを自動で選びます。枝分かれして先端が複数あるときは `ambiguous_default_snapshot`（exit `64`）で安全に止まります。
 
 ## 3. スキーマ DSL（`*.atoms`）
 
-コード実体から独立した共通語彙を非空の説明文付きで宣言します。
+コードの言語から独立した型と語彙を、空でない説明文つきで宣言します。
 
-- **スカラ型**: `Unit`, `Bool`, `Text`, `Z`, `Q`, `Fp(p)`
-- **代数的データ型**: `data` 列挙・直和型（正の自己再帰のみ許可）
-- **コンテナ型**: `Option<T>`, `List<T>`, `Set<T>`, `Map<K, V>`（有限型・参照キー）、タプル `(T1, T2)`
-- **構造参照**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`、有向辺 `arrow`（`from` / `to` 端点）
+- **基本型**: `Unit`, `Bool`, `Text`, `Z`, `Q`, `Fp(p)`
+- **代数的データ型**: `data` による列挙型・タグ付き直和型（正の自己再帰のみ許可）
+- **コレクション・組**: `Option<T>`, `List<T>`, `Set<T>`, `Map<K, V>`（有限型または参照キー）、タプル `(T1, T2)`
+- **構造のつながり**: `Ref<E>`, `Owned<E, self>` / `Owned<E, parent>`、有向辺 `arrow`（`from` / `to` 端点）
 
 ```text
 schema Billing "請求ドメインの共通語彙" {
@@ -76,17 +78,17 @@ schema Billing "請求ドメインの共通語彙" {
 
 ## 4. 設計ルール DSL（`*.law`）— 全 7 プリミティブ
 
-すべての設計規約・公開境界・状態遷移・修復仕様・対応関係・段階移行は、次の **7 つの直交プリミティブ** に一本化されています。
+守るべきルール、公開境界、状態遷移、修正の許容範囲、モデル間の対応、段階移行はすべて **7 つの直交プリミティブ** で書きます。
 
-| # | プリミティブ | 役割と主な句 |
+| # | プリミティブ | 書けること・主な句 |
 | ---: | --- | --- |
-| 1 | `view` | 純粋な派生式（`match`・`forall`・`exists`・算術・補助参照）。任意の `observe_cost` を付与可能 |
+| 1 | `view` | 補助計算や派生値（`match`・`forall`・`exists`・算術・補助参照）。任意で `observe_cost` を指定可能 |
 | 2 | `expose` | 公開境界（`reads`・`optional_reads ... cost`・`observe_cost`）。共有インターフェースと局所被覆を定義 |
-| 3 | `invariant` | 設計ルール（`required` / `optional`、任意ガード `when`）。`required` は `verify` の対象かつ `solve` で常時保存 |
-| 4 | `operation` | 状態遷移（`x.f' = expr;`、任意ガード `when`）。無ガード・有限制御遷移は `verify --all-words`、数値ガード遷移は `tla export` へ接続 |
-| 5 | `change` | 許容変更空間（固定する `fix`、`allow x.f = expr [cost C]`、`observe_cost`、`x.f'` を使う `goal`、環単元条件 `D(g)` を表す `invertible`） |
+| 3 | `invariant` | 守るべきルール（`required` / `optional`、任意の前提 `when`）。`required` は `verify` で検証され、`solve` でも必ず守られる |
+| 4 | `operation` | 状態遷移（`x.f' = expr;`、任意の前提 `when`）。無ガードや有限制御の遷移は `verify --all-words` で判定し、数値ガード付き遷移は `tla export` へ渡す |
+| 5 | `change` | 修正してよい範囲（変えない `fix`、変えてよい `allow x.f = expr [cost C]`、`observe_cost`、`x.f'` を使う `goal`、環単元条件 `D(g)` の `invertible`） |
 | 6 | `correspondence` | スキーマ間・サービス間・版間・粒度間の対応関係（`map`, `lift`, `domain`, `preserve`, `translate`, `check_word`, `lift_word`, `symmetry`, `transition`, `allow_symmetry`） |
-| 7 | `migration` | 段階移行仕様（`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`） |
+| 7 | `migration` | 段階移行の条件（`max_concurrent_changes`, `max_temporary_bridges`, `max_steps`, `bridge`, `phase`, `step`） |
 
 ```text
 law BillingRules using Billing {
@@ -107,16 +109,16 @@ law BillingRules using Billing {
 }
 ```
 
-> **`when` ガードの厳格規律**: `when` 前提が偽の対象は `not_applicable` とし、成立にも反証にも数えません。前提が `missing` に依存する場合は本体の値に関わらず `established` へ短絡せず、ガードの欠測スロットを伴う `undetermined` を返します。
+> **`when` ガードの扱い**: `when` の前提が偽なら、その対象は `not_applicable`（対象外）となり、成立にも違反にも数えません。前提の判定に `missing`（未観測）が絡むときは、本体の値にかかわらず `established` にせず、ガード側の欠測スロット付きで `undetermined` を返します。
 
 ## 5. 観測データ DSL（`*.archmap`）
 
-`.archmap` には結論やソルバ指示を書かず、次の 4 要素のみを記録します。
+`.archmap` には結論やソルバ指示を入れず、次の 4 つだけを記録します。
 
-1. **`origin`**: `Origin.mode`（`observed` | `proposed` | `specification`）と `Origin.kind`（`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`）、任意の既定アンカー `@ "rel/path:L1-L2"` と `note` を宣言。
-2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`, 開領域の全称網羅記録 `complete E [where field == subj]`（`forall x: E` の確定に必要）、未確認の `candidate` 代入・`candidate alias u1 == b1` を記述。
-3. **`interpretation`**: 1 つのスナップショット上の複数解釈分岐（`branch`、任意パラメータと `where` 制約）。
-4. **`trace`**: ブラックボックス操作の有限入出力トレース（`[step1, step2] => value;`、`plan-obs --from-trace` で最小線形モデル復元に使用）。
+1. **`origin`**: `Origin.mode`（`observed` | `proposed` | `specification`）と `Origin.kind`（`static_analysis` | `runtime_observation` | `llm_candidate` | `human_adopted`）、任意の既定アンカー `@ "rel/path:L1-L2"` と `note` を宣言します。
+2. **`snapshot`（および `extends`）**: `subject`, `update`, `remove`、全称ルール `forall x: E` の確定に必要な網羅記録 `complete E [where field == subj]`、未確認の `candidate` 値や `candidate alias u1 == b1` を書きます。
+3. **`interpretation`**: 1 つのスナップショットに対する複数の解釈分岐（`branch`、任意パラメータと `where` 制約）を記録します。
+4. **`trace`**: ブラックボックス処理の入出力ログ（`[step1, step2] => value;`）を記録し、`plan-obs --from-trace` の最小線形モデル復元に使います。
 
 ```text
 archmap BillingObs using Billing {
@@ -134,9 +136,9 @@ archmap BillingObs using Billing {
 }
 ```
 
-## 6. 統一レスポンス封筒（`archsig.response/1`）
+## 6. 統一レスポンス形式（`archsig.response/1`）
 
-すべてのコマンドは成功・反証・判定不能・中断・エラーを問わず、標準出力へ 1 行の正規 JSON（`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`）を返します（`--format pretty` で整形 JSON、`-H` / `--human` で人間向け表示）。
+すべてのコマンドは結果の種類（成立・反証・判定不能・中断・エラー）を問わず、標準出力に 1 行の決定論的な JSON（`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`）を出力します。読みやすく表示したいときは `--format pretty` または `-H` / `--human` を付けてください。
 
 ```json
 {
@@ -192,31 +194,31 @@ archmap BillingObs using Billing {
 }
 ```
 
-主なフィールドの仕様:
+主なフィールドの見方:
 - **`verdict`**（8 種）: `established`, `refuted`, `undetermined`, `usage`, `invalid`, `unsupported`, `error`, `interrupted`。
-- **`handle` と `evidence_ref`**: 計算コマンドは決定論的ハンドル（`h_<cmd3>_<hex>`）を発行し、`.archsig/store/<handle>.json` と `.archsig/evidence/<handle>.json` へ保存します（保守・情報コマンドや開始前エラーでは `null`、`show` と `explain` は参照元のメタデータを保持）。
-- **`findings[]`**: 11 種の `kind`（`violation`, `counterexample`, `obstruction`, `conflict`, `missing`, `candidate_solution`, `migration_step`, `visibility_gap`, `regression`, `realization`, `undetermined_reason`）、`code` ごとに fail-closed 検証される `Object` 型の `detail`、および 1-based の `locations[]`（由来付き）。
-- **`candidates[]`**: `<handle>#<index>` で後続コマンドから参照可能な連番候補。
-- **`missing_slots[]` と `next_actions[]`**: 欠測スロット一覧と次の一手（`run_command` / `record_observation` / `run_tla` / `adjust_limit` / `ask_human`）。
-- **`proof_scope`**: `scope_kind`（`exact_algebraic_model` | `bounded_model_check` | `partial_evaluation`）、`backends_used`、`source_freshness`（`fresh` | `stale` | `unchecked`）、`applicability_satisfied`、`bounded`、`vacuously_true_empty_fiber`、`reevaluation_verified`、`caveat`。
+- **`handle` と `evidence_ref`**: 計算コマンドは決定論的なハンドル（`h_<cmd3>_<hex>`）を発行し、`.archsig/store/<handle>.json` と `.archsig/evidence/<handle>.json` に保存します（保守・情報コマンドや計算前エラーでは `null`、`show` と `explain` は参照元のメタデータを引き継ぎます）。
+- **`findings[]`**: 11 種の `kind`（`violation`, `counterexample`, `obstruction`, `conflict`, `missing`, `candidate_solution`, `migration_step`, `visibility_gap`, `regression`, `realization`, `undetermined_reason`）、`code` ごとに厳格検証される `Object` 型の `detail`、由来つきの 1-based `locations[]` を持ちます。
+- **`candidates[]`**: `<handle>#<index>` で後続コマンドに渡せる番号つきの修正・合流候補です。
+- **`missing_slots[]` と `next_actions[]`**: 未観測スロットの一覧と、次に取るべき行動（`run_command` / `record_observation` / `run_tla` / `adjust_limit` / `ask_human`）を示します。
+- **`proof_scope`**: 検証範囲を示すメタデータです。`scope_kind`（`exact_algebraic_model` | `bounded_model_check` | `partial_evaluation`）、`backends_used`、`source_freshness`（`fresh` | `stale` | `unchecked`）、`applicability_satisfied`、`bounded`、`vacuously_true_empty_fiber`、`reevaluation_verified`、`caveat` を含みます。
 
 ## 7. 終了コード一覧（全 10 種）
 
 | 終了コード | `verdict` | 意味 |
 | ---: | --- | --- |
-| `0` | `established` | 成立・成功 |
-| `1` | `refuted` | ルール違反・競合・解なし・鮮度不一致・`fmt --check` 書式差分 |
-| `2` | `undetermined` | 未観測依存・空ファイバー・適用条件外・計算上限超過 |
-| `64` | `usage` | 引数／フラグ構文不正（`conflicting_flags`）、分岐 DAG での既定スナップショット曖昧 |
-| `65` | `invalid` | DSL 構文・型・参照・結論注入エラー、古いハンドル、`--locked` 鮮度不一致 |
-| `69` | `unsupported` | TLA+ 変換非対応型などの機能対象外 |
-| `70` | `error` | I/O 失敗・排他ロック競合・内部エラー |
+| `0` | `established` | ルール成立、修正案を発見、または保守・情報コマンドが成功 |
+| `1` | `refuted` | ルール違反、競合、解なし、鮮度不一致、または `fmt --check` の書式差分 |
+| `2` | `undetermined` | 未観測依存、空ファイバー、適用条件外、または計算上限の超過 |
+| `64` | `usage` | 引数・フラグの指定ミス（`conflicting_flags`）や既定スナップショットの曖昧さ |
+| `65` | `invalid` | DSL の構文・型・参照・結論注入エラー、古いハンドル、`--locked` での鮮度不一致 |
+| `69` | `unsupported` | 非対応の外部機能（TLA+ 出力の非対応型など） |
+| `70` | `error` | I/O エラー、排他ロック競合、または内部エラー |
 | `124` | `interrupted` | `--timeout` 超過（`interrupt_kind: "timeout"`） |
-| `130` | `interrupted` | `SIGINT` 中断（`interrupt_kind: "SIGINT"`） |
-| `143` | `interrupted` | `SIGTERM` 中断（`interrupt_kind: "SIGTERM"`） |
+| `130` | `interrupted` | `SIGINT` による中断（`interrupt_kind: "SIGINT"`） |
+| `143` | `interrupted` | `SIGTERM` による中断（`interrupt_kind: "SIGTERM"`） |
 
-## 8. 人間向け出力（`-H`）と監査証跡（`evidence.json`）
+## 8. 人間向け表示（`-H`）と監査証跡（`evidence.json`）
 
-`-H` / `--human` を指定すると、任意の `archsig.response/1` を共通フォーマッタ（判定バナー・要約・行番号付き検出項目・次アクション・`proof_scope`・証跡パス）で整形表示します。`archsig explain <handle> -H` は **Observed Facts & Sources**・**Applicability Checks**・**Backends & Evidence Summary**・**Re-evaluation & Verification** の 4 セクションでオフライン根拠を出力します。
+どのコマンドでも `-H` / `--human` を付けると、判定バナー・要約・行番号つき検出項目・次の一手・`proof_scope`・証跡パスをターミナル向けに整形表示します。`archsig explain <handle> -H` を実行すると、**Observed Facts & Sources**・**Applicability Checks**・**Backends & Evidence Summary**・**Re-evaluation & Verification** の 4 セクションでオフライン根拠を確認できます。
 
-詳細な計算証跡（代数的証明データ・極小衝突集合 MUS・元ルールでの独立再検算ログ）は `.archsig/evidence/<handle>.json` に保存され、`archsig show <handle> --evidence` または `--full-evidence` で全量確認できます。
+代数的証明データ・極小衝突集合（MUS）・元ルールでの独立再検算ログなどの詳細な証跡は `.archsig/evidence/<handle>.json` に保存されます。`archsig show <handle> --evidence` または `--full-evidence` でいつでも全文を確認できます。

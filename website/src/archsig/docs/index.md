@@ -11,35 +11,35 @@ order: 210
 llmsLabel: "ArchSig Docs Overview (EN)"
 ---
 
-ArchSig v0.6.0 is a single-binary, AI-native architecture verification CLI powered by the **SHIGURE engine**. It checks design rules against source-anchored code observations, plans minimal follow-up reads when data is missing, searches valid repairs under fixed boundaries, triages conflicting sources, composes multi-team models and concurrent PRs, and bridges guarded state transitions to TLA+ (TLC).
+> **What you will learn**: This page maps out all 6 technical references for ArchSig v0.6.0 so you can jump straight to the right guide. Use it to see how the docs fit together and pick the shortest path for your task.
 
-This documentation hub covers the complete specification and operational manual for ArchSig v0.6.0.
+ArchSig v0.6.0 is a single-binary Rust CLI powered by the **SHIGURE engine**. It checks real code against your business specs and architecture rules, pinpoints missing reads instead of guessing, computes minimal repairs when rules break, resolves conflicting sources, checks multi-PR merges, and optionally connects to TLA+ (TLC).
 
 ## Documentation Map
 
 | Section | Focus | What You Will Find |
 | --- | --- | --- |
-| [Concepts & Discipline](concepts/) | Core model & verdict rules | Three-layer separation, the six core terms, three-valued verdicts (`established` / `refuted` / `undetermined`), provenance separation, `archsig.lock` SSOT, and scope boundaries |
-| [Unified DSL & I/O](dsl/) | Input & output contracts | `archsig.workspace`, `*.atoms`, `*.law` (all 7 primitives), `*.archmap`, `archsig.lock`, exact numeric domains (`Z`, `Q`, `Fp(p)`), `archsig.response/1`, all 10 exit codes, and `-H` / `evidence.json` |
-| [Use Cases](use-cases/) | 11 practical playbooks | End-to-end engineering scenarios from single-codebase spec checks and layered architecture to repair optimization, multi-PR merging, staged rollouts, and TLA+ model checking |
-| [TLA+ Bridge](tla/) | Bounded model checking | Bidirectional `archsig tla export` and `archsig tla ingest`, `archsig.tla-mapping/1`, five correspondence kinds, `proof_scope.bounded = true`, and fail-closed guarantees |
-| [CLI & Query Reference](cli/) | Complete command reference | All 16 CLI commands, 20 global flags, automatic backend routing, handle chaining (`h_...#0`), and practical command patterns |
-| [Troubleshooting](troubleshooting/) | Diagnostics & limits | All 26 `UndeterminedCode` reasons and remedies, five non-confusion rules, all 50 SHIGURE calculation limits (`--limit KEY=N`), common errors, and EN/JA glossary |
+| [Concepts & Discipline](concepts/) | Core model & verdicts | The 3-layer model, 6 core terms, Pass/Broken/Need-more-info verdicts (`established` / `refuted` / `undetermined`), provenance rules, `archsig.lock`, and scope limits |
+| [Unified DSL & I/O](dsl/) | File formats & outputs | `archsig.workspace`, `*.atoms`, `*.law` (all 7 primitives), `*.archmap`, `archsig.lock`, exact numbers (`Z`, `Q`, `Fp(p)`), `archsig.response/1`, all 10 exit codes, and `-H` / `evidence.json` |
+| [Use Cases](use-cases/) | 11 practical playbooks | Step-by-step workflows from basic spec checks and layered architecture to minimal repairs, concurrent PR merges, staged rollouts, and TLA+ model checking |
+| [TLA+ Bridge](tla/) | Bounded model checking | Two-way `archsig tla export` and `archsig tla ingest`, `archsig.tla-mapping/1`, 5 correspondence kinds, `proof_scope.bounded = true`, and fail-closed checks |
+| [CLI & Query Reference](cli/) | Command reference | All 16 CLI commands, 20 global flags, automatic solver routing, handle chaining (`h_...#0`), and copy-paste command patterns |
+| [Troubleshooting](troubleshooting/) | Errors & limits | All 26 `UndeterminedCode` reasons and fixes, 5 non-confusion rules, all 50 SHIGURE limits (`--limit KEY=N`), common CLI errors, and EN/JA glossary |
 
-## Suggested Reading Paths
+## Where to Start
 
-- **New to ArchSig**: Start with [Concepts & Discipline](concepts/), then follow the hands-on [Quick Start](../quickstart/) and [Bundled SKILLs](../skills/) guides.
-- **Applying ArchSig to an engineering task**: Pick the matching playbook in [Use Cases](use-cases/), and refer to [Unified DSL & I/O](dsl/) and [CLI & Query Reference](cli/) for exact syntax and flags.
-- **Connecting guarded transitions to TLA+ / TLC**: Go directly to [TLA+ Bridge](tla/) for export bounds, deadlock checks, and counterexample ingestion.
-- **Diagnosing `undetermined` verdicts or CLI errors**: Look up the exact reason code or error in [Troubleshooting](troubleshooting/).
+- **New to ArchSig?** Read [Concepts & Discipline](concepts/) first, then try the 5-minute [Quick Start](../quickstart/) and browse [Bundled SKILLs](../skills/).
+- **Solving a specific engineering problem?** Pick a matching playbook in [Use Cases](use-cases/), and keep [Unified DSL & I/O](dsl/) and [CLI & Query Reference](cli/) handy for exact syntax and flags.
+- **Checking concurrent state transitions with TLA+ / TLC?** Go straight to [TLA+ Bridge](tla/) for integer bounds, deadlock checks, and importing TLC logs.
+- **Debugging an `undetermined` verdict or CLI error?** Look up the exact code in [Troubleshooting](troubleshooting/).
 
-## Architecture at a Glance
+## How Everything Connects
 
 ```text
 Schema (*.atoms) + Law (*.law) + ArchMap (*.archmap) + Workspace / Lock
     ── ArchSig CLI (16 commands -> Unified IR -> SHIGURE Engine) ──>
     archsig.response/1 (established / refuted / undetermined + handle + locations[] + next_actions[])
-    <── Optional Bidirectional Bridge: archsig tla export / ingest (TLA+ / TLC) ──>
+    <── Optional Two-Way Bridge: archsig tla export / ingest (TLA+ / TLC) ──>
 ```
 
-For the product overview and mathematical foundations, see [Architecture](../architecture/), [Why ArchSig?](../why/), or switch to [SHIGURE Research (AAT)](../../aat/).
+For the big picture and mathematical background, see [Architecture](../architecture/), [Why ArchSig?](../why/), or switch to [SHIGURE Research (AAT)](../../aat/).
