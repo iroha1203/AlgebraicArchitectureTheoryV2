@@ -19,10 +19,164 @@ module.exports = function (eleventyConfig) {
       const token = tokens[idx];
       const info = (token.info || "").trim();
       if (info === "math") {
-        return `<div class="math-display">$$\n${token.content.trim()}\n$$</div>\n`;
+        return `<div class="math-display">$$\n${mdLib.utils.escapeHtml(token.content.trim())}\n$$</div>\n`;
       }
       return defaultFence(tokens, idx, options, env, self);
     };
+
+    // Protect $$...$$ display math blocks from markdown-it parsing.
+    mdLib.block.ruler.before(
+      "fence",
+      "math_block",
+      (state, startLine, endLine, silent) => {
+        if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+        let pos = state.bMarks[startLine] + state.tShift[startLine];
+        let max = state.eMarks[startLine];
+        if (pos + 2 > max) return false;
+        if (state.src.charCodeAt(pos) !== 0x24 || state.src.charCodeAt(pos + 1) !== 0x24) {
+          return false;
+        }
+
+        pos += 2;
+        const firstLineRest = state.src.slice(pos, max);
+        const trimmedFirst = firstLineRest.trim();
+
+        // Single-line $$...$$ block.
+        if (trimmedFirst.endsWith("$$") && trimmedFirst.length > 2) {
+          if (silent) return true;
+          const token = state.push("math_block", "div", 0);
+          token.block = true;
+          token.markup = "$$";
+          token.content = trimmedFirst.slice(0, -2).trim();
+          token.map = [startLine, startLine + 1];
+          state.line = startLine + 1;
+          return true;
+        }
+
+        // Multi-line $$ ... $$ block.
+        let nextLine = startLine;
+        let found = false;
+        let lastLineContent = "";
+        while (++nextLine < endLine) {
+          const linePos = state.bMarks[nextLine] + state.tShift[nextLine];
+          const lineMax = state.eMarks[nextLine];
+          if (linePos < lineMax && state.sCount[nextLine] < state.blkIndent) break;
+          const lineText = state.src.slice(linePos, lineMax).trimEnd();
+          if (lineText.endsWith("$$")) {
+            lastLineContent = lineText.slice(0, -2);
+            found = true;
+            break;
+          }
+        }
+        if (!found) return false;
+        if (silent) return true;
+
+        const body = state.getLines(startLine + 1, nextLine, state.tShift[startLine], true);
+        const parts = [];
+        if (firstLineRest.trim()) parts.push(firstLineRest.trim());
+        if (body) parts.push(body.replace(/\n$/, ""));
+        if (lastLineContent.trim()) parts.push(lastLineContent.trim());
+
+        const token = state.push("math_block", "div", 0);
+        token.block = true;
+        token.markup = "$$";
+        token.content = parts.join("\n").trim();
+        token.map = [startLine, nextLine + 1];
+        state.line = nextLine + 1;
+        return true;
+      },
+      { alt: ["paragraph", "reference", "blockquote", "list"] }
+    );
+
+    mdLib.renderer.rules.math_block = (tokens, idx) =>
+      `<div class="math-display">$$\n${mdLib.utils.escapeHtml(tokens[idx].content)}\n$$</div>\n`;
+
+    // Protect inline $$...$$ display math from markdown-it escape/emphasis/link rules.
+    mdLib.inline.ruler.before("escape", "math_display_inline", (state, silent) => {
+      const src = state.src;
+      const start = state.pos;
+      const max = state.posMax;
+      if (start + 4 > max) return false;
+      if (src.charCodeAt(start) !== 0x24 || src.charCodeAt(start + 1) !== 0x24) {
+        return false;
+      }
+
+      let pos = start + 2;
+      let found = false;
+      while (pos + 1 < max) {
+        const ch = src.charCodeAt(pos);
+        if (ch === 0x5c /* \ */) {
+          pos += 2;
+          continue;
+        }
+        if (ch === 0x0a && src.charCodeAt(pos + 1) === 0x0a) {
+          return false;
+        }
+        if (ch === 0x24 && src.charCodeAt(pos + 1) === 0x24) {
+          found = true;
+          break;
+        }
+        pos++;
+      }
+      if (!found) return false;
+
+      const content = src.slice(start + 2, pos);
+      if (!content.trim()) return false;
+
+      if (!silent) {
+        const token = state.push("math_display_inline", "math", 0);
+        token.markup = "$$";
+        token.content = content;
+      }
+      state.pos = pos + 2;
+      return true;
+    });
+
+    mdLib.renderer.rules.math_display_inline = (tokens, idx) =>
+      `$$${mdLib.utils.escapeHtml(tokens[idx].content)}$$`;
+
+    // Protect inline $...$ math from markdown-it escape/emphasis/link rules.
+    mdLib.inline.ruler.before("escape", "math_inline", (state, silent) => {
+      const src = state.src;
+      const start = state.pos;
+      const max = state.posMax;
+      if (start + 2 > max) return false;
+      if (src.charCodeAt(start) !== 0x24) return false;
+      if (start + 1 < max && src.charCodeAt(start + 1) === 0x24) return false;
+
+      let pos = start + 1;
+      let found = false;
+      while (pos < max) {
+        const ch = src.charCodeAt(pos);
+        if (ch === 0x5c /* \ */) {
+          pos += 2;
+          continue;
+        }
+        if (ch === 0x0a && pos + 1 < max && src.charCodeAt(pos + 1) === 0x0a) {
+          return false;
+        }
+        if (ch === 0x24) {
+          found = true;
+          break;
+        }
+        pos++;
+      }
+      if (!found) return false;
+
+      const content = src.slice(start + 1, pos);
+      if (!content.trim()) return false;
+
+      if (!silent) {
+        const token = state.push("math_inline", "math", 0);
+        token.markup = "$";
+        token.content = content;
+      }
+      state.pos = pos + 1;
+      return true;
+    });
+
+    mdLib.renderer.rules.math_inline = (tokens, idx) =>
+      `$${mdLib.utils.escapeHtml(tokens[idx].content)}$`;
 
     const slugify = (str) =>
       str
