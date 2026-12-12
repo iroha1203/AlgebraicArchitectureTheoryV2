@@ -670,6 +670,20 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedMatrix
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedMatrixEvaluation
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignSwapMatrices
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignMatrixRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeFrameAction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalColumns
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedFrameAction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeFrameRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRelabelColumns
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedWholeFrame
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedVertexTest
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedFrameProduct
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedFrameFactor
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedIndexedFrame
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedEntryProduct
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRecordedEntryIdentity
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignFrameAction
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoSignFrameProduct
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -4050,7 +4064,38 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignSwapMatrices,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignSwap_recovers,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignSwap_nonidentity,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignLocus_swap_nonidentity
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignLocus_swap_nonidentity,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction_one,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction_mul,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction_injective,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.localColumns,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.localColumns_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.boundedFrameAction,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.map_frame_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.frameAction_existsUnique,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.relabelColumns,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.relabelColumns_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins.relabelColumns_action,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAffineCandidate.wholeComparison_frameAction,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt_identity,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt_product,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt_product_unique,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt_factor,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedSource,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedTarget,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedTarget_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedEntry,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedAt_frame,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedSource_isIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedEntry_middle,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedEntry_product,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedEntry_transition,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.recordedEntry_identity_iff,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignSwap_frame,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.twoSignSwap_product
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
