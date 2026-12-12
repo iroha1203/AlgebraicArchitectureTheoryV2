@@ -398,7 +398,7 @@ private theorem nativeFunctorTransportComp_onSort_heq
     (CategoryTheory.Category.comp_id H))
 
 /-- An actual native total Hom has the original pulled state, before bounded model data is substituted. -/
-private theorem nativePolynomialPullback_state_heq {X Y : Scheme.{u}} (f : Y ⟶ X)
+theorem nativePolynomialPullback_state_heq {X Y : Scheme.{u}} (f : Y ⟶ X)
     {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (H : A ⟶ B)
     (s : A.base.obj.signature.SortType) :
     HEq (((nativePolynomialPullback f).map H).fiber.onSort s)
