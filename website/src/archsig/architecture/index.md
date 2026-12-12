@@ -115,7 +115,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
       <span class="coord">NO FLOATING-POINT · FORMATTED BY ARCHSIG FMT</span>
     </div>
     <p style="max-width:74ch; color:var(--sumi-soft); margin:0 0 12px;">
-      General-purpose config formats (JSON, YAML, TOML) are intentionally excluded from workspace inputs. Every schema (<code>*.atoms</code>), rule (<code>*.law</code>), and observation snapshot (<code>*.archmap</code>) shares one exact type system—rejecting implicit ring mixing and banning pre-judged verdict flags.
+      General-purpose config formats (JSON, YAML, TOML) are intentionally excluded from workspace inputs. Every schema (<code>*.atoms</code>), rule (<code>*.law</code>), and observation snapshot (<code>*.archmap</code>) shares one exact type system—rejecting implicit number-type mixing and banning pre-judged verdict flags.
     </p>
     <div class="type-ribbon" aria-label="Unified DSL exact types">
       <span class="type-pill"><strong>Z</strong> exact integers</span>
@@ -223,7 +223,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">SHIGURE ENGINE // SEC. 02 — AUTOMATIC PROBLEM COMPILER</span>
-        <h2 style="color:#f4f7fa;">Zero manual solver wiring. One deterministic Rust binary.</h2>
+        <h2 style="color:#f4f7fa;">No manual solver wiring. One deterministic Rust binary.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Inspect Lean-Verified Theory (Formal/SHIGURE/) ↗</a>
     </div>
@@ -288,7 +288,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">SSOT &amp; DISCIPLINE // SEC. 03 — NO MODEL DRIFT, NO GUESSING</span>
-        <h2>Source code is the SSOT. Every verdict carries proof_scope.</h2>
+        <h2>Source code is the single source of truth. Every verdict records its proof_scope.</h2>
       </div>
       <span class="coord">4-STAGE FRESHNESS RECOVERY</span>
     </div>

@@ -4,7 +4,7 @@ lang: en
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — Stop Guessing, Compute Your Architecture"
-description: "AI writes code faster than humans can read it. See how ArchSig and the SHIGURE engine break the trilemma between linters, LLM reviews, and drifting formal models."
+description: "AI writes code faster than humans can read it. See how ArchSig and the SHIGURE engine solve the limits of linters, LLM reviews, and drifting formal models."
 order: 201
 llmsLabel: "Why ArchSig (EN)"
 ---
@@ -19,7 +19,7 @@ llmsLabel: "Why ArchSig (EN)"
     <p class="arch-manifesto-sub">
       The bottleneck in software engineering has shifted from <em>"how do we write this?"</em> to <em>"how do we know we haven't broken what must stay true?"</em>
       Manual line-by-line review no longer scales, and asking an LLM to eyeball invariants is still guessing.
-      <strong>ArchSig</strong> splits semantic code reading from exact mathematical computation—making software architecture itself a computable object.
+      <strong>ArchSig</strong> separates reading code from checking rules—so you can compute architecture checks, repairs, and merge safety directly.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../architecture/">Inspect Unified DSL &amp; SHIGURE Engine →</a>
@@ -51,8 +51,8 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">DIAGNOSIS // SEC. 01 — THE ARCHITECTURAL TRILEMMA</span>
-        <h2>Why existing tools fail when AI scales code production.</h2>
+        <span class="coord">DIAGNOSIS // SEC. 01 — LIMITS OF EXISTING TOOLS</span>
+        <h2>Why existing tools break down when AI speeds up coding.</h2>
       </div>
       <span class="coord">SYNTAX ≠ SEMANTICS ≠ PROOF</span>
     </div>
@@ -78,9 +78,9 @@ llmsLabel: "Why ArchSig (EN)"
     </div>
     <div class="trilemma-break">
       <div>
-        <span class="coord" style="color:var(--seiji-bright);">BREAKTHROUGH // SEPARATION OF CONCERNS</span>
-        <h3>ArchSig breaks the trilemma: split semantic reading from exact algebraic computation.</h3>
-        <p>Let static analyzers (<code>static_analysis</code>) and AI coding agents via 6 bundled SKILLs (<code>llm_candidate</code>) read your real codebase—anchored to 1-based line ranges and guarded by <code>archsig.lock</code>. Then hand the observed Atoms and Laws to the <strong>Rust SHIGURE engine</strong> for deterministic verification, obstruction diagnosis, repair search, and multi-PR composition.</p>
+        <span class="coord" style="color:var(--seiji-bright);">APPROACH // SEPARATION OF CONCERNS</span>
+        <h3>ArchSig's answer: separate code reading from exact computation.</h3>
+        <p>Let static analyzers (<code>static_analysis</code>) and AI coding agents via 6 bundled SKILLs (<code>llm_candidate</code>) read your real codebase—anchored to 1-based line ranges and guarded by <code>archsig.lock</code>. Then hand the observed Atoms and Laws to the <strong>Rust SHIGURE engine</strong> for deterministic verification, root-cause diagnosis, repair search, and multi-PR merge checks.</p>
       </div>
       <div class="trilemma-split-box">
 <span class="tok-muted">// Reading (pluggable, language-specific)</span>
@@ -107,7 +107,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
       <span class="coord">STRUCTURAL MECHANICS FOR SOFTWARE</span>
     </div>
     <p class="arch-manifesto-sub" style="margin-bottom:20px;">
-      Just as structural mechanics underpins civil engineering and control theory underpins control engineering, software architecture deserves a mathematics for computing directly over its design objects.
+      Just as civil engineering relies on structural mechanics and control engineering relies on control theory, software architecture needs math that calculates directly over the design itself.
     </p>
     <div class="arch-essence-grid">
       <div class="arch-essence-card">
@@ -128,7 +128,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
       <div class="arch-essence-card is-archsig">
         <span class="coord" style="color:var(--seiji-bright);">SHIGURE ENGINE (ARCHSIG)</span>
         <strong>Computable</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">Makes software architecture itself—repairs, merges, obstructions, and next observations—directly computable.</p>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">Computes repairs, merge safety, blocking conflicts, and minimal next observations directly over the architecture.</p>
       </div>
     </div>
   </div>
@@ -222,15 +222,15 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">PROVENANCE &amp; BOUNDARIES // SEC. 04 — HONEST GUARANTEES</span>
-        <h2 style="color:#f4f7fa;">Lean produces the theory. SHIGURE amortizes the math.</h2>
+        <h2 style="color:#f4f7fa;">Lean proves the math once. SHIGURE runs it every day.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Inspect AAT &amp; Lean Status ↗</a>
     </div>
     <div class="engine-grid">
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">PRODUCER–CONSUMER RELATIONSHIP</span>
-        <h3>Amortizing Mathematical Cost Across Projects</h3>
-        <p>Writing bespoke Lean proofs for every repository does not fit daily feature cycles. Instead, general theorems of <strong>AAT / SHIGURE</strong> are formalized in Lean (<code>Formal/SHIGURE/</code>), while the <strong>Rust SHIGURE engine</strong> turns that proved general theory into fast, reusable computation algorithms with inspectable <code>evidence</code>.</p>
+        <span class="coord" style="color:var(--seiji-bright);">HOW LEAN AND SHIGURE WORK TOGETHER</span>
+        <h3>Use proved general theory without writing per-project proofs</h3>
+        <p>Writing bespoke Lean proofs for every repository does not fit daily feature work. Instead, we prove the general theorems of <strong>AAT / SHIGURE</strong> once in Lean (<code>Formal/SHIGURE/</code>) and implement them as fast, reusable algorithms inside the <strong>Rust SHIGURE engine</strong>—giving you exact results with inspectable <code>evidence</code>.</p>
         <div class="engine-tags">
           <span class="engine-tag">Lean: Theorem Correctness</span>
           <span class="engine-tag">Rust SHIGURE: Fast Exact Engine</span>
@@ -238,9 +238,9 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
         </div>
       </div>
       <div class="engine-card">
-        <span class="coord" style="color:var(--yamabuki-bright);">CLAIM BOUNDARIES &amp; HUB DESIGN</span>
-        <h3>Strict Separation of Guarantees—Never Conflated</h3>
-        <p><strong>Observation fidelity to source code</strong> (<code>archsig.lock</code>), <strong>Lean kernel theorem proofs</strong>, and <strong>Rust engine computation</strong> are explicitly distinct guarantees. ArchSig runs standalone with zero external dependencies, yet acts as a hub: ingesting <code>static_analysis</code> + <code>llm_candidate</code> upstream and round-tripping TLA+ (TLC) downstream. When facts are missing or outside bounds, it returns <code>undetermined</code>—never a silent guess.</p>
+        <span class="coord" style="color:var(--yamabuki-bright);">CLAIM BOUNDARIES &amp; TOOL INTEGRATION</span>
+        <h3>Keep guarantees separate—and never guess when data is missing</h3>
+        <p><strong>Observation accuracy against source code</strong> (<code>archsig.lock</code>), <strong>Lean kernel theorem proofs</strong>, and <strong>Rust engine execution</strong> are three distinct guarantees and are never conflated. ArchSig works standalone with zero external dependencies, while also taking in <code>static_analysis</code> and <code>llm_candidate</code> observations upstream and round-tripping TLA+ (TLC) downstream. When facts are missing or out of scope, it returns <code>undetermined</code> instead of guessing.</p>
         <div class="engine-tags">
           <span class="engine-tag">No Silent 0/false Fill</span>
           <span class="engine-tag">proof_scope Tagged</span>
@@ -256,7 +256,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
     <div class="arch-section-head">
       <div>
         <span class="coord">ADOPTION // SEC. 05 — ZERO MATH PREREQUISITE</span>
-        <h2>Start casually: all you need is a single PRD.</h2>
+        <h2>All you need to start is a single PRD.</h2>
       </div>
       <a class="btn btn-arch-primary" href="../quickstart/">Start 15-Min Walkthrough →</a>
     </div>

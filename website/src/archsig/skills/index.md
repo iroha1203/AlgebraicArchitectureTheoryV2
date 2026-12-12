@@ -15,10 +15,10 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
       <span class="coord">CODEX · CLAUDE CODE · GENERIC AGENTS</span>
       <span class="coord">SHARED DISCIPLINE: SKILLS/_SHARED/</span>
     </div>
-    <h1 class="arch-display">Hand your agent a PRD.<br><span class="arch-accent">Let SHIGURE compute the truth.</span></h1>
+    <h1 class="arch-display">Hand your agent a PRD.<br><span class="arch-accent">Let SHIGURE compute the verdict.</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig {{ site.archsigVersion }} ships <strong>6 ready-to-use AI agent SKILLs</strong> backed by a shared discipline layer (<code>skills/_shared/</code>).
-      They keep test code out of observations, preserve provenance between <code>static_analysis</code> and <code>llm_candidate</code>, guard anchor freshness via <code>archsig.lock</code>, and pause only at 4 explicit human decision gates.
+      ArchSig {{ site.archsigVersion }} ships <strong>6 ready-to-use AI agent SKILLs</strong> backed by a shared rule set (<code>skills/_shared/</code>).
+      They keep test code out of observations, separate <code>static_analysis</code> from <code>llm_candidate</code> provenance, track code freshness via <code>archsig.lock</code>, and pause only at 4 explicit human decision gates.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} Bundle ↗</a>
@@ -124,7 +124,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
     <div class="viz-spotlight">
       <div>
         <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-          <code>archsig-visualize</code> eliminates cognitive debt without modifying source code or workspace models. Every output (<code>$ws/views/&lt;topic-slug&gt;.html</code>) bundles inline CSS, inline SVG, and inline vanilla JS—always pairing two bidirectionally linked layers:
+          <code>archsig-visualize</code> helps you grasp both design and implementation without modifying source code or workspace models. Every output (<code>$ws/views/&lt;topic-slug&gt;.html</code>) bundles inline CSS, inline SVG, and inline vanilla JS—always pairing two bidirectionally linked layers:
         </p>
         <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
           <li><strong style="color:#f4f7fa;">Hover or click Layer 2+ geometry</strong> (tiers, walls/gates, invariant locks, violation cracks) to highlight the supporting Layer 1 classes, functions, and edges—and open real source snippets (<code>path:L1-L2</code>) in the Inspector Drawer.</li>
@@ -134,7 +134,7 @@ llmsLabel: "ArchSig Bundled SKILLs (EN)"
         <div class="engine-tags">
           <span class="engine-tag">1. Scout First (Read-Only)</span>
           <span class="engine-tag">2. 2–3 Question Lens Pick</span>
-          <span class="engine-tag">3. Curate &amp; Deform</span>
+          <span class="engine-tag">3. Curate &amp; Simplify</span>
           <span class="engine-tag">4. Standalone HTML</span>
           <span class="engine-tag">5. Caveats &amp; Drill-Down</span>
         </div>

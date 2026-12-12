@@ -15,10 +15,10 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
       <span class="coord">CODEX · CLAUDE CODE · 汎用エージェント</span>
       <span class="coord">共有規律基盤: SKILLS/_SHARED/</span>
     </div>
-    <h1 class="arch-display arch-display-ja">PRD を 1 枚、エージェントへ渡す。<br><span class="arch-accent">真偽の計算は SHIGURE に任せる。</span></h1>
+    <h1 class="arch-display arch-display-ja">PRD を 1 枚、エージェントに渡す。<br><span class="arch-accent">ルールの検証は SHIGURE に任せる。</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig {{ site.archsigVersion }} は共有リファレンス基盤（<code>skills/_shared/</code>）に支えられた <strong>6 本の同梱 AI エージェント SKILL</strong> を備えます。
-      テストコードの混入防止、<code>static_analysis</code> と <code>llm_candidate</code> の来歴分離、<code>archsig.lock</code> による鮮度監視を自動化し、重要な 4 つの判断関門だけで人間へ確認を求めます。
+      ArchSig {{ site.archsigVersion }} には、共通ルール（<code>skills/_shared/</code>）を共有する <strong>6 本の AI エージェント用 SKILL</strong> が同梱されています。
+      テストコードの混入防止、<code>static_analysis</code> と <code>llm_candidate</code> の出所分離、<code>archsig.lock</code> によるコード変更の検知を自動化し、重要な 4 つの判断ポイントだけで人間に確認を求めます。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} バンドルをダウンロード ↗</a>
@@ -124,17 +124,17 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
     <div class="viz-spotlight">
       <div>
         <p class="arch-manifesto-sub" style="margin-bottom:16px;">
-          <code>archsig-visualize</code> はコードやモデルを一切変更せず、認知負債を減らす 1 枚の自己完結 HTML（<code>$ws/views/&lt;topic-slug&gt;.html</code>）を生成します。インライン CSS / SVG / バニラ JS のみで動作し、必ず 2 つの層を縦方向の双方向リンクで結びます。
+          <code>archsig-visualize</code> はコードやモデルを一切変更せず、コードと設計の全体像を素早くつかむための 1 枚の自己完結 HTML（<code>$ws/views/&lt;topic-slug&gt;.html</code>）を生成します。インライン CSS / SVG / バニラ JS のみで動作し、必ず 2 つの層を縦方向の双方向リンクで結びます。
         </p>
         <ul style="margin:0 0 18px; padding-left:18px; color:#b4c3d2; font-size:0.93rem; line-height:1.75;">
           <li><strong style="color:#f4f7fa;">Layer 2+ 幾何をクリック／ホバー</strong>すると、それを支える Layer 1 のクラス・関数・依存辺がハイライトされ、Inspector Drawer に実コード抜粋（<code>path:L1-L2</code>）が開きます。</li>
           <li><strong style="color:#f4f7fa;">Layer 1 コードをクリック／ホバー</strong>すると、そのコードが関与する Layer 2+ の境界・階層・Law がハイライトされます。</li>
-          <li><strong style="color:#f4f7fa;">誠実な追跡性</strong>: 各層 5〜15 ノードに整理し、2〜4 ステップの Guided Tour と折りたたみ式 Law/ArchMap 詳細を内蔵。未観測（<code>missing</code>）領域を緑や「OK」で塗ることは厳禁です。</li>
+          <li><strong style="color:#f4f7fa;">正確な追跡性</strong>: 各層 5〜15 ノードに整理し、2〜4 ステップの Guided Tour と折りたたみ式 Law/ArchMap 詳細を内蔵。未観測（<code>missing</code>）領域を緑や「OK」で塗ることは厳禁です。</li>
         </ul>
         <div class="engine-tags">
           <span class="engine-tag">1. 事前偵察（読み取り専用）</span>
           <span class="engine-tag">2. 2〜3 問の視点選定</span>
-          <span class="engine-tag">3. デフォルメと整理</span>
+          <span class="engine-tag">3. 要点の整理</span>
           <span class="engine-tag">4. 単体 HTML 出力</span>
           <span class="engine-tag">5. 注意点と深掘り</span>
         </div>
@@ -181,8 +181,8 @@ llmsLabel: "ArchSig Bundled SKILLs (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">SETUP &amp; GOVERNANCE // SEC. 03 — 導入・バイナリ解決・4 つの判断関門</span>
-        <h2>Codex / Claude Code に配置するだけ。重要な 4 関門は人間が握る。</h2>
+        <span class="coord">SETUP &amp; GOVERNANCE // SEC. 03 — 導入・バイナリ解決・4 つの判断ポイント</span>
+        <h2>Codex / Claude Code に配置するだけ。重要な 4 つの判断は人間が握る。</h2>
       </div>
       <span class="coord">POSIX SH スモークテスト（31 ケース）</span>
     </div>

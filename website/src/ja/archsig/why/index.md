@@ -4,7 +4,7 @@ lang: ja
 navSection: why
 docsLayout: false
 title: "Why ArchSig? — 設計を勘で守る時代は終わりだ"
-description: "AI がコードを書く速度は人間の読解速度を超えた。静的解析・LLM 単体レビュー・独立形式モデルの三重苦を ArchSig と SHIGURE エンジンがどう打ち破るか。"
+description: "AI がコードを書く速度は人間の読解速度を超えた。静的解析・LLM レビュー・独立した形式モデルそれぞれの限界を、ArchSig と SHIGURE エンジンがどう解決するか。"
 order: 251
 llmsLabel: "Why ArchSig (JA)"
 ---
@@ -19,7 +19,7 @@ llmsLabel: "Why ArchSig (JA)"
     <p class="arch-manifesto-sub">
       開発のボトルネックは <em>「どう書くか」</em> から <em>「守りたい性質を壊していないか確かめること」</em> へ完全に移りました。
       人間がすべての差分を精読するのは限界であり、整合性の判定まで LLM の推測に丸投げしても見落としは止まりません。
-      <strong>ArchSig</strong> は「意味読解」と「厳密な代数計算」を分離し、ソフトウェアアーキテクチャそのものを計算可能な対象へ引き上げます。
+      <strong>ArchSig</strong> は「コードを読む作業」と「ルールを満たすかの厳密計算」を分離し、アーキテクチャの検証・修復・マージ判定をそのまま計算できるようにします。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../architecture/">Unified DSL と SHIGURE エンジンを見る →</a>
@@ -51,23 +51,23 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">DIAGNOSIS // SEC. 01 — 既存手法の三重苦</span>
-        <h2>なぜ AI 開発が加速すると、既存の守りが破綻するのか。</h2>
+        <span class="coord">DIAGNOSIS // SEC. 01 — 既存手法の限界</span>
+        <h2>なぜ AI 開発が速くなると、従来のチェック手法は追いつかないのか。</h2>
       </div>
-      <span class="coord">構文 ≠ 意味 ≠ 厳密計算</span>
+      <span class="coord">構文解析 ≠ 意味の理解 ≠ 厳密計算</span>
     </div>
     <div class="trilemma-grid">
       <div class="trilemma-card">
         <span class="trilemma-tag">01 // 静的解析・Linter・型チェッカ</span>
-        <h3>構文と型しか見えず、業務意図が届かない。</h3>
-        <p>コンパイラや Linter は構文・型・依存グラフを高速に抽出できますが、複数サービスにまたがる保存則やドメイン不変条件、並行 PR 間の暗黙の衝突までは表現できません。</p>
-        <div class="trilemma-limit">限界: 局所的な構文解析にとどまり、修復探索や複数 PR 合流の計算はできない。</div>
+        <h3>構文と型は見えても、業務ルールは分からない。</h3>
+        <p>コンパイラや Linter は構文・型・依存グラフを高速に抽出できますが、複数サービスにまたがる業務ルールや不変条件、並行 PR どうしの隠れた競合までは扱えません。</p>
+        <div class="trilemma-limit">限界: 局所的な構文解析にとどまり、修復探索や複数 PR のマージ判定はできない。</div>
       </div>
       <div class="trilemma-card">
         <span class="trilemma-tag">02 // LLM 単体のコードレビュー</span>
         <h3>意味は読めるが、検証は「確率的な推測」。</h3>
-        <p>LLM は多言語コードベースから業務仕様や設計意図を読み解く力に長けていますが、不変条件の判定や並列 PR の競合チェックまで確率的生成に任せると、エッジケースの見落としや根拠のない「問題なし」を防げません。</p>
-        <div class="trilemma-limit">限界: 決定論的な再現性がなく、直せない理由（障害）を厳密に特定できない。</div>
+        <p>LLM は複数言語のコードから仕様や設計意図を読むのは得意です。しかし、ルールの成否や並行 PR の競合判定まで LLM に任せると、エッジケースの見落としや根拠のない「問題なし」が起きます。</p>
+        <div class="trilemma-limit">限界: 同じ入力でも結果が安定せず、「なぜ直せないか」の根本原因を特定できない。</div>
       </div>
       <div class="trilemma-card">
         <span class="trilemma-tag">03 // 独立した形式モデル（TLA+ / Alloy 等）</span>
@@ -78,9 +78,9 @@ llmsLabel: "Why ArchSig (JA)"
     </div>
     <div class="trilemma-break">
       <div>
-        <span class="coord" style="color:var(--seiji-bright);">BREAKTHROUGH // 読解と計算の完全分業</span>
-        <h3>ArchSig は三重苦を打ち破る：意味読解を観測へ、整合計算を SHIGURE エンジンへ。</h3>
-        <p>静的解析（<code>static_analysis</code>）と 6 本の同梱 AI SKILL（<code>llm_candidate</code>）に実コードの読解を任せ、1 始まり行範囲と <code>archsig.lock</code> で実ソースコード（SSOT）に固定。その観測事実と Law を <strong>Rust 製 SHIGURE エンジン</strong>へ渡し、検証・障害診断・最小修復探索・複数 PR 合流を決定論的に計算します。</p>
+        <span class="coord" style="color:var(--seiji-bright);">APPROACH // 読解と計算を分ける</span>
+        <h3>ArchSig の解決策：コード読解とルール計算を完全に分ける。</h3>
+        <p>静的解析（<code>static_analysis</code>）と 6 本の同梱 AI SKILL（<code>llm_candidate</code>）に実コードの読解を任せ、1 始まり行範囲と <code>archsig.lock</code> で実ソースコード（SSOT）に固定。その観測事実と Law を <strong>Rust 製 SHIGURE エンジン</strong>へ渡し、検証・不能原因の診断・最小修復探索・複数 PR のマージ判定を決定論的に計算します。</p>
       </div>
       <div class="trilemma-split-box">
 <span class="tok-muted">// 読解レイヤ（着脱可能・言語固有）</span>
@@ -128,7 +128,7 @@ llmsLabel: "Why ArchSig (JA)"
       <div class="arch-essence-card is-archsig">
         <span class="coord" style="color:var(--seiji-bright);">SHIGURE エンジン（ArchSig）</span>
         <strong>計算可能</strong>
-        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">修復・合流・障害・追加観測まで、アーキテクチャそのものを直接計算可能にする。</p>
+        <p style="margin:8px 0 0; font-size:0.84rem; color:#c8dae9;">修復候補・複数 PR のマージ可否・不能原因・次に確認すべき箇所まで直接計算できる。</p>
       </div>
     </div>
   </div>
@@ -188,28 +188,28 @@ llmsLabel: "Why ArchSig (JA)"
             <td>解析器に依存</td>
             <td>手法に依存</td>
             <td>個別に構成</td>
-            <td class="col-archsig">標準計算（<code>archsig solve</code>）</td>
+            <td class="col-archsig">組み込み機能（<code>archsig solve</code>）</td>
           </tr>
           <tr>
             <td><strong>複数 PR の合成</strong></td>
             <td>限定的</td>
             <td>個別にモデル化</td>
             <td>個別に構成</td>
-            <td class="col-archsig">標準計算（<code>archsig compose</code>）</td>
+            <td class="col-archsig">組み込み機能（<code>archsig compose</code>）</td>
           </tr>
           <tr>
             <td><strong>観測十分性</strong></td>
             <td>解析器に依存</td>
             <td>個別に定式化</td>
             <td>個別に定式化</td>
-            <td class="col-archsig">標準計算（<code>archsig plan-obs</code>）</td>
+            <td class="col-archsig">組み込み機能（<code>archsig plan-obs</code>）</td>
           </tr>
           <tr>
             <td><strong>並行 AI 改修での成果</strong></td>
             <td>型不一致・依存関係・呼び出し箇所</td>
             <td>不変条件を破る実行トレース（反例）</td>
             <td>許容操作に対する保存則の証明</td>
-            <td class="col-archsig">各変更の保存条件、合流可否、合流を阻む障害、具体的修復候補、最小の追加観測箇所</td>
+            <td class="col-archsig">各変更が守るべき条件、マージ可否、競合の原因、具体的な修復候補、最小の追加確認箇所</td>
           </tr>
         </tbody>
       </table>
@@ -221,16 +221,16 @@ llmsLabel: "Why ArchSig (JA)"
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">PROVENANCE &amp; BOUNDARIES // SEC. 04 — 誠実な保証境界</span>
-        <h2 style="color:#f4f7fa;">Lean が理論を生産し、SHIGURE が数学コストを償却する。</h2>
+        <span class="coord">PROVENANCE &amp; BOUNDARIES // SEC. 04 — 保証の範囲</span>
+        <h2 style="color:#f4f7fa;">Lean が数学の正しさを証明し、SHIGURE エンジンが日々の開発で使える計算にする。</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">AAT 理論と Lean 検証状況 ↗</a>
     </div>
     <div class="engine-grid">
       <div class="engine-card">
-        <span class="coord" style="color:var(--seiji-bright);">生産側と利用側の関係</span>
-        <h3>案件ごとの定理証明を書かずに、証明済み一般理論を使う</h3>
-        <p>案件ごとに Lean で証明を書くのは日常開発に合いません。<strong>AAT / SHIGURE</strong> の一般定理を Lean（<code>Formal/SHIGURE/</code>）で形式化・証明し、<strong>Rust 製 SHIGURE エンジン</strong>がそれを高速で再利用可能なアルゴリズムとして実装。適用範囲内であれば検算可能な <code>evidence</code> つきで厳密計算できます。</p>
+        <span class="coord" style="color:var(--seiji-bright);">LEAN と SHIGURE エンジンの役割分担</span>
+        <h3>プロジェクトごとに証明を書かずに、証明済みの理論を使う</h3>
+        <p>日々の開発で、案件ごとに Lean の証明を書くのは現実的ではありません。そこで <strong>AAT / SHIGURE</strong> の一般定理を Lean（<code>Formal/SHIGURE/</code>）で一度証明し、<strong>Rust 製 SHIGURE エンジン</strong>に高速な計算アルゴリズムとして組み込みました。適用範囲内であれば、検算可能な <code>evidence</code> つきでそのまま計算できます。</p>
         <div class="engine-tags">
           <span class="engine-tag">Lean: 一般定理の数学的正当性</span>
           <span class="engine-tag">Rust SHIGURE: 高速な厳密計算</span>
@@ -238,9 +238,9 @@ llmsLabel: "Why ArchSig (JA)"
         </div>
       </div>
       <div class="engine-card">
-        <span class="coord" style="color:var(--yamabuki-bright);">保証の明確な区別とハブ構成</span>
-        <h3>異なる保証を決して混同せず、不足時は推測しない</h3>
-        <p><strong>実コード観測の忠実性</strong>（<code>archsig.lock</code>）、<strong>Lean カーネルの定理証明</strong>、<strong>Rust 実装の計算結果</strong>は明確に区別します。ArchSig は単体完結しつつ、前段で <code>static_analysis</code> と <code>llm_candidate</code> を取り込み、後段の TLA+（TLC）と双方向連携するハブとして機能。観測不足や範囲外では推測せず必ず <code>undetermined</code> を返します。</p>
+        <span class="coord" style="color:var(--yamabuki-bright);">保証の明確な区別と外部連携</span>
+        <h3>異なる保証を混同せず、データ不足のときは推測しない</h3>
+        <p><strong>コード観測の正確さ</strong>（<code>archsig.lock</code>）、<strong>Lean カーネルの定理証明</strong>、<strong>Rust 実装の計算結果</strong>の 3 つは明確に分けて扱います。ArchSig は単体で完結しつつ、上流で <code>static_analysis</code> と <code>llm_candidate</code> を取り込み、下流の TLA+（TLC）とも双方向連携できます。情報が足りない場合や適用範囲外の場合は、推測で埋めず必ず <code>undetermined</code> を返します。</p>
         <div class="engine-tags">
           <span class="engine-tag">0 / false の推測埋め禁止</span>
           <span class="engine-tag">proof_scope 明記</span>
@@ -256,7 +256,7 @@ llmsLabel: "Why ArchSig (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">ADOPTION // SEC. 05 — 数学の前提知識は不要</span>
-        <h2>入口はカジュアルに：必要なのは手元の PRD 1 枚だけ。</h2>
+        <h2>始めるのに必要なのは、手元の PRD 1 枚だけ。</h2>
       </div>
       <a class="btn btn-arch-primary" href="../quickstart/">15 分デモを始める →</a>
     </div>

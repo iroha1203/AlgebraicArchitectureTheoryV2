@@ -36,7 +36,7 @@ llmsLabel: "ArchSig Quick Start (EN)"
     <div class="arch-section-head">
       <div>
         <span class="coord">WALKTHROUGH // SEC. 01 — STEP-BY-STEP EXECUTION</span>
-        <h2>Verify the binary, author a minimal Unified DSL, and compute a repair.</h2>
+        <h2>Verify the binary, write a minimal Unified DSL, and compute a repair.</h2>
       </div>
       <span class="coord">ISOLATED DEMO IN /TMP/DEMO-ARCHSIG</span>
     </div>
@@ -62,7 +62,7 @@ sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
           <span class="qs-step-num">STEP 02</span>
           <h3>Initialize an Isolated Workspace &amp; Write Minimal Unified DSL</h3>
         </div>
-        <p>Create a sample source file, initialize the workspace skeleton, and author <code>schemas/billing.atoms</code>, <code>laws/billing.law</code>, and <code>maps/billing.archmap</code>:</p>
+        <p>Create a sample source file, initialize the workspace, and write <code>schemas/billing.atoms</code>, <code>laws/billing.law</code>, and <code>maps/billing.archmap</code>:</p>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src &amp;&amp; cd /tmp/demo-archsig
 cat &lt;&lt;'EOF' &gt; src/billing.rs
 pub fn calc() -&gt; i64 { 800 }

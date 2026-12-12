@@ -62,7 +62,7 @@ sh "$bundle/skills/_shared/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
           <span class="qs-step-num">STEP 02</span>
           <h3>一時ワークスペース初期化と最小 Unified DSL の作成</h3>
         </div>
-        <p>対象ソースファイルとワークスペース骨格を作成し、<code>schemas/billing.atoms</code>・<code>laws/billing.law</code>・<code>maps/billing.archmap</code> を登録します。</p>
+        <p>サンプルのソースファイルとワークスペースを作成し、<code>schemas/billing.atoms</code>・<code>laws/billing.law</code>・<code>maps/billing.archmap</code> を登録します。</p>
 <pre class="qs-code">mkdir -p /tmp/demo-archsig/src &amp;&amp; cd /tmp/demo-archsig
 cat &lt;&lt;'EOF' &gt; src/billing.rs
 pub fn calc() -&gt; i64 { 800 }
@@ -124,7 +124,7 @@ EOF</pre>
 <span class="tok-muted"># 3. 修復探索 -&gt; exit 0（established、型付きハンドル h_sol_... を発行）</span>
 "$cli" solve --change BillingRules.adjust_discount --snapshot v1
 
-<span class="tok-muted"># 4. 根拠照会と候補ハンドル上での再検証（h_sol_XXXXXX は実出力に置換）</span>
+<span class="tok-muted"># 4. 根拠の確認と候補ハンドル上での再検証（h_sol_XXXXXX は実出力に置換）</span>
 "$cli" explain h_sol_XXXXXX -H
 "$cli" verify --on h_sol_XXXXXX#0 -H   <span class="tok-type"># exit 0（修復候補上で成立）</span></pre>
       </div>

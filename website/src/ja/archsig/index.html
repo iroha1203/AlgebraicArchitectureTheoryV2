@@ -23,8 +23,8 @@
             <h1 class="arch-title" style="line-height: 1.22;">設計を勘で守る時代は終わりだ。<br>アーキテクチャを<span class="arch-accent">計算可能</span>に。</h1>
             <p class="arch-lede">
               <strong>ArchSig</strong> は <strong>SHIGURE エンジン</strong>を搭載した外部ランタイム不要の単体 Rust CLI です。
-              守りたい性質を言語非依存の <strong>Unified DSL</strong> に書き、コード読解（静的解析＋同梱 6 SKILL）と厳密計算を分離。
-              整合性検証・複数 PR 同時マージ判定・最小修復探索・TLA+ 往復を再現可能な証拠つきで実行します。
+              守りたい設計ルールや仕様を言語非依存の <strong>Unified DSL</strong> に書き、コード読解（静的解析＋同梱 6 SKILL）と厳密計算を分離。
+              整合性検証・複数 PR の同時マージ判定・最小修復探索・TLA+ との双方向連携を、再現可能な証拠つきで実行します。
             </p>
 
             <div class="install-box">
@@ -108,7 +108,7 @@ $ archsig tla ingest --trace tla/tlc-out.json
         <div class="arch-manifesto-strip-inner">
           <p class="arch-manifesto-quote">
             AI がコードを書く速度は、人間の読解速度を超えた。
-            <span>コードの意味読解は AI と静的解析へ、設計の整合性・修復・合流の厳密計算は SHIGURE エンジンへ分業する。</span>
+            <span>コードを読む仕事は AI と静的解析に任せ、設計の整合性・修復・複数 PR のマージ判定は SHIGURE エンジンが厳密に計算する。</span>
           </p>
           <div class="pane-actions">
             <a class="btn btn-arch-ghost" href="why/">Why ArchSig（思想と差別化）→</a>
@@ -123,7 +123,7 @@ $ archsig tla ingest --trace tla/tlc-out.json
         <div class="arch-section-head">
           <div>
             <span class="coord">PLAN // SEC. 01 — CORE CAPABILITIES</span>
-            <h2>言語非依存で動く、4つの決定論的ワークフロー。</h2>
+            <h2>どんな言語のコードでも動く、4 つの決定論的ワークフロー。</h2>
           </div>
           <span class="coord">SSOT: ソースコード + ARCHSIG.LOCK</span>
         </div>
@@ -152,8 +152,8 @@ $ archsig tla ingest --trace tla/tlc-out.json
 
           <div class="cap-cell">
             <span class="coord">03 // ARIADNE REPAIR SEARCH</span>
-            <h3>Law を保つ最小修復候補の探索と不能原因の診断</h3>
-            <p>固定部分と変更許可範囲を宣言すると、すべての Law を満たす具体候補を列挙・最適化。解がない場合は <code>--diagnose</code> / <code>--why-not</code> で原因を特定し、将来要求耐性や変更後差分も解析します。</p>
+            <h3>ルールを守る最小修復の探索と、直せない原因の診断</h3>
+            <p>変えてはいけない部分と変更してよい範囲を宣言すると、すべての Law を満たす修復案を列挙・最適化します。解がない場合は <code>--diagnose</code> / <code>--why-not</code> で原因を特定でき、将来の仕様変更への耐性や変更後の影響範囲も解析できます。</p>
             <div class="cmd-chips">
               <span class="cmd-chip">archsig solve --optimize</span>
               <span class="cmd-chip">--diagnose</span>
@@ -164,7 +164,7 @@ $ archsig tla ingest --trace tla/tlc-out.json
           <div class="cap-cell">
             <span class="coord">04 // STATIC ANALYSIS &amp; TLA+ ROUND-TRIP</span>
             <h3>静的解析の取り込みと TLA+ 双方向連携</h3>
-            <p>コンパイラやリンタの確定事実と LLM 読解候補を来歴分離したまま突き合わせ（<code>triage</code>）、並行状態遷移は TLA+ (TLC) へ出力・反例取り込みまで往復します。</p>
+            <p>コンパイラやリンタの確定結果と LLM の読解候補を、出所を混ぜずに突き合わせます（<code>triage</code>）。並行状態遷移は TLA+ (TLC) へ出力し、反例トレースを取り込むところまで双方向に連携します。</p>
             <div class="cmd-chips">
               <span class="cmd-chip">archsig triage</span>
               <span class="cmd-chip">archsig tla export</span>
@@ -201,7 +201,7 @@ $ archsig tla ingest --trace tla/tlc-out.json
         <div class="arch-section-head">
           <div>
             <span class="coord">MAP // SEC. 03 — EXPLORE ARCHSIG {{ site.archsigVersion }}</span>
-            <h2>まずは PRD 1 枚から、あるいは設計の深部へ。</h2>
+            <h2>まずは PRD 1 枚から試す、あるいは内部設計を読む。</h2>
           </div>
           <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
         </div>

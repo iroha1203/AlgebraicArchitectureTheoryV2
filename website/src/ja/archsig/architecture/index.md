@@ -17,8 +17,8 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
     </div>
     <h1 class="arch-display arch-display-ja">単一の Unified DSL。<br><span class="arch-accent">単体の Rust 代数エンジン。</span></h1>
     <p class="arch-manifesto-sub">
-      ArchSig v0.6.0 は、<strong>言語固有のコード観測</strong> と <strong>厳密な代数計算</strong> を構造的に分離しています。
-      多言語リポジトリから観測した事実を単一の UTF-8 DSL と統一アーキテクチャ IR へコンパイルし、単体 Rust バイナリの中で検証・修復・合流・監査を一貫実行します。
+      ArchSig v0.6.0 は、<strong>言語固有のコード観測</strong> と <strong>厳密な代数計算</strong> をはっきり分離しています。
+      多言語リポジトリから観測した事実を単一の UTF-8 DSL と統一アーキテクチャ IR へコンパイルし、単体 Rust バイナリの中で検証・修復・複数 PR のマージ判定・監査まで一貫して実行します。
     </p>
     <div class="blueprint-frame" role="img" aria-label="ArchSig v0.6.0 全体アーキテクチャ図：ソースコード SSOT と archsig.lock、観測レイヤ（静的解析＋同梱 6 LLM SKILL）、Unified DSL（.atoms / .law / .archmap）、Rust 製 SHIGURE エンジン、監査可能出力（archsig.response/1・evidence・TLA+ 往復）">
       <svg viewBox="0 0 1120 310" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -90,10 +90,10 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
         <!-- Feedback loop -->
         <path d="M 1010 216 L 1010 264 L 341 264 L 341 220" stroke="#ecc94b" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr-amber-ja)"/>
         <rect x="500" y="250" width="360" height="26" fill="#080c10" stroke="#3b3520"/>
-        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · next_actions · tla ingest（自律還流ループ）</text>
+        <text x="680" y="267" text-anchor="middle" fill="#ecc94b" font-family="IBM Plex Mono, monospace" font-size="10.5">plan-obs · next_actions · tla ingest（フィードバックループ）</text>
       </svg>
       <div class="blueprint-caption">
-        <span>FIG. 01 — 三層分離アーキテクチャと自律フィードバックループ</span>
+        <span>FIG. 01 — 三層分離アーキテクチャとフィードバックループ</span>
         <span>結論注入禁止 · 来歴保持 · 決定論的正規 JSON</span>
       </div>
     </div>
@@ -105,12 +105,12 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">UNIFIED DSL // SEC. 01 — 厳密型システムと 7 つの直交プリミティブ</span>
-        <h2>あらゆる設計性質を、1 つの正規文法で書き切る。</h2>
+        <h2>あらゆる設計ルールを、1 つの文法で書き切る。</h2>
       </div>
       <span class="coord">浮動小数点なし · ARCHSIG FMT 正規化</span>
     </div>
     <p style="max-width:74ch; color:var(--sumi-soft); margin:0 0 12px;">
-      入力ファイルから汎用データ書式（JSON / YAML / TOML）を排し、スキーマ（<code>*.atoms</code>）・設計ルール（<code>*.law</code>）・観測マップ（<code>*.archmap</code>）を単一の厳密型 DSL に統一。数値環の暗黙混在や違反フラグの持ち込みを構文・型レベルで拒否します。
+      入力ファイルから汎用データ書式（JSON / YAML / TOML）を排し、スキーマ（<code>*.atoms</code>）・設計ルール（<code>*.law</code>）・観測マップ（<code>*.archmap</code>）を単一の厳密型 DSL に統一。整数と有理数の暗黙混在や、結論（「違反あり」など）の決め打ち入力を構文・型レベルで防ぎます。
     </p>
     <div class="type-ribbon" aria-label="Unified DSL の厳密型">
       <span class="type-pill"><strong>Z</strong> 厳密整数</span>
@@ -218,7 +218,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">SHIGURE ENGINE // SEC. 02 — 自動問題コンパイラと厳密バックエンド</span>
-        <h2 style="color:#f4f7fa;">ソルバ選定は不要。単体 Rust バイナリが最適計算を自動編成する。</h2>
+        <h2 style="color:#f4f7fa;">ソルバを選ぶ必要はない。単体 Rust バイナリが最適な計算手法を自動選択する。</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/">Lean 形式化済み理論（Formal/SHIGURE/）を見る ↗</a>
     </div>
@@ -229,7 +229,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
       <div class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">BACKEND 01 // 部分観測論理</span>
         <h3>強 Kleene 3 値評価 &amp; MUS 競合トリアージ</h3>
-        <p>大規模リポジトリに未観測項目が残ったままでも誠実に評価し、静的解析と LLM 読解が食い違った際は極小不整合集合（MUS）で人間が確認すべき優先順位を計算します。</p>
+        <p>大規模リポジトリに未観測項目が残ったままでもそのまま正確に評価し、静的解析と LLM 読解が食い違った際は極小不整合集合（MUS）で人間が確認すべき優先順位を計算します。</p>
         <div class="engine-tags">
           <span class="engine-tag">強 Kleene 3 値論理</span>
           <span class="engine-tag">MUS 最小競合抽出</span>
@@ -239,7 +239,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
       <div class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">BACKEND 02 // 厳密線形・整数代数</span>
         <h3>Q / Fp RREF・整数 SNF / CRT・離散 Hodge</h3>
-        <p>丸め誤差ゼロで有理数・有限体方程式を解き、整数スミス標準形（SNF）と素数冪 CRT で「有理数なら解けるが整数では不能」といった構造障害を特定。離散 Hodge–Laplacian で修復コスト下界も算出します。</p>
+        <p>丸め誤差ゼロで有理数・有限体方程式を解き、整数スミス標準形（SNF）と素数冪 CRT で「有理数なら解けるが整数では不能」といった整数制約ゆえの不能原因を特定。離散 Hodge–Laplacian で修復コスト下界も算出します。</p>
         <div class="engine-tags">
           <span class="engine-tag">Q / Fp RREF</span>
           <span class="engine-tag">整数 SNF &amp; CRT 障害</span>
@@ -259,7 +259,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
       <div class="engine-card">
         <span class="coord" style="color:var(--seiji-bright);">BACKEND 04 // グラフ・系列・並行性</span>
         <h3>自動木分解 DP・Hankel 実現・TLA+ 双方向連携</h3>
-        <p>依存グラフを自動木分解 DP で高速処理し、入出力トレースからは Hankel 最小線形実現でモデルを復元。並行状態遷移は TLA+（TLC）へ出力・反例還流まで往復します。</p>
+        <p>依存グラフを自動木分解 DP で高速処理し、入出力トレースからは Hankel 最小線形実現でモデルを復元。並行状態遷移は TLA+（TLC）への出力と反例取り込みまで双方向に連携します。</p>
         <div class="engine-tags">
           <span class="engine-tag">自動木分解 DP</span>
           <span class="engine-tag">Hankel 最小実現</span>
@@ -283,7 +283,7 @@ llmsLabel: "ArchSig Architecture: DSL & Engine (JA)"
     <div class="arch-section-head">
       <div>
         <span class="coord">SSOT &amp; DISCIPLINE // SEC. 03 — モデル乖離も推測も許さない</span>
-        <h2>実ソースコードが SSOT。すべての判定に proof_scope を刻む。</h2>
+        <h2>実ソースコードが正。すべての判定に proof_scope を記録する。</h2>
       </div>
       <span class="coord">4 段階の鮮度回復規律</span>
     </div>
