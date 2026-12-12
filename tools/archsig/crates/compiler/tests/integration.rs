@@ -1,0 +1,36 @@
+//! `archsig-compiler` 単一統合テストバイナリ（孤立ファイル 0 件）。
+
+mod chevalley_and_trace_ring_regressions;
+mod common;
+mod compiler_gates_and_findings_regressions;
+mod compose_advanced_spec;
+mod compose_holonomy_and_spectral_regressions;
+mod compose_reading_and_visibility_regressions;
+mod compose_soundness_regressions;
+mod compose_spec;
+mod diff_and_codes_spec;
+mod eval_ir_and_dep_oracle_regressions;
+mod fibers_diff_and_strong_kleene_regressions;
+mod hankel_trace_domain_regressions;
+mod open_repair_regressions;
+mod plan_obs_interp_and_diff_regressions;
+mod plan_obs_parametric_and_fibers_regressions;
+mod plan_obs_spec;
+mod plan_obs_triage_diff_regressions;
+mod shigure_kernels_and_algebra_regressions;
+mod solve_advanced_spec;
+mod solve_algebraic_regressions;
+mod solve_cancel_and_limits_regressions;
+mod solve_optimize_and_finite_regressions;
+mod solve_spec;
+mod solve_why_not_and_ariadne_regressions;
+mod triage_aliases_and_hankel_regressions;
+mod triage_diff_cross_entity_regressions;
+mod triage_diff_mixed_guard_regressions;
+mod triage_diff_ownership_and_refs_regressions;
+mod triage_diff_quant_probe_regressions;
+mod triage_diff_recursive_view_regressions;
+mod triage_spec;
+mod verify_and_safe_scheme_regressions;
+mod verify_regressions;
+mod verify_spec;

@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Help"
+  short_description: "Read-only advisor that reads ArchSig 0.6.0 references and manuals to recommend the best SKILL, DSL, commands, and troubleshooting steps"
+  default_prompt: "Use $archsig-help: without modifying any files or workspaces, read the shared references and bundled manuals (if present) to recommend the best ArchSig 0.6.0 SKILL, DSL primitives, CLI command sequence, and copy-paste prompt for my goal (or explain the error/UndeterminedCode I encountered)."
+policy:
+  allow_implicit_invocation: true

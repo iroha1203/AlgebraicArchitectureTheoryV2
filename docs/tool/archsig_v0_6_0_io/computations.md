@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `ObjectModel` | `.atoms` + `.archmap` (`snapshot`, `subject`, `arrow`) | スナップショット別の対象集合、フィールド状態（`Known(val, origin)` / `Missing`）、所有階層（`owned by`）、内部矢印（`from` / `to`）、各要素の `ProvenanceRef`（`file:line`＋ロック済み `byte_span`） |
 | `OperationSystem` | `.law` (`operation`) + `.archmap` (`trace`) | 名前付き状態遷移と分類（`UnguardedPolynomial` / `GuardedTransition` / `FiniteRelation` / `MultiSortLinear`）、有限語合成、型検査済みの観測入出力トレース表 |
-| `VisibilityCover` | `.law` (`expose`, `view`) | 公開射影（`reads`）、追加公開候補と費用（`optional_reads`）、観測費用（`observe_cost`）、複数 `expose` パッチから誘導される Čech 被覆（頂点・重なり辺・三重重なり面）と共有境界変数集合。`expose` 未宣言時は `invariant` の支持集合から標準被覆を自動生成 |
+| `VisibilityCover` | `.law` (`expose`, `view`) | 公開射影（`reads`）、追加公開候補と費用（`optional_reads`）、観測費用（`observe_cost`）、複数 `expose` パッチから誘導される Čech 被覆（頂点・重なり辺・三重重なり面）と共有境界変数集合。`expose` 未宣言時は同一 `support_fields` を持つ `invariant` を代表パッチへ縮約して標準被覆を自動生成（単体総数には固定上限 `max_cech_simplices = 32_768` を課し、超過時は `undetermined` / `resource_limit_exceeded`） |
 | `ConstraintSystem` | `.law` (`invariant`) | `required` / `optional` 別の制約、適用ガード `when`、将来要求パラメータ（追加スカラー引数）、式クラス分類（`Finite` / `AffineZ` / `AffineQ` / `AffineFp` / `RationalHalfspace` / `Polynomial` / `General`） |
 | `ChangeModel` | `.law` (`change`) | 変更対象フィールド、探索パラメータ、追加固定（`fix`）、更新式と個別費用（`allow`）、観測費用（`observe_cost`、整数剰余式 `rem` 含む）、目的評価条件（`goal` / `invertible`） |
 | `CorrespondenceModel` | `.law` (`correspondence`, `migration`) | サービス/版/担当/解像度間の比較写像（`map`）・順方向状態リフト（`lift`）・定義域（`domain`）・操作語翻訳（`translate`）・語検証（`check_word` / `lift_word`）・保存対象（`preserve`）・有限対称変換生成元（`symmetry` / `transition` / `allow_symmetry`）・段階移行の一時橋結合（`bridge`）・段階状態（`phase`）・遷移ステップ（`step`）・同時幅・橋予算・探索上限 |
@@ -50,6 +50,7 @@
 | `solve` が `refuted` 時の原因診断および重複交差診断（自動／`--diagnose`） | **`interaction` + `integer_obstruction` + `lift` / `artin` + `diagnostics`（塔 $\lim^1$・導来交差 $\mathrm{Tor}_1$）** | (1) 閉条件の極小不成立部分族（`interaction`）、(2) `Z` 上で有理可解・整数不可解なら複数 `expose` パッチ被覆（未宣言時は制約支持被覆）から整数鎖複体 $C^\bullet$ を構成し、有限素数冪 $\mathbb{Z}/p^\alpha\mathbb{Z}$ 局所判定・CRT・離散 Hodge–Laplacian 調和下界（$d^1 \neq 0$ サイクル基底上）を算出（`integer_obstruction`）、(3) 非線形 1 次／高次障害なら全 syzygy 平方零リフト（`lift`）および普遍 Artin 試験の初回検出次数 $\nu$（`artin`）、(4) `--diagnose` 時かつ反復矢印連鎖を含む場合は周期塔 $(D_n)$ の Mittag–Leffler 安定性と $\lim^1$ 大域整合障害（`tower_lim1_obstruction`）を診断、(5) `--diagnose` 時かつ複数の `invariant` ルール群がある場合は共通解の有無に関わらずイデアル交差商 $(I_1 \cap I_2)/(I_1 I_2)$ の非零代表元を算出して退化・冗長交差（`derived_intersection_tor1_nonzero`、`warning`）を診断 | 開条件絡みの相互作用 → `open_condition_in_interaction`；非 Noetherian 無限表示 → `non_noetherian_infinite_presentation`；次数/S-pair 上限超過 → `resource_limit_exceeded` |
 | `--optimize`（許可範囲×観測費用） | **`repair_obs`（保存則・整数十分性・パレート）＋ アリアドネ双対極小範囲（`--optimize scope`）** | 体上の多パッチ閉アフィン系に対する `--optimize scope`（`cost 0` 常時許容内部変数と `cost > 0` 候補辺が混在する場合）ではアリアドネ局所消去＋第 2 段 DAG キャッシュ＋双対横断集合により再消去なしで全包含極小修復範囲を直接算出し、一般の `--optimize scope,cost` では各 `allow` の個別変更費用と `observe_cost`（線形結合および `rem(e, m)` 整数剰余観測を含む）から凍結範囲の三項保存則・整数剰余/自由障害分離・パレート前線を算出 | $d^1 d^0 \ne 0$ / 非可逆行列 → `applicability_condition_not_met` |
 | `--future-req <inv>`（将来要求耐性） | **`multi_lift`（`future_req`）** | `<inv>` の追加スカラー引数を要求パラメータ `req_vars` ($t$)、`change` 調整変数を `internal_vars` ($z$)、`--req-dir`（省略時は標準基底方向）を要求接方向 $\tau$、`--compare-law` 群を表示比較先 `theory_comparisons` へ変換し、1 次持ち上げ障害 $[J_t\tau] \in \operatorname{coker} J_z$・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向を計算 | 非体係数 → `unsupported_coeff_ring` |
+| `--why-not <subject>.<field>=<val>`（完全パッチ照会） | **`basic_eval` + `shigure_solve`（代数時）** | 未指定スロットをすべて baseline 維持とする完全パッチ照会として、`fix`（フィールド・`view`）・`allow`（有限範囲および `Z`/`Q`/`Fp` 像到達性、未指定連動スロット固定による競合帰属を含む）・`goal` / `invertible`（`why_not_goal_violated`、自由パラメータ残存時は `goal` 等式の連立求解または `Fp` 全解走査）・保存 `invariant` を短絡せず検査。`established` 候補は独立オーバーレイ・多項式再評価で検算する（未実施の再評価に `verified=true` を付けない） | 未指定 `allow` スロットの欠測 baseline や `when`/不変条件の未観測依存 → `unobserved_dependency` + `missing_slots`；自由パラメータ下の非等式/非線形 `goal`/`invertible` → `nonlinear_point_existence_out_of_scope`；列挙上限超過 → `resource_limit_exceeded` |
 
 ### 2.3 `compose`（分担統合・複数 PR 合流・公開境界・内部置換・段階移行・解像度比較）
 
@@ -132,8 +133,8 @@
 
 ## 4. SHIGURE 計算上限（50 項目）・協調中断・キャッシュの段階導入
 
-### 4.1 SHIGURE 計算上限（50 項目）
-既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。
+### 4.1 SHIGURE 計算上限（50 項目）および IR 固定上限
+既存の 50 項目上限（`max_buchberger_pairs = 4096`, `max_syzygy_pairs = 4096`, `max_bigint_bits = 16384`, `max_poly_terms = 16384`, `max_safe_scheme_word_length = 16`, `max_migration_vertices = 16`, `max_int_obs_dim = 32` 等）をすべて継承し、`archsig.workspace` の `limit KEY = N;` または CLI の `--limit KEY=N` で一元設定する。これとは別に、IR 構築・評価・多項式低下の安全弁として固定上限（`max_cech_simplices = 32_768`, `max_view_depth`, `max_eval_expr_depth`, `max_eval_steps`, `max_poly_lower_steps = 200_000`, `constraint_lowering_depth`）を設け、超過時は `undetermined`（`resource_limit_exceeded`）と `ask_human` 案内を返す。
 
 ### 4.2 協調中断（`Control`）
 全バックエンドの反復ループ（Gröbner・syzygy・SNF・Chevalley・Artin・DP・hitting set 等）は `Control` を検査し、`SIGINT`（exit `130`）・`SIGTERM`（exit `143`）・`--timeout`（exit `124`）時に途中破綻させず、確定済みの結果を保持して安全に終了する。

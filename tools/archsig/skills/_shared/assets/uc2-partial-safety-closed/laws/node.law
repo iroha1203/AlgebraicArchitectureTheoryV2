@@ -1,0 +1,29 @@
+law NodeRules using NodeSchema {
+  view total_xy(n: Node): Q = n.x + n.y;
+
+  expose api(n: Node) {
+    reads n.x, n.y;
+    observe_cost n.y = 2;
+  }
+
+  invariant required check_xy(n: Node) {
+    total_xy(n) >= 1
+  }
+
+  invariant required eq_xy(n: Node) {
+    total_xy(n) == 2
+  }
+
+  invariant required k_ok(n: Node) {
+    n.k == 0
+  }
+
+  operation bump(n: Node, d: Q) {
+    n.k' = n.k + d;
+  }
+
+  change adj(n: Node, dx: Q, dy: Q) {
+    allow n.x = n.x + dx;
+    allow n.y = n.y + dy;
+  }
+}

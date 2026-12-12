@@ -59,7 +59,7 @@
 * 新規ワークスペースを初期化する。`archsig.workspace` と空の `schemas/` / `laws/` / `maps/` を生成し、`.archsig/` を `.gitignore` へ案内する。
 
 #### `archsig fmt [--check] [PATHS...]`
-* 対象ワークスペース（または指定ファイル）の `.workspace` / `.atoms` / `.law` / `.archmap` を唯一の正規書式へ整形する。
+* 対象ワークスペース（または指定ファイル）の `.workspace` / `.atoms` / `.law` / `.archmap` を唯一の正規書式へ整形する（宣言に紐付く `///` ドキュメントコメントは冪等に保持し、非保持トリビアである `//` 行コメントは正規書式化時に除去される）。
 * `--check` 指定時はファイルを書き換えず、1 箇所でも差分があれば exit `1` を返す（CI 用）。
 
 #### `archsig lock [--check | --relocate | --rehash [--anchor "path:L1-L2"]]`
@@ -128,7 +128,7 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 #### `archsig status [--freshness]`
 * 旧 `check` + `digest` + `inspect` + `evidence --all` を 1 コマンドに統合。
 * 全入力ファイルの構文・型・参照・結論注入検査を実行し、宣言一覧・スナップショット一覧・未観測スロット一覧（`missing_slots`）・語彙 digest・`archsig.lock` との実ファイル鮮度照合結果（`fresh` / `line_shifted` / `stale_content` / `missing_file`）をまとめて返す。
-* 鮮度ずれが 1 件でもあれば `verdict: "refuted"`（exit `1`）、静的エラーがあれば exit `65`。
+* 鮮度ずれが 1 件でもあれば `verdict: "refuted"`（exit `1`）、IR 構築時の固定資源上限超過（`max_cech_simplices` 等）があれば `verdict: "undetermined"`（exit `2`）、静的エラーがあれば exit `65`。
 
 ---
 
@@ -138,8 +138,10 @@ archsig record --map maps/billing.archmap --snapshot v2 \
 設計ルール検証・値評価・欠測下部分評価・全語安全性・閉部分観測の修復不能証明を実行する。
 
 ```sh
-archsig verify                                       # 全 required invariant を既定 snapshot で一括検証
+archsig verify                                       # 全 required invariant を既定 snapshot で一括検証（1 invariant あたり既定上限 50 件まで違反列挙）
 archsig verify --target BillingRules.non_negative_total --snapshot v1
+archsig verify --max-violations 10 --snapshot v1     # 1 invariant あたりの違反列挙上限を 10 件に変更
+archsig verify --all-violations --snapshot v1        # max_enum_points 内の全違反タプルを取得
 archsig verify --eval BillingRules.net_amount --bind inv=@v1/inv_cancel
 archsig verify --on h_sol_7f3a#0                     # solve が返した候補ハンドル上で再検証
 archsig verify --all-words [--entity Invoice] [--target BillingRules.non_negative_total] \
@@ -148,6 +150,9 @@ archsig verify --closed-scope --expose ModA.pub,ModB.pub \
   --change ModA.local_fix --snapshot v1              # 閉部分観測の外部非依存不能証明
 ```
 
+* 通常評価経路では、`max_enum_points` 内のタプルを走査し、既定で 1 `invariant` あたり最大 **50 件** までの違反タプルを `findings[]`（`code: "invariant_violated"`）へ列挙する。
+  * `--max-violations <N>`（`N >= 1`、0 や非整数は exit `64`）で 1 `invariant` あたりの列挙上限を変更でき、`--all-violations` で `max_enum_points` 内の全違反タプルを取得できる。`--max-violations` と `--all-violations` の併用、および `--eval` / `--all-words` / `--closed-scope` との併用は不可（exit `64`）。
+  * 走査した違反総数と打ち切り有無は、各 `invariant_violated` の `detail`（`violation_index`, `total_violations`, `truncated`）、応答 `summary`、および監査証跡 `certificates.verify_violations` に明記する（`--jobs N` でも `--jobs 1` と順序・内容が一致する）。
 * `--bind param=@snap/subj` で特定個体へ束縛可能（`--all-words` / `--closed-scope` との併用は不可、exit `64`）。未束縛のエンティティ引数は対象スナップショット内の全適合個体へ全称展開される。
 * 型全体全称 `forall x: E` を持つ `invariant` に対し、`.archmap` に `complete E`（またはファイバー条件と整合する `complete E where field == subj`、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete`）が無い場合は `undetermined`（`unobserved_dependency`）と `--complete` 記録案内を返し、具体的反例が見つかっている場合は `refuted` を保持する。
 * `--closed-scope` では複数 `expose` パッチと複数エンティティ引数に対し、非恒等輸送係数・局所対象外の `required invariant` 由来の周囲拡張引き戻し・1-based ソース位置を伴う不能証拠を検証する。
@@ -169,7 +174,11 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
 * 解がない場合は `verdict: "refuted"` とし、解なしの検算証拠（`empty_witness`）に加え、自動で極小不成立制約群（`interaction`）や素数冪障害（`integer_obstruction`）を `findings[]` へ返す。
-* `--why-not <subject>.<field>=<value>[,...]`（反復・CSV 可）を指定すると、その特定割当案に対して `fix`（フィールド・`view`）・`allow`（範囲／整数有理素体・`invertible`）・`goal`・保存 `invariant` を短絡せず一括検査し、`why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` として却下理由（または有効時 `established`）を返す。`--diagnose` / `--optimize` / `--future-req` / `--rational-relax` / `--max-candidates` とは併用不可（exit `64`）。
+* `--why-not <subject>.<field>=<value>[,...]`（反復・CSV 可、`=missing` で欠測指定可）は、**指定したフィールドのみを変更し、未指定フィールドはすべて元のスナップショット値（baseline）を維持する完全パッチ照会**として評価する。
+  * `fix`（フィールド・`view`）・`allow`（有限範囲／整数・有理・素体の像到達性）・`goal` / `invertible`・保存 `invariant` を短絡せず一括検査し、`why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated`（`goal_kind`: `"goal" | "invertible"`） / `why_not_invariant_violated` として却下理由（または有効時 `established`）を返す。
+  * 未指定の連動 `allow` スロットの baseline が欠測しており到達可能性判定に影響する場合は無制約として扱わず `undetermined`（`unobserved_dependency` + `missing_slots`）を返す。未指定で baseline 固定された連動 `allow` スロットとの競合で到達不能となった場合は、`why_not_allow_out_of_scope` の `detail` に `pinned_unspecified_slots` と原因スロットを明示する。
+  * 代数 `allow` 像上で自由パラメータが残存し `goal` または `invertible` がパラメータを参照する場合は、単一特殊解での誤った `refuted` を行わず、`goal` 等式を連立求解するか決定範囲外として `undetermined`（`nonlinear_point_existence_out_of_scope` 等）を返す。列挙・計算上限超過時は `undetermined`（`resource_limit_exceeded` + `adjust_limit`）を返す。
+  * `--diagnose` / `--optimize` / `--future-req` / `--rational-relax` / `--max-candidates` とは併用不可（exit `64`）。
 
 #### `archsig compose`
 複数担当モデルの統合・複数 PR の合流・公開境界補完・内部置換安全性・段階移行・解像度比較を一貫して扱う。
@@ -247,7 +256,7 @@ archsig diff v1 v2 --target BillingRules.non_negative_total
 
 #### `archsig explain <handle>[#<IDX>] [--candidate IDX]`
 * 保存済みハンドル（`h_...`）の根拠を `.archsig/store/` と `.archsig/evidence/` からオフライン照会する（ストア／証跡は変更しない）。
-* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（由来・アンカー・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline"`）・`explain_applicability`・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルは exit `65`）。
+* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（計算依存スロットの観測値・欠測スロット `state: "missing"`・切り捨て情報 `total_fact_count` / `truncated` / `omitted_count` / `missing_fact_count` / `facts_scope`・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline" | "load_error" | "lower_error"`）・`explain_applicability`（証跡に記録された実検査のみを表示し未実施検査を合成しない）・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルおよび不正な由来文字列を含む破損証跡は exit `65`）。
 * `-H` / `--human` 指定時は 4 セクション構造（Observed Facts & Sources / Applicability Checks / Backends & Evidence Summary / Re-evaluation & Verification）で整形表示する。
 
 #### `archsig tla export` / `archsig tla ingest`
