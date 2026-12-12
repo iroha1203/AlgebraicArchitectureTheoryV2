@@ -13,17 +13,14 @@
       <div class="arch-shell">
         <div class="arch-meta-strip">
           <span class="version-badge">{{ site.archsigVersion }}</span>
-          <span class="coord">AI ネイティブ RUST CLI · 同梱 6 AGENT SKILL · SHIGURE 計算エンジン</span>
+          <span class="coord">AI ネイティブ RUST CLI · 同梱 6 AGENT SKILL · SHIGURE エンジン</span>
         </div>
 
         <div class="arch-hero-grid">
           <div>
             <h1 class="arch-title" style="line-height: 1.24;">守りたい設計ルールを「計算可能」にする、<br><span class="arch-accent">AI ネイティブ Rust CLI。</span></h1>
             <p class="arch-lede">
-              <strong>ArchSig</strong> は、外部ランタイム不要の <strong>Rust 製単一バイナリ CLI ツール</strong> に、<strong>AI コーディングエージェント向けの同梱 6 SKILL 群</strong> と、決定論的な <strong>SHIGURE 数学計算エンジン</strong> を組み合わせたアーキテクチャ検証・修復ツールです。
-            </p>
-            <p class="arch-lede">
-              <strong>コードを読み解くのはあなたの AI コーディングエージェント。設計ルールが守られているかを判定し、壊れたときの最小の修正案まで計算するのが ArchSig CLI です。</strong>TypeScript・Python・Go・Rust・SQL・JSON など言語やフレームワークを問わず、同じ土台で動きます。
+              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>同梱 6 AI SKILL 群</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。コード読解は AI エージェントへ任せ、ArchSig が TS・Python・Go・Rust・SQL・JSON を横断して設計ルールを検証し、最小修復案を計算します。
             </p>
 
             <div class="pane-actions">
@@ -96,33 +93,28 @@
         <div class="arch-section-head">
           <div>
             <span class="coord">01 // THE BIG PICTURE</span>
-            <h2>全体像：コード読解は AI へ、設計の計算は Rust CLI へ。</h2>
+            <h2>コード読解は AI へ。設計の計算は Rust へ。</h2>
           </div>
           <span class="coord">AI ネイティブ CLI ワークフロー</span>
         </div>
 
-        <p style="max-width: 78ch; color: var(--sumi-soft); font-size: 0.98rem; margin: 0 0 28px; line-height: 1.78;">
-          AI がコードを書く速度は、すでに人間の読解速度を超えました。開発のボトルネックは<strong>「どう書くか」から「守りたい業務仕様・API 契約・設計規約を壊していないか確かめること」</strong>へ移っています。人間がすべての差分を精読するのは限界ですが、整合性の判定まで LLM の推測に丸投げすると、見落としや「読んでいないのに合格」、複数 PR の隠れた衝突を止められません。
-          <strong>ArchSig はここを明確に分業します。</strong>コードの読み解きは AI コーディングエージェントと既存静的解析が担い、整合性判定・複数 PR 合流・最小修復案の探索は <code>archsig</code> Rust CLI の <strong>SHIGURE エンジン</strong> が決定論的に計算します。
-        </p>
-
         <div class="arch-flow-grid">
           <div class="arch-flow-step">
             <span class="qs-step-num">01 · あなたが用意するもの</span>
-            <h3>PRD・仕様書・設計規約・PR 差分</h3>
-            <p>すでにある PRD 1 枚、割引上限や解放順などの業務ルール、公開 API の約束、あるいはレビュー前のブランチから始められます。<strong>数学や専用 DSL をゼロから手書きする必要はありません。</strong></p>
+            <h3>PRD・設計規約・PR 差分</h3>
+            <p>手元の PRD、業務不変条件、公開 API 契約、レビュー前ブランチから開始できます。数学や DSL の手書きは不要です。</p>
           </div>
 
           <div class="arch-flow-step">
             <span class="qs-step-num">02 · AI エージェントが読む</span>
-            <h3>同梱 SKILL が言語を問わず事実を抽出</h3>
-            <p><strong>Claude Code</strong>・<strong>Codex</strong>・<strong>Cursor</strong>・<strong>Antigravity</strong> などの AI コーディングエージェントが同梱 SKILL を読み込み、TypeScript・Python・Go・Rust・SQL・JSON などの実コードから、行範囲つきの観測事実（<code>@ "rel/path:L1-L2"</code>）を <code>*.archmap</code> へ記録します。</p>
+            <h3>同梱 SKILL が言語を問わず観測</h3>
+            <p>Claude Code・Codex・Cursor・Antigravity が実コードを読み、行範囲つきの事実（<code>@ "rel/path:L1-L2"</code>）を <code>*.archmap</code> へ記録します。</p>
           </div>
 
           <div class="arch-flow-step">
             <span class="qs-step-num">03 · ArchSig CLI が計算する</span>
-            <h3>SHIGURE エンジンが厳密な答えを返す</h3>
-            <p><code>archsig</code> Rust バイナリが設計ルール（<code>*.law</code>）と観測事実を突き合わせ、3 値判定（成立・反証・判定不能）、検算可能な根拠データ、次に読むべき最小箇所（<code>plan-obs</code>）、複数 PR の合流判定（<code>compose</code>）、最小修復候補（<code>solve</code>）を算出します。</p>
+            <h3>SHIGURE エンジンが厳密に判定</h3>
+            <p><code>*.law</code> と観測事実を突き合わせ、3 値判定・最小の追加観測（<code>plan-obs</code>）・複数 PR 合流（<code>compose</code>）・最小修復（<code>solve</code>）を算出します。</p>
           </div>
         </div>
 
@@ -130,11 +122,14 @@
           <div>
             <span class="coord" style="color:var(--seiji-bright);">2 つの使い方</span>
             <h3>AI エージェント起点で気軽に、CLI / CI から自動実行も。</h3>
-            <p style="margin-bottom: 12px;">
-              <strong>1. AI エージェント起点（おすすめ）：</strong>リリース同梱の <code>skills/</code> を AI コーディングエージェントへ読み込ませ、手元の PRD 1 枚とリポジトリを渡すだけ。エージェントがワークスペース作成・<code>archsig</code> 実行・<code>next_actions</code> に沿った追加観測を自動で回し、重要な設計判断だけ人間に確認します。
+            <p style="margin-bottom: 10px;">
+              <strong>AI エージェント起点：</strong><code>skills/</code> をエージェントへ配置し、PRD 1 枚とリポジトリを渡すだけ。<code>next_actions</code> に沿って追加観測と検証を回し、設計判断だけ人間に確認します。
             </p>
-            <p>
-              <strong>2. CLI 直接実行・CI 自動化：</strong>ローカル端末や CI パイプラインから <code>archsig</code> を直接叩けます。既定では機械処理しやすい 1 行 JSON（<code>archsig.response/1</code>）を出力し、<code>-H</code> で人間向け要約を表示。終了コード（<code>0</code> 成立 / <code>1</code> 反証 / <code>2</code> 判定不能）でそのままマージゲートに組み込めます。
+            <p style="margin-bottom: 12px;">
+              <strong>CLI 直接実行・CI：</strong>既定の 1 行 JSON（<code>archsig.response/1</code>）または <code>-H</code> 要約を出力し、終了コード <code>0</code>（成立）/ <code>1</code>（反証）/ <code>2</code>（判定不能）でゲート化できます。
+            </p>
+            <p style="font-size:0.86rem;">
+              目的別の同梱 6 SKILL（<code>help</code> / <code>spec-check</code> / <code>diff-check</code> / <code>design-explore</code> / <code>visualize</code> / <code>observe</code>）— <a href="skills/" style="color:var(--seiji-bright);">全 6 SKILL を見る →</a>
             </p>
           </div>
           <div class="trilemma-split-box" style="overflow-x:auto;">
@@ -151,21 +146,6 @@ PRD・設計ルール ＋ ソースコード
   └── <span class="tok-type">solve</span>    ──▶ 最小修復案と「直せない理由」の診断
           </div>
         </div>
-
-        <div class="verdict-strip">
-          <div class="verdict-card">
-            <span class="status-pill status-verified"><span class="status-dot"></span>established · exit 0</span>
-            <p>必要な観測がすべて揃って新鮮であり、Law が成立した—または制約を満たす修復・合流候補が検算可能な根拠（<code>evidence</code>）つきで算出されました。</p>
-          </div>
-          <div class="verdict-card">
-            <span class="status-pill status-violated"><span class="status-dot"></span>refuted · exit 1</span>
-            <p>Law 違反、複数 PR の競合、または不成立条件が見つかりました。実ファイルの 1-based 行範囲と取得手段つきで即座に特定します。</p>
-          </div>
-          <div class="verdict-card">
-            <span class="status-pill status-undetermined"><span class="status-dot"></span>undetermined · exit 2</span>
-            <p>必要な観測が不足している、または計算の適用範囲外です。ArchSig は未読項目を <code>0</code> や <code>false</code> で推測せず、次に読むべき最小箇所を示します。</p>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -173,25 +153,18 @@ PRD・設計ルール ＋ ソースコード
       <div class="arch-shell">
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
-            <span class="coord">02 // WHAT ARCHSIG ACTUALLY DOES</span>
+            <span class="coord">02 // CORE CAPABILITIES</span>
             <h2 style="color:#f4f7fa;">「違反を見つけて終わり」にしない 4 つのコア機能。</h2>
           </div>
-          <span class="coord">検証 · 合流 · 修復 · 外部連携</span>
+          <a class="btn btn-arch-ghost" href="why/">Linter・LLM・TLA+ との比較を見る →</a>
         </div>
 
-        <p class="arch-manifesto-sub" style="margin-bottom: 24px;">
-          従来のチェッカーは○×を返して終わりです。SHIGURE エンジンは設計ルールと観測事実からアーキテクチャの幾何（構造と解空間）を立ち上げるため、検証・観測計画・複数 PR 合流・最小修復・TLA+ 連携まで同じ CLI で一貫して計算できます。
-        </p>
-
-        <div class="engine-grid">
+        <div class="engine-grid" style="margin-top:0;">
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">01 // 仕様・設計ルールの検証と最小観測計画</span>
-            <h3>業務仕様やアーキテクチャ規約を検証し、未読箇所は最小観測で埋める</h3>
+            <span class="coord" style="color:var(--seiji-bright);">01 // 仕様検証と最小観測計画</span>
+            <h3>全ファイルを読まずに言語横断の設計ルールを検証する</h3>
             <p>
-              <strong>現場の困りごと：</strong>AI エージェントが書いた PR はきれいで単体テストも通っているのに、複数ファイルにまたがる業務仕様（割引上限、残高保存、ミッション解放順、レイヤー依存）がひそかに壊れている。大規模・レガシーコードでは全ファイルを読んでから検証するのも非現実的です。
-            </p>
-            <p>
-              <strong>ArchSig の計算：</strong><code>archsig verify</code> が言語をまたいで Law を評価し、違反箇所を実コードの行範囲（<code>@ "src/billing.ts:1-4"</code>）と根拠つきで報告します。未観測項目がある場合は推測で合格にせず、<code>archsig plan-obs</code> が<strong>結論を確定させるための最小の確認箇所</strong>を計算します。
+              <code>archsig verify</code> が言語をまたいで Law を評価し、違反箇所を行範囲（<code>@ "src/billing.ts:1-4"</code>）と根拠つきで特定します。未観測項目がある場合は推測合格にせず、<code>plan-obs</code> が<strong>結論確定に必要な最小の確認箇所</strong>を算出します。
             </p>
             <div class="engine-cmd">$ archsig verify --snapshot v1 -H
 [REFUTED] BillingRules.balanced violated at src/billing.ts:1-4
@@ -207,12 +180,9 @@ Next minimal observation: config/limits.json (tier_cap)</div>
 
           <div class="engine-card is-featured">
             <span class="coord" style="color:var(--seiji-bright);">02 // 複数 PR 合流・安全なリファクタ・段階移行</span>
-            <h3>「単体では通るのにマージすると壊れる」と公開 API 破壊を事前に防ぐ</h3>
+            <h3>並行 PR の合流破壊や公開 API 破壊をマージ前に防ぐ</h3>
             <p>
-              <strong>現場の困りごと：</strong>2 人の開発者や並行稼働する AI エージェントの PR が、それぞれ単独では CI を通るのに合流すると共通ルールを壊す。あるいは、クライアント向け公開 API を変えずに内部データ構造を刷新したいが、本当に振る舞いが保たれるか確信が持てない。
-            </p>
-            <p>
-              <strong>ArchSig の計算：</strong><code>archsig compose --merge</code> がマージ前に並行変更の整合性を計算します。さらに <code>--internal-replace</code> で公開境界（<code>expose</code>）を保った内部実装の等価性を確認し、<code>--assemble</code> でチーム別モデルの統合、<code>--migrate</code> で無停止の段階移行計画まで検証できます。
+              <code>compose --merge</code> が単体では通る複数 PR の合流整合性を判定します。<code>--internal-replace</code> で公開境界（<code>expose</code>）背後の内部置換等価性を確認し、<code>--assemble</code> と <code>--migrate</code> でモデル統合や無停止段階移行を検証します。
             </p>
             <div class="engine-cmd">$ archsig compose --internal-replace \
     --expose LegacyLayout.client_api \
@@ -227,13 +197,10 @@ Next minimal observation: config/limits.json (tier_cap)</div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">03 // 最小修復案の探索と「直せない理由」の診断（アリアドネ）</span>
-            <h3>最小変更の修正案を算出し、不可能な設計は構造的な詰まりを証明する</h3>
+            <span class="coord" style="color:var(--seiji-bright);">03 // 最小修復案と「直せない理由」の診断（アリアドネ）</span>
+            <h3>最小変更の修正案を算出し、不可能な設計は詰まりを証明する</h3>
             <p>
-              <strong>現場の困りごと：</strong>あちらの違反を直すとこちらのルールが壊れる試行錯誤に時間を奪われる。そもそも現在の変更範囲では整数制約を満たす解が存在しないのに、気づかず悩み続けてしまう。
-            </p>
-            <p>
-              <strong>ArchSig の計算：</strong>固定したい項目（<code>fix</code>）と変更してよい範囲（<code>allow</code>）を宣言すると、<code>archsig solve --optimize</code> が最小変更範囲・最小コストの修正候補を列挙します。解が存在しないときは <code>--diagnose</code> / <code>--why-not</code>（アリアドネ障害診断）が「有理数 <code>Q</code> なら解けるが整数 <code>Z</code> では絶対に解けない」といった構造的原因まで突き止め、修正後は <code>archsig diff</code> で <code>invariant_fixed</code> を確認できます。
+              固定項目（<code>fix</code>）と変更許容（<code>allow</code>）を宣言すると、<code>solve --optimize</code> が最小コストの修復候補を列挙します。解がない場合は <code>--diagnose</code> / <code>--why-not</code> が構造的原因（例：<code>Q</code> なら解けるが <code>Z</code> では不能）を特定し、<code>diff</code> で <code>invariant_fixed</code> を確認します。
             </p>
             <div class="engine-cmd">$ archsig solve --change adjust_discount --optimize -H
 [ESTABLISHED] #0 discount = 200 (cost=1 edit)
@@ -244,18 +211,14 @@ BillingRules.balanced: invariant_fixed</div>
               <span class="engine-tag">solve --diagnose / --why-not</span>
               <span class="engine-tag">solve --future-req</span>
               <span class="engine-tag">archsig diff</span>
-              <span class="engine-tag">archsig-design-explore</span>
             </div>
           </div>
 
           <div class="engine-card">
             <span class="coord" style="color:var(--seiji-bright);">04 // 静的解析・LLM 読解・TLA+ を繋ぐハブ</span>
-            <h3>既存静的解析、LLM の意味読解、TLA+ モデル検査を一つの土台で統合する</h3>
+            <h3>静的解析・LLM の意味読解・双方向 TLA+ を一つの土台で統合</h3>
             <p>
-              <strong>現場の困りごと：</strong>型チェッカや Linter は構文に強いが業務意図は読めない。LLM レビューは文脈を読めるが静的解析や仕様書と食い違うことがある。TLA+ は強力だが手書きモデルが実コードとズレて保守できなくなる。
-            </p>
-            <p>
-              <strong>ArchSig の計算：</strong>すべての事実に取得手段（<code>static_analysis</code>・<code>llm_candidate</code>・<code>specification</code>・<code>human_confirmed</code>）を記録して信頼境界を保ち、食い違いがあれば <code>archsig triage</code> が最小矛盾セットと確認優先度を算出します。並行処理やデッドロックは <code>archsig tla export</code> で TLA+ 仕様を自動出力し、<code>tla ingest</code> で TLC の通過結果や反例を根拠つきで取り戻せます。
+              全事実に取得手段（<code>static_analysis</code>・<code>llm_candidate</code>・<code>specification</code>・<code>human_confirmed</code>）を記録し、食い違いは <code>triage</code> が最小矛盾セットで順位付けします。並行性検証は <code>tla export</code> / <code>ingest</code> で TLA+（TLC）と根拠つきで往復できます。
             </p>
             <div class="engine-cmd">$ archsig triage --snapshot v1 -H
 Minimal conflict #1: static_analysis vs specification (src/auth.ts:18-29)
@@ -275,223 +238,69 @@ $ archsig tla export --out tla/ &amp;&amp; archsig tla ingest tlc_out.json</div>
       <div class="arch-shell">
         <div class="arch-section-head">
           <div>
-            <span class="coord">03 // WHY ARCHSIG?</span>
-            <h2>既存ツール（Linter・LLM レビュー・形式手法）との違い。</h2>
-          </div>
-          <a class="btn btn-arch-primary" href="why/">詳しい比較を読む →</a>
-        </div>
-
-        <p style="max-width: 78ch; color: var(--sumi-soft); font-size: 0.96rem; margin: 0 0 24px; line-height: 1.75;">
-          ArchSig は既存の型チェッカ・AI コーディングエージェント・TLA+ を置き換えるのではなく、それらを繋ぐ<strong>決定論的な計算ハブ</strong>として機能します。現在の実装の唯一の基準（Single Source of Truth）を<strong>ソースコードそのもの</strong>に置き、<code>archsig.lock</code> で鮮度を自動管理することで、従来の形式手法の課題だった「モデルとコードの乖離」を抑えます。
-        </p>
-
-        <div class="arch-compare-wrap">
-          <table class="arch-compare-table">
-            <thead>
-              <tr>
-                <th>観点</th>
-                <th>Linter / 静的解析</th>
-                <th>LLM 単体のコードレビュー</th>
-                <th>従来の形式手法（TLA+・Alloy）</th>
-                <th class="col-archsig">ArchSig（AI 読解 ＋ Rust SHIGURE ＋ コード SSOT）</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>主な対象</strong></td>
-                <td>特定言語の構文・型・静的構造</td>
-                <td>ファイル横断の文脈と業務意図</td>
-                <td>抽象仕様・状態遷移モデル</td>
-                <td class="col-archsig">業務仕様・言語横断の不変条件・公開 API 境界・段階移行</td>
-              </tr>
-              <tr>
-                <td><strong>再現性と根拠</strong></td>
-                <td>既存ルール内では決定論的</td>
-                <td>確率的で実行ごとに揺れる（証明なし）</td>
-                <td>手書きモデル上では決定論的</td>
-                <td class="col-archsig">Rust 製 SHIGURE エンジンが決定的計算＋検算可能な <code>evidence</code></td>
-              </tr>
-              <tr>
-                <td><strong>実装とのズレ</strong></td>
-                <td>実コードを直接解析</td>
-                <td>都度レビュー（履歴が残りにくい）</td>
-                <td>別管理のモデルが PR ごとに陳腐化</td>
-                <td class="col-archsig">ソースコードを SSOT 化し、<code>archsig.lock</code> でハッシュ・行範囲を追跡</td>
-              </tr>
-              <tr>
-                <td><strong>情報不足の扱い</strong></td>
-                <td>AST で取れる範囲に限定</td>
-                <td>推測で補完し「問題なし」としがち</td>
-                <td>最初に全体モデルを書く必要がある</td>
-                <td class="col-archsig"><code>undetermined</code> を返し、<code>plan-obs</code> で最小の確認箇所を提示</td>
-              </tr>
-              <tr>
-                <td><strong>修復・複数 PR 合流</strong></td>
-                <td>局所的な Lint 自動修正のみ</td>
-                <td>未検証の修正テキスト提案</td>
-                <td>案件ごとにモデルを組み直す必要あり</td>
-                <td class="col-archsig"><code>solve</code>（最小修復＋不成立診断）と <code>compose --merge</code> を標準搭載</td>
-              </tr>
-              <tr>
-                <td><strong>導入のしやすさ</strong></td>
-                <td>低い（言語ごとに導入）</td>
-                <td>低い（プロンプトで開始）</td>
-                <td>高い（専用記法と保守コスト）</td>
-                <td class="col-archsig">同梱 6 SKILL で PRD 1 枚から開始可能・案件ごとの定理証明は不要</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="cap-grid" style="margin-top: 28px;">
-          <div class="cap-cell">
-            <span class="coord">数学的土台と実装の分業</span>
-            <h3>Lean で一般理論を証明し、Rust で毎日高速に叩く</h3>
-            <p>土台となる <strong>代数的アーキテクチャ論（AAT / SHIGURE）</strong> の一般定義と一般定理は Lean 4 で形式化・証明済みです。<strong>SHIGURE エンジン</strong>はその証明済み理論にもとづく計算核を Rust に実装しているため、案件ごとに Lean で証明を書く必要はありません。</p>
-            <div class="cmd-chips">
-              <span class="cmd-chip">Lean 4: 一般理論の証明</span>
-              <span class="cmd-chip">Rust: 日々の高速 CLI</span>
-            </div>
-          </div>
-          <div class="cap-cell">
-            <span class="coord">SOURCE CODE AS SSOT</span>
-            <h3><code>archsig.lock</code> がモデルとコードのズレを防ぐ</h3>
-            <p>すべての観測事実（Atom）に実ファイルの 1-based 行範囲（<code>@ "rel/path:L1-L2"</code>）と抜粋ハッシュを紐づけます。編集で行番号だけずれた箇所は安全に追従し、中身が変わった箇所は影響を受けるルールだけを絞り込んで再確認できます。</p>
-            <div class="cmd-chips">
-              <span class="cmd-chip">archsig status</span>
-              <span class="cmd-chip">archsig diff</span>
-              <span class="cmd-chip">archsig.lock</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="arch-hero surface-arch-dark">
-      <div class="arch-shell">
-        <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
-          <div>
-            <span class="coord">04 // GET STARTED &amp; BUNDLED SKILLS</span>
-            <h2 style="color:#f4f7fa;">数秒で導入。手元の PRD 1 枚から始められます。</h2>
+            <span class="coord">03 // GET STARTED &amp; EXPLORE</span>
+            <h2>数秒で導入。手元の PRD 1 枚から始められます。</h2>
           </div>
           <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
         </div>
 
-        <div class="engine-grid" style="margin-top: 0; margin-bottom: 32px;">
-          <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">ルート A // リリースアーカイブを展開する（おすすめ）</span>
-            <h3>macOS・Linux・Windows 向け単一アーカイブ</h3>
-            <p>各リリースアーカイブに <code>bin/archsig</code>、<strong>AI エージェント向け同梱 6 SKILL 群</strong>（<code>skills/</code>）、日本語・英語の利用者マニュアル全 7 章がすべて同梱されています。Python・Node.js・JVM は不要です。</p>
-            <div class="engine-cmd"># macOS (universal) / Linux (x86_64, arm64) / Windows (x86_64) 展開後
-./bin/archsig version
+        <div class="primitive-grid" style="margin-bottom: 32px;">
+          <div class="primitive-card">
+            <div class="primitive-head">
+              <span class="primitive-kw">ルート A // リリースアーカイブ</span>
+              <span class="coord">おすすめ · MAC / LINUX / WIN</span>
+            </div>
+            <p class="primitive-desc">
+              <code>bin/archsig</code>、<strong>同梱 6 AI SKILL 群</strong>（<code>skills/</code>）、日英マニュアル全 7 章を 1 本に同梱。外部ランタイム不要です。
+            </p>
+            <pre class="primitive-code">./bin/archsig version
 ./bin/archsig help
-
-# 同梱の実践シナリオアセット（全 31 ケース）を一時ディレクトリで一括検証
-sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-verify</div>
-            <div class="pane-actions">
-              <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">GitHub Releases ({{ site.archsigVersion }}) ↗</a>
-              <a class="btn btn-arch-ghost" href="quickstart/">5分クイックスタート →</a>
-            </div>
+sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-verify</pre>
           </div>
 
-          <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">ルート B // ソースからビルドする（Rust 2024 edition）</span>
-            <h3>リポジトリから Cargo で単一バイナリをビルド</h3>
-            <p>リポジトリルートでリリースビルドを実行し、<code>tools/archsig/skills/</code> を AI コーディングエージェントの SKILL 配置先（<code>.claude/skills/</code>・<code>.codex/skills/</code>・Cursor・Antigravity）へコピーすれば準備完了です。</p>
-            <div class="engine-cmd">cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
+          <div class="primitive-card">
+            <div class="primitive-head">
+              <span class="primitive-kw">ルート B // ソースからビルド</span>
+              <span class="coord">RUST 2024 EDITION</span>
+            </div>
+            <p class="primitive-desc">
+              Cargo でビルドし、<code>tools/archsig/skills/</code> を AI エージェントの SKILL 配置先（<code>.claude/skills/</code>・<code>.codex/skills/</code>・Cursor・Antigravity）へコピーします。
+            </p>
+            <pre class="primitive-code">cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
 export PATH="$PWD/tools/archsig/target/release:$PATH"
-archsig version</div>
-            <div class="pane-actions">
-              <a class="btn btn-arch-ghost" href="skills/">AI エージェント導入ガイド →</a>
-              <a class="btn btn-arch-ghost" href="docs/cli/">CLI リファレンス（全 16 コマンド）</a>
-            </div>
+archsig version</pre>
           </div>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <span class="coord" style="color:var(--seiji-bright);">リリース同梱 // AI エージェント向け 6 SKILL 群</span>
-          <h3 style="color:#f4f7fa; margin: 8px 0 6px; font-size: 1.28rem;">目的に合う SKILL を選ぶだけ。DSL の手書きは不要です。</h3>
-        </div>
-
-        <div class="skill-grid">
-          <div class="skill-card is-featured" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">入口ガイド · 読み取り専用</span>
-            <div class="skill-name" style="color:var(--seiji-bright);">archsig-help</div>
-            <p style="color:#a6b7c8;">「何から始めればいい？」を日本語・英語で相談すると、目的に最適な SKILL・DSL 構文・コマンド列を提案します。</p>
-          </div>
-
-          <div class="skill-card is-featured" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">仕様・PRD 適合チェック</span>
-            <div class="skill-name" style="color:var(--seiji-bright);">archsig-spec-check</div>
-            <p style="color:#a6b7c8;">PRD・業務仕様・設計規約を渡すだけで本番コードを読み取り、<code>verify</code> と <code>plan-obs</code> で行範囲つきの適合結果を返します。</p>
-          </div>
-
-          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">PR・差分レビュー</span>
-            <div class="skill-name" style="color:#f4f7fa;">archsig-diff-check</div>
-            <p style="color:#a6b7c8;">ローカル差分や PR に対して、ルール違反の回帰・ロック鮮度・影響範囲・複数 PR の合流安全性をチェックします。</p>
-          </div>
-
-          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">修復・設計比較・段階移行</span>
-            <div class="skill-name" style="color:#f4f7fa;">archsig-design-explore</div>
-            <p style="color:#a6b7c8;">最小修復案の探索（<code>solve</code>）、設計案の比較、将来要求への耐性確認、無停止の段階移行計画の検証を行います。</p>
-          </div>
-
-          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">対話的 HTML 可視化</span>
-            <div class="skill-name" style="color:#f4f7fa;">archsig-visualize</div>
-            <p style="color:#a6b7c8;">設計ルール・幾何（Layer 2+）と具体的なコード構造（Layer 1）を双方向リンクで結ぶ単一 HTML 図解を生成します。</p>
-          </div>
-
-          <div class="skill-card" style="background:#0a0f14; border-color:var(--kurotetsu-rule);">
-            <span class="coord">全 16 コマンド・TLA+ 連携</span>
-            <div class="skill-name" style="color:#f4f7fa;">archsig-observe</div>
-            <p style="color:#a6b7c8;">大規模モデリング、既存静的解析の取り込み、TLA+（TLC）との双方向連携を含む全 16 コマンド対応の統合 SKILL です。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="arch-light-band surface-arch-light">
-      <div class="arch-shell">
-        <div class="arch-section-head">
-          <div>
-            <span class="coord">05 // EXPLORE ARCHSIG</span>
-            <h2>目的に合わせて次のページへ。</h2>
-          </div>
-          <span class="coord">5 つのガイド · 完全リファレンス</span>
         </div>
 
         <div class="arch-next-grid">
           <a class="arch-next-card" href="why/">
             <span class="coord">01 // 立ち位置と比較</span>
             <h3>Why ArchSig? →</h3>
-            <p>7 つの強み、既存ツールとの詳細比較表、Lean 定理証明と Rust 製 SHIGURE エンジンの役割分担を解説します。</p>
+            <p>既存ツールとの詳細比較表、7 つの強み、Lean 4 定理証明と Rust 製 SHIGURE エンジンの分業を解説。</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
             <span class="coord">02 // 内部構造</span>
             <h3>アーキテクチャ →</h3>
-            <p>5 段階パイプライン、7 プリミティブの統一 DSL、SHIGURE エンジンのソルバ構成を図解します。</p>
+            <p>5 段階パイプライン、7 プリミティブの統一 DSL、SHIGURE ソルバ構成、<code>archsig.lock</code> 鮮度管理。</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">
             <span class="coord">03 // ハンズオン</span>
             <h3>クイックスタート →</h3>
-            <p>バイナリ導入から Law 記述、ファイル横断の違反検出、最小修復案の算出、解消確認までを 5 分で体験できます。</p>
+            <p>導入から Law 記述、ファイル横断の違反検出、最小修復案の算出、解消確認までを 5 分で体験。</p>
           </a>
 
           <a class="arch-next-card" href="skills/">
             <span class="coord">04 // AI 連携ワークフロー</span>
             <h3>同梱 SKILLs →</h3>
-            <p>Claude Code・Codex・Cursor・Antigravity への 30 秒導入手順と、<code>archsig-visualize</code> の対話的可視化を紹介します。</p>
+            <p>Claude Code・Codex・Cursor・Antigravity への 30 秒導入手順と対話的 HTML 可視化。</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
             <span class="coord">05 // リファレンス</span>
             <h3>ドキュメント →</h3>
-            <p>全 16 CLI コマンド、統一 DSL 文法、全 11 の実践利用ケース、静的解析・TLA+ 連携の完全マニュアルです。</p>
+            <p>全 16 CLI コマンド、統一 DSL 文法、実践ユースケース、静的解析・TLA+ 連携の完全マニュアル。</p>
           </a>
         </div>
       </div>

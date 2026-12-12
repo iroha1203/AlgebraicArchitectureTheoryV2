@@ -12,37 +12,16 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-meta-strip">
       <span class="version-badge">WHY ARCHSIG</span>
-      <span class="coord">AI-NATIVE RUST CLI · SHIGURE ENGINE · TOOL COMPARISON · GUARANTEES</span>
+      <span class="coord">AI-ERA BOTTLENECK · TOOL COMPARISON · 7 STRENGTHS · LEAN 4 ↔ RUST</span>
     </div>
-    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">ArchSig is the AI-native Rust CLI that makes your architecture computable.</span></h1>
+    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Make your architecture computable.</span></h1>
     <p class="arch-manifesto-sub">
-      <strong>ArchSig</strong> is a standalone, single-binary <strong>Rust CLI tool</strong> built to be operated by both <strong>AI coding agents</strong> and human engineers. You codify the properties your software must preserve as language-agnostic <strong>Laws</strong>; your AI agent and static analyzers read the repository into anchored observations; and ArchSig's deterministic <strong>SHIGURE engine</strong> computes exact verdicts, minimal repairs, multi-PR merge safety, and what to inspect next.
-    </p>
-    <p class="arch-manifesto-sub" style="margin-top:-12px;">
-      In the AI coding era, the engineering bottleneck has shifted from <em>"how do we write this feature?"</em> to <em>"how do we know we haven't broken what must stay true across services, configs, and parallel pull requests?"</em> ArchSig solves that shift by splitting the work cleanly: <strong>AI handles reading and drafting; exact mathematics handles judgment and calculation.</strong>
+      The engineering bottleneck has shifted from writing code to knowing what still holds across services, configs, and parallel PRs. <strong>ArchSig</strong> splits the job cleanly: your AI agent and static analyzers read the repository into line-anchored facts, while the deterministic Rust <strong>SHIGURE engine</strong> computes verdicts, minimal repairs, multi-PR merge safety, and next files to inspect.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
       <a class="btn btn-arch-ghost" href="../architecture/">See Architecture &amp; Engine</a>
       <a class="btn btn-arch-ghost" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">Download {{ site.archsigVersion }} ↗</a>
-    </div>
-    <div class="arch-stat-row">
-      <div class="arch-stat">
-        <span class="arch-stat-val">1 Binary</span>
-        <span class="arch-stat-label">Zero-runtime Rust CLI · macOS, Linux &amp; Windows</span>
-      </div>
-      <div class="arch-stat">
-        <span class="arch-stat-val">6 AI SKILLs</span>
-        <span class="arch-stat-label">Built for Claude Code, Codex &amp; Cursor from 1 PRD</span>
-      </div>
-      <div class="arch-stat">
-        <span class="arch-stat-val">16 Commands</span>
-        <span class="arch-stat-label">Verify, plan-obs, solve, compose, diff, triage &amp; TLA+</span>
-      </div>
-      <div class="arch-stat">
-        <span class="arch-stat-val">3-Valued</span>
-        <span class="arch-stat-label">established / refuted / undetermined · zero silent passes</span>
-      </div>
     </div>
   </div>
 </section>
@@ -51,38 +30,17 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">01 // THE BIG PICTURE</span>
-        <h2>What ArchSig is—and why the AI coding era demands a new division of labor.</h2>
+        <span class="coord">01 // COMPARISON MATRIX</span>
+        <h2>How ArchSig fits alongside existing tools.</h2>
       </div>
-      <span class="coord">CLI + AI SKILLS + MATHEMATICAL ENGINE</span>
+      <span class="coord">ANALYZABLE · VERIFIABLE · PROVABLE · COMPUTABLE</span>
     </div>
 
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 18px; font-size:0.98rem; line-height:1.78;">
-      Software teams now ship code at a pace that outstrips line-by-line human review. Multiple AI coding agents can refactor a backend service, update a database schema, and adjust a client API in the same afternoon. Hand-reading every diff no longer scales—yet asking an LLM to act as both code author and architectural judge leaves a dangerous blind spot. Language models are great at reading messy code and understanding business intent, but their judgments are probabilistic: they miss subtle cross-file constraints, disagree across runs, and cannot prove that a proposed fix won't silently violate another invariant.
-    </p>
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.98rem; line-height:1.78;">
-      <strong>ArchSig</strong> resolves this tension by introducing a concrete product architecture: a fast, zero-dependency <strong>Rust CLI</strong> designed from day one for an <strong>AI-native workflow</strong>. Instead of asking humans to hand-maintain formal specs—or asking LLMs to guess whether a design holds—ArchSig separates <em>code reading</em> from <em>architectural computation</em>. Every command returns canonical single-line JSON (<code>archsig.response/1</code>) with typed handles, line-anchored <code>evidence</code>, and structured <code>next_actions</code> so an AI agent can run an entire inspect → verify → plan-obs → solve loop reliably, escalating to a human only when a real design decision is required. Pass <code>-H</code> and the exact same CLI prints a clean human-readable report for local terminals and CI logs.
+    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
+      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>—<strong>ArchSig</strong> makes everyday software architecture <strong>computable</strong>, returning canonical 1-line JSON (<code>archsig.response/1</code>) for AI agents and <code>-H</code> summaries for humans.
     </p>
 
-    <div class="arch-flow-grid">
-      <div class="arch-flow-step">
-        <span class="coord">STEP 01 // CODIFY PROPERTIES</span>
-        <h3>Write what must stay true in <code>.atoms</code> &amp; <code>.law</code></h3>
-        <p>Describe your domain entities, invariants, public API boundaries, allowed edits, and migration rules in one language-agnostic Unified DSL. You don't start from a blank file—your AI agent drafts the initial schema and Laws directly from a PRD, design doc, or existing code.</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">STEP 02 // OBSERVE REAL CODE</span>
-        <h3>Anchor facts to source lines in <code>.archmap</code> &amp; <code>archsig.lock</code></h3>
-        <p>Static analyzers feed mechanically confirmed facts (<code>static_analysis</code>) while AI SKILLs extract semantic business intent across files (<code>llm_candidate</code>). Every fact carries a 1-based file line range and a SHA-256 content hash so source code always remains the Single Source of Truth.</p>
-      </div>
-      <div class="arch-flow-step">
-        <span class="coord">STEP 03 // COMPUTE NEXT WORK</span>
-        <h3>Let the Rust SHIGURE engine compute verdicts &amp; actions</h3>
-        <p>Run <code>verify</code>, <code>plan-obs</code>, <code>solve</code>, and <code>compose</code>. Rather than dumping a list of warnings, ArchSig computes deterministic three-valued verdicts, minimal-scope repairs, multi-PR merge safety, and the exact next files to inspect whenever observations are incomplete.</p>
-      </div>
-    </div>
-
-    <div class="arch-compare-wrap" style="margin-top:32px;">
+    <div class="arch-compare-wrap">
       <table class="arch-compare-table">
         <thead>
           <tr>
@@ -149,7 +107,7 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Plausible comments, missed edge cases</td>
             <td>Execution trace reaching an invalid state</td>
             <td>Proof for permitted operations</td>
-            <td class="col-archsig">Preservation conditions, composability verdict, blocking conflicts, ranked repairs, and next files to inspect</td>
+            <td class="col-archsig">Preservation conditions, composability verdict, conflicts, ranked repairs &amp; next reads</td>
           </tr>
         </tbody>
       </table>
@@ -162,20 +120,16 @@ llmsLabel: "Why ArchSig (EN)"
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
         <span class="coord">02 // WHY EXISTING APPROACHES FALL SHORT</span>
-        <h2 style="color:#f4f7fa;">Four proven tools—and the exact daily gap each one leaves behind.</h2>
+        <h2 style="color:#f4f7fa;">Four proven tools—and the daily gap each leaves behind.</h2>
       </div>
       <span class="coord">CONCRETE ENGINEERING LIMITS</span>
     </div>
-    <p class="arch-manifesto-sub" style="margin-bottom:24px;">
-      Linters, AI code reviewers, model checkers, and theorem provers are all genuinely valuable tools. The problem isn't that they fail at their own jobs—it's that none of them was built to make <strong>day-to-day software architecture computable</strong> across evolving polyglot repositories.
-    </p>
 
-    <div class="engine-grid">
+    <div class="engine-grid" style="margin-top:0;">
       <div class="engine-card">
         <span class="coord" style="color:var(--shu-bright);">01 // LINTERS &amp; STATIC ANALYSIS</span>
-        <h3>Great at local syntax and types—blind to cross-service business rules.</h3>
-        <p>Type checkers, linters, and AST analyzers excel at extracting mechanical facts already written in one language: unused imports, nullability, call graphs, and module boundaries. They run fast in CI and belong in every repository.</p>
-        <p>Where they hit a wall is anything that lives <em>between</em> files, languages, or services. A TypeScript compiler cannot check whether a quota cap enforced in Go matches a JSON season table and a SQL migration—nor can it tell whether two individually green pull requests break a shared business invariant when merged together, or compute the minimal edit to restore consistency.</p>
+        <h3>Fast on local syntax—blind to cross-service business rules.</h3>
+        <p>Type checkers and linters extract mechanical facts within one language fast, but cannot check whether a Go rate limit matches a TypeScript client cap, a JSON table, and a SQL migration—or compute multi-PR merge safety and minimal repairs.</p>
         <div class="engine-tags">
           <span class="engine-tag">Strength: Fast mechanical extraction</span>
           <span class="engine-tag">Gap: Single-language syntax only; no repair or merge math</span>
@@ -184,9 +138,8 @@ llmsLabel: "Why ArchSig (EN)"
 
       <div class="engine-card">
         <span class="coord" style="color:var(--shu-bright);">02 // STANDALONE LLM CODE REVIEW</span>
-        <h3>Understands intent across languages—then guesses the final verdict.</h3>
-        <p>Large language models can read TypeScript, Python, Terraform, and prose PRDs in one pass, spotting subtle business intent and implicit assumptions that no static analyzer could ever parse. That semantic reading ability is a genuine breakthrough.</p>
-        <p>Where standalone LLM review breaks down is <em>judgment</em>. Next-token prediction is probabilistic, not deductive: ask the same reviewer twice and you can get two different answers. It silently fills in unread files with plausible guesses, misses boundary cases in integer or combinatorial constraints, and cannot guarantee that a suggested fix won't violate a rule three services away—or prove why no fix exists within the current PR's scope.</p>
+        <h3>Reads intent across languages—then guesses the verdict.</h3>
+        <p>LLMs read polyglot code and prose PRDs in one pass, but probabilistic judgment varies across runs, silently fills in unread files with plausible guesses, misses integer/combinatorial edge cases, and cannot prove that a fix won't break another rule.</p>
         <div class="engine-tags">
           <span class="engine-tag">Strength: Semantic reading across languages</span>
           <span class="engine-tag">Gap: Non-deterministic guesses; silent assumptions on unread code</span>
@@ -194,10 +147,9 @@ llmsLabel: "Why ArchSig (EN)"
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">03 // STANDALONE FORMAL METHODS (TLA+ / ALLOY)</span>
+        <span class="coord" style="color:var(--shu-bright);">03 // FORMAL METHODS (TLA+ / ALLOY)</span>
         <h3>Exhaustive on day one—quietly out of date by sprint two.</h3>
-        <p>Model checkers like TLA+ (TLC), Alloy, and Quint are unmatched for exploring interleavings, race conditions, deadlocks, and liveness properties over explicit state machines. When you have a subtle distributed protocol, a counterexample trace from TLC is pure gold.</p>
-        <p>Where standalone formal methods struggle in everyday product work is <em>maintenance and drift</em>. Writing a separate formal specification by hand carries a steep learning curve, and because the model lives outside the daily PR workflow without line-level locks to the codebase, it quickly diverges from the code actually shipping. Moreover, model checkers return a counterexample trace, not a minimal repair or a plan of which unread source files matter next.</p>
+        <p>Model checkers excel at concurrency interleavings, deadlocks, and liveness, but hand-written models live outside daily PRs without line-level code locks—so they drift fast, and return counterexamples rather than minimal repairs or observation plans.</p>
         <div class="engine-tags">
           <span class="engine-tag">Strength: Exhaustive concurrency &amp; state-space checking</span>
           <span class="engine-tag">Gap: High hand-writing cost; model drift from daily PRs</span>
@@ -205,43 +157,15 @@ llmsLabel: "Why ArchSig (EN)"
       </div>
 
       <div class="engine-card">
-        <span class="coord" style="color:var(--shu-bright);">04 // PER-PROJECT LEAN THEOREM PROVING</span>
-        <h3>Gold-standard kernel proofs—far too heavy for every sprint and feature.</h3>
-        <p>Dependent type theory in Lean 4 provides the highest possible bar of mathematical certainty: every definition and proof step is verified by a small, trusted kernel. For proving general mathematical theorems or ultra-critical algorithmic cores, nothing else comes close.</p>
-        <p>Where per-project Lean proofs fall short is <em>everyday feature velocity</em>. Formulating an evolving application's rules as Lean propositions and interactively constructing kernel proofs for each service change requires specialized formal-verification expertise and weeks of effort per project. Most engineering teams need rigorous computation inside a 10-minute PR loop, not bespoke proof engineering on every ticket.</p>
+        <span class="coord" style="color:var(--shu-bright);">04 // PER-PROJECT LEAN PROOFS</span>
+        <h3>Gold-standard kernel proofs—too heavy for every sprint.</h3>
+        <p>Lean 4 offers unmatched kernel-checked mathematical truth, but formulating evolving application rules and proving each service change interactively requires specialist effort outside a 10-minute PR loop.</p>
         <div class="engine-tags">
           <span class="engine-tag">Strength: Machine-checked mathematical truth</span>
           <span class="engine-tag">Gap: Bespoke proof cost per project; outside daily PR loops</span>
         </div>
       </div>
     </div>
-
-    <div class="arch-essence-grid" style="margin-top:28px;">
-      <div class="arch-essence-card">
-        <span class="coord">STATIC ANALYSIS</span>
-        <strong>Analyzable</strong>
-        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.6;">Makes source code mechanically readable for types, control flow, and dependency graphs.</p>
-      </div>
-      <div class="arch-essence-card">
-        <span class="coord">FORMAL METHODS (TLA+ / ALLOY)</span>
-        <strong>Verifiable</strong>
-        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.6;">Checks whether an explicit formal state model satisfies invariants and liveness properties.</p>
-      </div>
-      <div class="arch-essence-card">
-        <span class="coord">LEAN THEOREM PROVING</span>
-        <strong>Provable</strong>
-        <p style="margin:8px 0 0; font-size:0.86rem; color:#93a6b8; line-height:1.6;">Proves general mathematical propositions with kernel-checked deductive certainty.</p>
-      </div>
-      <div class="arch-essence-card is-archsig">
-        <span class="coord" style="color:var(--seiji-bright);">SHIGURE ENGINE (ARCHSIG)</span>
-        <strong>Computable</strong>
-        <p style="margin:8px 0 0; font-size:0.86rem; color:#c8dae9; line-height:1.6;">Computes solution spaces, minimal repairs, multi-PR merge safety, obstructions, and next reads directly from your design.</p>
-      </div>
-    </div>
-
-    <p class="arch-manifesto-sub" style="margin:24px 0 0; max-width:76ch;">
-      Just as civil engineering rests on structural mechanics and control engineering rests on control theory, software architecture deserves a mathematics for computing directly over its design objects. <strong>AAT / SHIGURE</strong> builds that mathematics; the <strong>SHIGURE engine</strong> makes it executable; and <strong>ArchSig</strong> puts it to work in everyday development—establishing <em>computational engineering for software architecture</em>.
-    </p>
   </div>
 </section>
 
@@ -249,15 +173,11 @@ llmsLabel: "Why ArchSig (EN)"
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">03 // 7 CORE STRENGTHS OF ARCHSIG</span>
-        <h2>Seven concrete design choices that make ArchSig practical in real repositories.</h2>
+        <span class="coord">03 // 7 CORE STRENGTHS</span>
+        <h2>Seven design choices built for real polyglot repositories.</h2>
       </div>
-      <span class="coord">BUILT FOR REAL POLYGLOT TEAMS</span>
+      <span class="coord">PRACTICAL BY CONSTRUCTION</span>
     </div>
-
-    <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.97rem; line-height:1.76;">
-      ArchSig isn't a theoretical prototype wrapped in a CLI. Every architectural boundary—from refusing to embed language parsers to refusing to guess on unread files—was engineered so real teams can adopt it incrementally without rewriting their codebase or learning algebraic geometry.
-    </p>
 
     <div class="primitive-grid">
       <div class="primitive-card">
@@ -266,10 +186,7 @@ llmsLabel: "Why ArchSig (EN)"
           <span class="coord">ZERO LANGUAGE PLUGINS</span>
         </div>
         <p class="primitive-desc">
-          ArchSig intentionally does <em>not</em> embed a TypeScript parser, a Python AST walker, or a Go compiler. By cleanly separating <strong>observation</strong> (static analyzers + LLM reading) from <strong>computation</strong> (the SHIGURE engine), one schema (<code>*.atoms</code>) and one rule file (<code>*.law</code>) can check consistency across TypeScript, Python, Go, Rust, SQL migrations, Terraform, and JSON configs in a single pass.
-        </p>
-        <p class="primitive-desc">
-          When your team adopts a new framework, DSL, or internal config format tomorrow, you never wait for parser support—you simply observe the relevant facts into an <code>*.archmap</code> and compute immediately.
+          No embedded language parsers. Separating observation (static analyzers + LLM reading) from computation lets one <code>*.atoms</code> + <code>*.law</code> check TypeScript, Python, Go, Rust, SQL, Terraform, and JSON in one pass—and adopt new formats immediately.
         </p>
         <pre class="primitive-code"><span class="tok-muted">// One invariant spanning Go, TypeScript, and JSON config</span>
 <span class="tok-kw">invariant</span> required quota_matches(svc: <span class="tok-type">ApiService</span>) {
@@ -284,10 +201,7 @@ llmsLabel: "Why ArchSig (EN)"
           <span class="coord">ZERO EXTERNAL RUNTIMES</span>
         </div>
         <p class="primitive-desc">
-          No JVM, no Python virtualenv, no Node.js dependency tree, and no external SAT/SMT solver installation. ArchSig ships as a single cross-compiled Rust binary for macOS (universal), Linux (<code>x86_64</code> / <code>arm64</code>), and Windows (<code>x86_64</code>), executing checks in milliseconds.
-        </p>
-        <p class="primitive-desc">
-          By default, every command emits deterministic single-line JSON (<code>archsig.response/1</code>) built for CI scripts and AI agents. Add <code>-H</code> and the exact same binary prints a crisp human-readable report—so local terminals, GitHub Actions, and coding agents all share one contract.
+          No JVM, Python, Node.js, or external SAT/SMT solver. Ships as one binary for macOS (universal), Linux (<code>x86_64</code>/<code>arm64</code>), and Windows, emitting canonical 1-line JSON (<code>archsig.response/1</code>) by default or readable <code>-H</code> reports in milliseconds.
         </p>
         <pre class="primitive-code">$ archsig verify --snapshot v_pr42 -H
 <span class="tok-type">[ESTABLISHED]</span> verify (h_ver_9a3f...) — exit 0
@@ -297,13 +211,10 @@ $ archsig verify --snapshot v_pr42   <span class="tok-muted"># canonical 1-line 
       <div class="primitive-card">
         <div class="primitive-head">
           <span class="primitive-kw">03 // Expressive Unified .law DSL</span>
-          <span class="coord">7 RULE PRIMITIVES · EXACT MATH</span>
+          <span class="coord">7 PRIMITIVES · EXACT MATH</span>
         </div>
         <p class="primitive-desc">
-          Unlike linters locked to a fixed catalog of built-in rules, ArchSig gives you a clean, typed Unified DSL where you write <em>any</em> architectural property you care about. Seven composable primitives—<code>view</code>, <code>expose</code>, <code>invariant</code>, <code>operation</code>, <code>change</code>, <code>correspondence</code>, and <code>migration</code>—cover business caps, layer boundaries, public API contracts, safe internal refactors, and staged rollouts in one grammar.
-        </p>
-        <p class="primitive-desc">
-          Under the hood, the type system supports exact arithmetic with zero floating-point rounding error (integers <code>Z</code>, rationals <code>Q</code>, prime fields <code>Fp</code>), algebraic data types (<code>data</code>), <code>Set</code>/<code>Map</code>, ownership (<code>Owned</code>), directed edges (<code>arrow</code>), quantifiers (<code>forall</code>/<code>exists</code>), and <code>match</code>.
+          Seven composable primitives—<code>view</code>, <code>expose</code>, <code>invariant</code>, <code>operation</code>, <code>change</code>, <code>correspondence</code>, <code>migration</code>—over exact arithmetic (<code>Z</code>, <code>Q</code>, <code>Fp</code>), ADTs (<code>data</code>), <code>Set</code>/<code>Map</code>, <code>Owned</code>, <code>arrow</code>, quantifiers, and <code>match</code>.
         </p>
         <pre class="primitive-code"><span class="tok-kw">change</span> adjust_reward(m: <span class="tok-type">Mission</span>) {
   <span class="tok-kw">fix</span> m.tier;  <span class="tok-kw">fix</span> m.host;
@@ -313,14 +224,11 @@ $ archsig verify --snapshot v_pr42   <span class="tok-muted"># canonical 1-line 
 
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">04 // AI-native reading + Rust SHIGURE computation</span>
+          <span class="primitive-kw">04 // AI-native reading + Rust computation</span>
           <span class="coord">6 BUNDLED AI SKILLS</span>
         </div>
         <p class="primitive-desc">
-          Static analysis captures syntax, but only semantic reading captures business intent, usage context, and implicit domain assumptions. ArchSig is built to collaborate with AI coding agents (Claude Code, Codex, Cursor) via <strong>6 bundled SKILLs</strong>—<code>archsig-help</code>, <code>archsig-spec-check</code>, <code>archsig-diff-check</code>, <code>archsig-design-explore</code>, <code>archsig-visualize</code>, and <code>archsig-observe</code>.
-        </p>
-        <p class="primitive-desc">
-          Your AI agent reads code into <code>llm_candidate</code> facts while the deterministic <strong>SHIGURE engine</strong> computes exact verdicts, minimal repairs, and parallel PR merge safety. Structured <code>next_actions</code> tell the agent exactly what to observe or re-run next, keeping humans focused on real design trade-offs.
+          Ships with 6 SKILLs (<code>archsig-help</code>, <code>spec-check</code>, <code>diff-check</code>, <code>design-explore</code>, <code>visualize</code>, <code>observe</code>) for Claude Code, Codex, and Cursor. Agents record <code>llm_candidate</code> facts and follow structured <code>next_actions</code>, escalating only real design trade-offs.
         </p>
         <pre class="primitive-code"><span class="tok-muted">// AI agent follows structured next_actions automatically</span>
 Next Actions (1):
@@ -334,10 +242,7 @@ Next Actions (1):
           <span class="coord">UNDETERMINED + PLAN-OBS</span>
         </div>
         <p class="primitive-desc">
-          Facing a 200,000-line monorepo or an undocumented legacy service, reading every file before checking anything is unrealistic. Most tools either refuse to run until everything is modeled, or quietly treat missing values as <code>0</code> or <code>false</code>—producing dangerous false passes.
-        </p>
-        <p class="primitive-desc">
-          ArchSig enforces strict three-valued logic: <code>established</code>, <code>refuted</code>, or <code>undetermined</code>. Whenever missing facts prevent a definitive answer, ArchSig refuses to guess and runs <code>plan-obs</code> to compute the <strong>minimal next files or fields to inspect</strong>—cutting observation work down to only what actually decides the verdict.
+          Strict three-valued logic—<code>established</code>, <code>refuted</code>, or <code>undetermined</code>—never substitutes <code>0</code> or <code>false</code> for missing facts. When information is incomplete, <code>plan-obs</code> computes the minimal next files or fields to inspect.
         </p>
         <pre class="primitive-code">$ archsig plan-obs --snapshot v_partial -H
 <span class="tok-str">[UNDETERMINED]</span> missing: BillingPolicy.retry_cap
@@ -346,14 +251,11 @@ Next Actions (1):
 
       <div class="primitive-card">
         <div class="primitive-head">
-          <span class="primitive-kw">06 // Source code stays the Single Source of Truth</span>
+          <span class="primitive-kw">06 // Source code stays the SSOT</span>
           <span class="coord">ARCHSIG.LOCK FRESHNESS</span>
         </div>
         <p class="primitive-desc">
-          Traditional formal models rot because nothing binds them to the living repository. In ArchSig, the <strong>source code itself is always the SSOT</strong>. Every observed Atom is anchored to a 1-based file path and line range (<code>@ "rel/path:L1-L2"</code>), and <code>archsig.lock</code> records byte spans and SHA-256 excerpt hashes automatically.
-        </p>
-        <p class="primitive-desc">
-          When developers edit surrounding lines, pure line shifts relocate safely without false alarms. When an observed excerpt actually changes, ArchSig computes the exact <strong>invalidation cone</strong>—flagging only the affected rules and observations for re-verification so your model never silently drifts out of sync.
+          Every observed Atom binds to a 1-based span (<code>@ "rel/path:L1-L2"</code>) with byte spans and SHA-256 excerpt hashes in <code>archsig.lock</code>. Pure line shifts relocate automatically; real edits flag only the affected invalidation cone.
         </p>
         <pre class="primitive-code"><span class="tok-muted">// Anchored fact with explicit status &amp; acquisition method</span>
 m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</span>
@@ -362,36 +264,13 @@ m_intro.reward = 250 @ <span class="tok-str">"game/missions/season2.json:1-10"</
 
       <div class="primitive-card is-wide">
         <div class="primitive-head">
-          <span class="primitive-kw">07 // Standalone core—and a hub for static analyzers &amp; TLA+</span>
-          <span class="coord">3-LAYER PLUGGABLE HUB</span>
+          <span class="primitive-kw">07 // Standalone core—and pluggable 3-layer hub</span>
+          <span class="coord">STATIC ANALYZERS ──▶ SHIGURE ◀──▶ TLA+</span>
         </div>
         <p class="primitive-desc">
-          ArchSig requires zero external tools to run: verification, repair search, multi-PR composition, conflict triage, and observation planning all complete inside the single Rust binary. At the same time, it is architected as a clean <strong>hub</strong> that amplifies the tools you already trust.
-        </p>
-        <p class="primitive-desc">
-          <strong>Upstream</strong>, ArchSig ingests mechanically confirmed facts from compilers, type checkers, and linters (<code>static_analysis</code>) alongside LLM reading candidates (<code>llm_candidate</code>) and specifications (<code>specification</code>)—strictly separating their provenance and computing minimal conflict sets (<code>triage</code>) whenever sources disagree. <strong>Downstream</strong>, whenever you need exhaustive concurrency, interleaving, or deadlock checking, <code>archsig tla export</code> generates TLA+ specs (<code>.tla</code> / <code>.cfg</code>) automatically and <code>archsig tla ingest</code> brings TLC pass results or counterexample traces straight back with provenance—no hand-maintained TLA+ copies required.
+          Runs completely standalone inside one Rust binary—or plugs into existing tools with strict provenance boundaries. <strong>Upstream</strong>, it ingests <code>static_analysis</code>, <code>llm_candidate</code>, and <code>specification</code> facts and resolves disagreements via <code>triage</code> minimal conflict sets. <strong>Downstream</strong>, <code>tla export</code> generates TLA+/TLC specs for concurrency and deadlocks and <code>tla ingest</code> brings counterexamples back with provenance—no hand-maintained TLA+ copies.
         </p>
       </div>
-    </div>
-
-    <div class="trilemma-break">
-      <div>
-        <span class="coord" style="color:var(--seiji-bright);">STANDALONE CORE + CLEAN 3-LAYER HUB</span>
-        <h3>Let analyzers and AI read the code. Let Rust compute the architecture.</h3>
-        <p>You can run ArchSig completely standalone with zero external dependencies, or connect existing static analyzers upstream and TLA+ (TLC) downstream whenever concurrency model checking is needed. Every layer keeps its own provenance and guarantee boundary intact.</p>
-      </div>
-      <pre class="trilemma-split-box" style="margin:0; overflow-x:auto;"><span class="tok-muted">// Upstream: Observation Layer (optional, pluggable)</span>
-Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> + <span class="tok-str">archsig.lock</span>
-
-<span class="tok-muted">// Core: ArchSig (Standalone Rust SHIGURE Engine)</span>
-<span class="tok-type">*.atoms</span> + <span class="tok-type">*.law</span> + <span class="tok-type">*.archmap</span> ──▶ <span class="tok-kw">SHIGURE Engine</span>
-  ├── <span class="tok-type">verify</span>   (3-valued verdict + line-level evidence)
-  ├── <span class="tok-type">plan-obs</span> (minimal next files to read when info is missing)
-  ├── <span class="tok-type">solve</span>    (minimal repairs, or structural obstructions)
-  └── <span class="tok-type">compose</span>  (multi-PR merges, internal replace &amp; migrations)
-
-<span class="tok-muted">// Downstream: Specialized Verification (optional)</span>
-<span class="tok-type">archsig tla export / ingest</span> ◀──▶ <span class="tok-str">TLA+ / TLC</span> (deadlock &amp; liveness)</pre>
     </div>
   </div>
 </section>
@@ -400,17 +279,13 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
   <div class="arch-shell">
     <div class="arch-section-head" style="border-bottom-color:var(--kurotetsu-rule);">
       <div>
-        <span class="coord">04 // HOW LEAN 4 &amp; SHIGURE WORK TOGETHER</span>
-        <h2 style="color:#f4f7fa;">Lean 4 proves the general theory once. Rust runs it fast every day.</h2>
+        <span class="coord">04 // LEAN 4 ↔ SHIGURE ENGINE</span>
+        <h2 style="color:#f4f7fa;">Lean 4 proves the general theory once. Rust runs it daily.</h2>
       </div>
       <a class="btn btn-arch-ghost" href="../../aat/status/">Inspect AAT &amp; Lean 4 Status ↗</a>
     </div>
 
-    <p class="arch-manifesto-sub" style="margin-bottom:24px; max-width:78ch;">
-      People often ask: <em>"If AAT / SHIGURE is formalized in Lean 4, does my team have to write Lean proofs to use ArchSig?"</em> The answer is <strong>no</strong>. Lean 4 and the Rust SHIGURE engine stand in a <strong>producer–consumer relationship</strong> that amortizes mathematical cost across every project that uses ArchSig.
-    </p>
-
-    <pre class="arch-dark-code">                <span class="tok-type">AAT / SHIGURE</span>
+    <pre class="arch-dark-code" style="margin-top:0;">                <span class="tok-type">AAT / SHIGURE</span>
      Mathematics of Software Architecture
      (definitions, constructions, general theorems)
               ╱                      ╲
@@ -431,8 +306,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
       <div class="engine-card is-featured">
         <span class="coord" style="color:var(--seiji-bright);">PRODUCER → CONSUMER (AMORTIZED MATH)</span>
         <h3>Zero per-project proof writing</h3>
-        <p>Writing bespoke Lean proofs for an individual application means reformulating the problem and constructing kernel proofs from scratch on every project. Instead, we formalize and prove the general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> once inside <code>Formal/SHIGURE/</code>.</p>
-        <p>The <strong>Rust SHIGURE engine</strong> turns those proved general results into reusable, deterministic computation algorithms. Within the engine's applicability bounds, engineering teams write plain <code>.law</code> rules and receive exact answers plus inspectable <code>evidence</code> in milliseconds—without ever touching Lean.</p>
+        <p>Instead of writing bespoke Lean proofs per application, the general definitions, constructions, and theorems of <strong>AAT / SHIGURE</strong> are proved once in <code>Formal/SHIGURE/</code>. The Rust <strong>SHIGURE engine</strong> turns them into fast reusable solvers—teams write plain <code>.law</code> rules and get exact results plus inspectable <code>evidence</code> in milliseconds without touching Lean.</p>
         <div class="engine-tags">
           <span class="engine-tag">Lean 4: Proved General Theory</span>
           <span class="engine-tag">Rust: Everyday Fast Execution</span>
@@ -443,8 +317,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
       <div class="engine-card">
         <span class="coord" style="color:var(--yamabuki-bright);">HONEST GUARANTEE BOUNDARIES</span>
         <h3>Three separate guarantees—never conflated</h3>
-        <p>Because the SHIGURE engine is implemented in Rust for speed, single-binary distribution, and practical CLI integration rather than executed inside the Lean kernel, ArchSig is explicit about what each layer guarantees and never blends them together:</p>
-        <p><strong>1. Mathematical soundness</strong> is established in Lean 4 (<code>Formal/SHIGURE/</code>). <strong>2. Engine execution</strong> is deterministic Rust computation validated by automated test suites and inspectable <code>evidence</code>. <strong>3. Fidelity to real source code</strong> is tracked by <code>archsig.lock</code> freshness hashes and explicit provenance (<code>static_analysis</code> vs <code>llm_candidate</code>). Whenever observations are missing or an input falls outside bounds, ArchSig returns <code>undetermined</code>—never a silent pass.</p>
+        <p><strong>1. Mathematical soundness</strong> is established in Lean 4 (<code>Formal/SHIGURE/</code>). <strong>2. Engine execution</strong> is deterministic Rust computation validated by test suites and inspectable <code>evidence</code>. <strong>3. Source fidelity</strong> is tracked by <code>archsig.lock</code> hashes and provenance (<code>static_analysis</code> vs <code>llm_candidate</code>). Missing facts or out-of-bounds inputs always return <code>undetermined</code>.</p>
         <div class="engine-tags">
           <span class="engine-tag">No Silent 0 / false Substitution</span>
           <span class="engine-tag">Provenance Always Preserved</span>
@@ -459,22 +332,19 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
   <div class="arch-shell">
     <div class="arch-section-head">
       <div>
-        <span class="coord">05 // START CASUALLY</span>
-        <h2>You don't need a math background—all you need is a single PRD.</h2>
+        <span class="coord">05 // START FROM ONE PRD</span>
+        <h2>No math background needed—start with a single PRD.</h2>
       </div>
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
     </div>
-    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 14px; font-size:0.97rem; line-height:1.76;">
-      Comparing ArchSig with formal methods and theorem provers can make it sound like a heavyweight tool that demands algebraic geometry training. In practice, the entry barrier is the exact opposite: the SHIGURE engine hides the mathematics under the hood, and the <strong>6 bundled AI agent SKILLs</strong> handle the initial setup.
-    </p>
-    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 28px; font-size:0.97rem; line-height:1.76;">
-      Hand your existing repository and <strong>one PRD, spec note, or design rule</strong> to Claude Code, Codex, or Cursor with <code>archsig-spec-check</code>. Your agent builds the initial <code>.atoms</code>, <code>.law</code>, and <code>.archmap</code> files while ArchSig computes consistency and minimal repair candidates. From that lightweight start, you can grow naturally into daily PR diff checks, multi-PR merge checks, static-analyzer intake, and bidirectional TLA+ model checking whenever your project needs them.
+    <p style="max-width:76ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
+      Hand your repo and one PRD or design rule to Claude Code, Codex, or Cursor with <code>archsig-spec-check</code>. Your agent drafts <code>.atoms</code>, <code>.law</code>, and <code>.archmap</code> while ArchSig computes verdicts and repairs—then grow into PR checks, multi-PR merges, and TLA+ as needed.
     </p>
     <div class="arch-next-grid">
       <a class="arch-next-card" href="../architecture/">
         <span class="coord">NEXT // ARCHITECTURE</span>
         <h3>Unified DSL &amp; SHIGURE Engine →</h3>
-        <p>Explore the 5-stage pipeline, all 7 Law primitives, and the 6 computation cores inside SHIGURE.</p>
+        <p>5-stage pipeline, all 7 Law primitives, and the 6 computation cores inside SHIGURE.</p>
       </a>
       <a class="arch-next-card" href="../skills/">
         <span class="coord">AI WORKFLOW // 6 SKILLS</span>
@@ -484,7 +354,7 @@ Static Analyzers + AI SKILLs ──▶ <span class="tok-type">*.archmap</span> +
       <a class="arch-next-card" href="../docs/use-cases/">
         <span class="coord">MANUAL // PLAYBOOKS</span>
         <h3>Practical Use Cases →</h3>
-        <p>Nine concrete playbooks from single-PRD checks and safe refactors to multi-PR merges and TLA+ round-tripping.</p>
+        <p>Concrete playbooks from single-PRD checks and safe refactors to multi-PR merges and TLA+ round-tripping.</p>
       </a>
     </div>
   </div>
