@@ -78,6 +78,8 @@ def strictEndpointHomEquiv (A : C) (B : D) : StrictEndpointFiber read A B ≃ (A
   left_inv := strictEndpointObject_strictEndpointHom read
   right_inv := strictEndpointHom_strictEndpointObject read
 
+/-- In the strict fiber of Theorem 7.6, a lift of the identity has both endpoint maps
+forced by the two equalities specifying the chosen endpoints. -/
 private theorem strictEndpointComparison_maps {X Y : StrictEndpointFiber read A B} (g : X ⟶ Y) :
     (endpoints read).map g.1 = eqToHom X.2 ≫ 𝟙 (Core.mk A, Core.mk B) ≫ eqToHom Y.2.symm := by
   letI : Functor.IsHomLift (endpoints read) (𝟙 (Core.mk A, Core.mk B)) g.1 := g.2

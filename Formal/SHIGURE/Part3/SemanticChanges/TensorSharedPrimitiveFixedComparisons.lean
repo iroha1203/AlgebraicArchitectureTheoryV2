@@ -33,6 +33,7 @@ variable {k : Type u} [CommRing k] {P Q : Presentation k} {K : Signature.{u}}
   (R : CommAlgCat.{u} k) (data : TensorStructure R K)
 
 include kept in
+/-- The retained interpretation in Construction 7.5 makes reduction commute with pullback. -/
 private theorem square :
     fixedReduct (P := Q) right R ⋙ 𝟭 _ = modelPullback i R ⋙ fixedReduct (P := P) left R := by
   simpa only [Functor.comp_id] using (fixedWitnessPullbackSquare i left right kept R).symm
@@ -107,6 +108,8 @@ variable {k : Type u} [CommRing k] {P Q : Presentation k} {K : Signature.{u}}
   (R : CommAlgCat.{u} k) (data : TensorDomainStructure.Diagrams R K)
 
 include program relations partials in
+/-- Preservation of the program, relations and partial operations supplies the same
+reduction square for the specified domains of Construction 7.5. -/
 private theorem square :
     fixedReduct (P := Q) right R ⋙ 𝟭 _ = Specified.pullback i R ⋙ fixedReduct (P := P) left R := by
   simpa only [Functor.comp_id] using (RawShared.fixedPullbackSquare i left right program relations partials R).symm

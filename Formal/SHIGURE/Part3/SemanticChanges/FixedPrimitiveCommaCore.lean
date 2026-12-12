@@ -16,7 +16,7 @@ are inherited from the comma core after classifying all of its comparisons.
 The induced category inherits composition and inverses from the actual
 comma core of Theorem 7.6. Defining Hom directly by pairs of primitive
 isomorphisms would require a second verification of those category laws.
-`comparisonHomEquiv` exposes the primitive pair and square on the inherited Hom.
+`FixedPrimitiveChange.Comparison.homEquiv` exposes the primitive pair and square on the inherited Hom.
 -/
 
 universe u v w h j
