@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentMarkedPullbackFunctor
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalGatedIndependentProbe
 
-/-! # Coefficients act between the full original independent marked groupoids -/
+/-! # Coefficients act between the full original independent marked groupoids
+
+## Implementation notes
+
+The coefficient action in Theorem 8.6 has the full groupoid of independent
+diagrams of Definition 8.5 over the new base as its target. The intermediate
+`pullbackIndependentMarkedFunctor` still indexes its objects by diagrams over
+`T`. Stopping there would leave only those labels available in the target.
+`asOriginalIndependentFunctor` evaluates the pulled readings in the groupoid
+of all lawful diagrams over `U`, retaining the index and the whole comparison.
+-/
 
 universe u
 noncomputable section
@@ -27,8 +37,10 @@ private def asOriginalIndependentFunctor {O : I → Type w}
     (fun {_ _} c => ⟨⟨c.val.index, c.val.whole, c.val.vertex_base⟩, c.property⟩)
     (fun _ => rfl) (fun {_ _ _} _ _ => rfl)
 
-/-- An arbitrary coefficient change sends each original complete marked
-record to its actual pulled record, including all its original comparisons. -/
+/-- Coefficient action for Theorem 8.6 on the independent marked diagrams of
+Definition 8.5. For the given diagram index and any map over the base, use
+the original lawful objects themselves as labels, then send each label to
+its pulled diagram in the full target groupoid by `asOriginalIndependentFunctor`. -/
 def originalIndependentPullback (f : U ⟶ T) :
     @CategoryTheory.Functor (Σ i, IndependentLawfulObjects (P := P) T i)
       (independentLawfulGroupoid J T).toCategory

@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentMarkedPullbackComparison
 
-/-! # Functorial coefficient change of the same original marked groupoid -/
+/-! # Functorial coefficient change of the same original marked groupoid
+
+## Implementation notes
+
+For the coefficient change in Theorem 8.6, a label in `O i` names a marked diagram
+of Definition 8.5 via `read`. We keep the labels and pull back their readings.
+This lets us check the named equations on each transported comparison before
+changing the object type. Mapping directly to a new label in `O i` would require
+a choice of label for the pulled diagram, which a general reading need not supply.
+-/
 
 universe u w
 noncomputable section
@@ -62,8 +71,10 @@ private theorem pullbackIndependentComparison_trans {D E F : Σ i, O i}
       (coefficientIso (same := same) f read D) (coefficientIso (same := same) f read E)
       (coefficientIso (same := same) f read F) c.whole d.whole)
 
-/-- Pullback is a functor on the original marked groupoid and retains all
-original fixed, shared and parameter marks on each underlying whole arrow. -/
+/-- Intermediate functor for Theorem 8.6. For any coefficient map `f` and reading
+of lawful diagrams, the identity on labels now reads each diagram over `U` via
+`pullbackIndependentData f read`. The arrow map transports the whole comparison
+and preserves the fixed, shared and parameter marks of Definition 8.5. -/
 def pullbackIndependentMarkedFunctor :
     @CategoryTheory.Functor (Σ i, O i) (independentMarkedGroupoid J read).toCategory
       (Σ i, O i) (independentMarkedGroupoid J (pullbackIndependentData f read)).toCategory :=
