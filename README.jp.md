@@ -13,6 +13,15 @@
 
 全体の構想は [研究の全体目標](docs/research_goal.md) にまとめています。
 
+## 理論からツールまで
+
+```text
+AAT（代数的アーキテクチャ論）
+  └─ SHIGURE（スキームやスタックを取り入れた最新版 AAT）
+       └─ SHIGURE エンジン（SHIGURE の Rust 実装）
+            └─ ArchSig（SHIGURE エンジンを搭載した CLI ツール）
+```
+
 ## なぜ AAT なのか
 
 建築には意匠設計だけでなく構造計算があり、荷重や応力、安全率を数学的に計算します。
@@ -73,23 +82,22 @@ SFT は、AAT が与えるアーキテクチャ幾何の上の力学系として
 
 - [ソフトウェアの場の理論](docs/sft/software_field_theory.md)
 
-## ツール群
+## ArchSig
 
-AAT と SFT を実際のコードベースや開発成果物へ接続するツールを収録しています。
+**ArchSig**（`tools/archsig/`）は、**SHIGURE エンジン**を搭載した言語・フレームワーク非依存の単一バイナリ Rust CLI ツールです。ソフトウェアで守りたい性質を **Law** としてコード化し、ソースコードの観測事実（**Atom** / **ArchMap**）から、現状の整合性や実現可能な変更を決定論的に計算します。
 
-- **ArchSig**：Atom 定義・Law・ArchMap から、構造・Law 検査・診断・修復候補・必要観測を
-  決定論的に計算する Rust エンジン。
-- **ArchView**：ArchMap の Atom 構造を可視化し、ArchSig の分析結果を重ねてソースコードの
-  該当箇所へ接続するビューア。
-- **FieldSig**：ArchSig の計測出力と開発ワークフローの証拠を組み合わせ、SFT に基づく
-  進化計測を行うツール。
+- **仕様・設計ルールの検証と未観測の明示**（`verify` / `plan-obs`）：業務不変条件や公開 API 境界を実コードの行範囲と監査証跡付きで検査します。情報が不足している場合は推測で埋めず、`undetermined` と次に確認すべき最小箇所を提示します。
+- **複数 PR・並行変更の合流判定とモデル統合**（`compose`）：複数 PR やチーム・AI エージェントの並行変更が性質を壊さず合流できるかを判定し、分担モデルの統合・内部置換・段階移行にも対応します。
+- **性質を保つ修正案の探索と影響分析**（`solve` / `diff`）：固定範囲と許容変更の宣言から修正候補や最小変更範囲を探索し、`archsig.lock` の鮮度管理と変更後の影響・差分比較で実装とモデルのずれを抑えます。
+- **同梱 AI エージェント SKILL・静的解析・TLA+ 連携**（`triage` / `tla`）：同梱 SKILL 群により LLM の文脈読解と既存静的解析ツールを組み合わせ、競合の優先順位付けや TLA+（TLC）との双方向連携まで一貫して扱えます。
 
-各ツールの仕様、ビルド方法、使い方は [Tooling Documentation](docs/tool/README.md) を
-参照してください。
+- [ArchSig README（ビルド・最初の一歩）](tools/archsig/README.jp.md)
+- [ArchSig 日本語マニュアル](tools/archsig/manual/ja/README.md)
+- [Tooling 仕様・設計ドキュメント](docs/tool/README.md)
 
 ## Lean 形式化
 
-AAT 数学本文の Lean 4・mathlib による形式化は `Formal/SHIGURE/`
+**SHIGURE** の Lean 4・mathlib による形式化は `Formal/SHIGURE/`
 （[Formal/SHIGURE.lean](Formal/SHIGURE.lean)）に置いています。
 
 全体のビルドと公理監査は CI で実行します。ローカルでは単一ファイルまたは対象モジュールを
@@ -109,7 +117,7 @@ lake build +Formal.SHIGURE
 | `docs/tool/` | ツール群のコンセプト・仕様・利用案内 | [Tooling Documentation](docs/tool/README.md) |
 | `docs/reports/` | 実験報告と証拠一式 | [実験報告](docs/reports/README.md) |
 | `Formal/` | Lean 4 形式化（`Formal/SHIGURE/`） | [Formal/SHIGURE.lean](Formal/SHIGURE.lean) |
-| `tools/` | ArchSig・ArchView・FieldSig の実装 | [Tooling Documentation](docs/tool/README.md) |
+| `tools/` | ArchSig の実装（`tools/archsig/`） | [Tooling Documentation](docs/tool/README.md) |
 | `website/` | Eleventy による公開サイト（Cloudflare Pages） | [website/src/index.html](website/src/index.html) |
 | `outreach/` | 記事・論文・モノグラフ PDF 生成パイプライン | [outreach/README.md](outreach/README.md) |
 | `research/` | 研究目標・探索記録・`research/lean/` | [research/README.md](research/README.md) |

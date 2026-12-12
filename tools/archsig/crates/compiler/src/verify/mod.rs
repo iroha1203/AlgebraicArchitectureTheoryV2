@@ -1,0 +1,1027 @@
+//! Stage B-1 パス 1 `verify` 全 4 経路ディスパッチャ（`computations.md §2.1`）。
+//!
+//! 経路 1: 基本 Evaluator / `--eval` / `--bind` / `--on <handle>#<idx>`
+//! 経路 2: `partial`（欠測スロット検出時の三値論理・超評価・MUS 抽出）
+//! 経路 3: `safe_scheme`（`--all-words`・`--dual-probe`・`--param-val`）
+//! 経路 4: `open_repair`（`--closed-scope --expose ... --change ...`）
+
+pub(crate) mod open_domain;
+pub(crate) mod open_domain_scan;
+pub(crate) mod open_repair;
+pub(crate) mod open_repair_complex;
+pub(crate) mod partial;
+pub(crate) mod partial_lower;
+pub(crate) mod safe_scheme;
+pub(crate) mod safe_scheme_control;
+pub(crate) mod safe_scheme_control_replay;
+pub(crate) mod safe_scheme_control_spec;
+pub(crate) mod safe_scheme_control_specialize;
+
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, actions_for_undetermined, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, handle_eval_error, make_cache_key,
+    try_load_cached_compute,
+};
+use crate::verify::open_repair::run_verify_open_repair;
+use crate::verify::partial::{PartialVerifyArgs, run_verify_partial_with_jobs};
+use crate::verify::safe_scheme::run_verify_safe_scheme;
+pub use archsig_eval::ViolationLimit;
+use archsig_eval::{
+    DEFAULT_MAX_VIOLATIONS, EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus,
+    VerifyEvalOptions, evaluate_invariants_with_limit, evaluate_view, format_ir_value,
+    resolve_invariant, resolve_target_snapshot, slot_key_to_ir_type,
+};
+use archsig_ir::store::{HandleRef, load_handle_checked};
+use archsig_ir::{
+    BackendKind, EvidenceDoc, Finding, FindingCode, FindingKind, InvariantRole, IrError, IrResult,
+    MissingSlot, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson, WireJsonExt,
+    extract_overlay_from_handle,
+};
+use std::collections::BTreeMap;
+
+/// `archsig verify` 実行モード（排他 4 モード）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VerifyMode {
+    Invariants {
+        violation_limit: Option<ViolationLimit>,
+    },
+    EvalView {
+        view: String,
+    },
+    SafeScheme {
+        entity: Option<String>,
+        param_vals: BTreeMap<String, String>,
+        dual_probe: bool,
+    },
+    ClosedScope {
+        exposes: Vec<String>,
+        change: Option<String>,
+    },
+}
+
+impl Default for VerifyMode {
+    fn default() -> Self {
+        Self::Invariants {
+            violation_limit: None,
+        }
+    }
+}
+
+/// `archsig verify` 実行要求。
+#[derive(Clone, Debug, Default)]
+pub struct VerifyRequest {
+    pub snapshot: Option<String>,
+    pub targets: Vec<String>,
+    pub bindings: BTreeMap<String, (String, String)>,
+    pub on_handle: Option<String>,
+    pub mode: VerifyMode,
+}
+
+impl VerifyRequest {
+    pub fn canonical_args(&self, snap_id: &str) -> String {
+        let (
+            eval_view,
+            all_words,
+            entity,
+            param_vals,
+            dual_probe,
+            closed_scope,
+            exposes,
+            change,
+            violation_limit,
+        ) = match &self.mode {
+            VerifyMode::Invariants { violation_limit } => (
+                None,
+                false,
+                None,
+                None,
+                false,
+                false,
+                &[][..],
+                None,
+                *violation_limit,
+            ),
+            VerifyMode::EvalView { view } => (
+                Some(view.as_str()),
+                false,
+                None,
+                None,
+                false,
+                false,
+                &[][..],
+                None,
+                None,
+            ),
+            VerifyMode::SafeScheme {
+                entity,
+                param_vals,
+                dual_probe,
+            } => (
+                None,
+                true,
+                entity.as_deref(),
+                Some(param_vals),
+                *dual_probe,
+                false,
+                &[][..],
+                None,
+                None,
+            ),
+            VerifyMode::ClosedScope { exposes, change } => (
+                None,
+                false,
+                None,
+                None,
+                false,
+                true,
+                exposes.as_slice(),
+                change.as_deref(),
+                None,
+            ),
+        };
+        let mut pairs = vec![
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            (
+                "targets",
+                WireJson::Arr(self.targets.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            (
+                "eval",
+                eval_view.map_or(WireJson::Null, |v| WireJson::Str(v.to_owned())),
+            ),
+            (
+                "bindings",
+                WireJson::Obj(
+                    self.bindings
+                        .iter()
+                        .map(|(k, (s, sub))| (k.clone(), WireJson::Str(format!("@{s}/{sub}"))))
+                        .collect(),
+                ),
+            ),
+            (
+                "on",
+                self.on_handle
+                    .as_ref()
+                    .map_or(WireJson::Null, |h| WireJson::Str(h.clone())),
+            ),
+            ("all_words", WireJson::Bool(all_words)),
+            (
+                "entity",
+                entity.map_or(WireJson::Null, |e| WireJson::Str(e.to_owned())),
+            ),
+            (
+                "param_vals",
+                WireJson::Obj(
+                    param_vals
+                        .into_iter()
+                        .flatten()
+                        .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
+                        .collect(),
+                ),
+            ),
+            ("dual_probe", WireJson::Bool(dual_probe)),
+            ("closed_scope", WireJson::Bool(closed_scope)),
+            (
+                "exposes",
+                WireJson::Arr(exposes.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            (
+                "change",
+                change.map_or(WireJson::Null, |c| WireJson::Str(c.to_owned())),
+            ),
+        ];
+        match violation_limit {
+            Some(ViolationLimit::All) => {
+                pairs.push(("all_violations", WireJson::Bool(true)));
+            }
+            Some(ViolationLimit::UpTo(mv)) => {
+                pairs.push(("max_violations", WireJson::Nat(mv as u64)));
+            }
+            Some(ViolationLimit::FirstOnly) | None => {}
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
+    }
+}
+
+/// 統一 IR を受け取り、`verify` 全 4 経路のうち該当経路を自動選択・計算して封筒と証跡を返す。
+pub fn compile_and_run_verify(
+    ctx: &CompileCtx<'_>,
+    req: &VerifyRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_verify_with_jobs(ctx, req, 1)
+}
+
+/// `--jobs` ワーカー数を指定して `verify` を実行する（標準評価経路は単発解決済み `overlay` を共有し二重計算なしに並列化）。
+pub fn compile_and_run_verify_with_jobs(
+    ctx: &CompileCtx<'_>,
+    req: &VerifyRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    archsig_shigure::control::run_with_context(&ctx.ir.limits, ctx.control, || {
+        compile_and_run_verify_with_jobs_inner(ctx, req, jobs)
+    })
+}
+
+fn compile_and_run_verify_with_jobs_inner(
+    ctx: &CompileCtx<'_>,
+    req: &VerifyRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let overlay = if let Some(raw_href) = &req.on_handle {
+        let Some(sd) = ctx.state_dir else {
+            return Err(IrError::usage(
+                "missing_state_dir",
+                "`--on <handle>` requires a persistent state directory",
+            ));
+        };
+        let href = HandleRef::parse(raw_href)?;
+        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+        Some(extract_overlay_from_handle(&loaded, &href)?)
+    } else {
+        None
+    };
+
+    let effective_snap_opt = req
+        .snapshot
+        .as_deref()
+        .or_else(|| overlay.as_ref().and_then(|o| o.snapshot_id.as_deref()));
+    let snap_id = resolve_target_snapshot(ctx.ir, effective_snap_opt).map_err(eval_err_to_ir)?;
+
+    let canon = req.canonical_args(&snap_id);
+    let cache_key = make_cache_key(ctx, "verify", &canon);
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
+    }
+
+    let violation_limit = match &req.mode {
+        VerifyMode::SafeScheme { .. } => {
+            return run_verify_safe_scheme(ctx, &snap_id, &canon, Some(&cache_key), req);
+        }
+        VerifyMode::ClosedScope { .. } => {
+            return run_verify_open_repair(ctx, &snap_id, &canon, Some(&cache_key), req);
+        }
+        VerifyMode::EvalView { view } => {
+            return run_verify_eval_view(
+                ctx,
+                &snap_id,
+                view,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.clone()),
+                    targets: req.targets.clone(),
+                    bindings: req.bindings.clone(),
+                    overlay,
+                    excluded_subjects: None,
+                },
+                &canon,
+                Some(&cache_key),
+            );
+        }
+        VerifyMode::Invariants {
+            violation_limit: Some(ViolationLimit::UpTo(0)),
+        } => {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                "`--max-violations` must be >= 1",
+            ));
+        }
+        VerifyMode::Invariants { violation_limit } => {
+            violation_limit.unwrap_or(ViolationLimit::UpTo(DEFAULT_MAX_VIOLATIONS))
+        }
+    };
+
+    let opts = VerifyEvalOptions {
+        snapshot: Some(snap_id.clone()),
+        targets: req.targets.clone(),
+        bindings: req.bindings.clone(),
+        overlay,
+        excluded_subjects: None,
+    };
+
+    let target_names: Vec<String> = if req.targets.is_empty() {
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == InvariantRole::Required)
+            .map(|i| i.qname.clone())
+            .collect()
+    } else {
+        let mut deduped = Vec::with_capacity(req.targets.len());
+        let mut seen = std::collections::BTreeSet::new();
+        for t in &req.targets {
+            let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
+            if seen.insert(inv.qname.clone()) {
+                deduped.push(inv.qname.clone());
+            }
+        }
+        deduped
+    };
+    let opts = VerifyEvalOptions {
+        targets: if req.targets.is_empty() {
+            Vec::new()
+        } else {
+            target_names.clone()
+        },
+        ..opts
+    };
+
+    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs <= 1 || target_names.is_empty() {
+        evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), 1, violation_limit)
+    } else if target_names.len() == 1 {
+        evaluate_invariants_with_limit(ctx.ir, &opts, Some(ctx.control), jobs, violation_limit)
+    } else {
+        let worker_count = jobs.min(target_names.len());
+        let inner_jobs = (jobs / target_names.len()).max(1);
+        let shared_ctrl = ctx.control.shared();
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let results_buf: Vec<std::sync::Mutex<Option<EvalResult<Vec<InvariantEvalOutcome>>>>> = (0
+            ..target_names.len())
+            .map(|_| std::sync::Mutex::new(None))
+            .collect();
+        std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                let worker_shared = shared_ctrl.clone();
+                let next_ref = &next_idx;
+                let targets_ref = &target_names;
+                let out_ref = &results_buf;
+                let ir = ctx.ir;
+                let snap_ref = &snap_id;
+                let opts_ref = &opts;
+                scope.spawn(move || {
+                    let worker_ctrl = worker_shared.into_control();
+                    loop {
+                        let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(tgt) = targets_ref.get(idx) else {
+                            break;
+                        };
+                        let sub_opts = VerifyEvalOptions {
+                            snapshot: Some(snap_ref.clone()),
+                            targets: vec![tgt.clone()],
+                            bindings: opts_ref.bindings.clone(),
+                            overlay: opts_ref.overlay.clone(),
+                            excluded_subjects: opts_ref.excluded_subjects.clone(),
+                        };
+                        let r = evaluate_invariants_with_limit(
+                            ir,
+                            &sub_opts,
+                            Some(&worker_ctrl),
+                            inner_jobs,
+                            violation_limit,
+                        );
+                        if let Ok(mut slot) = out_ref[idx].lock() {
+                            *slot = Some(r);
+                        }
+                    }
+                });
+            }
+        });
+        let mut merged = Vec::with_capacity(target_names.len());
+        let mut first_err = None;
+        for cell in results_buf {
+            let r = cell
+                .into_inner()
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| Err(EvalError::Ir("verify worker panicked".to_owned())));
+            match r {
+                Ok(outcomes) => merged.extend(outcomes),
+                Err(e) => {
+                    first_err = Some(e);
+                    break;
+                }
+            }
+        }
+        match first_err {
+            Some(e) => Err(e),
+            None => Ok(merged),
+        }
+    };
+
+    let eval_res = match eval_raw {
+        Ok(r) => r,
+        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "verify",
+                    canonical_args: &canon,
+                    cache_key: Some(&cache_key),
+                    snap_id: Some(&snap_id),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]),
+                },
+                e,
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    // 1. 具体的な違反（Refuted）が 1 件でもあれば欠測よりも先に `refuted` として確定報告する（強 Kleene）。
+    let mut violation_findings: Vec<(String, Finding)> = Vec::new();
+    let mut violation_totals_by_inv: BTreeMap<String, (usize, usize, bool)> = BTreeMap::new();
+    let mut non_missing_undet_findings = Vec::new();
+    let mut has_missing = false;
+    let mut checked_total = 0usize;
+    let mut not_applicable_total = 0usize;
+    let mut inv_eval_docs = Vec::new();
+    for (idx, out) in eval_res.iter().enumerate() {
+        match &out.status {
+            InvariantStatus::Established {
+                checked_tuples,
+                not_applicable_tuples,
+            } => {
+                checked_total += checked_tuples;
+                not_applicable_total += not_applicable_tuples;
+                let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                    "not_applicable"
+                } else {
+                    "established"
+                };
+                inv_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("status", WireJson::Str(st.to_owned())),
+                    ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                    (
+                        "not_applicable_tuples",
+                        WireJson::Nat(*not_applicable_tuples as u64),
+                    ),
+                ]));
+            }
+            InvariantStatus::Refuted {
+                violations,
+                total_violations,
+                truncated,
+                ..
+            } => {
+                violation_totals_by_inv.insert(
+                    out.qname.clone(),
+                    (violations.len(), *total_violations, *truncated),
+                );
+                inv_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("status", WireJson::Str("refuted".to_owned())),
+                    (
+                        "reported_violations",
+                        WireJson::Nat(violations.len() as u64),
+                    ),
+                    ("total_violations", WireJson::Nat(*total_violations as u64)),
+                    ("truncated", WireJson::Bool(*truncated)),
+                ]));
+                for (v_idx, v) in violations.iter().enumerate() {
+                    let formatted_bindings: BTreeMap<String, String> = v
+                        .bindings
+                        .iter()
+                        .map(|(k, val)| (k.clone(), format_ir_value(val)))
+                        .collect();
+                    let fid = if violations.len() == 1 {
+                        format!("f_viol_{idx}")
+                    } else {
+                        format!("f_viol_{idx}_{v_idx}")
+                    };
+                    violation_findings.push((
+                        out.qname.clone(),
+                        Finding {
+                            id: fid,
+                            kind: FindingKind::Violation,
+                            severity: Severity::Blocking,
+                            code: FindingCode::Domain(
+                                archsig_ir::DomainFindingCode::InvariantViolated,
+                            ),
+                            title: v.detail.clone(),
+                            detail:
+                                archsig_ir::finding_detail::invariant_violated_detail_with_counts(
+                                    &out.qname,
+                                    &formatted_bindings,
+                                    &v.detail,
+                                    v_idx,
+                                    *total_violations,
+                                    *truncated,
+                                ),
+                            locations: v.locations.clone(),
+                        },
+                    ));
+                }
+            }
+            InvariantStatus::Undetermined {
+                code,
+                missing_slots,
+                detail,
+                locations,
+                limit_info,
+            } => {
+                if *code == archsig_ir::UndeterminedCode::UnobservedDependency
+                    || !missing_slots.is_empty()
+                {
+                    has_missing = true;
+                } else {
+                    let detail_doc = if let Some(info) = limit_info {
+                        archsig_ir::finding_detail::undetermined_detail_with_extras(
+                            *code,
+                            detail,
+                            &[
+                                ("invariant", WireJson::Str(out.qname.clone())),
+                                ("limit_name", WireJson::Str(info.limit_name.clone())),
+                                ("limit", WireJson::Nat(info.limit)),
+                                ("observed", WireJson::Nat(info.observed)),
+                            ],
+                        )
+                    } else if *code
+                        == archsig_ir::UndeterminedCode::GuardedOperationRequiresModelCheck
+                    {
+                        archsig_ir::finding_detail::guarded_ops_detail(
+                            detail,
+                            crate::shigure_bridge::collect_ir_guarded_operations(ctx.ir),
+                            Some(&snap_id),
+                        )
+                    } else {
+                        archsig_ir::finding_detail::undetermined_detail_with_extras(
+                            *code,
+                            detail,
+                            &[("invariant", WireJson::Str(out.qname.clone()))],
+                        )
+                    };
+                    non_missing_undet_findings.push(Finding {
+                        id: format!("f_undet_{idx}"),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Undetermined(*code),
+                        title: detail.clone(),
+                        detail: detail_doc,
+                        locations: locations.clone(),
+                    });
+                }
+            }
+        }
+    }
+
+    let mut unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport> =
+        None;
+    if !violation_findings.is_empty() {
+        match crate::verify::open_domain::filter_open_domain_preserved_refutations(
+            ctx,
+            &snap_id,
+            violation_findings,
+        )? {
+            crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(sig, detail) => {
+                return finalize_interrupted(
+                    ctx,
+                    "verify",
+                    &canon,
+                    sig,
+                    detail,
+                    vec![BackendKind::BasicEval, BackendKind::Partial],
+                    WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                );
+            }
+            crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved { report } => {
+                if has_missing {
+                    // 欠測あり不変条件が別にある場合は `partial` で確実な反証保存違反を検査するため引き継ぐ。
+                    unpreserved_open_refutation = Some(report);
+                } else {
+                    let mut extra_actions = Vec::new();
+                    for out in &eval_res {
+                        if let InvariantStatus::Undetermined {
+                            code,
+                            limit_info,
+                            missing_slots,
+                            detail,
+                            ..
+                        } = &out.status
+                            && *code != archsig_ir::UndeterminedCode::UnobservedDependency
+                            && missing_slots.is_empty()
+                        {
+                            if *code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                                extra_actions.extend(actions_for_undetermined(
+                                    *code,
+                                    limit_info.as_ref(),
+                                    detail,
+                                ));
+                            } else if extra_actions.is_empty() {
+                                extra_actions.extend(actions_for_undetermined(*code, None, detail));
+                            }
+                        }
+                    }
+                    return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
+                        ctx,
+                        crate::verify::open_domain::OpenDomainUndetArgs {
+                            snap_id: &snap_id,
+                            canonical_args: &canon,
+                            cache_key: Some(&cache_key),
+                            open_report: report,
+                            certificates: BTreeMap::new(),
+                            extra_checks: Vec::new(),
+                            backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
+                            missing_slots: Vec::new(),
+                            extra_findings: non_missing_undet_findings,
+                            extra_next_actions: extra_actions,
+                        },
+                    );
+                }
+            }
+            crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
+                findings: preserved_findings,
+                report: ref_report,
+            } => {
+                let mut certificates = BTreeMap::new();
+                let mut backends_used = vec![BackendKind::BasicEval];
+                let mut checks = Vec::new();
+                let preserved_inv_names: std::collections::BTreeSet<String> = preserved_findings
+                    .iter()
+                    .filter_map(|f| {
+                        f.detail
+                            .as_obj("verify.finding.detail")
+                            .ok()
+                            .and_then(|o| o.get("invariant"))
+                            .and_then(|v| match v {
+                                WireJson::Str(s) => Some(s.clone()),
+                                _ => None,
+                            })
+                    })
+                    .collect();
+                let mut total_violations_sum = 0usize;
+                let mut any_truncated = false;
+                let mut inv_summary_docs = Vec::new();
+                for inv_name in &preserved_inv_names {
+                    if let Some(&(rep, tot, trunc)) = violation_totals_by_inv.get(inv_name) {
+                        total_violations_sum += tot;
+                        any_truncated |= trunc;
+                        inv_summary_docs.push(WireJson::obj([
+                            ("invariant", WireJson::Str(inv_name.clone())),
+                            ("reported_violations", WireJson::Nat(rep as u64)),
+                            ("total_violations", WireJson::Nat(tot as u64)),
+                            ("truncated", WireJson::Bool(trunc)),
+                        ]));
+                    }
+                }
+                if total_violations_sum < preserved_findings.len() {
+                    total_violations_sum = preserved_findings.len();
+                }
+                let max_per_inv_wire = match violation_limit {
+                    ViolationLimit::All => WireJson::Null,
+                    ViolationLimit::UpTo(n) => WireJson::Nat(n as u64),
+                    ViolationLimit::FirstOnly => WireJson::Nat(1),
+                };
+                certificates.insert(
+                    "verify_violations".to_owned(),
+                    WireJson::obj([
+                        ("max_violations_per_invariant", max_per_inv_wire),
+                        (
+                            "reported_violations",
+                            WireJson::Nat(preserved_findings.len() as u64),
+                        ),
+                        (
+                            "total_violations",
+                            WireJson::Nat(total_violations_sum as u64),
+                        ),
+                        ("truncated", WireJson::Bool(any_truncated)),
+                        ("invariants", WireJson::Arr(inv_summary_docs)),
+                    ]),
+                );
+                let caveat = if ref_report.has_any_forall {
+                    certificates.insert(
+                        "open_domain".to_owned(),
+                        ref_report.to_certificate_wire_json(true),
+                    );
+                    backends_used.push(BackendKind::Partial);
+                    checks = ref_report.checks;
+                    "concrete counterexample verified by Strong Kleene evaluator (open-domain refutation preserved)"
+                        .to_owned()
+                } else {
+                    "concrete counterexample verified by Strong Kleene evaluator".to_owned()
+                };
+                let summary = if any_truncated {
+                    format!(
+                        "{} of {} invariant violation(s) shown on snapshot `{snap_id}` (truncated; pass `--max-violations <N>` or `--all-violations`): {}",
+                        preserved_findings.len(),
+                        total_violations_sum,
+                        preserved_findings[0].title
+                    )
+                } else {
+                    format!(
+                        "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
+                        total_violations_sum, preserved_findings[0].title
+                    )
+                };
+                return finalize_compute_outcome(
+                    ctx,
+                    Some(&cache_key),
+                    ComputeOutcomeArgs {
+                        command: "verify",
+                        canonical_args: &canon,
+                        verdict: Verdict::Refuted,
+                        interrupt_kind: None,
+                        summary,
+                        findings: preserved_findings,
+                        candidates: Vec::new(),
+                        missing_slots: Vec::new(),
+                        next_actions: Vec::new(),
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        backends_used,
+                        applicability_satisfied: true,
+                        bounded: false,
+                        vacuously_true_empty_fiber: false,
+                        reevaluation_verified: true,
+                        caveat,
+                        applicability_checks: checks,
+                        certificates,
+                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                        inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                    },
+                );
+            }
+        }
+    }
+
+    // 2. 欠測依存が残る場合は `partial`（経路 2）へ引き継いで超評価 / MUS / UnobservedDependency 判定を行う。
+    if has_missing {
+        return run_verify_partial_with_jobs(
+            ctx,
+            PartialVerifyArgs {
+                snap_id: &snap_id,
+                canonical_args: &canon,
+                cache_key: Some(&cache_key),
+                eval_outcomes: &eval_res,
+                opts: &opts,
+                non_missing_undet: &non_missing_undet_findings,
+                unpreserved_open_refutation,
+                jobs,
+            },
+        );
+    }
+
+    // 2b. 欠測以外の Undetermined（ResourceLimitExceeded / FiniteEnumerationOutOfScope 等）をそのまま返す。
+    if !non_missing_undet_findings.is_empty() {
+        let first_summary = non_missing_undet_findings[0].title.clone();
+        let mut next_actions = Vec::new();
+        for out in &eval_res {
+            if let InvariantStatus::Undetermined {
+                code,
+                limit_info,
+                missing_slots,
+                detail,
+                ..
+            } = &out.status
+                && *code != archsig_ir::UndeterminedCode::UnobservedDependency
+                && missing_slots.is_empty()
+            {
+                if *code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                    next_actions.extend(actions_for_undetermined(
+                        *code,
+                        limit_info.as_ref(),
+                        detail,
+                    ));
+                } else if next_actions.is_empty() {
+                    next_actions.extend(actions_for_undetermined(*code, None, detail));
+                }
+            }
+        }
+        return finalize_compute_outcome(
+            ctx,
+            Some(&cache_key),
+            ComputeOutcomeArgs {
+                command: "verify",
+                canonical_args: &canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: first_summary,
+                findings: non_missing_undet_findings,
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::BasicEval],
+                applicability_satisfied: false,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat:
+                    "invariant outside finite ground evaluator scope or resource limit exceeded"
+                        .to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            },
+        );
+    }
+
+    // 3. すべて成立（型全体全称の開領域網羅を検査）
+    let mut certificates = BTreeMap::new();
+    certificates.insert(
+        "ground_eval".to_owned(),
+        WireJson::obj([
+            ("checked_tuples", WireJson::Nat(checked_total as u64)),
+            (
+                "not_applicable_tuples",
+                WireJson::Nat(not_applicable_total as u64),
+            ),
+            ("invariants", WireJson::Arr(inv_eval_docs)),
+        ]),
+    );
+    let target_invs: Vec<&archsig_ir::IrInvariant> = eval_res
+        .iter()
+        .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
+        .collect();
+    let open_report =
+        crate::verify::open_domain::evaluate_open_domain_coverage(ctx, &snap_id, &target_invs)?;
+    if let Some((sig, detail)) = open_report.interrupted {
+        return finalize_interrupted(
+            ctx,
+            "verify",
+            &canon,
+            sig,
+            detail,
+            vec![BackendKind::BasicEval, BackendKind::Partial],
+            WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+        );
+    }
+    if open_report.undetermined.is_some()
+        || (open_report.has_type_wide_forall && !open_report.all_covered)
+    {
+        return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
+            ctx,
+            crate::verify::open_domain::OpenDomainUndetArgs {
+                snap_id: &snap_id,
+                canonical_args: &canon,
+                cache_key: Some(&cache_key),
+                open_report,
+                certificates,
+                extra_checks: Vec::new(),
+                backends_used: vec![BackendKind::BasicEval, BackendKind::Partial],
+                missing_slots: Vec::new(),
+                extra_findings: Vec::new(),
+                extra_next_actions: Vec::new(),
+            },
+        );
+    }
+    let mut backends_used = vec![BackendKind::BasicEval];
+    let mut checks = Vec::new();
+    if open_report.has_any_forall {
+        certificates.insert(
+            "open_domain".to_owned(),
+            open_report.to_certificate_wire_json(false),
+        );
+        backends_used.push(BackendKind::Partial);
+        checks = open_report.checks;
+    }
+    let summary = if not_applicable_total > 0 {
+        format!(
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable)",
+            eval_res.len()
+        )
+    } else {
+        format!(
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked)",
+            eval_res.len()
+        )
+    };
+    finalize_compute_outcome(
+        ctx,
+        Some(&cache_key),
+        ComputeOutcomeArgs {
+            command: "verify",
+            canonical_args: &canon,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary,
+            findings: Vec::new(),
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used,
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "all ground subjects verified on typed snapshot model".to_owned(),
+            applicability_checks: checks,
+            certificates,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+        },
+    )
+}
+
+fn run_verify_eval_view(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    view_target: &str,
+    opts: &VerifyEvalOptions,
+    canon: &str,
+    cache_key: Option<&archsig_ir::store::CommandCacheKey>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let out = match evaluate_view(ctx.ir, view_target, opts, Some(ctx.control)) {
+        Ok(o) => o,
+        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "verify",
+                    canonical_args: canon,
+                    cache_key,
+                    snap_id: Some(snap_id),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc: WireJson::obj([
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        ("view", WireJson::Str(view_target.to_owned())),
+                    ]),
+                },
+                e,
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+    match out.value {
+        EvalVal::Known(iv) => finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "verify",
+                canonical_args: canon,
+                verdict: Verdict::Established,
+                interrupt_kind: None,
+                summary: format!("{} = {}", out.view_qname, format_ir_value(&iv)),
+                findings: Vec::new(),
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::BasicEval],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "deterministic view evaluation".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::from([(
+                    "eval".to_owned(),
+                    WireJson::obj([
+                        ("view", WireJson::Str(out.view_qname.clone())),
+                        ("value", WireJson::Str(format_ir_value(&iv))),
+                    ]),
+                )]),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            },
+        ),
+        EvalVal::Unknown { missing_slots } => {
+            let mslots: Vec<MissingSlot> = missing_slots
+                .iter()
+                .map(|k| MissingSlot {
+                    snapshot: k.snapshot.clone(),
+                    subject: k.subject.clone(),
+                    field: k.display_field(),
+                    field_type: slot_key_to_ir_type(ctx.ir, k),
+                    suggested_locations: out.locations.clone(),
+                })
+                .collect();
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "verify",
+                    canonical_args: canon,
+                    verdict: Verdict::Undetermined,
+                    interrupt_kind: None,
+                    summary: format!("view `{}` depends on unobserved slot(s)", out.view_qname),
+                    findings: vec![Finding {
+                        id: "f_eval_missing".to_owned(),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Blocking,
+                        code: FindingCode::Undetermined(
+                            archsig_ir::UndeterminedCode::UnobservedDependency,
+                        ),
+                        title: format!("view `{}` 評価に未観測スロットが必要です", out.view_qname),
+                        detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                            format!("view `{}` depends on unobserved slot(s)", out.view_qname),
+                            crate::shigure_bridge::missing_slot_labels(&mslots),
+                            &[
+                                ("view", WireJson::Str(out.view_qname.clone())),
+                                ("target_kind", WireJson::Str("view".to_owned())),
+                            ],
+                        ),
+                        locations: out.locations,
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots: mslots,
+                    next_actions: vec![archsig_ir::NextAction::RunCommand {
+                        command: "archsig plan-obs --from <handle>".to_owned(),
+                        reason: "missing slot required to evaluate view".to_owned(),
+                    }],
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    backends_used: vec![BackendKind::BasicEval],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat: "view depends on missing field".to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                    inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                },
+            )
+        }
+    }
+}

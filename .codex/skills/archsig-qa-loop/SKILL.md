@@ -30,7 +30,7 @@ description: ArchSig v0.6.0の候補commitをMacで実測するQA（リリース
 
 ## 1. 候補と期待動作を固定する
 
-1. 現行の ArchSig 仕様書（`docs/tool/archsig_v0_6_0_io/`、クレート README `tools/archsig_v0.6.0/README.md`、同梱 SKILL）を入口に、
+1. 現行の ArchSig 仕様書（`docs/tool/archsig_v0_6_0_io/`、クレート README `tools/archsig/README.md`、同梱 SKILL）を入口に、
    対象候補に対応する現在の構成と本文を読む。今回の検証範囲との対応を確認し、参照 commit と
    具体的なファイル・見出しを QA 記録に残す。
    実装や既存テストは現状・fixture の参考とし、期待結果は仕様書から導く。
