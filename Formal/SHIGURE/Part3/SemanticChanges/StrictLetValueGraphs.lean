@@ -8,8 +8,6 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.ClosedFixedTheoryNonliteralExamples
 
-open CategoryTheory
-
 /-- API for the example: strict binding followed by its bound variable has the
 original value graph, using only existing rules and no definedness premise. -/
 def letVarGraphAt {T : Theory.{u}} {Γ Δ : List T.signature.SortType}
