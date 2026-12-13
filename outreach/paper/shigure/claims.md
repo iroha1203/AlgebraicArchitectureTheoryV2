@@ -68,6 +68,7 @@
 | 3.1–3.2 | 空一覧を基準とする効果の分離と、出金額を変数にした二成分の交わり。 | 命題3.1・3.2の仮定と直接証明。1.5節の固定構造上の量のスキーム。二経路の線形和の分解は区間ごとに7.2節で検算。 |
 | 3.3–3.4 | 観測五項目からの極小な六集合。二値の全許可範囲の可否は四種類、適用できる符号付き編集には七種類の区別が必要。 | 命題1.14・1.15、命題3.3・3.4、定理3.5。対称差と補集合による証明は、追加・削除に前提条件がある場合。[五項目の全32集合の照合](geth/check_part2.py)。 |
 | [4.1–4.4](ja/04-ariadne.md) | 固定した線形部分をもつアフィン操作。補正の亜群、局所データからの復元、許可範囲の双対分類。 | [定理11.5〜11.8](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)の頂点・辺・面を用いる場合。定理4.4・4.6・4.7は有限次元で合成と射の式から証明。系4.8の二値への復帰は出金の二式に限定。[二値配置の列挙](geth/check_design.py)、[八出発点の結果](geth/results/scopes.csv)。 |
+| 4.2、第4章の見取り図 | 命題1.12で使った基底変換と平行移動の関係。 | [1.7節の右作用](ja/01-foundations.md)を一入力の演算に適用。座標を一つ加え、基底を選んだ体上の表示で、対象を設定4.1の行列、射を許された平行移動に限定。[見取り図](figures/04-ariadne.svg)の両分岐は4.4・4.5節、下段は4.6・4.7節の計算。 |
 | 4.6–4.7 | 未知の右辺に関する可否、補正の観測下限と三項への分解。 | [定理21.4・21.6・21.17](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)。定理4.9は可解な点を含むアフィン族と任意の線形測定、定理4.10は全変更で実現できる右辺全体。二値の設計に対する測定数の主張には使わない。 |
 | 4.5、7.3 | 同じ列を使って一次の応答を再計算できる。42条件の各八範囲で、以前の可否と異なるのは70件。 | [命題12.20](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md)の双対数環での展開。[条件表](geth/reuse/profiles.csv)の `Q5` のみを[検算](geth/reuse/check.py)。出金ゼロの42件と生成側のみの28件を分ける。 |
 | [5.1–5.2](ja/05-composition.md) | 二つの局所案の共有係数の一致と、同じ起点から互いに異なる位置を変える二編集の合成。 | 5.1節の四組と5.2節の紙上の恒等式。[独立に生成した配置](geth/variants.py)の C、GV、CGV、G、V を[上流テスト](geth/results/upstream.csv)と照合。 |
@@ -77,8 +78,9 @@
 | [6.1–6.4](ja/06-test-design.md) | 三つの独立したスイッチの一意な最小編集。非負整数の重み、同一宛先、一ブロックの二増分での検出・件数・編集の決定条件と下限。 | 命題6.1と定理6.2の紙上の証明。[Lean の対応表とハッシュ](related-work/scope.md)および下記の検証範囲。[二項目の観測](geth/positions/data/observed.csv)と[配置](geth/positions/data/outcomes.csv)から[問い別に再集計](related-work/check.py)。 |
 | 6.2、6.4–6.6 | 任意の適用可能な符号付き編集、最小総額での重みの一意性、先に一つの和にした場合と複数ブロックの場合の下限。 | 定理3.5を各項目に適用。補題6.3、系6.4、定理6.5は本稿で紙上証明。金額行列は非負整数で事前固定。行数が項目数を割り切るときに上限の最適値と等号条件を決定。 |
 | 6.5、図3 | 一項目の七つの値から選ぶ編集と二項目の復号。 | [Law](geth/positions/probe.law)と[全27通りの列挙・候補比較](geth/positions/predict.py)、[選択した編集](geth/positions/data/edits.csv)。図3は `tag=6995e678f1b4`、`base=3` の増分対 (4,6)。[予測](geth/positions/data/predictions.csv)の `00+ 00-`、[配置](geth/positions/data/outcomes.csv)の `25 → 61` に対応。各桁は C、G、V に1、2、4を割り当てた和。 |
+| 6.5 | 直接の費用最適化で三つの編集欄が未観測と判定された理由。 | [三値の列挙型](geth/positions/probe.atoms)、[入力の初期化と求解](geth/positions/predict.py)、[未決の応答](geth/positions/data/optimization.json)。v0.6.0 の[変更前の値を取り込む条件](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig/crates/compiler/src/solve/optimize_lower.rs#L184-L215)と[数値変換の対象](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig/crates/compiler/src/poly_lower.rs#L457-L479)。`Edit.Keep` は入力済みだが、変換先がない。 |
 | [7.1–7.2](ja/07-evaluation.md) | 経路をまとめて一判定とした診断112件。正の出金の七例で通常二案と C 固定一案を再検査。 | [判定と測定の比較手順](geth/analyze.py)、[測定表](geth/results/balances.csv)、[21件の配置と費用](geth/results/literals.csv)、[第2章の再検査例](#第2章の計算と再現資料)。全件の応答は収録されていない。 |
-| 7.2、7.4–7.5 | 区間差448個、逆順の比較16対、八配置と八範囲の照合、入力別の比較と時間の範囲。 | [保存値の検算](geth/check_part2.py)、[ArchSig と二値全探索の照合](geth/check_scopes.py)。`ac7b6a5620ee` の過剰分は `before=6053210714556033` と[入力](geth/positions/position_test.go)からの予測。実測の列は `*_same_root`、`*_before`、`*_after`。 |
+| 7.2（表2）、7.4–7.5（表3） | 区間差448個、逆順の比較16対、八配置と八範囲の照合、入力別の比較と時間の範囲。 | [保存値の検算](geth/check_part2.py)、[ArchSig と二値全探索の照合](geth/check_scopes.py)。`ac7b6a5620ee` の過剰分は `before=6053210714556033` と[入力](geth/positions/position_test.go)からの予測。実測の列は `*_same_root`、`*_before`、`*_after`。 |
 | 7.3、図4 | 利用先で重複を除いた件数と提供元別の内訳。 | [集計表](geth/reuse/summary.csv)の `all`、`model`、`before9`、[提供元別の表](geth/reuse/matrix.csv)。図4の New は利用先別の `new`。個別分類を独立に検証できる範囲は[集計の説明](geth/reuse/README.md)に従う。 |
 | 7.4–7.5 | 136配置に対する四入力の比較、ソース変更二例、72配置をまとめた計時。 | [予測の適用と出力比較](geth/positions/evaluate.py)、[配置別の照合](geth/positions/data/outcomes.csv)、[二例の選定と再ビルド](geth/positions/static.py)、[上流テストの結果](geth/positions/data/static/results.csv)。[計時方法](geth/positions/batch.py)と[保存表の検算](geth/positions/audit.py)。局所求解・再検査の性能は未測定。 |
 
@@ -101,7 +103,7 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 ```
 
 オフラインのビルドには依存パッケージを取得済みの Cargo 環境が必要。三つの差分はすべて空。`scopes.csv` の SHA-256 は `e5a929617a99db2e20a916747955d372aa5ed68826feea56d733693910773128`。
-`S` は加算なし、`-` は空集合、`none` は空の族。空白は集合の区切りを表す。許可範囲を変えた判定は各証明書の集合と照合し、二値の全探索で確かめた。元の求解記録と今回の追加検査は7.3節の事後集計に加算していない。
+`S` は加算なし、`-` は空集合、`none` は空の族。空白は集合の区切りを表す。許可範囲を変えた判定は各証明書の集合と照合し、二値の全探索で確かめた。7.2節で追加した八件の求解と64通りの判定は7.3節の事後集計に含めていない。
 
 ### 第6章の形式化の範囲
 

@@ -24,7 +24,7 @@
 6. [第6章　観測と修復からテストを設計する](ja/06-test-design.md) — 異常件数がどの配置でも分かるように出金額を選ぶと、最小の修正まで決まる理由を示す。複数ブロックでの金額の下限と等号条件も求める。
 7. [第7章　実証評価](ja/07-evaluation.md) — 九つの問いの間での再利用、修復前後の出力、診断用ブロック数と実行時間を比較する。
 
-[図3　残高から編集を読み出す](figures/03-decoding.svg)・[図4　問いの間での再利用](figures/04-reuse.svg)・[八配置と八範囲の照合](geth/results/scopes.csv)・[第II部の主張と証拠](claims.md#第ii部の証拠)
+[第4章の見取り図](figures/04-ariadne.svg)・[図3　残高から編集を読み出す](figures/03-decoding.svg)・[図4　問いの間での再利用](figures/04-reuse.svg)・[八配置と八範囲の照合](geth/results/scopes.csv)・[第II部の主張と証拠](claims.md#第ii部の証拠)
 
 ## 論文の構成
 
