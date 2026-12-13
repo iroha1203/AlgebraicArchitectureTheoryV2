@@ -6,6 +6,10 @@ import Mathlib.Data.ZMod.Basic
 
 /-! # Coefficient comparisons across two theory rows
 
+API examples for TheoryRows in Setting 7.1.
+A three-element coefficient chain gives two composable proper arrows.
+The one-object values isolate the coherence cells of the two rows.
+
 ## Implementation notes
 
 All transition and pullback functors are identities. A central automorphism
@@ -19,10 +23,12 @@ namespace SHIGURE.SemanticChanges.TheoryRowExamples
 
 open CategoryTheory
 
-/-- The coefficient category has one object with two distinct automorphisms. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+At each index of Fin 3 the value category is SingleObj G, with automorphism group G. -/
 private abbrev G := Multiplicative (ZMod 2)
 
-/-- Commutativity makes every loop a natural automorphism of the identity. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+Commutativity makes every loop a natural automorphism of the identity. -/
 private def twist (z : G) : 𝟭 (SingleObj G) ≅ 𝟭 (SingleObj G) :=
   NatIso.ofComponents (fun _ => {
     hom := z
@@ -33,7 +39,8 @@ private def twist (z : G) : 𝟭 (SingleObj G) ≅ 𝟭 (SingleObj G) :=
       let w : G := f
       exact mul_comm z w)
 
-/-- Every twist gives a genuine action on the three-element coefficient chain.
+/-- Fixture for Setting 7.1 (TheoryRows).
+Every twist gives a genuine action on the three-element coefficient chain.
 The same twist in every forward tower makes both unit axioms hold. -/
 private def action (z : G) : Pseudofunctor (LocallyDiscrete (Fin 3)) Cat.{0,0} := by
   refine catPseudofunctorOfPointwiseComparisons
@@ -49,7 +56,8 @@ private def action (z : G) : Pseudofunctor (LocallyDiscrete (Fin 3)) Cat.{0,0} :
     change 1 * z = z
     exact one_mul z
 
-/-- The theory arrow acts by the identity and hence commutes strictly with
+/-- Fixture for Setting 7.1 (TheoryRows).
+The theory arrow acts by the identity and hence commutes strictly with
 each coefficient functor, independently of the chosen comparison cells. -/
 private def rows (z : G) : TheoryRows.{0,0,0,0,0,0} (Fin 3) Bool where
   coeff b := action (if b then z else 1)
@@ -58,24 +66,30 @@ private def rows (z : G) : TheoryRows.{0,0,0,0,0,0} (Fin 3) Bool where
   pull_comp := fun _ {_ _ _} _ _ => rfl
   square := fun {_ _} _ {_ _} _ => rfl
 
-/-- The proper theory inclusion over which the modifications are tested. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+The proper theory inclusion over which the modifications are tested. -/
 private abbrev step : false ⟶ true := homOfLE (by decide)
 
-/-- The first proper coefficient change. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+The first proper coefficient change. -/
 private abbrev firstChange : (0 : Fin 3) ⟶ 1 := homOfLE (by decide)
 
-/-- The second proper coefficient change. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+The second proper coefficient change. -/
 private abbrev nextChange : (1 : Fin 3) ⟶ 2 := homOfLE (by decide)
 
-/-- The generator of the cyclic group of order two. -/
+/-- Fixture for Setting 7.1 (TheoryRows).
+The generator of the cyclic group of order two. -/
 private def flip : G := Multiplicative.ofAdd (1 : ZMod 2)
 
-/-- The two available twists have different actions on the unique object. -/
+/-- API lemma for Setting 7.1 (TheoryRows).
+The two available twists have different actions on the unique object. -/
 private theorem flip_ne : flip ≠ 1 := by
   intro h
   exact one_ne_zero (show (1 : ZMod 2) = 0 from congrArg Multiplicative.toAdd h)
 
-/-- The unit modification holds for the identical choices and fails when
+/-- API example for Setting 7.1 (TheoryRows).
+The unit modification holds for the identical choices and fails when
 only the second coefficient action uses the nonidentity twist. -/
 theorem unit_test : (rows 1).UnitAt 0 step ∧ ¬ (rows flip).UnitAt 0 step := by
   constructor
@@ -89,7 +103,8 @@ theorem unit_test : (rows 1).UnitAt 0 step ∧ ¬ (rows flip).UnitAt 0 step := b
     change 1 * flip = (1 : G) * 1 at e
     exact flip_ne (by simpa only [one_mul] using e)
 
-/-- The same two choices are distinguished by composition along two proper
+/-- API example for Setting 7.1 (TheoryRows).
+The same two choices are distinguished by composition along two proper
 coefficient arrows. The pseudofunctor compositor uses the inverse twist. -/
 theorem composition_test :
     (rows 1).CompAt firstChange nextChange step ∧

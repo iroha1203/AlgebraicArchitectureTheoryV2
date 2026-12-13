@@ -3,6 +3,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveQuotientCompletionExampl
 
 /-! # Independent diagram and completion Laws on the original Boolean models
 
+API examples for diagram completion in Definition 8.11 and Theorem 8.12.
+Two Boolean states distinguish a constant from the identity even on
+a diagram whose indexing category has one object.
+
 ## Implementation notes
 
 Replace the identity by a collapse at a single vertex to test the diagram
@@ -14,40 +18,48 @@ namespace SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples
 open CategoryTheory SemanticChanges PrimitiveDiagramDataExamples PrimitiveQuotientCompletionExamples
 open SetTotalIsoExamples TotalComparisonSquareBasicExamples
 
-/-- Prescribe the same actual Boolean model at the single fixed vertex. -/
+/-- Fixture for Definition 8.11 and Theorem 8.12 (diagram completion).
+Prescribe the same actual Boolean model at the single fixed vertex. -/
 def prescribed : Discrete PUnit ⥤ Model booleanTheory :=
   (Functor.const (Discrete PUnit)).obj booleanModel
 
-/-- The fixed identification is the identity on the genuine constant diagram. -/
+/-- Fixture for Definition 8.11 and Theorem 8.12 (diagram completion).
+The fixed identification is the identity on the genuine constant diagram. -/
 def fixedIdentity : PrimitiveFixedCompletionData booleanTheory (𝟭 (Discrete PUnit)) prescribed :=
   ⟨readPrimitiveFixedDiagram booleanTheory prescribed, fun _ => Iso.refl booleanModel⟩
 
-/-- Keep the same full fixed isomorphism while collapsing the diagram's identity edge. -/
+/-- Fixture for Definition 8.11 and Theorem 8.12 (diagram completion).
+Keep the same full fixed isomorphism while collapsing the diagram's identity edge. -/
 def fixedCollapse : PrimitiveFixedCompletionData booleanTheory (𝟭 (Discrete PUnit)) prescribed :=
   ⟨wrongFixedIdentity, fun _ => Iso.refl booleanModel⟩
 
-/-- The identity diagram satisfies every primitive and fixed equation. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+The identity diagram satisfies every primitive and fixed equation. -/
 theorem fixedIdentity_laws : fixedIdentity.Laws := by
   refine ⟨readPrimitiveFixedDiagram_laws booleanTheory prescribed, ?_⟩
   intro q r f
   rfl
 
-/-- The original diagram identity fails even with an invertible fixed comparison. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+The original diagram identity fails even with an invertible fixed comparison. -/
 theorem fixedCollapse_not_laws : ¬ fixedCollapse.Laws :=
   fun law => wrongFixedIdentity_not_laws law.diagram
 
-/-- The actual constant total diagram retains its original primitive quotient identities. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+The actual constant total diagram retains its original primitive quotient identities. -/
 theorem quotientIdentity_laws :
     (readPrimitiveQuotientDiagram ((Functor.const (Discrete PUnit)).obj booleanTotal)).Laws :=
   readPrimitiveQuotientDiagram_laws _
 
-/-- Replace the identity at the very same total vertex by the noninvertible collapse class. -/
+/-- Fixture for Definition 8.11 and Theorem 8.12 (diagram completion).
+Replace the identity at the very same total vertex by the noninvertible collapse class. -/
 def quotientCollapse : PrimitiveQuotientDiagramData (J := Discrete PUnit) where
   theory _ := booleanTheory
   model _ := booleanModel
   edge _ := PrimitiveChangeQuotient.ofTotalHom changeFalse
 
-/-- The primitive quotient retains enough information to reject that collapse. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+The primitive quotient retains enough information to reject that collapse. -/
 theorem quotientCollapse_not_laws : ¬ quotientCollapse.Laws := by
   intro law
   have h := quotientCollapse.actualEdge_identity law (.mk PUnit.unit)
@@ -57,11 +69,13 @@ theorem quotientCollapse_not_laws : ¬ quotientCollapse.Laws := by
   rw [h]
   infer_instance
 
-/-- Opposite Boolean constants support the original nonidentity fixed state comparison. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+Opposite Boolean constants support the original nonidentity fixed state comparison. -/
 theorem totalOpposite_laws : sourceData.totalData.Laws :=
   sourceData.totalLaws sourceData_laws
 
-/-- Keeping both constants false breaks the fixed state square on the total completion. -/
+/-- API example for Definition 8.11 and Theorem 8.12 (diagram completion).
+Keeping both constants false breaks the fixed state square on the total completion. -/
 theorem totalSame_not_laws : ¬ wrongFixedData.totalData.Laws :=
   fun law => wrongFixedData_not_laws ⟨quotientDiagram_laws changeFalse, law.fixed⟩
 

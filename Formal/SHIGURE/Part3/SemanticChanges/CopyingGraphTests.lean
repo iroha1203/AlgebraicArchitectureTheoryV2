@@ -2,6 +2,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveMapExamples
 
 /-! # The functional graph distinguishes outputs on one actual Zariski test
 
+API examples for the total graph in Construction 7.5.
+The two Boolean sections test the output of the primitive operation
+without changing its inputs.
+
 ## Implementation notes
 
 The two constant Boolean sections on Spec ℤ differ. At a fixed input,
@@ -14,12 +18,14 @@ namespace SHIGURE.SemanticChanges.CopyingPrimitiveExamples
 open AlgebraicGeometry CategoryTheory Opposite SHIGURE.Copying
 open PrimitiveComparisonExamples
 
-/-- A fixed two-coordinate input in the native copying model on Spec ℤ. -/
+/-- Fixture for Construction 7.5 (the total graph).
+A fixed two-coordinate input in the native copying model on Spec ℤ. -/
 private def graphInput : Assignment (fun _ : Bool => LocallyConstant base Bool) [false, false] :=
   Assignment.cons (nativeState base (Over.mk (𝟙 base)) false)
     (Assignment.cons (nativeState base (Over.mk (𝟙 base)) true) Assignment.empty)
 
-/-- On this one input the translated total graph accepts one section and
+/-- API example for Construction 7.5 (the total graph).
+On this one input the translated total graph accepts one section and
 rejects another on the very same test scheme. -/
 theorem total_graph_distinguishes_outputs :
     ∃ y z : LocallyConstant base Bool,

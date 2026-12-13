@@ -2,6 +2,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedChangeExamples
 
 /-! # Fixedness tests on the chosen Copying comparison over Spec ℤ
 
+API examples for fixed reducts in Construction 7.5 and Theorem 7.6.
+The variable and shared Boolean sorts have independent symmetries.
+Only one of these is allowed to move under a fixed comparison.
+
 ## Implementation notes
 
 The same native change admits two comparisons. Flipping the variable state
@@ -17,12 +21,14 @@ open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 open NativeCopyingTotalConsumers CopyingTheory.FixedExamples
 open CopyingPrimitiveExamples CopyingFixedChosenComparisonFixture
 
-/-- The positive source comparison preserves the shared value component. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The positive source comparison preserves the shared value component. -/
 theorem positive_fixesShared :
     FixesShared chosen names positiveData.val.source.toHom :=
   positive_allEndpointsFixShared.1.2
 
-/-- The negative source comparison sends the shared true section to false. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The negative source comparison sends the shared true section to false. -/
 theorem negative_not_fixesShared :
     ¬ FixesShared chosen names negativeData.val.source.toHom := by
   letI : Nonempty base := inferInstanceAs (Nonempty (PrimeSpectrum ℤ))
@@ -39,37 +45,44 @@ theorem negative_not_fixesShared :
   exact Bool.false_ne_true
     (congrArg (fun a : LocallyConstant base Bool => a (Classical.choice inferInstance)) observed)
 
-/-- The actual source endpoint has both the shared triangle and the fixed state. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The actual source endpoint has both the shared triangle and the fixed state. -/
 theorem positive_endpointFixesShared :
     EndpointFixesShared chosen names positiveData.val.source :=
   positive_allEndpointsFixShared.1
 
-/-- The source endpoint already fails before examining the target. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The source endpoint already fails before examining the target. -/
 theorem negative_not_endpointFixesShared :
     ¬ EndpointFixesShared chosen names negativeData.val.source :=
   fun h => negative_not_fixesShared h.2
 
-/-- The two comparison legs fix the actual shared carriers. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The two comparison legs fix the actual shared carriers. -/
 theorem positive_comparisonFixesShared :
     ComparisonFixesShared chosen names positiveData :=
   ⟨positive_fixesShared, positive_allEndpointsFixShared.2.2⟩
 
-/-- The two-leg carrier condition fails at its source. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The two-leg carrier condition fails at its source. -/
 theorem negative_not_comparisonFixesShared :
     ¬ ComparisonFixesShared chosen names negativeData :=
   fun h => negative_not_fixesShared h.1
 
-/-- The source of the positive comparison is itself a fixed horizontal arrow. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The source of the positive comparison is itself a fixed horizontal arrow. -/
 theorem positive_fixedHorizontal :
     FixedHorizontal chosen names positiveData.val.source.toHom :=
   ⟨positive_endpointFixesShared.1, positive_fixesShared⟩
 
-/-- The corresponding negative comparison leg fails the horizontal test. -/
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The corresponding negative comparison leg fails the horizontal test. -/
 theorem negative_not_fixedHorizontal :
     ¬ FixedHorizontal chosen names negativeData.val.source.toHom :=
   fun h => negative_not_fixesShared h.2
 
-/-- The same shared vocabulary with the empty carrier in place of Bool. -/
+/-- Fixture for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The same shared vocabulary with the empty carrier in place of Bool. -/
 def emptyValueData : SheafStructure valueSignature (Scheme.zariskiTopology.over base) where
   carrier _ := Copying.constantCarrier base Empty
   total e := nomatch e
@@ -78,7 +91,8 @@ def emptyValueData : SheafStructure valueSignature (Scheme.zariskiTopology.over 
   partialValue e := nomatch e
   quantity e := nomatch e
 
-/-- The original source in sourceReduct has a global true section. The
+/-- API example for Construction 7.5 and Theorem 7.6 (fixed reducts).
+The original source in sourceReduct has a global true section. The
 empty carrier on the nonempty base cannot receive this section. -/
 theorem source_not_emptyReduct :
     ¬ HasFixedReduct chosen names emptyValueData source := by

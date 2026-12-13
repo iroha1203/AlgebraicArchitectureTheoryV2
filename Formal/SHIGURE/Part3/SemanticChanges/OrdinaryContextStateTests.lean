@@ -3,6 +3,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonExamples
 
 /-! # Testing state transport on the actual two-sort model
 
+API examples for state transport in Theorems 7.6–7.7.
+A one-object context removes ambiguity in the context map while
+preserving the nontrivial state component of a comparison.
+
 ## Implementation notes
 
 Both paths are the identity functor on the same strict row. The test arrow
@@ -16,26 +20,34 @@ namespace SHIGURE.SemanticChanges.OrdinaryContextStateExamples
 
 open CategoryTheory NativeFixedReduct PrimitiveGroupoidExamples
 
-/-- A context with one object and only its identity. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+A context with one object and only its identity. -/
 private abbrev Index := Discrete PUnit.{1}
-/-- The unique context. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+The unique context. -/
 private abbrev point : Index := Discrete.mk PUnit.unit
-/-- Use the category of models of the original two-sort theory. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+Use the category of models of the original two-sort theory. -/
 private abbrev row : Indexᵒᵖ ⥤ Cat.{0,1} :=
   (Functor.const Indexᵒᵖ).obj (Cat.of (Model PrimitiveComparisonExamples.theory))
-/-- The same path is used for both readings. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+The same path is used for both readings. -/
 private abbrev path := 𝟭 (TotalCategory row.toPseudoFunctor')
-/-- The original full model over the unique context. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+The original full model over the unique context. -/
 private def endpoint : TotalCategory row.toPseudoFunctor' := ⟨point, fullModel⟩
-/-- The simultaneous Boolean swap over the identity. -/
+/-- Fixture for Theorems 7.6–7.7 (state transport).
+The simultaneous Boolean swap over the identity. -/
 private def exchange : endpoint ⟶ endpoint := ⟨𝟙 point, swap.hom⟩
 
-/-- The original simultaneous swap is the transported state. -/
+/-- API example for Theorems 7.6–7.7 (state transport).
+The original simultaneous swap is the transported state. -/
 theorem swap_transport :
     OrdinaryContextStateTransport (F := row) (K := row) path path exchange swap.hom :=
   HEq.rfl
 
-/-- Reading the identity instead would send false to the wrong value. -/
+/-- API example for Theorems 7.6–7.7 (state transport).
+Reading the identity instead would send false to the wrong value. -/
 theorem identity_not_transport :
     ¬ OrdinaryContextStateTransport (F := row) (K := row) path path exchange (𝟙 fullModel) := by
   intro h
@@ -43,12 +55,14 @@ theorem identity_not_transport :
   exact Bool.false_ne_true
     (congrArg (fun f : fullModel ⟶ fullModel => f.hom.onSort false false) (eq_of_heq h))
 
-/-- The two actual readings of the original swap agree. -/
+/-- API example for Theorems 7.6–7.7 (state transport).
+The two actual readings of the original swap agree. -/
 theorem swap_agreement :
     OrdinaryContextStatePastingAgreement (F := row) (K := row) path path exchange swap.hom swap.hom :=
   HEq.rfl
 
-/-- The readings disagree if only the first state is replaced by the identity. -/
+/-- API example for Theorems 7.6–7.7 (state transport).
+The readings disagree if only the first state is replaced by the identity. -/
 theorem identity_swap_not_agreement :
     ¬ OrdinaryContextStatePastingAgreement (F := row) (K := row) path path exchange
       (𝟙 fullModel) swap.hom :=

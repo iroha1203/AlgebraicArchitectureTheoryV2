@@ -3,6 +3,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentC
 
 /-! # Recovery on the two parallel original generators
 
+API examples for native recovery in Theorem 8.6.
+The nonlinear example supplies two generators with identical endpoints
+and a named equation between their paths.
+
 ## Implementation notes
 
 Use the integral nonlinear model and the same identity identifications
@@ -16,20 +20,23 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathEx
 
 open CategoryTheory PolynomialCandidateNativeDescentGate
 
-/-- With both identifications trivial, the comparison reads equality. -/
+/-- API lemma for Theorem 8.6 (native recovery).
+With both identifications trivial, the comparison reads equality. -/
 private theorem readIdentity {Y : AlgebraicGeometry.Scheme.{0}}
     {U V : SemanticChanges.TotalCategory (sheafPolynomialDiagramSemantics Y)}
     (f g : U ⟶ V) :
     nativeWholeRecoveryFormula f g (Iso.refl _) (Iso.refl _) ↔ f = g := by
   simp only [nativeWholeRecoveryFormula, Iso.refl_hom, Category.comp_id, Category.id_comp]
 
-/-- The two integral collapses satisfy the whole native recovery square. -/
+/-- API example for Theorem 8.6 (native recovery).
+The two integral collapses satisfy the whole native recovery square. -/
 theorem parallelRecovery :
     nativeWholeRecoveryFormula (diagram.originalEdges.map leftGenerator)
       (diagram.originalEdges.map rightGenerator) (Iso.refl _) (Iso.refl _) := by
   exact (readIdentity _ _).mpr originalGenerators_equal
 
-/-- Equality in the changed square would force the failed original named relation. -/
+/-- API example for Theorem 8.6 (native recovery).
+Equality in the changed square would force the failed original named relation. -/
 theorem changedParallel_not_recovery :
     ¬ nativeWholeRecoveryFormula (changedDiagram.originalEdges.map leftGenerator)
       (changedDiagram.originalEdges.map rightGenerator) (Iso.refl _) (Iso.refl _) := by

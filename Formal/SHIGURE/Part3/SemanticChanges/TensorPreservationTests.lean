@@ -4,6 +4,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveModelMaps
 
 /-! # Linear preservation tests at the primitive and specified-domain levels
 
+API examples for tensor preservation in Construction 7.5.
+The rational line separates zero from the nullary constant one and
+provides an input outside the smaller partial domain.
+
 ## Implementation notes
 
 A nullary operation selects one in the rational line. The second test uses
@@ -19,7 +23,8 @@ open CategoryTheory TensorRealization
 
 namespace PredicateExamples
 
-/-- The rational constant survives the identity but cannot survive the zero family. -/
+/-- API example for Construction 7.5 (tensor preservation).
+The rational constant survives the identity but cannot survive the zero family. -/
 theorem primitiveLinear_constant_test :
     PrimitiveLinearPreserves rationalModel.obj rationalModel.obj (fun _ => LinearMap.id) ∧
       ¬ PrimitiveLinearPreserves rationalModel.obj rationalModel.obj (fun _ => 0) := by
@@ -33,7 +38,8 @@ end PredicateExamples
 
 namespace NativeGateExamples.Domains
 
-/-- Transport the same independent identity family to a presentation of the
+/-- API lemma for Construction 7.5 (tensor preservation).
+Transport the same independent identity family to a presentation of the
 zero-domain target. Its failure is detected before constructing a raw map. -/
 private theorem missing_identity_family
     (B : Specified.Models theory Specified.UnaryContextExample.scalars) (e : B = model false) :
@@ -42,8 +48,10 @@ private theorem missing_identity_family
   subst B
   exact ⟨fun _ => LinearMap.id, domain_identity_rejected⟩
 
-/-- The full domain supports the identity. Restricting the target to the zero
-domain excludes the transported identity under the same interpretation. -/
+/-- API example for Construction 7.5 (tensor preservation).
+The full domain supports the identity. In the target both the relation
+and the domain shrink to zero. The domain condition alone yields the contradiction
+in domain_identity_rejected, with the interpretation still fixed. -/
 theorem translated_domain_test :
     Specified.TranslatedPreserves (Specified.Interpretation.id theory)
       (model true) (model true) positive.val ∧
