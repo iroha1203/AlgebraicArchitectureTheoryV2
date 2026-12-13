@@ -10,11 +10,11 @@ namespace SHIGURE.PolynomialRealizations.ArithmeticSupport
 open DeclarationContext Selected SemanticChanges
 
 /-- The induced theory has the original relation names. -/
-def theoryRel (P : PrimitivePresentation.{u}) [IsEmpty P.signature.Rel] :
+theorem theoryRel (P : PrimitivePresentation.{u}) [IsEmpty P.signature.Rel] :
     IsEmpty P.theory.signature.Rel := inferInstanceAs (IsEmpty P.signature.Rel)
 
 /-- The induced theory has the original partial operation names. -/
-def theoryPartial (P : PrimitivePresentation.{u}) [IsEmpty P.signature.Partial] :
+theorem theoryPartial (P : PrimitivePresentation.{u}) [IsEmpty P.signature.Partial] :
     IsEmpty P.theory.signature.Partial := inferInstanceAs (IsEmpty P.signature.Partial)
 
 attribute [local instance] theoryRel theoryPartial
