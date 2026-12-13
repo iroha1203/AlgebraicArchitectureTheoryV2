@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingTriple
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CopyingTriplesWithoutPrimitives
 import Mathlib.Logic.Equiv.Set
 
 /-! # Images of actual copying fibers under original comparisons

@@ -1,6 +1,5 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalLinearPrimitiveChanges
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalLinearIdentityPreservation
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualModelExamples
-import Formal.SHIGURE.Part1.PullbackComparison
 
 /-! # Actual primitive preservation and a natural linear counterexample
 
@@ -9,28 +8,11 @@ from the actual identity model arrow. Doubling is also a natural linear family,
 but the original nonlinear quantity prevents it from being a semantic change.
 -/
 
-universe u
-
 noncomputable section
 
 namespace SHIGURE.PolynomialRealizations
 
 open CategoryTheory SemanticChanges ConstrainedChanges.PolynomialNaturalMaps
-
-/-- Identity preserves the original primitive equations of every natural model. -/
-theorem identityLinearStateFamily_preserves (R : Type u) [CommRing R] {T : Theory.{u}}
-    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {m : T.signature.SortType → ℕ} (A : NaturalModel R T m) :
-    LinearPreservesAll (Interpretation.identity T) A A (identityLinearStateFamily R m) := by
-  intro S inst alg
-  apply (PrimitiveModelMap.preserves_iff_exists_modelHom _).2
-  let h : A.evaluate S ⟶ (Interpretation.identity T).pullback.obj (A.evaluate S) :=
-    eqToHom (congrArg (fun F : Model T ⥤ Model T => F.obj (A.evaluate S))
-      (Interpretation.pullback_identity T).symm)
-  refine ⟨h, ?_⟩
-  intro s x
-  simp only [h, Model.eqToHom_apply, identityLinearStateFamily_apply]
-  rfl
 
 namespace LinearPrimitiveBasicExamples
 

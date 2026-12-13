@@ -156,7 +156,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.MovingBasisGroup.mapRing_target,
   SHIGURE.PolynomialRealizations.NaturalLinearStateFamily.changeBasis_baseChange,
   SHIGURE.PolynomialRealizations.MovingSemanticPoint.changeBasis_baseChange,
-  MvPolynomial.totalDegree_bind₁_le_of_linear,
+  SHIGURE.PolynomialRealizations.totalDegree_bind₁_le_of_linear,
   SHIGURE.PolynomialRealizations.PolynomialBasisFamily.natural_app,
   SHIGURE.PolynomialRealizations.PolynomialBasisFamily.linearSubstitution,
   SHIGURE.PolynomialRealizations.PolynomialBasisFamily.inputMap_apply,
