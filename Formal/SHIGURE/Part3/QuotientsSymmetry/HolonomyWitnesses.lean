@@ -80,10 +80,12 @@ end UnequalFibers
 
 namespace TwoCycle
 
-/-- The forward tree edge e in Example 9.16. -/
+/-- In Example 9.16 the edge from false to true supplies the chosen path from the root to the other
+vertex. -/
 def treeEdge : false ⟶ true := ⟨rfl⟩
 
-/-- The returning edge f in Example 9.16. -/
+/-- In Example 9.16 the edge back to false completes the loop whose transport swaps the two fiber
+elements. -/
 def returnEdge : true ⟶ false := ⟨rfl⟩
 
 /-- Root zero and the tree consisting of e give the normalized choices used in Example 9.16. -/

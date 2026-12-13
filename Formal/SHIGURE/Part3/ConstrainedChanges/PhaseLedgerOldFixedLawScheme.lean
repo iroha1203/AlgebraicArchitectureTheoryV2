@@ -22,12 +22,18 @@ def oldFixedScheme : Scheme := Spec (CommRingCat.of (OldFixedRing k))
 
 variable [Algebra k R]
 
+/-- Order the named parameters as δ, μ and ρ for polynomial evaluation with the old Busy law in
+Example 8.15. -/
 private def coordinates (p : Parameters R) : Fin 3 → R :=
   Fin.cases p.delta (Fin.cases p.mu (fun _ => p.rho))
 
+/-- The defining ideal kills μδ, so every affine point satisfies the old closure equation of Example
+8.15. -/
 private theorem residual_zero : Ideal.Quotient.mk _ (oldFixedResidual k) = (0 : OldFixedRing k) :=
   Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span (by simp))
 
+/-- Old-law closure gives μδ = 0, allowing evaluation at the three named parameters of Example 8.15
+to descend to the quotient. -/
 private def evaluateOldFixed (p : OldFixedCandidate R) : OldFixedRing k →ₐ[k] R := by
   let f := MvPolynomial.aeval (R := k) (coordinates R p.val)
   have h : f (oldFixedResidual k) = 0 := by
@@ -37,6 +43,8 @@ private def evaluateOldFixed (p : OldFixedCandidate R) : OldFixedRing k →ₐ[k
     RingHom.mem_ker.mp ((Ideal.span_le.mpr
       (Set.singleton_subset_iff.mpr (RingHom.mem_ker.mpr h))) ha))
 
+/-- Read each generator under the induced algebra map to verify both inverse identities for the
+fixed-law points in Example 8.15. -/
 private theorem evaluateOldFixed_X (p : OldFixedCandidate R) (j : Fin 3) :
     evaluateOldFixed k R p (Ideal.Quotient.mk _ (MvPolynomial.X j)) = coordinates R p.val j := by
   rw [evaluateOldFixed, Ideal.Quotient.liftₐ_apply, Ideal.Quotient.lift_mk]

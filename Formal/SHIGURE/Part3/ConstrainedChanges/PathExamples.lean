@@ -43,7 +43,8 @@ variable (R : Type u) [CommRing R]
   /-- Recovered affine-interpolation coefficient. -/
   rho : R
 
-/-- Ambient idle states of Examples 8.14–8.15. -/
+/-- State space for Examples 8.14–8.15. The two ledger balances supply the input to begin before
+introducing the auxiliary busy coordinate. -/
 abbrev Idle := R × R
 
 /-- Ambient busy states retain the previously acquired value. -/
@@ -59,7 +60,8 @@ def Busy (p : Parameters R) := {x : AmbientBusy R // law R p x = 0}
 /-- Acquiring a snapshot, with its source and target phase. -/
 def begin (x : Idle R) : AmbientBusy R := (x.1, x.2, x.2)
 
-/-- Idle application of an external input. -/
+/-- Update for Example 8.14. The coefficient delta splits an external input between the two balances
+for comparison with the busy update. -/
 def applyIdle (p : Parameters R) (a : R) (x : Idle R) : Idle R :=
   (x.1 + (1 - p.delta) * a, x.2 + p.delta * a)
 
@@ -71,13 +73,15 @@ def applyBusy (p : Parameters R) (a : R) (x : AmbientBusy R) : AmbientBusy R :=
 def finish (p : Parameters R) (x : AmbientBusy R) : Idle R :=
   (x.1 + p.mu * x.2.2, x.2.1 - p.mu * ((1 - p.rho) * x.2.1 + p.rho * x.2.2))
 
-/-- The idle observation. -/
+/-- Observation for Example 8.14. Summing the balances measures the net update independently of how
+delta distributes the input. -/
 def readIdle (x : Idle R) : R := x.1 + x.2
 
 /-- The busy observation omits only the stored snapshot. -/
 def readBusy (x : AmbientBusy R) : R := x.1 + x.2.1
 
-/-- Example 8.15, first primitive substitution. -/
+/-- Substitution lemma for Example 8.15. Initializing the auxiliary coordinate to the second balance
+annihilates the busy residual for every parameter choice. -/
 theorem law_begin (p : Parameters R) (x : Idle R) : law R p (begin R x) = 0 := by
   simp [law, begin]
 
@@ -642,7 +646,8 @@ open CategoryTheory SHIGURE.SemanticChanges
 inductive PhaseSort where
   | state
 
-/-- One named unary generator. -/
+/-- Generator for the naturality test of Proposition 8.18. A single loop on the constant integer
+carrier tests which increments commute with the change of index. -/
 instance sortQuiver : Quiver PhaseSort where
   Hom _ _ := PUnit
 
@@ -837,7 +842,8 @@ theorem collapsed_not_isomorphic_subset (x : SubsetTransportTriangle (Type)) :
   have h₁ := ConcreteCategory.congr_hom inclusion true
   exact Bool.false_ne_true (hb (hx (h₀.trans h₁.symm)))
 
-/-- The empty transport domain is permitted. -/
+/-- Example for Construction 8.17. Over the identity of a singleton, the unique maps out of the
+empty domain satisfy equation (8.3). -/
 def emptyDomain : TransportTriangle (Type) where
   domain := Empty
   old := PUnit
@@ -875,7 +881,8 @@ def properDomain : TransportTriangle (Type) where
   semantic := id
   transport := ⟨fun _ => false, rfl⟩
 
-/-- The singleton inclusion is monic. -/
+/-- Domain check for Construction 8.17. The singleton gives injectivity of the map picking false,
+even though true lies outside its image. -/
 theorem properDomain_subobject : properDomain.IsSubobject := by
   apply (mono_iff_injective properDomain.inclusion).mpr
   change Function.Injective (fun _ : PUnit => false)
@@ -890,10 +897,12 @@ theorem properDomain_not_surjective : ¬ Function.Surjective properDomain.inclus
 /-- Actual accepted objects, retaining their original inclusions and lift maps. -/
 def emptyAccepted : StateTransportGroupoid (Type) := ⟨⟨emptyDomain, emptyDomain_subobject⟩⟩
 
-/-- Actual accepted identity-domain object. -/
+/-- Object for Construction 8.17. Identity inclusion and lift give a transport defined on both
+Boolean states. -/
 def identityAccepted : StateTransportGroupoid (Type) := ⟨⟨identityDomain, identityDomain_subobject⟩⟩
 
-/-- Actual accepted proper-subset object. -/
+/-- Object for Construction 8.17. The monic singleton inclusion admits a transport defined only at
+false over the same Boolean identity map. -/
 def properAccepted : StateTransportGroupoid (Type) := ⟨⟨properDomain, properDomain_subobject⟩⟩
 
 variable (B : Type u) [Category.{v} B]

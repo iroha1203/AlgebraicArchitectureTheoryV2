@@ -32,6 +32,8 @@ variable (R : Type u) [CommRing R]
 /-- The Part I model category with the single ledger as observation. -/
 abbrev SingleLedgerPartIModels := Protocol.Models (atomicAction R)
 
+/-- Apply Theorem 2.12 with the atomic action fixed to interpret the phase-only ledger and its
+comparisons in Example 8.15. -/
 private def singleLedgerProtocolEquivalence :
     Protocol (atomicAction R) ≌ SingleLedgerPartIModels R :=
   Cat.equivOfIso (Protocol.modelIso (atomicAction R))
@@ -58,6 +60,8 @@ theorem singleLedgerPartI_carrier (s : Phase R) :
     (singleLedgerPartIModel R).model.obj.carrier (.inl ((Paths.of (Phase R)).obj s)) = R :=
   rfl
 
+/-- Totality of atomic steps extends to every translated path, ensuring the single-ledger
+observation in Example 8.15 is defined. -/
 private theorem atomic_path_dom {s t : Ledger.AtomicSort R} (w : Quiver.Path s t) (x : R) :
     ((Ledger.atomic R).run w x).Dom := by
   induction w with

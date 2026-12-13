@@ -35,12 +35,16 @@ section ProductSlices
 variable {C : Type u} [Category.{v} C] {D : Type w} [Category.{z} D]
 variable (X : C) (Y : D)
 
+/-- Pair maps over two fixed objects componentwise to combine the phase and parameter observations
+of Example 8.15. -/
 private def pairOver : Over X × Over Y ⥤ Over (X, Y) where
   obj A := Over.mk (X := (X, Y)) (Y := (A.1.left, A.2.left)) (A.1.hom, A.2.hom)
   map f := Over.homMk (f.1.left, f.2.left) (Prod.hom_ext (Over.w f.1) (Over.w f.2))
   map_id _ := Over.OverMorphism.ext rfl
   map_comp _ _ := Over.OverMorphism.ext rfl
 
+/-- Split objects and commuting triangles into their two components to justify recovery of both
+observations in Example 8.15. -/
 private theorem pairOver_isEquivalence : (pairOver X Y).IsEquivalence := by
   letI : (pairOver X Y).Full := ⟨fun f =>
     ⟨(Over.homMk f.left.1 (congrArg (fun k => k.1) (Over.w f)),
@@ -58,6 +62,8 @@ private theorem pairOver_isEquivalence : (pairOver X Y).IsEquivalence := by
         · exact Category.id_comp _)⟩⟩⟩
   exact ⟨inferInstance, inferInstance, inferInstance⟩
 
+/-- Use the slice equivalence for two given targets to combine the atomic action and the parameter
+space in Example 8.15. -/
 private def pairOverEquiv : Over X × Over Y ≌ Over (X, Y) := by
   letI := pairOver_isEquivalence X Y
   exact (pairOver X Y).asEquivalence
@@ -72,6 +78,8 @@ abbrev LedgerExecution := Paths (Phase R) ⊕ Discrete (PUnit.{u+1})
 /-- The parameter sort is an execution vertex with only its identity operation. -/
 def ledgerParameterVertex : LedgerExecution R := .inr ⟨PUnit.unit⟩
 
+/-- Use the isolated parameter vertex to join a phase action and a parameter set into one execution
+functor for Theorem 2.12 in Example 8.15. -/
 private def joinLedgerActions :
     ((Paths (Phase R) ⥤ Type u) × Type u) ≌ (LedgerExecution R ⥤ Type u) :=
   ((CategoryTheory.Equivalence.refl (C := (Paths (Phase R) ⥤ Type u))).prod

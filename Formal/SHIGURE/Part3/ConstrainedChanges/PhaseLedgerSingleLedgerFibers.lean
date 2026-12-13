@@ -19,9 +19,13 @@ open CategoryTheory CategoryTheory.Limits SHIGURE.SemanticChanges
 
 variable (R : Type u) [CommRing R]
 
+/-- Take the phase-only target of an admitted change to form the single-ledger fiber in Example
+8.15. -/
 private abbrev singleTarget :=
   finishSingleLedgerChangeFunctor R ⋙ target (SingleLedgerPartIModels R)
 
+/-- Keep the parameter vertex in the target to compare the extended and single-ledger fibers of
+Example 8.15. -/
 private abbrev extendedTarget :=
   finishPartIChangeFunctor R ⋙ target (PhaseLedgerPartIModels R)
 
@@ -29,10 +33,14 @@ private abbrev extendedTarget :=
 abbrev FinishSingleLedgerEndpoint := RecordEndpointFiber
   (finishSingleLedgerChangeFunctor R) .target ⟨singleLedgerPartIModel R⟩
 
+/-- Apply the target functor to the change comparison at an admitted record to transport its marking
+in Example 8.15. -/
 private def targetOfForgottenChange (x : FinishAdmitted R) :
     (partIForgetParameters R).core.obj ((extendedTarget R).obj x) ≅ (singleTarget R).obj x :=
   (target (SingleLedgerPartIModels R)).mapIso ((finishSingleLedgerChange_comparison R).app x)
 
+/-- Lift the fixed-target isomorphism after forgetting the parameter vertex to the core for endpoint
+transport in Example 8.15. -/
 private def coreForgottenTarget :
     (partIForgetParameters R).core.obj ⟨fixedLedgerPartIModel R⟩ ≅
       (⟨singleLedgerPartIModel R⟩ : ModelGroupoid (SingleLedgerPartIModels R)) :=
@@ -68,6 +76,8 @@ theorem forgetPartIEndpointParameters_surjective :
   exact congrArg (endpointFiberObj (singleTarget R) ⟨singleLedgerPartIModel R⟩ x)
     (Iso.ext (singleLedgerPartI_core_hom_eq R _ _))
 
+/-- Lift comparisons through the Part I equivalence to the two terminal readouts to show uniqueness
+at the extended target of Example 8.15. -/
 private theorem extendedLedger_core_hom_eq
     (f g : (⟨fixedLedgerPartIModel R⟩ : ModelGroupoid (PhaseLedgerPartIModels R)) ⟶
       ⟨fixedLedgerPartIModel R⟩) : f = g := by
@@ -80,10 +90,14 @@ private theorem extendedLedger_core_hom_eq
       (Over.mkIdTerminal.hom_ext f₀.iso.hom.2 g₀.iso.hom.2))
   rw [← hf, ← hg, h]
 
+/-- Project the endpoint fiber of Construction 8.8 to its original records to detect comparisons
+after a change of target. -/
 private abbrev endpointRecords {C M : Type*} [Category* C] [Category* M]
     (F : C ⥤ M) (a : M) : EndpointFiber F a ⥤ C :=
   CategoricalPullback.π₁ _ _
 
+/-- A functor over records and onto objects is an equivalence in Construction 8.8 if maps into the
+first fixed target are unique. -/
 private theorem endpointEquivalenceOfRecords
     {C M N : Type*} [Category* C] [Category* M] [Category* N]
     {F : C ⥤ M} {G : C ⥤ N} {a : M} {b : N}
@@ -104,6 +118,8 @@ private theorem endpointEquivalenceOfRecords
     CategoryTheory.Functor.Full.of_comp_faithful K (endpointRecords G b),
     CategoryTheory.Functor.essSurj_of_surj (F := K) onto⟩
 
+/-- Forgetting the parameter vertex leaves the named record unchanged, giving the projection
+identity for the endpoint equivalence of Example 8.15. -/
 private theorem forgetPartIEndpointParameters_records :
     forgetPartIEndpointParameters R ⋙ endpointRecords (singleTarget R) ⟨singleLedgerPartIModel R⟩ =
       endpointRecords (extendedTarget R) ⟨fixedLedgerPartIModel R⟩ :=
@@ -117,6 +133,8 @@ theorem forgetPartIEndpointParameters_isEquivalence :
   intro x
   exact ⟨extendedLedger_core_hom_eq R⟩
 
+/-- Fixed coordinates make the candidate constant along endpoint comparisons, so evaluation in
+Example 8.15 can use a discrete candidate groupoid. -/
 private def singleLedgerEndpointCandidates : FinishSingleLedgerEndpoint R ⥤ CandidateGroupoid R where
   obj x := Discrete.mk (x.fst.toCandidate R)
   map f := Discrete.eqToHom (congrArg (FinishAdmitted.toCandidate R)
@@ -141,6 +159,8 @@ theorem forgetPartIEndpointParameters_evaluation :
 abbrev FinishSingleLedgerUnitFiber := ConditionalFiber
   (singleTarget R) ⟨singleLedgerPartIModel R⟩ (finishSingleLedgerEvaluation R) (finishUnitValues R)
 
+/-- Given pointwise equality of discrete evaluations, lift the endpoint functor through the chosen
+subset in Construction 8.8. -/
 private def evaluatedFiberMap
     {C D E : Type*} [Groupoid C] [Groupoid D]
     (U : C ⥤ D) (F : C ⥤ Discrete E) (G : D ⥤ Discrete E) (V : Set E)
@@ -152,6 +172,8 @@ private def evaluatedFiberMap
   map_comp f g := CategoricalPullback.hom_ext
     (CategoryTheory.Functor.map_comp U f.fst g.fst) (Subsingleton.elim _ _)
 
+/-- Lift surjectivity on endpoints through matching evaluations by reusing the selected value in
+Construction 8.8. -/
 private theorem evaluatedFiberMap_surjective
     {C D E : Type*} [Groupoid C] [Groupoid D]
     (U : C ⥤ D) (F : C ⥤ Discrete E) (G : D ⥤ Discrete E) (V : Set E)
@@ -164,6 +186,8 @@ private theorem evaluatedFiberMap_surjective
   exact congrArg (fun w => (⟨U.obj source, value, w⟩ : EvaluatedFiber G V))
     (Iso.ext (Subsingleton.elim _ _))
 
+/-- The endpoint evaluation square preserves the pair (δ, μ) needed to lift parameter forgetting to
+the unit locus in Example 8.15. -/
 private theorem forgetPartIUnitParameters_value_eq (x : FinishPartIEndpoint R) :
     (finishPartICoefficientEvaluation R).obj x =
       (finishSingleLedgerEvaluation R).obj ((forgetPartIEndpointParameters R).obj x) :=
@@ -182,10 +206,14 @@ theorem forgetPartIUnitParameters_value_iso (x : FinishPartIUnitFiber R) :
       from ((forgetPartIUnitParameters R).obj x).iso) = x.iso :=
   Iso.ext (Subsingleton.elim _ _)
 
+/-- Project the evaluated fiber to its endpoints to detect comparisons using the discrete values of
+Construction 8.8. -/
 private abbrev evaluatedRecordProjection {C E : Type*} [Groupoid C]
     (F : C ⥤ Discrete E) (V : Set E) : EvaluatedFiber F V ⥤ C :=
   CategoricalPullback.π₁ _ _
 
+/-- A map onto evaluated objects lying over an endpoint equivalence recovers all comparisons because
+the selector in Construction 8.8 is a subset. -/
 private theorem evaluatedEquivalenceOfEndpoints
     {C D E : Type*} [Groupoid C] [Groupoid D]
     {F : C ⥤ Discrete E} {G : D ⥤ Discrete E} {V : Set E}
@@ -209,6 +237,8 @@ private theorem evaluatedEquivalenceOfEndpoints
     CategoryTheory.Functor.Full.of_comp_faithful K (evaluatedRecordProjection G V),
     CategoryTheory.Functor.essSurj_of_surj (F := K) onto⟩
 
+/-- When evaluations agree pointwise, projecting the lifted map recovers the given endpoint functor
+in Construction 8.8. -/
 private theorem evaluatedFiberMap_projection
     {C D E : Type*} [Groupoid C] [Groupoid D]
     (U : C ⥤ D) (F : C ⥤ Discrete E) (G : D ⥤ Discrete E) (V : Set E)
@@ -217,6 +247,8 @@ private theorem evaluatedFiberMap_projection
       evaluatedRecordProjection F V ⋙ U :=
   rfl
 
+/-- Use preservation of the coefficient pair to identify the projection of the unit fiber map with
+endpoint forgetting in Example 8.15. -/
 private theorem forgetPartIUnitParameters_projection :
     forgetPartIUnitParameters R ⋙ evaluatedRecordProjection (finishSingleLedgerEvaluation R) (finishUnitValues R) =
       evaluatedRecordProjection (finishPartICoefficientEvaluation R) (finishUnitValues R) ⋙
@@ -224,6 +256,8 @@ private theorem forgetPartIUnitParameters_projection :
   evaluatedFiberMap_projection (forgetPartIEndpointParameters R) (finishPartICoefficientEvaluation R)
     (finishSingleLedgerEvaluation R) (finishUnitValues R) (forgetPartIUnitParameters_value_eq R)
 
+/-- Lift surjectivity of parameter forgetting to the solutions of Example 8.15 by preserving the two
+invertible coordinates. -/
 private theorem forgetPartIUnitParameters_surjective :
     Function.Surjective (forgetPartIUnitParameters R).obj :=
   evaluatedFiberMap_surjective (forgetPartIEndpointParameters R) (finishPartICoefficientEvaluation R)

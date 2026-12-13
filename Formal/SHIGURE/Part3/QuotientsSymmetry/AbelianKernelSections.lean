@@ -122,7 +122,8 @@ theorem alpha_mul (g h : H) : alpha S (g*h) = (alpha S g).comp (alpha S h) := by
   ext k
   exact act_mul_apply S a b k
 
-/-- The visible identity acts trivially on the kernel. -/
+/-- For the group sections of §9.7, lifting the unit by the unit gives the identity law for the
+action on the abelian kernel. -/
 theorem alpha_one : alpha S 1 = AddMonoidHom.id A := by
   rw [← map_one S.rightHom, alpha_over]
   ext k

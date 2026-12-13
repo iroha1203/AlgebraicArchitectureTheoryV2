@@ -16,6 +16,8 @@ namespace SHIGURE.ConstrainedChanges.PhaseLedger
 
 open CategoryTheory CategoryTheory.Limits SHIGURE.SemanticChanges
 
+/-- When the gluing isomorphism is unique, equality of both projections suffices to compare
+transported objects of Construction 8.8. -/
 private theorem pullbackObjectEq
     {A : Type u} {B : Type v} {C : Type w}
     [Category* A] [Category* B] [Category* C]
@@ -32,6 +34,8 @@ private theorem pullbackObjectEq
 
 variable (R : Type u) [CommRing R]
 
+/-- Both fixed readouts are terminal in their slices, forcing the ledger identification of Example
+8.15 to be unique. -/
 private theorem fixedLedgerCore_hom_eq
     (f g : (⟨fixedLedgerModel R⟩ : ModelGroupoid (NamedPhaseModels R)) ⟶ ⟨fixedLedgerModel R⟩) :
     f = g :=
@@ -64,13 +68,19 @@ theorem finishUnit_object_ext {x y : FinishUnitFiber R} (h : x.fst.fst = y.fst.f
   exact pullbackObjectEq he (congrArg Discrete.mk hs)
     ⟨fun f g => Iso.ext (Subsingleton.elim _ _)⟩
 
+/-- Use uniqueness of comparisons fixing the named coordinates in Example 8.15 to compare arrows of
+admitted records. -/
 private theorem admittedHom_eq {x y : FinishAdmitted R} (f g : x ⟶ y) : f = g :=
   ObjectProperty.hom_ext (finishAdmissible R finishRuleShape.outputType)
     ((inferInstanceAs (Subsingleton (FinishComparison R x.obj y.obj))).elim f.hom g.hom)
 
+/-- For the fixed target in Example 8.15, uniqueness of record comparisons and of point maps
+determines each endpoint arrow. -/
 private theorem finishEndpointHom_eq {x y : FinishEndpoint R} (f g : x ⟶ y) : f = g :=
   CategoricalPullback.hom_ext (admittedHom_eq R f.fst g.fst) (Subsingleton.elim _ _)
 
+/-- Use discreteness of the selected unit values and uniqueness of endpoint arrows to check
+coefficient coherence in Example 8.15. -/
 private theorem finishUnitHom_eq {x y : FinishUnitFiber R} (f g : x ⟶ y) : f = g :=
   CategoricalPullback.hom_ext (finishEndpointHom_eq R f.fst g.fst) (Subsingleton.elim _ _)
 

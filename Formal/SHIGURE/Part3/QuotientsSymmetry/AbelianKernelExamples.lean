@@ -11,14 +11,15 @@ namespace SHIGURE.AbelianKernelLifts
 noncomputable section
 attribute [local instance] Graph.toQuiver
 
-/-- One named loop at a single vertex. -/
+/-- Example 9.24 uses one vertex and one loop to test both extensions on the same graph. -/
 def squareGraph : Graph where
   Vertex := Unit
   Edge := Unit
   src _ := ()
   dst _ := ()
 
-/-- The square of the loop equals the empty path. -/
+/-- The Law of Example 9.24 compares two traversals with the empty path, reducing lift existence to
+a square equation. -/
 def squareLaws : Laws squareGraph where
   Rel := Unit
   src _ := ()
@@ -48,10 +49,12 @@ namespace CyclicFour
 abbrev C4 := Multiplicative (ZMod 4)
 /-- The cyclic group of order two in multiplicative notation. -/
 abbrev C2 := Multiplicative (ZMod 2)
-/-- Reduction of cyclic coordinates modulo two. -/
+/-- Example 9.24 uses divisibility of four by two to define the visible projection in cyclic
+coordinates. -/
 def π : C4 →* C2 := (ZMod.castHom (by decide : 2 ∣ 4) (ZMod 2)).toAddMonoidHom.toMultiplicative
 
-/-- Embed the kernel generator as two modulo four. -/
+/-- In Example 9.24 the cyclic kernel generator maps to two modulo four, the defect of the chosen
+lift. -/
 def inclusion : C2 →* C4 where
   toFun x := .ofAdd (if x.toAdd = 0 then 0 else 2)
   map_one' := by decide
@@ -66,7 +69,8 @@ theorem inclusion_exact : inclusion.range = π.ker := by
   ext x
   change (∃ k : C2, inclusion k = x) ↔ π x = 1
   fin_cases x <;> decide
-/-- Reduction modulo two is surjective. -/
+/-- The residues zero and one supply the preimages required by the cyclic group extension in Example
+9.24. -/
 theorem projection_surjective : Function.Surjective π := by
   intro x
   fin_cases x
@@ -83,7 +87,8 @@ def visible : squareGraph.Edge → C2 := fun _ => .ofAdd 1
 /-- The specified original group element above the nontrivial visible loop. -/
 def reference : Reference extension visible := ⟨fun _ => .ofAdd 1, fun _ => by change π (.ofAdd 1) = .ofAdd 1; decide⟩
 
-/-- The visible nonidentity element has square one. -/
+/-- In Example 9.24 the residue one modulo two satisfies the loop Law, so Theorem 9.23 applies to
+the cyclic defect. -/
 theorem lawful : Satisfies squareLaws visible := by
   intro f
   simp only [squareLaws, visible, word_appendEdge, word_nil, mul_one]
@@ -179,11 +184,13 @@ theorem cyclicFour_law_and_gauge_instances :
 end CyclicFour
 
 namespace SymmetricThree
-/-- The full permutation group of three symbols. -/
+/-- Example 9.24 uses permutations of three symbols to compute lifts by multiplying a transposition
+by kernel elements. -/
 abbrev S3 := Equiv.Perm (Fin 3)
 /-- Additive coordinates for the cyclic kernel, in multiplicative notation. -/
 abbrev C3 := Multiplicative (ZMod 3)
-/-- The sign homomorphism to the two integer units. -/
+/-- The sign projection in Example 9.24 represents the visible group by integer units so odd
+permutations lie over −1. -/
 abbrev π : S3 →* ℤˣ := Equiv.Perm.sign
 
 /-- The three-cycle generating the alternating subgroup. -/
@@ -230,13 +237,15 @@ def extension : GroupExtension C3 S3 ℤˣ :=
 /-- Assign the nonidentity visible element to the named loop. -/
 def visible : squareGraph.Edge → ℤˣ := fun _ => -1
 
-/-- The chosen transposition has negative sign. -/
+/-- The distinct symbols zero and one make their swap a reference lift of the negative unit in
+Example 9.24. -/
 theorem reference_sign : π transposition = -1 := Equiv.Perm.sign_swap (by decide : (0 : Fin 3) ≠ 1)
 
 /-- The specified original group element above the nontrivial visible loop. -/
 def reference : Reference extension visible := ⟨fun _ => transposition, fun _ => reference_sign⟩
 
-/-- The visible nonidentity element has square one. -/
+/-- The square of −1 verifies the visible Law needed to compute the sign extension defect in Example
+9.24. -/
 theorem lawful : Satisfies squareLaws visible := by intro f; simp [squareLaws, visible, word_appendEdge, word_nil]
 
 /-- Example 9.24(b). Conjugation negates kernel coordinates; the degree-zero differential doubles them. -/

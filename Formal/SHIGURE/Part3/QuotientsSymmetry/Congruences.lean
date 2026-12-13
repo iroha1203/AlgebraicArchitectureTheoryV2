@@ -58,7 +58,8 @@ instance category : Category (UnarySystem E O) where
   comp_id := by intros; apply Hom.ext; rfl
   assoc := by intros; apply Hom.ext; rfl
 
-/-- The identity acts identically on states. -/
+/-- This evaluation rule for §9.2 reduces an identity comparison to the identity function on the
+given state set. -/
 @[simp] theorem id_toFun (A : UnarySystem E O) (x : A.State) :
     (𝟙 A : Hom A A).toFun x = x := rfl
 
@@ -122,7 +123,8 @@ theorem word_append (A : UnarySystem E O) (v w : List E) (x : A.State) :
   | nil => rfl
   | cons e v ih => exact ih _
 
-/-- A semantic arrow preserves every operation word. -/
+/-- For Theorem 9.5, induction extends commutation with each named operation to the words whose Laws
+descend to quotients. -/
 theorem Hom.word_comm {A B : UnarySystem E O} (f : A ⟶ B) (w : List E) (x : A.State) :
     f.toFun (A.word w x) = B.word w (f.toFun x) := by
   induction w generalizing x with
@@ -210,7 +212,7 @@ namespace OperationCongruence
 
 variable {A}
 
-/-- Congruences can be applied as relations. -/
+/-- This coercion exposes the setoid relation for the pairwise inclusion tests of Definition 9.1. -/
 instance : CoeFun (OperationCongruence A) (fun _ => A.State → A.State → Prop) :=
   ⟨fun θ => θ.toSetoid⟩
 
@@ -246,12 +248,14 @@ instance : CompleteLattice (OperationCongruence A) :=
 theorem le_iff {θ φ : OperationCongruence A} :
     θ ≤ φ ↔ ∀ x y, θ x y → φ x y := Iff.rfl
 
-/-- Congruence equality is equality of related pairs. -/
+/-- For the lattice in Definition 9.1, setoid extensionality reduces equality proofs to checking
+each pair in both directions. -/
 theorem ext_rel {θ φ : OperationCongruence A} (h : ∀ x y, θ x y ↔ φ x y) : θ = φ := by
   apply OperationCongruence.ext
   exact Setoid.ext h
 
-/-- The least congruence is equality. -/
+/-- Equality is stable under every operation, giving the pairwise test for the empty join in
+Definition 9.1. -/
 theorem bot_iff (x y : A.State) : (⊥ : OperationCongruence A) x y ↔ x = y := by
   constructor
   · intro h
@@ -262,7 +266,8 @@ theorem bot_iff (x y : A.State) : (⊥ : OperationCongruence A) x y ↔ x = y :=
   · rintro rfl
     exact (⊥ : OperationCongruence A).toSetoid.refl' x
 
-/-- The greatest congruence relates all states. -/
+/-- The empty intersection in Definition 9.1 admits every pair, as needed to test the universal
+relation in Example 9.3. -/
 theorem top_iff (x y : A.State) : (⊤ : OperationCongruence A) x y ↔ True := by
   constructor
   · intro _; trivial

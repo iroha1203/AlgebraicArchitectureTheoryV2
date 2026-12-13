@@ -92,7 +92,8 @@ def partialImageInclusion (N : CommutingIdempotent (PartialUnarySystem E O)) :
   operation_comm _ _ _ := rfl
   observe_comm _ := rfl
 
-/-- Inclusion forgets the image witness. -/
+/-- This simplification for Theorem 9.21 reduces evaluation of the image section to the underlying
+state fixed by the idempotent. -/
 @[simp] theorem partialImageInclusion_toFun (N : CommutingIdempotent (PartialUnarySystem E O))
     (x : N.partialImageSystem.State) : N.partialImageInclusion.toFun x = x.val := rfl
 

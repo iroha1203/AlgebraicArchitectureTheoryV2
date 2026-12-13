@@ -22,7 +22,8 @@ namespace SHIGURE.QuotientsSymmetry
 
 variable {E O : Type u} (A : UnarySystem E O)
 
-/-- A concrete finite table of state pairs. -/
+/-- Both iterations in §9.2 represent relations as finite sets of state pairs so cardinality
+measures progress. -/
 abbrev PairTable := Finset (A.State × A.State)
 
 /-- Chapter 9.2's finite iteration argument: every nonstationary step raises
@@ -83,7 +84,8 @@ def finitePairBound : ℕ := Fintype.card (A.State × A.State)
 def finiteGeneratedTable (r : PairTable A) : PairTable A :=
   finiteCongruenceSequence A r (finitePairBound A)
 
-/-- Saturation is an ascending chain of pair tables. -/
+/-- Each saturation step in §9.2 retains all previous pairs, making cardinality grow strictly until
+the table stabilizes. -/
 theorem finiteCongruenceSequence_mono (r : PairTable A) :
     Monotone (finiteCongruenceSequence A r) := by
   apply monotone_nat_of_le_succ
@@ -153,7 +155,8 @@ def finiteObservationStep (r : PairTable A) : PairTable A :=
   Finset.univ.filter fun p => A.observe p.1 = A.observe p.2 ∧
     ∀ e : E, (A.operation e p.1, A.operation e p.2) ∈ r
 
-/-- Chapter 9.2's descending sequence `θ₀=ker o`. -/
+/-- With decidable observation equality, §9.2 starts from the observation kernel and checks every
+named successor at each step. -/
 def finiteObservationSequence : ℕ → PairTable A
   | 0 => finiteCurrentObservationTable A
   | n + 1 => finiteObservationStep A (finiteObservationSequence n)
@@ -162,7 +165,8 @@ def finiteObservationSequence : ℕ → PairTable A
 def finiteObservationTable : PairTable A :=
   finiteObservationSequence A (finitePairBound A)
 
-/-- Observation refinement is a descending chain. -/
+/-- In §9.2 monotonicity of the successor test propagates the first inclusion, bounding strict
+refinements by the number of pairs. -/
 theorem finiteObservationSequence_antitone : Antitone (finiteObservationSequence A) := by
   have stepMono : Monotone (finiteObservationStep A) := by
     intro r t h p hp

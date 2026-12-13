@@ -57,20 +57,23 @@ structure TotalHom (A B : TotalModel O) where
   natural : ∀ {s t} (f : s ⟶ t) x, map t (A.act f x) = B.act f (map s x)
   observation : ∀ s x, B.observe s (map s x) = A.observe s x
 
-/-- Identity preserving map. -/
+/-- The identity at each sort supplies the unit for total model maps in Construction 9.25, fixing
+every observation. -/
 def TotalHom.id (A : TotalModel O) : TotalHom A A where
   map _ := _root_.id
   natural _ _ := rfl
   observation _ _ := rfl
 
-/-- Composite preserving map. -/
+/-- In Construction 9.25 each map commutes with paths and preserves observations, so both equations
+pass to sortwise composition. -/
 def TotalHom.comp {A B D : TotalModel O} (f : TotalHom A B) (g : TotalHom B D) :
     TotalHom A D where
   map s := g.map s ∘ f.map s
   natural p x := by rw [Function.comp_apply, f.natural, g.natural]; rfl
   observation s x := by rw [Function.comp_apply, g.observation, f.observation]
 
-/-- The ordinary category of observed actions. -/
+/-- Construction 9.25 tests terminality among total actions with fixed observation sets and maps
+preserving paths and observations. -/
 instance : Category (TotalModel O) where
   Hom := TotalHom
   id := TotalHom.id
@@ -101,13 +104,15 @@ def omegaModel : TotalModel O where
   act_comp _ _ _ := by funext t f; simp [residual, Category.assoc]
   observe s b := b s (𝟙 s)
 
-/-- Construction 9.25: all-word behavior map. -/
+/-- The action Laws in Construction 9.25 make observation after each path a morphism into the model
+of residuals. -/
 def behavior (A : TotalModel O) : A ⟶ omegaModel (O := O) where
   map s x t f := A.observe t (A.act f x)
   natural f x := by funext r g; exact congrArg (A.observe r) (A.act_comp f g x).symm
   observation s x := congrArg (A.observe s) (A.act_id s x)
 
-/-- API for evaluating the behavior map. -/
+/-- This coordinate rule for Construction 9.25 reduces comparison of behaviors along a typed path to
+observed state values. -/
 theorem behavior_apply (A : TotalModel O) {s t : C} (x : A.State s) (f : s ⟶ t) :
     (behavior A).map s x t f = A.observe t (A.act f x) := rfl
 
@@ -200,7 +205,8 @@ theorem PartialHom.dom_iff {A B : PartialModel O} (h : PartialHom A B)
     (A.act f x).Dom ↔ (B.act f (h.map s x)).Dom := by
   exact Iff.of_eq (congrArg Part.Dom (h.natural f x))
 
-/-- Identity compatibility for partial actions. -/
+/-- The identity law for `Part.map` verifies naturality even for undefined paths in Construction
+9.25. -/
 theorem partial_id_natural (A : PartialModel O) {s t : C} (f : s ⟶ t)
     (x : A.State s) : (A.act f x).map id = A.act f x := by
   exact Part.map_id' (fun _ => rfl) _
@@ -211,20 +217,23 @@ theorem partial_comp_natural {A B D : PartialModel O}
     (A.act p x).map (g.map t ∘ f.map t) = D.act p (g.map s (f.map s x)) := by
   rw [← Part.map_map, f.natural, g.natural]
 
-/-- Identity domain-reflecting preserving map. -/
+/-- In Construction 9.25 the sortwise identity fixes observations and leaves each partial result
+intact, including its domain. -/
 def PartialHom.id (A : PartialModel O) : PartialHom A A where
   map _ := _root_.id
   natural := partial_id_natural A
   observation _ _ := rfl
 
-/-- Composite domain-reflecting preserving map. -/
+/-- The two `Part.map` equations compose to retain domain reflection for the partial model maps in
+Construction 9.25. -/
 def PartialHom.comp {A B D : PartialModel O} (f : PartialHom A B) (g : PartialHom B D) :
     PartialHom A D where
   map s := g.map s ∘ f.map s
   natural := partial_comp_natural f g
   observation s x := by rw [Function.comp_apply, g.observation, f.observation]
 
-/-- The category used by partial terminality. -/
+/-- In Construction 9.25 arrows into the terminal partial model must reflect domains, so they cannot
+add executable paths. -/
 instance : Category (PartialModel O) where
   Hom := PartialHom
   id := PartialHom.id
@@ -258,19 +267,22 @@ theorem PartialOmega.ext {s : C} {a b : PartialOmega O s}
       cases v
       rfl
 
-/-- The residual domain contains the empty path. -/
+/-- In Construction 9.25 executability of the chosen prefix supplies the empty continuation required
+for a residual. -/
 theorem partial_residual_id {s t : C} (b : PartialOmega O s)
     (f : s ⟶ t) (hf : b.domain f) : b.domain (f ≫ 𝟙 t) := by
   simpa only [Category.comp_id] using hf
 
-/-- Prefix closure descends to residual domains. -/
+/-- Associativity lets the original prefix closure in Construction 9.25 remove the last step of a
+residual path. -/
 theorem partial_residual_prefix {s t : C} (b : PartialOmega O s) (f : s ⟶ t)
     {r q : C} (g : t ⟶ r) (h : r ⟶ q) :
     b.domain (f ≫ (g ≫ h)) → b.domain (f ≫ g) := by
   intro hfg
   exact b.prefix_closed (f ≫ g) h (by simpa only [Category.assoc] using hfg)
 
-/-- The concrete residual data `(D_f,value_f)`. -/
+/-- For an enabled path in Construction 9.25, precomposition gives the domain and observations of
+the residual behavior. -/
 def partialResidual {s t : C} (b : PartialOmega O s)
     (f : s ⟶ t) (hf : b.domain f) : PartialOmega O t where
   domain g := b.domain (f ≫ g)
@@ -332,7 +344,8 @@ theorem partialOmegaAct_comp {s t r : C} (f : s ⟶ t) (g : t ⟶ r) :
   · intro h k
     exact residual_comp b f g k.1 h
 
-/-- The final partial model, Construction 9.25. -/
+/-- Construction 9.25 uses residuals as partial operations and the required empty path to read the
+current observation. -/
 def partialOmegaModel : PartialModel O where
   State := PartialOmega O
   act := partialOmegaAct
@@ -540,7 +553,8 @@ def wordModel (h : ∀ s, I s → Omega O s) : TotalModel O where
   act_comp _ _ _ := by simp [Category.assoc]
   observe t a := h a.1 a.2.1 t a.2.2
 
-/-- Named initial states in the total word model. -/
+/-- Proposition 9.26 pairs each name with its identity path so word evaluation begins at the
+designated state. -/
 def wordInitial (h : ∀ s, I s → Omega O s) (s : C) (a : I s) :
     (wordModel I h).State s := ⟨s, a, 𝟙 s⟩
 
@@ -572,7 +586,8 @@ theorem initial_mem_reachable (h : ∀ s, I s → Omega O s) (s : C) (a : I s) :
     reachableBehaviors I h s (h s a) := by
   exact ⟨s, a, 𝟙 s, (omegaModel (O := O)).act_id s _⟩
 
-/-- Named states of the minimal total realization. -/
+/-- Taking the residual along the identity places each prescribed behavior among the named states of
+Proposition 9.26. -/
 def minimalInitial (h : ∀ s, I s → Omega O s) (s : C) (a : I s) :
     (minimalModel I h).State s := ⟨h s a, initial_mem_reachable I h s a⟩
 
@@ -580,7 +595,8 @@ def minimalInitial (h : ∀ s, I s → Omega O s) (s : C) (a : I s) :
 def TotalReachable (A : TotalModel O) (i : ∀ s, I s → A.State s) : Prop :=
   ∀ (t : C) (x : A.State t), ∃ (s : C) (a : I s) (w : s ⟶ t), A.act w (i s a) = x
 
-/-- The initial behavior condition for realizations. -/
+/-- Proposition 9.26 fixes each name's entire behavior so evaluation of words preserves the
+prescribed observations. -/
 def TotalRealizes (A : TotalModel O) (i : ∀ s, I s → A.State s)
     (h : ∀ s, I s → Omega O s) : Prop :=
   ∀ s a, (behavior A).map s (i s a) = h s a
@@ -649,7 +665,8 @@ theorem reach_behavior_eq_residual (A : TotalModel O) (i : ∀ s, I s → A.Stat
     (behavior A).map t (reach I A i t a) = residual a.2.2 (h a.1 a.2.1) := by
   exact ((behavior A).natural a.2.2 _).trans (congrArg (residual a.2.2) (hi _ _))
 
-/-- The minimal image separates states by behavior. -/
+/-- For Proposition 9.26, behavior on the total residual image is the subtype inclusion, giving
+separation at each sort. -/
 theorem minimalModel_behavior_injective (h : ∀ s, I s → Omega O s) (t : C) :
     Function.Injective ((behavior (minimalModel I h)).map t) := by
   intro x y e
@@ -721,7 +738,8 @@ def partialWordAct (h : ∀ s, I s → PartialOmega O s) {s t : C} (f : s ⟶ t)
     PartialWord I h s →. PartialWord I h t := fun a =>
   ⟨(h a.1 a.2.1).domain (a.2.2.1 ≫ f), fun hf => ⟨a.1, a.2.1, a.2.2.1 ≫ f, hf⟩⟩
 
-/-- Empty word operation on partial words. -/
+/-- The stored executability of each word in Proposition 9.26 makes extension by the identity
+everywhere defined. -/
 theorem partialWordAct_id (h : ∀ s, I s → PartialOmega O s) (s : C) :
     partialWordAct I h (𝟙 s) = PFun.id _ := by
   funext a
@@ -756,7 +774,8 @@ def partialWordModel (h : ∀ s, I s → PartialOmega O s) : PartialModel O wher
   act_comp := partialWordAct_comp I h
   observe _ a := (h a.1 a.2.1).value a.2.2.1 a.2.2.2
 
-/-- Named empty words in the partial word model. -/
+/-- Every prescribed partial behavior contains the identity, so each name starts with an executable
+word in Proposition 9.26. -/
 def partialWordInitial (h : ∀ s, I s → PartialOmega O s) (s : C) (a : I s) :
     (partialWordModel I h).State s := ⟨s, a, 𝟙 s, (h s a).id_mem⟩
 
@@ -780,12 +799,14 @@ theorem partial_reachable_closed (h : ∀ s, I s → PartialOmega O s) {s t : C}
   rcases b with ⟨b, v,a,w,hw,rfl⟩
   exact ⟨v,a,w ≫ f,hf,residual_comp _ w f hw hf⟩
 
-/-- Actual operation on the partial minimal carrier. -/
+/-- Proposition 9.26 restricts the residual action to reachable behaviors since any enabled
+continuation extends the witnessing word. -/
 def partialMinimalAct (h : ∀ s, I s → PartialOmega O s) {s t : C} (f : s ⟶ t) :
     partialReachableBehaviors I h s →. partialReachableBehaviors I h t := fun b =>
   ⟨b.1.domain f, fun hf => ⟨partialResidual b.1 f hf, partial_reachable_closed I h f b hf⟩⟩
 
-/-- Identity Law on the partial minimal carrier. -/
+/-- In Proposition 9.26 the empty path belongs to every residual domain and fixes its behavior,
+giving the minimal model unit. -/
 theorem partialMinimalAct_id (h : ∀ s, I s → PartialOmega O s) (s : C) :
     partialMinimalAct I h (𝟙 s) = PFun.id _ := by
   funext b
@@ -793,7 +814,8 @@ theorem partialMinimalAct_id (h : ∀ s, I s → PartialOmega O s) (s : C) :
   intro h _
   exact Subtype.ext (residual_id _ h)
 
-/-- Composition Law on the partial minimal carrier. -/
+/-- Prefix closure gives equal domains and iterated residuals give equal values for composition in
+Proposition 9.26. -/
 theorem partialMinimalAct_comp (h : ∀ s, I s → PartialOmega O s) {s t r : C}
     (f : s ⟶ t) (g : t ⟶ r) :
     partialMinimalAct I h (f ≫ g) = (partialMinimalAct I h g).comp (partialMinimalAct I h f) := by
@@ -849,7 +871,8 @@ theorem partial_reach_is_morphism (A : PartialModel O) (i : ∀ s, I s → A.Sta
     rw [A.act_id] at hm'
     exact Part.mem_some_iff.mp hm'
 
-/-- Reachable states in a partial realization. -/
+/-- For Proposition 9.26, membership in a path result requires an executable word from a named state
+before taking the quotient. -/
 def partialReachableStates (A : PartialModel O) (i : ∀ s, I s → A.State s) (t : C) : Set (A.State t) :=
   {x | ∃ (s : C) (a : I s) (w : s ⟶ t), x ∈ A.act w (i s a)}
 
@@ -881,7 +904,8 @@ theorem partial_reachable_quotient_equiv (A : PartialModel O)
   exact ⟨(Setoid.quotientKerEquivRange _).trans
     (Equiv.setCongr (partial_image_eq I A i h hi t))⟩
 
-/-- The partial minimal image is reachable. -/
+/-- Each state of the partial image in Proposition 9.26 carries the name and enabled path witnessing
+its reachability. -/
 theorem partialMinimalModel_reachable (h : ∀ s, I s → PartialOmega O s) :
     PartialReachable I (partialMinimalModel I h) (partialMinimalInitial I h) := by
   intro t b
@@ -1007,18 +1031,21 @@ def totalQuotientAct (A : TotalModel O) {s t : C} (f : s ⟶ t) :
     Quotient (totalBehaviorSetoid A s) → Quotient (totalBehaviorSetoid A t) :=
   Quotient.map (A.act f) (total_quotient_act_respects A f)
 
-/-- Actual quotient observation. -/
+/-- Agreement on the empty path lets the current observation descend to total behavior classes in
+Proposition 9.26. -/
 def totalQuotientObserve (A : TotalModel O) (s : C) :
     Quotient (totalBehaviorSetoid A s) → O s :=
   Quotient.lift (A.observe s) (total_quotient_observe_respects A s)
 
-/-- Identity action on quotient states. -/
+/-- For Proposition 9.26, applying the class map to the original identity Law verifies the unit on
+total classes. -/
 theorem totalQuotientAct_id (A : TotalModel O) (s : C)
     (x : Quotient (totalBehaviorSetoid A s)) : totalQuotientAct A (𝟙 s) x = x := by
   induction x using Quotient.inductionOn with
   | _ x => exact congrArg (Quotient.mk _) (A.act_id s x)
 
-/-- Composition action on quotient states. -/
+/-- The total quotient of Proposition 9.26 inherits path composition by applying the class map to
+the Law on representatives. -/
 theorem totalQuotientAct_comp (A : TotalModel O) {s t r : C}
     (f : s ⟶ t) (g : t ⟶ r) (x : Quotient (totalBehaviorSetoid A s)) :
     totalQuotientAct A (f ≫ g) x = totalQuotientAct A g (totalQuotientAct A f x) := by
@@ -1118,7 +1145,8 @@ theorem partial_quotient_act_respects (A : PartialModel O) {s t : C} (f : s ⟶ 
   have hv := Part.get_eq_get_of_eq ((A.act f x).map ((partialBehavior A).map t)) hx e
   exact Quotient.sound hv
 
-/-- Actual partial operation on observation classes. -/
+/-- In Proposition 9.26 equal partial behaviors agree on executability and successor classes,
+allowing the action to descend. -/
 def partialQuotientAct (A : PartialModel O) {s t : C} (f : s ⟶ t) :
     Quotient (partialBehaviorSetoid A s) →. Quotient (partialBehaviorSetoid A t) :=
   Quotient.lift (fun x => (A.act f x).map (Quotient.mk (partialBehaviorSetoid A t)))
@@ -1132,12 +1160,14 @@ theorem partial_quotient_observe_respects (A : PartialModel O) (s : C)
     ((congrArg (fun b : PartialOmega O s => b.value (𝟙 s) b.id_mem) h).trans
       ((partialBehavior A).observation s y))
 
-/-- Actual observation on partial behavior classes. -/
+/-- The empty path belongs to every partial domain, so its value defines the observation on each
+class in Proposition 9.26. -/
 def partialQuotientObserve (A : PartialModel O) (s : C) :
     Quotient (partialBehaviorSetoid A s) → O s :=
   Quotient.lift (A.observe s) (partial_quotient_observe_respects A s)
 
-/-- Identity Law of the partial quotient. -/
+/-- The original unit returns a defined result on every representative, giving the partial quotient
+unit in Proposition 9.26. -/
 theorem partialQuotientAct_id (A : PartialModel O) (s : C) :
     partialQuotientAct A (𝟙 s) = PFun.id _ := by
   funext z
@@ -1182,7 +1212,8 @@ def partialReachableAct (I : C → Type u) (A : PartialModel O)
   ⟨(A.act f x.1).Dom, fun hx =>
     ⟨(A.act f x.1).get hx, partial_reachable_state_closed I A i f x hx⟩⟩
 
-/-- Identity Law on reachable partial states. -/
+/-- For Proposition 9.26, injectivity of the reachable subtype inclusion transfers the ambient
+partial identity Law. -/
 theorem partialReachableAct_id (I : C → Type u) (A : PartialModel O)
     (i : ∀ s, I s → A.State s) (s : C) : partialReachableAct I A i (𝟙 s) = PFun.id _ := by
   funext x
@@ -1190,7 +1221,8 @@ theorem partialReachableAct_id (I : C → Type u) (A : PartialModel O)
   change (A.act (𝟙 s) x.1) = Part.some x.1
   rw [A.act_id, PFun.id_apply]
 
-/-- Composition Law on reachable partial states. -/
+/-- The reachable inclusion reflects equality of partial results, transferring composition with its
+domains in Proposition 9.26. -/
 theorem partialReachableAct_comp (I : C → Type u) (A : PartialModel O)
     (i : ∀ s, I s → A.State s) {s t r : C} (f : s ⟶ t) (g : t ⟶ r) :
     partialReachableAct I A i (f ≫ g) =
@@ -1201,7 +1233,8 @@ theorem partialReachableAct_comp (I : C → Type u) (A : PartialModel O)
   rw [A.act_comp]
   rfl
 
-/-- The reachable partial submodel. -/
+/-- Proposition 9.26 restricts observations and enabled actions to states reached from the given
+names before forming behavior classes. -/
 def partialReachableModel (I : C → Type u) (A : PartialModel O)
     (i : ∀ s, I s → A.State s) : PartialModel O where
   State t := ↥(partialReachableStates I A i t)
@@ -1352,7 +1385,8 @@ theorem linear_kernel_invariant (A : LinearRealization (R := R) E J Q)
   rw [A.act_comp] at eqn
   exact eqn
 
-/-- Behavior restricted to the reachable module. -/
+/-- Restricting linear behavior to the span of propagated inputs in §9.8 gives the map whose kernel
+defines the observation quotient. -/
 def restrictedLinearBehavior (A : LinearRealization (R := R) E J Q) (s : C) :=
   (linearBehavior A s).domRestrict (reachableSubmodule A s)
 
@@ -1400,7 +1434,8 @@ theorem linear_input_mem (A : LinearRealization (R := R) E J Q) (s : C) (x : J s
   have hx := path_input_mem A (𝟙 s) x
   rwa [A.act_id, LinearMap.id_apply] at hx
 
-/-- The input map to the reachable carrier. -/
+/-- The identity path puts every input in the reachable submodule, so the linear quotient of §9.8
+inherits an input map. -/
 def reachableLinearInput (A : LinearRealization (R := R) E J Q) (s : C) :
     J s →ₗ[R] reachableSubmodule A s where
   toFun x := ⟨A.input s x, linear_input_mem A s x⟩

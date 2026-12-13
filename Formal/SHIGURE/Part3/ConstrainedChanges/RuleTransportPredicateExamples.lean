@@ -39,8 +39,8 @@ theorem integer_cancellation_preservesRuleRelations :
   cases relation
   rw [Groupoid.comp_inv]
 
-/-- API for detecting raw positive generators with the existing mathlib
-free-groupoid lift. It makes no assumption about designated relations. -/
+/-- Detection lemma for Definition 8.1. Computing the free lift on a positive generator exposes
+integer negation before testing whether the collapse relation is preserved. -/
 private theorem transported_free_generator {V D : Type*} [Quiver V] [Groupoid D]
     (F : V ⥤q D) {x y : V} (e : x ⟶ y) :
     (Quiver.FreeGroupoid.lift F).map ((Quiver.FreeGroupoid.of V).map e) = F.map e := by

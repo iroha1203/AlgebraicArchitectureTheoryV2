@@ -20,7 +20,8 @@ abbrev system : UnarySystem Unit (Fin 2) where
   operation _ x := if x = 0 then 0 else 2
   observe x := if x = 2 then 1 else 0
 
-/-- Example 9.3's single identification request. -/
+/-- Example 9.3 asks to merge zero and one because their current observations agree before the
+operation is applied. -/
 def requirement (x y : system.State) : Prop := x = 0 ∧ y = 1
 
 /-- Current observation equality is not stable under the operation. -/
@@ -30,7 +31,8 @@ theorem current_kernel_not_stable :
   intro h
   exact (by decide : (0 : Fin 2) ≠ 1) (h () 0 1 (by decide))
 
-/-- All future observations separate all three states. -/
+/-- The empty word and the single operation suffice to compute the upper bound of (9.3) in Example
+9.3. -/
 theorem observation_eq_bot : observationCongruence system = ⊥ := by
   apply OperationCongruence.ext_rel
   intro x y
@@ -43,7 +45,8 @@ theorem observation_eq_bot : observationCongruence system = ⊥ := by
   · rintro rfl
     exact (observationCongruence system).toSetoid.refl' x
 
-/-- Closing the requested pair identifies every state. -/
+/-- In Example 9.3 stability adds the pair (0, 2) to (0, 1), forcing the lower bound of (9.3) to be
+universal. -/
 theorem generated_eq_top : generated system requirement = ⊤ := by
   have h01 : generated system requirement 0 1 :=
     requirement_le_generated system requirement 0 1 ⟨rfl, rfl⟩
@@ -63,7 +66,8 @@ end ThreeStateExample
 
 namespace ThreeStateExample
 
-/-- Example 9.3's requested repair does not exist. -/
+/-- Theorem 9.5 rules out the repair in Example 9.3 because the generated relation is universal and
+behavior separates zero from one. -/
 theorem no_quotient_repair : ¬ Nonempty (QuotientRepair system requirement) := by
   intro h
   have hle := (quotientRepair_nonempty_iff system requirement).mp h

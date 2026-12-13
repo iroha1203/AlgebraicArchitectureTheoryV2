@@ -20,13 +20,15 @@ abbrev system : UnarySystem Unit Unit where
   operation _ := Bool.not
   observe _ := ()
 
-/-- The one-point observed quotient model. -/
+/-- Example 9.9 gives the singleton the identity operation, forcing any preserving section to select
+a fixed point. -/
 abbrev quotientSystem : UnarySystem Unit Unit where
   State := Unit
   operation _ := id
   observe := id
 
-/-- The concrete quotient map of Example 9.9. -/
+/-- The constant observation in Example 9.9 lets the map collapsing both swapped states serve as a
+quotient repair. -/
 def quotientMap : system ⟶ quotientSystem where
   toFun _ := ()
   operation_comm _ _ := rfl

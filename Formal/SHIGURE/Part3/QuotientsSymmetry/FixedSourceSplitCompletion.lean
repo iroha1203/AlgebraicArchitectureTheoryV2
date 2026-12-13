@@ -109,7 +109,8 @@ theorem sourceCompletion_hom_ext {S : C} {D D' : SourceSplitCompletion S}
     · exact h
   · exact Subsingleton.elim _ _
 
-/-- API for fixed-source splittings: quotient evaluation preserves all actual comparisons. -/
+/-- With the source fixed in §9.3, evaluation recovers the quotient component needed to reconstruct
+a diagram isomorphism. -/
 @[simps]
 def fixedSourceTarget (S : C) : FixedSourceSplitting S ⥤ C where
   obj Z := Z.target

@@ -41,17 +41,25 @@ def singleLedgerUnitEquivalence : FinishPartIUnitFiber R ≌ FinishSingleLedgerU
   letI := forgetPartIUnitParameters_isEquivalence R
   exact (forgetPartIUnitParameters R).asEquivalence
 
+/-- Use the fiber over the single ledger at each commutative ring to receive the coefficient action
+of Example 8.15. -/
 private abbrev singleEndpoints (A : CommRingCat.{u}) : Cat.{u, u} :=
   Cat.of (FinishSingleLedgerEndpoint A)
 
+/-- Take the single-ledger solutions with δ and μ invertible as the fibers for coefficient transport
+in Example 8.15. -/
 private abbrev singleUnits (A : CommRingCat.{u}) : Cat.{u, u} :=
   Cat.of (FinishSingleLedgerUnitFiber A)
 
+/-- Invert the endpoint equivalence induced by forgetting the parameter vertex to transfer the Part
+I coefficient action in Example 8.15. -/
 private def endpointPresentation (A : CommRingCat.{u}) :
     singleEndpoints A ≌ finishPartIEndpointCoefficientFamily.obj ⟨A⟩ := by
   change FinishSingleLedgerEndpoint A ≌ FinishPartIEndpoint A
   exact (singleLedgerEndpointEquivalence A).symm
 
+/-- Use the inverse equivalence on unit fibers to transport the evaluated solutions of Example 8.15
+through Part I models. -/
 private def unitPresentation (A : CommRingCat.{u}) :
     singleUnits A ≌ finishPartIUnitCoefficientFamily.obj ⟨A⟩ := by
   change FinishSingleLedgerUnitFiber A ≌ FinishPartIUnitFiber A

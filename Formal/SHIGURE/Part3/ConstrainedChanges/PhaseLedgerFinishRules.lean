@@ -180,7 +180,8 @@ instance : Groupoid (FinishRecord R) where
 theorem finish_comparison_eq_id (x : FinishRecord R) (f : x ⟶ x) : f = 𝟙 x :=
   (inferInstanceAs (Subsingleton (FinishComparison R x x))).elim _ _
 
-/-- Operand and output sorts of the original rules. -/
+/-- Rule types for Example 8.15. Distinguishing the coefficient leaf from the output record types
+the unary rule that constructs the finish primitive. -/
 inductive FinishKind where | coefficients | record
 
 /-- The original declarations are a coefficient leaf and the finish-writing rule. -/
@@ -210,9 +211,13 @@ def finishRuleData : RuleData finishRuleShape where
 instance : Groupoid ((finishRuleData R).Data finishRuleShape.outputType) :=
   inferInstanceAs (Groupoid (FinishRecord R))
 
+/-- Use the nullary rule of Definition 8.1 to supply the three independent coefficients for the
+finish expression in Example 8.15. -/
 private def coefficientLeaf (p : Parameters R) : RuleExpr (finishRuleData R) FinishKind.coefficients :=
   RuleExpr.app (R := finishRuleData R) FinishSymbol.coefficients p (fun i => i.elim0)
 
+/-- The coefficient rule has unrestricted domain, so its leaf supplies exactly the named input to
+the finish rule of Example 8.15. -/
 private theorem coefficientLeaf_evaluates (p : Parameters R) :
     RuleEvaluates (coefficientLeaf R p) p :=
   RuleEvaluates.app (R := finishRuleData R) FinishSymbol.coefficients p
