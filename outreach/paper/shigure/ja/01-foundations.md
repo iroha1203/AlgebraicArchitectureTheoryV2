@@ -157,10 +157,8 @@ J_\ell^A &= I_\ell^A\cap\mathrm{Dom}_A(t)\cap\mathrm{Dom}_A(t'),\\
 
 ```math
 \begin{aligned}
-t_A(\gamma)=y &\ \Longrightarrow\
- t_B(h_\Gamma\gamma)=h_s(y),\\
-A\models\varphi(\gamma) &\ \Longrightarrow\
- B\models\varphi(h_\Gamma\gamma).
+t_A(\gamma)=y &\ \Longrightarrow t_B(h_\Gamma\gamma)=h_s(y),\\
+A\models\varphi(\gamma) &\ \Longrightarrow B\models\varphi(h_\Gamma\gamma).
 \end{aligned}
 ```
 

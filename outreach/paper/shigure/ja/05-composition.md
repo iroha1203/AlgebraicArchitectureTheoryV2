@@ -427,8 +427,7 @@ C から GV へ至る経路で、途中の各版について違反する経路�
 一方、
 
 ```math
-\mathrm{C}\ \longrightarrow\ \mathrm{CG}\
-\longrightarrow\ \mathrm{G}\ \longrightarrow\ \mathrm{GV}
+\mathrm{C}\ \longrightarrow\ \mathrm{CG}\ \longrightarrow\ \mathrm{G}\ \longrightarrow\ \mathrm{GV}
 ```
 
 と進めば、二つの中間版の回数対は $`(2,1)`$ と $`(1,0)`$ であり、違反は各一経路で済む。
