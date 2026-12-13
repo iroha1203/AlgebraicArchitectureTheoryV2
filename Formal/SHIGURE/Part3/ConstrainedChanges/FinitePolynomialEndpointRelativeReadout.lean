@@ -20,6 +20,17 @@ private def modelIsoHomVal {S : Type u} [CommRing S] {T : Theory.{u}}
     NaturalLinearStateFamily S id m n :=
   α.hom.val
 
+/-- Changing the endpoint identifications only transports the preservation proof.
+The forward state family can be read before specializing to a chart point. -/
+private theorem modelIsoHomVal_reindex {S : Type u} [CommRing S] {T : Theory.{u}}
+    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
+    {m n : T.signature.SortType → ℕ}
+    {A A' : NaturalModel S T m} {B B' : NaturalModel S T n}
+    (sourceSame : A = A') (targetSame : B = B')
+    (α : (⟨m,A⟩ : NaturalModels S T) ≅ ⟨n,B⟩) :
+    modelIsoHomVal m n A' B' (modelIsoReindex A A' B B' sourceSame targetSame α) =
+      modelIsoHomVal m n A B α := rfl
+
 variable {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
   [Algebra k R] [Algebra R S] [Algebra k S] [IsScalarTower k R S]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
@@ -54,6 +65,8 @@ theorem relativePointEquiv_hom_val (f : BaseRing (R := R) P →ₐ[R] S)
     semanticEndpointHomVal P v n B (semanticPointEquiv (R := R) P f)
         (relativePointEquiv P v n B f x) =
       nativeEndpointHomVal P v n B f (pointIso P v n B x) := by
-  rfl
+  letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
+  exact modelIsoHomVal_reindex (T := P.theory v)
+    (relativeSourceSame P v f) (relativeTargetSame P v n B f) (pointIso P v n B x)
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
