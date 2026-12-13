@@ -25,6 +25,22 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticRes
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticAction
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingExample
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticChartExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheaf
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafTest
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafIso
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafFppf
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafPullback
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafCoordinates
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafFreeChart
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafCoverChart
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafLocalization
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafDescent
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafZariski
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafDescentExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixed
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixedExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixedComparison
 
 /-! # Kernel audit for actual term polynomials and unconditional equation residuals -/
 
@@ -209,7 +225,61 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticMovingExample.no_target_lift,
   SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_recovers,
   SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_changeBasis,
-  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_bad_source
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_bad_source,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.SatisfiesLaw,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_zero,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_add,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_scale,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.law,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.positive,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.unit_ne,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.negative,
+  SHIGURE.PolynomialRealizations.testSectionMap,
+  SHIGURE.PolynomialRealizations.testSectionMap_apply,
+  SHIGURE.PolynomialRealizations.modulePointPullbackOver_homMk,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_test,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_test_over,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfies_iff_testIso,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfiesLaw_iff_fppf,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfiesLaw_pullback_iff,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfiesLaw_iff_cover,
+  SHIGURE.PolynomialRealizations.SheafPolynomialModel.satisfiesLaw_iff_iso,
+  SHIGURE.PolynomialRealizations.freeChartTest_scalar,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.freeChartTestStructureMap_coordinate,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_freeChart,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfiesLaw_iff_algebraTests,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.chart_satisfiesLaw_iff_algebraTests,
+  SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfiesLaw_iff_freeChart,
+  SHIGURE.PolynomialRealizations.SheafPolynomialModel.satisfiesLaw_iff_cover_coeff_zero,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.localizationFrame,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.quadratic_law_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.localization_coefficients,
+  SHIGURE.PolynomialRealizations.arithmeticModelProperty,
+  SHIGURE.PolynomialRealizations.arithmeticLocalProperty,
+  SHIGURE.PolynomialRealizations.arithmeticModelProperty_iff,
+  SHIGURE.PolynomialRealizations.polynomialDescendedModel_arithmetic,
+  SHIGURE.PolynomialRealizations.arithmeticDescentFunctor,
+  SHIGURE.PolynomialRealizations.arithmeticDescentEquivalence,
+  SHIGURE.PolynomialRealizations.arithmeticDescentEquivalence_map,
+  SHIGURE.PolynomialRealizations.arithmeticOpenFamily,
+  SHIGURE.PolynomialRealizations.arithmeticOpenFamily_iff,
+  SHIGURE.PolynomialRealizations.arithmeticZariskiEquivalence,
+  SHIGURE.PolynomialRealizations.arithmeticZariskiEquivalence_map,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.stateEquation,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.localData_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.arithmeticLocalData,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.bad_local_data,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.arithmeticCollapse,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.arithmeticCollapse_recovers,
+  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedObject,
+  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedObjectRecovery,
+  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedObject_recovers_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.mixedCollapse,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.mixedCollapse_recovers,
+  SHIGURE.PolynomialRealizations.ArithmeticSheafExample.incompatible_on_same_models,
+  SHIGURE.PolynomialRealizations.arithmeticMixedLocalComparison,
+  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedComparison_recovers_iff
 ]
 
 end SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
