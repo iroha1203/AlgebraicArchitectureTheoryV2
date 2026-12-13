@@ -1,0 +1,652 @@
+response,arguments,verdict
+cards/wheel/lock.json,lock,established
+cards/wheel/uniform.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.uniform,established
+cards/wheel/face.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.face,refuted
+cards/wheel/flip1.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.flip1,established
+cards/wheel/flip2.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.flip2,established
+cards/wheel/flip3.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.flip3,established
+cards/wheel/flip4.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.flip4,established
+cards/wheel/flip5.json,plan-obs --check-fibers --locked --no-cache --snapshot allRows --expose Trick.answers --target Trick.flip5,established
+dials/batch4_0/lock4_0.json,lock,established
+dials/batch4_0/dial4_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_0/dial4_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/lock4_10.json,lock,established
+dials/batch4_10/dial4_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/dial4_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/dial4_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/dial4_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/dial4_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch4_10/dial4_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/lock5_0.json,lock,established
+dials/batch5_0/dial5_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_0_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_0/dial5_1_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/lock5_10.json,lock,established
+dials/batch5_10/dial5_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_2_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_10/dial5_3_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_20/lock5_20.json,lock,established
+dials/batch5_20/dial5_4_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_20/dial5_4_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_20/dial5_4_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_20/dial5_4_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch5_20/dial5_4_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/lock6_0.json,lock,established
+dials/batch6_0/dial6_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_0_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_0_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_0/dial6_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_10/lock6_10.json,lock,established
+dials/batch6_10/dial6_1_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_1_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_10/dial6_2_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_2_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_10/dial6_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_20/lock6_20.json,lock,established
+dials/batch6_20/dial6_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_20/dial6_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_20/dial6_3_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_20/dial6_3_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_20/dial6_4_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_20/dial6_4_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_20/dial6_4_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_20/dial6_4_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_20/dial6_4_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_20/dial6_4_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_30/lock6_30.json,lock,established
+dials/batch6_30/dial6_5_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_30/dial6_5_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_30/dial6_5_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_30/dial6_5_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch6_30/dial6_5_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch6_30/dial6_5_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/lock7_0.json,lock,established
+dials/batch7_0/dial7_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_0_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_0/dial7_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/lock7_10.json,lock,established
+dials/batch7_10/dial7_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_1_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_1_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_1_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_10/dial7_2_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/lock7_20.json,lock,established
+dials/batch7_20/dial7_2_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_3_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_4_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_20/dial7_4_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/lock7_30.json,lock,established
+dials/batch7_30/dial7_4_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_4_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_4_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_4_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_4_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_5_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_5_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_5_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_5_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_30/dial7_5_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/lock7_40.json,lock,established
+dials/batch7_40/dial7_5_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_5_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch7_40/dial7_6_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/lock8_0.json,lock,established
+dials/batch8_0/dial8_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_0_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_0/dial8_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/lock8_10.json,lock,established
+dials/batch8_10/dial8_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_10/dial8_1_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_10/dial8_1_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_10/dial8_1_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_1_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_10/dial8_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/lock8_20.json,lock,established
+dials/batch8_20/dial8_2_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_2_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_2_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_2_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_20/dial8_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_20/dial8_3_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_20/dial8_3_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/lock8_30.json,lock,established
+dials/batch8_30/dial8_3_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/dial8_3_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q7 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_30/dial8_4_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/dial8_4_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_30/dial8_4_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/dial8_4_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_30/dial8_4_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/dial8_4_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_30/dial8_4_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_30/dial8_4_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q7 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_40/lock8_40.json,lock,established
+dials/batch8_40/dial8_5_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_5_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_40/dial8_5_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_5_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_5_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_40/dial8_5_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_5_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_5_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q7 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_40/dial8_6_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_40/dial8_6_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/lock8_50.json,lock,established
+dials/batch8_50/dial8_6_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_6_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_6_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_6_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_6_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_6_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_7_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_7_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_7_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_50/dial8_7_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_60/lock8_60.json,lock,established
+dials/batch8_60/dial8_7_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_60/dial8_7_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch8_60/dial8_7_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch8_60/dial8_7_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/lock9_0.json,lock,established
+dials/batch9_0/dial9_0_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_0_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p0q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_0/dial9_1_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/lock9_10.json,lock,established
+dials/batch9_10/dial9_1_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_1_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_1_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_10/dial9_1_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_1_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_1_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_10/dial9_1_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_1_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p1q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_2_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_10/dial9_2_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/lock9_20.json,lock,established
+dials/batch9_20/dial9_2_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_2_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_20/dial9_2_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_2_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_2_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_20/dial9_2_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_2_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p2q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_3_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_20/dial9_3_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_20/dial9_3_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q2 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_30/lock9_30.json,lock,established
+dials/batch9_30/dial9_3_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_30/dial9_3_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_30/dial9_3_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_30/dial9_3_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_30/dial9_3_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q7 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_30/dial9_3_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p3q8 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_30/dial9_4_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_30/dial9_4_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_30/dial9_4_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_30/dial9_4_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_40/lock9_40.json,lock,established
+dials/batch9_40/dial9_4_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_4_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_4_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_40/dial9_4_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_4_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p4q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_5_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_5_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_5_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_40/dial9_5_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_40/dial9_5_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/lock9_50.json,lock,established
+dials/batch9_50/dial9_5_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/dial9_5_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_50/dial9_5_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/dial9_5_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p5q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/dial9_6_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/dial9_6_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q1 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_50/dial9_6_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q2 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_50/dial9_6_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q3 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_50/dial9_6_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q4 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_50/dial9_6_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q5 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_60/lock9_60.json,lock,established
+dials/batch9_60/dial9_6_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q6 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_6_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q7 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_60/dial9_6_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p6q8 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_60/dial9_7_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_7_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_7_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_7_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_60/dial9_7_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_7_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_60/dial9_7_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_70/lock9_70.json,lock,established
+dials/batch9_70/dial9_7_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_7_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p7q8 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_0.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q0 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_1.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q1 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_2.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q2 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_3.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q3 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_70/dial9_8_4.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q4 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_5.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q5 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_70/dial9_8_6.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q6 --target Clock.bothOK --target Clock.bothBad,established
+dials/batch9_70/dial9_8_7.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q7 --target Clock.bothOK --target Clock.bothBad,refuted
+dials/batch9_80/lock9_80.json,lock,established
+dials/batch9_80/dial9_8_8.json,plan-obs --locked --no-cache --check-fibers --snapshot cases --expose Clock.p8q8 --target Clock.bothOK --target Clock.bothBad,refuted
+clocks/n3/lock.json,lock,established
+clocks/n3/adapt-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.adapt --target Trial.allOK,established
+clocks/n3/adapt-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.adapt --target Trial.bad0 --target Trial.bad1 --target Trial.bad2,established
+clocks/n3/adapt-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.adapt --target Trial.oka --target Trial.okb --target Trial.okc,refuted
+clocks/n3/adapt-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.adapt --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1,refuted
+clocks/n3/fixed-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fixed --target Trial.allOK,established
+clocks/n3/fixed-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fixed --target Trial.bad0 --target Trial.bad1 --target Trial.bad2,refuted
+clocks/n3/fixed-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fixed --target Trial.oka --target Trial.okb --target Trial.okc,refuted
+clocks/n3/fixed-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fixed --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1,refuted
+clocks/n3/otherFixed-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.otherFixed --target Trial.allOK,established
+clocks/n3/otherFixed-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.otherFixed --target Trial.bad0 --target Trial.bad1 --target Trial.bad2,refuted
+clocks/n3/otherFixed-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.otherFixed --target Trial.oka --target Trial.okb --target Trial.okc,refuted
+clocks/n3/otherFixed-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.otherFixed --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1,refuted
+clocks/n3/thirdFixed-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.thirdFixed --target Trial.allOK,established
+clocks/n3/thirdFixed-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.thirdFixed --target Trial.bad0 --target Trial.bad1 --target Trial.bad2,refuted
+clocks/n3/thirdFixed-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.thirdFixed --target Trial.oka --target Trial.okb --target Trial.okc,refuted
+clocks/n3/thirdFixed-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.thirdFixed --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1,refuted
+clocks/n4/lock.json,lock,established
+clocks/n4/single-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.single --target Trial.allOK,refuted
+clocks/n4/single-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.single --target Trial.bad0 --target Trial.bad1 --target Trial.bad2 --target Trial.bad3,refuted
+clocks/n4/single-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.single --target Trial.oka --target Trial.okb --target Trial.okc --target Trial.okd,refuted
+clocks/n4/single-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.single --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1 --target Trial.stepdis0 --target Trial.stepdis1,refuted
+clocks/n4/fourNine-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fourNine --target Trial.allOK,refuted
+clocks/n4/fourNine-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fourNine --target Trial.bad0 --target Trial.bad1 --target Trial.bad2 --target Trial.bad3,refuted
+clocks/n4/fourNine-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fourNine --target Trial.oka --target Trial.okb --target Trial.okc --target Trial.okd,refuted
+clocks/n4/fourNine-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.fourNine --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1 --target Trial.stepdis0 --target Trial.stepdis1,refuted
+clocks/n4/twoEighteen-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoEighteen --target Trial.allOK,established
+clocks/n4/twoEighteen-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoEighteen --target Trial.bad0 --target Trial.bad1 --target Trial.bad2 --target Trial.bad3,established
+clocks/n4/twoEighteen-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoEighteen --target Trial.oka --target Trial.okb --target Trial.okc --target Trial.okd,established
+clocks/n4/twoEighteen-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoEighteen --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1 --target Trial.stepdis0 --target Trial.stepdis1,refuted
+clocks/n4/twoSix-detection.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoSix --target Trial.allOK,established
+clocks/n4/twoSix-count.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoSix --target Trial.bad0 --target Trial.bad1 --target Trial.bad2 --target Trial.bad3,established
+clocks/n4/twoSix-positions.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoSix --target Trial.oka --target Trial.okb --target Trial.okc --target Trial.okd,established
+clocks/n4/twoSix-edits.json,plan-obs --check-fibers --no-cache --locked --snapshot cases --expose Trial.twoSix --target Trial.stepais0 --target Trial.stepais1 --target Trial.stepbis0 --target Trial.stepbis1 --target Trial.stepcis0 --target Trial.stepcis1 --target Trial.stepdis0 --target Trial.stepdis1,refuted
+box/A/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/B/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AAABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/AABBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,established
+box/ABABA/model/lamp.json,verify --all-words --snapshot start --target Box.lamp --no-cache --full-evidence,established
+box/ABABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABBAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABBAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/ABBBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,established
+box/ABBBA/model/lamp.json,verify --all-words --snapshot start --target Box.lamp --no-cache --full-evidence,refuted
+box/ABBBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BAABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BABBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBAAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBAAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBABA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBABB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBAA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBAB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBBA/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+box/BBBBB/recover.json,plan-obs --from-trace fake --max-state-dim 3 --check-minimality --full-evidence --no-cache,refuted
+shadows/ghost/lock.json,lock,established
+shadows/ghost/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,refuted
+shadows/xyyz/lock.json,lock,established
+shadows/xyyz/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/yzxz/lock.json,lock,established
+shadows/yzxz/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/xyxz/lock.json,lock,established
+shadows/xyxz/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/white/lock.json,lock,established
+shadows/white/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/whitea/lock.json,lock,established
+shadows/whitea/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/whiteb/lock.json,lock,established
+shadows/whiteb/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/flipxy/lock.json,lock,established
+shadows/flipxy/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/flipyz/lock.json,lock,established
+shadows/flipyz/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+shadows/flipxz/lock.json,lock,established
+shadows/flipxz/solve.json,solve --locked --no-cache --snapshot blank --change Shadow.sculpt --max-candidates 256,established
+bells/repair/output.json,solve --snapshot before --change flip --optimize scope --full-evidence --no-cache,established
+bells/stuck/output.json,solve --snapshot before --change flip --optimize scope --full-evidence --no-cache,established
+bells/one/output.json,solve --snapshot before --change flip --optimize scope --full-evidence --no-cache,established
+bells/two/output.json,solve --snapshot before --change flip --optimize scope --full-evidence --no-cache,established
+bells/three/output.json,solve --snapshot before --change flip --optimize scope --full-evidence --no-cache,established
+flags/quiet5/result.json,solve --snapshot before --change write --full-evidence --no-cache --timeout 12s,refuted
+flags/skip5/result.json,solve --snapshot before --change write --full-evidence --no-cache --timeout 12s,established
+flags/lamp5/result.json,solve --snapshot before --change write --full-evidence --no-cache --timeout 12s,established
+flags/useless5/result.json,solve --snapshot before --change write --full-evidence --no-cache --timeout 12s,refuted
+mixers/ring3_ppp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_ppp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_ppp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_ppm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_ppm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_ppm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_pmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_pmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_pmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_pmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_pmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_pmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mpp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_mpp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_mpp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_mpm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mpm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mpm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring3_mmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_mmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring3_mmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pppp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pppp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pppp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pppp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pppm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pppm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pppm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pppm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_ppmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_ppmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_ppmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_ppmp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_ppmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_ppmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_ppmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_ppmm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmpp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmpp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmpp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmpp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmpm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmpm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmpm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmpm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmmp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_pmmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_pmmm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mppp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mppp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mppp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mppp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mppm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mppm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mppm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mppm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mpmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mpmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mpmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mpmp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mpmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mpmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mpmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mpmm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmpp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmpp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmpp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmpp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmpm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmpm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmpm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmpm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmmp/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmmp/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmmp/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmmp/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,established
+mixers/ring4_mmmm/song0.json,solve --snapshot song0 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmmm/song1.json,solve --snapshot song1 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmmm/song2.json,solve --snapshot song2 --change Playback.compose --full-evidence --no-cache,refuted
+mixers/ring4_mmmm/song3.json,solve --snapshot song3 --change Playback.compose --full-evidence --no-cache,refuted
+diagnosis/n3_invert0_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert0_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert0_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert0_1_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert1_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert1_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert1_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n3_invert1_1_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,refuted
+diagnosis/n4_invert0_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert0_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert0_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert0_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert0_2_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,refuted
+diagnosis/n4_invert1_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert1_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert1_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert1_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n4_invert1_2_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_4_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert0_2_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_4_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n5_invert1_2_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,refuted
+diagnosis/n6_invert0_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_4_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_5_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert0_3_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,refuted
+diagnosis/n6_invert1_0_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_1_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_2_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_3_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_4_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_5_play0/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+diagnosis/n6_invert1_3_play1/out.json,solve --snapshot before --change First.mix --diagnose --full-evidence --no-cache,established
+hinge/free.json,solve --snapshot flat --change Rod.fixed --target Rod.left_len --target Rod.right_len --future-req Rod.rise --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+hinge/locked.json,solve --snapshot flat --change Rod.fixed --target Rod.left_len --target Rod.right_len --future-req Rod.rise --req-dir t=1 --target Rod.pinned --timeout 10s --full-evidence --no-cache,refuted
+hinge/stuck.json,solve --snapshot flat --change Rod.fixed2 --target Rod.left2 --target Rod.right2 --timeout 10s --full-evidence --no-cache,refuted
+hinge/sliding.json,solve --snapshot flat --change Rod.slide2 --target Rod.left2 --target Rod.right2 --timeout 10s --full-evidence --no-cache,established
+hinge/reject.json,solve --snapshot flat --change Rod.raise --target Rod.left_len --target Rod.right_len --timeout 10s --full-evidence --no-cache,refuted
+hinge/finite.json,solve --snapshot flat --change Rod.glide --target Rod.left_len --target Rod.right_len --timeout 10s --full-evidence --no-cache,established
+hinge/forward.json,solve --snapshot flat --change Rod.moved_pin --target Rod.left_len --target Rod.right_len --timeout 10s --full-evidence --no-cache,established
+hinge/rail.json,solve --snapshot flat --change Rod.rail --target Rod.left_len --target Rod.right_len --timeout 10s --full-evidence --no-cache,established
+hinge/chosen.json,solve --snapshot flat --change Rod.glide --target Rod.left_len --target Rod.right_len --why-not toy.x=-1/5 --why-not toy.y=3/5 --why-not toy.d=-2/5 --timeout 10s --full-evidence --no-cache,established
+twins/inverse0.json,solve --snapshot s0 --change Mirror.spin --target Mirror.horizontal --target Mirror.vertical --timeout 10s --full-evidence --no-cache,established
+twins/inverse1.json,solve --snapshot s1 --change Mirror.spin --target Mirror.horizontal --target Mirror.vertical --timeout 10s --full-evidence --no-cache,established
+twins/inverse2.json,solve --snapshot s2 --change Mirror.spin --target Mirror.horizontal --target Mirror.vertical --timeout 10s --full-evidence --no-cache,established
+twins/inverse3.json,solve --snapshot s3 --change Mirror.spin --target Mirror.horizontal --target Mirror.vertical --timeout 10s --full-evidence --no-cache,established
+twins/tangent4.json,solve --snapshot s4 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent5.json,solve --snapshot s5 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent6.json,solve --snapshot s6 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent7.json,solve --snapshot s7 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent8.json,solve --snapshot s8 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent9.json,solve --snapshot s9 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent10.json,solve --snapshot s10 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/tangent11.json,solve --snapshot s11 --change Mirror.spin --target Mirror.turn --future-req Mirror.turn --req-dir t=1 --timeout 10s --full-evidence --no-cache,established
+twins/open/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/closed/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,refuted
+twins/twice/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/retrace/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/relabel/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,refuted
+twins/cut1/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/cut2/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/cut3/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/cut4/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/same_hist_wind/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,refuted
+twins/same_hist_back/result.json,solve --snapshot start --change Dance.cast --max-candidates 64 --timeout 10s --full-evidence --no-cache,established
+twins/memory/album.json,plan-obs --check-fibers --snapshot takes --target Track.back --expose Track.album --full-evidence --no-cache,refuted
+twins/memory/bit.json,plan-obs --check-fibers --snapshot takes --target Track.back --expose Track.bit --full-evidence --no-cache,established
+carousel/carousel2_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel2_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel2_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel2_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel2_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel2_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel2_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel3_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel3_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel4_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel4_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel4_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel4_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel4_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel4_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel4_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel5_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel6_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel6_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel6_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel6_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel6_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel6_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel6_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel7_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel8_10/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel8_120/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,established
+carousel/carousel8_102/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel8_1032/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel8_1230/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel8_103254/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted
+carousel/carousel8_10325476/output.json,compose --merge --correspondence Spin.next --snapshot start --no-cache --full-evidence --limit max_enum_points=512 --limit max_nonabelian_group_search=1500000,refuted

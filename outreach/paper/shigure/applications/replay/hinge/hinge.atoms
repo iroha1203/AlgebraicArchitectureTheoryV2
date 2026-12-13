@@ -1,0 +1,10 @@
+schema Hinge version 1 {
+  entity Joint "Two unit rods with pins at (-1,0) and (1+d,0)" {
+    x: Q "joint abscissa";
+    y: Q "joint height";
+    s: Q "rational rail parameter";
+    d: Q "right pin displacement";
+    a: Q "second order coefficient of x";
+    b: Q "second order coefficient of d";
+  }
+}

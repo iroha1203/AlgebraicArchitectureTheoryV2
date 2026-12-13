@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 444" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Two arcs of a four-source mixer</title>
+  <desc id="desc">The arcs ABC and ADC share A and C. Each imposes the same difference until the last mixer subtracts A instead of adding it.</desc>
+  <style>
+    text { font-size: 18px; font-family: Arial, Helvetica, sans-serif; text-anchor: middle; fill: #173d50 }
+    .head { font-size: 16px; font-weight: bold; letter-spacing: 1.1px }
+    .eq { font: bold 24px Georgia, serif }
+    .node { font-size: 21px; fill: white; font-weight: bold }
+    .wire { fill: none; stroke-width: 4 }
+    .top { fill: #126861 }
+    .bottom { fill: #654786 }
+  </style>
+  <rect width="900" height="444" fill="white"/>
+  <text x="224" y="32" class="head">FOUR SOURCES · FOUR OUTPUTS</text>
+  <path d="M62 189 224 80 386 189" stroke="#18786e" class="wire"/>
+  <path d="M62 189 224 298 386 189" stroke="#74518f" class="wire"/>
+  <g fill="#153f51">
+    <circle cx="62" cy="189" r="25"/><circle cx="386" cy="189" r="25"/>
+    <circle cx="224" cy="80" r="25" fill="#126861"/><circle cx="224" cy="298" r="25" fill="#654786"/>
+  </g>
+  <g>
+    <text x="62" y="196" class="node">A</text><text x="224" y="87" class="node">B</text>
+    <text x="386" y="196" class="node">C</text><text x="224" y="305" class="node">D</text>
+  </g>
+  <text x="99" y="106" class="top">X = A + B</text><text x="350" y="106" class="top">Y = B + C</text>
+  <text x="99" y="283" class="bottom">W = D + A</text><text x="350" y="283" class="bottom">Z = C + D</text>
+  <rect x="450" y="9" width="440" height="109" rx="7" fill="#e2f3ee"/>
+  <text x="670" y="44" class="head top">UPPER ARC · ELIMINATE B</text>
+  <text x="670" y="88" class="eq top">A − C = X − Y</text>
+  <rect x="450" y="130" width="440" height="109" rx="7" fill="#f2edf8"/>
+  <text x="670" y="165" class="head bottom">LOWER ARC · ELIMINATE D</text>
+  <text x="670" y="209" class="eq bottom">A − C = W − Z</text>
+  <text x="670" y="276">The differences must agree.</text>
+  <text x="670" y="313" class="eq">W = X − Y + Z</text>
+  <rect x="10" y="346" width="880" height="88" rx="7" fill="#124c60"/>
+  <text x="450" y="379" class="head" style="fill:#b8eee8">REVERSE ONE INPUT · W = D − A</text>
+  <text x="450" y="412" style="fill:white">Now A + C = Z − W. Together with A − C = X − Y, this determines both sources.</text>
+</svg>

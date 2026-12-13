@@ -1,0 +1,6 @@
+archmap Example using Hinge {
+  origin demo specification via human_adopted note "synthetic initial position and zero coefficients";
+  snapshot flat by demo {
+    subject toy: Joint @ "model.csv:2-2" { x = 0/1; y = 0/1; d = 0/1; a = 0/1; b = 0/1; s = 0/1; }
+  }
+}
