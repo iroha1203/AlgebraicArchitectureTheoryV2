@@ -383,6 +383,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedPath
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorScalar
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedScalar
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedPathExample
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPreservationTests
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingGraphTests
+import Formal.SHIGURE.Part3.SemanticChanges.TheoryRowTests
+import Formal.SHIGURE.Part3.SemanticChanges.OrdinaryContextStateTests
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedReductTests
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2641,7 +2646,26 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarUnit,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarTower,
   SHIGURE.SemanticChanges.RetainedPathExample.detectsChangedPath,
-  SHIGURE.SemanticChanges.RetainedPathExample.detectsChangedRawPath
+  SHIGURE.SemanticChanges.RetainedPathExample.detectsChangedRawPath,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.primitiveLinear_constant_test,
+  SHIGURE.SemanticChanges.TensorTheory.NativeGateExamples.Domains.translated_domain_test,
+  SHIGURE.SemanticChanges.CopyingPrimitiveExamples.total_graph_distinguishes_outputs,
+  SHIGURE.SemanticChanges.TheoryRowExamples.unit_test,
+  SHIGURE.SemanticChanges.TheoryRowExamples.composition_test,
+  SHIGURE.SemanticChanges.OrdinaryContextStateExamples.swap_transport,
+  SHIGURE.SemanticChanges.OrdinaryContextStateExamples.identity_not_transport,
+  SHIGURE.SemanticChanges.OrdinaryContextStateExamples.swap_agreement,
+  SHIGURE.SemanticChanges.OrdinaryContextStateExamples.identity_swap_not_agreement,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_fixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_fixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_endpointFixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_endpointFixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_comparisonFixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_comparisonFixesShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_fixedHorizontal,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_fixedHorizontal,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.emptyValueData,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.source_not_emptyReduct
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

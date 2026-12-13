@@ -1060,6 +1060,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedWo
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalDetectedLoopAllowed
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordSolutionLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignWordLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.IndependentBasisTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCompletionLawTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRecoveryTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRestrictionTests
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -5218,7 +5222,27 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.restrictedWordSolution_loop,
   SHIGURE.ConstrainedChanges.DetectsWordLoop.allowed,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedWordSolution_loop,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signWordLoop_iff
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signWordLoop_iff,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.identity_basis_map,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.identity_basis_inverse,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.identity_basis_entry,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.parameterSign_not_basis_entry,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.parameterSign_not_basis_map,
+  SHIGURE.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples.parameterSign_not_basis_inverse,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.prescribed,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.fixedIdentity,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.fixedCollapse,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.fixedIdentity_laws,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.fixedCollapse_not_laws,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.quotientIdentity_laws,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.quotientCollapse,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.quotientCollapse_not_laws,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.totalOpposite_laws,
+  SHIGURE.ConstrainedChanges.PrimitiveCompletionLawExamples.totalSame_not_laws,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.parallelRecovery,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_recovery,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.parallelRestrictedRelations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_restrictedRelations
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
