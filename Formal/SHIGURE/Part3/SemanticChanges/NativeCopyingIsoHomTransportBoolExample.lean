@@ -8,10 +8,16 @@ namespace SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExample
 
 open CategoryTheory
 
+/-- Use a constant Boolean diagram to test whether equal endpoints alone force the carrier identity
+required by Setting 7.1. -/
 private abbrev boolDiagram : Discrete PUnit.{1} ⥤ Type := (Functor.const (Discrete PUnit.{1})).obj Bool
 
+/-- Evaluate at the unique index to detect the effect of the Boolean comparison on the carrier in
+the Setting 7.1 test. -/
 private abbrev point : Discrete PUnit.{1} := Discrete.mk PUnit.unit
 
+/-- Boolean negation gives an involutive comparison that fails the carrier identity test for Setting
+7.1. -/
 private def boolSwap : boolDiagram ≅ boolDiagram :=
   NatIso.ofComponents (fun _ => Equiv.toIso
     (⟨Bool.not, Bool.not, Bool.not_not, Bool.not_not⟩ : Bool ≃ Bool)) (by

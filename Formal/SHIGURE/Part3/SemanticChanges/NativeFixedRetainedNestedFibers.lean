@@ -9,6 +9,8 @@ noncomputable section
 namespace SHIGURE.SemanticChanges.TensorTheory.FixedRetained
 open CategoryTheory TensorRealization
 
+/-- Compute the composite of two name substitutions over a commutative ring to verify the Tensor
+restriction formula of Setting 7.1. -/
 private theorem namedPrograms_comp {R : Type u} [CommRing R] {P Q W : Signature.{u}}
     (g : SignatureNames Q W) (f : SignatureNames P Q) :
     (Substitution.ofNames (k := R) g).comp (.ofNames f) = .ofNames (g.comp f) := by
@@ -24,6 +26,8 @@ private theorem namedPrograms_comp {R : Type u} [CommRing R] {P Q W : Signature.
       ((RetainedPointwise.namedQuantity g (f.onQuantity q)).trans
         (RetainedPointwise.namedQuantity (g.comp f) q).symm)
 
+/-- Use composition of name substitutions to replace two Tensor pullbacks by one in the reduct
+square of Setting 7.1. -/
 private theorem namedPullback_comp {R : Type u} [CommRing R] {P Q W : Signature.{u}}
     (g : SignatureNames Q W) (f : SignatureNames P Q) :
     TensorTheory.pullback (.ofNames (k := R) g) ⋙ TensorTheory.pullback (.ofNames f) =
@@ -32,13 +36,19 @@ private theorem namedPullback_comp {R : Type u} [CommRing R] {P Q W : Signature.
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
+/-- Select the shared primitive names surviving in the given context for the fixed reduct in
+Construction 7.5. -/
 private abbrev targetNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.retainedNames (K := sharedPrimitiveTheory n) n U
 
+/-- Restrict the given Tensor structure to the surviving names to specify the target fiber of the
+Construction 7.5 restriction. -/
 private abbrev targetData (n : Subsignature K P.signature) (U : Context P)
     (R : CommAlgCat.{u} k) (D : TensorStructure R K) :=
   RetainedPointwise.retainedData (K := sharedPrimitiveTheory n) n U R D
 
+/-- Pull back along the inclusion of shared contexts induced by nesting to compare the two fixed
+reducts of Construction 7.5. -/
 private abbrev sharedRestriction (n : Subsignature K P.signature) {U V : Context P}
     (h : U ≤ V) (R : CommAlgCat.{u} k) :=
   TensorTheory.pullback (.ofNames (k := R) (Context.namesOfLE (nestedSharedContext_mono n h)).val)

@@ -20,9 +20,13 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Form the fixed total category over a chosen base extension to index the Segal equivalence of
+Theorem 7.7. -/
 private abbrev rootedFixed (S : Under R) :=
   FixedTotal E names rep rep_eq kept S.right (rootedData data S)
 
+/-- Use the raw path equivalence at each rooted datum to transfer both directions of the Segal
+comparison in Theorem 7.7. -/
 private noncomputable abbrev rootedPathNerve (S : Under R) (n : ℕ) :=
   fixedRawPathsEquivalence E names rep rep_eq kept S.right (rootedData data S) n
 

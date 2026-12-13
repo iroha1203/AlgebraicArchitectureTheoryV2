@@ -29,6 +29,8 @@ variable {U V : ChosenContextFamily ident} (inside : U ≤ V)
 
 variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 
+/-- Fix the transported shared datum at the target of the algebra map when comparing ordinal
+reindexing with the mixed square of Theorem 7.7. -/
 private abbrev changedData := (fixedDataChange b).obj D
 
 local notation "changed" => changedData R D b

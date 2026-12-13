@@ -32,7 +32,8 @@ variable {i l : J} (f : i ⟶ l)
 local notation "pull[" X "," t "," Q "," d "]" => pullback ident X names (@kept) t Q d f
 local notation "read[" X "," t "," Q "," d "]" => retainedStateEquiv ident X names (@kept) t Q d f
 
-/-- 定理7.6。固定解釈での実係数作用後の全比較を、同じ係数比較 χ によって読む。 -/
+/-- Theorem 7.6 coefficient evaluation. Apply scalar extension at the two endpoints and use the
+pullback comparison χ to align the state targets. -/
 def retainedStateCoefficientEvaluation {S : CommAlgCat.{u} k} (b : R ⟶ S) :=
   FixedPrimitiveChange.transportEvaluation
     (F := pull[U, (@trees), R, D]) (G := pull[U, (@trees), S, ((fixedDataChange b).obj D)])
@@ -45,7 +46,8 @@ variable {V : ChosenContextFamily ident} (inside : U ≤ V)
     (RetainedPointwise.rawSharedContext (K := sharedPrimitiveTheory (names p))
       (B := A.presentation p) (names p) (names p) (V.val p)) (V.val q))
 
-/-- 定理7.6。両端の支持付き制限は原始表示とその評価で同じ比較を与える。 -/
+/-- Theorem 7.6 context evaluation. The supported inclusions at the two indices and their pullback
+comparison transport the entire fixed comparison square. -/
 def retainedStateContextEvaluation :=
   FixedPrimitiveChange.transportEvaluation
     (F := pull[V, (@treesV), R, D]) (G := pull[U, (@trees), R, D])

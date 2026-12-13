@@ -27,7 +27,8 @@ private def wholeNames : Subsignature theory.signature theory.signature :=
 private abbrev shared := RawShared.presentation (k := ℚ) theory.signature
 /-- The preimage of the actual selected context in the original shared signature. -/
 private abbrev sharedPreimage := RetainedPointwise.Specified.retainedContext (K := shared) wholeNames context
-/-- The original name map from that preimage. -/
+/-- Setting 7.1 local example. Restrict the identity naming to the shared preimage to distinguish
+the two unary names by membership. -/
 private abbrev sharedInclusion := RetainedPointwise.Specified.sharedNames (K := shared) wholeNames context
 
 /-- The actual preimage contains the unary (p), while the same-typed (q) is outside its image. -/
@@ -54,7 +55,8 @@ private def source : FixedRetained.Models choices contexts (fun _ => wholeNames)
 private abbrev image :=
   ((localCoefficientChange choices contexts (fun _ => wholeNames) (𝟙 scalars) raw index source).obj source).val
 
-/-- The original retained unary name. -/
+/-- Construction 7.5 partial example. The membership witness selects the retained operation whose
+value is tested at the transported unit input. -/
 private def p : context.partials := ⟨.p, rfl⟩
 
 /-- The marked unit input in the original domain of the retained operation. -/

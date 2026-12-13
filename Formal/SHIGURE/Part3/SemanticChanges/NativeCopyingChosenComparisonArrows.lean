@@ -11,12 +11,16 @@ open NativeCopyingTotalConsumers CopyingTheory.FixedExamples
 open PrimitiveComparisonExamples CopyingPrimitiveExamples CopyingFixedComparisonFixture
 open CopyingFixedChosenComparisonFixture
 
+/-- Map the commuting state flip with identity target through any realization functor for the
+positive comparison in Theorem 7.6. -/
 private def mappedPositive {C : Type*} [Category* C]
     (F : Model theory ⥤ C) : Arrow.mk (F.map originalMap) ≅ Arrow.mk (F.map originalMap) :=
   F.mapArrow.mapIso
     (Arrow.isoMk' originalMap originalMap stateFlip (Iso.refl _)
       (by simpa only [Iso.refl_hom, Category.comp_id] using stateFlip_commutes))
 
+/-- Map the commuting swap and value flip through the same realization functor to test failure of
+the fixed condition in Theorem 7.6. -/
 private def mappedNegative {C : Type*} [Category* C]
     (F : Model theory ⥤ C) : Arrow.mk (F.map originalMap) ≅ Arrow.mk (F.map originalMap) :=
   F.mapArrow.mapIso

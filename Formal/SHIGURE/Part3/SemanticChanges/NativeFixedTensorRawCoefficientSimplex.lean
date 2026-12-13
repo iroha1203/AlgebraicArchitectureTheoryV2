@@ -20,6 +20,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Use the path equivalence at the rooted shared datum to compare ordinal pullback and coefficient
+transport in Theorem 7.7. -/
 private abbrev evaluation (S : Under R) :=
   fixedRawPathsEquivalence E names rep rep_eq kept S.right (rootedData data S)
 

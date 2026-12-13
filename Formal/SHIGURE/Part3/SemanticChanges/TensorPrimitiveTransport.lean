@@ -18,7 +18,8 @@ open CategoryTheory
 
 variable {k : Type u} [CommRing k] {P Q : Presentation k} (i : Interpretation P Q)
 
-/-- 定理7.6。全線形写像族と全比較を係数変更した像を、実際の引戻しの交換で読む。 -/
+/-- Theorem 7.6 tensor coefficient cell. The model pullback square for one interpretation aligns
+scalar extension on primitive maps and their endpoint comparisons. -/
 def primitiveCoefficientEvaluation {R S : CommAlgCat.{u} k} (b : R ⟶ S) :=
   FixedPrimitiveChange.transportEvaluation (F := modelPullback i R) (G := modelPullback i S)
     (PrimitiveModelMap.modelHomEquiv (R := R) i) (PrimitiveModelMap.modelHomEquiv (R := S) i)
@@ -28,7 +29,8 @@ variable {U V : Context P} {X Y : Context Q}
   (a : U ≤ V) (b : X ≤ Y) (small : Supported i U X) (large : Supported i V Y)
   (R : CommAlgCat.{u} k)
 
-/-- 構成7.5。元の代表の両支持を使って実モデルのすべての射に対する制限の正方形を作る。 -/
+/-- Construction 7.5 tensor restriction lemma. Support at both context pairs gives a representative
+square whose pullback acts on all model maps. -/
 theorem primitiveContextSquare :
     modelPullback (restrictedInterpretation i V Y large) R ⋙ Context.models a R =
       Context.models b R ⋙ modelPullback (restrictedInterpretation i U X small) R :=
@@ -36,7 +38,8 @@ theorem primitiveContextSquare :
     ((modelPullback_of_arrow_eq _ _ (Context.representativeSquare i a b small large) R).trans
       (modelPullback_comp (restrictedInterpretation i U X small) (Context.between b) R).symm)
 
-/-- 定理7.6。両端の支持付き文脈対による制限と全原始写像族の評価は可換。 -/
+/-- Theorem 7.6 tensor context cell. Use the two endpoint inclusions and the supported pullback
+square to compare primitive evaluation across restriction. -/
 def primitiveContextEvaluation :=
   FixedPrimitiveChange.transportEvaluation (F := modelPullback (restrictedInterpretation i V Y large) R)
     (G := modelPullback (restrictedInterpretation i U X small) R)

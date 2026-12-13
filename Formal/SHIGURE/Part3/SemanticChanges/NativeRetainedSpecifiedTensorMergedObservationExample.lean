@@ -9,9 +9,15 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExampl
 
 open CategoryTheory TensorRealization NativeTensorObservation Retained
 
+/-- Use the retained source names over the rationals to evaluate the designated read on both fixed
+models in Construction 7.5. -/
 private def sourceReduct := RawShared.namesReduct (P := U.selected) sourceReadNames scalars
+/-- Use the translated names over the rationals to evaluate the same read directly on the retained
+specified target in Construction 7.5. -/
 private def targetReduct := RawShared.namesReduct (P := V.selected) targetReadNames scalars
 
+/-- Use the comparison of retained names and the original pullback square to identify the two
+observation structures for Construction 7.5. -/
 private theorem observation_eq :
     (sourceReduct.obj pulled.val).toTensorStructure =
       (targetReduct.obj Retained.target).toTensorStructure :=

@@ -9,7 +9,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample
 
 open CategoryTheory TensorRealization NativeTensorObservation
 
-/-- Keep the actual names of both unary reads. -/
+/-- Construction 7.5 observation fixture. Identity naming retains both unary reads so a choice of
+observation can be tested on the same map. -/
 def originalNames : Subsignature signature signature :=
   ⟨SignatureNames.identity signature, Function.injective_id, Function.injective_id,
     Function.injective_id, Function.injective_id, Function.injective_id⟩
@@ -25,12 +26,20 @@ def swappedNames : Subsignature signature signature :=
       cases x <;> cases y <;> simp_all),
     Function.injective_id, Function.injective_id, Function.injective_id⟩
 
+/-- Use the rational identity algebra to distinguish coordinate and zero observations for the same
+change in Construction 7.5. -/
 private abbrev scalars := CommAlgCat.of ℚ ℚ
+/-- Fix the identity translation of Setup 7.1 while varying only the designation of the target
+observation. -/
 private abbrev identityProgram := Interpretation.identity theory
 
+/-- Matching names on both sides give the reference interpretation for the observation equation in
+Construction 7.5. -/
 private abbrev originalObservationProgram :=
   sharedNameInterpretation (P := theory) (Q := theory) originalNames originalNames
 
+/-- Swapping the two target names tests whether the identity translation in Setup 7.1 can designate
+the zero read. -/
 private abbrev swappedObservationProgram :=
   sharedNameInterpretation (P := theory) (Q := theory) originalNames swappedNames
 
@@ -45,9 +54,13 @@ def originalComparison :
       change (originalObservationProgram).arrow ≫ 𝟙 theory = _
       exact Category.comp_id _))
 
+/-- The identity pullback law of Setup 7.1 supplies the target identification for the fixed
+coordinate example. -/
 private theorem originalPullback : fixedModel.val = (modelPullback identityProgram scalars).obj model :=
   (Functor.congr_obj (modelPullback_identity theory scalars) model).symm
 
+/-- The shared value reduct identifies the output of the chosen read with the fixed module required
+by Construction 7.5. -/
 private def outputIdentity :
     ((fixedReduct (P := theory) originalNames scalars).obj model).carrier (signature.totalArity true).output =
       valueData.carrier () :=
@@ -65,9 +78,12 @@ theorem actual_observation_preserved (x : Input ((fixedReduct (P := theory) orig
   translatedNamedObservation_map identityProgram originalNames originalNames originalComparison
     valueNames scalars originalPullback fixedMap true (r := ()) rfl x
 
+/-- Use vanishing on all inputs to compare the original and swapped reducts for Construction 7.5. -/
 private def ZeroRead (M : TensorStructure ℚ signature) : Prop :=
   ∀ x : Input M true, M.total true x = 0
 
+/-- The swapped reduct selects the zero operation, providing the vanishing side of the designation
+test in Construction 7.5. -/
 private theorem swapped_read_zero : ZeroRead ((fixedReduct (P := theory) swappedNames scalars).obj model) := by
   change ZeroRead (structurePullback (.ofNames swappedNames.val) model.obj)
   rw [structurePullback_ofNames]
@@ -75,6 +91,8 @@ private theorem swapped_read_zero : ZeroRead ((fixedReduct (P := theory) swapped
   rw [TensorStructure.restrict_total_apply]
   rfl
 
+/-- At the rational state (1, 0) the chosen read returns one, excluding the swapped designation in
+Construction 7.5. -/
 private theorem original_read_nonzero : ¬ ZeroRead ((fixedReduct (P := theory) originalNames scalars).obj model) := by
   change ¬ ZeroRead (structurePullback (.ofNames originalNames.val) model.obj)
   rw [structurePullback_ofNames]

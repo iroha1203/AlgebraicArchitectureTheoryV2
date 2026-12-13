@@ -11,6 +11,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdg
 
 open CategoryTheory TensorRealization NamedDataIso NativeFixedTotalGate
 
+/-- Fix the integral theory diagram for the unit and composition comparisons on the raw path of
+Theorem 7.7. -/
 private abbrev integralTheories := theories.{0}
 
 local notation "unitReadout" =>

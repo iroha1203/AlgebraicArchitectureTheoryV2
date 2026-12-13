@@ -28,10 +28,14 @@ def square {i k : J} (f : i ⟶ k) :
       (e.app i).toFunctor ⋙ (G.map f).toFunctor :=
   eqToIso (congrArg Cat.Hom.toFunctor (e.naturality f))
 
+/-- Read a strict Cat diagram's identity law on underlying functors for the evaluation unit square
+of Theorem 7.6. -/
 private theorem mapId (L : J ⥤ Cat.{v,u}) (i : J) :
     (L.map (𝟙 i)).toFunctor = 𝟭 (L.obj i) :=
   congrArg Cat.Hom.toFunctor (L.map_id i)
 
+/-- Read a strict Cat diagram's composition law on underlying functors to paste successive
+restriction squares in Theorem 7.6. -/
 private theorem mapComp (L : J ⥤ Cat.{v,u}) {i k l : J} (f : i ⟶ k) (g : k ⟶ l) :
     (L.map (f ≫ g)).toFunctor = (L.map f).toFunctor ⋙ (L.map g).toFunctor :=
   congrArg Cat.Hom.toFunctor (L.map_comp f g)
@@ -94,11 +98,15 @@ theorem restrictChanges_eq :
       mapChanges (R.contextTotal D) :=
   congrArg (fun a => mapChanges (StrictSetRowTransport.total a)) (R.restrictRow_eq D)
 
+/-- Use both named object equivalences to lift total restriction along a retained inclusion to raw
+fixed changes in Theorem 7.6. -/
 private abbrev rawLift :
     RawGroupoid R.large D ⥤ RawGroupoid R.small D :=
   StrictObjectReindexing.lift (NamedContext.evaluatedObjects D R.largeContext)
     (NamedContext.evaluatedObjects D R.smallContext) (mapChanges (R.contextTotal D))
 
+/-- Identify pairwise raw restriction with the lift on objects and comparisons to apply strict
+diagram naturality in Theorem 7.6. -/
 private theorem restrictRawGroupoid_lift :
     R.restrictRawGroupoid D = rawLift R D := by
   refine CategoryTheory.Functor.ext (fun _ => rfl) ?_

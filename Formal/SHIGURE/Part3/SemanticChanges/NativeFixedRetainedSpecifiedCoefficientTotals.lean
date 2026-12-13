@@ -89,16 +89,19 @@ theorem nativeTotalCoefficientChange_eq :
         (nativeCoefficientRows A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R data b)) :=
   NativeFixedReduct.ordinaryMapWithCells_eq _ _ _
 
-/-- 全J係数輸送は元objectのtheory labelをそのまま保つ。 -/
+/-- Setting 7.1 total object rule. The specified coefficient functor changes the fixed diagram
+within each fiber, keeping the theory index available for pullback. -/
 theorem native_total_coefficient_base (X : Total A U names kept trees keptRelations keptPartials R data.obj) :
     ((nativeTotalCoefficientChange A U names kept trees keptRelations keptPartials R data b).obj X).base = X.base := rfl
 
-/-- 全J係数輸送のfiberは元specified modelの実係数像そのもの。 -/
+/-- Setting 7.1 fiber rule. Use the selected presentation at the object's own index to compute its
+specified scalar image after forgetting fixedness. -/
 theorem native_total_coefficient_object (X : Total A U names kept trees keptRelations keptPartials R data.obj) :
     ((nativeTotalCoefficientChange A U names kept trees keptRelations keptPartials R data b).obj X).fiber.val =
       (Specified.coefficientChange (U.val X.base).selected b).obj X.fiber.val := rfl
 
-/-- 任意total Hの元base arrowを係数輸送後も保つ。 -/
+/-- Setting 7.1 total arrow rule. The unchanged interpretation index selects the same pullback for
+the state comparison after scalar extension. -/
 theorem native_total_coefficient_Hbase {X Y : Total A U names kept trees keptRelations keptPartials R data.obj}
     (H : X ⟶ Y) :
     ((nativeTotalCoefficientChange A U names kept trees keptRelations keptPartials R data b).map H).base = H.base := rfl

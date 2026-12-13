@@ -24,7 +24,8 @@ private abbrev scalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ ℤ
 /-- The same lawless presentation whose original strict fiber is empty. -/
 private abbrev theory (sig : Signature.{0}) : Specified.Presentation ℤ := RawShared.presentation sig
 
-/-- Use the existing singleton theory index. -/
+/-- Setting 7.1 support example. A singleton index isolates the effect of the even domain on scalar
+extension with identity interpretations. -/
 private abbrev Index := NativeFixedTotalGate.Index.{0}
 
 /-- The original theory index at which the even domain is retained. -/

@@ -24,6 +24,8 @@ abbrev nerveTest := Over.mk (𝟙 base)
 /-- The variable state sort on which both original arrows collapse sections. -/
 abbrev stateSort : selectedTheory.signature.SortType := ⟨false, Set.mem_univ _⟩
 
+/-- Use primitive preservation in the target model to make the state collapse an endomorphism for
+the second edge of Theorem 7.7. -/
 private def restrictCollapse : model false false ⟶ model false false :=
   ObjectProperty.homMk {
     onSort := collapse
@@ -33,6 +35,8 @@ private def restrictCollapse : model false false ⟶ model false false :=
     partial_comm _ _ := rfl
     quantity_comm _ _ := rfl }
 
+/-- Realize the target collapse in Copying so the second noninjective edge of Theorem 7.7 starts at
+the first edge's target. -/
 private def targetCollapse : targetModel ⟶ targetModel :=
   realize.map restrictCollapse
 
@@ -40,6 +44,8 @@ private def targetCollapse : targetModel ⟶ targetModel :=
 def secondTotal : target ⟶ target :=
   includeFiber.map targetCollapse
 
+/-- The identity theory arrow and sectionwise identity on the value sort let the second collapse
+enter the fixed chain in Theorem 7.7. -/
 private theorem secondFixed : FixedHorizontal chosen names secondTotal := by
   refine ⟨SharedTheoryArrow.id chosen names point, ?_⟩
   intro s
@@ -60,6 +66,8 @@ def secondEdge : fixedTargetObj ⟶ fixedTargetObj :=
 def twoEdgeChain : FixedNerve chosen names valueData 2 :=
   ⟨ComposableArrows.mk₂ firstEdge secondEdge⟩
 
+/-- Given raw witnesses evaluating to every successor arrow, use the endpoint equalities as the
+gluing isomorphisms in Theorem 7.7. -/
 private def originalPathFromEdges {C E : Type*} [Category* C] [Groupoid E]
     {F : E ⥤ ChangeGroupoid C} {n : ℕ} (X : ChangeNerveGroupoid C n) (edge : Fin n → E)
     (reads : ∀ i, (F.obj (edge i)).of =
@@ -70,6 +78,8 @@ private def originalPathFromEdges {C E : Type*} [Category* C] [Groupoid E]
   sourceIso i := eqToIso (congrArg Comma.left (reads i)).symm
   targetIso i := eqToIso (congrArg Comma.right (reads i))
 
+/-- For equal arrows, cancel the two endpoint transports to recover the original map in the path
+reconstruction of Theorem 7.7. -/
 private theorem arrow_hom_of_readback {C : Type*} [Category* C] {A B : Arrow C}
     (same : A = B) :
     eqToHom (congrArg Comma.left same).symm ≫ A.hom ≫
@@ -77,6 +87,8 @@ private theorem arrow_hom_of_readback {C : Type*} [Category* C] {A B : Arrow C}
   cases same
   simp
 
+/-- Use each witness's evaluation equality to verify that reconstruction preserves the specified
+adjacent edge in Theorem 7.7. -/
 private theorem originalPathFromEdges_adjacent {C E : Type*} [Category* C] [Groupoid E]
     {F : E ⥤ ChangeGroupoid C} {n : ℕ} (X : ChangeNerveGroupoid C n) (edge : Fin n → E)
     (reads : ∀ i, (F.obj (edge i)).of =
@@ -86,9 +98,13 @@ private theorem originalPathFromEdges_adjacent {C E : Type*} [Category* C] [Grou
   dsimp only [originalPathFromEdges, SHIGURE.ConstrainedChanges.GeneralChangePath.adjacent]
   exact arrow_hom_of_readback (reads i)
 
+/-- Extract the raw fixed presentation of either adjacent edge from the two-step Copying chain for
+Theorem 7.7. -/
 private def rawAdjacent (i : Fin 2) : FixedRawChange chosen names valueData :=
   fixedNerveRawEdge twoEdgeChain i.castSucc i.succ (by exact Nat.le_succ i.val)
 
+/-- Evaluate each extracted presentation to supply the arrow equalities needed to build the
+witnessed path in Theorem 7.7. -/
 private theorem rawAdjacent_reads (i : Fin 2) :
     ((fixedRawEvaluation chosen names valueData).obj (rawAdjacent i)).of =
       Arrow.mk (changeNerveEdge twoEdgeChain i.castSucc i.succ (by exact Nat.le_succ i.val)) :=

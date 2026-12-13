@@ -105,7 +105,8 @@ private def endpoint : Models theory base :=
 /-- The prescribed fixed data is the actual full native reduct. -/
 private def data := restrictDeclarations names.val endpoint.obj
 
-/-- The endpoint has a literal fixed reduct. -/
+/-- Construction 7.5 copying fixture. The endpoint's shared reduct is definitionally the prescribed
+datum, allowing collapse on the variable sort. -/
 private def fixed : FixedCopyingModel (S := theory) names data := ⟨endpoint, rfl⟩
 
 /-- The arbitrary native state collapse is an actual fixed-category arrow. -/

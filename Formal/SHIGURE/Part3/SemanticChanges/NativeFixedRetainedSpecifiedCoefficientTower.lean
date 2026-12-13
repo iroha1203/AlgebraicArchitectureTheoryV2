@@ -13,7 +13,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
   (A : ChosenContextInterpretations.{u,j,h,x} k J) (U : A.ContextFamily)
   (names : ∀ i, Subsignature K (A.presentation i).signature)
 
-/-- 各iの実共有preimageから元空Law共有presentationへの名前包含。 -/
+/-- Setting 7.1 tower helper. Restrict the Law-free shared presentation along the preimage of the
+selected names to compare scalar extensions at one index. -/
 private abbrev nativePreimageNames (i : J) :=
   RetainedPointwise.Specified.sharedNames (K := RawShared.presentation (k := k) K)
     (names i) (U.val i)
@@ -96,19 +97,22 @@ def nativeCompositionChanges (i : J) {R S T : CommAlgCat.{u} k}
     (b : R ⟶ S) (c : S ⟶ T) (data : AdmissibleDiagrams R K) :=
   mapChangesIso (nativeCompositionAt A U names i b c data)
 
-/-- tower比較の左endpointも元scalarTower成分そのもの。 -/
+/-- Construction 7.4 source rule. For admissible shared data the two coefficient maps give the
+native tower comparison at the change's source. -/
 theorem nativeCompositionChanges_left (i : J) {R S T : CommAlgCat.{u} k}
     (b : R ⟶ S) (c : S ⟶ T) (data : AdmissibleDiagrams R K)
     (Z : ChangeGroupoid (Models A U names R data.obj i)) :
     ((nativeCompositionChanges A U names i b c data).hom.app Z).iso.hom.left =
       (scalarTower (U.val i).selected b c).hom.app Z.of.left.val := rfl
 
-/-- 全有限長のtower比較も既changeNerveMapIsoを使用する。 -/
+/-- Theorem 7.7 tower construction. Lift the specified fiber comparison for two composable scalar
+maps to chains of arbitrary length. -/
 def nativeCompositionNerve (i : J) {R S T : CommAlgCat.{u} k}
     (b : R ⟶ S) (c : S ⟶ T) (data : AdmissibleDiagrams R K) (n : ℕ) :=
   changeNerveMapIso (nativeCompositionAt A U names i b c data) n
 
-/-- 各chainの全vertexで元native scalarTower成分をそのまま読む。 -/
+/-- Theorem 7.7 vertex rule. Evaluate the lifted tower at any vertex to compute with the selected
+model's original scalar comparison. -/
 theorem nativeCompositionNerve_component (i : J) {R S T : CommAlgCat.{u} k}
     (b : R ⟶ S) (c : S ⟶ T) (data : AdmissibleDiagrams R K) (n : ℕ)
     (Z : ChangeNerveGroupoid (Models A U names R data.obj i) n) (v : Fin (n + 1)) :

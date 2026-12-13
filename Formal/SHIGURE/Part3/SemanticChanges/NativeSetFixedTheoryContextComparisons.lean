@@ -10,6 +10,8 @@ namespace SHIGURE.SemanticChanges.NativeSetFixedTheory
 
 open CategoryTheory SetTheory
 
+/-- Given objectwise comparison isomorphisms, conjugate mapped arrows to lift the semantic
+restriction functor to the induced categories in Theorem 7.6. -/
 private def liftObjectComparison {C E : Type*} [Category* C] [Category* E]
     {X Y : Type*} (p : X → C) (q : Y → E) (L : C ⥤ E) (obj : X → Y)
     (e : ∀ X, q (obj X) ≅ L.obj (p X)) :
@@ -26,6 +28,8 @@ private def liftObjectComparison {C E : Type*} [Category* C] [Category* E]
       ((e X).hom ≫ L.map g.hom ≫ (e Y).inv) ≫ ((e Y).hom ≫ L.map h.hom ≫ (e Z).inv)
     simp only [Functor.map_comp, Category.assoc, Iso.inv_hom_id_assoc]
 
+/-- Use cancellation in the conjugated arrow map to make the given object comparisons natural for
+evaluation in Theorem 7.6. -/
 private def liftObjectComparisonIso {C E : Type*} [Category* C] [Category* E]
     {X Y : Type*} (p : X → C) (q : Y → E) (L : C ⥤ E) (obj : X → Y)
     (e : ∀ X, q (obj X) ≅ L.obj (p X)) :
@@ -35,6 +39,8 @@ private def liftObjectComparisonIso {C E : Type*} [Category* C] [Category* E]
     change ((e X).hom ≫ L.map g.hom ≫ (e Y).inv) ≫ (e Y).hom = (e X).hom ≫ L.map g.hom
     simp only [Category.assoc, Iso.inv_hom_id, Category.comp_id])
 
+/-- When object comparisons come from equalities and the functors agree, identify the lifted
+evaluation square with equality transport in Theorem 7.6. -/
 private theorem liftObjectComparisonIso_eqToIso {C E : Type*} [Category* C] [Category* E]
     {X Y : Type*} (p : X → C) (q : Y → E) (L : C ⥤ E) (obj : X → Y)
     (h : ∀ X, q (obj X) = L.obj (p X))
@@ -63,6 +69,8 @@ theorem restrictRaw_arrow (X : RawChange R.large D) :
     arrow R.small D (R.restrictRaw D X) = (R.contextTotal D).mapArrow.obj (arrow R.large D X) :=
   (rawArrowEquiv R.small D).apply_symm_apply _
 
+/-- Use equality of the restricted whole arrows to obtain the object comparison in the core for the
+evaluation square of Theorem 7.6. -/
 private def restrictRawObjIso (X : RawGroupoid R.large D) :
     (rawEvaluation R.small D).obj (R.restrictRaw D X) ≅
       (mapChanges (R.contextTotal D)).obj ((rawEvaluation R.large D).obj X) :=

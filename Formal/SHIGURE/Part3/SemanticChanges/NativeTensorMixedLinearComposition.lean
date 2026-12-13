@@ -22,6 +22,8 @@ theorem mixedPullback_map_onSort {i l : J} {f : i ⟶ l}
   rw [← rep_eq]
   rfl
 
+/-- A representative of the given theory arrow computes the mixed pullback used in the carrier
+formula of Theorem 7.7. -/
 private theorem mixedPullback_representative {i l : J} {f : i ⟶ l}
     (rep : Interpretation (E.obj i) (E.obj l)) (rep_eq : rep.arrow = E.map f) :
     ((mixedModels E R).map f.op).toFunctor = modelPullback rep R := by
@@ -35,6 +37,8 @@ noncomputable def mixedStateAtRepresentative {A B : TotalCategory (mixedSemantic
     A.fiber ⟶ (modelPullback rep R).obj B.fiber :=
   H.fiber ≫ eqToHom (Functor.congr_obj (mixedPullback_representative rep rep_eq) B.fiber)
 
+/-- Transport along a target model equality leaves the first linear map unchanged up to retyping in
+Theorem 7.7. -/
 private theorem onSort_comp_eqToHom {P : Presentation k} {A B B' : Models P R}
     (H : A ⟶ B) (e : B = B') (s : P.signature.SortType) :
     HEq ((H ≫ eqToHom e).hom.onSort s) (H.hom.onSort s) := by
@@ -48,6 +52,8 @@ theorem mixedStateAtRepresentative_onSort {A B : TotalCategory (mixedSemantics E
     HEq ((mixedStateAtRepresentative H rep rep_eq).hom.onSort s) (H.fiber.hom.onSort s) :=
   onSort_comp_eqToHom H.fiber (Functor.congr_obj (mixedPullback_representative rep rep_eq) B.fiber) s
 
+/-- Equal pullback functors let the composite in Theorem 7.7 use the representative to read the
+second carrier map. -/
 private theorem model_comp_change_pullback {P Q : Presentation k} {L L' : Models Q R ⥤ Models P R}
     (e : L = L') {A : Models P R} {B C : Models Q R} (H : A ⟶ L.obj B) (K : B ⟶ C)
     (s : P.signature.SortType) :

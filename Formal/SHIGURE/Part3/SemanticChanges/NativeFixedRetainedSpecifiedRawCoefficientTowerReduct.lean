@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
   (names : ∀ i, Subsignature K (A.presentation i).signature)
   (R : CommAlgCat.{u} k) (raw : TensorDomainStructure.Diagrams R K) (i : J)
 
+/-- Apply the reduct on the retained names to the two-stage scalar comparison to check the fixed
+data square of Setting 7.1. -/
 private abbrev localReduct (S : CommAlgCat.{u} k) :=
   fixedReduct (P := (U.val i).selected)
     (RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K)

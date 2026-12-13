@@ -50,7 +50,8 @@ theorem contextComposition_eq {U V W : D.ClosedContextFamily}
     contextTotal_strict D (smaller.trans inside) R, ← StrictSetRowTransport.total_comp,
     D.copyingContextRestriction_comp]
 
-/-- The unit on the actual total context restriction. -/
+/-- Construction 7.4 copying unit. Equality of total restriction along reflexive inclusion with the
+identity supplies the comparison by transport. -/
 def contextUnit (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :
     D.copyingContextModelRestriction (le_refl U) R ≅
       𝟭 (TotalCategory (D.copyingModels U R).toPseudoFunctor') :=

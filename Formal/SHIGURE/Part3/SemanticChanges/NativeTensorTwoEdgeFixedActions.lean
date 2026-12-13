@@ -12,16 +12,19 @@ open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 /-- The complete original shared datum extended to the intermediate coefficients. -/
 noncomputable abbrev sharedModFour := (fixedDataChange modFour).obj sharedData
 
-/-- The complete shared datum under both reductions. -/
+/-- Theorem 7.7 fixed example. Extending the shared datum already reduced modulo four determines the
+target fiber for successive reduction. -/
 noncomputable abbrev sharedSuccessive := (fixedDataChange modFourToTwo).obj sharedModFour
 
 /-- The complete shared datum under the composite reduction. -/
 noncomputable abbrev sharedDirect := (fixedDataChange (modFour ≫ modFourToTwo)).obj sharedData
 
-/-- The first original fixed coefficient functor. -/
+/-- Theorem 7.7 fixed example. Use the integral shared diagram to restrict reduction modulo four to
+the original fixed category. -/
 noncomputable abbrev firstFixedChange := fixtureCoefficient modFour sharedData
 
-/-- The second original fixed coefficient functor. -/
+/-- Theorem 7.7 fixed example. Start the second functor at the shared diagram produced by the first
+reduction to make both actions composable. -/
 noncomputable abbrev secondFixedChange := fixtureCoefficient modFourToTwo sharedModFour
 
 /-- The two original fixed coefficient actions in succession. -/

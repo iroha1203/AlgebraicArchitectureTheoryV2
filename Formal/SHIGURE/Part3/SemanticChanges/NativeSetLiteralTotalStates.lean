@@ -41,6 +41,8 @@ def IsLiteralFixedState (f : P ⟶ Q) (D : Structure K)
     FixedModel.FixesCarriers A ((ClosedFixedTheory.pullback D f).obj B)
       (literalTotalStateAt f D A B h over)
 
+/-- For Theorem 7.6, decoding an inserted fixed map over its prescribed theory arrow removes only
+identity transport. -/
 private theorem literalTotalStateAt_fixedState (f : P ⟶ Q) (D : Structure K)
     (A : P.fixedModels D) (B : Q.fixedModels D)
     (g : FixedModel.Hom A ((ClosedFixedTheory.pullback D f).obj B)) (over) :
@@ -49,6 +51,8 @@ private theorem literalTotalStateAt_fixedState (f : P ⟶ Q) (D : Structure K)
   change FixedModel.Hom.modelHom g ≫ eqToHom _ = _
   exact Category.comp_id _
 
+/-- The prescribed base arrow and shared-carrier identities let Theorem 7.6 reconstruct the entire
+total arrow from its decoded state. -/
 private theorem literalFixedStateTotal_recover (f : P ⟶ Q) (D : Structure K)
     (A : P.fixedModels D) (B : Q.fixedModels D)
     (h : TotalModel.ofModel P.theory A.model ⟶ TotalModel.ofModel Q.theory B.model)

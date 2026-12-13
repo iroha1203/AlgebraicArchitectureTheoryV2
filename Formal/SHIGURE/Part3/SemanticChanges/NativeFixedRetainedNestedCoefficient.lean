@@ -28,6 +28,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
       (names i) (names i) (V.val i)) (V.val l))
   {R S : CommAlgCat.{u} k} (b : R ⟶ S) (data : TensorStructure R K)
 
+/-- Paste two commuting forgetful squares to compare coefficient change and nested restriction on
+underlying models in Setting 7.1. -/
 private theorem pasteForget {C D E C' D' E' : Type*}
     [Category C] [Category D] [Category E] [Category C'] [Category D'] [Category E']
     {F : C ⥤ D} {G : D ⥤ E} {I : C ⥤ C'} {Q : D ⥤ D'} {P : E ⥤ E'}

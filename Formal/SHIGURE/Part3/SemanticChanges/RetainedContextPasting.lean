@@ -17,20 +17,23 @@ open CategoryTheory TensorRealization NativeCopyingTotalCellReadout EvaluatedTra
 
 variable {C₀ C₁ C₂ C₃ : Type*} [Category* C₀] [Category* C₁] [Category* C₂] [Category* C₃]
 
-/-- 文脈合成の全 nerve 比較は元の関手等式の輸送。 -/
+/-- Theorem 7.7 restriction helper. A composite functor equality and the nerve compositor express
+the comparison of nested restrictions as transport. -/
 private theorem ctxComp {L : C₀ ⥤ C₁} {M : C₁ ⥤ C₂} {N : C₀ ⥤ C₂}
     (p : L ⋙ M = N) (n : ℕ) :
     isoHomTransport ((changeNerveMapComp L M n).symm ≪≫ changeNerveMapIso (eqToIso p) n) :=
   isoHomTransport_trans (isoHomTransport_symm (changeNerveMapComp_transport L M n))
     (changeNerveMapIso_transport (isoHomTransport_eqToIso p) n)
 
-/-- 文脈単位の全 nerve 比較は元の関手等式の輸送。 -/
+/-- Theorem 7.7 unit helper. Combine the equality for reflexive restriction with the nerve identity
+comparison to normalize the evaluated path unit. -/
 private theorem ctxId {L : C₀ ⥤ C₀} (p : L = 𝟭 _) (n : ℕ) :
     isoHomTransport (changeNerveMapIso (eqToIso p) n ≪≫ changeNerveMapId _ n) :=
   isoHomTransport_trans (changeNerveMapIso_transport (isoHomTransport_eqToIso p) n)
     (changeNerveMapId_transport _ n)
 
-/-- 設定7.1 の文脈と係数の交換は全 nerve で元の関手等式の輸送。 -/
+/-- Theorem 7.7 interchange helper. The commuting functor square of Setting 7.1 and both nerve
+compositors determine the transport between the mixed routes. -/
 private theorem ctxCross {L : C₀ ⥤ C₁} {M : C₁ ⥤ C₃} {N : C₀ ⥤ C₂} {P : C₂ ⥤ C₃}
     (p : L ⋙ M = N ⋙ P) (n : ℕ) :
     isoHomTransport ((changeNerveMapComp L M n).symm ≪≫ changeNerveMapIso (eqToIso p) n ≪≫
@@ -79,7 +82,8 @@ local notation "idEq[" Q "," d "]" => nestedContextRestriction_id ident names (@
 local notation "idCell[" Q "," d "]" =>
   (changeNerveMapIso (eqToIso (idEq[Q, d])) n ≪≫ changeNerveMapId _ n)
 
-/-- 定理7.7。恒等文脈制限を係数変更の前後で外す比較は全経路で一致する。 -/
+/-- Theorem 7.7 tensor unit law. Under the supported identity inclusion, evaluation compares removal
+of the restriction on either side of scalar extension. -/
 theorem retainedRawNestedCoefficientChi_contextUnit :
     let L := coeff[U, (@treesU)]
     Functor.isoWhiskerRight (retainedRawContextIdentity ident names (@kept) (@treesU) R D n) L ≪≫
@@ -108,7 +112,8 @@ local notation "compCell[" Q "," d "]" =>
 local notation "compPath[" Q "," d "]" =>
   retainedRawContextComposition ident names (@kept) (@treesU) (@treesV) (@treesW) Q d n a z
 
-/-- 定理7.7。二つの支持付き制限を一度に交換する比較と順に交換する比較の一致。 -/
+/-- Theorem 7.7 tensor pasting law. For two nested supported inclusions, path evaluation compares
+direct interchange with the two squares pasted through the middle context. -/
 theorem retainedRawNestedCoefficientChi_contextComposition :
     let firstR := res[z, (@treesV), (@treesW), R, D]
     let secondR := res[a, (@treesU), (@treesV), R, D]

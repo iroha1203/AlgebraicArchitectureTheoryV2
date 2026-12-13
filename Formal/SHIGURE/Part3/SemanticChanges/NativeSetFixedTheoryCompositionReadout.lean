@@ -30,6 +30,8 @@ theorem statePoint_id (A : TotalCategory (semantics I D))
     ClosedFixedTheory.eqToHom_apply, ClosedFixedTheory.eta_hom_apply, cast_heq_iff_heq]
   rfl
 
+/-- Use the given composite interpretation and the carrier action of kappa to compute the composite
+state pointwise in Theorem 7.7. -/
 private theorem fixedStatePoint_comp {P Q R : ClosedFixedTheory K}
     (u : P ⟶ Q) (v : Q ⟶ R) {uv : P ⟶ R} (same : u ≫ v = uv)
     {A : P.fixedModels D} {B : Q.fixedModels D} {C : R.fixedModels D}

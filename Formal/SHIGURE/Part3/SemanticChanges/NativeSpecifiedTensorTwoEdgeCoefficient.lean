@@ -13,7 +13,8 @@ open CategoryTheory
 noncomputable def fourData : AdmissibleDiagrams fourScalars NativeGateExamples.fixedSignature :=
   (admissibleDataChange toFour).obj (sharedData scalars)
 
-/-- The entire admissible datum under both reductions. -/
+/-- Theorem 7.7 specified fixture. Apply admissible data change from residues modulo four to
+residues modulo two for comparison with direct reduction. -/
 noncomputable def stepwiseData : AdmissibleDiagrams twoScalars NativeGateExamples.fixedSignature :=
   (admissibleDataChange fourToTwo).obj fourData
 

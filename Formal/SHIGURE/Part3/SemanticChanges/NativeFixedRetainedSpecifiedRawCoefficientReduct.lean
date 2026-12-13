@@ -11,6 +11,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory TensorRealization
 
+/-- Postcompose a commuting reduct square with the final datum equality to align the fixed
+coefficient unit in Setting 7.1. -/
 private theorem reduct_square_postcompose {C : Type*} [Category C]
     {X Y a b d : C} (m : X ⟶ Y) (p : Y = b) (q : X = a) (unit : a ≅ b) (read : b = d)
     (commutes : m ≫ eqToHom p = eqToHom q ≫ unit.hom) :
@@ -29,10 +31,14 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
   (names : ∀ i, Subsignature K (A.presentation i).signature)
   (R : CommAlgCat.{u} k) (raw : TensorDomainStructure.Diagrams R K) (i : J)
 
+/-- Restrict the supplied domain diagram to the names retained at one theory so the Setting 7.1 unit
+compares local data. -/
 private abbrev localData {S : CommAlgCat.{u} k} (D : TensorDomainStructure.Diagrams S K) :=
   RetainedPointwise.Specified.retainedData (K := RawShared.presentation (k := k) K)
     (names i) (U.val i) S D
 
+/-- Read the scalar unit through the reduct on the selected theory to check its action on the fixed
+data of Setting 7.1. -/
 private abbrev localReduct (S : CommAlgCat.{u} k) :=
   fixedReduct (P := (U.val i).selected)
     (RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K)

@@ -30,9 +30,13 @@ variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 local notation "action" =>
   originalSupportedCoefficientChange A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b
 
+/-- Forget the prescribed raw reduct to read the original chain in the ambient nerve before scalar
+extension in Theorem 7.7. -/
 private abbrev originalInclusion :=
   FixedRetained.forgetTotal A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw
 
+/-- Include the originally supported image and forget its new fixed datum to read the transported
+chain in the ambient nerve of Theorem 7.7. -/
 private abbrev supportedInclusion :=
   (originallyAdmitted A U names (@kept) (@trees) (@keptRelations) (@keptPartials)
     R raw (coefficientImage R b raw)).ι ⋙

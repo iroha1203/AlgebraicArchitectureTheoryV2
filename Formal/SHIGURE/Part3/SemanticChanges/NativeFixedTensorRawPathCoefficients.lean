@@ -31,6 +31,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Use the target algebra of the structure map to evaluate and recover raw changes at the
+transported shared datum in Theorems 7.6 and 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "evaluation[" S "]" =>

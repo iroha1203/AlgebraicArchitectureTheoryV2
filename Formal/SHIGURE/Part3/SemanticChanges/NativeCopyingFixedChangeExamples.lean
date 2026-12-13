@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 open NativeCopyingTotalConsumers CopyingTheory.FixedExamples
 open CopyingPrimitiveExamples CopyingFixedChosenComparisonFixture
 
+/-- The identity theory index and unchanged value component put the original noninjective arrow in
+the fixed groupoid of Construction 7.4. -/
 private theorem originalFixed : FixedHorizontal chosen names wholeHom := by
   refine ⟨SharedTheoryArrow.id chosen names point, ?_⟩
   intro s

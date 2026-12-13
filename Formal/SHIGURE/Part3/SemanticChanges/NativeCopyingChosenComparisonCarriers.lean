@@ -10,6 +10,8 @@ namespace SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples
 open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 open CopyingFixedChosenComparisonFixture CopyingFixedComparisonFixture CopyingPrimitiveExamples
 
+/-- Expose the identity transport contributed by strict fiber inclusion when computing the state
+component in Setting 7.1. -/
 private theorem strictIncludeFiber_state {J : Type j} [Category.{h} J] (F : Jᵒᵖ ⥤ Cat.{v,u})
     (i : J) {A B : F.obj (op i)} (f : A ⟶ B) :
     ((Pseudofunctor.CoGrothendieck.ι F.toPseudoFunctor' i).map f).fiber =
@@ -19,6 +21,8 @@ private theorem strictIncludeFiber_state {J : Type j} [Category.{h} J] (F : Jᵒ
   change f ≫ (eqToHom p).toNatTrans.app B = _
   rw [Cat.eqToHom_app _ _ p B]
 
+/-- For the selected Copying theory, remove the unit transport on each sort to read the original
+carrier maps in Theorem 7.6. -/
 private theorem includedCarrier {A B : Models selectedTheory base} (f : A ⟶ B)
     (s : selectedTheory.signature.SortType) :
     (includeFiber.map f).fiber.hom.onSort s = f.hom.onSort s := by

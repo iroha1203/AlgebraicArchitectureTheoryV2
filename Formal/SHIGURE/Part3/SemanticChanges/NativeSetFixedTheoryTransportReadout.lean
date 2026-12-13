@@ -51,6 +51,8 @@ namespace Retained
 variable {S : ChosenInterpretations.{u} J} {U V : S.ClosedContextFamily} {inside : U ≤ V}
 variable (R : Retained (K := K) S U V inside)
 
+/-- Compute postcomposition by equality of fixed models as a carrier cast to read the retained state
+in Theorem 7.6. -/
 private theorem fixedCompEqToHom_apply {P : ClosedFixedTheory K} {A B C : P.fixedModels D}
     (f : A ⟶ B) (same : B = C) (s : P.theory.signature.SortType) (x : A.model.obj.carrier s) :
     (FixedModel.Hom.modelHom (f ≫ eqToHom same)).hom.onSort s x =

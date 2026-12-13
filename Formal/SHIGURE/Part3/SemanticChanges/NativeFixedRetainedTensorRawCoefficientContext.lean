@@ -92,6 +92,8 @@ def retainedRawContextPaths_evaluation (n : ℕ) :=
 variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 
 local notation "coefficient[" C "," tree "]" => totalCoefficientChange ident C names (@kept) tree b D
+/-- Use the image of the shared tensor datum under the given algebra map as the fixed structure for
+restriction after scalar change in Theorem 7.7. -/
 private abbrev changedData := (fixedDataChange b).obj D
 
 local notation "changed" => changedData R D b
@@ -104,6 +106,8 @@ local notation "readRestrict[" Q "," A "]" =>
 local notation "readCoefficient[" C "," tree "]" =>
   retainedRawCoefficientPaths_evaluation ident names (@kept) C tree R D b
 
+/-- Lift the mixed comparison of Setup 7.1 to the nerve of Theorem 7.7 using composition
+isomorphisms for the two supported routes. -/
 private noncomputable abbrev retainedMixedComparison (n : ℕ) :=
   (changeNerveMapComp (restrict[R, D]) (coefficient[U, (@treesU)]) n).symm ≪≫
     changeNerveMapIso (nestedContextCoefficientIso ident inside names (@kept)

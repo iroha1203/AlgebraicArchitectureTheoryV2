@@ -40,6 +40,8 @@ abbrev horizontalSection (f : A ⟶ B)
     (B.fiber.obj.carrier (horizontalSort D f.base s)).val.obj Q :=
   (f.fiber.hom.onSort s).val.app Q x
 
+/-- Compute the map induced by model equality as a cast on each section to simplify the unit and
+composite of Setting 7.1. -/
 private theorem modelEqSection {T : Theory.{u}} {X : Scheme.{u}} {M N : Models T X}
     (e : M = N) (s : T.signature.SortType) (Q : (Over X)ᵒᵖ)
     (x : (M.obj.carrier s).val.obj Q) :

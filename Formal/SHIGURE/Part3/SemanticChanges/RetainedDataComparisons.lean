@@ -31,11 +31,13 @@ local notation "shared" => RetainedPointwise.rawSharedContext (K := freeTheory)
 local notation "pin" => RetainedPointwise.retainedNames (K := freeTheory) (names i) (U.val i)
 local notation "datum" => RetainedPointwise.retainedData (K := freeTheory) (names i) (U.val i) R D
 
-/-- 元の共有データは Law を追加しない名前表示の実モデルであり、共有逆像を正確に返す。 -/
+/-- Theorem 7.6 data helper. An empty Law family admits any original tensor datum as a model with
+the prescribed preimage reduct. -/
 private def freeSharedPoint : FixedModels (P := freeTheory) (shared).names R datum :=
   ⟨⟨D, fun l => nomatch l⟩, rfl⟩
 
-/-- 定理7.6。単位比較を共有逆像へ制限すると、元の共有データの単位比較となる。 -/
+/-- Theorem 7.6 unit square. Compare the model and the Law-free shared point on their common
+preimage to restrict the native scalar unit. -/
 theorem retainedCoefficientUnit_square (X : Models ident U names R D i) :
     (fixedReduct (P := (U.val i).selected) pin R).map ((modelScalarUnit (U.val i).selected R).hom.app X.val) ≫ eqToHom X.property =
       eqToHom (((coefficientAt ident U names (𝟙 R) D i).obj X).property) ≫
@@ -52,7 +54,8 @@ theorem retainedCoefficientUnit_square (X : Models ident U names R D i) :
 
 variable {S T : CommAlgCat.{u} k} (b : R ⟶ S) (c : S ⟶ T)
 
-/-- 定理7.6。二段の元モデルと直接像の比較を固定データの元の二段比較へ接続する。 -/
+/-- Theorem 7.6 tower square. The two fixed reduct identities identify the model compositor for
+successive scalar extensions with the restricted shared data compositor. -/
 theorem retainedCoefficientTower_square (X : Models ident U names R D i) :
     let Xb := (coefficientAt ident U names b D i).obj X
     let Xbc := (coefficientAt ident U names c ((fixedDataChange b).obj D) i).obj Xb

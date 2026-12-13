@@ -54,6 +54,8 @@ namespace Retained
 variable {S : ChosenInterpretations.{u} J} {U V : S.ClosedContextFamily} {inside : U ≤ V}
 variable (R : Retained (K := K) S U V inside) (D : Structure K)
 
+/-- Reverse the given inclusion of named contexts to index restriction on both raw paths and the
+nerve in Theorem 7.7. -/
 private abbrev namedContextArrow :
     op R.largeContext ⟶ op R.smallContext := (homOfLE R.namedInclusion).op
 

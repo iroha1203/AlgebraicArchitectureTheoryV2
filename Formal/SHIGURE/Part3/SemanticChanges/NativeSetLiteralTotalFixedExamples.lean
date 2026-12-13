@@ -18,15 +18,23 @@ namespace SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples
 open CategoryTheory LiteralMixed LiteralMixedFixedTargetExamples
 open LiteralMixedFixedTargetComparisonExamples NativeSetTotalConsumers
 
+/-- The shared Bool structure in Construction 7.5 makes the fixed-carrier condition testable on two
+points. -/
 private abbrev data := ClosedFixedTheoryEmptyExamples.boolStructure
+/-- Use the fixed model of the collapse in Theorem 7.6 to test recovery of a comparison with a
+nonidentity source. -/
 private abbrev fixture := LiteralMixedFixedTargetReadbackExamples.fixedModel
 
+/-- Transport the involution along a carrier equality to verify the source flip in the example for
+Theorem 7.6. -/
 private theorem conjugate_involutive {X Y : Type u} (same : X = Y) (g : Y → Y)
     (twice : Function.Involutive g) :
     Function.Involutive (fun x => cast same.symm (g (cast same x))) := by
   subst Y
   exact twice
 
+/-- The coordinate flip supplies its own inverse on the source of the Bool comparison in Theorem
+7.6. -/
 private theorem sourceFlip_twice : sourceFlip ≫ sourceFlip = 𝟙 (readSource collapseArrow data fixture) := by
   apply FixedModel.Hom.ext
   apply Model.hom_ext
@@ -40,6 +48,8 @@ private theorem sourceFlip_twice : sourceFlip ≫ sourceFlip = 𝟙 (readSource 
       (left_carrier data LiteralMixedFixedTargetExamples.source LiteralMixedFixedTargetExamples.target true)
       (fun y => (y.1, !y.2)) (fun ⟨_, _⟩ => by simp only [Bool.not_not]) x
 
+/-- The target of the Bool collapse stays fixed, so its identity supplies the inverse target
+component for Theorem 7.6. -/
 private theorem targetIdentity_twice :
     targetIdentity ≫ targetIdentity = 𝟙 (readTarget collapseArrow data fixture) := by
   apply FixedModel.Hom.ext
@@ -47,6 +57,8 @@ private theorem targetIdentity_twice :
   intro s x
   rfl
 
+/-- The two endpoint involutions determine the inverse mixed comparison by extensionality in the
+Theorem 7.6 example. -/
 private theorem assembledComparison_twice :
     assembledComparison ≫ assembledComparison = 𝟙 fixture := by
   apply mixedMap_ext collapseArrow data

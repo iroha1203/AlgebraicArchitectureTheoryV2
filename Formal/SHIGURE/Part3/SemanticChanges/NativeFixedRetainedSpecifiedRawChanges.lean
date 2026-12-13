@@ -64,11 +64,15 @@ local notation "toArrow" =>
 local notation "ofArrow" =>
   RawChange.ofArrow A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R data
 
+/-- Apply the state equivalence at the original endpoints to recover the raw change after evaluation
+in Theorem 7.6. -/
 private theorem rawChange_left_inv (X : Raw) : ofArrow (toArrow X) = X := by
   rcases X with ⟨i, l, f, M, N, H⟩
   change RawChange.mk i l f M N ((stateEquivalence f M N).symm (stateEquivalence f M N H)) = _
   rw [Equiv.symm_apply_apply]
 
+/-- Use the inverse state correspondence at the given theory arrow to recover every total arrow from
+its presentation in Theorem 7.6. -/
 private theorem rawChange_right_inv (X : Arrow Actual) : toArrow (ofArrow X) = X := by
   rcases X with ⟨⟨i, M⟩, ⟨l, N⟩, ⟨f, H⟩⟩
   change Arrow.mk (T := Actual) (show (⟨i, M⟩ : Actual) ⟶ ⟨l, N⟩ from

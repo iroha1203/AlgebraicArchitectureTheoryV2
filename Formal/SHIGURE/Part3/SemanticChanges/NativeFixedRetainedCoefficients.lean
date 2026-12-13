@@ -84,7 +84,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise
 open CategoryTheory TensorRealization
 variable {k : Type u} [CommRing k] {K P : Presentation k}
 
-/-- 任意の元共有データをpreimageへ制限してから係数変更しても、逆順と一致する。 -/
+/-- Setting 7.1 tensor restriction lemma. The preimage of the selected names determines which
+components of arbitrary shared data survive scalar extension. -/
 theorem retained_data_coefficient
     (n : Subsignature K.signature P.signature) (U : Context P)
     {R S : CommAlgCat.{u} k} (b : R ⟶ S) (data : TensorStructure R K.signature) :
@@ -141,12 +142,14 @@ def coefficientAt (i : J) : Models ident U names R data i ⥤
           (RetainedPointwise.retained_data_coefficient (K := sharedPrimitiveTheory (names i))
             (names i) (U.val i) b data)))
 
-/-- 係数輸送後の全native modelは元の実coefficientChange像。 -/
+/-- Theorem 7.6 tensor object rule. Forgetting the fixed reduct proof exposes scalar extension in
+the selected presentation at the given index. -/
 theorem coefficientAt_object (i : J) (X : Models ident U names R data i) :
     ((coefficientAt ident U names b data i).obj X).val =
       (TensorTheory.coefficientChange (U.val i).selected b).obj X.val := rfl
 
-/-- 可逆とは限らない全native Hが元のcoefficientChange.mapのまま残る。 -/
+/-- Theorem 7.6 tensor arrow rule. On a retained fixed fiber the scalar image of any model map can
+be computed before imposing fixed data. -/
 theorem coefficientAt_map (i : J) {X Y : Models ident U names R data i} (H : X ⟶ Y) :
     ((coefficientAt ident U names b data i).map H).val =
       (TensorTheory.coefficientChange (U.val i).selected b).map H.val := rfl

@@ -52,6 +52,8 @@ theorem FixedTotal.liftNatIsoOfEquality_forget
   funext X
   rfl
 
+/-- Equality of functors supplies the endpoint transports needed to lift the native comparisons of
+Setting 7.1. -/
 private theorem eqToIso_transport {A B : Type*} [Category* A] [Category* B]
     {F G : A ⥤ B} (same : F = G) : isoHomTransport (eqToIso same) :=
   NativeCopyingTotalCellReadout.isoHomTransport_eqToIso same

@@ -80,10 +80,14 @@ private def admittedCoefficientAt (i : J) : Models A U names R data.obj i ⥤
   exact (originalFixedEquivalence (P := (U.val i).selected) n R dR).inverse ⋙ middle ⋙
     (originalFixedEquivalence (P := (U.val i).selected) n S dS).functor
 
+/-- Forget the fixed fiber after admissible transport to recover the specified coefficient functor
+at each theory in Setting 7.1. -/
 private theorem admittedCoefficientAt_forget (i : J) :
     admittedCoefficientAt A U names R data b i ⋙ Functor.Fiber.fiberInclusion =
       Functor.Fiber.fiberInclusion ⋙ Specified.coefficientChange (U.val i).selected b := rfl
 
+/-- Use the admissible lift to show the transported reduct is constant at the changed datum,
+defining the native fiber action in Setting 7.1. -/
 private theorem nativeCoefficientAt_reduct_const (i : J) :
     let n := RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K)
       (names i) (U.val i)

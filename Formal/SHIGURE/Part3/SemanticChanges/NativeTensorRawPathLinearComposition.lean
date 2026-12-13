@@ -45,12 +45,17 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   (R : CommAlgCat.{u} k) (data : TensorStructure R K)
 
+/-- Use the fiber over the shared datum retained by the chosen interpretations as the chain category
+in Theorem 7.7. -/
 private abbrev fixed := FixedTotal E names rep rep_eq kept R data
 
+/-- Include the fixed fiber in the tensor total category to read the carrier maps of Theorem 7.7. -/
 private noncomputable abbrev nativeInclusion :
     fixed E names rep rep_eq kept R data ⥤ TotalCategory (mixedSemantics E R) :=
   Functor.Fiber.fiberInclusion
 
+/-- Evaluate a raw path over the retained datum and include its chain to compute arbitrary long
+edges in Theorem 7.7. -/
 private noncomputable abbrev nativeChain {n : ℕ}
     (X : FixedRawPaths E names rep rep_eq kept R data n) :=
   (changeNerveMap (nativeInclusion E names rep rep_eq kept R data) n).obj

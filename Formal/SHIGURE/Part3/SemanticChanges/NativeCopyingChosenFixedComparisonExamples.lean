@@ -10,6 +10,8 @@ open AlgebraicGeometry CategoryTheory Opposite CopyingTheory SetTheory
 open NativeCopyingTotalConsumers CopyingTheory.FixedExamples
 open CopyingPrimitiveExamples CopyingFixedComparisonFixture CopyingFixedChosenComparisonFixture
 
+/-- Functoriality at the identity index supplies the shared theory triangle required at both
+endpoints in Construction 7.5. -/
 private theorem chosenIdentityTriangle :
     PreservesSharedTheoryTriangle
       ((chosen.restrictedTheoryFunctor ctx.val ctx.property).map (𝟙 point))
@@ -59,19 +61,27 @@ theorem negative_not_allEndpointsFixShared :
   exact Bool.false_ne_true
     (congrArg (fun a : LocallyConstant base Bool => a (Classical.choice inferInstance)) observed)
 
+/-- Fix both original reducts and the whole arrow as the domain of the Theorem 7.6 comparison test.
+-/
 private abbrev FixedComparisons :=
   FixedNativeComparison chosen names sourceReduct targetReduct sourceReduct targetReduct
     wholeHom wholeHom
 
+/-- Restrict automorphisms of the whole arrow to those fixing all shared endpoints for the target of
+the Theorem 7.6 test. -/
 private abbrev AdmittedIsomorphisms :=
   {e : Arrow.mk wholeHom ≅ Arrow.mk wholeHom //
     AllEndpointsFixShared chosen names
       (TotalComparison.ofArrowIso (F := row) (h := wholeHom) (h' := wholeHom) e)}
 
+/-- Specialize Theorem 7.6 to the chosen context and original reducts to reconstruct fixed
+comparisons from admitted squares. -/
 private def classify : FixedComparisons ≃ AdmittedIsomorphisms :=
   fixedNativeComparisonArrowIsoEquiv (U := ctx) (R := op base)
     chosen names sourceReduct targetReduct sourceReduct targetReduct wholeHom wholeHom
 
+/-- Use the endpoint proofs for the state flip to supply the automorphism whose round trip tests
+Theorem 7.6. -/
 private def positiveAdmitted : AdmittedIsomorphisms :=
   ⟨positiveIso, positive_allEndpointsFixShared⟩
 

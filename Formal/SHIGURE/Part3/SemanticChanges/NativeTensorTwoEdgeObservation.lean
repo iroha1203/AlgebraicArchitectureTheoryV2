@@ -8,6 +8,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 
+/-- The empty arity supplies the unique argument tuple for reading the retained constant in
+Construction 7.5. -/
 private def noInput (R : CommAlgCat.{0} ℤ) (A : Models theory R) :
     ∀ i : TensorPosition ([] : List SortName), A.obj.carrier i.1 :=
   fun i => nomatch i.2
@@ -16,13 +18,19 @@ private def noInput (R : CommAlgCat.{0} ℤ) (A : Models theory R) :
 noncomputable def originalRead (R : CommAlgCat.{0} ℤ) (A : Models theory R) : A.obj.carrier none :=
   A.obj.total () (noInput R A)
 
+/-- Preservation of the nullary operation forces the comparison at the middle vertex of Theorem 7.7
+to preserve its read. -/
 private theorem originalRead_preserved (R : CommAlgCat.{0} ℤ) {A B : Models theory R}
     (h : A ⟶ B) :
     h.hom.onSort none (originalRead R A) = originalRead R B :=
   (h.hom.preservesTotal () (noInput R A)).trans
     (congrArg (fun ys => B.obj.total () ys) (funext fun i => nomatch i.2))
 
+/-- Use the coefficient family of the chosen tensor theories to compare direct and successive
+reductions in Setup 7.1. -/
 private noncomputable abbrev fixtureFamily := mixedCoefficientFamily theories.{0}
+/-- Select vertex one of the included degree-two chain to evaluate both coefficient routes on the
+same model in Theorem 7.7. -/
 private noncomputable abbrev middlePoint := originalWholeChain.of.obj (1 : Fin 3)
 
 /-- Successive scalar extension at the original middle vertex. -/

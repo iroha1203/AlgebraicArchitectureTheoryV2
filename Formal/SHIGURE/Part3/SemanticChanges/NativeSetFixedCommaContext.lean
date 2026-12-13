@@ -22,14 +22,16 @@ variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
   {S : ChosenInterpretations.{u} J} {U V : S.ClosedContextFamily} {inside : U ≤ V}
   (R : Retained (K := K) S U V inside) (D : Structure K) {i k : J} (v : i ⟶ k)
 
-/-- 定理7.6。支持付き制限は両端の全比較と状態射を同じ正方形で運ぶ。 -/
+/-- Theorem 7.6 Set transport. The supported pullback square gives a comma functor on states and
+invertible comparison pairs over the chosen index arrow. -/
 def restrictFixedComma :
     Core (FixedPrimitiveChange.NativeComma (ClosedFixedTheory.pullback D (R.large.map v))) ⥤
       Core (FixedPrimitiveChange.NativeComma (ClosedFixedTheory.pullback D (R.small.map v))) :=
   FixedPrimitiveChange.nativeTransport (R.atIndex D i) (R.atIndex D k)
     (eqToIso (R.pullback_square D v))
 
-/-- 定理7.6。制限した状態射は元の状態射の制限と引戻し比較との合成。 -/
+/-- Theorem 7.6 state rule. The pullback square supplies the endpoint cast needed after applying the
+source restriction to a state map. -/
 theorem restrictFixedComma_state
     (X : Core (FixedPrimitiveChange.NativeComma (ClosedFixedTheory.pullback D (R.large.map v)))) :
     ((R.restrictFixedComma D v).obj X).of.hom =
@@ -39,27 +41,31 @@ theorem restrictFixedComma_state
   rw [eqToIso.hom, eqToHom_app] at read
   exact read
 
-/-- 定理7.6。固定解釈の比較 groupoid で、任意の同型対を小さい文脈へ制限する。 -/
+/-- Theorem 7.6 comparison functor. Use the two fixed interpretation equivalences to transfer comma
+restriction back to mixed models. -/
 def restrictFixedCore :
     Core (ComparisonFixedModel (R.large.map v) D) ⥤ Core (ComparisonFixedModel (R.small.map v) D) :=
   FixedPrimitiveChange.presentTransport (comparisonCoreEquivalence (R.large.map v) D)
     (comparisonCoreEquivalence (R.small.map v) D) (R.restrictFixedComma D v)
 
-/-- 定理7.6。全比較上の評価正方形に必要な同型を既存の余単位から得る。 -/
+/-- Theorem 7.6 evaluation cell. The smaller comparison equivalence supplies the counit that removes
+reconstruction after supported restriction. -/
 def restrictFixedCoreEvaluation :
     R.restrictFixedCore D v ⋙ (comparisonCoreEquivalence (R.small.map v) D).functor ≅
       (comparisonCoreEquivalence (R.large.map v) D).functor ⋙ R.restrictFixedComma D v :=
   FixedPrimitiveChange.presentTransportEvaluation (comparisonCoreEquivalence (R.large.map v) D)
     (comparisonCoreEquivalence (R.small.map v) D) (R.restrictFixedComma D v)
 
-/-- 定理7.6。固定解釈では比較だけでなく、制限後の三つ組全体の等号を得る。 -/
+/-- Theorem 7.6 object rule. Exact recovery in the smaller context identifies both independent
+endpoints and the state of the restricted comma object. -/
 theorem restrictFixedCore_obj (X : Core (ComparisonFixedModel (R.large.map v) D)) :
     (comparisonCoreEquivalence (R.small.map v) D).functor.obj ((R.restrictFixedCore D v).obj X) =
       (R.restrictFixedComma D v).obj
         ((comparisonCoreEquivalence (R.large.map v) D).functor.obj X) :=
   comparisonCoreEquivalence_obj_inverse_obj (R.small.map v) D _
 
-/-- 定理7.6。厳密固定ファイバーの任意の元から、同じ状態射を小さい両端で回復する。 -/
+/-- Theorem 7.6 fiber restriction. The strict Hom correspondence realizes the transported state map
+over the two separately restricted endpoints. -/
 theorem restrictFixedFiber
     (A : (R.large.obj i).fixedModels D) (B : (R.large.obj k).fixedModels D)
     (X : StrictEndpointFiber (R.large.map v) D A B) :

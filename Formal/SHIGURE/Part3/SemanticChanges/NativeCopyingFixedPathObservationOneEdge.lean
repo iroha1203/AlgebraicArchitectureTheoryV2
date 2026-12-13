@@ -10,6 +10,8 @@ open AlgebraicGeometry CategoryTheory Opposite SetTheory CopyingTheory
 open NativeSetFixedTheory (DesignatedObservation)
 open SHIGURE.ConstrainedChanges
 
+/-- Use the evaluated endpoints and identity comparisons to place a given raw witness in degree one
+of Theorem 7.7. -/
 private def singletonPath {C E : Type*} [Category* C] [Groupoid E]
     {F : E ⥤ ChangeGroupoid C} (e : E) : GeneralChangePath F 1 where
   vertex := Fin.cases (Core.mk (F.obj e).of.left) (fun _ => Core.mk (F.obj e).of.right)

@@ -10,13 +10,15 @@ open CategoryTheory CopyingProjectionExamples
 
 variable (R : Type u) [CommRing R]
 
-/-- 定理7.7。零環を含む例7.3の全モデルで、次数1の辺は元の和写像である。 -/
+/-- Theorem 7.7 example. Applying the inverse degree-one equivalence to Example 7.3 reads back the
+sum map over any commutative ring. -/
 theorem nativeArrow_nerve (lam mu : R) :
     changeNerveEdge ((changeNerveOneEquivalence (Model (theory OperationName.{u}))).inverse.obj
       (change _ (nativeArrow R lam mu))) 0 1 (by decide) = nativeArrow R lam mu :=
   changeNerveOneEquivalence_inverse_edge (nativeArrow R lam mu)
 
-/-- 定理7.7。例7.3の非零環で次数1の射影は非可逆である。 -/
+/-- Theorem 7.7 example. Over a nontrivial ring an inverse edge would force injectivity of the split
+ledger projection in Example 7.3. -/
 theorem nativeArrow_nerve_not_iso [Nontrivial R] (lam mu : R) :
     ¬ IsIso (changeNerveEdge ((changeNerveOneEquivalence (Model (theory OperationName.{u}))).inverse.obj
       (change _ (nativeArrow R lam mu))) 0 1 (by decide)) := by

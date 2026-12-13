@@ -17,7 +17,8 @@ abbrev twoProductScalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ (ZMod 2 × ZM
 def twoToProduct : twoScalars ⟶ twoProductScalars :=
   CommAlgCat.ofHom ((AlgHom.id ℤ (ZMod 2)).prod (AlgHom.id ℤ (ZMod 2)))
 
-/-- The second coefficient map is not surjective. -/
+/-- Setting 7.1 tower example. The pair of distinct residues zero and one witnesses failure of
+surjectivity for the second, diagonal map. -/
 theorem twoToProduct_not_surjective : ¬ Function.Surjective twoToProduct.hom := by
   intro surjective
   obtain ⟨x, hx⟩ := surjective ((0 : ZMod 2), (1 : ZMod 2))

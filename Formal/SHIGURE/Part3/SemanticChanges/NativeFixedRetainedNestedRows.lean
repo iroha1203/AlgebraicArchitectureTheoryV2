@@ -14,6 +14,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 universe x
 
 
+/-- Paste the two forgetful identities for theory pullback and nested restriction to check their
+compatibility in Setting 7.1. -/
 private theorem pasteForget {C D E C' D' E' : Type*}
     [Category C] [Category D] [Category E] [Category C'] [Category D'] [Category E']
     {F : C ⥤ D} {G : D ⥤ E} {I : C ⥤ C'} {Q : D ⥤ D'} {P : E ⥤ E'}

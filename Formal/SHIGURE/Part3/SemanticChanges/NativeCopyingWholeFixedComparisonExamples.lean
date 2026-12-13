@@ -13,12 +13,20 @@ open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 open PrimitiveComparisonExamples CopyingPrimitiveExamples CopyingFixedComparisonFixture
 open CopyingTheory.FixedExamples
 
+/-- Use the Copying pseudofunctor at the integral base to test Theorem 7.6 comparisons in the total
+category. -/
 private abbrev row := (CopyingTheory.copyingRows.row (op base)).toPseudoFunctor'
 
+/-- Apply constant realization over the integers to carry the original set model comparisons into
+Copying for Theorem 7.6. -/
 private abbrev realize := Copying.constantCopyingModelFunctor theory ℤ
 
+/-- Include the chosen theory fiber into the total category to inspect the state maps of Theorem 7.6
+comparisons. -/
 private abbrev includeFiber := Pseudofunctor.CoGrothendieck.ι row theory
 
+/-- Compose realization and fiber inclusion to transport the original arrow and both comparison
+squares together for Theorem 7.6. -/
 private def realizeTotal : Model theory ⥤ TotalCategory row :=
   realize ⋙ includeFiber
 

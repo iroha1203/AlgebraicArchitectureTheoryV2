@@ -18,17 +18,29 @@ namespace SHIGURE.SemanticChanges.NativeSetFixedContextNonverticalExample
 open CategoryTheory SetTheory DeclarationContext NativeSetFixedTheory
 open NativeSetTotalConsumers
 
+/-- Choose a one-sort signature without primitive symbols for the common fixed vocabulary in
+Construction 7.5. -/
 private abbrev K := NameOnlyFullExamples.emptyCarrierSignature
+/-- Prescribe Bool on the shared sort so the nonvertical example of Theorem 7.6 has a nonempty fixed
+carrier. -/
 private abbrev D := ClosedFixedTheoryEmptyExamples.boolStructure
+/-- Use the two-element chain to test preservation of a nonidentity index arrow under restriction in
+Setup 7.1. -/
 private abbrev J := Fin 2
 
+/-- Give each index three sorts and no laws so the example of Setup 7.1 can discard a spare sort
+while retaining a variable one. -/
 private def presentation : PrimitivePresentation where
   signature := PrimitiveCarrierExamples.signature (Option Bool)
   laws := ⟨Empty, Empty.elim, Empty.elim⟩
   derived e := nomatch e
 
+/-- Choose the identity interpretation at both indices to separate the action on sorts from the
+original index arrow in Setup 7.1. -/
 private abbrev idRep := Interpretation.identity presentation.theory
 
+/-- For the symbol-free presentation, use equality on sorts to supply the unit and composition
+witnesses of Setup 7.1. -/
 private def witness (a b : Interpretation presentation.theory presentation.theory)
     (same : a.onSort = b.onSort) : ComparisonWitness a b where
   sorts := same
@@ -36,6 +48,8 @@ private def witness (a b : Interpretation presentation.theory presentation.theor
   relation n := nomatch n
   partialDomain n := nomatch n
 
+/-- Discharge comparison support in any selected context of Setup 7.1 because this presentation has
+no primitive operation or predicate trees. -/
 private theorem witnessSupported (a b : Interpretation presentation.theory presentation.theory)
     (same : a.onSort = b.onSort) (U : DeclarationContext presentation) :
     ComparisonSupported (witness a b same) U U where
@@ -56,6 +70,8 @@ def chosen : ChosenInterpretations J where
   identificationRight n := nomatch n
   identification n := nomatch n
 
+/-- Keep only the sorts `none` and `some false` to give a dependency-closed proper restriction for
+Setup 7.1. -/
 private def proper : DeclarationContext presentation where
   declarations := {d | d = .sort none ∨ d = .sort (some false)}
   closed := by
@@ -66,6 +82,8 @@ private def proper : DeclarationContext presentation where
     · rw [Declaration.sort_dependencies]
       exact Set.empty_subset _
 
+/-- Use the unchanged sort map and absence of operations and laws to show every context supports the
+chosen identity in Setup 7.1. -/
 private theorem supported (U : DeclarationContext presentation) : RepresentativeSupported idRep U U where
   sorts _ keep := keep
   operations o _ := by cases o <;> rename_i n <;> exact nomatch n
@@ -77,6 +95,8 @@ private theorem supported (U : DeclarationContext presentation) : Representative
   definedPartial n _ := nomatch n
   preserves n _ := nomatch n.val
 
+/-- Extend a declaration context to both indices using support of the identity and its comparisons
+as required by Setup 7.1. -/
 private def ctx (U : DeclarationContext presentation) : chosen.ClosedContextFamily :=
   ⟨fun _ => U, {
     representative := fun _ => supported U
@@ -86,11 +106,19 @@ private def ctx (U : DeclarationContext presentation) : chosen.ClosedContextFami
     identificationRight := fun n => nomatch n
     identification := fun n => nomatch n }⟩
 
+/-- Take the constant two-sort family as the target of restriction in the nonvertical example of
+Theorem 7.6. -/
 private abbrev small := ctx proper
+/-- Retain all three sorts at both indices for the original total arrow in the restriction example
+of Theorem 7.6. -/
 private abbrev large := ctx (DeclarationContext.full presentation)
 
+/-- Use fullness of the larger declaration sets to order the two supported families as in Setup 7.1.
+-/
 private theorem inside : small ≤ large := fun _ => Set.subset_univ _
 
+/-- Embed the shared one-sort signature at any selected sort to test the fixed-name requirement of
+Construction 7.5. -/
 private def fixedNames {U : DeclarationContext presentation} (s : Selected.SortName U) :
     Subsignature K (Selected.signature U) :=
   ⟨{ onSort := fun _ => s
@@ -111,6 +139,8 @@ private def fixedNames {U : DeclarationContext presentation} (s : Selected.SortN
       intro n
       exact nomatch n⟩
 
+/-- Use the identity representative and absence of primitive symbols to compute the restricted
+theory map for every index arrow in Setup 7.1. -/
 private theorem selectedId (U : DeclarationContext presentation) {i k : J} (v : i ⟶ k) :
     (chosen.restrictedTheoryFunctor (ctx U).val (ctx U).property).map v =
       𝟙 (Selected.theory U) := by
@@ -128,6 +158,8 @@ private theorem selectedId (U : DeclarationContext presentation) {i k : J} (v : 
     · intro n
       exact nomatch n.val
 
+/-- Apply the restricted identity calculation to show a constant choice of names satisfies the fixed
+triangle of Construction 7.5. -/
 private theorem sameFixed (U : DeclarationContext presentation) (n : Subsignature K (Selected.signature U)) :
     PreservesNames chosen (ctx U) (fun _ => n) := by
   intro i k v
@@ -135,8 +167,12 @@ private theorem sameFixed (U : DeclarationContext presentation) (n : Subsignatur
   change n.val.ambientHom ≫ 𝟙 (Selected.theory U) = n.val.ambientHom
   exact CategoryTheory.Category.comp_id _
 
+/-- Designate `none` as the shared sort of the two-sort context so `some false` stays variable in
+Construction 7.5. -/
 private abbrev smallNames := fixedNames (⟨none, Or.inl rfl⟩ : Selected.SortName proper)
 
+/-- Use the constant fixed names and their inclusions to supply both fixed triangles for restriction
+in Theorem 7.6. -/
 private def retained : Retained (K := K) chosen small large inside where
   names _ := smallNames
   smallFixed := sameFixed proper smallNames
@@ -155,6 +191,8 @@ theorem proper_restriction : Declaration.sort (some true) ∉ (small.val 0).decl
     change (some true : Option Bool) = some false at sorts
     exact Bool.noConfusion (Option.some.inj sorts)
 
+/-- Assign Bool to all three sorts of the full presentation to realize a state over the nonidentity
+index arrow in Setup 7.1. -/
 private def carrierModel : Model (Selected.theory (DeclarationContext.full presentation)) :=
   ⟨{ carrier := fun _ => Bool
      total n := nomatch n.val
@@ -165,6 +203,8 @@ private def carrierModel : Model (Selected.theory (DeclarationContext.full prese
     intro n
     exact nomatch n.val.val⟩
 
+/-- Verify the full Boolean model has the prescribed one-sort reduct so it can serve as both
+endpoints in Theorem 7.6. -/
 private def model : (retained.large.obj 0).fixedModels D :=
   ⟨carrierModel, by
     refine Structure.ext rfl (heq_of_eq ?_) (heq_of_eq ?_) (heq_of_eq ?_) ?_ (heq_of_eq ?_)
@@ -177,6 +217,8 @@ private def model : (retained.large.obj 0).fixedModels D :=
 /-- The nonidentity arrow of the original context index. -/
 abbrev jump : (0 : J) ⟶ 1 := homOfLE (by decide)
 
+/-- Identify the image of the index arrow from zero to one with the fixed theory identity to use the
+unit state of Setup 7.1. -/
 private theorem jumpTheory :
     retained.large.map jump = 𝟙 (retained.large.obj (0 : J)) := by
   apply ClosedFixedTheory.Hom.ext
@@ -203,6 +245,8 @@ theorem restricted_is_nonvertical :
   change (0 : J) ≠ 1
   decide
 
+/-- Choose `none` and `some true` at opposite ends of the identity translation to test failure of
+the shared-name condition in Construction 7.5. -/
 private def mismatchedNames (i : J) :
     Subsignature K (Selected.signature (large.val i)) :=
   if i = 0 then fixedNames ⟨none, Set.mem_univ _⟩

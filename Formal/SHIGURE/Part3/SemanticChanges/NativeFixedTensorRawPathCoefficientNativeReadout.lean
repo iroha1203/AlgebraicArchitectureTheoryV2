@@ -33,14 +33,20 @@ theorem rootedTotalCoefficient_nativeIso {S T : Under R} (f : S ⟶ T)
   apply Iso.ext
   exact rootedTotalCoefficient_nativeMap E names rep rep_eq kept data f e.hom
 
+/-- Fix the total category over the chosen extension and its transported shared structure before
+forgetting to native arrows in Theorem 7.7. -/
 private abbrev fixedAt (S : Under R) :=
   FixedTotal E names rep rep_eq kept S.right (rootedData data S)
 
+/-- Use Theorem 7.6 at the rooted datum to read an adjacent primitive change as a whole arrow before
+comparing endpoint isomorphisms. -/
 private abbrev rawEvaluation (S : Under R) :
     FixedRawChangeGroupoid E names rep rep_eq kept S.right (rootedData data S) ⥤
       ChangeGroupoid (fixedAt E names rep rep_eq kept data S) :=
   fixedRawChangeEvaluation E names rep rep_eq kept S.right (rootedData data S)
 
+/-- Extract the algebra of a rooted extension for comparing the native scalar image with the refixed
+transport of Theorem 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "nativeAdjacentReadout[" S "," T "," f "," X "," i "]" =>

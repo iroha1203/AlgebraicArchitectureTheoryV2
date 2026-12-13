@@ -25,6 +25,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
 
 variable (n : ℕ)
 
+/-- Project a rooted extension to its algebra to index the unit and associativity diagrams of
+Theorem 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "paths[" f "]" => rootedRawPathCoefficient E names rep rep_eq kept data f n
@@ -35,9 +37,13 @@ local notation "native[" f "]" => rootedTotalCoefficient E names rep rep_eq kept
 local notation "nativeTower[" f "," g "]" => rootedTotalCoefficientTower E names rep rep_eq kept data f g
 local notation "nativeUnit[" S "]" => rootedTotalCoefficientUnit E names rep rep_eq kept data S
 
+/-- Evaluate length-n raw paths at the rooted fixed structure to compare the coefficient pastes in
+the native nerve of Theorem 7.7. -/
 private abbrev evaluation (S : Under R) :=
   (fixedRawPathsEquivalence E names rep rep_eq kept (coefficientTarget S) (rootedData data S) n).functor
 
+/-- Derive full faithfulness from the rooted path equivalence to reflect the native triangle and
+associativity identities in Theorem 7.7. -/
 private noncomputable abbrev faithful (S : Under R) :=
   Functor.FullyFaithful.ofFullyFaithful (evaluation E names rep rep_eq kept data n S)
 

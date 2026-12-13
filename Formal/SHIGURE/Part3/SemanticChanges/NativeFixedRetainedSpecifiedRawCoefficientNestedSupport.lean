@@ -13,6 +13,8 @@ open CategoryTheory CategoryTheory.Bicategory Opposite TensorRealization FixedRe
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 universe x
 
+/-- Given compatible inclusions of the supported subcategories, lift the ambient restriction square
+to a mixed comparison for Setting 7.1. -/
 private def lift_context_square {C B D E : Type*}
     [Category C] [Category B] [Category D] [Category E]
     (P : ObjectProperty D) (Q : ObjectProperty E)

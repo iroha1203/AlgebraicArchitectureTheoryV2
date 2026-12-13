@@ -41,6 +41,8 @@ def rawComparisonChangeHomEquiv (X Y : Raw) :
       ((⟨arrowEquiv X⟩ : ChangeGroupoid Actual) ⟶ ⟨arrowEquiv Y⟩) :=
   totalComparisonChangeHomEquiv semantics (edge X) (edge Y)
 
+/-- Evaluate each raw change at its given theory arrow to induce the groupoid of all comparisons in
+Theorem 7.6. -/
 private abbrev evaluatedChange (X : Raw) : ChangeGroupoid Actual := ⟨arrowEquiv X⟩
 
 /-- Raw changes carry the groupoid structure of their complete independent comparisons. -/

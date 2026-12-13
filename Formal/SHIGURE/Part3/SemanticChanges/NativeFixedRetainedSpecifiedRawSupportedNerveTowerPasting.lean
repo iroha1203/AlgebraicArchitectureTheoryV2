@@ -38,6 +38,8 @@ local notation "stage" data:max f:max =>
 local notation "strict" data:max =>
   originallyAdmitted A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw data
 
+/-- For Theorem 7.7, evaluate the first scalar image of a supported specified path in the full
+subcategory admitted by its transported datum. -/
 private abbrev initialNerve (n : ℕ) :
     actualPaths n ⥤ ChangeNerveGroupoid (strict (coefficientImage R b raw)).FullSubcategory n :=
   supportedCoefficientPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b n ⋙
@@ -66,6 +68,8 @@ local notation "compare" b:max c:max n:max =>
   supportedRawNerveComposition A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c n
 local notation "compareTail" data:max c:max d:max n:max =>
   strictSupportedNerveStageComposition A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw data c d n
+/-- For three composable algebra maps in Theorem 7.7, use the supported nerve action on their
+associator to align the direct images in the right paste. -/
 private abbrev scalarAssociator (n : ℕ) := (family n).map₂Iso (α_ b.toLoc c.toLoc d.toLoc)
 
 local notation "mapAssoc" n:max => scalarAssociator A U names R raw b c d n
@@ -96,11 +100,15 @@ local notation "rightPaste" n:max =>
   supportedRawThreeStageRight A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c d n
 local notation "direct" n:max => oneReadback ((b ≫ c) ≫ d) n
 
+/-- Cancel a natural isomorphism component against its inverse after applying any functor, as needed
+under the third scalar map in Theorem 7.7. -/
 private theorem map_inv_hom_app_assoc {C D E : Type*} [Category* C] [Category* D] [Category* E]
     {F G : C ⥤ D} (e : F ≅ G) (x : C) (H : D ⥤ E) {Y : E} (tail : H.obj (G.obj x) ⟶ Y) :
     H.map (e.inv.app x) ≫ H.map (e.hom.app x) ≫ tail = tail :=
   Iso.map_inv_hom_id_assoc (e.app x) H tail
 
+/-- For three supported scalar stages in Theorem 7.7, cancel intermediate readbacks to expose the
+compositors for the left bracketing. -/
 private theorem left_paste_readback (n : ℕ) :
     (leftPaste n).hom =
       (normalize n).hom ≫ Functor.whiskerLeft (evaluate n)
@@ -117,6 +125,8 @@ private theorem left_paste_readback (n : ℕ) :
   rw [map_inv_hom_app_assoc (oneReadback (b ≫ c) n) path (scalar d n)]
   simp only [Quiver.Hom.comp_toLoc, originalSupportedNerveScalarMap]
 
+/-- Use naturality for the last two scalar stages to express the right paste of Theorem 7.7 in the
+same coordinates as the left, retaining both associators. -/
 private theorem right_paste_readback (n : ℕ) :
     (rightPaste n).hom =
       (normalize n).hom ≫ Functor.whiskerLeft (evaluate n)

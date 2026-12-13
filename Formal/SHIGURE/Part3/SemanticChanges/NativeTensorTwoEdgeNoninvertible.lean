@@ -8,6 +8,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 
+/-- Multiplication by zero identifies the integers zero and one on the first free carrier, testing
+noninvertibility in Theorem 7.7. -/
 private theorem zero_carrier_not_injective (a : ℤ) :
     ¬ Function.Injective ((fixedMap scalars 0 a).val.hom.onSort (some false)) := by
   intro injective
@@ -16,6 +18,8 @@ private theorem zero_carrier_not_injective (a : ℤ) :
     exact zero_smul _ _
   exact Int.zero_ne_one (injective ((zero 0).trans (zero 1).symm))
 
+/-- A total isomorphism supplies a left inverse on the first free carrier, giving an injectivity
+test for the chain in Theorem 7.7. -/
 private theorem nativeState_injective {X Y : OriginalTotal scalars} (f : X ⟶ Y) [IsIso f] :
     Function.Injective (f.fiber.hom.onSort (some false)) := by
   let e := asIso f
@@ -26,8 +30,12 @@ private theorem nativeState_injective {X Y : OriginalTotal scalars} (f : X ⟶ Y
   intro x
   exact congrArg (fun g => g.hom.onSort (some false) x) k.hom_inv_id
 
+/-- Use the sole discrete theory index to express the two integral changes of Theorem 7.7 as
+vertical arrows. -/
 private abbrev fixtureIndex : Index.{0} := Discrete.mk PUnit.unit
 
+/-- For Theorem 7.7, a vertical state collapsing the first free sort remains noninjective after the
+identity comparison. -/
 private theorem noIso_of_vertical_collapse (a : ℤ) (f : object ⟶ object)
     (state : f.val = NativeFixedReduct.verticalArrow (mixedModels theories scalars)
       fixtureIndex (fixedMap scalars 0 a).val) : ¬ IsIso f.val := by
@@ -42,15 +50,23 @@ private theorem noIso_of_vertical_collapse (a : ℤ) (f : object ⟶ object)
       (.mk (Opposite.op fixtureIndex))).inv.toNatTrans.app
       (fixedObject scalars).val).hom.onSort (some false) z) same
 
+/-- Include the integral fixed fiber in the ambient category to test invertibility of the two
+changes in Theorem 7.7. -/
 private noncomputable abbrev inclusion : TwoEdgeFixedTotal ⥤ OriginalTotal scalars :=
   Functor.Fiber.fiberInclusion
 
+/-- Apply the vertical collapse test to the first integral edge with second scalar three in Theorem
+7.7. -/
 private theorem firstAmbient_noninvertible : ¬ IsIso (inclusion.map positive.{0}) :=
   noIso_of_vertical_collapse 3 positive.{0} positive_original.{0}
 
+/-- Apply the vertical collapse test to the second integral edge with second scalar five in Theorem
+7.7. -/
 private theorem secondAmbient_noninvertible : ¬ IsIso (inclusion.map secondEdge) :=
   noIso_of_vertical_collapse 5 secondEdge rfl
 
+/-- Since inclusion preserves isomorphisms, ambient noninvertibility excludes a fixed inverse for
+the edge in Theorem 7.7. -/
 private theorem notIso_inclusion {X Y : TwoEdgeFixedTotal} (f : X ⟶ Y)
     (h : ¬ IsIso (inclusion.map f)) : ¬ IsIso f := by
   intro invertible
@@ -62,6 +78,8 @@ theorem originalEdges_noninvertible : (¬ IsIso positive.{0}) ∧ (¬ IsIso seco
   ⟨notIso_inclusion positive.{0} firstAmbient_noninvertible,
     notIso_inclusion secondEdge secondAmbient_noninvertible⟩
 
+/-- Given a specified edge with noninvertible image, transfer that obstruction to the mapped simplex
+in Theorem 7.7. -/
 private theorem notIso_mappedEdge {C D : Type*} [Category C] [Category D]
     (F : C ⥤ D) (X : ChangeNerveGroupoid C 2) (i j : Fin 3) (h : i ≤ j)
     {f : X.of.obj i ⟶ X.of.obj j} (edge : changeNerveEdge X i j h = f)

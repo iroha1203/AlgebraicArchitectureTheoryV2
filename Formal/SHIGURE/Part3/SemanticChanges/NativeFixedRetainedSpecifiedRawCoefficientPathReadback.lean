@@ -35,6 +35,8 @@ local notation "Target" =>
 local notation "action" =>
   originalSupportedCoefficientChange A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b
 
+/-- Forget the original support and transported reduct after path evaluation to compare with native
+coefficient change in Theorem 7.7. -/
 private abbrev supportedForget :=
   (originallyAdmitted A U names (@kept) (@trees) (@keptRelations) (@keptPartials)
     R raw (coefficientImage R b raw)).ι ⋙

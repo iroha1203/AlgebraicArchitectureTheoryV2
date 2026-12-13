@@ -9,6 +9,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 
+/-- Paste the two commuting inclusion squares to read successive scalar extensions in the ambient
+category of Theorem 7.7. -/
 private theorem compose_readback {A B C A' B' C' : Type*}
     [Category A] [Category B] [Category C] [Category A'] [Category B'] [Category C']
     (F : A ⥤ B) (G : B ⥤ C) (iA : A ⥤ A') (iB : B ⥤ B') (iC : C ⥤ C')
@@ -17,6 +19,8 @@ private theorem compose_readback {A B C A' B' C' : Type*}
     (F ⋙ G) ⋙ iC = iA ⋙ (F' ⋙ G') := by
   rw [Functor.assoc, second, ← Functor.assoc, first, Functor.assoc]
 
+/-- Equal composite functors give the same degree-two chain, identifying the two routes through the
+inclusion square in Theorem 7.7. -/
 private theorem chain_image_square {A B C D : Type*}
     [Category A] [Category B] [Category C] [Category D]
     (F : A ⥤ B) (G : B ⥤ D) (P : A ⥤ C) (Q : C ⥤ D)
@@ -45,6 +49,8 @@ theorem successiveFixedChain_inclusion :
       (fixtureCoefficient_ambient_square modFour sharedData)
       (fixtureCoefficient_ambient_square modFourToTwo sharedModFour)) originalChain
 
+/-- Transport the ambient coefficient isomorphism of Theorem 7.7 along both chain equalities to
+compare the included fixed images. -/
 private noncomputable def compareImages {C : Type*} [Category C] {X X' Y Y' : C}
     (xs : X = X') (ys : Y = Y') (e : X' ≅ Y') : X ≅ Y :=
   eqToIso xs ≪≫ e ≪≫ (eqToIso ys).symm

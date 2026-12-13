@@ -19,11 +19,13 @@ variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
   {S : ChosenInterpretations.{u} J} (D : Structure K) (B : Type b) [Category.{bh} B]
   {U V W : (NamedContext S K)ᵒᵖ} {Q Q' Q'' : B}
 
-/-- 定理7.7。各文脈で混合比較の一致を反映する元の経路評価の全忠実性。 -/
+/-- Theorem 7.7 interchange helper. Full faithfulness of path evaluation at the chosen context
+reflects equalities proved on semantic chains. -/
 private abbrev fullAt (X : (NamedContext S K)ᵒᵖ) (n : ℕ) :=
   Functor.FullyFaithful.ofFullyFaithful (contextPathEvaluation D X n)
 
-/-- 定理7.7。定値係数の比較と左右の単位から、意味側の混合比較が等号による輸送であることを得る。 -/
+/-- Theorem 7.7 Set interchange step. The constant coefficient comparison and the two unitors
+express the semantic mixed cell as equality transport. -/
 private theorem mixedCell (f : U ⟶ V) (v : Q ⟶ Q') (n : ℕ) :
     isoHomTransport (coefficientContextNerve D B f v n) :=
   isoHomTransport_trans (isoHomTransport_whiskerRight (coefficientNerveId_transport D U.unop.theoryIndex B n v) _)
@@ -31,7 +33,8 @@ private theorem mixedCell (f : U ⟶ V) (v : Q ⟶ Q') (n : ℕ) :
       (isoHomTransport_trans (isoHomTransport_symm (isoHomTransport_rightUnitor _))
         (isoHomTransport_symm (isoHomTransport_whiskerLeft _ (coefficientNerveId_transport D V.unop.theoryIndex B n v)))))
 
-/-- 定理7.7。係数単位を支持付き制限と交換した結果は元の単位と一致する。 -/
+/-- Theorem 7.7 coefficient unit law. Evaluating the mixed cell for an identity coefficient arrow
+lets the unit pass through a supported path restriction. -/
 theorem coefficientContextPaths_coefficientUnit (f : U ⟶ V) (Q : B) (n : ℕ) :
     let L := contextPathTransport D f n
     Functor.isoWhiskerRight (coefficientPathsUnit U.unop.theoryIndex D B Q n) L ≪≫
@@ -53,7 +56,8 @@ theorem coefficientContextPaths_coefficientUnit (f : U ⟶ V) (Q : B) (n : ℕ) 
       (isoHomTransport_trans (isoHomTransport_whiskerLeft _ (coefficientNerveId_transport D V.unop.theoryIndex B n (𝟙 Q)))
         (isoHomTransport_rightUnitor _)))
 
-/-- 定理7.7。文脈の恒等制限を係数変更と交換した結果は元の単位と一致する。 -/
+/-- Theorem 7.7 context unit law. Faithful evaluation reduces removal of a reflexive restriction
+across the constant coefficient action to the semantic unit. -/
 theorem coefficientContextPaths_contextUnit (U : (NamedContext S K)ᵒᵖ) (v : Q ⟶ Q') (n : ℕ) :
     let L := coefficientPaths U.unop.theoryIndex D B v n
     Functor.isoWhiskerLeft L (contextPathsUnit D U n) ≪≫ Functor.rightUnitor L =
@@ -69,7 +73,8 @@ theorem coefficientContextPaths_contextUnit (U : (NamedContext S K)ᵒᵖ) (v : 
     (isoHomTransport_trans (mixedCell D B (𝟙 U) v n)
       (isoHomTransport_trans (isoHomTransport_whiskerRight unitCell _) (isoHomTransport_leftUnitor _)))
 
-/-- 定理7.7。合成された係数変更の交換は二つの交換を貼ったものと一致する。 -/
+/-- Theorem 7.7 coefficient composition law. Evaluation compares the interchange for a composite
+coefficient arrow with the two successive interchanges across one restriction. -/
 theorem coefficientContextPaths_coefficientComposition (f : U ⟶ V) (v : Q ⟶ Q') (w : Q' ⟶ Q'') (n : ℕ) :
     let F := contextPathTransport D f n
     let L := coefficientPaths U.unop.theoryIndex D B v n
@@ -105,7 +110,8 @@ theorem coefficientContextPaths_coefficientComposition (f : U ⟶ V) (v : Q ⟶ 
             (isoHomTransport_trans (isoHomTransport_associator _ _ _)
               (isoHomTransport_whiskerLeft _ (coefficientNerveComposition_transport D V.unop.theoryIndex B n v w))))))
 
-/-- 定理7.7。二つの支持付き制限と交換した結果は直接の制限の交換と一致する。 -/
+/-- Theorem 7.7 context composition law. The semantic mixed cells for two supported inclusions
+determine the interchange across their composite on paths. -/
 theorem coefficientContextPaths_contextComposition (f : U ⟶ V) (g : V ⟶ W) (v : Q ⟶ Q') (n : ℕ) :
     let F := contextPathTransport D f n
     let G := contextPathTransport D g n

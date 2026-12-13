@@ -10,17 +10,29 @@ namespace SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample.Indexed
 
 open CategoryTheory Opposite TensorRealization
 
+/-- Use the rational ground algebra for the original merged state before coefficient transport in
+Theorem 7.6. -/
 private abbrev rationals : CommAlgCat.{0} ℚ := CommAlgCat.of ℚ ℚ
+/-- Take the polynomial algebra over the rationals as the intermediate coefficient object before
+specialization in Theorem 7.6. -/
 private abbrev polynomials : CommAlgCat.{0} ℚ := CommAlgCat.of ℚ (Polynomial ℚ)
+/-- Form the primitive theory of the shared value names to restrict the fixed source map in
+Construction 7.5. -/
 private abbrev sharedTheory :=
   sharedPrimitiveTheory (P := theory) (K := valueSignature) valueNames
 
+/-- Read the merged fixed map over the rationals in the full context, keeping both reads for
+subsequent restriction in Theorem 7.6. -/
 private noncomputable def fullH :=
   (RetainedPointwise.retainedFixedModels (K := sharedTheory) (P := theory)
     valueNames fullContext rationals valueData).map mergingFixedMap
 
+/-- Extend the prescribed value structure to polynomial coefficients for the upper row in Theorem
+7.6. -/
 private noncomputable abbrev polynomialDatum := (fixedDataChange polynomialCoefficients).obj valueData
 
+/-- Apply the upper context's coefficient functor to the full merged map to obtain the state tested
+by the mixed square of Theorem 7.6. -/
 private noncomputable def polynomialH :=
   (FixedRetained.coefficientAt identifications upper names polynomialCoefficients valueData point).map fullH
 
@@ -37,6 +49,8 @@ theorem polynomialH_original :
       (RetainedPointwise.retainedFixedModels_map (K := sharedTheory) (P := theory)
         valueNames fullContext rationals valueData mergingFixedMap)
 
+/-- Use the supported upper family with its polynomial datum to place the merged state in the total
+category of Setup 7.1. -/
 private noncomputable abbrev polynomialRows :=
   FixedRetained.rows identifications upper names (@kept) (@trees upper) polynomials polynomialDatum
 
@@ -45,6 +59,8 @@ pullback target, placed over the identity of the single source-theory index. -/
 noncomputable def originalPolynomialTotalH :=
   NativeFixedReduct.verticalArrow polynomialRows point polynomialH
 
+/-- For any contravariant Cat row, cancel the identity comparison of Setup 7.1 to recover the state
+of a vertical total arrow. -/
 private theorem vertical_state {I : Type*} [Category I] (F : Iᵒᵖ ⥤ Cat)
     (i : I) {A B : F.obj (op i)} (h : A ⟶ B) :
     (NativeFixedReduct.verticalArrow F i h).fiber ≫

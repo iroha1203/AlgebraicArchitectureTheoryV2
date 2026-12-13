@@ -19,9 +19,13 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- For Theorem 7.7, form the total category at a base algebra extension with the prescribed names
+and transported fixed datum. -/
 private abbrev fixedAt (S : Under R) :=
   FixedTotal E names rep rep_eq kept S.right (rootedData data S)
 
+/-- Evaluate each primitive change with the chosen representatives at the rooted datum to read the
+actual adjacent arrow in Theorem 7.7. -/
 private abbrev rawEvaluation (S : Under R) :
     FixedRawChangeGroupoid E names rep rep_eq kept S.right (rootedData data S) ⥤
       ChangeGroupoid (fixedAt E names rep rep_eq kept data S) :=

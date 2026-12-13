@@ -7,6 +7,8 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample
 
+/-- Extract the total names of the specified merging program to test support of the chosen read in
+Setup 7.1. -/
 private abbrev ambientNames :=
   RawShared.namesTotal (P := targetTheory) mergedNames
 
@@ -44,6 +46,8 @@ abbrev observationSignature := U.selected.totalTheory.signature
 def sourceReadNames : SignatureNames observationSignature U.selected.signature :=
   U.selected.names
 
+/-- Restrict the merged total names to the read indexed by true, giving the target observation names
+for Construction 7.5. -/
 private def selectedTotalNames :
     SignatureNames U.selected.totalTheory.signature V.selected.totalTheory.signature :=
   TensorTheory.OneReadContext.names (P := sourceTheory.totalTheory)

@@ -11,6 +11,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marke
 
 open CategoryTheory Opposite TensorRealization
 
+/-- Recover invertibility in the fiber from a vertical total isomorphism to rule it out for the two
+marked edges of Theorem 7.7. -/
 private theorem vertical_reflectsIso {I : Type*} [Category* I]
     (F : Iᵒᵖ ⥤ Cat) (i : I) {X Y : F.obj (op i)} (f : X ⟶ Y)
     (h : IsIso (NativeFixedReduct.verticalArrow F i f)) : IsIso f := by

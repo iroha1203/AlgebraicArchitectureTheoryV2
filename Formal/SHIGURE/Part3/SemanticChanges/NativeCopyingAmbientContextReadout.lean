@@ -13,6 +13,8 @@ open AlgebraicGeometry CategoryTheory Opposite SetTheory NativeCopyingTotalCellR
 
 variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
 
+/-- For Setting 7.1, a comparison built from strict functor equality acts by transport in the
+context unit and composition proofs. -/
 private theorem isoHomTransport_eqToIso {C E : Type*} [Category* C] [Category* E]
     {L M : C ⥤ E} (same : L = M) : isoHomTransport (eqToIso same) :=
   NativeCopyingTotalCellReadout.isoHomTransport_eqToIso same

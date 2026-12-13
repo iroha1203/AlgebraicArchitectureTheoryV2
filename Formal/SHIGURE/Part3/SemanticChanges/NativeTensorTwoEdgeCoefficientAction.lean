@@ -36,6 +36,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (n i) (n l)))
   {R S : CommAlgCat.{u} k} (b : R ⟶ S) (data : TensorStructure R K)
 
+/-- Given representatives preserving the shared names, the fixed coefficient functor of Setup 7.1
+acts through the ambient functor after inclusion. -/
 private theorem original_ambient_square :
     fixedTotalCoefficientChange E n rep rep_eq kept b data ⋙ Functor.Fiber.fiberInclusion =
       Functor.Fiber.fiberInclusion ⋙ mixedTotalCoefficientChange E b :=
