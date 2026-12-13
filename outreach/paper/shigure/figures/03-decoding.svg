@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 392" role="img" aria-labelledby="title desc" xml:lang="en">
-  <title id="title">Figure 3. Decoding two edits from one block</title>
+  <title id="title">Figure 4. Decoding two edits from one block</title>
   <desc id="desc">Both items pay the same account. Generation adds four Gwei and replay adds six. The coefficients of one and three in each increase give the counts for each item. Add V for the first item and remove V for the second.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">

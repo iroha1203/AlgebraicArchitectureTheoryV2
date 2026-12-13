@@ -243,13 +243,13 @@ AISTATS, PMLR 54, 1477–1485, 2017.
 *A proof of Bertrand’s postulate*.
 Journal of the Indian Mathematical Society 11, 181–182, 1919.
 [公開版](https://ramanujan.sirinudi.org/Volumes/published/ram24.html)。
-参照箇所: $`n < p \le 2n`$ の素数の存在（系10.9）。
+参照箇所: $`n < p \le 2n`$ の素数の存在（系10.11）。
 
 **[Stacks]** The Stacks Project Authors.
 *The Stacks Project*.
 [https://stacks.math.columbia.edu](https://stacks.math.columbia.edu)。
 参照箇所:
 - Tor groups and flatness, [Tag 00LY](https://stacks.math.columbia.edu/tag/00LY), Lemma 10.75.2（短完全列から得る Tor の長完全列、9.6節）。
-- Regular local rings, [Tag 00NQ](https://stacks.math.columbia.edu/tag/00NQ), Lemma 10.106.3（極大イデアルの極小生成系、命題10.2b）。
-- Regular sequences, [Tag 02JN](https://stacks.math.columbia.edu/tag/02JN), Lemma 10.104.2（余次元と正則列、命題10.2b）。
-- Koszul complexes, [Tag 09CC](https://stacks.math.columbia.edu/tag/09CC), Lemma 15.31.7（Koszul 複体の第一ホモロジー消滅と正則列、命題10.2b）。
+- Regular local rings, [Tag 00NQ](https://stacks.math.columbia.edu/tag/00NQ), Lemma 10.106.3（極大イデアルの極小生成系、命題10.4）。
+- Regular sequences, [Tag 02JN](https://stacks.math.columbia.edu/tag/02JN), Lemma 10.104.2（余次元と正則列、命題10.4）。
+- Koszul complexes, [Tag 09CC](https://stacks.math.columbia.edu/tag/09CC), Lemma 15.31.7（Koszul 複体の第一ホモロジー消滅と正則列、命題10.4）。
