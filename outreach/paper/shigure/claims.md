@@ -16,6 +16,47 @@
 | 局所計算の効果 | 全体と同じ判断を保てるか。再計算量と実行性能はどう変わるか | 局所消去と全体求解、影響範囲に基づく再検査と全件再検査の各比較。判定、読取り箇所、再計算量、キャッシュ条件、実行時間、最大メモリ使用量 |
 | OSS の動作 | 変更後の実装が要求を満たし、移行中にも必要な性質を保ったか | 上流の固定版、差分、段階ごとのテスト出力、再観測した ArchMap と全件再検査 |
 
+## 第I部の証拠
+
+[第1章](ja/01-foundations.md)と[第2章](ja/02-archsig.md)の対応。確認者は OpenAI Codex、確認日は2026年12月13日。
+この節の入力・証跡・理論・Lean ソースは[固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/9f254df8282529ed6ad6adc0e1537d24b6fbf536)を参照する。
+[ArchSig v0.6.0](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig) の計算と Geth の実行記録は区別する。
+
+| 箇所 | 対象・仮定と結論 | 根拠と確認範囲 |
+|---|---|---|
+| 1.1–1.2 | 宣言と値の Atom、正の式、Law の指定と充足。可換環値の等式には両辺の定義可能性が必要。 | [定義1.1–1.5、式(1.6)、定義1.7](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_1_atoms_laws_theories.md)。[Laws.lean](../../../Formal/SHIGURE/Part1/Laws.lean) の `SHIGURE.Law`、`Law.inputSet`、`Law.Holds`、[RingEquations.lean](../../../Formal/SHIGURE/Part1/RingEquations.lean) の `OrderedEquation.holds_iff_jointInputs_and_residual_zero`。 |
+| 1.3 | モデルと構造保存射、正の式の順方向の保存。宣言被覆の重なりで厳密に一致する局所モデルの組立て。 | [定理1.8](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_1_atoms_laws_theories.md)、[定義2.1–2.2](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_2_models_and_morphisms.md)・[定義3.1–定理3.5](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_3_contexts_and_local_models.md)。[Model](../../../Formal/SHIGURE/Part1/Models.lean)、[StructureMap.holds_map](../../../Formal/SHIGURE/Part1/StructureMaps.lean)、[DeclarationCover.existsUnique_glue](../../../Formal/SHIGURE/Part1/ContextGluing.lean)。 |
+| 1.4–1.5 | 係数変更と実現方式。固定した入力上の多項式等式を満たす量の表示、追加等式の閉部分スキーム、一次変形の線形条件。 | [定義4.1・構成4.2・構成4.8・命題4.10](../../../docs/aat/algebraic_geometric_theory/part_2/chapter_4_coefficient_realizations.md)、[定義5.1–定理5.5](../../../docs/aat/algebraic_geometric_theory/part_2/chapter_5_quantities_and_law_geometry.md)。[Presentation.modelAffinePointEquiv とその自然性](../../../Formal/SHIGURE/Part2/Quantities/Representation.lean)。双対数環での一次展開は[第12章12.3節](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md)の計算を用いて紙上で示す。滑らかさの判定には踏み込まない。 |
+| 1.6 | 階数を固定した有限局所自由実現、生成元による基底の選択。 | [定義6.1–定理6.5](../../../docs/aat/algebraic_geometric_theory/part_2/chapter_6_families_and_moduli.md)。生成元を選ぶ開集合と遷移写像を用いる紙上の構成。 |
+| 1.7 | 基底変換の作用と実現の同型。生成元に依存しない演算と Law のもとでの商スタック。 | [補題6.2、定理6.7](../../../docs/aat/algebraic_geometric_theory/part_2/chapter_6_families_and_moduli.md)、[係数の descent](../../../docs/aat/algebraic_geometric_theory/appendix_b_coefficients_and_descent.md)。[realizationQuotientEquivalence](../../../Formal/SHIGURE/Part2/Quotient/RealizationQuotientEquivalence.lean)、[realization_isAlgebraicStack](../../../Formal/SHIGURE/Part2/Quotient/RealizationAlgebraicStack.lean)。 |
+| 1.8 | 構造の族上での量の表示。線形な関係と多項式等式を課し、任意の係数変更では残差イデアルの像を取る。 | [定義6.9、定理6.10](../../../docs/aat/algebraic_geometric_theory/part_2/chapter_6_families_and_moduli.md)。[StackQuantityProblem.fixedStructureFiber](../../../Formal/SHIGURE/Part2/StackQuantities/RelativeGeometry.lean) は適合する問題とアトラスのもとでの比較。対称代数からの構成と降下は紙上で示す。 |
+| 1.9、2.2 | 観測値から答えが一意に決まる条件と、全候補に有効な編集を選べる条件。 | [定義1.11](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_1_atoms_laws_theories.md)、[構成20.1・命題20.2・定理20.4・構成20.5](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)、1.9節の集合上の証明と2.2節のループの追加と削除による反例。[FiberSufficiency.lean](../../../research/lean/ResearchLean/AG/RepairObservationDuality/FiberSufficiency.lean) の `AAT.AG.RepairObservationDuality.decision_sufficient_iff`、`numerical_sufficient_iff` は固定の補正方程式の可否・補正値に関する結果に限る。 |
+| 2.1 | 出金機能の有効化後、一人の受取人について両経路の取引直後の残高と出金一覧をそろえる。加算できる箇所は三つに限る。 | [Atom 語彙の定義1.1](../../../docs/aat/algebraic_geometric_theory/part_1/chapter_1_atoms_laws_theories.md)、[EIP と Geth の固定版](geth/README.md)、[配置の生成](geth/variants.py)、[固定した入力のハッシュ](geth/results/inputs.json)。[測定表](geth/results/balances.csv)の `single,a` で三通りの配置を比較し、観測の選択では `empty,a` も使用。 |
+| 2.2 | 受取人への出金総額が正なら、残高の要求を満たす配置は二通り。二案は最終残高では識別できず、入口残高で識別できる。 | 本文の代入と場合分け。[Amounts.lean](related-work/Amounts.lean) の `ArchSigPaper.Placement`、`gen`、`replay`、`bad`、`observe` は二値配置・回数・異常・加重増分の定義。単一項目に対応し、入口残高の実測や Go の正しさは含まない。 |
+| 2.2、2.6 | 共有係数の一致による復元、有理数上の要求の一次変化、比較できる観測項目の制限。 | 本文の二経路での直接計算。[第11章](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)、[命題12.20](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md)、[九問の条件](experiment.md)。[図2](figures/02-questions.svg)は問いの関係を示す。 |
+| 2.4–2.6 | 出金一件に対する八通りの配置での予測と実測、別途実行した出金テスト。対応する入力条件と計算上限、合成・影響分析の機能、コードとの照合。 | [計算仕様 §§2–4](../../../docs/tool/archsig_v0_6_0_io/computations.md)、[集計処理](geth/analyze.py)、[全配置の測定表](geth/results/balances.csv)、[追加テスト](geth/probe_test.go)、[上流テストの記録](geth/results/upstream.csv)、[再現手順](geth/reproduce.md)。機能の記述と、この例での実行を分けた。 |
+
+[文献確認表](references.csv)の第I部の5件は、書誌側のハッシュを EIP・Geth では [Geth の参照版一覧](geth/README.md)、ArchSig では[再現手順](geth/reproduce.md)から、原稿側を[第2章](ja/02-archsig.md)から取る。
+第I部の証明は紙上のものとし、Lean は上記の宣言との対応を示す。第I部全体のカーネル検証を主張しない。
+第1章の十分性と共通選択に近い研究は[関連研究の「何が観測から決まるのか」](related-work/related.md#何が観測から決まるのか)で比較する。
+
+### 第2章の計算と再現資料
+
+本章の式に対応する入力と、判定に使った出力を以下にまとめる。コマンド欄は計算の種類と主要な引数を示す。入力ファイルや実行環境を含む手順は[予備実験の再現手順](geth/reproduce.md)に記載した。
+
+| 本文 | 実行条件 | 確認する出力 |
+|---|---|---|
+| 2.3 入力 | [型と量](geth/withdrawal.atoms)、[残高の規則](geth/withdrawal.law)、[観測記録](geth/results/input.archmap) | `Posting`、`Build`、`Replay` は順に共通処理、生成側、再実行側。`sites` に置いた静的観測（`observed`）を `pilot` が引き継ぎ、出金額と実行時の値（`proposed`）を加える。 |
+| 2.4 診断 | `verify` で `pilot` を検査 | [検査結果](geth/results/verify.json)の `generated` と `replayed` が各一件の違反。 |
+| 2.4 修復 | `solve --change place --optimize scope` と `--change frozen` | [通常](geth/results/place.json)と [C 固定](geth/results/frozen.json)の `evidence.certificates.ariadne.minimal_scopes` を `payload.edges` と照合する。`payload.param_assignments` に係数と入口残高が入る。 |
+| 2.4 識別 | [識別規則](geth/location.law)で `plan-obs --interpretation locations --target common` を実行 | `hidden` の二分岐で `common` の成否が分かれる。[単一出金の分岐](geth/results/single.archmap)と[応答](geth/results/single.json)、[空の出金一覧に対応する分岐](geth/results/empty.archmap)と[応答](geth/results/empty.json)の `candidates` を照合する。 |
+| 2.5 再検査 | `verify --on` で修復後の各案を検査 | 通常の [C 案](geth/results/place-0.json)・[GV 案](geth/results/place-1.json)と [C 固定時の GV 案](geth/results/frozen-0.json)の `verdict` は `established`。`proof_scope.reevaluation_verified` は修復で真、観測選択で偽。識別は分岐の値を直接比較した。 |
+| 2.5 費用 | [整数表記](geth/results/place.json)と[分母 1 の有理数表記](geth/results/rational-place.json) | `payload.changed_scope` に値の変わらない項目が含まれるかを調べ、`scope_cost` と実際に係数が変わった箇所数を比較する。 |
+| 2.6 実測 | [測定表](geth/results/balances.csv)で `case=single`、`recipient=a` の行を選ぶ | `initial`、`entry_g`、`entry_v`、`final_g`、`final_v` を予測と照合する。[別に実行したテスト](geth/results/upstream.csv)は同じ配置の `TestWithdrawals` 列を参照する。 |
+
+判定の適用条件や探索上限は `proof_scope` で確認する。探索上限による未決（`resource_limit_exceeded`）は不能性の証明に使えない。`proof_scope.source_freshness` は `unchecked` なので、コードの版と入力の対応は[入力ハッシュ一覧](geth/results/inputs.json)で確認する。
+第2章末の問いに関連する ArchSig v0.6.0 の機能には、将来要求の `solve --future-req`、公開情報と合成の `compose --visibility` および `compose --merge`、段階移行の `compose --migrate`、影響分析の `diff --impact` がある。これらは本章の実験では使用していない。[計算仕様](../../../docs/tool/archsig_v0_6_0_io/computations.md)に機能ごとの入力条件を示す。
+
 ## 理論・証明・実装・実証をどう照合するか
 
 一つの主張を四つの側面からたどれるようにする。たとえば「C を変更できなくても修復できる」という主張では、次の順に根拠を示す。
