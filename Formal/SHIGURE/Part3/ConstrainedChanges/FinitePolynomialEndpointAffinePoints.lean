@@ -155,11 +155,13 @@ def pointHom (x : (chart (R := R) P v n B).Point (R := S)) :
   constructor
   · intro f j ν
     rw [← point_source_structure P v n B x, ← point_target_structure P v n B x,
-      ← point_forward_map P v n B x, totalStructureLinearResidual_coeff_baseChange]
+      ← point_forward_map P v n B x,
+      totalStructureLinearResidual_coeff_baseChange (Interpretation.identity (P.theory v))]
     exact point_residual_coeff_vanish P v n B x (.inl (.inl ⟨f,j⟩)) ν
   · intro q j ν
     rw [← point_source_structure P v n B x, ← point_target_structure P v n B x,
-      ← point_forward_map P v n B x, quantityStructureLinearResidual_coeff_baseChange]
+      ← point_forward_map P v n B x,
+      quantityStructureLinearResidual_coeff_baseChange (Interpretation.identity (P.theory v))]
     exact point_residual_coeff_vanish P v n B x (.inl (.inr ⟨q,j⟩)) ν
 
 /-- Every reverse primitive equation is recovered from the original reverse residuals. -/
@@ -172,11 +174,13 @@ def pointInv (x : (chart (R := R) P v n B).Point (R := S)) :
   constructor
   · intro f j ν
     rw [← point_target_structure P v n B x, ← point_source_structure P v n B x,
-      ← point_reverse_map P v n B x, totalStructureLinearResidual_coeff_baseChange]
+      ← point_reverse_map P v n B x,
+      totalStructureLinearResidual_coeff_baseChange (Interpretation.identity (P.theory v))]
     exact point_residual_coeff_vanish P v n B x (.inr (.inl ⟨f,j⟩)) ν
   · intro q j ν
     rw [← point_target_structure P v n B x, ← point_source_structure P v n B x,
-      ← point_reverse_map P v n B x, quantityStructureLinearResidual_coeff_baseChange]
+      ← point_reverse_map P v n B x,
+      quantityStructureLinearResidual_coeff_baseChange (Interpretation.identity (P.theory v))]
     exact point_residual_coeff_vanish P v n B x (.inr (.inr ⟨q,j⟩)) ν
 
 /-- The same generated tuple produces its actual original rectangular
