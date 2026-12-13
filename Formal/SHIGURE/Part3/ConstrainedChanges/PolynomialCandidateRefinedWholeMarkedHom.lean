@@ -20,6 +20,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T C) (F : RawPairwiseGL Q T E)
     (shape : P.shape = Q.shape)
 
+/-- Use shape equality to locate the target of each Definition 8.5 mark in the refined whole
+comparison. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -39,6 +41,8 @@ local notation "targetRelations" =>
 
 variable (pin : RefinedPinPair D F shape a)
 
+/-- Test the matched Definition 8.5 pin in the projected frames using the whole family's matrix at
+its sort. -/
 private abbrev chartPinEquation (G : RefinedWholeMatrixGL D F shape a α ha q ranks) (r : (R).I₀) : Prop :=
   PinMatrixSquare R
     (fun i => refinedSourceFrame (E := E) D pin.vertex i pin.sort)

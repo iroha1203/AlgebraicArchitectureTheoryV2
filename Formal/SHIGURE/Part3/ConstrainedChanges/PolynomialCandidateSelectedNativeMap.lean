@@ -30,15 +30,15 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (I : Interpretation (P.theory a) (Q.theory b))
     (h : RepresentativeSupported (crossDiagramInterpretation I) (U a) (V b))
 
-/-- API for Theorem 8.6. Read the selected model directly over the
-equation theory of Construction 7.5, independently of shape casts. -/
+/-- Vertex construction for Theorem 8.6. The bounded sheaf reduct gives an object over the selected
+equation theory before aligning the diagram shapes. -/
 def selectedNativeVertex (v : P.shape.Vertex) :
     TotalCategory (sheafPolynomialDiagramSemantics T.left) :=
   ⟨contextSelectedPolynomialTheory (U v),
     LocallyFreePolynomialModels.ofBounded (selectedSheafVertex P U (D.model v))⟩
 
-/-- API for Theorem 8.6. Suppress the selected name witnesses while
-keeping the original column in the very same carrier. -/
+/-- Column inclusion for Theorem 8.6. The selected vertex uses the same carrier sheaf, so dropping
+the sort membership proof suffices to compare native maps. -/
 def selectedNativeColumn (v : P.shape.Vertex) (M : T.left.Modules) :
     Points M (selectedNativeVertex U D v) → Points M (D.originalVertex v)
   | ⟨s, x⟩ => ⟨s.val, x⟩

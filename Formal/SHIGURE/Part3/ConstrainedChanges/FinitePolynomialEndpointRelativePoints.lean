@@ -26,6 +26,8 @@ private def reindexModelHom {S : Type u} [CommRing S] {T : Theory.{u}}
   cases targetSame
   exact h.property
 
+/-- For Corollary 8.9, transport preservation along equalities of fixed-rank models of a total
+polynomial theory, keeping both state maps. -/
 private def reindexModelIso {S : Type u} [CommRing S] {T : Theory.{u}}
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {m n : T.signature.SortType → ℕ}

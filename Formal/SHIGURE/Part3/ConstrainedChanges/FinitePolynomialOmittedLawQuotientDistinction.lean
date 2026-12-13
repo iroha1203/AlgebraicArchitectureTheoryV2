@@ -28,7 +28,8 @@ abbrev retainedSort : (Selected.signature keep).SortType := ⟨(), sort_kept ()�
 /-- Select the actual retained name of each old nullary operation. -/
 def retainedName (b : Bool) : Selected.Total keep := ⟨b, total_kept b⟩
 
-/-- Both old constants are genuinely retained. -/
+/-- Test term for Construction 7.5. Each retained nullary symbol gives a term in any variable
+context for distinguishing the two restricted representatives. -/
 def retainedConstant (b : Bool) {Γ : List (Selected.signature keep).SortType} :
     Term (Selected.signature keep) Γ retainedSort :=
   .app (Operation.total (sig := Selected.signature keep) (retainedName b)) (fun {_} i => nomatch i)

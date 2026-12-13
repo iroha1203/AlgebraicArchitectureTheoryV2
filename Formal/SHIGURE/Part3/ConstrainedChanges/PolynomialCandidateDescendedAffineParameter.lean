@@ -27,11 +27,15 @@ def affineTestDescendedParameter : Marked.freeModuleSheaf Y 1 ⟶
     ((freeModuleSheafPullbackIso (cover.f r) 1).inv ≫
       (Scheme.Modules.pullback (cover.f r)).map (D.originalDescendedParameter p))
 
+/-- Cancel compatible frame isomorphisms to express the descended parameter of Theorem 8.6 in the
+original coordinates. -/
 private theorem frameInv_paste {C : Type*} [Category* C] {A B U : C}
     (a : U ≅ A) (b : U ≅ B) (c : A ≅ B) (frames : a ≪≫ c = b) :
     c.hom ≫ b.inv = a.inv := by
   rw [← frames, Iso.trans_inv, Iso.hom_inv_id_assoc]
 
+/-- Paste the local parameter equation after pullback with the frame equation to recover the chart
+column in Theorem 8.6. -/
 private theorem parameterFrameRead {C C' : Type*} [Category* C] [Category* C']
     (F : C ⥤ C') {U A B : C} {U' B' V : C'}
     (l : U' ⟶ F.obj U) (p : U ⟶ A) (c : A ⟶ B) (x : U ⟶ B)

@@ -15,6 +15,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Reindex the target by the common presentation in Definition 8.5 to read the global endpoint at a
+source vertex. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -25,9 +27,13 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Use shape equality and the target chart laws to descend the reindexed paths to the quotient of
+Definition 8.5. -/
 private abbrev comparisonTargetRelations :=
   polynomialCandidateTargetRelations_of_commonShape shape E.localDiagram E.originalPointLocalLaws
 
+/-- Use both descended diagrams and the specified theory isomorphisms to type the endpoint reader of
+Theorem 8.6. -/
 private abbrev wholeEndpointComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws (comparisonTargetRelations E shape) α

@@ -46,15 +46,15 @@ local notation "smallLaw" => selectedSheafRelations P U trees closed fs ft fq es
 local notation "w" => CategoryTheory.Functor.obj (Quotient.functor S.NamedRelation) v
 local notation "z" => cast (congrArg FiniteDiagramPresentation.Vertex same.symm) v
 
-/-- API for Definition 8.5. The original common-shape diagram uses
-the actual independent sheaf vertex at the transported name. -/
+/-- Vertex lemma for Definition 8.5. The common shape equality identifies the object on which to
+read columns of the independent sheaf diagram. -/
 theorem nativeVertex_atShape :
     (independentDiagramAtShape same D law).obj w = D.originalVertex z := by
   cases same
   rfl
 
-/-- API for Theorem 8.6. The selected vertex of the common-shape
-diagram reads the original named sheaf restriction of Construction 7.5. -/
+/-- Restriction lemma for Theorem 8.6. Aligning the shape after the supported reduct of Construction
+7.5 recovers the vertex used for selected columns. -/
 theorem selectedNativeVertex_atShape :
     (independentDiagramAtShape (P := Qctx) same (Ds) smallLaw).obj w =
       selectedNativeVertex U D z := by
@@ -70,8 +70,8 @@ def columnsAtShape (M : T.left.Modules) :
     (selectedNativeVertex_atShape P U trees closed fs ft fq es us D law S same v) M
     (selectedNativeColumn U D z M)
 
-/-- API for Theorem 8.6. Distinct selected columns remain distinct
-on the original carriers, including their actual sort tags. -/
+/-- Injectivity lemma for Theorem 8.6. Eliminating the common shape equality reduces equality
+detection to the embedding of retained labelled columns. -/
 theorem columnsAtShape_injective (M : T.left.Modules) :
     Function.Injective (columnsAtShape P U trees closed fs ft fq es us D law S same v M) := by
   cases same

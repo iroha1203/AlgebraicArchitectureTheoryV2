@@ -43,7 +43,8 @@ private theorem emptyInputs {Γ : List signature.SortType}
   funext s i
   exact nomatch i
 
-/-- Renaming a nullary graph only renames its output. -/
+/-- Renaming lemma for the quotient example of Construction 7.5. Empty input arity makes the output
+variable the only argument affected by context renaming. -/
 theorem constantGraph_rename (b : Bool) {Γ Δ : List signature.SortType}
     (ρ : Renaming Γ Δ) (x : Var Γ ()) :
     (constantGraph b x).rename ρ = constantGraph b (ρ x) := by

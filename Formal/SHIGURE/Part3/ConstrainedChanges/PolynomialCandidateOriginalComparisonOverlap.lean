@@ -22,7 +22,11 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (ranks : ∀ s, Q.rank w (a.onSort s) = P.rank z s)
     (G : ∀ r : cover.I₀, ChartVertexGL D E r z w a ranks)
 
+/-- Pull the first chart matrix to the double overlap for the descent morphism equation of
+Proposition 7.9. -/
 private abbrev firstProjection (r l : cover.I₀) := pullback.fst (cover.f r) (cover.f l)
+/-- Pull the second chart matrix to the same overlap for comparison after the source transition in
+Proposition 7.9. -/
 private abbrev secondProjection (r l : cover.I₀) := pullback.snd (cover.f r) (cover.f l)
 
 /-- The original descent morphism condition on the four raw matrices on an
@@ -48,6 +52,8 @@ theorem targetFrame_rankFrame (r : cover.I₀) (s : (P.signature z).SortType) :
   pullFrame_rankFrame (cover.X r).toSpecΓ (ranks s)
     (Realization.frame (E.chartNativeData r) w (a.onSort s))
 
+/-- Pull back frames of matched ranks to read the restricted endpoint by its mapped GL matrix in
+Theorem 8.6. -/
 private theorem chartEndpoint_pullback {Y : Scheme.{u}} (r : cover.I₀) (f : Y ⟶ cover.X r)
     (s : (P.signature z).SortType) :
     (Scheme.Modules.pullback f).map ((D.chartVertexEndpoint E r z w a ranks (G r)).onSort s).hom =

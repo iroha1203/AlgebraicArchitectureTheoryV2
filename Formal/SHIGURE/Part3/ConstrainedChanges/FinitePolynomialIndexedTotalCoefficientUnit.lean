@@ -14,6 +14,8 @@ open CategoryTheory PolynomialRealizations SemanticChanges Pseudofunctor.CoGroth
   NativeDecoratedTransport PolynomialTotalTerminals
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Specialize the unit comparison for Theorem 8.6 to the polynomial family at an identity algebra
+map. -/
 private abbrev poly := polynomialCoefficientFamily
 
 variable (A : CommRingCat.{u})

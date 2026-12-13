@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Use the common shape of Definition 8.5 to locate the interpreted target when extracting chart
+matrices. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -26,6 +28,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Fix the chart laws and theory components of the whole comparisons used for GL recovery in
+Theorem 8.6. -/
 private abbrev wholeChartComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws
@@ -34,6 +38,8 @@ private abbrev wholeChartComparison :=
 variable (W : wholeChartComparison D E shape α)
     (ranks : ∀ z s, Q.rank ((comparisonQuiver shape).obj z) ((a z).onSort s) = P.rank z s)
 
+/-- Restrict a global endpoint along the given cover map to read its GL in the original chart frames
+of Theorem 8.6. -/
 private abbrev restrictedWholeEndpoint (z : P.shape.Vertex) (r : cover.I₀) :
     SheafPolynomialEndpointIso (a z) (D.model r z) (E.model r ((comparisonQuiver shape).obj z)) :=
   polynomialCandidateRestrictEndpoint (P.equation z) (Q.equation ((comparisonQuiver shape).obj z))

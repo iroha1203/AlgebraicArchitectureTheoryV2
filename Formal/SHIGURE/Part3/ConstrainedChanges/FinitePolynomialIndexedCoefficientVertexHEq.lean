@@ -17,6 +17,8 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (Q : FiniteDiagramPresentation.{u}) (same : ∀ i, (P i).shape = Q)
   (T : OriginalDiagramIndex P Q same)
 
+/-- Read a vertex in the common shape of Definition 8.5 so coefficient equalities on diagrams
+transport the endpoints of its comparison map. -/
 private def vertexObject (v : Q.Vertex) (D : IndexedSemanticDiagram P (R := U)) :
     TotalCategory (polynomialTotalSemantics U) :=
   totalAtShape (P D.1) Q (same D.1) D.2 v

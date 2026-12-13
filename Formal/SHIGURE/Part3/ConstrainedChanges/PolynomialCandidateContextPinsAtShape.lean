@@ -46,8 +46,8 @@ local notation "smallLaw" => selectedSheafRelations P U trees closed fs ft fq es
 open PolynomialIndexedOriginalDiagrams
 local notation "embed" => columnsAtShape P U trees closed fs ft fq es us D law S same v
 
-/-- API for `columnsAtShape` in Theorem 8.6. Under the support conditions of
-Construction 7.5 recover the frame at every retained shared source. -/
+/-- Source frame lemma for Theorem 8.6. Support of a shared sort in Construction 7.5 lets the column
+embedding reuse its frame at the source vertex. -/
 theorem columnsAtShape_sharedSourcePin (p : SharedSourceNames Qctx S same v) :
     HEq (embed _ (independentSharedSourcePin (P := Qctx) same Ds smallLaw v p))
       (independentSharedSourcePin same D law v
@@ -59,8 +59,8 @@ theorem columnsAtShape_sharedSourcePin (p : SharedSourceNames Qctx S same v) :
     Function.id_comp, Function.comp_id]
   rfl
 
-/-- API for `columnsAtShape` in Theorem 8.6. Under the support conditions of
-Construction 7.5 recover the frame at the interpreted target of every retained shared sort. -/
+/-- Target frame lemma for Theorem 8.6. Support of the translated shared sort identifies the carrier
+on which to compare the two target frames. -/
 theorem columnsAtShape_sharedTargetPin (p : SharedTargetNames Qctx S same v) :
     HEq (embed _ (independentSharedTargetPin (P := Qctx) same Ds smallLaw v p))
       (independentSharedTargetPin same D law v
@@ -72,8 +72,8 @@ theorem columnsAtShape_sharedTargetPin (p : SharedTargetNames Qctx S same v) :
     Function.id_comp, Function.comp_id]
   rfl
 
-/-- API for `columnsAtShape` in Theorem 8.6. Under the support conditions of
-Construction 7.5 recover the full fixed identification for each original fixed name. -/
+/-- Fixed mark lemma for Theorem 8.6. Retention of the fixed declarations allows the selected column
+to recover the given identification at the common vertex. -/
 theorem columnsAtShape_fixedPin (p : FixedNames Qctx S same v) :
     HEq (embed _ (independentFixedPin (P := Qctx) same Ds smallLaw v p))
       (independentFixedPin same D law v
@@ -85,8 +85,8 @@ theorem columnsAtShape_fixedPin (p : FixedNames Qctx S same v) :
     Function.id_comp, Function.comp_id]
   rfl
 
-/-- API for `columnsAtShape` in Theorem 8.6. Under the support conditions of
-Construction 7.5 recover the original section of every retained parameter. -/
+/-- Parameter lemma for Theorem 8.6. Retaining the parameter name in Construction 7.5 lets its
+section be read directly on the original carrier. -/
 theorem columnsAtShape_parameterPin (p : ParameterNames Qctx S same v) :
     embed _ (independentParameterPin (P := Qctx) same Ds smallLaw v p) =
       (independentParameterPin same D law v

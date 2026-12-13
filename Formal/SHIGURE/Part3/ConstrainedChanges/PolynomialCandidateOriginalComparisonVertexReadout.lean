@@ -12,6 +12,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointLocal
 open PolynomialCandidatePairwiseFrames
 
+/-- Use the canonical map to the spectrum to undo the change of coefficients on GL entries in
+Theorem 8.6. -/
 private theorem gammaBasisIdentity {X : Scheme.{u}} {sig : Signature.{u}}
     (m : sig.SortType → ℕ) (G : PolynomialBasisFamily Γ(X, ⊤) m) :
     PolynomialBasisFamily.mapRing X.toSpecΓ.appTop.hom

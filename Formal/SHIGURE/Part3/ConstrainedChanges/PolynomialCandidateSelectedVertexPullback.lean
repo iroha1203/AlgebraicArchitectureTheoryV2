@@ -37,9 +37,8 @@ theorem selectedSheafVertex_pullback (f : Y ⟶ X) :
       ((Selected.names (U v)).toInterpretation (T := P.theory v))
       (LocallyFreePolynomialModels.ofBounded A))
 
-/-- API for Theorem 8.6. On an affine test the natural structure
-read in the pulled frames depends only on the model and those frames.
-The heterogeneous equality allows the carrier family in their types to vary. -/
+/-- Affine comparison lemma for Theorem 8.6. Model equality and heterogeneous equality of dependent
+frames identify the natural structures extracted after pullback. -/
 theorem specStructure_eq {S : Theory.{u}} [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     {R : Type u} [CommRing R] {m : S.signature.SortType → ℕ}
     (d : PrimitiveDegreeBounds S.signature)

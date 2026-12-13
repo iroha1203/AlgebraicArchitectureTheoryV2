@@ -12,6 +12,8 @@ open CategoryTheory PolynomialRealizations SemanticChanges
   SemanticChanges.CompletionCandidates FinitePolynomialCandidateBaseChange
   FinitePolynomialEndpointAffine
 
+/-- Extract the forward linear family of a model isomorphism at fixed ranks to check that reindexing
+in Corollary 8.9 preserves it. -/
 private def modelIsoHomVal {S : Type u} [CommRing S] {T : Theory.{u}}
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     (m n : T.signature.SortType → ℕ)
@@ -46,11 +48,15 @@ local instance readoutPartialEmpty : IsEmpty (P.theory v).signature.Partial := P
 local instance readoutNaturalCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 
+/-- Read the map from a semantic vertex to the scalar extension of the fixed model to compare with
+chart recovery in Corollary 8.9. -/
 private abbrev semanticEndpointHomVal (D : SemanticDiagram P S) :
     SemanticEndpointIso P v n B D → NaturalLinearStateFamily S id (P.rank v) n :=
   modelIsoHomVal (S := S) (T := P.theory v) (P.rank v) n
     (D.models v) (B.baseChange (algebraMap R S))
 
+/-- Use the coefficient point's algebra structure to read the chart's forward family before
+reindexing the models in Corollary 8.9. -/
 private abbrev nativeEndpointHomVal (f : BaseRing (R := R) P →ₐ[R] S) :
     letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
     NativeEndpointIso P v n B (S := S) → NaturalLinearStateFamily S id (P.rank v) n := by

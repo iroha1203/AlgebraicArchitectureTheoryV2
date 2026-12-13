@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (a : Interpretation (P.theory z) (Q.theory w))
     (ranks : ∀ s, Q.rank w (a.onSort s) = P.rank z s)
 
+/-- Use both frames and the interpreted rank equality to extract the endpoint GL family of Theorem
+8.6. -/
 private abbrev chartVertexClassifier :=
   freeChartCarrierIsoBasisEquiv (P.rank z) (D.model r z).str.carrier
     (fun s => (E.model r w).str.carrier (a.onSort s)) (D.frame r z)

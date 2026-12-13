@@ -57,8 +57,8 @@ local notation "smallRead" => readIndependentLawfulObjects (P := Qctx) T
 local notation "bigPins" => independentNamedPins J bigRead
 local notation "smallPins" => independentNamedPins Kctx smallRead
 
-/-- API for Theorem 8.6. The support and index action of Construction 7.5
-send every retained name to the corresponding original name of Definition 8.5. -/
+/-- Name map for Theorem 8.6. Support from Construction 7.5 and rank preservation embed the four
+classes of marks at each arity compatibly with translation arrows. -/
 def contextPinNames (n : ℕ) (v : S.Vertex) :
     (smallPins).names n v ⟶ (bigPins).names n v where
   app i := by
@@ -109,8 +109,8 @@ local notation "ιcol" => indexedSheafColumns (same := same) U trees closed fixe
 local notation "ιname" => contextPinNames (T := T) U trees closed fixedSorts
   fixedTotals fixedQuantities extraSupport unitSupport J A
 
-/-- API for Definition 8.5. Expose the shared source frame
-at the arity recorded in its name. -/
+/-- Source component for Definition 8.5. The rank equality in the name identifies the arity of the
+free module carrying the shared source frame. -/
 private theorem sharedSourcePin_atArity (n : ℕ) (v : S.Vertex)
     (p : (namesAtArity (J.sharedSource.toRankedLabels J.rank_map v) n).obj D.1) :
     HEq ((bigPins).pin D n v (.inl p))
@@ -119,8 +119,8 @@ private theorem sharedSourcePin_atArity (n : ℕ) (v : S.Vertex)
   subst n
   rfl
 
-/-- API for Definition 8.5. Expose the shared target frame
-at the arity recorded in its name. -/
+/-- Target component for Definition 8.5. The name's arity witness recovers the shared frame at the
+translated sort for the target comparison. -/
 private theorem sharedTargetPin_atArity (n : ℕ) (v : S.Vertex)
     (p : (namesAtArity (J.sharedTarget.toRankedLabels J.rank_map v) n).obj D.1) :
     HEq ((bigPins).pin D n v (.inr (.inl p)))
@@ -129,8 +129,8 @@ private theorem sharedTargetPin_atArity (n : ℕ) (v : S.Vertex)
   subst n
   rfl
 
-/-- API for Definition 8.5. Expose the original fixed identification
-at the arity recorded in its name. -/
+/-- Fixed component for Definition 8.5. Eliminating the name's rank equality exposes the original
+fixed identification in the indexed family of marks. -/
 private theorem fixedPin_atArity (n : ℕ) (v : S.Vertex)
     (p : (namesAtArity (J.fixed.toRankedLabels J.rank_map v) n).obj D.1) :
     HEq ((bigPins).pin D n v (.inr (.inr (.inl p))))
@@ -139,8 +139,8 @@ private theorem fixedPin_atArity (n : ℕ) (v : S.Vertex)
   subst n
   rfl
 
-/-- API for Theorem 8.6. For every arity and supported declaration of
-Construction 7.5 the column inclusion reads the original mark of Definition 8.5. -/
+/-- Mark compatibility for Theorem 8.6. The four supported name cases show that including a selected
+column and including its name give the same original mark. -/
 theorem indexedSheafColumns_pin (n : ℕ) (v : S.Vertex) (p : ((smallPins).names n v).obj D.1) :
     ιcol D.2 v (Marked.freeModuleSheaf T.left n) ((smallPins).pin ⟨D.1, (smLaw) D.1 D.2⟩ n v p) =
       (bigPins).pin D n v ((ιname n v).app D.1 p) := by

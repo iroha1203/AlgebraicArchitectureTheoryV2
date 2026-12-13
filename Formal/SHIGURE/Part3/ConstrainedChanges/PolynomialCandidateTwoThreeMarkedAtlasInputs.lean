@@ -14,8 +14,12 @@ open PolynomialCandidatePointPairwise.RawPairwiseGL PolynomialCandidateCompariso
 open ActualModelExamples SheafPolynomialQuadraticExamples SheafPolynomialTwoThreeDescentExamples
 open AtlasExample (charts charts_cover_eq)
 
+/-- Reuse the two fixed names, their ranks and the quadratic degree bounds for the Definition 8.5
+marked atlas. -/
 private abbrev fixedSpec := FixedOverlapExample.spec
 
+/-- Use a single loop with no relations to compare shared frames and retained sections in the
+Definition 8.5 atlas. -/
 private def shape : FiniteDiagramPresentation.{0} where
   Vertex := Unit
   quiver := ⟨fun _ _ => Unit⟩
@@ -78,6 +82,8 @@ noncomputable def native : PolynomialCandidateLocalDiagram spec localCover where
   vertex _ := canonicalData
   edge _ r := (SheafPolynomialHom.id (canonicalData.obj r)).toIdentityChange
 
+/-- Pull the integral frame to each localization as the reference for the Proposition 7.9 sign
+changes. -/
 private noncomputable abbrev originalFrame (r : Fin 2) (s : SortName) :=
   pullFreeFrame (localMap r) (FixedOverlapExample.baseFrame s)
 

@@ -12,8 +12,14 @@ open CategoryTheory DeclarationContext PolynomialRealizations SemanticChanges
   PolynomialIndexedMixedFixture PolynomialIndexedMixedIndex PolynomialIndexedMixedNativeExample
   PolynomialIndexedMixedContextInputExample
 
+/-- Choose two translation indices as allowed by Definition 8.5 and transport the retained source
+sort between them. -/
 local instance : Groupoid.{0} Bool := twoIndexGroupoid
+/-- Use the category underlying the chosen groupoid of Definition 8.5 to compose index arrows when
+checking support. -/
 local instance : Category.{0} Bool := twoIndexGroupoid.toCategory
+/-- Use the path category of the given shape quiver to check closure of the representatives retained
+in Theorem 8.6. -/
 local instance : Category.{0} (Paths shape.Vertex) :=
   @Paths.categoryPaths shape.Vertex shape.quiver
 

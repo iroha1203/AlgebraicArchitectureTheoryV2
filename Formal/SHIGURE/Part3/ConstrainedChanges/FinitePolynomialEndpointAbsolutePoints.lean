@@ -22,6 +22,8 @@ open CategoryTheory CategoryTheory.Limits PolynomialRealizations SemanticChanges
   SemanticChanges.CompletionCandidates PolynomialIndexedOriginalDiagrams
   PolynomialTotalTerminals PolynomialIndexedEndpointMatrices
 
+/-- Read a core isomorphism in the ambient category to separate the theory and state components of
+the identification in Construction 8.8. -/
 private def coreIsoEquiv {C : Type*} [Category C] (x y : Core C) :
     (x ≅ y) ≃ (x.of ≅ y.of) :=
   (Groupoid.isoEquivHom x y).trans
@@ -42,6 +44,8 @@ def endpointIsoByTheoryEquiv {R : Type u} [CommRing R]
     (Pseudofunctor.CoGrothendieck.forget (polynomialTotalSemantics R)).mapIso e)).symm.trans
       (Equiv.sigmaCongrRight (fun theoryIso => fixedTheoryEndpointEquiv theoryIso))
 
+/-- For a functor out of a groupoid, remove the unique terminal coordinate to recover the record and
+isomorphism of Construction 8.8. -/
 private def endpointObjectsEquiv {C M : Type*} [Groupoid C] [Category M]
     (F : C ⥤ M) (a : M) : EndpointFiber F a ≃ Σ D : C, F.obj D ≅ a where
   toFun x := ⟨x.fst,x.iso⟩
@@ -89,8 +93,14 @@ variable {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (a : TotalCategory (polynomialTotalSemantics R))
 
+/-- The relation-free vertex signature in Definition 8.5 supplies the model assumption for each
+external theory component. -/
 local instance componentRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- Use the absence of partial operations at the chosen vertex in Definition 8.5 to pull the fixed
+model back along a theory isomorphism. -/
 local instance componentPartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Use the natural model category over the test algebra to append the interchange of Setting 7.1 in
+each polynomial theory component. -/
 local instance componentNaturalCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

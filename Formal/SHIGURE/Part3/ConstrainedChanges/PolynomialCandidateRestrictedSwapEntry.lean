@@ -25,9 +25,11 @@ private abbrev Index := SingleObj (Equiv.Perm Bool)
 private abbrev star : Index := SingleObj.star _
 /-- Constant translation data for the integral example of Theorem 8.6. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- Prescribe the positive section on both charts. -/
+/-- Declaration for the matrix test of Theorem 8.6. Keeping the positive section on both charts lets
+the swap act over a common parameter choice. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
-/-- The recorded arrays over D(2) and D(3). -/
+/-- Test object for Theorem 8.6. Pairing the two local arrays with the unique index makes the swap
+matrices available for inspection after restriction. -/
 private abbrev item : Σ i, RecordedCandidate decl i := ⟨star, twoSignRecorded⟩
 
 local notation "U0" => (fun v => full (diagramPresentation twoSignSpec v))

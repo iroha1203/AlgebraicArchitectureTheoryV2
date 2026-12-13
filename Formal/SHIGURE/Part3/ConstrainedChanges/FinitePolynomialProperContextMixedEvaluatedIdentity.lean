@@ -45,15 +45,23 @@ local notation "Fs" => FinitePolynomialConditional.endpoint (R := ZMod 2) (P) (Q
 local notation "Fsc" => FinitePolynomialConditional.endpoint (R := ZMod 2) (Pc) (Q) (same) (Tc)
   properMatrixEdge EndpointChoice.source
 
+/-- Use the original index action modulo two to form the source fiber before context restriction in
+Corollary 8.9. -/
 local instance : Groupoid (IndexedSemanticDiagram (P) (R := ZMod 2)) :=
   indexedSemanticGroupoid (R := ZMod 2) (P) (Q) (same) (T)
 
+/-- Use the supported index action modulo two to evaluate both orders of transport in the restricted
+fiber of Corollary 8.9. -/
 local instance : Groupoid (IndexedSemanticDiagram (Pc) (R := ZMod 2)) :=
   indexedSemanticGroupoid (R := ZMod 2) (Pc) (Q) (same) (Tc)
 
+/-- The discrete singleton index in this instance of Definition 8.5 identifies the indices of any
+two reduced diagrams. -/
 local instance : Subsingleton I where
   allEq i j := congrArg Discrete.mk (Subsingleton.elim i.as j.as)
 
+/-- Use discreteness of the chosen index to eliminate loops in the proof of probe invariance for
+Construction 8.8. -/
 private theorem indexIdentity (i : I) (f : i ⟶ i) : f = 𝟙 i := Subsingleton.elim _ _
 
 /-- Use the same original prescribed basis after the nonflat scalar change. -/
@@ -66,6 +74,8 @@ private abbrev reducedRetainedProbes :=
   fixedEndpointTwoEntryProbes (S := ZMod 2) ((Pc) (Sigma.fst properMatrixRecord)) false
     (Sigma.fst properMatrixRecord) (properRetainedParameter (Sigma.fst properMatrixRecord))
 
+/-- Match the unique retained forward and inverse slots modulo two to transport both probe
+polynomials in Corollary 8.9. -/
 private def reducedSlots :
     IndexedEndpointPolynomialProbeSupport (P) (Q) (same) properMatrixEdge EndpointChoice.source
       (U) (trees) (closed) (srt) (tot) (qty) (ext) (unt) coeff
@@ -81,6 +91,8 @@ private def reducedSlots :
     · simp only [fixedEndpointTwoEntryProbes, if_neg h,
         MvPolynomial.map_X, MvPolynomial.rename_X, Sum.map_inr]
 
+/-- Trivial index loops make the original two entries invariant under source fiber comparisons, as
+required by Construction 8.8. -/
 private theorem reducedOriginalInvariant
     {x y : EndpointFiber (Fs) ((Fs).obj coeff)} (f : x ⟶ y) :
     fixedEndpointProbeValue (T) properMatrixEdge EndpointChoice.source coeff
@@ -90,6 +102,8 @@ private theorem reducedOriginalInvariant
   constantFixedEndpointTwoEntry_comparison finiteSpec (T) indexIdentity (ZMod 2)
     properMatrixEdge EndpointChoice.source coeff ⟨⟨false, rfl⟩, false⟩ (0 : Fin 1) f
 
+/-- Use the trivial index loops at any retained diagram to verify Construction 8.8 for its two
+parameter probes modulo two. -/
 private theorem reducedRetainedInvariant
     (E : IndexedSemanticDiagram (Pc) (R := ZMod 2))
     {x y : EndpointFiber (Fsc) ((Fsc).obj E)} (f : x ⟶ y) :
@@ -127,6 +141,8 @@ local notation "rightStrict" => endpointContextThenCoefficientStrictMap (P) (Q) 
   properMatrixRecord reduce properMatrixSupport (K := ZMod 2) reducedOriginalProbes
   reducedRetainedProbes reducedSlots reducedOriginalInvariant (reducedRetainedInvariant right) reducedCondition
 
+/-- Evaluate the identity marking after reduction modulo two on the parameter basis to check the
+forward entry in Corollary 8.9. -/
 private theorem reducedOriginalIdentityForward :
     ((sourceEvaluation).obj (properMatrixMarkedRecord false)).as 0 = 1 := by
   let original := properMatrixOriginalRecord false

@@ -91,15 +91,18 @@ def keep : DeclarationContext presentation where
     | quantity q => exact nomatch q
     | law l => exact (hd l rfl).elim
 
-/-- The actual retained context is proper. -/
+/-- Properness test for Construction 7.5. Excluding the collapse Law removes the equation that
+identified the two constants in the original quotient. -/
 theorem collapseLaw_omitted : Declaration.law () ∉ keep.declarations :=
   fun h => h () rfl
 
-/-- Each primitive name remains genuinely retained. -/
+/-- Support lemma for Construction 7.5. The exclusion concerns only a Law, so both constant names
+can be used to test the restricted translations. -/
 theorem total_kept (b : Bool) : Declaration.total b ∈ keep.declarations :=
   fun _ different => by cases different
 
-/-- The sole output sort remains genuinely retained. -/
+/-- Typing lemma for Construction 7.5. Retaining the common output sort makes both nullary terms
+available in the smaller signature. -/
 theorem sort_kept (s : signature.SortType) : Declaration.sort s ∈ keep.declarations :=
   fun _ different => by cases different
 
@@ -210,13 +213,15 @@ theorem permuteTranslation_comp (f g : Multiplicative (ZMod 2)) (b : Bool) :
 /-- Two arrows inhabit the actual one-object cyclic groupoid. -/
 abbrev Index := SingleObj (Multiplicative (ZMod 2))
 
-/-- The sole object of the actual translation index. -/
+/-- Index for the quotient test of Theorem 8.6. The single object of the cyclic groupoid places the
+identity and swap in one endomorphism set. -/
 abbrev indexPoint : Index := SingleObj.star _
 
 /-- The two arrows used in the obstruction are original cyclic arrows. -/
 def swapArrow : indexPoint ⟶ indexPoint := Multiplicative.ofAdd (1 : ZMod 2)
 
-/-- The two original translation arrows are distinct. -/
+/-- Index calculation for Definition 8.5. Zero and one modulo two distinguish the translation arrows
+before comparing their actions on the retained constants. -/
 theorem identity_ne_swap : 𝟙 indexPoint ≠ swapArrow := by
   change (0 : ZMod 2) ≠ 1
   decide

@@ -23,8 +23,8 @@ variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
     (U : (v : P.shape.Vertex) → DeclarationContext (diagramPresentation P v))
     {R : Type u} [CommRing R]
 
-/-- API for Lemma 8.4. Read the retained coefficient at the inverse
-index of a bounded monomial after identifying the polynomial by renaming. -/
+/-- Coefficient calculation for Lemma 8.4. The given polynomial renaming identifies the retained
+coefficient by pulling its bounded monomial back along the input equivalence. -/
 private theorem retainedCoefficient {I J : Type u} (e : I ≃ J) (d : ℕ)
     (p : MvPolynomial I R) (b : MvPolynomial J R) (same : rename e p = b)
     (ν : BoundedMonomial J d) :
@@ -35,8 +35,8 @@ private theorem retainedCoefficient {I J : Type u} (e : I ≃ J) (d : ℕ)
   change coeff μ.val p = coeff (Finsupp.equivMapDomain e μ.val) (rename e p)
   rw [Finsupp.equivMapDomain_eq_mapDomain, MvPolynomial.coeff_rename_mapDomain e e.injective]
 
-/-- API for Theorem 8.6. The entire restricted total polynomial
-is available by the named equality, so Lemma 8.4 applies coefficientwise. -/
+/-- Total operation lemma for Theorem 8.6. Membership of the name and equality with the named reduct
+identify the coefficient to copy into the selected array. -/
 theorem retainedTotalEntry (v : P.shape.Vertex)
     (A : NaturalStructure R (P.signature v) (P.rank v))
     (B : NaturalStructure R (Selected.signature (U v)) (P.rank v ∘ Subtype.val))
@@ -52,8 +52,8 @@ theorem retainedTotalEntry (v : P.shape.Vertex)
   exact retainedCoefficient (totalRestrictionInputEquiv (Selected.names (U v)) (P.rank v) ⟨f, hf⟩)
     ((P.degree v).total f) _ _ (selectedTotal_rename_recover P U v A ⟨f, hf⟩ j) ν
 
-/-- API for Theorem 8.6. The entire restricted quantity polynomial
-is available by the named equality, so Lemma 8.4 applies coefficientwise. -/
+/-- Quantity lemma for Theorem 8.6. For a retained quantity the named reduct equality identifies its
+generic polynomial and hence every bounded entry. -/
 theorem retainedQuantityEntry (v : P.shape.Vertex)
     (A : NaturalStructure R (P.signature v) (P.rank v))
     (B : NaturalStructure R (Selected.signature (U v)) (P.rank v ∘ Subtype.val))

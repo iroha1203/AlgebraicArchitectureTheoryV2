@@ -11,8 +11,12 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AtlasExample
 open AlgebraicGeometry CategoryTheory SchemeDescent
 open PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples PolynomialRealizations.SheafPolynomialQuadraticExamples
 
+/-- Choose two and three to present the integral cover by principal affine opens in the Proposition
+7.9 example. -/
 private def generator (i : Fin 2) : ℤ := if i = 0 then 2 else 3
 
+/-- Use the difference of the two generators to show the principal opens cover the integral base in
+the Proposition 7.9 example. -/
 private theorem spans : Ideal.span (Set.range generator) = ⊤ := by
   have h₂ : (2 : ℤ) ∈ Ideal.span (Set.range generator) := Ideal.subset_span ⟨0, rfl⟩
   have h₃ : (3 : ℤ) ∈ Ideal.span (Set.range generator) := Ideal.subset_span ⟨1, rfl⟩
@@ -22,6 +26,8 @@ private theorem spans : Ideal.span (Set.range generator) = ⊤ := by
 /-- Both members are the original localization rings, with their original maps. -/
 noncomputable def charts : base.AffineOpenCover := Scheme.affineOpenCoverOfSpanRangeEqTop generator spans
 
+/-- Match the two presentations of the cover in the Proposition 7.9 example by comparing their
+schemes and maps. -/
 private theorem preCoverEq {X : Scheme} {I : Type} {M N : I → Scheme}
     {g : ∀ i, M i ⟶ X} {h : ∀ i, N i ⟶ X}
     (objects : M = N) (maps : ∀ i, HEq (g i) (h i)) :
@@ -31,6 +37,8 @@ private theorem preCoverEq {X : Scheme} {I : Type} {M N : I → Scheme}
   cases same
   rfl
 
+/-- Lift equality of the underlying covering families to the fppf covers used for Proposition 7.9
+descent. -/
 private theorem coverEqOfPre {X : Scheme} {C D : FppfCover X}
     (h : C.toPreZeroHypercover = D.toPreZeroHypercover) : C = D := by
   cases C
@@ -38,9 +46,13 @@ private theorem coverEqOfPre {X : Scheme} {C D : FppfCover X}
   cases h
   rfl
 
+/-- Check the two localization spectra against the D(2) and D(3) chart schemes in the Proposition
+7.9 example. -/
 private theorem chartScheme_eq (i : Fin 2) : Spec (charts.X i) = localScheme i := by
   fin_cases i <;> rfl
 
+/-- Match the localization morphisms with the given cover maps across equal sources in the
+Proposition 7.9 example. -/
 private theorem chartMap_heq (i : Fin 2) : HEq (charts.f i) (localMap i) := by
   fin_cases i <;> rfl
 

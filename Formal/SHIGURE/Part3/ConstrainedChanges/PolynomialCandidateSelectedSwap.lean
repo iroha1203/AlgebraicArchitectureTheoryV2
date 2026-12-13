@@ -25,9 +25,11 @@ private abbrev Index := SingleObj (Equiv.Perm Bool)
 private abbrev star : Index := SingleObj.star _
 /-- Constant translation data for the integral example of Theorem 8.6. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- Prescribe the positive section on both charts. -/
+/-- Declaration for the restriction test of Theorem 8.6. The same positive section at every index
+keeps the translation loop compatible with the chart conditions. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
-/-- The recorded arrays over D(2) and D(3). -/
+/-- Indexed object for Theorem 8.6. The D(2) and D(3) arrays at the sole index supply the loop's
+endpoint before evaluation and full context restriction. -/
 private abbrev item : Σ i, RecordedCandidate decl i := ⟨star, twoSignRecorded⟩
 
 local notation "U0" => (fun v => full (diagramPresentation twoSignSpec v))

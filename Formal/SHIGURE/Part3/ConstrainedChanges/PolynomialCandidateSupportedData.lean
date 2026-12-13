@@ -45,25 +45,22 @@ def selectedRawData : (Qctx).RawData R :=
 
 local notation "selected" => selectedRawData P U trees closed fs ft fq es us x
 
-/-- API for Theorem 8.6. Under the supports of Construction 7.5 and
-Definition 8.5, the selected array has the prescribed value at every
-target coordinate, including any label used by a fixed declaration. -/
+/-- Coordinate formula for Theorem 8.6. Inverting the equivalence of retained indices from
+Construction 7.5 specifies the original scalar for each selected coordinate. -/
 theorem selectedRawData_coordinates :
     (selected).coordinates = fun j => x.coordinates ((indices).symm j).val :=
   ((Qctx).rawCoordinateEquiv R).apply_symm_apply _
 
-/-- API for Theorem 8.6. Each original index retained by Construction
-7.5 has exactly its initial scalar in the supported array of Definition
-8.5, independently of membership in the additional locus. -/
+/-- Entry lemma for Theorem 8.6. Cancellation of the support equivalence recovers the original
+scalar at each retained index before imposing extra conditions. -/
 theorem selectedRawData_entry (c : retainedDiagramCoordinates P U) :
     (selected).coordinates (indices c) = x.coordinates c.val := by
   rw [selectedRawData_coordinates]
   exact congrArg (fun i : retainedDiagramCoordinates P U => x.coordinates i.val)
     ((indices).symm_apply_apply c)
 
-/-- API for Theorem 8.6. For the supports of Construction 7.5 and
-Definition 8.5, testing all retained entries characterizes the whole
-selected array, so a separate affine readout can be compared to it. -/
+/-- Array criterion for Theorem 8.6. Surjectivity of the retained index correspondence lets one
+verify an independent chart readout using just the original supported entries. -/
 theorem selectedRawData_eq_of_entries (y : (Qctx).RawData R)
     (h : ∀ c : retainedDiagramCoordinates P U, y.coordinates (indices c) = x.coordinates c.val) :
     y = selected := by

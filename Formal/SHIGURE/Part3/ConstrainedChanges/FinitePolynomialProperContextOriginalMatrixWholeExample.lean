@@ -11,6 +11,8 @@ open CategoryTheory CategoryTheory.Limits PolynomialRealizations SemanticChanges
   PolynomialIndexedProperContextExample PolynomialIndexedNativeComparisons
   FinitePolynomialConditionalAffine
 
+/-- Fix a single translation in Definition 8.5 to isolate the effect of changing the source
+identification modulo four. -/
 private abbrev I := Discrete PUnit.{1}
 
 local notation "P" => fun _ : I => finiteSpec
@@ -20,6 +22,8 @@ local notation "T" => constantOriginalDiagramIndex finiteSpec I
 local notation "F" => FinitePolynomialConditional.endpoint (R := ZMod 4) (P) (Q) (same) (T)
   properMatrixEdge EndpointChoice.source
 
+/-- Use the constant index action modulo four to test whether the source sign extends to a diagram
+comparison in Construction 8.8. -/
 local instance properMatrixWholeGroupoid :
     Groupoid (IndexedSemanticDiagram (P) (R := ZMod 4)) :=
   indexedSemanticGroupoid (R := ZMod 4) (P) (Q) (same) (T)
@@ -32,6 +36,8 @@ theorem properMatrixOriginal_identity_whole :
       (properModFourIdentification false).hom :=
   rfl
 
+/-- A diagram automorphism inducing the prescribed sign would link the two source markings, allowing
+Construction 8.8 to compare their evaluations. -/
 private def signComparisonInFiber (γ : properMatrixRecord ⟶ properMatrixRecord)
     (sign : (γ.vertexIso false).hom = (properModFourIdentification true).hom) :
     properMatrixOriginalRecord true ⟶ properMatrixOriginalRecord false := by

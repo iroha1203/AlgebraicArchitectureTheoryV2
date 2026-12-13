@@ -30,8 +30,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     {C : SheafPolynomialModel X (Q.theory b) (Q.rank b) (Q.degree b).toSheaf}
     (H : SheafPolynomialChange I B C)
 
-/-- API for Construction 7.5. Tagging required equations keeps the
-translated primitive conditions of the original sheaf change. -/
+/-- Preservation lemma for Construction 7.5. The sheaf change between two translation indices
+supplies the total and quantity equations on each test with named Laws. -/
 theorem ambientCrossPreserves (Y : Scheme.{u}) (g : Y ⟶ X) :
     PrimitivePreserves (crossDiagramInterpretation I)
       (ambientSheafTest P B Y g) (ambientSheafTest Q C Y g) (H.onSort.eval Y g) where

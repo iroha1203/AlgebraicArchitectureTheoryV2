@@ -27,8 +27,8 @@ def onlySorts (Q : PrimitivePresentation.{u}) : DeclarationContext Q where
     rw [Declaration.sort_dependencies]
     exact Set.empty_subset _
 
-/-- API for Construction 7.5. Every representative sends a sort to
-a sort. No translated primitive or Law is needed in this context. -/
+/-- Support test for Construction 7.5. Keeping all sorts accommodates any interpretation's sort map,
+and omitting other declarations removes the translation obligations for primitives. -/
 private theorem sortsSupported {A B : PrimitivePresentation.{u}}
     (i : Interpretation A.theory B.theory) :
     RepresentativeSupported i (onlySorts A) (onlySorts B) where
@@ -42,8 +42,8 @@ private theorem sortsSupported {A B : PrimitivePresentation.{u}}
   definedPartial _ h := by obtain ⟨_, h⟩ := h; cases h
   preserves _ h := by obtain ⟨_, h⟩ := h; cases h
 
-/-- API for Construction 7.5. The selected comparison has no retained
-operation, relation or partial-domain tree to check. -/
+/-- Comparison test for Construction 7.5. In the sort-only context there are no retained primitive
+names whose comparison derivations require support. -/
 private theorem sortsComparison {A B : PrimitivePresentation.{u}}
     {i j : Interpretation A.theory B.theory} (w : ComparisonWitness i j) :
     ComparisonSupported w (onlySorts A) (onlySorts B) where

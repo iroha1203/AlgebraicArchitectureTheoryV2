@@ -63,7 +63,8 @@ private theorem endpointObjectIso_heq {C M : Type*} [Groupoid C] [Category M]
 
 variable (a : ModelGroupoid (TotalCategory (polynomialTotalSemantics R))) (i : I)
 
-/-- The original selected vertex of a chart component. -/
+/-- Chart index for Construction 8.8. The common shape equality locates the chosen end of the
+generating edge in the component presentation. -/
 private abbrev componentVertex :=
   originalVertexFromShape P Q same i (selectedVertex Q edge side)
 

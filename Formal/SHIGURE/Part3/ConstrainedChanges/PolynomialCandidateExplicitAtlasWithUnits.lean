@@ -14,6 +14,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates
 variable {k R : Type u} [CommRing k] [CommRing R] {P : PolynomialDiagramSpec k}
     (units : Type u) [Finite units] (value : units → MvPolynomial P.Coordinate k)
 
+/-- Reuse the same framed vertex models when extending an atlas by the finite unit declarations of
+Definition 8.5. -/
 private theorem unitFamily_modelOn (core : ExplicitChartCore P R)
     (carrier : ∀ (z : P.shape.Vertex) (_ : (P.signature z).SortType), (Spec (.of R)).Modules)
     (frame : ∀ z s, Marked.freeModuleSheaf (Spec (.of R)) (P.rank z s) ≅ carrier z s)

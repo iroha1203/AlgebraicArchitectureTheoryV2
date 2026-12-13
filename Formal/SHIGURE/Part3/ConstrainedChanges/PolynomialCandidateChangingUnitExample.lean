@@ -172,7 +172,8 @@ private def stateSignBasis : PolynomialBasisFamily ℤ (fun _ : signature.SortTy
   | .state => minusBasis SortName.state
   | .parameter | .value => 1
 
-/-- The state-only negation is its own inverse. -/
+/-- Matrix lemma for Definition 8.5. Negating states and fixing the parameter and value sorts makes
+the same basis change usable in both comparison directions. -/
 private theorem stateSignBasis_inv : stateSignBasis⁻¹ = stateSignBasis := by
   funext s
   change (stateSignBasis s)⁻¹ = stateSignBasis s
@@ -235,7 +236,8 @@ def signedDiagram (A : NaturalModel ℤ ActualModelExamples.theory (fun _ => 1))
   units i :=
     (signedData_unitValue A bounded value i).symm ▸ Units.isUnit value
 
-/-- The original nonlinear model in the first frame. -/
+/-- Source for the unit test of Definition 8.5. The bounded quadratic model with its prescribed
+reduct realizes unit one before state negation. -/
 def positive : SemanticDiagram signedSpec ℤ := signedDiagram ActualModelExamples.model
   BoundedPrimitiveBasicExamples.natural_hasQuadraticBounds MovingPrimitiveBasicExamples.source_fixed 1
 

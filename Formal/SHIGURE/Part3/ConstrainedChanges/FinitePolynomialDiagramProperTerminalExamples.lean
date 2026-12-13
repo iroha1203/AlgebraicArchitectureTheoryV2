@@ -534,7 +534,8 @@ open CategoryTheory PolynomialRealizations DeclarationContext SemanticChanges Se
 
 /-- The original single-index rich family, without changing its finite input. -/
 private abbrev properFamily := fun _ : Discrete PUnit.{1} => finiteSpec
-/-- The same original finite two-vertex rich shape. -/
+/-- Shape for the restriction test of Theorem 8.6. The constant two-vertex family keeps the same
+diagram as the context drops the observation and retains the quantity. -/
 private abbrev properShape := finiteSpec.shape
 /-- The original common-shape identification for that constant family. -/
 private abbrev properSame := fun _ : Discrete PUnit.{1} => (rfl : finiteSpec.shape = properShape)

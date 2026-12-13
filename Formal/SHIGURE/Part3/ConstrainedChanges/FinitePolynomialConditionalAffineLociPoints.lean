@@ -13,6 +13,8 @@ open CategoryTheory MvPolynomial PolynomialRealizations SemanticChanges
   PolynomialTotalTerminals PolynomialSupportedTerminals FinitePolynomialEndpointAbsolute
   FinitePolynomialCandidateBaseChange FinitePolynomialEndpointAffine
 
+/-- A commuting scalar triangle makes both coefficient routes give the same polynomial value in the
+test algebra after Corollary 8.9. -/
 private theorem aeval_map_coefficients {R A S : Type u}
     [ringR : CommRing R] [ringA : CommRing A] [ringS : CommRing S]
     [algRA : Algebra R A] [algAS : Algebra A S] [algRS : Algebra R S] {ι : Type e}
@@ -24,6 +26,8 @@ private theorem aeval_map_coefficients {R A S : Type u}
     MvPolynomial.eval₂ (algebraMap R S) x p
   rw [MvPolynomial.eval₂_map, commutes]
 
+/-- With commuting scalar maps, both vanishing and invertibility survive the coefficient rewrite for
+the locus after Corollary 8.9. -/
 private theorem scalar_valueLocus {R A S : Type u}
     [ringR : CommRing R] [ringA : CommRing A] [ringS : CommRing S]
     [algRA : Algebra R A] [algAS : Algebra A S] [algRS : Algebra R S] {q s t : ℕ}
@@ -39,6 +43,8 @@ private theorem scalar_valueLocus {R A S : Type u}
     ((∀ j, MvPolynomial.aeval y (equations j) = 0) ∧ ∀ j, IsUnit (MvPolynomial.aeval y (units j)))
   simp only [aeval_map_coefficients commutes]
 
+/-- For a chart with no initial unit tests, use the coefficient algebra map to read the base
+equations and units on pullback points in (8.1). -/
 private def scalarPullbackPointEquiv {R A S : Type u}
     [ringR : CommRing R] [ringA : CommRing A] [ringS : CommRing S]
     [algRA : Algebra R A] [algRS : Algebra R S] {q s t : ℕ}
@@ -140,10 +146,18 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (n : (P.signature v).SortType → ℕ) (B : NaturalModel R (P.theory v) n)
   [Algebra (BaseRing (R := R) P) S] [Algebra (BaseRing (R := R) P) U]
 
+/-- Use the absence of relation symbols at the vertex in Definition 8.5 to form natural models for
+the coefficient comparison. -/
 local instance relationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- The vertex specification of Definition 8.5 excludes partial operations, enabling coefficient
+change on the endpoint models. -/
 local instance partialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Use the natural model category over the source algebra for the total signature of Definition 8.5
+to transport the endpoint matrices. -/
 local instance sourceCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
+/-- Use the same total vertex theory of Definition 8.5 over the target algebra to compare
+specialized and transported endpoint isomorphisms. -/
 local instance targetCategory : Category.{u+1,u+1} (NaturalModels U (P.theory v)) :=
   @NaturalModels.instCategory U inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

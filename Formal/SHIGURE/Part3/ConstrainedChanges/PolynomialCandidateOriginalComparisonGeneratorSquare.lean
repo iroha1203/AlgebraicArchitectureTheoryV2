@@ -16,6 +16,8 @@ def rankCastMatrix {R : Type u} {m n m' n' : ℕ} (source : m' = m) (target : n'
     (K : Matrix (Fin n') (Fin m') R) : Matrix (Fin n) (Fin m) R :=
   cast (congrArg₂ (fun n m => Matrix (Fin n) (Fin m) R) target source) K
 
+/-- Use equality of sorts and ranks to cast the rectangular matrix in the generator square of
+Definition 8.5. -/
 private theorem matrix_rankSortTransport {X : Scheme.{u}} {τ : Type u}
     (B : τ → X.Modules) (n : τ → ℕ) (b : ∀ t, Marked.freeModuleSheaf X (n t) ≅ B t)
     {m m' L : ℕ} {A : X.Modules} (a : Marked.freeModuleSheaf X m' ≅ A)

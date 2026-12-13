@@ -48,8 +48,8 @@ variable (law : D.OriginalRelations) (S : FiniteDiagramPresentation.{u}) (same :
 local notation "smallLaw" => selectedSheafRelations P U trees closed fs ft fq es us D law
 local notation "L" => Marked.freeModuleSheaf Y n
 
-/-- API for Theorem 8.6, step 5. For a sort retained by Construction 7.5,
-reading a local column and identifying the common vertex commute. -/
+/-- Source calculation for Theorem 8.6, step 5. A retained sort from Construction 7.5 lets the
+pulled column be relabelled at the common vertex using its ambient name. -/
 theorem columnsAtShape_test_source (s : Selected.SortName (U z))
     (x : L ⟶ (Scheme.Modules.pullback q).obj ((D.model z).str.carrier s.val)) :
     testColumns q (fun M => columnsAtShape P U trees closed fs ft fq es us D law S same

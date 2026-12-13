@@ -27,6 +27,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T C) (F : RawPairwiseGL Q T E)
     (shape : P.shape = Q.shape)
 
+/-- Use the given shape equality to pair generators in the Theorem 8.6 rectangular matrix equations.
+-/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -42,14 +44,19 @@ local notation "R" => PolynomialCandidateCommonRefinement.cover C E
 local notation "source" => refinedSourceFrame (E := E) D
 local notation "target" => refinedTargetFrame (C := C) F shape a ranks
 
+/-- Use the matched ranks and projected frames for the Theorem 8.6 comparison at one vertex and
+chart. -/
 private abbrev localGL (z : P.shape.Vertex) (r : (R).I₀) :=
   ChartGL (D.globalModel z) (F.globalModel ((comparisonQuiver shape).obj z)) (a z) R (source z) (target z) r
 
+/-- Impose the Theorem 8.6 double overlap products on all chart matrices for one matched vertex. -/
 private abbrev vertexMatrixGL (z : P.shape.Vertex) :=
   {G : ∀ r, localGL D F shape a ranks z r //
     MatrixCompatible R (D.globalModel z) (F.globalModel ((comparisonQuiver shape).obj z)) (a z)
       (source z) (target z) G}
 
+/-- Use the two frames to exchange matrix products for module squares on the same Theorem 8.6
+family. -/
 private def vertexMatrixEquiv (z : P.shape.Vertex) :
     vertexMatrixGL D F shape a ranks z ≃ RefinedVertexGL D F shape a ranks z :=
   Equiv.subtypeEquiv (Equiv.refl _) (matrixCompatible_iff R
@@ -57,13 +64,19 @@ private def vertexMatrixEquiv (z : P.shape.Vertex) :
 
 section Generator
 
+/-- Restrict the lawful descended source edge to a common chart for the Theorem 8.6 generator
+product. -/
 private abbrev sourceChange (e : P.shape.Edge) (r : (R).I₀) :
     SheafPolynomialChange (P.interpretation e)
       ((D.globalModel e.1).pullback ((R).f r)) ((D.globalModel e.2.1).pullback ((R).f r)) :=
   (D.localDiagram.descendedChange D.originalPointLocalLaws e).pullback ((R).f r)
 
+/-- Use the shape equality to select the edge interpreted on the target side of the Definition 8.5
+square. -/
 private abbrev targetEdge (e : P.shape.Edge) := PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e
 
+/-- Pull the matched lawful target edge to the same chart for the second Theorem 8.6 generator
+product. -/
 private abbrev targetChange (e : P.shape.Edge) (r : (R).I₀) :
     SheafPolynomialChange (Q.interpretation (targetEdge shape e))
       ((F.globalModel ((comparisonQuiver shape).obj e.1)).pullback ((R).f r))

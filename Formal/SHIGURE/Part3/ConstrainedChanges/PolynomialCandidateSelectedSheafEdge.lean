@@ -28,8 +28,8 @@ variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
     {C : SheafPolynomialModel X (P.theory e.2.1) (P.rank e.2.1) (P.degree e.2.1).toSheaf}
     (H : SheafPolynomialChange (P.interpretation e) B C)
 
-/-- API for Construction 7.5. Tagging required equations keeps the
-translated primitive conditions of the original sheaf change. -/
+/-- Edge lemma for Construction 7.5. Specializing preservation between presentations to a diagram
+generator supplies its equations on the ambient sheaf tests. -/
 theorem ambientSheafPreserves (Y : Scheme.{u}) (g : Y ⟶ X) :
     PrimitivePreserves (diagramRepresentative (P := P) e)
       (ambientSheafTest P B Y g) (ambientSheafTest P C Y g) (H.onSort.eval Y g) :=

@@ -40,14 +40,14 @@ open RealizationFamilies PolynomialCandidateNativePins
 local notation "Ds" => selectedSheafDiagram P U trees closed fs ft fq es us D
 variable (M : T.left.Modules)
 
-/-- API for Construction 7.5. Read a selected column with its original
-sort name. The carrier sheaf is definitionally unchanged. -/
+/-- Column map for Construction 7.5. A supported diagram restriction keeps the module map and
+restores its ambient sort label for comparison along edges. -/
 def retainedColumn (v : P.shape.Vertex) :
     Points M ((Ds).originalVertex v) → Points M (D.originalVertex v)
   | ⟨s, f⟩ => ⟨s.val, f⟩
 
-/-- API for Theorem 8.6. Reading all columns reflects their equality,
-including equality of their sort names by subtype extensionality. -/
+/-- Injectivity lemma for Theorem 8.6. Subtype extensionality recovers the selected sort from the
+ambient label, allowing equality of the column maps to be reflected. -/
 theorem retainedColumn_injective (v : P.shape.Vertex) :
     Function.Injective (retainedColumn P U trees closed fs ft fq es us D M v) := by
   rintro ⟨s, x⟩ ⟨t, y⟩ same
@@ -55,8 +55,8 @@ theorem retainedColumn_injective (v : P.shape.Vertex) :
   obtain rfl : s = t := Subtype.ext st
   exact Sigma.ext rfl xy
 
-/-- API for Definition 8.5. The action of each original generator
-on arbitrary module columns uses the actual sheaf state map. -/
+/-- Generator calculation for Definition 8.5. The edge interpretation and its sheaf state map give
+the two components needed to test a square on labelled columns. -/
 theorem originalEdge_column {R : PolynomialDiagramSpec k}
     (A : IndependentMarkedDiagram R T) (e : R.shape.Edge)
     (s : (R.signature e.1).SortType) (p : M ⟶ (A.model e.1).str.carrier s) :

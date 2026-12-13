@@ -24,9 +24,8 @@ open RealizationFamilies PolynomialCandidateNativePins
 variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (D : IndependentMarkedDiagram P T)
 
-/-- API for Theorem 8.6. Test all module columns after identifying
-the underlying theory translations. The identity column recovers
-the original sheaf map even for a carrier without a global basis. -/
+/-- Arrow detection for Theorem 8.6. Once the theory arrows agree, testing identity columns recovers
+each sheaf component without choosing global bases. -/
 theorem nativeColumns_ext {X : Scheme.{u}} {A B : TotalCategory (sheafPolynomialDiagramSemantics X)}
     (f g : A ⟶ B) (base : f.base = g.base)
     (h : ∀ M : X.Modules, PolynomialCandidateNativePins.map M f =

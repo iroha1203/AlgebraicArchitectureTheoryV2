@@ -127,7 +127,8 @@ abbrev spec : PolynomialDiagramSpec ℤ where
   extraEquation i := nomatch i
   unitValue i := nomatch i
 
-/-- The original integral base and structure map. -/
+/-- Base for the overlap example of Theorem 8.6. The identity over the integer spectrum lets both
+local frames refer to the same integral diagram. -/
 abbrev integral : Over (Spec (.of ℤ)) := Over.mk (𝟙 _)
 
 /-- The original integral quadratic carrier frames, before passing to the charts. -/
