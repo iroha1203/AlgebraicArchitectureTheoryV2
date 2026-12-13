@@ -65,8 +65,8 @@ fixed datum in Construction 7.5. -/
 local instance datumEmptyRelation : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
-/-- With neither relations nor partial maps, comparing total operations and quantities suffices for
-the fixed datum in Construction 7.5. -/
+/-- In Construction 7.5, once the carriers are identified and the map acts by that transport,
+only total operations and quantities remain to compare since relations and partial maps are absent. -/
 local instance datumEmptyPartial : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

@@ -30,8 +30,8 @@ def square : NaturalMap R Unit Unit where
   app _ _ _ x _ := x () ^ 2
   naturality f x _ := map_pow f (x ()) 2
 
-/-- Evaluation formula for Lemma 8.4. The square on each test algebra gives a nonlinear family for
-checking generic extraction before imposing linearity. -/
+/-- Evaluation formula for Lemma 8.4. The square tests generic extraction without assuming
+linearity. Over the integers the family fails additivity, as shown below. -/
 theorem square_apply (S : Type) [CommRing S] [Algebra R S] (x : Unit → S) :
     (square R).app S x () = x () ^ 2 := rfl
 
