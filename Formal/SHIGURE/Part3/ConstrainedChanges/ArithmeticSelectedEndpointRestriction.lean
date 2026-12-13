@@ -24,6 +24,7 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
   (K : ∀ i v, Set ((L i).Name v))
 
 local notation "M" => fun i => select (L i) (K i)
+local notation "D" => fun i => labels (L i) (d i)
 local notation "D₁" => fun i => labels (select (L i) (K i)) (d i)
 local notation "J₀" => index L J
 local notation "J₁" => index M J
