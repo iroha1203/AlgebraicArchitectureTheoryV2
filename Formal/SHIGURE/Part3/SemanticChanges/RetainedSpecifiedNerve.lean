@@ -55,16 +55,19 @@ local notation "mixed" =>
   originalSupportedNestedCoefficient A a names (@kept) (@treesU) (@treesV)
     (@keptRelations) (@keptPartials) R raw b
 
+/-- Theorem 7.6. The fully faithful lift retains equality components. -/
 private theorem supported_transport : isoHomTransport mixed := by
   rw [originalSupportedNestedCoefficient_eqToIso]
   exact isoHomTransport_eqToIso _
 
+/-- Theorem 7.6. Read the scalar action as the map in the original coefficient family. -/
 private theorem action_read :
     action[U, (@treesU)] ⋙ (supported[U, (@treesU), S, targetData]) =
       forget[U, (@treesU), R, raw] ⋙
         ((totalCoefficientFamily (chosenFullCoefficientFamily A U)).map b.toLoc).toFunctor :=
   supportedCoefficient_forget A U names (@kept) (@treesU) (@keptRelations) (@keptPartials) R raw b
 
+/-- Theorem 7.6. The original raw restriction reads before completion. -/
 private theorem source_read :
     FixedRetained.nestedContextRestriction A a names (@kept) (@treesU) (@treesV)
         (@keptRelations) (@keptPartials) R raw ⋙ forget[U, (@treesU), R, raw] =
@@ -72,6 +75,7 @@ private theorem source_read :
   FixedRetained.nestedContextRestriction_forget A a names (@kept) (@treesU) (@treesV)
     (@keptRelations) (@keptPartials) R raw
 
+/-- Theorem 7.6. The target restriction uses admission from the initial raw diagram. -/
 private theorem target_read (d : TensorDomainStructure.Diagrams S K) :
     narrow[d] ⋙ (supported[U, (@treesU), S, d]) =
       (supported[V, (@treesV), S, d]) ⋙ (specifiedContextJointComparison A a).app S :=

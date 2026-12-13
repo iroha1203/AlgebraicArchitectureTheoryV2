@@ -54,12 +54,14 @@ local notation "stageSquare" =>
   originalSupportedNestedContext_stage_eq A names (@kept) (@treesU) (@treesV)
     (@keptRelations) (@keptPartials) R raw a data c
 
+/-- Theorem 7.6. A further scalar action still reads in the original family. -/
 private theorem stage_action_read :
     action[U, (@treesU)] ⋙ (supported[U, (@treesU), T, targetData]) =
       (supported[U, (@treesU), S, startData]) ⋙
         ((totalCoefficientFamily (chosenFullCoefficientFamily A U)).map c.toLoc).toFunctor :=
   supportedNativeCoefficient_forget A U names (@kept) (@treesU) (@keptRelations) (@keptPartials) R raw data c
 
+/-- Theorem 7.6. At later stages the restriction uses the same context comparison. -/
 private theorem stage_context_read (d : TensorDomainStructure.Diagrams S K) :
     narrow[d] ⋙ (supported[U, (@treesU), S, d]) =
       (supported[V, (@treesV), S, d]) ⋙ (specifiedContextJointComparison A a).app S :=

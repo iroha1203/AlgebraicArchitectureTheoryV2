@@ -1,6 +1,16 @@
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedReadCell
 
-/-! # Scalar unit and composition for retained context comparisons -/
+/-! # Scalar unit and composition for retained context comparisons
+
+## Implementation notes
+
+Use the four readout functors from Theorem 7.6 to compute the two
+cells before comparing them. The second cell is evaluated by readAt
+on the actual first image. A common fixed target would require an
+equality between independently constructed coefficient images.
+ScalarUnit and ScalarTower hold for every diagram with these actions,
+as proved below. Arbitrary path cells can fail, as in RetainedPathExample.
+-/
 
 noncomputable section
 namespace SHIGURE.SemanticChanges.RetainedFamilyDiagram

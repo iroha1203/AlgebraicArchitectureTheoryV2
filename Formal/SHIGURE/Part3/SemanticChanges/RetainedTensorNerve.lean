@@ -42,17 +42,20 @@ local notation "action[" W "," t "]" => totalCoefficientChange ident W names (@k
 local notation "forget[" W "," t "," Q "," d "]" => forgetTotal ident W names (@kept) t Q d
 local notation "mixed" => nestedContextCoefficientIso ident inside names (@kept) (@treesU) (@treesV) b D
 
+/-- Theorem 7.6. Identify the context edge with the original family component. -/
 private theorem context_read (Q : CommAlgCat.{u} k) (d : TensorStructure Q K) :
     restrict[Q,d] ⋙ forget[U, (@treesU), Q, d] =
       forget[V, (@treesV), Q, d] ⋙ (tensorContextJointComparison ident inside).app Q :=
   nestedContextRestriction_forget ident inside names (@kept) (@treesU) (@treesV) Q d
 
+/-- Theorem 7.6. Read the scalar action as the map in the original coefficient family. -/
 private theorem action_read :
     action[U, (@treesU)] ⋙ forget[U, (@treesU), S, nextData] =
       forget[U, (@treesU), R, D] ⋙
         ((totalCoefficientFamily (chosenFullCoefficientFamily ident U)).map b.toLoc).toFunctor :=
   total_coefficient_forget ident U names (@kept) (@treesU) b D
 
+/-- Theorem 7.6. The original retained comparison comes from the commuting square. -/
 private theorem mixed_transport : isoHomTransport mixed :=
   isoHomTransport_eqToIso (nestedContextCoefficientSquare ident inside names (@kept)
     (@treesU) (@treesV) b D)

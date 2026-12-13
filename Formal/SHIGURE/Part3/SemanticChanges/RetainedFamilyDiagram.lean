@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedFamilyReadback
 
-/-! # Four edge identifications for a retained family comparison -/
+/-! # Four edge identifications for a retained family comparison
+
+## Implementation notes
+
+Keep the four readout functors separately in Theorem 7.6. The two
+fixed targets after successive and direct base change need not be
+equal. Identifying them would assume strictness. Instead each route
+is evaluated in the original family. The equality in Reads is a
+consequence for every such diagram, so there is no failing instance.
+-/
 
 noncomputable section
 namespace SHIGURE.SemanticChanges

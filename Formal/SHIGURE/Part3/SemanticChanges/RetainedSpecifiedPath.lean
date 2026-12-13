@@ -1,7 +1,14 @@
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedNerve
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedPathReadback
 
-/-! # Evaluating the supported mixed comparison on specified tensor paths -/
+/-! # Evaluating the supported mixed comparison on specified tensor paths
+
+## Implementation notes
+
+For the supported target of Theorem 7.7 the path already lives in
+the correct nerve. Use identity evaluation there. Converting the
+target to a second raw record would require extra choices of witnesses.
+-/
 
 universe u j h x
 
@@ -32,9 +39,11 @@ def ReadsSupportedPath
     (Functor.isoWhiskerRight evaluate (changeNerveMap g n) ≪≫
       Functor.associator e (changeNerveMap f n) (changeNerveMap g n))
 
+/-- Theorem 7.7. The supported target is already evaluated. -/
 private theorem read_identity {P Q : X ⥤ D} (u : P ≅ Q) :
     Functor.isoWhiskerRight u (𝟭 D) = u := rfl
 
+/-- Theorem 7.7. Cancel the evaluation of the coefficient-first path. -/
 private theorem path_paste :
     ReadsSupportedPath d n e evaluate
       (Functor.associator e (changeNerveMap l n) (changeNerveMap m n) ≪≫

@@ -861,6 +861,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorPath
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedPath
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorScalar
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedScalar
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedPathExample
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedRestrictionInclusion
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedCoefficientContext
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedCoefficientFixedContext

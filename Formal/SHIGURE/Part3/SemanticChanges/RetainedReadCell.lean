@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedFamilyDiagram
 
-/-! # Scalar comparisons recovered from the two actual retained routes -/
+/-! # Scalar comparisons recovered from the two actual retained routes
+
+## Implementation notes
+
+In Theorem 7.7 we need the second square at the image of a chain.
+The retained source and the native image are related by a functor
+equality. Transport the comparison along this equality in readAt.
+Using equality of the iterated and direct fixed data would lose the
+original coefficient compositor.
+-/
 
 noncomputable section
 namespace SHIGURE.SemanticChanges.RetainedFamilyDiagram

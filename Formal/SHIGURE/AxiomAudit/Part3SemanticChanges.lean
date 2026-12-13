@@ -382,6 +382,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorPath
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedPath
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorScalar
 import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedScalar
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedPathExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2638,7 +2639,9 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensor_scalarUnit,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensor_scalarTower,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarUnit,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarTower
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarTower,
+  SHIGURE.SemanticChanges.RetainedPathExample.detectsChangedPath,
+  SHIGURE.SemanticChanges.RetainedPathExample.detectsChangedRawPath
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

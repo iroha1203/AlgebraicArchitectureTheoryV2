@@ -17,7 +17,14 @@ namespace SHIGURE.SemanticChanges
 open CategoryTheory
 
 /-- API for Theorems 7.6–7.7. Paste a path evaluation with a further
-readout of the same comparison, without requiring faithful readout. -/
+readout of the same comparison, without requiring faithful readout.
+
+## Implementation notes
+
+Compare after evaluating both routes in the native family, as in
+Theorem 7.7. Lifting back through the second functor would require
+fullness of the functor forgetting the fixed data.
+-/
 theorem EvaluatedTransport.readback_comp
     {X Y A B C D : Type*} [Category* X] [Category* Y] [Category* A]
     [Category* B] [Category* C] [Category* D]

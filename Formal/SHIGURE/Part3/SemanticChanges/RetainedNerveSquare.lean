@@ -30,6 +30,7 @@ def retainedNerveSquare (l : A ⥤ B) (m : B ⥤ D) (f : A ⥤ C) (g : C ⥤ D)
     changeNerveMap l n ⋙ changeNerveMap m n ≅ changeNerveMap f n ⋙ changeNerveMap g n :=
   (changeNerveMapComp l m n).symm ≪≫ changeNerveMapIso χ n ≪≫ changeNerveMapComp f g n
 
+/-- Theorem 7.7. Both nerve compositors preserve the equality components. -/
 private theorem square_transport (l : A ⥤ B) (m : B ⥤ D) (f : A ⥤ C) (g : C ⥤ D)
     (χ : l ⋙ m ≅ f ⋙ g) (h : isoHomTransport χ) (n : ℕ) :
     isoHomTransport (retainedNerveSquare l m f g χ n) :=

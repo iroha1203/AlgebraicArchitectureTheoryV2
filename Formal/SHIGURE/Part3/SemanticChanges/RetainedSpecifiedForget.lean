@@ -11,6 +11,7 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory Opposite TensorRealization
 
+/-- Theorem 7.6. Restrict a native functor equality to the chosen full subcategories. -/
 private theorem read_context {A B C D : Type*}
     [Category* A] [Category* B] [Category* C] [Category* D]
     (P : ObjectProperty A) (Q : ObjectProperty B)
