@@ -60,6 +60,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionStrictPoin
 import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramRecordEquivalenceExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramFamilyIntegrationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoconeCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletionExamples
 
 /-! # General fixed-diagram completions and their comparisons -/
 

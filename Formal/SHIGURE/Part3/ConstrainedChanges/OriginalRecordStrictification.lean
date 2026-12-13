@@ -14,7 +14,7 @@ from this hypothesis. Keeping the original groupoid as the source retains its
 record comparisons and witnesses, whereas expansion is used by the general case.
 -/
 
-universe u v w z s i j
+universe u v w z s
 
 noncomputable section
 
@@ -118,23 +118,5 @@ theorem originalStrictConditionalEquivalence_allComparisons (F : C ⥤ M) (a : M
       (originalStrictConditionalEquivalence F a lift evaluation V).functor.map f) := by
   let e := originalStrictConditionalEquivalence F a lift evaluation V
   exact ⟨e.functor.map_injective, e.functor.map_surjective⟩
-
-/-- Positive model of the raw transport predicate: every isomorphism in any
-groupoid is its own original-record lift for the identity forgetful functor. -/
-theorem identity_liftsEndpointIsosAt (a : C) : LiftsEndpointIsosAt (𝟭 C) a := by
-  intro c α
-  refine ⟨a, rfl, α, ?_⟩
-  apply Iso.ext
-  change α.hom ≫ 𝟙 a = α.hom
-  exact Category.comp_id _
-
-/-- Chapter-shaped positive model: all actual change records lift prescribed
-endpoint isomorphisms at either source or target by actual arrow replacement. -/
-theorem allChanges_liftsEndpointIsosAt {A : Type i} [Category.{j} A]
-    (p : EndpointChoice) (a : ModelGroupoid A) : LiftsEndpointIsosAt (p.functor A) a := by
-  intro c α
-  let b := endpointFiberObj (p.functor A) a c α
-  exact ⟨strictifyChange p a b, strictifyChange_endpoint p a b,
-    strictifyChangeIso p a b, strictifyChangeIso_endpoint p a b⟩
 
 end SHIGURE.ConstrainedChanges
