@@ -1065,6 +1065,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCompletionLawTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRecoveryTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRestrictionTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.RefinedGeneratorTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.FixedEndpointProbeTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeEndpointConditionTests
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -5246,7 +5248,13 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_restrictedRelations,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.uniformSign_refinedGenerator,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.oppositeSigns_not_refinedGenerator,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.refinedGenerator_pair
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.refinedGenerator_pair,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.constantOne_invariant,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.indexIndicator_not_invariant,
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.nativeCondition_iff_schemeReadout,
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.nativeCondition_identity,
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.not_nativeCondition_sign,
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.not_nativeCondition_identity_changed_unit
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
