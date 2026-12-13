@@ -1,0 +1,13 @@
+trial,exposure,goal,traces,readings,split,verdict
+n16w1distinct,sequence,doubled,49,49,0,established
+n16w1distinct,last,doubled,49,1,1,refuted
+n16w1tie,sequence,doubled,49,46,2,refuted
+n16w1tie,last,doubled,49,1,1,refuted
+n16w2distinct,sequence,doubled,3,2,1,refuted
+n16w2distinct,last,doubled,3,1,1,refuted
+n16w2ternary,sequence,doubled,3,3,0,established
+n16w2ternary,last,doubled,3,1,1,refuted
+n2w2binary,sequence,doubled,2,1,1,refuted
+n2w2binary,last,doubled,2,1,1,refuted
+n2w2ternary,sequence,doubled,2,2,0,established
+n2w2ternary,last,doubled,2,2,0,established

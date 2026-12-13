@@ -1,0 +1,8 @@
+archmap Test using Rank {
+  origin o proposed via static_analysis note "Two unit demands";
+  snapshot initial by o {
+    subject sample: Trial {
+      c = 0/1; g = 0/1; v = 0/1; r = 1/1; s = 1/1;
+    }
+  }
+}

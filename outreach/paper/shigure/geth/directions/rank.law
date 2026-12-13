@@ -1,0 +1,12 @@
+law RankTest using Rank {
+  invariant required meet(p: Trial) {
+    p.c + p.g == p.r and p.c + p.v == p.s
+  }
+  change repair(p: Trial, x: Q, y: Q, z: Q) {
+    allow p.c = x cost 1;
+    allow p.g = y cost 1;
+    allow p.v = z cost 1;
+    fix p.r;
+    fix p.s;
+  }
+}

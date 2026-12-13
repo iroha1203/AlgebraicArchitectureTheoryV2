@@ -14,3 +14,10 @@
 | Dexter Kozen. [Partial Automata and Finitely Generated Congruences: An Extension of Nerode’s Theorem](https://www.cs.cornell.edu/kozen/Papers/anil.pdf#page=2), §1 | 語の続きによる同値関係と有限オートマトンの対応 | 10.8節では現在位置を既知とし、続きの履歴を付けると答えが異なる二つの過去を区別する。木に関する拡張は使わない |
 
 第8章の三進表示の分類で使った一のべき根の和、第9章の線形関数の延長、第10章の木の外の辺による閉路の表示は、それぞれ本文で必要な形を導いた。時計の最小設計、担当をまたぐ比較、出金の版の差を読む設計について、文献全体に対する初出性は主張しない。
+
+## 交差の条件と変更幅
+
+- [The Stacks Project Authors, Lemma 10.106.3](https://stacks.math.columbia.edu/tag/00NQ)。命題10.2bで正則局所環の極大イデアルの極小生成系を用いる。
+- [The Stacks Project Authors, Lemma 15.31.7](https://stacks.math.columbia.edu/tag/09CC)。命題10.2bで Koszul 複体の第一ホモロジーの消滅と正則列を結ぶ。
+- [The Stacks Project Authors, Lemma 10.104.2](https://stacks.math.columbia.edu/tag/02JN)。命題10.2bで余次元と正則列を結ぶ。
+- [S. Ramanujan, A proof of Bertrand’s postulate, Journal of the Indian Mathematical Society 11 (1919), 181–182](https://ramanujan.sirinudi.org/Volumes/published/ram24.html)。系10.9で n より大きく 2n 以下の素数を選ぶ。

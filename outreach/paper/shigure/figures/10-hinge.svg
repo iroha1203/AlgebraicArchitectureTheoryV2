@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 296" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">A vertical motion and an exact solution</title>
+  <desc id="desc">With the two anchors fixed, lifting the joint by t increases both squared lengths by t squared. Moving the right anchor left by two fifths lets both rods reach a height of three fifths without stretching.</desc>
+  <style>
+    text { font: 18px Arial, Helvetica, sans-serif; fill: #173d50; text-anchor: middle }
+    .heading { font-size: 16px; font-weight: bold; fill: white; letter-spacing: 1px }
+    .guide { stroke: #728f9e; fill: none; stroke-width: 2; stroke-dasharray: 5 4 }
+    .rod { fill: none; stroke-width: 5; stroke-linejoin: round }
+    .label { font-weight: bold; font-size: 20px }
+    .pin { fill: white; stroke: #173d50; stroke-width: 4 }
+  </style>
+  <rect width="900" height="296" fill="white"/>
+  <rect x="10" y="8" width="880" height="48" rx="6" fill="#124c60"/>
+  <text x="225" y="38" class="heading">FIXED ANCHORS</text>
+  <text x="675" y="38" class="heading">MOVABLE RIGHT ANCHOR</text>
+  <path d="M450 18v28" stroke="#b7ccd1"/>
+  <path d="M450 70v210" stroke="#b7ccd1"/>
+  <path class="guide" d="M75 200H375M225 200v-75M525 200H825M645 200v-90"/>
+  <path class="rod" stroke="#b64427" d="M75 200L225 125L375 200"/>
+  <path class="rod" stroke="#0b695f" d="M525 200L645 110L765 200"/>
+  <circle cx="75" cy="200" r="7" class="pin"/>
+  <circle cx="375" cy="200" r="7" class="pin"/>
+  <circle cx="525" cy="200" r="7" class="pin"/>
+  <circle cx="765" cy="200" r="7" class="pin"/>
+  <circle cx="225" cy="125" r="8" fill="#b64427"/>
+  <circle cx="645" cy="110" r="8" fill="#0b695f"/>
+  <text class="label" x="225" y="102">(0, t)</text>
+  <text class="label" x="645" y="86">(−1/5, 3/5)</text>
+  <text x="244" y="175">t</text>
+  <text x="673" y="175">3/5</text>
+  <text x="75" y="231">−1</text><text x="375" y="231">1</text>
+  <text x="525" y="231">−1</text><text x="765" y="231">3/5</text>
+  <path d="M825 200h-46m10 -6 -10 6 10 6" fill="none" stroke="#0b695f" stroke-width="2.5"/>
+  <text x="825" y="231">1</text>
+  <text x="225" y="269">Each squared length is 1 + t².</text>
+  <text x="675" y="269">Each squared length is (4/5)² + (3/5)² = 1.</text>
+</svg>

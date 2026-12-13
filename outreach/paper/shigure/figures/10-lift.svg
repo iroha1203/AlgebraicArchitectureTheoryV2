@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 302" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">One turn on the display, half a turn behind the stage</title>
+  <desc id="desc">The upper pointers return to A. Below, twin 1 in orange travels from the rightmost point through the upper half-circle to the leftmost point. Twin 2 in teal does the opposite.</desc>
+  <defs>
+    <style>
+      text { font: 18px Arial, Helvetica, sans-serif; fill: #173d50; text-anchor: middle }
+      .head { fill: white; font-weight: bold }
+      .name { font-weight: bold; fill: white; font-size: 16px }
+      .orbit { fill: none; stroke: #b7ccd1; stroke-width: 2 }
+      .hand { fill: #124c60 }
+    </style>
+    <g id="stage">
+      <circle r="44" class="orbit"/><circle r="3" fill="#728f9e"/>
+    </g>
+    <path id="hand" class="hand" d="M-3 0V-2H27V-7L44 0L27 7V2H-3Z"/>
+    <g id="one"><circle r="13" fill="#b64427"/><text class="name" y="5">1</text></g>
+    <g id="two"><circle r="13" fill="#0b695f"/><text class="name" y="5">2</text></g>
+  </defs>
+  <rect width="900" height="302" fill="white"/>
+  <rect x="10" y="8" width="880" height="42" rx="6" fill="#124c60"/>
+  <text y="36" class="head"><tspan x="210">A</tspan><tspan x="360">B</tspan><tspan x="510">C</tspan><tspan x="660">D</tspan><tspan x="810">A</tspan></text>
+  <text x="76" y="115">Display</text>
+  <g transform="translate(210 109)"><use href="#stage"/><use href="#hand"/></g>
+  <g transform="translate(360 109)"><use href="#stage"/><use href="#hand" transform="rotate(-106.2602)"/></g>
+  <g transform="translate(510 109)"><use href="#stage"/><use href="#hand" transform="rotate(-180)"/></g>
+  <g transform="translate(660 109)"><use href="#stage"/><use href="#hand" transform="rotate(73.7398)"/></g>
+  <g transform="translate(810 109)"><use href="#stage"/><use href="#hand"/></g>
+  <path d="M20 170H880" stroke="#b7ccd1"/>
+  <text x="76" y="238">Twins</text>
+  <g transform="translate(210 232)"><use href="#stage"/><use href="#one" x="44"/><use href="#two" x="-44"/></g>
+  <g transform="translate(360 232)"><use href="#stage"/><use href="#one" x="26.4" y="-35.2"/><use href="#two" x="-26.4" y="35.2"/></g>
+  <g transform="translate(510 232)"><use href="#stage"/><use href="#one" y="-44"/><use href="#two" y="44"/></g>
+  <g transform="translate(660 232)"><use href="#stage"/><use href="#one" x="-35.2" y="-26.4"/><use href="#two" x="35.2" y="26.4"/></g>
+  <g transform="translate(810 232)"><use href="#stage"/><use href="#one" x="-44"/><use href="#two" x="44"/></g>
+</svg>

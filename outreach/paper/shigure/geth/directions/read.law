@@ -1,0 +1,9 @@
+law RankTest using Rank {
+  expose zero(p: Trial) { reads p.c; }
+  expose diff(p: Trial) { reads p.v; }
+  expose one(p: Trial) { reads p.r; }
+  expose other(p: Trial) { reads p.s; }
+  expose both(p: Trial) { reads p.r, p.s; }
+  invariant required possible(p: Trial) { p.r == p.s }
+  invariant required onefix(p: Trial) { p.r == 1 and p.s == 1 }
+}

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Figure 1. Where can the withdrawal be credited?</title>
+  <desc id="desc">The original interface has no withdrawal list. Once the interface accepts the list, generation and replay use independent copies of the same post-transaction balance. Each runs its own local code before entering the same Finalize function. Either C alone or G and V together add 42 Gwei once per copy.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#42596a"/>
+    </marker>
+    <style>
+      text { font: 18px Arial, Helvetica, sans-serif; fill: #172f42; text-anchor: middle }
+      .head { font-weight: 700; text-anchor: start }
+      .tag { font-size: 17px; font-weight: 700; fill: #166579 }
+      .branch { fill: #124c60 }
+      .site { fill: white; font-size: 23px; font-weight: 700 }
+      .shared { fill: #11736d }
+      .lane { fill: #f4f7fa; stroke: #899daa; stroke-width: 1.5 }
+      .flow { fill: none; stroke: #42596a; stroke-width: 2; marker-end: url(#arrow) }
+    </style>
+  </defs>
+  <rect width="900" height="434" fill="white"/>
+  <text class="head" x="22" y="34">Before</text>
+  <text x="274" y="34">No withdrawal list</text>
+  <text x="688" y="34">No credit to the account</text>
+  <path class="flow" d="M380 28H557"/>
+  <path d="M22 56H878" stroke="#b3c3cc"/>
+  <text class="head" x="22" y="91">After</text>
+  <text x="274" y="91">One withdrawal</text>
+  <text x="688" y="91">Credit 42 Gwei on each path</text>
+  <path class="flow" d="M380 85H557"/>
+  <text class="tag" x="235" y="144">After transactions</text>
+  <text class="tag" x="413" y="144">Local code</text>
+  <text class="tag" x="547" y="144">Entry</text>
+  <text class="tag" x="681" y="144">Finalize</text>
+  <text class="tag" x="814" y="144">Result</text>
+  <rect class="lane" x="157" y="161" width="155" height="58" rx="5"/>
+  <rect class="lane" x="157" y="247" width="155" height="58" rx="5"/>
+  <text class="head" x="22" y="196">Generation</text>
+  <text class="head" x="22" y="282">Replay</text>
+  <text x="235" y="196">Balance B</text>
+  <text x="235" y="282">Balance B</text>
+  <path class="flow" d="M312 190H372"/>
+  <path class="flow" d="M312 276H372"/>
+  <rect class="branch" x="378" y="161" width="70" height="58" rx="5"/>
+  <rect class="branch" x="378" y="247" width="70" height="58" rx="5"/>
+  <text class="site" x="413" y="198">G</text>
+  <text class="site" x="413" y="284">V</text>
+  <path class="flow" d="M448 190H516"/>
+  <path class="flow" d="M448 276H516"/>
+  <text x="547" y="196">x</text>
+  <text x="547" y="282">y</text>
+  <path class="flow" d="M573 190H619"/>
+  <path class="flow" d="M573 276H619"/>
+  <rect x="625" y="155" width="112" height="156" rx="7" fill="#eef8f6" stroke="#68968f" stroke-width="1.5"/>
+  <rect class="shared" x="646" y="166" width="70" height="48" rx="5"/>
+  <rect class="shared" x="646" y="252" width="70" height="48" rx="5"/>
+  <text class="site" x="681" y="198">C</text>
+  <text class="site" x="681" y="284">C</text>
+  <text class="tag" x="681" y="239">Same code</text>
+  <path class="flow" d="M737 190H784"/>
+  <path class="flow" d="M737 276H784"/>
+  <text x="814" y="196">F<tspan font-size="14" dy="5">G</tspan></text>
+  <text x="814" y="282">F<tspan font-size="14" dy="5">V</tspan></text>
+  <path d="M22 333H878" stroke="#b3c3cc"/>
+  <rect class="shared" x="22" y="353" width="94" height="30" rx="4"/>
+  <text class="site" x="69" y="376">C</text>
+  <text x="405" y="374">Credit inside Finalize</text>
+  <text x="730" y="374">x = y = B</text>
+  <rect class="branch" x="22" y="393" width="94" height="30" rx="4"/>
+  <text class="site" x="69" y="416">GV</text>
+  <text x="405" y="414">Credit before each call</text>
+  <text x="730" y="414">x = y = B + 42 Gwei</text>
+</svg>
