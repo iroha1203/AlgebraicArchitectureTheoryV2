@@ -29,6 +29,8 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.CongruenceExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.Part3.ConstrainedChanges.CategoricalPullback
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionBase
+import Formal.SHIGURE.Part3.QuotientsSymmetry.RequestedPairTests
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyStepTests
 
 /-! # SHIGURE Part 3 (Chapter 9: quotients, symmetry, and lifts) kernel audit -/
 
@@ -951,7 +953,12 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.total_reachable_quotient_iso_initial,
   SHIGURE.FinalBehavior.partial_reachable_quotient_iso_apply,
   SHIGURE.FinalBehavior.partial_reachable_quotient_iso_initial,
-  SHIGURE.FinalBehavior.Examples.guardedPartial_realizes_and_separates_domains
+  SHIGURE.FinalBehavior.Examples.guardedPartial_realizes_and_separates_domains,
+  SHIGURE.QuotientsSymmetry.ThreeStateExample.original_pair,
+  SHIGURE.QuotientsSymmetry.ThreeStateExample.quotient_pair,
+  SHIGURE.QuotientsSymmetry.ConflictingDomainExample.requested_pair,
+  SHIGURE.QuotientsSymmetry.ConditionalExamples.requested_pair,
+  SHIGURE.Holonomy.TwoCycle.outward_step_pair
 ]
 
 end SHIGURE.AxiomAudit.Part3QuotientsSymmetry

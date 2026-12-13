@@ -1064,6 +1064,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.IndependentBasisTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCompletionLawTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRecoveryTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRestrictionTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.RefinedGeneratorTests
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -5242,7 +5243,10 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.parallelRecovery,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_recovery,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.parallelRestrictedRelations,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_restrictedRelations
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedParallel_not_restrictedRelations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.uniformSign_refinedGenerator,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.oppositeSigns_not_refinedGenerator,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.refinedGenerator_pair
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
