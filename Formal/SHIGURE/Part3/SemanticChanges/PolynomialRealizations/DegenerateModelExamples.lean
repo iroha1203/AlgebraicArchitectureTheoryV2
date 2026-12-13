@@ -65,7 +65,10 @@ def zeroRankSignature : Signature.{0} where
 def zeroRankTheory : Theory.{0} :=
   ⟨zeroRankSignature, Empty, fun name => nomatch name⟩
 
+/-- The rank-zero example of Theorem 7.8 has countably many operations but no relation symbols. -/
 instance : IsEmpty zeroRankTheory.signature.Rel := ⟨fun r => nomatch r⟩
+/-- In the rank-zero example of Theorem 7.8, all unary operations and nullary quantities are total,
+with no partial symbols to interpret. -/
 instance : IsEmpty zeroRankTheory.signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- The actual model construction accepts zero rank over every commutative ring. -/
@@ -101,7 +104,11 @@ def emptySortSignature : Signature.{0} where
 def emptySortTheory : Theory.{0} :=
   ⟨emptySortSignature, Empty, fun name => nomatch name⟩
 
+/-- The empty signature declares no relations, satisfying this hypothesis of Theorem 7.8 even with
+no sorts. -/
 instance : IsEmpty emptySortTheory.signature.Rel := ⟨fun r => nomatch r⟩
+/-- The empty signature also has no partial operations, so the polynomial model of Theorem 7.8 needs
+no domain data. -/
 instance : IsEmpty emptySortTheory.signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- Independent natural primitives exist for the empty-sort signature. -/
@@ -138,7 +145,11 @@ def nullarySignature : Signature.{0} where
 /-- Constants need no required Laws to be legitimate actual primitive structures. -/
 def nullaryTheory : Theory.{0} := ⟨nullarySignature, Empty, fun name => nomatch name⟩
 
+/-- The rank-one example of Theorem 7.8 declares a constant and a quantity with no relations to
+interpret. -/
 instance : IsEmpty nullaryTheory.signature.Rel := ⟨fun r => nomatch r⟩
+/-- Both nullary primitives are total, so the constant model meets the hypothesis on partial
+operations in Theorem 7.8. -/
 instance : IsEmpty nullaryTheory.signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- A coefficient supplies independent nullary semantic functions on every algebra. -/

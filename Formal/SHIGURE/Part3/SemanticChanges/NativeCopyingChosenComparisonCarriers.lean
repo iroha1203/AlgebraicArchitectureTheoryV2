@@ -45,12 +45,18 @@ theorem originalH_noninjective :
   rw [originalH]
   exact positive_state_not_injective
 
+/-- Extract the theory and state comparisons of Theorem 7.6 from the commuting square induced by the
+state flip. -/
 def positiveData : TotalComparison row wholeHom wholeHom :=
   TotalComparison.ofArrowIso (F := row) (h := wholeHom) (h' := wholeHom) positiveIso
 
+/-- For the example of Theorem 7.6, extract the comparison given by `valueFlip_commutes` to test the
+shared value condition of Construction 7.5. -/
 def negativeData : TotalComparison row wholeHom wholeHom :=
   TotalComparison.ofArrowIso (F := row) (h := wholeHom) (h' := wholeHom) negativeIso
 
+/-- In the state flip example for Theorem 7.6, `includedCarrier` removes the unit transport and
+recovers the copied source flip on each selected sort. -/
 theorem positiveSource (s : selectedTheory.signature.SortType) :
     positiveData.val.source.stateIso.hom.hom.onSort s =
       copiedStateFlip.hom.hom.onSort s.val := by
@@ -60,6 +66,8 @@ theorem positiveSource (s : selectedTheory.signature.SortType) :
   exact (congrArg (fun f : sourceModel ⟶ sourcePullback => f.hom.onSort s) same).trans
     (includedCarrier positiveNativeSource s)
 
+/-- In the state flip example for Theorem 7.6, fiber inclusion preserves carrier maps and
+realization preserves the target identity. -/
 theorem positiveTarget (s : selectedTheory.signature.SortType) :
     positiveData.val.target.stateIso.hom.hom.onSort s = 𝟙 _ := by
   have same : positiveData.val.target.stateIso.hom = (includeFiber.map positiveNativeTarget).fiber :=
@@ -70,6 +78,8 @@ theorem positiveTarget (s : selectedTheory.signature.SortType) :
   exact (congrArg (fun f : targetModel ⟶ targetPullback => f.hom.onSort s) same).trans
     ((includedCarrier positiveNativeTarget s).trans unit)
 
+/-- For the simultaneous swap, `includedCarrier` recovers Boolean negation on the source value,
+testing the identity condition of Construction 7.5. -/
 theorem negativeSource :
     negativeData.val.source.stateIso.hom.hom.onSort valueSort =
       Copying.constantCarrierMap base Bool.not := by
@@ -79,10 +89,14 @@ theorem negativeSource :
   exact (congrArg (fun f : sourceModel ⟶ sourcePullback => f.hom.onSort valueSort) same).trans
     (includedCarrier negativeNativeSource valueSort)
 
+/-- The source theory component recovered in Theorem 7.6 is the identity because
+`positiveIso_source_base` places the source map in the chosen fiber. -/
 theorem positiveSourceTheory :
     positiveData.val.source.theoryIso.hom = 𝟙 point :=
   positiveIso_source_base
 
+/-- The target theory component recovered in Theorem 7.6 is the identity because
+`positiveIso_target_base` places the target map in the chosen fiber. -/
 theorem positiveTargetTheory :
     positiveData.val.target.theoryIso.hom = 𝟙 point :=
   positiveIso_target_base

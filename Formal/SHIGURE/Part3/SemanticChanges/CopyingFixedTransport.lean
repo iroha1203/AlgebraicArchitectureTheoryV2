@@ -47,6 +47,8 @@ theorem eq_of_model_eq {A B : FixedCopyingModel names data} (e : A.model = B.mod
 def isoOfModelEq (A B : FixedCopyingModel names data) (e : A.model = B.model) : A ≅ B :=
   eqToIso (eq_of_model_eq e)
 
+/-- For equal underlying models with the shared data of Construction 7.5, `simp` reduces the
+underlying forward map of `isoOfModelEq` to `eqToHom e`. -/
 @[simp] theorem isoOfModelEq_hom (A B : FixedCopyingModel names data) (e : A.model = B.model) :
     Hom.modelHom (isoOfModelEq A B e).hom = eqToHom e :=
   eqToHom_map (forget (names := names) (data := data)) (eq_of_model_eq e)
@@ -79,6 +81,8 @@ def coefficient (f : Y ⟶ X) :
   map_comp h k := Hom.ext
     ((restrictCopyingCoefficients S f).map_comp (Hom.modelHom h) (Hom.modelHom k))
 
+/-- In the copying case of Setup 7.1, coefficient restriction uses the same sheaf pullback on the
+prescribed data and the model, so it commutes with forgetting the fixed reduct. -/
 theorem coefficient_forget (f : Y ⟶ X) :
     coefficient (names := names) (data := data) f ⋙ forget =
       forget ⋙ restrictCopyingCoefficients S f := rfl
@@ -119,6 +123,8 @@ def fixedPullback (h : LiteralSharedSyntax i left right) :
   map_comp f g := FixedCopyingModel.Hom.ext ((pullback i X).map_comp
     (FixedCopyingModel.Hom.modelHom f) (FixedCopyingModel.Hom.modelHom g))
 
+/-- When the interpretation preserves the shared names literally, forgetting the fixed reduct
+recovers the theory pullback of Setup 7.1 on both objects and maps. -/
 theorem fixedPullback_forget (h : LiteralSharedSyntax i left right) :
     h.fixedPullback ⋙ FixedCopyingModel.forget (names := left) (data := data) =
       FixedCopyingModel.forget ⋙ pullback i X := rfl

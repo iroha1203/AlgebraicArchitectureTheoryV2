@@ -16,6 +16,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
   {K : Signature.{u}}
 
+/-- For a closed context family of Setup 7.1, these inclusions name the shared signature of
+Construction 7.5 in each selected theory. -/
 abbrev SharedNames (U : D.ClosedContextFamily) (K : Signature.{u}) :=
   (i : J) → Subsignature K (Selected.theory (U.val i)).signature
 

@@ -41,6 +41,8 @@ noncomputable def twoThreeMarkedOriginalRecord : ChangeGroupoid Native :=
       (polynomialMixedDescendedChange actualEquations actualEquations R R quadraticBounds quadraticBounds
         localCover localData localData a localPrimitiveChange localMixedCompatible))
 
+/-- For the source choice in Construction 8.8, reading the change descended from `D(2)` and
+`D(3)` reduces to its bounded source in the locally free model category. -/
 theorem twoThreeMarkedOriginalRecord_source :
     twoThreeMarkedSourceReadout.obj twoThreeMarkedOriginalRecord = LocallyFreePolynomialModels.ofBounded A :=
   rfl

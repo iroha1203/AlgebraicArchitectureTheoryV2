@@ -48,6 +48,8 @@ open CategoryTheory SemanticChanges Opposite
 open NativeDecoratedTransport
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- For the fixed diagrams after Theorem 8.12, this example chooses one discrete record
+parameter so that transport introduces no choice of witness. -/
 abbrev Parameter := Discrete PUnit.{1}
 
 /-- All original witness objects form one discrete category. -/
@@ -154,19 +156,36 @@ theorem reductionTest_interchange :
     type_of% (copyingContextJointComparison_naturality choices restricted_le_retained reduction.op) :=
   copyingContextJointComparison_naturality choices restricted_le_retained reduction.op
 
+/-- For coefficient change in Theorem 8.12, the copying example uses schemes over `Spec ℤ` with
+arrows reversed to act by pullback. -/
 abbrev Coefficients := CopyingSchemeCoefficientsAt CopyingPrimitiveExamples.base
+
+/-- The forgetful functor supplies the underlying scheme of each test for the coefficient
+action of Theorem 8.12. -/
 abbrev tests : Coefficients ⥤ Schemeᵒᵖ := Under.forget _
+
+/-- The identity of `Spec ℤ` is initial among the reversed tests. Its structural arrows
+transport the fixed diagram of Definition 8.11 to every test. -/
 abbrev anchor := copyingSchemeCompletionAnchor CopyingPrimitiveExamples.base
+
+/-- In Theorem 8.12, step 5, the supported inclusion of the Boolean contexts induces
+restriction of the copied models across all scheme tests. -/
 abbrev actualContext := copyingJointSchemeContext choices tests restricted_le_retained
 
+/-- The parallel pair in this example of Theorem 8.12 uses primitive records over each test
+with both the state and the relation in scope. -/
 abbrev retainedRecords :=
   nativeTestedPrimitiveDiagramRecordFamily
     (choices.copyingContextFamily retained) tests WalkingParallelPair
 
+/-- For the restriction in Theorem 8.12, step 5, the same parallel shape indexes primitive
+records over the state-only context at each test. -/
 abbrev restrictedRecords :=
   nativeTestedPrimitiveDiagramRecordFamily
     (choices.copyingContextFamily restricted) tests WalkingParallelPair
 
+/-- The comparison in Theorem 8.12, step 5, acts on the parallel-pair records by the chosen
+restriction of copied models over each scheme. -/
 abbrev originalContext :=
   originalTestedPrimitiveContext (choices.copyingContextFamily retained)
     (choices.copyingContextFamily restricted) tests WalkingParallelPair actualContext

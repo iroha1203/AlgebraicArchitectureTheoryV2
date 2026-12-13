@@ -96,6 +96,8 @@ theorem fixedRawEvaluation_map_comparison (X Y : FixedRawGroupoid D names data)
     ((fixedRawEvaluation D names data).map (fixedRawComparisonEquiv D names data X Y e)).iso =
       fixedRawVerticalIsoEquiv D names data X Y e := rfl
 
+/-- For Theorem 7.6 with a fixed copying reduct, the induced groupoid gives full faithfulness and
+`fixedRawArrowCategoryEquiv` provides a preimage for each change. -/
 instance : (fixedRawEvaluation D names data).IsEquivalence where
   faithful := (fullyFaithfulInducedFunctor _).faithful
   full := (fullyFaithfulInducedFunctor _).full
