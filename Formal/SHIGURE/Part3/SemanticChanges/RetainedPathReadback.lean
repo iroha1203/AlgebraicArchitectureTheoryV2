@@ -74,8 +74,8 @@ def ReadsPath : Prop :=
       Functor.isoWhiskerLeft (E ⋙ changeNerveMap d.source n)
         ((changeNerveFamilyComparison e n).naturality k).symm
 
-/-- Theorems 7.6–7.7 path criterion. The retained diagram supplies the second square from its four
-edges, leaving the path evaluation equation to check. -/
+/-- For Theorems 7.6–7.7 the four edge equations and both isoHomTransport witnesses (retained
+and native) give the second square. The path evaluation equation supplies the first. -/
 theorem path_readback
     (ev : Functor.isoWhiskerRight raw T ≪≫ right =
       left ≪≫ Functor.isoWhiskerLeft E (retainedNerveSquare l m f g χ n)) :

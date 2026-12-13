@@ -38,8 +38,8 @@ local notation "stage" data:max f:max =>
 local notation "strict" data:max =>
   originallyAdmitted A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw data
 
-/-- For Theorem 7.7, evaluate the first scalar image of a supported specified path in the full
-subcategory admitted by its transported datum. -/
+/-- For Theorem 7.7, evaluate the first scalar image in the fiber over the transported datum.
+Membership in its full subcategory tests support on the original shared data over R. -/
 private abbrev initialNerve (n : ℕ) :
     actualPaths n ⥤ ChangeNerveGroupoid (strict (coefficientImage R b raw)).FullSubcategory n :=
   supportedCoefficientPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b n ⋙
