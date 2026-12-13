@@ -43,45 +43,45 @@ variable {l : I} (Z : IndependentLawfulObjects (P := P) T l)
 
 local notation "v₀" => markedIndexedEndpointVertex edge side
 
-local notation "small" => indexedContextOriginalDiagramIndex (fun i => compile (select (L i) (K i)))
-    S same J₁ U
-    (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
-    (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
-    (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
-    (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
-    (fun i => Restriction.unitSupport (B i)) (contextInput M A)
-local notation "smallDecl" => restrictedDeclarations (P := fun i => compile (select (L i) (K i))) U
-    (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
-    (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
-    (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
-    (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
-    (fun i => Restriction.unitSupport (B i)) D₁
-local notation "endpoint" => originalEndpointAt J₀ D v₀
-local notation "fixed" => vertexRealization (same := same) Z v₀
-local notation "target" => originalEndpointAt small smallDecl v₀
-local notation "exterior₁" => restrictedLawfulObject (P := fun i => compile (select (L i) (K i))) U
-    (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
-    (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
-    (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
-    (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
-    (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
-    (fun i => Restriction.unitSupport (B i)) l (markedExterior M Z)
-local notation "fixed₁" => vertexRealization (P := fun i => Restriction.target (B i)) (same := same) exterior₁ v₀
-local notation "start" => supportedEndpointForget J₀ D (markedExterior L Z) v₀
-local notation "finish" => selectedEndpointRestriction L J d K Z B A edge side support
-local notation "value" => Discrete.functor (fun x : E => Discrete.mk (r x))
 
 /-- Corollary 8.9 for the original source words. Only the chosen Laws
 must be supported. Display both routes in the strict target. -/
 def selectedStrictComparison :=
   letI := G
   letI := H
+  let small := indexedContextOriginalDiagramIndex (fun i => compile (select (L i) (K i)))
+      S same J₁ U
+      (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
+      (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
+      (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
+      (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
+      (fun i => Restriction.unitSupport (B i)) (contextInput M A)
+  let smallDecl := restrictedDeclarations (P := fun i => compile (select (L i) (K i))) U
+      (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
+      (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
+      (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
+      (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
+      (fun i => Restriction.unitSupport (B i)) D₁
   letI := independentLawfulGroupoid small T
+  let endpoint := originalEndpointAt J₀ D v₀
+  let fixed := vertexRealization (P := fun i => compile (L i)) (same := same) (markedExterior L Z) v₀
+  let target := originalEndpointAt small smallDecl v₀
+  let exterior₁ := restrictedLawfulObject (P := fun i => compile (select (L i) (K i))) U
+      (fun i => pathTrees (select (L i) (K i)) (Restriction.trees (B i)))
+      (fun i => pathClosed (select (L i) (K i)) (U i) (Restriction.trees (B i)) (Restriction.closed (B i)))
+      (fun i => Restriction.fixedSorts (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedTotals (L := select (L i) (K i)) (B i))
+      (fun i => Restriction.fixedQuantities (L := select (L i) (K i)) (B i))
+      (fun i => extraSupport (select (L i) (K i)) (U i) (Restriction.extra (B i)) (Restriction.keep (B i)))
+      (fun i => Restriction.unitSupport (B i)) l (markedExterior M Z)
+  let fixed₁ := vertexRealization (P := fun i => Restriction.target (B i)) (same := same) exterior₁ v₀
+  let start := supportedEndpointForget J₀ D (markedExterior L Z) v₀
+  let finish := selectedEndpointRestriction L J d K Z B A edge side support
+  let value := Discrete.functor (fun x : E => Discrete.mk (r x))
   fun (ev : EndpointFiber endpoint fixed ⥤ Discrete E)
       (ev' : EndpointFiber target fixed₁ ⥤ Discrete E')
       (h : finish ⋙ ev' ≅ (start ⋙ ev) ⋙ value) =>
