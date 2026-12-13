@@ -5,6 +5,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.SetContextCoefficientFamily
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedChosenContextAdapter
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedChosenContextExamples
 import Formal.SHIGURE.Part3.SemanticChanges.TensorChosenContextExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetRepresentativeSupportsExamples
 
 /-! # Original chosen declarations and native context restriction audits -/
 

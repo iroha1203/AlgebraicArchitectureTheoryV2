@@ -6,6 +6,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalInterp
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalPolynomialContextFamily
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationLocalDegree
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialContextFamily
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveHorizontalCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationLocalDegreeExamples
 
 /-! # First actual polynomial records in the native conditional fiber
 

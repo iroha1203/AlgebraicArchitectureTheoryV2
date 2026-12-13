@@ -9,6 +9,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PrimitiveLine
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalLinearMatrixChanges
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.LinearChangeExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedLinearPrimitiveChanges
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedLinearPrimitiveChangesExamples
 
 /-! # Kernel audit for natural linear changes, translated residuals and fixed shared sorts -/
 

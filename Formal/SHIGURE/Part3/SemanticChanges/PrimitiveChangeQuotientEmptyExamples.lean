@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeRepresentatives
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadout
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadoutExamples
 
 /-! # Independent empty-carrier and empty-sort primitive quotient inputs
 

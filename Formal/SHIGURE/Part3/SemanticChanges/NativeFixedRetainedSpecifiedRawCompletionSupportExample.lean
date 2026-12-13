@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionSupportObjects
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionEmptyExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
 
 /-! # A concrete completed total object outside original support
 

@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.UniversalLinearMatrices
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedLinearPrimitiveChanges
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedLinearPrimitiveChangesExamples
 
 /-! # Actual positive and negative points before imposing primitive equations
 

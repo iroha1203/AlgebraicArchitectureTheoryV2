@@ -1065,5 +1065,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingGraphTests
 import Formal.SHIGURE.Part3.SemanticChanges.TheoryRowTests
 import Formal.SHIGURE.Part3.SemanticChanges.OrdinaryContextStateTests
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedReductTests
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMapsExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedPrimitivePreservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTotalNerveConsumersExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveRepresentativeTotalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetRepresentativeSupportsExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadoutExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

@@ -6,6 +6,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointInverse
 import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointIsomorphisms
 import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointRecoveredInverse
 import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointRecovery
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadoutExamples
 
 /-! # Kernel audit for all total endpoint isomorphisms and explicit inverse states -/
 
