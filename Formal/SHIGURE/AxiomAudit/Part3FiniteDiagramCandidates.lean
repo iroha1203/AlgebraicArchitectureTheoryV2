@@ -65,6 +65,23 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSheafInverse
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticAtlasExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticAtlasResult
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticAtlasLocusExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFramesSelect
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticMoveFrame
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectCandidate
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectInverse
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticPutMarked
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticPutRead
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectRead
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectChange
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectRecorded
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectMatrices
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectArrow
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectIndex
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectFramed
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSheafSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedRestriction
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedIntegral
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -501,7 +518,39 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.original,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.positive,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.negative,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.recovery
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.recovery,
+  SHIGURE.ConstrainedChanges.DiagramLaws.sheafHolds_select,
+  SHIGURE.ConstrainedChanges.DiagramLaws.select_admits,
+  SHIGURE.ConstrainedChanges.DiagramLaws.frames_select,
+  SHIGURE.ConstrainedChanges.DiagramLaws.moveFrame,
+  SHIGURE.ConstrainedChanges.DiagramLaws.moveFrame_valid,
+  SHIGURE.ConstrainedChanges.DiagramLaws.moveFrame_coordinates,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectCandidate,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectRecords,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectCandidate_coordinates,
+  SHIGURE.ConstrainedChanges.DiagramLaws.chartInverse,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectRecords_inverse,
+  SHIGURE.ConstrainedChanges.DiagramLaws.putMarked,
+  SHIGURE.ConstrainedChanges.DiagramLaws.putRead,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectLocus,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectRead,
+  SHIGURE.ConstrainedChanges.DiagramLaws.changeSheaf,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSheaf,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSheaf_change,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectRecorded,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectRecordedIso,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectMatricesSquare,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectArrow,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectArrow_square,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectArrow_index,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectFramed,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectFramed_obj,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectFramedSquare,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSheafSquare,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectedRestrictionSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.admitted_after_drop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.selected_integral
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
