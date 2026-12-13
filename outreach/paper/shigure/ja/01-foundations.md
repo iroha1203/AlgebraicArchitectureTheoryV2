@@ -667,4 +667,4 @@ R(u)=\{e\in E\mid u\in D_e,\ m_e(u)\in S\}
 
 ### 出典と再現資料
 
-1.1〜1.8節の構成は[『代数的アーキテクチャ論』](../../../../docs/aat/algebraic_geometric_theory/README.md)の第I部（第1〜3章）と第II部（第4〜6章）に基づく。1.9節の観測による判定と修復の選択については、同書の[第20章](../../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)を参照。各命題の形式化の範囲と検証手順は[付録B](appendix-b.md)に示す。
+1.1〜1.8節の構成は[『代数的アーキテクチャ論』](../../../../docs/aat/algebraic_geometric_theory/README.md)の第I部（第1〜3章）と第II部（第4〜6章）に基づく。1.9節の観測による判定と修復の選択については、同書の[第20章](../../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)を参照。各命題の形式化の範囲と検証手順は[付録A](appendix-a-lean-correspondence.md)に示す。

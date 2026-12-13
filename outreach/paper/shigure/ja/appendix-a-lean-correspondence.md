@@ -1,10 +1,10 @@
-# 付録B　命題から引く Lean の対応と検証手順
+# 付録A　命題から引く Lean の対応と検証手順
 
-## B.1　対応表の読み方
+## A.1　対応表の読み方
 
-同じ命題の中でも、記述を線形写像に移す手順と、移した後の線形代数は別の主張である。以下では、入力として与えるデータと、そこから確認できる結論を分ける。表にない主張は本文の証明を参照されたい。テストの実行と数値の再現は[付録C](appendix-c.md)と[付録D](appendix-d.md)で扱う。
+同じ命題の中でも、記述を線形写像に移す手順と、移した後の線形代数は別の主張である。以下では、入力として与えるデータと、そこから確認できる結論を分ける。表にない主張は本文の証明を参照されたい。ArchSig・Geth・異分野の計算の実行と数値の再現は[付録B](appendix-b-reproduction.md)で扱う。
 
-## B.2　既存の理論との対応
+## A.2　既存の理論との対応
 
 [参照版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/e1b1e8d55caaef4feb706c9b1110d993062c3ea7)で宣言と仮定を照合した。ここでは既存の理論全体の再ビルドを行っていない。各リンク先で宣言の引数と、その前に置かれた変数・型クラスを合わせて読む。
 
@@ -19,7 +19,7 @@
 | 定理4.4 | [repair_nonempty_iff_obstruction_zero、h0Equiv](../../../../research/lean/ResearchLean/AG/RelativeRepairComposition/RelativeComplex.lean)、[repairOrbitAddTorsor、autH0Equiv](../../../../research/lean/ResearchLean/AG/RelativeRepairComposition/SupportedClassification.lean) | 面と関係式の整合性を与える。許可範囲内の解の軌道をトーサーとして扱うときは解の存在を仮定する |
 | 定理4.7 | [repair_nonempty_iff_hits](../../../../research/lean/ResearchLean/AG/RelativeRepairComposition/OriginalRangeClassification.lean) | 元の変更範囲に対する修復の存在と、不能証拠の支持をすべて横切る条件 |
 
-## B.3　この論文のために検証した部分
+## A.3　この論文のために検証した部分
 
 各ファイルの名前空間は `ArchSigPaper` の下にファイル名を付けたもの。ただし Amounts だけは `ArchSigPaper` 直下である。行をまたぐ適用では、本文で仮定を確かめてから次の結果を用いる。
 
@@ -35,7 +35,7 @@
 | 系6.4・定理6.5・命題6.6 | [Blocks](../related-work/Blocks.lean) の `seven`、`capacity`、`exclusive`、`shared_three` | 全桁列での単射を仮定した七進の下限と複数回の容量上限。三値で等号なら各列がちょうど一行で正。三項目を二回で区別する具体例の単射性。配置から桁列への帰着、等号の逆向きと最適性は本文 |
 | 定理8.2 | [GroupReadout](../related-work/GroupReadout.lean) の `count_iff_sites`、`count_iff_evenRelations`、`fiber_injective`、`injective_of_noTwoTorsion`、`torsion_bound`、`binary_bound` | 固定した可換群値の加法観測、全三値列。件数・位置・偶数関係の同値、同じ読みの候補から二倍で消える部分群への単射と個数の上限。定理8.4aの等号分類は本文 |
 
-## B.4　検証を繰り返す
+## A.4　検証を繰り返す
 
 2026年12月13日、リポジトリの [Lean 4.28.0](../../../../lean-toolchain) と[固定した依存関係](../../../../lake-manifest.json)を使用した。依存関係のビルド済み環境で、リポジトリのルートから次のコマンドを一行ずつ実行する。前の処理が正常に終了したことを確認してから次に進む。
 

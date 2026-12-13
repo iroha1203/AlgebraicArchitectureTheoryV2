@@ -629,4 +629,4 @@ $`u`$ が0か1の一方に決まる。残りの条件が整合するならこれ
 
 〔1〕[相対修復の分類、局所表示と双対分類の根拠](../claims.md#第ii部の証拠)。4.1〜4.4節では可逆アフィン操作の平行移動に限り、合成の式から証明した。
 
-〔2〕[変更範囲の列挙](../geth/check_design.py)、[通常の求解結果](../geth/results/place.json)、[C を固定した求解結果](../geth/results/frozen.json)。[付録C](appendix-c.md)の表記差を避け、変更箇所は係数の前後の値で数えた。
+〔2〕[変更範囲の列挙](../geth/check_design.py)、[通常の求解結果](../geth/results/place.json)、[C を固定した求解結果](../geth/results/frozen.json)。[付録B](appendix-b-reproduction.md)の表記差を避け、変更箇所は係数の前後の値で数えた。

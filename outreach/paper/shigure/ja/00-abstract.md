@@ -14,4 +14,6 @@
 - **第II部　ひとつの対象、多様な問い**　[第3章](03-diagnosis.md)・[第4章](04-ariadne.md)・[第5章](05-composition.md)・[第6章](06-test-design.md)・[第7章](07-evaluation.md)
 - **第III部　対象と問いを越えて**　[第8章](08-observation.md)・[第9章](09-repair.md)・[第10章](10-deformation.md)
 
-[付録A　異分野の計算実験](../applications/experiments.md)・[付録B　形式化との対応](appendix-b.md)・[付録C　ArchSig の計算](appendix-c.md)・[付録D　Geth の検証](appendix-d.md)
+[関連研究](11-related-work.md)・[結論と今後の展望](12-conclusions-and-further-directions.md)・[参考文献](13-references.md)
+
+- **付録**　[付録A　命題と Lean の対応](appendix-a-lean-correspondence.md)・[付録B　実験の再現手順](appendix-b-reproduction.md)・[付録C　追加の計算例](appendix-c-additional-examples.md)・[付録D　AI 利用の開示](appendix-d-ai-disclosure.md)
