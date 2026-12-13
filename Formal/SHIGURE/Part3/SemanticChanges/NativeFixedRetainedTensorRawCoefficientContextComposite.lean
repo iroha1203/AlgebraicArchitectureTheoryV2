@@ -30,6 +30,8 @@ variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 
 local notation "evaluation[" U "," trees "," Q "," data "]" =>
   retainedRawPathsEquivalence ident names (@kept) U trees Q data
+/-- For the composite edge in Theorem 7.7, use the scalar image of the shared structure as the
+common datum of both supported routes. -/
 private abbrev changedData := (fixedDataChange b).obj D
 
 local notation "sourceTotal" => Total ident V names (@kept) (@treesV) R D

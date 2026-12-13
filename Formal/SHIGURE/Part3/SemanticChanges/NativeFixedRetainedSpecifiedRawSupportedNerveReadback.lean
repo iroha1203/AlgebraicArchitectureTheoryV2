@@ -74,6 +74,8 @@ abbrev originalSupportedNerveScalarMap {B C : CommAlgCat.{u} k} (f : B ⟶ C) (n
 local notation "scalar" f:max n:max => originalSupportedNerveScalarMap A U names R raw f n
 local notation "image" b:max => Functor.obj (admissibleDataChange b) (complete R raw)
 
+/-- Evaluate a transported raw path in the nerve of its supported image to compare the first
+coefficient stage in Theorem 7.7. -/
 private abbrev witnessedNerve (b : R ⟶ S) (n : ℕ) :
     FixedRetained.RawPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw n ⥤
       ChangeNerveGroupoid (admitted (image b).obj).FullSubcategory n :=
@@ -93,24 +95,32 @@ def supportedRawSecondStageReadback (b : R ⟶ S) (c : S ⟶ T) (n : ℕ) :
 local notation "secondReadback" b:max c:max n:max =>
   supportedRawSecondStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c n
 
+/-- Read the ambient action on a supported comparison to compute the underlying map in the
+coefficient square of Theorem 7.7. -/
 private theorem scalar_map_hom {B C : CommAlgCat.{u} k} (f : B ⟶ C) (n : ℕ)
     {X Y : (P B n).FullSubcategory} (g : X ⟶ Y) :
     ((scalar f n).map g).hom =
       ((originalAmbientNerveFamily A U n).map f.toLoc).toFunctor.map g.hom :=
   rfl
 
+/-- For two coefficient arrows, read the inverse supported compositor on the underlying chain to
+compare both routes in Theorem 7.7. -/
 private theorem scalar_compositor_inv_hom (b : R ⟶ S) (c : S ⟶ T) (n : ℕ)
     (X : (P R n).FullSubcategory) :
     (((Cat.Hom.toNatIso ((family n).mapComp b.toLoc c.toLoc)).inv.app X).hom) =
       (Cat.Hom.toNatIso ((originalAmbientNerveFamily A U n).mapComp b.toLoc c.toLoc)).inv.app X.obj :=
   rfl
 
+/-- Apply the support inclusion and the forgetful functor vertexwise to compare chains over a given
+fixed datum in Theorem 7.7. -/
 private abbrev ambientRead {S : CommAlgCat.{u} k}
     (data : TensorDomainStructure.Diagrams S K) (n : ℕ) :=
   changeNerveMap
     ((admitted data).ι ⋙ FixedRetained.forgetTotal A U names (@kept) (@trees)
       (@keptRelations) (@keptPartials) S data) n
 
+/-- For a chain of admitted objects, identify the underlying supported evaluation with direct
+ambient evaluation in Theorem 7.7. -/
 private theorem strict_read_ambient_obj {S : CommAlgCat.{u} k}
     (data : TensorDomainStructure.Diagrams S K) (n : ℕ)
     (X : ChangeNerveGroupoid (admitted data).FullSubcategory n) :
@@ -118,6 +128,8 @@ private theorem strict_read_ambient_obj {S : CommAlgCat.{u} k}
       (ambientRead A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw data n).obj X :=
   rfl
 
+/-- After one coefficient change, read the transported witnesses in the ambient nerve to align the
+two-stage comparison of Theorem 7.7. -/
 private theorem one_read_ambient_obj (b : R ⟶ S) (n : ℕ)
     (path : FixedRetained.RawPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw n) :
     (supportedRawPathReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b n).obj path =
@@ -125,6 +137,8 @@ private theorem one_read_ambient_obj (b : R ⟶ S) (n : ℕ)
         ((witnessedNerve A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b n).obj path) :=
   rfl
 
+/-- Identify the underlying source chain of a supported raw path with its original ambient
+evaluation for the comparison of Theorem 7.7. -/
 private theorem source_read_ambient_obj (n : ℕ)
     (path : FixedRetained.RawPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw n) :
     ((evaluate n).obj path).obj =

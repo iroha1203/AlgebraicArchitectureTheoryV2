@@ -19,17 +19,23 @@ open LiteralMixed
 
 variable {K : Signature.{u}} {P Q : ClosedFixedTheory K}
 
+/-- When the theory isomorphism is the identity, cancel the pullback unit to decode a state
+comparison in Theorem 7.6. -/
 private def removeIdentityState {R : Theory.{u}} {A B : Model R} (α : R ≅ R)
     (identity : α = Iso.refl R) (a : A ≅ (Theory.modelPullback α.hom).obj B) : A ≅ B := by
   subst α
   exact a ≪≫ (primitiveIdentityStateIso R B).symm
 
+/-- Cancellation of the identity pullback unit recovers an inserted endpoint isomorphism in Theorem
+7.6. -/
 private theorem removeIdentityState_recover {R : Theory.{u}} {A B : Model R} (a : A ≅ B)
     (identity : Iso.refl R = Iso.refl R) :
     removeIdentityState (Iso.refl R) identity (a ≪≫ primitiveIdentityStateIso R B) = a := by
   change (a ≪≫ primitiveIdentityStateIso R B) ≪≫ (primitiveIdentityStateIso R B).symm = a
   rw [Iso.trans_assoc, Iso.self_symm_id, Iso.trans_refl]
 
+/-- In Theorem 7.6 the inverse law forces the inverse model map to fix every shared carrier fixed by
+the forward map. -/
 private theorem fixedInverse_fixes {T : Theory.{u}} {names : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T names D} (a : A.model ≅ B.model)
     (fixed : FixedModel.FixesCarriers A B a.hom) : FixedModel.FixesCarriers B A a.inv := by
@@ -41,6 +47,8 @@ private theorem fixedInverse_fixes {T : Theory.{u}} {names : Subsignature K T.si
   have h := congrArg (cast ((B.carrier_eq k).trans (A.carrier_eq k).symm)) point
   simpa only [cast_cast, cast_eq] using h
 
+/-- Lift an endpoint isomorphism for Theorem 7.6 using its forward fixed-carrier condition and the
+inverse law. -/
 private def restoreFixedIso {T : Theory.{u}} {names : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T names D} (a : A.model ≅ B.model)
     (fixed : FixedModel.FixesCarriers A B a.hom) : A ≅ B where
@@ -49,6 +57,8 @@ private def restoreFixedIso {T : Theory.{u}} {names : Subsignature K T.signature
   hom_inv_id := FixedModel.Hom.ext a.hom_inv_id
   inv_hom_id := FixedModel.Hom.ext a.inv_hom_id
 
+/-- For Theorem 7.6, forgetting the lift of a carrier-fixing isomorphism recovers the model
+comparison used in the square. -/
 private theorem restoreFixedIso_forget {T : Theory.{u}} {names : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T names D} (a : A.model ≅ B.model)
     (fixed : FixedModel.FixesCarriers A B a.hom) :
@@ -56,6 +66,8 @@ private theorem restoreFixedIso_forget {T : Theory.{u}} {names : Subsignature K 
   apply Iso.ext
   rfl
 
+/-- Fixed-map extensionality recovers the original endpoint isomorphism after forgetting and
+restoring its fixed data in Theorem 7.6. -/
 private theorem restoreFixedIso_recover {T : Theory.{u}} {names : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T names D} (a : A ≅ B)
     (fixed : FixedModel.FixesCarriers A B (FixedModel.forget.mapIso a).hom) :
@@ -64,6 +76,8 @@ private theorem restoreFixedIso_recover {T : Theory.{u}} {names : Subsignature K
   apply FixedModel.Hom.ext
   rfl
 
+/-- In Theorem 7.6, equality with a forgotten endpoint comparison identifies the lift independently
+of the proof of carrier fixation. -/
 private theorem restoreFixedIso_of_eq {T : Theory.{u}} {names : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T names D} (a : A.model ≅ B.model) (e : A ≅ B)
     (fixed : FixedModel.FixesCarriers A B a.hom) (same : a = FixedModel.forget.mapIso e) :
@@ -91,6 +105,8 @@ structure IsLiteralFixedComparison (f : P ⟶ Q) (D : Structure K)
   fixesTarget : FixedModel.FixesCarriers (readTarget f D C) (readTarget f D C')
     (removeIdentityState _ targetIdentity (literalTotalReadback f D g).val.2.2.2).hom
 
+/-- Given the inserted four components in Theorem 7.6, cancel the source pullback unit to recover
+the source isomorphism. -/
 private theorem removeSourceState_of_eq {S T : Theory.{u}} {A A' : Model S} {B B' : Model T}
     (d : SetTotalComparisonData (TotalModel.ofModel S A) (TotalModel.ofModel T B)
       (TotalModel.ofModel S A') (TotalModel.ofModel T B'))
@@ -101,6 +117,8 @@ private theorem removeSourceState_of_eq {S T : Theory.{u}} {A A' : Model S} {B B
   subst d
   exact removeIdentityState_recover a identity
 
+/-- Given the inserted four components in Theorem 7.6, cancel the target pullback unit to recover
+the target isomorphism. -/
 private theorem removeTargetState_of_eq {S T : Theory.{u}} {A A' : Model S} {B B' : Model T}
     (d : SetTotalComparisonData (TotalModel.ofModel S A) (TotalModel.ofModel T B)
       (TotalModel.ofModel S A') (TotalModel.ofModel T B'))
@@ -111,6 +129,8 @@ private theorem removeTargetState_of_eq {S T : Theory.{u}} {A A' : Model S} {B B
   subst d
   exact removeIdentityState_recover b identity
 
+/-- For a literal mixed isomorphism in Theorem 7.6, expose both theory identities and endpoint units
+to check the fixed conditions. -/
 private theorem literalMappedData (f : P ⟶ Q) (D : Structure K)
     {C C' : ComparisonFixedModel f D} (e : C ≅ C') :
     (literalTotalReadback f D (literalTotalComparison f D e)).val =
@@ -151,6 +171,8 @@ def literalTotalReadTarget (f : P ⟶ Q) (D : Structure K)
   restoreFixedIso (removeIdentityState _ fixed.targetIdentity
     (literalTotalReadback f D g).val.2.2.2) fixed.fixesTarget
 
+/-- With both theory components equal to identities, reinserting the pullback units reconstructs the
+dependent comparison tuple in Theorem 7.6. -/
 private theorem reinsertData {S T : Theory.{u}} {A A' : Model S} {B B' : Model T}
     (d : SetTotalComparisonData (TotalModel.ofModel S A) (TotalModel.ofModel T B)
       (TotalModel.ofModel S A') (TotalModel.ofModel T B'))
@@ -172,6 +194,8 @@ private theorem reinsertData {S T : Theory.{u}} {A A' : Model S} {B B' : Model T
           (TotalModel.ofModel S A') (TotalModel.ofModel T B')) = _
   simp only [Iso.trans_assoc, Iso.symm_self_id, Iso.trans_refl]
 
+/-- The literal fixed conditions in Theorem 7.6 let the two decoded endpoint lifts recover all four
+components of the total comparison. -/
 private theorem literalDecodedData (f : P ⟶ Q) (D : Structure K)
     {C C' : ComparisonFixedModel f D}
     {g : (literalTotal f D C).toCore ⟶ (literalTotal f D C').toCore}

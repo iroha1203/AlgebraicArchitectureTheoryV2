@@ -21,7 +21,8 @@ variable {K : Signature.{u}} {P Q : PrimitivePresentation.{u}}
   {U U' : DeclarationContext P} {V V' : DeclarationContext Q}
   {I : Interpretation P.theory Q.theory}
 
-/-- 構成7.5。支持条件と共有名が指定された一つの制限解釈の商。 -/
+/-- Construction 7.5 pair constructor. Support gives the restricted representative and the shared
+naming triangle places its class in the fixed theory category. -/
 def arrowOfPair (a : Subsignature K (Selected.signature U)) (b : Subsignature K (Selected.signature V))
     (s : RepresentativeSupported I U V)
     (kept : a.val.ambientHom ≫ Theory.ofInterpretation s.restrictedInterpretation = b.val.ambientHom) :
@@ -40,7 +41,8 @@ local notation "f₁" => arrowOfPair (retainedContextNames u₀ a) (retainedCont
 local notation "L₀" => retainedContextFixedRestriction u₀ a D
 local notation "L₁" => retainedContextFixedRestriction u₁ b D
 
-/-- 構成7.5。共有名を固定した関手の等式を元のモデルへの忘却で反映する。 -/
+/-- Theorem 7.6 Set helper. The reduct equality is proof data, so the two restriction functors can
+be compared on ordinary models and maps. -/
 private theorem forget_injective {C : Type*} [Category* C] {T : Theory.{u}}
     {n : Subsignature K T.signature} {D : Structure K}
     {F G : C ⥤ FixedModel T n D} (same : F ⋙ FixedModel.forget = G ⋙ FixedModel.forget) : F = G := by
@@ -54,7 +56,8 @@ private theorem forget_injective {C : Type*} [Category* C] {T : Theory.{u}}
   apply (FixedModel.forget (T := T) (names := n) (data := D)).map_injective
   simpa only [Functor.map_comp, eqToHom_map] using Functor.congr_hom same f
 
-/-- 定理7.6。小さい対と大きい対の元の翻訳から、任意の状態射の制限正方形を導く。 -/
+/-- Theorem 7.6 pair square. Compare the same representative at two supported context pairs after
+forgetting the common fixed reduct. -/
 theorem pair_square :
     ClosedFixedTheory.pullback D f₁ ⋙ L₀ = L₁ ⋙ ClosedFixedTheory.pullback D f₀ := by
   apply forget_injective
@@ -76,7 +79,8 @@ theorem pair_square :
       change FixedModel.forget ⋙ (w ⋙ q) = L₁ ⋙ (FixedModel.forget ⋙ q)
       rw [← Functor.assoc, ← Functor.assoc, retainedContextFixedRestriction_forget]
 
-/-- 定理7.6。任意の支持付き文脈対で、両端の同型と状態射を同時に制限する。 -/
+/-- Theorem 7.6 pair transport. The pullback square for the two inclusions aligns the restricted
+state target and transports all comma comparisons. -/
 def pairTransport :
     Core (FixedPrimitiveChange.NativeComma (ClosedFixedTheory.pullback D f₁)) ⥤
       Core (FixedPrimitiveChange.NativeComma (ClosedFixedTheory.pullback D f₀)) :=
@@ -84,12 +88,14 @@ def pairTransport :
 
 local notation "T₀₁" => pairTransport D u₀ u₁ a b s t small large
 
-/-- 定理7.6。両端のモデルを独立に制限した後、完全な混合表示を復元する。 -/
+/-- Theorem 7.6 pair restriction. Reconstruct the mixed model from the restricted comma data using
+only the chosen interpretation and its supported pairs. -/
 def pairRestriction :
     Core (ComparisonFixedModel f₁ D) ⥤ Core (ComparisonFixedModel f₀ D) :=
   FixedPrimitiveChange.presentTransport (comparisonCoreEquivalence f₁ D) (comparisonCoreEquivalence f₀ D) T₀₁
 
-/-- 定理7.6。固定解釈に対する任意の支持付き文脈対で評価の正方形が可換になる。 -/
+/-- Theorem 7.6 pair evaluation. The counit for the smaller pair compares evaluation before and
+after the two endpoint restrictions. -/
 def pairEvaluation :
     pairRestriction D u₀ u₁ a b s t small large ⋙ (comparisonCoreEquivalence f₀ D).functor ≅
       (comparisonCoreEquivalence f₁ D).functor ⋙ T₀₁ :=

@@ -32,6 +32,8 @@ def mixedPaths :=
   (fixedCoefficientContextPaths chosen support reduction.op (A := data) (B := reducedData) rfl 1).app
     oneEdgePath
 
+/-- Evaluate the original one-edge observation path with its fixed datum to test mixed transport in
+degree one of Theorem 7.7. -/
 private abbrev originalSimplex : FixedNerve chosen names (R := op base) data 1 :=
   (fixedRawPathsEquivalence chosen names data 1).functor.obj oneEdgePath
 
@@ -58,6 +60,8 @@ structure ComponentEvaluation {C : Type*} [Category* C] (X Y : C) where
   native : X ≅ Y
   agrees : raw = native
 
+/-- Evaluate an equality of natural isomorphisms at the chosen path to compare both component maps
+in Theorem 7.7. -/
 private def evaluateComponent {C D : Type*} [Category* C] [Category* D]
     {F G : C ⥤ D} {α β : F ≅ G} (X : C) (h : α = β) :
     ComponentEvaluation (F.obj X) (G.obj X) :=

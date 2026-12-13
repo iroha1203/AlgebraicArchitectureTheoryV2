@@ -14,11 +14,17 @@ open SHIGURE.SemanticChanges.TensorTheory (ComparisonWitness comp_names_inner_to
 open SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample
   (mergedSignature mergedModel)
 
+/-- Use the rational identity algebra in Setup 7.1 to compare the zero source domain with the full
+target domain. -/
 private abbrev scalars := CommAlgCat.of ℚ ℚ
 
+/-- Add a unary partial map from state to value to test the two domain clauses of Construction 7.5
+alongside both reads. -/
 private abbrev sourceSignature : Signature :=
   { TensorTheory.TensorObservationExample.signature with Partial := Unit, partialArity := fun _ => ⟨[true], false⟩ }
 
+/-- Give the merged sort a unary partial endomorphism so the translation in Setup 7.1 retains the
+source arity. -/
 private abbrev targetSignature : Signature :=
   { mergedSignature with Partial := Unit, partialArity := fun _ => ⟨[()], ()⟩ }
 
@@ -30,6 +36,8 @@ def sourceTheory : Presentation ℚ := RawShared.presentation sourceSignature
 single sort, with no required Laws. -/
 def targetTheory : Presentation ℚ := RawShared.presentation targetSignature
 
+/-- Identity names retain all source declarations when checking the translated observation of
+Construction 7.5. -/
 private abbrev sourceNames : SignatureNames sourceSignature sourceTheory.signature :=
   SignatureNames.identity sourceSignature
 
@@ -50,6 +58,8 @@ def mergedNames : SignatureNames sourceSignature targetTheory.signature where
 operation to the target's declared partial operation. -/
 def mergingProgram : Interpretation sourceTheory targetTheory := RawShared.namesInterpretation mergedNames
 
+/-- Composition with identity names leaves each translated read unchanged, giving the derivations
+needed for Construction 7.5. -/
 private def mergingComparison :
     ComparisonWitness (mergingProgram.comp (RawShared.namesInterpretation sourceNames)).program
       (RawShared.namesInterpretation mergedNames).program := by
@@ -89,8 +99,12 @@ def targetModel : Models targetTheory scalars where
   property := ⟨fun _ => universallyInjective_of_retraction _ Submodule.topEquiv.symm.toLinearMap
     (LinearMap.ext fun x => Submodule.topEquiv.symm_apply_apply x), fun l => nomatch l⟩
 
+/-- Pull back the one-sort target along the merging interpretation of Setup 7.1 to type the
+specified state map. -/
 private abbrev pulledModel : Models sourceTheory scalars := (pullback mergingProgram scalars).obj targetModel
 
+/-- The translation by names in Setup 7.1 reduces the pulled-back total operations to restrictions
+for the projection proof. -/
 private theorem target_total :
     pulledModel.obj.toTensorStructure = targetModel.obj.toTensorStructure.restrict mergedNames := by
   change TensorTheory.structurePullback
@@ -103,6 +117,8 @@ private theorem target_total :
       TensorTheory.structurePullback t.toSubstitution targetModel.obj.toTensorStructure) named).trans
     (structurePullback_ofNames mergedNames targetModel.obj.toTensorStructure)
 
+/-- Use first projection on states and identity on values to preserve both total reads before
+checking partiality in Construction 7.5. -/
 private def firstProjection : sourceModel.obj.toTensorStructure ⟶ pulledModel.obj.toTensorStructure where
   onSort s := TensorTheory.TensorObservationExample.mergingNative.hom.onSort s
   preservesTotal o x := by
@@ -125,6 +141,8 @@ private def firstProjection : sourceModel.obj.toTensorStructure ⟶ pulledModel.
     cases o <;> rfl
   preservesQuantity q := nomatch q
 
+/-- The bottom source domain reduces both partial preservation equations in Construction 7.5 to
+linearity at zero. -/
 private theorem domain_input_zero (p : sourceTheory.Partial) (x : sourceModel.obj.dom p) : x = 0 := by
   apply Subtype.ext
   exact (show x.val = 0 from x.property)
@@ -169,6 +187,8 @@ def valueNames : Subsignature TensorTheory.TensorObservationExample.valueSignatu
 /-- The specified fixed value model read from the original source. -/
 def valueData := (fixedReduct valueNames scalars).obj sourceModel
 
+/-- Since the value signature has no operations or relations, carrier equality identifies the two
+fixed diagrams of Construction 7.5. -/
 private theorem value_eq {A B : TensorDomainStructure.Diagrams ℚ TensorTheory.TensorObservationExample.valueSignature}
     (carriers : A.carrier = B.carrier) : A = B := by
   cases A with

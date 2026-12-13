@@ -21,6 +21,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Select the algebra of a rooted extension for the identity scalar comparison on its fixed paths
+in Theorem 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "evaluatePaths[" S "," n "]" =>

@@ -19,7 +19,8 @@ open CategoryTheory SHIGURE.ConstrainedChanges TensorTheory.Specified.RawComplet
 
 /-- Use one theory to isolate the comparison in Theorem 7.7. -/
 private abbrev Point := Discrete PUnit.{1}
-/-- The inhabited theory supplies an actual vertex. -/
+/-- Theorem 7.7 detection fixture. The unique object of the discrete singleton supplies a vertex for
+an identity path on which to test comparisons. -/
 private abbrev point : Point := Discrete.mk PUnit.unit
 /-- The constant family makes all changes of coefficients identities. -/
 private abbrev family := ((Functor.const Point).obj (Cat.of Type)).toPseudoFunctor'
@@ -40,7 +41,8 @@ private def square : RetainedFamilyDiagram (FamilyComparison.identity family) (�
   retained := fun _ => ⟨rfl, rfl⟩
   native := fun _ => ⟨rfl, rfl⟩
 
-/-- Every input receives the same two-element type. -/
+/-- Theorem 7.7 detection fixture. The constant Boolean functor admits a nontrivial natural swap
+while all four actions in the square stay fixed. -/
 private abbrev mark : Point ⥤ Type := (Functor.const Point).obj Bool
 
 /-- The nontrivial permutation is natural for this constant functor. -/
@@ -49,7 +51,8 @@ private def swap : mark ≅ mark :=
     Equiv.toIso (⟨Bool.not, Bool.not, Bool.not_not, Bool.not_not⟩ : Bool ≃ Bool))
     (by intro i j f; funext x; rfl)
 
-/-- Read the two vertices of the input chain. -/
+/-- Theorem 7.7 path test. Lift the Boolean marking to degree one so the first vertex can
+distinguish a swapped comparison from the identity. -/
 private abbrev viewPath := changeNerveMap mark 1
 /-- The single identity edge detects a change even at its first vertex. -/
 private def input : ChangeNerveGroupoid Point 1 :=

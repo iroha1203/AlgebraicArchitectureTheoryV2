@@ -14,6 +14,8 @@ noncomputable def modFourPath :=
   (rootedRawPathCoefficient theories.{0} names (@representative) (@representative_eq)
     (@sharedWitness) sharedData reduceFour 2).obj path
 
+/-- Keep the integral theory diagram fixed while reading adjacent edges through both nonflat
+reductions in Theorem 7.7. -/
 private abbrev integralTheories := theories.{0}
 
 local notation "adjacentReadout[" f "," X "," i "]" =>

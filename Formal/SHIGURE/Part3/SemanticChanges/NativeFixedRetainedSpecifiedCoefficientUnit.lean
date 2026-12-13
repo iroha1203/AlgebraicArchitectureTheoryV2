@@ -13,7 +13,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
   (A : ChosenContextInterpretations.{u,j,h,x} k J) (U : A.ContextFamily)
   (names : ∀ i, Subsignature K (A.presentation i).signature)
 
-/-- 各iの実共有preimageから元空Law共有presentationへの名前包含。 -/
+/-- Setting 7.1 unit helper. The preimage inclusion into the Law-free shared signature identifies
+the reduct on which to check the scalar unit. -/
 private abbrev nativePreimageNames (i : J) :=
   RetainedPointwise.Specified.sharedNames (K := RawShared.presentation (k := k) K)
     (names i) (U.val i)
@@ -92,11 +93,13 @@ theorem nativeUnitChanges_left (i : J) (R : CommAlgCat.{u} k) (data : Admissible
     ((nativeUnitChanges A U names i R data).hom.app Z).iso.hom.left =
       (scalarUnit (U.val i).selected R).hom.app Z.of.left.val := rfl
 
-/-- 全有限長のunit比較を既changeNerveMapIsoから生成する。 -/
+/-- Theorem 7.7 unit construction. An admissible shared diagram supplies the fixed fiber unit lifted
+by the nerve at each degree. -/
 def nativeUnitNerve (i : J) (R : CommAlgCat.{u} k) (data : AdmissibleDiagrams R K) (n : ℕ) :=
   changeNerveMapIso (nativeUnitAt A U names i R data) n
 
-/-- 各chainの全vertexで元native scalarUnit成分をそのまま読む。 -/
+/-- Theorem 7.7 vertex rule. The lifted unit acts through the native scalar unit on the selected
+model underlying that vertex. -/
 theorem nativeUnitNerve_component (i : J) (R : CommAlgCat.{u} k)
     (data : AdmissibleDiagrams R K) (n : ℕ)
     (Z : ChangeNerveGroupoid (Models A U names R data.obj i) n) (v : Fin (n + 1)) :

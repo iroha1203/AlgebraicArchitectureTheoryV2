@@ -36,6 +36,8 @@ private theorem fiberObjectTransport_eqToIso {C D : Type*} [Category C] [Categor
   apply Iso.ext
   rfl
 
+/-- For equal functors into a fixed fiber, identify pointwise transport with the natural comparison
+component used in Setting 7.1. -/
 private theorem fiberObjectTransport_hom_app {C D B : Type*}
     [Category C] [Category D] [Category B] {q : D ⥤ B} {d : B}
     {F G : C ⥤ q.Fiber d} (fixed : F = G) (X : C)

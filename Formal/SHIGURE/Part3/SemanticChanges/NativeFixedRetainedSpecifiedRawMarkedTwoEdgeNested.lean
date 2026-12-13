@@ -15,6 +15,8 @@ def partialContext : Specified.Context theory :=
     relations := ∅
     relationInputs := fun r => False.elim r.property }
 
+/-- Drop the relation while keeping the partial operation and original program witnesses to test
+proper restriction in Setting 7.1. -/
 private def partialContexts : chosen.ContextFamily :=
   ⟨fun _ => partialContext, {
     representative := fun f => {
@@ -27,6 +29,8 @@ private def partialContexts : chosen.ContextFamily :=
     identificationRight a := nomatch a
     identification a := nomatch a }⟩
 
+/-- The empty relation set and unchanged total and partial declarations give the context inclusion
+for the nested path test in Theorem 7.7. -/
 private theorem inside : partialContexts ≤ contexts := by
   intro i
   exact ⟨le_rfl, Set.empty_subset _, Set.Subset.rfl⟩
@@ -37,6 +41,8 @@ theorem nestedRetainsPartial :
       () ∈ (partialContexts.val index).partials :=
   ⟨Set.mem_univ _, Set.notMem_empty _, Set.mem_univ _⟩
 
+/-- The smaller context keeps the total declarations, so the original shared comparison trees still
+supply support in Setting 7.1. -/
 private theorem partialTrees {i l : Index} (f : i ⟶ l) :
     ComparisonSupported (kept f)
       (RetainedPointwise.Specified.RawPullbacks.rawContext (sharedNames i) (partialContexts.val i)).total

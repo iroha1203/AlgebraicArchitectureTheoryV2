@@ -14,8 +14,12 @@ variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
   (I : J ⥤ ClosedFixedTheory K) (D : Structure K)
   (B : Type b) [Category.{bh} B]
 
+/-- Evaluate raw paths at the given theory diagram and fixed structure to compare nominal Set
+coefficient actions in Theorem 7.7. -/
 private abbrev pathEvaluation (n : ℕ) := (rawPathsEquivalence I D n).functor
 
+/-- Obtain full faithfulness from the path equivalence to lift the nominal coefficient unit and
+compositor in Theorem 7.7. -/
 private def pathEvaluationFull (n : ℕ) : (pathEvaluation I D n).FullyFaithful :=
   Functor.FullyFaithful.ofFullyFaithful (pathEvaluation I D n)
 
@@ -63,13 +67,19 @@ namespace NamedContext
 variable {S : ChosenInterpretations.{u} J} {U V : (NamedContext S K)ᵒᵖ}
   (f : U ⟶ V)
 
+/-- Apply the nerve diagram to the given opposite context arrow for the semantic side of the mixed
+square in Theorem 7.7. -/
 private abbrev nerveTransport (n : ℕ) :=
   ((nerveRows D n).map f).toFunctor
 
+/-- Specialize full faithfulness to a named context's theory index to lift the mixed comparison of
+Theorem 7.7. -/
 private def namedEvaluationFull (X : (NamedContext S K)ᵒᵖ) (n : ℕ) :
     (contextPathEvaluation D X n).FullyFaithful :=
   pathEvaluationFull X.unop.theoryIndex D n
 
+/-- Use the nominal coefficient evaluation square at a chosen named context as a factor in both
+pastes of Theorem 7.7. -/
 private abbrev namedCoefficientNaturality (X : (NamedContext S K)ᵒᵖ)
     {Q Q' : B} (v : Q ⟶ Q') (n : ℕ) :
     coefficientPaths X.unop.theoryIndex D B v n ⋙ contextPathEvaluation D X n ≅
@@ -86,6 +96,8 @@ def coefficientContextNerve {Q Q' : B} (v : Q ⟶ Q') (n : ℕ) :
     (Functor.rightUnitor (nerveTransport D f n)).symm ≪≫
     (Functor.isoWhiskerLeft (nerveTransport D f n) (coefficientNerveId V.unop.theoryIndex D B v n)).symm
 
+/-- Paste the coefficient square at the source with the given named restriction to evaluate the
+first route in Theorem 7.7. -/
 private def coefficientThenContext {Q Q' : B} (v : Q ⟶ Q') (n : ℕ) :=
   EvaluatedTransport.paste
     (E₀ := contextPathEvaluation D U n) (E₁ := contextPathEvaluation D U n)
@@ -94,6 +106,8 @@ private def coefficientThenContext {Q Q' : B} (v : Q ⟶ Q') (n : ℕ) :=
     (M := coefficientNerve U.unop.theoryIndex D B v n) (N := nerveTransport D f n)
     (namedCoefficientNaturality D B U v n) (contextPathNaturality D f n)
 
+/-- Paste named restriction with the coefficient square at the target to evaluate the opposite route
+in Theorem 7.7. -/
 private def contextThenCoefficient {Q Q' : B} (v : Q ⟶ Q') (n : ℕ) :=
   EvaluatedTransport.paste
     (E₀ := contextPathEvaluation D U n) (E₁ := contextPathEvaluation D V n)

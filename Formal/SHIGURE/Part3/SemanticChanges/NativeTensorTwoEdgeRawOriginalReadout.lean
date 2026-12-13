@@ -10,6 +10,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdg
 
 open CategoryTheory TensorRealization NamedDataIso NativeFixedTotalGate
 
+/-- Include the fiber over the rooted integral datum to compare the evaluated raw path with the
+original chain in Theorem 7.7. -/
 private noncomputable abbrev rootInclusion := ambientInclusion scalars (rootedData sharedData integral)
 
 /-- The reconstructed primitive path included in the actual original total category. -/

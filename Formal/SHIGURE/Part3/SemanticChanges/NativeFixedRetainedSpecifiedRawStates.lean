@@ -36,9 +36,13 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (A.rep f).partialOp ((names i).val.onPartial p) = (names l).val.onPartial p)
   (R : CommAlgCat.{u} k) (data : TensorDomainStructure.Diagrams R K)
 
+/-- Restrict the chosen representative using its context support to specify the translation for
+primitive state maps in Construction 7.5. -/
 private abbrev rawRepresentative {i l : J} (f : i ⟶ l) :=
   restrictRepresentative (A.rep f) (U.val i) (U.val l) (U.property.representative f)
 
+/-- Use the retained names at the source theory to test the shared identity on each primitive state
+map in Construction 7.5. -/
 private abbrev rawNamedReduct (i : J) :=
   fixedReduct (P := (U.val i).selected)
     (RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K)

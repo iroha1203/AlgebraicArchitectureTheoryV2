@@ -15,9 +15,15 @@ namespace SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample.Indexed
 
 open CategoryTheory TensorRealization FixedRetained
 
+/-- Start the two-edge example of Theorem 7.7 over the rational polynomial algebra so evaluation at
+zero gives a nonflat scalar change. -/
 private abbrev polynomials : CommAlgCat.{0} ℚ := CommAlgCat.of ℚ (Polynomial ℚ)
+/-- Extend the original fixed value data to polynomial coefficients for the retained path in Theorem
+7.7. -/
 private noncomputable abbrev polynomialDatum := (fixedDataChange polynomialCoefficients).obj valueData
 
+/-- Use the degree-two equivalence of Theorem 7.7 in the supported upper context to recover
+primitive records of the merged arrow followed by an identity. -/
 private noncomputable abbrev polynomialPathEvaluation :=
   retainedRawPathsEquivalence identifications names (@kept) upper (@trees upper)
     polynomials polynomialDatum 2
@@ -68,34 +74,60 @@ namespace SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples
 open CategoryTheory
 
 
+/-- Choose a one-object discrete source so the face test for Theorem 7.7 has an explicit inhabited
+chain. -/
 private abbrev Point : Type := Discrete PUnit.{1}
+/-- Send the unique object to Bool by a constant functor to make a change of vertex comparison
+detectable in Theorem 7.7. -/
 private def mark : Point ⥤ Type := (Functor.const Point).obj Bool
+/-- Use the Boolean swap on the constant functor to perturb just one degree of the comparison in
+Theorem 7.7. -/
 private def flip : mark ≅ mark := NatIso.ofComponents (fun _ => (Equiv.swap false true).toIso) (by
   intro x y f
   change 𝟙 Bool ≫ _ = _ ≫ 𝟙 Bool
   rw [Category.id_comp, Category.comp_id])
 
+/-- Take identity evaluation on the point nerve so the face test in Theorem 7.7 uses the original
+source chain. -/
 private abbrev pointEvaluation (n : ℕ) : ChangeNerveGroupoid Point n ≌ ChangeNerveGroupoid Point n :=
   CategoryTheory.Equivalence.refl
+/-- Take identity evaluation on the nerve of types to detect the Boolean swap directly in the target
+of Theorem 7.7. -/
 private abbrev boolEvaluation (n : ℕ) : ChangeNerveGroupoid Type n ≌ ChangeNerveGroupoid Type n :=
   CategoryTheory.Equivalence.refl
+/-- Apply the constant Boolean functor vertexwise to provide the two identical transport routes
+tested in Theorem 7.7. -/
 private abbrev action (n : ℕ) := changeNerveMap mark n
+/-- Use identity evaluations to give the unchanged transport square for the face comparison in
+Theorem 7.7. -/
 private abbrev read (n : ℕ) : action n ⋙ (boolEvaluation n).functor ≅ (pointEvaluation n).functor ⋙ action n :=
   Iso.refl _
+/-- Select the zeroth coface from degree zero to one to test how the perturbed comparison restricts
+to a vertex in Theorem 7.7. -/
 private abbrev face : SimplexCategory.mk 0 ⟶ SimplexCategory.mk 1 := SimplexCategory.δ 0
+/-- Take the constant one-edge chain at the unique point to witness failure of the face equation in
+Theorem 7.7. -/
 private def pointPath : ChangeNerveGroupoid Point 1 :=
   ⟨(Functor.const (Fin 2)).obj (Discrete.mk PUnit.unit)⟩
 
+/-- Postcompose a given comparison with the Boolean swap only in degree zero to test the need for
+face compatibility in Theorem 7.7. -/
 private def changeAtZero (good : ∀ n, action n ≅ action n) (n : ℕ) : action n ≅ action n :=
   if n = 0 then good n ≪≫ changeNerveMapIso flip n else good n
 
+/-- Keep the comparison on one-edge chains unchanged so the test of Theorem 7.7 isolates its altered
+vertex component. -/
 private theorem changeAtZero_one (good : ∀ n, action n ≅ action n) : changeAtZero good 1 = good 1 := by
   simp only [changeAtZero, Nat.one_ne_zero, if_false]
 
+/-- Cancel a common invertible suffix from two pasted comparisons to isolate the vertex equation in
+the test of Theorem 7.7. -/
 private theorem cancelRightIso {C : Type*} [Category C] {A B C' : C} {a b : A ≅ B} {tail : B ≅ C'}
     (h : a ≪≫ tail = b ≪≫ tail) : a = b :=
   Iso.ext ((cancel_mono tail.hom).mp (congrArg Iso.hom h))
 
+/-- Evaluate the selected face on the constant path at false to detect the added degree-zero swap in
+the test of Theorem 7.7. -/
 private theorem changedFace_ne (good : ∀ n, action n ≅ action n) :
     Functor.isoWhiskerLeft (evaluatedSimplexMap pointEvaluation face) (changeAtZero good 0) ≠
       Functor.isoWhiskerLeft (evaluatedSimplexMap pointEvaluation face) (good 0) := by
@@ -114,6 +146,8 @@ private theorem changedFace_ne (good : ∀ n, action n ≅ action n) :
   change true = false at values
   exact Bool.noConfusion values
 
+/-- Use the identity of the constant Boolean functor to supply a coherent comparison before the
+degree-zero perturbation in Theorem 7.7. -/
 private abbrev ordinaryGood := evaluatedTransportComparison pointEvaluation boolEvaluation (Iso.refl mark) action action read read
 
 /-- A comparison that exchanges the two values only at degree zero fails along a
@@ -138,7 +172,11 @@ theorem changedComparison_fails_raw_laws :
     exact changedFace_ne ordinaryGood (cancelRightIso (h.symm.trans ordinary))
   exact ⟨fails, fun h => fails h⟩
 
+/-- Insert identity transport on the point nerve as the first stage of the mixed comparison test in
+Theorem 7.7. -/
 private abbrev deferStep (n : ℕ) := 𝟭 (ChangeNerveGroupoid Point n)
+/-- Identify the inserted identity stage with its evaluation by reflexivity to test the mixed
+pasting law of Theorem 7.7. -/
 private abbrev deferRead (n : ℕ) : deferStep n ≅ (pointEvaluation n).functor ⋙ changeNerveMap (𝟭 Point) n :=
   Iso.refl _
 /-- The same single-degree swap fails for the mixed comparison in the common

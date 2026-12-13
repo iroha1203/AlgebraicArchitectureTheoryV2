@@ -12,6 +12,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory Opposite TensorRealization
 
+/-- Combine compatibility with the full subcategory inclusions and the native forgetful square to
+read a later coefficient stage in Setting 7.1. -/
 private theorem lift_stage_forget {C D E F : Type*}
     [Category C] [Category D] [Category E] [Category F]
     {P : ObjectProperty C} {Q : ObjectProperty D}

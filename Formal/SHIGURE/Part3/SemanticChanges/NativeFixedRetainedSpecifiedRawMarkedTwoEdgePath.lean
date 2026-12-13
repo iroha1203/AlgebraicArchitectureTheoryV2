@@ -35,7 +35,8 @@ abbrev SourceTotal :=
   FixedRetained.Total chosen contexts sharedNames (@kept) (@sharedTrees) (@keptRelations)
     (@keptPartials) fourScalars sourceData
 
-/-- The original vertex read from the fixed model. -/
+/-- Theorem 7.7 marked example. Pair the retained source model with its theory index to start the
+two noninvertible total changes. -/
 def sourceVertex : SourceTotal := ⟨index, sourceModel⟩
 
 /-- The actual original total arrow, with the canonical comparison at the original index. -/
@@ -44,10 +45,14 @@ def sourceEdge (a : fourScalars) : sourceVertex ⟶ sourceVertex :=
     (FixedRetained.rows chosen contexts sharedNames (@kept) (@sharedTrees)
       (@keptRelations) (@keptPartials) fourScalars sourceData) index (sourceState a)
 
+/-- Package any composable pair as a two-simplex to exhibit the marked noninvertible edges in
+Theorem 7.7. -/
 private def twoEdges {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) : ChangeNerveGroupoid C 2 :=
   ⟨ComposableArrows.mk₂ f g⟩
 
+/-- Read the two successor arrows of this simplex to verify the original marked pair before
+transport in Theorem 7.7. -/
 private theorem twoEdges_adjacent {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) :
     changeNerveEdge (twoEdges f g) 0 1 (by decide) = f ∧
@@ -66,6 +71,8 @@ theorem originalChain_adjacent :
 /-- The original marked model is the middle vertex of the actual chain. -/
 theorem originalChain_middle : originalChain.of.obj (1 : Fin 3) = sourceVertex := rfl
 
+/-- Use the shared derivations and retained relation and partial names modulo four to recover a raw
+path from the chain in Theorem 7.7. -/
 private def sourcePresentation :=
   FixedRetained.rawPathsEquivalence chosen contexts sharedNames (@kept) (@sharedTrees)
     (@keptRelations) (@keptPartials) fourScalars sourceData 2

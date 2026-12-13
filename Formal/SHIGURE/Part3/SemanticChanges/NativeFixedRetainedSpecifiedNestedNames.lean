@@ -24,12 +24,18 @@ theorem rawContext_mono (n : Subsignature K P.signature) {U V : Context P} (h : 
   | quantity q => exact shared.1 hd
   | law l => exact nomatch l
 
+/-- Trace each retained declaration into the selected signature for the nested naming square of
+Construction 7.5. -/
 private abbrev retainedNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K) n U
 
+/-- Trace the same declarations into the shared signature to compare their names before and after
+restriction in Construction 7.5. -/
 private abbrev sharedNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.Specified.sharedNames (K := RawShared.presentation (k := k) K) n U
 
+/-- Compose the two inclusions on total signatures to view the shared preimage inside the original
+Tensor theory in Setting 7.1. -/
 private abbrev retainedAmbientContext (n : Subsignature K P.signature) (U : Context P) :
     TensorTheory.Context P.totalTheory where
   selected := (rawContext n U).total.selected
@@ -45,6 +51,8 @@ private abbrev retainedAmbientContext (n : Subsignature K P.signature) (U : Cont
   injectiveLaw := fun {l _} _ => nomatch l
   law_eq l := nomatch l
 
+/-- Use the defining membership of retained declarations to obtain the inclusion into the total
+context required by Setting 7.1. -/
 private theorem retainedAmbientInside (n : Subsignature K P.signature) (U : Context P) :
     retainedAmbientContext n U ≤ U.total := by
   intro d present
@@ -98,6 +106,8 @@ private theorem retainedAmbientQuantity (n : Subsignature K P.signature) (U : Co
   exact TensorTheory.Context.namesOfLE_quantity (U := retainedAmbientContext n U) (V := U.total)
     (retainedAmbientInside n U) q
 
+/-- Reduce the nested square and triangle of Construction 7.5 to agreement on sorts, totals,
+relations, partial operations and quantities. -/
 private theorem named_eq {B C : Signature.{u}} {f g : SignatureNames B C}
     (sorts : f.onSort = g.onSort) (totals : f.onTotal = g.onTotal)
     (relations : f.onRel = g.onRel) (partials : f.onPartial = g.onPartial)

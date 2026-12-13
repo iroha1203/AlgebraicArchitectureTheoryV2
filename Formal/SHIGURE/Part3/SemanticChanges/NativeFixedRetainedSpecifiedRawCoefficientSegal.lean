@@ -34,6 +34,8 @@ local notation "Target" =>
 local notation "action" =>
   originalSupportedCoefficientChange A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b
 
+/-- Use the path equivalence at the original supported context to compare Segal decompositions under
+coefficient change in Theorem 7.7. -/
 private abbrev sourcePathEvaluation (n : ℕ) :=
   FixedRetained.rawPathsEquivalence A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw n
 

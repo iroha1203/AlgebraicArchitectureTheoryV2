@@ -9,24 +9,31 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 open CategoryTheory
 open NativeFixedTotalGate (scalars)
 
+/-- Package two composable arrows of any category as a degree-two simplex for Theorem 7.7. -/
 private def ofEdges {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) : ChangeNerveGroupoid C 2 :=
   ⟨ComposableArrows.mk₂ f g⟩
 
+/-- For two composable arrows, read their composite from the inner face of the simplex in Theorem
+7.7. -/
 private theorem ofEdges_long {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) :
     changeNerveEdge (ofEdges f g) 0 2 (by decide) = f ≫ g := rfl
 
+/-- Recover both given arrows from the outer faces to check the tensor chain in Theorem 7.7. -/
 private theorem ofEdges_adjacent {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) :
     changeNerveEdge (ofEdges f g) 0 1 (by decide) = f ∧
     changeNerveEdge (ofEdges f g) 1 2 (by decide) = g :=
   ⟨rfl, rfl⟩
 
+/-- Identify the shared object of the given composable pair for the middle-vertex comparison in
+Theorem 7.7. -/
 private theorem ofEdges_middle {C : Type*} [Category C] {X Y Z : C}
     (f : X ⟶ Y) (g : Y ⟶ Z) : (ofEdges f g).of.obj 1 = Y := rfl
 
-/-- A chain of the two actual original fixed changes. -/
+/-- Theorem 7.7 tensor fixture. The two given fixed changes share a middle object, so they determine
+a degree-two chain with a readable composite. -/
 def originalChain : ChangeNerveGroupoid TwoEdgeFixedTotal 2 :=
   ofEdges positive secondEdge
 

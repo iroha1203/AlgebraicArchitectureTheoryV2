@@ -18,7 +18,8 @@ abbrev Index := NativeFixedTotalGate.Index.{0}
 /-- The integral coefficient algebra of the original specified model. -/
 abbrev scalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ ℤ
 
-/-- The single theory index of the original example. -/
+/-- Theorem 7.7 specified fixture. The singleton theory index lets both state changes vary
+independently of the interpretation label. -/
 def index : Index := ⟨PUnit.unit⟩
 
 /-- The original allowed theory index retains the actual specified presentation. -/

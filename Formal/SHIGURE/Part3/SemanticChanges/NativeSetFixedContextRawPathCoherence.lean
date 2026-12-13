@@ -45,6 +45,8 @@ def contextPathTransport (f : U ⟶ V) (n : ℕ) :
 abbrev contextPathEvaluation (U : (NamedContext S K)ᵒᵖ) (n : ℕ) :=
   (rawPathsEquivalence U.unop.theoryIndex D n).functor
 
+/-- Derive full faithfulness from evaluation at each named context to lift the nerve unit and
+compositor of Theorem 7.7 to raw paths. -/
 private def contextPathEvaluationFull (U : (NamedContext S K)ᵒᵖ) (n : ℕ) :
     (contextPathEvaluation D U n).FullyFaithful :=
   Functor.FullyFaithful.ofFullyFaithful (contextPathEvaluation D U n)

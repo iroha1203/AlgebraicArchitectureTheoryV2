@@ -30,7 +30,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 def copyingFamily : CoefficientTheoryFamily Schemeᵒᵖ Theory :=
   CopyingTheory.copyingRows.assemble CopyingTheory.copyingUnitNatural CopyingTheory.copyingCompNatural
 
-/-- The target affine scheme for reduction modulo two. -/
+/-- Base for the transport example of Theorem 8.12. The characteristic-two spectrum receives the
+copying diagram by pullback along the map induced by integer reduction modulo two. -/
 abbrev modTwoBase := Spec (CommRingCat.of (ZMod 2))
 
 /-- The actual coefficient morphism is induced by the original integer reduction ring map. -/

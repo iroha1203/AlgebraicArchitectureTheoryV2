@@ -23,6 +23,8 @@ def theory : Specified.Presentation ℤ where
   relInputs _ := [some true]
   partialArity _ := ⟨[some true], some true⟩
 
+/-- Use the unary tensor on the free sort over a given integer algebra to split the full domain
+inclusion in Setup 7.1. -/
 private abbrev Input (R : CommAlgCat.{0} ℤ) :=
   InputTensor R (fun _ : SortName => ModuleCat.of R R) [some true]
 
@@ -83,6 +85,8 @@ def sharedData (R : CommAlgCat.{0} ℤ) : AdmissibleDiagrams R NativeGateExample
 def fixedObject (R : CommAlgCat.{0} ℤ) :
     FixedModels (P := theory) keptNames R (sharedData R).obj := ⟨model R, rfl⟩
 
+/-- Independent scalings act identically on the retained sort, so the specified map qualifies as a
+fixed change in Construction 7.5. -/
 private theorem map_fixes (R : CommAlgCat.{0} ℤ) (a b : R) :
     NativeFixedReduct.Fixes (fixedReduct (P := theory) keptNames R) (fixedObject R) (fixedObject R)
       (nativeMap R a b) := by

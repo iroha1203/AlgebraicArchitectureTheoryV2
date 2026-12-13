@@ -11,6 +11,8 @@ open CategoryTheory TensorRealization
 /-- The selected partial is exactly the original unary partial. -/
 def selectedPartial : context.partials := ⟨(), Set.mem_univ _⟩
 
+/-- A matching list of renamed input sorts preserves the pure tensor of ones used to evaluate the
+marked partial in Construction 7.5. -/
 private theorem transport_ones {S : Signature.{0}} (f : S.SortType → theory.signature.SortType)
     (Γ : List S.SortType) (Δ : List theory.signature.SortType) (h : Γ.map f = Δ) :
     domainInputs (S := S) (readModel fourScalars).obj.toTensorStructure f Γ Δ h

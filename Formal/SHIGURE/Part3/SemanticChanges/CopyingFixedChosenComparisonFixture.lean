@@ -23,8 +23,12 @@ def presentation : PrimitivePresentation where
   laws := ⟨Empty, Empty.elim, Empty.elim⟩
   derived n := nomatch n
 
+/-- Use the identity interpretation of the two-sort theory for every arrow of the chosen family in
+Setting 7.1. -/
 private abbrev idRep := Interpretation.identity presentation.theory
 
+/-- Choose derivations in both directions from interpretation equivalence for the unit and
+composition witnesses of Setting 7.1. -/
 private def witness {a b : Interpretation presentation.theory presentation.theory}
     (same : a.Equivalent b) : ComparisonWitness (P := presentation) (Q := presentation) a b where
   sorts := same.onSort_eq
@@ -55,6 +59,8 @@ def chosen : ChosenInterpretations Index where
 identity and composition witnesses. -/
 abbrev declarations := DeclarationContext.full presentation
 
+/-- The full contexts contain every declaration used by a comparison witness, discharging the
+support checks of Setting 7.1. -/
 private theorem witnessSupported {a b : Interpretation presentation.theory presentation.theory}
     (w : ComparisonWitness (P := presentation) (Q := presentation) a b) :
     ComparisonSupported w declarations declarations where
@@ -94,6 +100,8 @@ def toOriginal : Interpretation selectedTheory PrimitiveComparisonExamples.theor
 /-- In the full context for Construction 7.5, sort `true` names the shared Boolean value. -/
 abbrev valueSort : selectedTheory.signature.SortType := ⟨true, Set.mem_univ _⟩
 
+/-- Embed the operation-free value signature in the selected theory to share its value sort in
+Construction 7.5. -/
 private def selectedNames : Subsignature valueSignature selectedTheory.signature :=
   ⟨{ onSort := fun _ => valueSort
      onTotal := Empty.elim
@@ -116,6 +124,8 @@ private def selectedNames : Subsignature valueSignature selectedTheory.signature
 /-- The same specified value sort is retained at the chosen index. -/
 abbrev names : SharedNames chosen ctx valueSignature := fun _ => selectedNames
 
+/-- Literal agreement on the sole value sort transfers the original fixed reduct through the full
+context of Construction 7.5. -/
 private theorem retainsNames : LiteralSharedSyntax toOriginal selectedNames valueNames where
   sorts := rfl
   operation o := by cases o <;> rename_i n <;> exact nomatch n

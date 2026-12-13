@@ -15,6 +15,8 @@ abbrev Index := Discrete Unit
 /-- The sole index of the original source presentation. -/
 def point : Index := ⟨()⟩
 
+/-- For equal tensor substitutions, choose reflexive derivations for the unit and composition
+witnesses required by Setup 7.1. -/
 private def identityComparison {P Q : Presentation ℚ} (i j : Interpretation P Q)
     (same : i.toSubstitution = j.toSubstitution) : ComparisonWitness i j := by
   rcases i with ⟨si, hi⟩
@@ -24,6 +26,8 @@ private def identityComparison {P Q : Presentation ℚ} (i j : Interpretation P 
   exact ⟨rfl, fun f => ⟨.leaf .refl (equation _ _), .refl _⟩,
     fun q => ⟨.leaf .refl (equation _ _), .refl _⟩⟩
 
+/-- Reduce support of the reflexive comparison in Setup 7.1 to support of the original
+interpretation when the two substitutions agree. -/
 private theorem identityComparison_supported {P Q : Presentation ℚ} (i j : Interpretation P Q)
     (same : i.toSubstitution = j.toSubstitution) {U : Context P} {V : Context Q}
     (support : Supported i U V) : ComparisonSupported (identityComparison i j same) U V := by
@@ -37,8 +41,12 @@ private theorem identityComparison_supported {P Q : Presentation ℚ} (i j : Int
   · intro q
     simpa only [identityComparison, ProofTree.support, lawSupport, equation, Set.union_self] using support.quantity q
 
+/-- Use the source theory's identity as the representative of every arrow of the singleton index in
+Setup 7.1. -/
 private abbrev identityProgram := Interpretation.identity theory
 
+/-- Compute the identity substitution twice on the source reads to supply the composition witness in
+Setup 7.1. -/
 private theorem identityComposite :
     (identityProgram.comp identityProgram).toSubstitution = identityProgram.toSubstitution := by
   apply subst_ext_pointwise (i := (identityProgram.comp identityProgram).toSubstitution)
@@ -74,6 +82,8 @@ def fullContext : Context theory where
   injectiveLaw := Function.injective_id
   law_eq l := nomatch l
 
+/-- Use the identity names to place every source declaration in the full context, establishing the
+upper inclusion in Setup 7.1. -/
 private theorem full_keeps (d : Declaration theory) : d ∈ fullContext.kept := by
   cases d with
   | sort s => exact ⟨s, rfl⟩
@@ -81,17 +91,25 @@ private theorem full_keeps (d : Declaration theory) : d ∈ fullContext.kept := 
   | quantity q => exact nomatch q
   | law l => exact nomatch l
 
+/-- Deduce support of the identity representative from retention of every declaration in the upper
+context of Setup 7.1. -/
 private theorem supportFull : Supported identityProgram fullContext fullContext where
   sorts _ := full_keeps _
   total _ _ _ := full_keeps _
   quantity q := nomatch q
   laws l := nomatch l
 
+/-- Select the source read indexed by true for the smaller context in the restriction example of
+Setup 7.1. -/
 private abbrev selectedContext := OneReadContext.context theory true
 
+/-- Verify that the identity translation stays within the selected read context so it defines the
+lower family in Setup 7.1. -/
 private theorem supportSelected : Supported identityProgram selectedContext selectedContext :=
   OneReadContext.supported identityProgram (SignatureNames.identity theory.signature) rfl true
 
+/-- Extend support of the identity on a single context to the constant family of Setup 7.1 using
+reflexive unit and composition trees. -/
 private def contextFamily (V : Context theory) (support : Supported identityProgram V V) :
     ChosenContextFamily identifications :=
   ⟨fun _ => V, {

@@ -31,6 +31,8 @@ local notation "strict" data:max =>
 local notation "sourceRead" n:max =>
   originalRawAmbientNerveEvaluation A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw n
 
+/-- Include the originally supported fixed objects and forget the prescribed datum to read their
+chains in the common nerve of Theorem 7.7. -/
 private abbrev strictRead {S : CommAlgCat.{u} k} (data : TensorDomainStructure.Diagrams S K) :=
   (strict data).ι ⋙ FixedRetained.forgetTotal A U names (@kept) (@trees) (@keptRelations)
     (@keptPartials) S data

@@ -10,6 +10,8 @@ open CategoryTheory TensorRealization NativeTensorObservation
 
 open SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample (carriers maps)
 
+/-- Test the observation equation of Construction 7.5 over the rational identity algebra with a full
+partial domain. -/
 private abbrev scalars := CommAlgCat.of ℚ ℚ
 
 /-- Use the same native coordinate observation together with a named partial operation. -/

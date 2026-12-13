@@ -31,6 +31,8 @@ def data : TensorDomainStructure.Diagrams scalars retainedValueSignature :=
   RetainedPointwise.Specified.retainedData (K := valueTheory) (P := sourceTheory)
     valueNames U scalars valueData
 
+/-- Restrict the specified source models and their map together along the chosen read context,
+keeping the shared value data of Construction 7.5. -/
 private def restrict :
     FixedModels (P := sourceTheory) valueNames scalars valueData ⥤
       FixedModels (P := U.selected) names scalars data :=

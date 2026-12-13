@@ -8,6 +8,8 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 open CategoryTheory CategoryTheory.Bicategory
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- For the strict theory rows of Setup 7.1, identify strong transformations from equal components
+and heterogeneously equal naturality cells. -/
 private theorem strongData_eq {I : Type*} [Category I] {F G : I ⥤ Cat}
     (α β : F.toPseudoFunctor' ⟶ G.toPseudoFunctor') (apps : α.app = β.app)
     (cells : ∀ {X Y : LocallyDiscrete I} (f : X ⟶ Y),
@@ -24,6 +26,8 @@ private theorem strongData_eq {I : Type*} [Category I] {F G : I ⥤ Cat}
       cases naturalities
       rfl
 
+/-- Turn equality of Cat arrows into the same comparison before and after passing to functors, as
+needed for ordinary theory rows in Setup 7.1. -/
 private theorem ordinaryCellIso {C D : Cat} {F G : C ⟶ D} (p : F = G) :
     Cat.Hom.isoMk (eqToIso (congrArg Cat.Hom.toFunctor p)) = eqToIso p :=
   (congrArg Cat.Hom.isoMk (TheoryRows.natIso_transport p).symm).trans (Cat.Hom.isoMk_toNatIso _)

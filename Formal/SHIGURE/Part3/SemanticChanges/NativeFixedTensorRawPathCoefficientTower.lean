@@ -29,6 +29,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Read each extension's algebra to compare successive and composite scalar changes on the fixed
+nerve in Theorem 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "evaluatePaths[" S "," n "]" =>

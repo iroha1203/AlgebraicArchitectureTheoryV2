@@ -43,7 +43,8 @@ local notation "read[" Q "," d "," f "]" =>
 local notation "E" => restrictedTheoryFunctor ident U
 local notation "image[" f "," d "]" => Functor.obj (fixedDataChange f) d
 
-/-- 定理7.7 の API。元の全経路を同じ制限理論の nerve で読む。 -/
+/-- Theorem 7.7 ambient evaluation. Evaluate a retained primitive path and forget its fixed reduct
+to compare chains with different prescribed data. -/
 def retainedRawAmbient (n : ℕ) :=
   (paths[R, D] n).functor ⋙ changeNerveMap (forget[R, D]) n
 
@@ -52,7 +53,8 @@ local notation "ambient[" Q "," d "]" =>
 
 variable {S T : CommAlgCat.{u} k} (b : R ⟶ S) (c : S ⟶ T)
 
-/-- 定理7.7 の API。実際の支持付き係数作用は全比較を含め元の係数作用へ戻る。 -/
+/-- Theorem 7.7 coefficient comparison. Forgetting fixed data after transport identifies the
+retained path action with scalar extension in the common restricted theory. -/
 def retainedRawAmbientChange (n : ℕ) :
     maps[R, D, b] n ⋙ ambient[S, image[b, D]] n ≅
       ambient[R, D] n ⋙ changeNerveMap (mixedTotalCoefficientChange E b) n := by
@@ -70,7 +72,8 @@ def retainedRawAmbientChange (n : ℕ) :
 local notation "change[" Q "," d "," f "]" =>
   retainedRawAmbientChange ident names (@kept) U (@trees) Q d f
 
-/-- 定理7.6–7.7。実際の支持付き恒等係数作用は元の単位比較で評価に戻る。 -/
+/-- Theorems 7.6–7.7 unit comparison. The ambient scalar unit compares evaluation before and after
+acting on retained paths by the identity coefficient map. -/
 def retainedRawAmbientUnit (n : ℕ) :
     maps[R, D, (𝟙 R)] n ⋙ ambient[R, image[(𝟙 R), D]] n ≅ ambient[R, D] n :=
   change[R, D, (𝟙 R)] n ≪≫
@@ -78,7 +81,8 @@ def retainedRawAmbientUnit (n : ℕ) :
       (changeNerveMapIso (mixedTotalCoefficientUnit E R) n ≪≫ changeNerveMapId _ n) ≪≫
     Functor.rightUnitor _
 
-/-- 定理7.6–7.7。二段とも実際の支持付き経路に作用させた後、直接像と比較する。 -/
+/-- Theorems 7.6–7.7 tower comparison. Evaluate each step in its own fixed fiber, then use the
+ambient compositor to compare successive and direct transport. -/
 def retainedRawAmbientTower (n : ℕ) :
     (maps[R, D, b] n ⋙ maps[S, image[b, D], c] n) ⋙
       ambient[T, image[c, image[b, D]]] n ≅
@@ -89,7 +93,8 @@ def retainedRawAmbientTower (n : ℕ) :
         changeNerveMapIso (mixedTotalCoefficientComposition E b c) n) ≪≫
     (change[R, D, (b ≫ c)] n).symm
 
-/-- 定理7.7。支持付き係数変更はつなぎ目を含む式(7.2)の分解と可換。 -/
+/-- Equation (7.2) coefficient comparison. Naturality of retained path evaluation transports the
+gluing isomorphisms together with the edges under scalar extension. -/
 def retainedRawCoefficientSegal (n : ℕ) :=
   evaluatedPathSegalNaturality n (totalCoefficientChange ident U names (@kept) (@trees) b D)
     (paths[R, D] (n + 2)) (paths[S, image[b, D]] (n + 2))
@@ -100,7 +105,8 @@ variable {V : ChosenContextFamily ident} (inside : U ≤ V)
     (RetainedPointwise.rawSharedContext (K := sharedPrimitiveTheory (names i))
       (B := A.presentation i) (names i) (names i) (V.val i)) (V.val l))
 
-/-- 定理7.7。支持付き制限はつなぎ目を含む式(7.2)の分解と可換。 -/
+/-- Equation (7.2) restriction comparison. Apply Segal naturality to the supported inclusion so the
+split path retains its restricted gluing isomorphisms. -/
 def retainedRawContextSegal (n : ℕ) :=
   evaluatedPathSegalNaturality n
     (nestedContextRestriction ident inside names (@kept) (@trees) (@treesV) R D)

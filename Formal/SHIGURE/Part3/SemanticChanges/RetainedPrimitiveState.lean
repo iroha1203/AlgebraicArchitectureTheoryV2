@@ -38,14 +38,16 @@ local notation "pback[" f "]" => pullback ident U names (@kept) (@trees) R D f
 local notation "theories" => restrictedTheoryFunctor ident U
 local notation "actual" => Total ident U names (@kept) (@trees) R D
 
-/-- 定理7.6。構成7.5の固定された一つの解釈の上の全線形写像族。 -/
+/-- Construction 7.5 retained states. At a chosen index arrow, require the indexed primitive family
+to fix the shared preimage of the source context. -/
 def retainedState {i l : J} (f : i ⟶ l) (X : Models ident U names R D i) (Y : Models ident U names R D l) :=
   {H : IndexedPrimitiveMap theories R f X.val Y.val //
     NativeFixedReduct.Fixes (pin[i]) X ((pback[f]).obj Y) H.toModelHom}
 
 local notation "states[" f "]" => retainedState ident U names (@kept) (@trees) R D f
 
-/-- 定理7.6。独立な両端において、共有条件を付けた全 H から元の固定 Hom を相互回復する。 -/
+/-- Theorem 7.6 fixed Hom equivalence. The shared reduct criterion converts primitive preservation
+into the full set of maps to the supported pullback. -/
 def retainedStateEquiv {i l : J} (f : i ⟶ l)
     (X : Models ident U names R D i) (Y : Models ident U names R D l) :
     states[f] X Y ≃ (X ⟶ (pback[f]).obj Y) where
@@ -60,29 +62,34 @@ def retainedStateEquiv {i l : J} (f : i ⟶ l)
 
 local notation "readState[" f "]" => retainedStateEquiv ident U names (@kept) (@trees) R D f
 
-/-- 定理7.6。固定解釈での読出しと元の全体圏での読出しは同じ状態射。 -/
+/-- Theorem 7.6 total readout rule. Pairing the chosen index arrow with the fixed Hom correspondence
+computes the same arrow as total primitive evaluation. -/
 theorem retainedStateEquiv_total {i l : J} (f : i ⟶ l)
     (X : Models ident U names R D i) (Y : Models ident U names R D l) (H : states[f] X Y) :
     retainedRawHomEquiv ident U names (@kept) (@trees) R D ⟨i, X⟩ ⟨l, Y⟩ ⟨f, H⟩ =
       (⟨f, readState[f] X Y H⟩ : (⟨i, X⟩ : actual) ⟶ ⟨l, Y⟩) := rfl
 
-/-- 定理7.6。支持付き固定解釈の混合解釈と全比較の同値。 -/
+/-- Theorem 7.6 comparison equivalence. Use the supported pullback and state correspondence to
+recover all commuting endpoint pairs over one interpretation. -/
 def retainedStateComparison {i l : J} (f : i ⟶ l) :=
   FixedPrimitiveChange.comparisonEquivalence (F := pback[f]) (readState[f])
 
-/-- 定理7.6。支持付きの同じ混合解釈で、両端を等号で固定する。 -/
+/-- Theorem 7.6 strict fiber construction. Fix both independently supplied models by equality in the
+comparison presentation to recover the supported Hom. -/
 def retainedStateStrict {i l : J} (f : i ⟶ l)
     (X : Models ident U names R D i) (Y : Models ident U names R D l) :=
   FixedPrimitiveChange.strictEndpointEquivalence (F := pback[f]) (readState[f]) X Y
 
-/-- 定理7.7。終点を等式で運んだ後にも、元の各線形写像を回復する。 -/
+/-- Theorem 7.7 typing helper. Postcomposition with transport along the target equality lets carrier
+calculations ignore a change in the displayed codomain. -/
 private theorem retypeState {i : J} {X Y Z : Models ident U names R D i}
     (h : X ⟶ Y) (p : Y = Z) (s : (U.val i).selected.signature.SortType) :
     HEq ((h ≫ eqToHom p).val.hom.onSort s) (h.val.hom.onSort s) := by
   subst Z
   rw [eqToHom_refl, Category.comp_id]
 
-/-- 定理7.7。支持付きの実際の恒等射の成分は各線形恒等写像。 -/
+/-- Theorem 7.7 identity rule. The supported row's identity constraint accounts for the target
+transport, leaving the identity linear map at each retained sort. -/
 theorem retainedStateIdentity_onSort {i : J} (X : Models ident U names R D i)
     (s : (U.val i).selected.signature.SortType) :
     HEq ((totalState (Functor.toPseudoFunctor' (rows ident U names (@kept) (@trees) R D))

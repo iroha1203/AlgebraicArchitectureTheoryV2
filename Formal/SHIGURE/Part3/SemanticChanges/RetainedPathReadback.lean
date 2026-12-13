@@ -16,15 +16,8 @@ namespace SHIGURE.SemanticChanges
 
 open CategoryTheory
 
-/-- API for Theorems 7.6–7.7. Paste a path evaluation with a further
-readout of the same comparison, without requiring faithful readout.
-
-## Implementation notes
-
-Compare after evaluating both routes in the native family, as in
-Theorem 7.7. Lifting back through the second functor would require
-fullness of the functor forgetting the fixed data.
--/
+/-- Theorems 7.6–7.7 pasting lemma. Two compatible evaluation squares give the comparison after
+further readout without lifting through the functor forgetting fixed data. -/
 theorem EvaluatedTransport.readback_comp
     {X Y A B C D : Type*} [Category* X] [Category* Y] [Category* A]
     [Category* B] [Category* C] [Category* D]
@@ -81,8 +74,8 @@ def ReadsPath : Prop :=
       Functor.isoWhiskerLeft (E ⋙ changeNerveMap d.source n)
         ((changeNerveFamilyComparison e n).naturality k).symm
 
-/-- API for Theorems 7.6–7.7. The path evaluation square suffices
-because the four edges of the diagram already give the second readout. -/
+/-- For Theorems 7.6–7.7 the four edge equations and both isoHomTransport witnesses (retained
+and native) give the second square. The path evaluation equation supplies the first. -/
 theorem path_readback
     (ev : Functor.isoWhiskerRight raw T ≪≫ right =
       left ≪≫ Functor.isoWhiskerLeft E (retainedNerveSquare l m f g χ n)) :

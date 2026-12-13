@@ -10,6 +10,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marke
 
 open CategoryTheory TensorRealization
 
+/-- Use the identity interpretation of the marked theory for every index arrow to build the chosen
+family in Setting 7.1. -/
 private abbrev idProgram := Specified.Interpretation.id theory
 
 /-- The same ordered theory representatives as the original two-edge example. -/
@@ -42,6 +44,8 @@ def context : Specified.Context theory where
   partialInputs _ s _ := ⟨s, rfl⟩
   partialOutput p := ⟨(theory.partialArity p.val).output, rfl⟩
 
+/-- The full total context retains each declaration and Law, providing support for the marked
+representative in Setting 7.1. -/
 private theorem keeps (d : Declaration theory.totalTheory) : d ∈ context.total.kept := by
   cases d with
   | sort s => exact ⟨s, rfl⟩

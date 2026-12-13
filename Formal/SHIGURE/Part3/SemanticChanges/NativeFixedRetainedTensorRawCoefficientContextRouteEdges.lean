@@ -29,6 +29,8 @@ variable {U V : ChosenContextFamily ident} (inside : U ≤ V)
 
 variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 
+/-- For nested supported contexts in Theorem 7.7, index both long-edge readouts by the same scalar
+extension of the fixed tensor structure. -/
 private abbrev changedData := (fixedDataChange b).obj D
 
 local notation "changed" => changedData R D b

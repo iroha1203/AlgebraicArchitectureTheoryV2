@@ -11,12 +11,16 @@ open CategoryTheory TensorRealization RetainedPointwise.Specified.RawPullbacks
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
+/-- Compose the five injective name maps to express successive fixed substitutions by one
+subsignature in Construction 7.5. -/
 private def composeNames {A B C : Signature.{u}}
     (g : Subsignature B C) (f : Subsignature A B) : Subsignature A C :=
   ⟨g.val.comp f.val, g.property.1.comp f.property.1,
     g.property.2.1.comp f.property.2.1, g.property.2.2.1.comp f.property.2.2.1,
     g.property.2.2.2.1.comp f.property.2.2.2.1, g.property.2.2.2.2.comp f.property.2.2.2.2⟩
 
+/-- For equal source and target diagrams, use equality on each carrier map to compare the two
+pullback actions of Setting 7.1. -/
 private theorem domainHom_heq {R : Type u} [CommRing R] {A : Signature.{u}}
     {X Y Z W : TensorDomainStructure.Diagrams R A} (source : X = Z) (target : Y = W)
     {f : X ⟶ Y} {g : Z ⟶ W} (maps : ∀ s, HEq (f.val s).hom (g.val s).hom) : HEq f g := by
@@ -38,12 +42,18 @@ private theorem namedPullback_comp {L M N : Presentation k}
     domainStructure_named_comp f.val g.val D
   exact Functor.hext objects (fun X Y _ => domainHom_heq (objects X) (objects Y) (fun _ => HEq.rfl))
 
+/-- Use the surviving shared names in the selected theory to form the fixed reduct square of
+Construction 7.5. -/
 private abbrev retainedNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K) n U
 
+/-- Use the inclusion into the original shared signature to identify the restricted datum under
+nested contexts in Construction 7.5. -/
 private abbrev sharedNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.Specified.sharedNames (K := RawShared.presentation (k := k) K) n U
 
+/-- Pull back domain diagrams along the induced inclusion of shared preimages to restrict the fixed
+fiber of Construction 7.5. -/
 private abbrev sharedRestriction (n : Subsignature K P.signature)
     {U V : Context P} (h : U ≤ V) (R : CommAlgCat.{u} k) :=
   domainPullback (fixedNamesSubstitution (P := (rawContext n V).selected)

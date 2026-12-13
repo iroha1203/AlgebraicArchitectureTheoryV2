@@ -19,10 +19,14 @@ variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
   {data₂ : SheafStructure K (Scheme.zariskiTopology.over T.unop)}
   {data₁' : SheafStructure K (Scheme.zariskiTopology.over S'.unop)}
 
+/-- Reconstruct the fixed nerve from paths of the given length and shared datum to check transport
+coherence in Theorem 7.7. -/
 private abbrev eval (names : SharedNames D U K)
     (data : SheafStructure K (Scheme.zariskiTopology.over R.unop)) (n : ℕ) :=
   (fixedRawPathsEquivalence D names data n).functor
 
+/-- Extract full faithfulness from the path equivalence so native transport comparisons lift
+uniquely in Theorem 7.7. -/
 private def evalFullyFaithful (names : SharedNames D U K)
     (data : SheafStructure K (Scheme.zariskiTopology.over R.unop)) (n : ℕ) :
     (eval D names data n).FullyFaithful :=

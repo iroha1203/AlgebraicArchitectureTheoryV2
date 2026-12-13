@@ -14,6 +14,8 @@ open CategoryTheory
 variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
 variable (I : J ⥤ ClosedFixedTheory K) (D : Structure K)
 
+/-- Reduce transport between equal total objects to the identity state to read the inserted
+degeneracy edge of Theorem 7.7. -/
 private theorem statePoint_eqToHom {A B : TotalCategory (semantics I D)} (e : A = B)
     (s : (I.obj A.base).theory.signature.SortType) (x : A.fiber.model.obj.carrier s) :
     statePoint I D (eqToHom e) s x ≍ x := by

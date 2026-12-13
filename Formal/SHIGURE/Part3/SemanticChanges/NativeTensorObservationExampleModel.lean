@@ -29,6 +29,8 @@ def carriers : signature.SortType → ModuleCat ℚ
 /-- The only input position of either designated observation. -/
 def point : TensorPosition [true] := ⟨true, Var.here⟩
 
+/-- The unary arity reduces the multilinearity checks for the coordinate observation in Setup 7.1 to
+one input position. -/
 private theorem input_eq (i : TensorPosition ([true] : List Bool)) : i = point := by
   obtain ⟨_, v⟩ := i
   cases v with

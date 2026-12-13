@@ -23,11 +23,15 @@ def readModel (R : CommAlgCat.{0} ℤ) : Specified.Models theory R where
         ((model R).obj.dom p).subtype }
   property := (model R).property
 
+/-- Reuse the original linear state maps over a commutative integer algebra to test preservation of
+the partial read in Construction 7.5. -/
 private def stateLinear (R : CommAlgCat.{0} ℤ) (a : R) :
     (readModel R).obj.toTensorStructure ⟶ (readModel R).obj.toTensorStructure := by
   change (model R).obj.toTensorStructure ⟶ (model R).obj.toTensorStructure
   exact TensorDomainStructure.forgetHom (nativeMap R 0 a).hom
 
+/-- Naturality of unary tensor evaluation supplies preservation of the partial value for the given
+state map in Construction 7.5. -/
 private theorem read_naturality (R : CommAlgCat.{0} ℤ) (a : R) :
     let F := stateLinear R a
     let e := singleArgumentEquiv (readModel R).obj.carrier (some true)
@@ -57,6 +61,8 @@ theorem readState_original_component (R : CommAlgCat.{0} ℤ) (a : R)
     (s : theory.signature.SortType) :
     (readState R a).hom.val s = (nativeMap R 0 a).hom.val s := rfl
 
+/-- The shared signature lacks relations and partial operations, so equality of tensor structures
+fixes the reduct in Construction 7.5. -/
 private theorem shared_diagrams_eq {R : CommAlgCat.{0} ℤ}
     {A B : TensorDomainStructure.Diagrams R NativeGateExamples.fixedSignature}
     (tensor : A.toTensorStructure = B.toTensorStructure) : A = B := by
@@ -78,6 +84,8 @@ def fixedReadModel (R : CommAlgCat.{0} ℤ) :
     FixedModels (P := theory) keptNames R (sharedData R).obj :=
   ⟨readModel R, shared_diagrams_eq rfl⟩
 
+/-- An endomorphism mapping to the identity under the reduct lifts to the fixed fiber in the example
+for Construction 7.5. -/
 private theorem fixes_of_reduct_id {C D : Type*} [Category C] [Category D] (q : C ⥤ D)
     {d : D} (X : q.Fiber d) (f : X.val ⟶ X.val) (same : q.map f = 𝟙 (q.obj X.val)) :
     NativeFixedReduct.Fixes q X X f := by

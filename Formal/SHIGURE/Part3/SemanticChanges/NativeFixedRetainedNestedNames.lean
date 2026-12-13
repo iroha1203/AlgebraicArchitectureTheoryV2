@@ -27,9 +27,13 @@ theorem nestedSharedContext_mono (n : Subsignature K P.signature) {U V : Context
   | quantity q => exact shared hd
   | law l => exact nomatch l
 
+/-- Use the retained primitive names to compare the two inclusions of each shared declaration in
+Construction 7.5. -/
 private abbrev targetNames (n : Subsignature K P.signature) (U : Context P) :=
   RetainedPointwise.retainedNames (K := sharedPrimitiveTheory n) n U
 
+/-- Compose the primitive inclusion with the selected names to view the shared preimage as a context
+of the original theory in Setting 7.1. -/
 private abbrev targetAmbientContext (n : Subsignature K P.signature) (U : Context P) : Context P where
   selected := (nestedSharedContext n U).selected
   names := by
@@ -42,6 +46,8 @@ private abbrev targetAmbientContext (n : Subsignature K P.signature) (U : Contex
   law_eq l := nomatch l
 
 omit [CommRing k] in
+/-- Membership in the shared preimage puts each ambient declaration inside the selected context,
+enabling the Setting 7.1 inclusion. -/
 private theorem targetAmbientInside (n : Subsignature K P.signature) (U : Context P) :
     targetAmbientContext n U ≤ U := by
   intro d hd
@@ -60,6 +66,8 @@ private theorem targetAmbientInside (n : Subsignature K P.signature) (U : Contex
     exact nomatch t
 
 omit [CommRing k] in
+/-- Trace a retained sort through the context inclusion to establish the sort component of the
+Construction 7.5 naming square. -/
 private theorem nameSort (n : Subsignature K P.signature) (U : Context P)
     (s : (nestedSharedContext n U).selected.signature.SortType) :
     U.names.val.onSort ((targetNames n U).val.onSort s) =
@@ -68,6 +76,8 @@ private theorem nameSort (n : Subsignature K P.signature) (U : Context P)
   exact Context.namesOfLE_sort (U := targetAmbientContext n U) (V := U) (targetAmbientInside n U) s
 
 omit [CommRing k] in
+/-- Use inclusion of the shared preimage to identify the original total operation in both routes of
+the Construction 7.5 naming square. -/
 private theorem nameTotal (n : Subsignature K P.signature) (U : Context P)
     (f : (nestedSharedContext n U).selected.signature.Total) :
     U.names.val.onTotal ((targetNames n U).val.onTotal f) =
@@ -76,6 +86,8 @@ private theorem nameTotal (n : Subsignature K P.signature) (U : Context P)
   exact Context.namesOfLE_total (U := targetAmbientContext n U) (V := U) (targetAmbientInside n U) f
 
 omit [CommRing k] in
+/-- Read a retained quantity through the ambient inclusion to compare its two names after
+restriction in Construction 7.5. -/
 private theorem nameQuantity (n : Subsignature K P.signature) (U : Context P)
     (q : (nestedSharedContext n U).selected.signature.Quantity) :
     U.names.val.onQuantity ((targetNames n U).val.onQuantity q) =
@@ -83,6 +95,8 @@ private theorem nameQuantity (n : Subsignature K P.signature) (U : Context P)
   unfold targetNames RetainedPointwise.retainedNames
   exact Context.namesOfLE_quantity (U := targetAmbientContext n U) (V := U) (targetAmbientInside n U) q
 
+/-- Assemble agreement on all five declaration maps into the equality of signature names required
+for nested restriction in Construction 7.5. -/
 private theorem names_eq {B C : Signature.{u}} {f g : SignatureNames B C}
     (sorts : f.onSort = g.onSort) (totals : f.onTotal = g.onTotal)
     (relations : f.onRel = g.onRel) (partials : f.onPartial = g.onPartial)

@@ -57,6 +57,8 @@ def swapSort : Option Bool → Option Bool
 both theory components in the example of Theorem 7.6. -/
 abbrev swapInterpretation : Interpretation T T := sortInterpretation swapSort
 
+/-- For a source without primitive symbols, reduce equivalence of interpretations to their sort maps
+to check the swap in Theorem 7.6. -/
 private theorem bare_equivalent {F G : Theory}
     [IsEmpty F.signature.Total] [IsEmpty F.signature.Rel] [IsEmpty F.signature.Partial]
     [IsEmpty F.signature.Quantity] (a b : Interpretation F G) (sorts : a.onSort = b.onSort) :
@@ -70,6 +72,8 @@ private theorem bare_equivalent {F G : Theory}
   · intro name
     exact isEmptyElim name
 
+/-- Use the swap's action on `none` and the symbol-free shared signature to verify the fixed
+triangle of Construction 7.5. -/
 private theorem swap_fixed_triangle :
     P.names.val.ambientHom ≫ Theory.ofInterpretation swapInterpretation = P.names.val.ambientHom := by
   unfold SignatureNames.ambientHom
@@ -83,6 +87,8 @@ private theorem swap_fixed_triangle :
 def swapArrow : P ⟶ P :=
   ClosedFixedTheory.Hom.mk (Theory.ofInterpretation swapInterpretation) swap_fixed_triangle
 
+/-- Apply Boolean double negation to the variable names to give the inverse theory component in the
+comparison of Theorem 7.6. -/
 private theorem swap_twice : swapArrow ≫ swapArrow = 𝟙 P := by
   apply ClosedFixedTheory.Hom.ext
   change Theory.ofInterpretation swapInterpretation ≫ Theory.ofInterpretation swapInterpretation = 𝟙 T
@@ -106,10 +112,14 @@ theorem theorySwap_ne_id : theorySwap.hom ≠ 𝟙 P := by
   change some true = some false at point
   exact Bool.noConfusion (Option.some.inj point)
 
+/-- Assign Bool to the fixed sort and Unit to both variable sorts so exchanging the variables
+preserves carriers in Theorem 7.6. -/
 private def carrier : Option Bool → Type
   | none => Bool
   | some _ => Unit
 
+/-- Equip the chosen carriers with the unique primitive data of the symbol-free, lawless theory for
+the comparison in Theorem 7.6. -/
 private def carrierModel : Model T :=
   ⟨{ carrier := carrier
      total f := nomatch f
@@ -128,6 +138,8 @@ def model : P.fixedModels data :=
     · exact Function.hfunext (by rfl) (fun n _ _ => nomatch n)
     · funext n; exact nomatch n⟩
 
+/-- Use pointwise carrier equalities to construct the two state maps of the swap in Theorem 7.6 on
+this symbol-free theory. -/
 private def carrierMap {A B : Model T}
     (same : ∀ s, A.obj.carrier s = B.obj.carrier s) : A ⟶ B :=
   ObjectProperty.homMk {
@@ -138,8 +150,12 @@ private def carrierMap {A B : Model T}
     partial_comm := fun n => nomatch n
     quantity_comm := fun n => nomatch n }
 
+/-- Pull the prescribed model back along the variable-sort exchange to obtain the target of the
+state isomorphism in Theorem 7.6. -/
 private abbrev swappedModel := (ClosedFixedTheory.pullback data theorySwap.hom).obj model
 
+/-- Use the common singleton variable carrier and unchanged Boolean sort to supply both directions
+of the state comparison in Theorem 7.6. -/
 private theorem carrier_swap (s : Option Bool) : carrier s = carrier (swapSort s) := by
   cases s <;> rfl
 
@@ -182,6 +198,8 @@ def inputComparison : TotalComparison (semantics idx data) (𝟙 totalPoint) (�
 /-- This original identity change has raw Construction 7.5 data in the full fixed theory bridge. -/
 def originalRaw : RawChange idx data := (rawArrowEquiv idx data).symm identityChange
 
+/-- Use the raw arrow equivalence's round trip at the identity change to transport the actual swap
+square into the comparison of Theorem 7.6. -/
 private def rawObjectIso : (rawEvaluation idx data).obj originalRaw ≅ ⟨identityChange⟩ :=
   eqToIso (congrArg Core.mk ((rawArrowEquiv idx data).apply_symm_apply identityChange))
 

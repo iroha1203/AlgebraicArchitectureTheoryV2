@@ -38,6 +38,8 @@ local notation "stage" data:max f:max =>
 local notation "strict" data:max =>
   originallyAdmitted A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw data
 
+/-- Reconstruct the first supported image from the transported witnesses to test associativity
+across three coefficient stages in Theorem 7.7. -/
 private abbrev firstWitnessedNerve (n : ℕ) :
     actualPaths n ⥤ ChangeNerveGroupoid (strict (coefficientImage R b raw)).FullSubcategory n :=
   supportedCoefficientPaths A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b n ⋙

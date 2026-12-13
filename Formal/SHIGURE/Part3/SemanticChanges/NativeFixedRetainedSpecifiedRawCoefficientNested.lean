@@ -41,6 +41,8 @@ local notation "coefficient" W:max tree:max =>
 local notation "rawCoefficient" W:max tree:max =>
   originalCoefficientChange A W names (@kept) tree (@keptRelations) (@keptPartials) b raw
 
+/-- Paste the restriction squares for completion and coefficient change to obtain the original raw
+transport identity of Setting 7.1. -/
 private theorem pasteNestedCoefficient {A B C D E F : Type*}
     [Category A] [Category B] [Category C] [Category D] [Category E] [Category F]
     (f : A ⥤ B) (g : B ⥤ C) (g' : A ⥤ D) (f' : D ⥤ C)

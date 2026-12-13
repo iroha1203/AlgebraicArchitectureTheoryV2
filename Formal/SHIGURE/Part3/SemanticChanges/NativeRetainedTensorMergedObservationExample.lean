@@ -10,17 +10,28 @@ namespace SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample
 
 open CategoryTheory TensorRealization NativeTensorObservation
 
+/-- Use the rational algebra for both ends of the retained tensor observation in Construction 7.5.
+-/
 private abbrev scalars := CommAlgCat.of ℚ ℚ
 
+/-- Keep the source coordinate read indexed by true to test the observation equation of Construction
+7.5 after restriction. -/
 private abbrev U := OneReadContext.context theory true
+/-- Keep the image of the coordinate read in the merged target to meet the support requirement of
+Setup 7.1. -/
 private abbrev V := OneReadContext.context mergedTheory true
 /-- The original merged change supports the selected source and target reads. -/
 private theorem admissible :
     Supported mergingProgram (OneReadContext.context theory true)
       (OneReadContext.context mergedTheory (mergedNames.onTotal true)) :=
   OneReadContext.supported mergingProgram mergedNames rfl true
+/-- Restrict the merging program using the chosen read's support for the pullback in Theorem 7.6. -/
 private abbrev selected := restrictedInterpretation mergingProgram U V admissible
+/-- Use identity names on the restricted source signature to read the source observation of
+Construction 7.5. -/
 private abbrev a := SignatureNames.identity U.selected.signature
+/-- Transport the designated read through the merged names to evaluate the target observation of
+Construction 7.5. -/
 private abbrev b := OneReadContext.names (P := theory) (Q := mergedTheory) mergedNames true
 
 /-- Both actual retained contexts discard the original zero-read declaration. -/
@@ -34,6 +45,8 @@ theorem merged_target_without_original_read_unsupported :
     ¬ Supported mergingProgram U (OneReadContext.context mergedTheory false) :=
   OneReadContext.unsupported mergingProgram mergedNames rfl true false (show true ≠ false from Bool.false_ne_true.symm)
 
+/-- Use the supported substitution and the source identity names to compare the translated read with
+its target name in Construction 7.5. -/
 private def selectedComparison :
     ComparisonWitness (selected.comp (namesInterpretation a a)) (namesInterpretation a b) := by
   apply Classical.choice
@@ -49,18 +62,36 @@ private def selectedComparison :
   · intro q
     exact nomatch q
 
+/-- Extract the primitive value theory from the given source names to track the shared sort of
+Construction 7.5. -/
 private abbrev K : Presentation ℚ :=
   sharedPrimitiveTheory (P := theory) (K := valueSignature) valueNames
+/-- Restrict the fixed value names along the source read context to locate the shared output in
+Construction 7.5. -/
 private abbrev n := RetainedPointwise.retainedNames (K := K) (P := theory) valueNames U
+/-- Retain the rational structure on the selected value names to compare the two observation outputs
+in Construction 7.5. -/
 private abbrev data := RetainedPointwise.retainedData (K := K) (P := theory) valueNames U scalars valueData
+/-- Use the retained fixed-model functor of Theorem 7.6 to restrict the source, pulled target and
+merged map together. -/
 private abbrev restrict := RetainedPointwise.retainedFixedModels (K := K) (P := theory) valueNames U scalars valueData
+/-- Apply the chosen read restriction to the fixed source model to obtain the input carrier for
+Construction 7.5. -/
 private abbrev A := restrict.obj fixedModel
+/-- Restrict the fixed pullback of the merged model to read the codomain of the retained map in
+Theorem 7.6. -/
 private abbrev X := restrict.obj mergedFixed
+/-- Pull the merged model back along the target context inclusion before applying the restricted
+translation in Theorem 7.6. -/
 private abbrev B := (modelPullback V.inclusion scalars).obj mergedModel
 
+/-- Use retention of the source sort indexed by false to exhibit the fixed result sort required by
+Construction 7.5. -/
 private abbrev r : (RetainedPointwise.retainedContext (K := K) (P := theory) valueNames U).selected.signature.SortType :=
   ⟨(), OneReadContext.retainsSort (P := theory) true false⟩
 
+/-- Identify the selected read's output with the retained value name so Construction 7.5 compares
+observations in one fixed carrier. -/
 private theorem resultName : a.onSort (U.selected.signature.totalArity PUnit.unit).output = n.val.onSort r := by
   symm
   change U.names.val.onSort (n.val.onSort r) = false
@@ -68,6 +99,8 @@ private theorem resultName : a.onSort (U.selected.signature.totalArity PUnit.uni
   simp only [Context.namesOfLE_sort]
   rfl
 
+/-- Apply the supported program square to the merged model to identify restriction of its pullback
+with pullback of its restriction in Theorem 7.6. -/
 private theorem originalPullback : X.val = (modelPullback selected scalars).obj B := by
   have square : modelPullback mergingProgram scalars ⋙ modelPullback U.inclusion scalars =
       modelPullback V.inclusion scalars ⋙ modelPullback selected scalars := by

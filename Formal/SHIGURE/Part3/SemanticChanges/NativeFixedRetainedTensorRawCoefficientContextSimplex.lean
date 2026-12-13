@@ -46,6 +46,8 @@ theorem retainedRawSimplex_edge {m n : SimplexCategory} (θ : m ⟶ n)
 
 variable {S : CommAlgCat.{u} k} (b : R ⟶ S)
 
+/-- Use the extended fixed structure on both sides of the ordinal naturality square for scalar
+transport in Theorem 7.7. -/
 private abbrev changedData := (fixedDataChange b).obj D
 
 /-- The original retained coefficient action commutes with every raw ordinal operation. -/

@@ -13,6 +13,8 @@ open scoped TensorProduct
 
 /-! ## Recover the native model of the actual mapped middle vertex -/
 
+/-- With equal indices and unique endomorphisms, remove identity pullback to compare the two middle
+models in Theorem 7.7. -/
 private def modelIsoAtIndex {F : TheorySemantics Index} {X Y : TotalCategory F}
     (e : X ≅ Y) (atSameIndex : X.base = Y.base) :
     cast (congrArg (fun i : Index => (F.obj ⟨op i⟩ : Type _)) atSameIndex) X.fiber ≅ Y.fiber := by
@@ -32,11 +34,17 @@ private def modelIsoAtIndex {F : TheorySemantics Index} {X Y : TotalCategory F}
 abbrev actualPathMiddle :=
   ((changePathsToNerve targetSupport.FullSubcategory 2).obj coefficientPath).of.obj (1 : Fin 3)
 
+/-- Uniqueness of the theory index permits evaluation of the transported middle vertex in the
+original row of Theorem 7.7. -/
 private theorem actualPathMiddleIndex : actualPathMiddle.obj.base = index :=
   Subsingleton.elim _ _
 
+/-- Use the fixed datum transported from integers modulo four to integers modulo two for the target
+fiber in Setting 7.1. -/
 private abbrev targetData := RawCompletion.coefficientImage fourScalars fourToTwo sourceData
 
+/-- Transport the actual middle fiber along the index equality to compare it with the coefficient
+image in Theorem 7.7. -/
 private def actualPathMiddleFixed :
     FixedRetained.Models chosen contexts sharedNames twoScalars targetData index :=
   cast (congrArg (FixedRetained.Models chosen contexts sharedNames twoScalars targetData)
@@ -60,6 +68,8 @@ def actualPathMiddleModelComparison :
 def coefficientMiddleModel : Specified.Models context.selected twoScalars :=
   (actualCoefficient.obj sourceVertex).obj.fiber.val
 
+/-- Extend the original selected source model modulo two to compute the native partial value for the
+Setting 7.1 comparison. -/
 private abbrev nativeMiddleModel : Specified.Models context.selected twoScalars :=
   (Specified.coefficientChange context.selected fourToTwo).obj sourceModel.val
 
@@ -69,20 +79,28 @@ theorem coefficientMiddleModel_read : coefficientMiddleModel = nativeMiddleModel
     (RawCompletion.complete fourScalars sourceData) fourToTwo index
     ((RawCompletion.originalToCompletedAt chosen contexts sharedNames fourScalars sourceData index).obj sourceModel)
 
+/-- Extend the retained input by tensoring with one and use its image witness to evaluate the
+partial operation in Construction 7.5. -/
 private def imageMark : nativeMiddleModel.obj.dom selectedPartial := by
   letI : Algebra fourScalars twoScalars := fourToTwo.hom.toRingHom.toAlgebra
   letI : Module fourScalars twoScalars := Algebra.toModule
   let x := (1 : twoScalars) ⊗ₜ[fourScalars] retainedMark
   exact ⟨extendDomainMap twoScalars (sourceModel.val.obj.dom selectedPartial).subtype x, ⟨x, rfl⟩⟩
 
+/-- Select the output sort of the retained partial operation to read its transported value in
+Construction 7.5. -/
 private abbrev markedResultSort := (context.selected.partialArity selectedPartial).output
 
+/-- Use the scalar extension equivalence for the output carrier to express the marked result modulo
+two in Setting 7.1. -/
 private def nativeMarkedCoordinate :
     nativeMiddleModel.obj.carrier markedResultSort ≃ₗ[twoScalars] twoScalars := by
   letI : Algebra fourScalars twoScalars := fourToTwo.hom.toRingHom.toAlgebra
   letI : Module fourScalars twoScalars := Algebra.toModule
   exact extendScalarSort (k := fourScalars) twoScalars
 
+/-- Apply the typed partial extension formula to the retained unit input to verify that its image
+still reads one in Setting 7.1. -/
 private theorem imageMark_read :
     nativeMarkedCoordinate (nativeMiddleModel.obj.partialValue selectedPartial imageMark) = 1 := by
   letI : Algebra fourScalars twoScalars := fourToTwo.hom.toRingHom.toAlgebra
@@ -102,9 +120,13 @@ private theorem imageMark_read :
   change fourToTwo.hom (1 : fourScalars) * (1 : twoScalars) = 1
   rw [map_one, one_mul]
 
+/-- Combine the middle vertex comparison with the native model equality to transfer the marked input
+back to the path of Theorem 7.7. -/
 private def middleRead : actualPathMiddleModel ≅ nativeMiddleModel :=
   actualPathMiddleModelComparison ≪≫ eqToIso coefficientMiddleModel_read
 
+/-- Evaluate model comparisons on the output carrier to transfer the native coordinate to the middle
+vertex in Theorem 7.7. -/
 private abbrev carrierRead :=
   (modelProperty context.selected twoScalars).ι ⋙ NativeTensorObservation.diagramCarrierAt markedResultSort
 

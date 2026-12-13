@@ -23,7 +23,8 @@ abbrev indexSort {a b : J} (v : a ⟶ b) :
     (I.obj a).theory.signature.SortType → (I.obj b).theory.signature.SortType :=
   Theory.sortMap (ClosedFixedTheory.Hom.theoryHom (I.map v))
 
-/-- The identity index arrow fixes each sort. -/
+/-- Setting 7.1 sort rule. Functoriality of the theory row reduces the identity index translation to
+the identity on each carrier label. -/
 theorem indexSort_id (a : J) (s : (I.obj a).theory.signature.SortType) :
     indexSort I (𝟙 a) s = s := by
   unfold indexSort

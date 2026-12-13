@@ -37,10 +37,14 @@ local notation "stage" =>
 local notation "readPath" n:max f:max =>
   supportedRawPathReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw f n
 
+/-- Read the first supported image in the intermediate ambient category to apply the second
+coefficient action of Theorem 7.7. -/
 private abbrev imageInclusion :=
   (support (image).obj).ι ⋙ FixedRetained.forgetTotal A U names (@kept) (@trees)
     (@keptRelations) (@keptPartials) S (image).obj
 
+/-- Use the original support at the twice changed datum to compare the staged path with direct
+extension in Theorem 7.7. -/
 private abbrev nextImageInclusion :=
   (support (nextImage).obj).ι ⋙ FixedRetained.forgetTotal A U names (@kept) (@trees)
     (@keptRelations) (@keptPartials) T (nextImage).obj

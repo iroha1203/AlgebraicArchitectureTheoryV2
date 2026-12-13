@@ -19,7 +19,8 @@ private abbrev coordinate := singleArgumentEquiv carriers ()
 /-- The coefficient ring obtained by reduction modulo two. -/
 private abbrev F := ZMod 2
 
-/-- The even multiples of the unary input generator. -/
+/-- Setting 7.1 partial counterexample. Doubling the integral unary coordinate generates a domain
+whose inclusion loses injectivity modulo two. -/
 private def twice : ℤ →ₗ[ℤ] input := (2 : ℤ) • coordinate.symm.toLinearMap
 
 /-- Multiplication by two embeds the integral generator into the original input tensor. -/

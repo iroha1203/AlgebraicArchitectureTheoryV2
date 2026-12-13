@@ -25,12 +25,16 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (A.rep f).partialOp ((names i).val.onPartial p) = (names l).val.onPartial p)
   (R : CommAlgCat.{u} k) (raw : TensorDomainStructure.Diagrams R K)
 
+/-- Evaluate edge witnesses and apply the given semantic functor to obtain a path with both endpoint
+identifications in Theorem 7.7. -/
 private def witnessedPathMap {C D E : Type*} [Category C] [Category D] [Groupoid E]
     (Eval : E ⥤ ChangeGroupoid C) (F : C ⥤ D) (n : ℕ) :
     GeneralChangePath Eval n ⥤ ChangeNervePaths D n :=
   generalPathMap Eval (𝟭 (ChangeGroupoid D)) F (Eval ⋙ mapChanges F)
     (Functor.rightUnitor (Eval ⋙ mapChanges F)) n
 
+/-- Use naturality of witnessed path transport to compute each new successor arrow from the original
+one in Theorem 7.7. -/
 private theorem witnessedPathMap_adjacent {C D E : Type*} [Category C] [Category D] [Groupoid E]
     (Eval : E ⥤ ChangeGroupoid C) (F : C ⥤ D) (n : ℕ)
     (path : GeneralChangePath Eval n) (i : Fin n) :

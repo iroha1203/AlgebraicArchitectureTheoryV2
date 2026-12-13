@@ -11,6 +11,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory CategoryTheory.Bicategory Opposite TensorRealization SHIGURE.ConstrainedChanges
 
+/-- Full faithfulness of the support inclusion recovers the given ambient isomorphism after lifting
+the coherence maps of Theorem 7.7. -/
 private theorem support_iso_read {C D : Type*} [Category C] [Category D]
     (P : ObjectProperty D) {L M : C ⥤ P.FullSubcategory} (e : L ⋙ P.ι ≅ M ⋙ P.ι) :
     Functor.isoWhiskerRight ((P.fullyFaithfulι.whiskeringRight C).preimageIso e) P.ι = e :=

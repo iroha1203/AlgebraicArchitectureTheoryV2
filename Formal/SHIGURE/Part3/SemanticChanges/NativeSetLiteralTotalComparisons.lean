@@ -31,6 +31,8 @@ theorem fixedPrimitiveObject_literalPrimitive (f : P ⟶ Q) (D : Structure K)
     (C : ComparisonFixedModel f D) :
     fixedPrimitiveObject (literalPrimitive f D C) = literalTotal f D C := rfl
 
+/-- For Theorem 7.6, equality of the two pullback functors transports the fixed comparison square to
+the chosen representative. -/
 private theorem square_transport {A B : Type*} [Category* A] [Category* B]
     {F G : A ⥤ B} (same : G = F) {X Y : A} {U V : B} (a : U ⟶ V) (b : X ⟶ Y)
     (H : U ⟶ F.obj X) (H' : V ⟶ F.obj Y) :

@@ -28,6 +28,8 @@ local notation "fixedRows" => rows A U names (@kept) (@trees) (@keptRelations) (
 local notation "State" f:max X:max Y:max =>
   RawState A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R data f X Y
 
+/-- Postcomposition by model equality leaves each carrier map unchanged up to retyping, simplifying
+identity and composition in Theorem 7.7. -/
 private theorem retypeCarrier {i : J} {X Y Z : Models A U names R data i}
     (f : X ⟶ Y) (eq : Y = Z) (s : (U.val i).selected.signature.SortType) :
     HEq (((f ≫ eqToHom eq).val.hom.val s).hom) ((f.val.hom.val s).hom) := by

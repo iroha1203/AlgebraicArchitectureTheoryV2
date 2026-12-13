@@ -10,8 +10,12 @@ open AlgebraicGeometry CategoryTheory Opposite SetTheory CopyingTheory
 open NativeSetFixedTheory (DesignatedObservation ObservationSort)
 open NativeSetFixedTheory.ObservationExamples (copiedTarget observation copiedTarget_observation)
 
+/-- Use the restricted representative of the identity index to recover the original primitive map in
+the Construction 7.5 test. -/
 private abbrev rep := (ctx.property.representative (𝟙 point)).restrictedInterpretation
 
+/-- The identity index preserves shared names, allowing the endpoint to be pulled back as fixed data
+in Setting 7.1. -/
 private theorem sharedId : SharedTheoryArrow chosen names (𝟙 point) :=
   SharedTheoryArrow.id chosen names point
 
@@ -31,6 +35,8 @@ def original : FixedRawChange chosen names (R := op base) data where
   comparison :=
     (fixedPrimitiveHomEquiv rep (names point) data pulled endpoint.model pulled.fixed).symm (𝟙 pulled)
 
+/-- Discreteness forces each index arrow to be an identity, so either selected observation is
+compatible with itself in Construction 7.5. -/
 private theorem choosesSame {a b : Index} (f : a ⟶ b) (read : Bool) :
     (selectedObservation read).CopyingCompatible (selectedObservation read)
       (ctx.property.representative f).restrictedInterpretation := by
@@ -58,6 +64,8 @@ theorem original_observes :
       original.totalHom.fiber :=
   original.observe coherent
 
+/-- Use compatibility with the copied target to compute each named observation as its constant
+Boolean section in Construction 7.5. -/
 private theorem endpoint_read (b : Bool)
     (x : (endpoint.model.obj.carrier ((selectedObservation b).names.onSort ObservationSort.state)).val.obj
       (op test)) :
@@ -67,11 +75,15 @@ private theorem endpoint_read (b : Bool)
   rw [copiedTarget_observation] at native
   exact native.symm
 
+/-- Choose the constant false section in the pulled model to test both observation names on a single
+input in Construction 7.5. -/
 private def initialState :
     (pulled.model.obj.carrier ((selectedObservation true).names.onSort ObservationSort.state)).val.obj
       (op test) :=
   Copying.nativeState base test false
 
+/-- Apply the positive observation equation at the initial section to fix the source reading for the
+negative Construction 7.5 test. -/
 private theorem source_reads_true :
     (selectedObservation true).readCopying pulled (op test) initialState =
       Copying.nativeState base test true := by
@@ -79,6 +91,8 @@ private theorem source_reads_true :
   rw [endpoint_read] at positive
   exact positive.symm
 
+/-- The two observations use the same state sort, so the wrong output name still yields a typed
+Construction 7.5 equation. -/
 private theorem wrongState :
     rep.onSort ((selectedObservation true).names.onSort ObservationSort.state) =
       (selectedObservation false).names.onSort ObservationSort.state :=

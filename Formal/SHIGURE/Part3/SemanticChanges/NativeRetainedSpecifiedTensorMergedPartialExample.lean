@@ -8,6 +8,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExampl
 
 open CategoryTheory TensorRealization
 
+/-- Given matching input lists under renaming, transport the pure tensor of ones to test the
+retained partial value in Construction 7.5. -/
 private theorem transport_ones {S : Signature.{0}} (f : S.SortType → targetTheory.signature.SortType)
     (Γ : List S.SortType) (Δ : List targetTheory.signature.SortType) (h : Γ.map f = Δ) :
     domainInputs (S := S) targetModel.obj.toTensorStructure f Γ Δ h

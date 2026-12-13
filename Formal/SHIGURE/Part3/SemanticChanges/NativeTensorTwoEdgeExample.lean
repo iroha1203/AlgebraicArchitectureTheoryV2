@@ -10,11 +10,13 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 
-/-- The actual ambient first coefficient action. -/
+/-- Theorem 7.7 ambient example. Reduction modulo four acts on the total tensor category before the
+second stage of the chain comparison. -/
 noncomputable abbrev firstChange : OriginalTotal scalars ⥤ OriginalTotal modFourScalars :=
   mixedTotalCoefficientChange theories modFour
 
-/-- The actual ambient second coefficient action. -/
+/-- Theorem 7.7 ambient example. The quotient from residues modulo four to residues modulo two
+completes the successive coefficient route. -/
 noncomputable abbrev secondChange : OriginalTotal modFourScalars ⥤ OriginalTotal modTwoScalars :=
   mixedTotalCoefficientChange theories modFourToTwo
 

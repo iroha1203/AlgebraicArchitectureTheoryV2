@@ -32,6 +32,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (sharedNameInterpretation (names i) (names l)))
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
 
+/-- Read the algebra under the fixed base from its structure map for ordinal comparisons with the
+unit and tower in Theorem 7.7. -/
 private abbrev coefficientTarget (S : Under R) := S.right
 
 local notation "atTotal[" S "]" =>

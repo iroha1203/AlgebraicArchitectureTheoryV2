@@ -8,6 +8,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marke
 
 open CategoryTheory
 
+/-- Compute the image of any ordered edge in a two-simplex to read the two original maps after
+transport in Theorem 7.7. -/
 private theorem imageEdges {C D : Type*} [Category C] [Category D]
     (F : C ⥤ D) (X : ChangeNerveGroupoid C 2) (i j : Fin 3) (h : i ≤ j) :
     changeNerveEdge ((changeNerveMap F 2).obj X) i j h = F.map (changeNerveEdge X i j h) := rfl

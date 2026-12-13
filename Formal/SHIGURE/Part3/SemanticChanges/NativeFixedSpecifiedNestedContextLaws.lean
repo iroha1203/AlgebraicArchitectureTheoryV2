@@ -76,7 +76,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
     (A.rep f).partialOp ((names i).val.onPartial p) = (names l).val.onPartial p)
   (R : CommAlgCat.{u} k) (D : TensorDomainStructure.Diagrams R K)
 
-/-- The actual supported row restriction is unital. -/
+/-- Construction 7.4 specified unit. Apply identity restriction at each index of the supported
+family to obtain the row law with fixed domains. -/
 theorem nestedContextRows_id :
     nestedContextRows A (le_refl U) names (@kept) (@treesU) (@treesU) (@keptRelations) (@keptPartials) R D = 𝟙 _ := by
   apply NatTrans.ext

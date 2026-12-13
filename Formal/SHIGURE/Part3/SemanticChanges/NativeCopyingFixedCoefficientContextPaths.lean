@@ -12,6 +12,8 @@ open AlgebraicGeometry CategoryTheory Opposite SetTheory
 variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
   {K : Signature.{u}} {U V W : D.ClosedContextFamily} {R S T : Scheme.{u}ᵒᵖ}
 
+/-- Evaluate raw paths with the prescribed sheaf datum in the fixed nerve to compare the transport
+coherence maps of Theorem 7.7. -/
 private abbrev pathEval (names : SharedNames D U K)
     (data : SheafStructure K (Scheme.zariskiTopology.over R.unop)) (n : ℕ) :=
   (fixedRawPathsEquivalence D names data n).functor

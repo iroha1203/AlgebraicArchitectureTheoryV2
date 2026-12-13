@@ -12,6 +12,8 @@ open CategoryTheory TensorRealization
 
 variable {k : Type u} {P Q : Presentation k}
 
+/-- Keep every sort and the arity of one chosen read to test declaration restriction in Setup 7.1.
+-/
 private def signature (P : Presentation k) (o : P.signature.Total) : Signature.{u} where
   SortType := P.signature.SortType
   Total := PUnit
@@ -76,6 +78,8 @@ private theorem sameSupport (Q : Presentation k)
 
 variable [CommRing k]
 
+/-- For substitution by names, identify the translated support with that of the named target read to
+check Setup 7.1. -/
 private theorem namedReadSupport (i : Interpretation P Q) (n : SignatureNames P.signature Q.signature)
     (named : i.toSubstitution = Substitution.ofNames n) (o : P.signature.Total) :
     expressionSupport Q (i.total o) = expressionSupport Q (TensorExpression.total (n.onTotal o)) := by

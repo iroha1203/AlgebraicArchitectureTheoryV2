@@ -9,6 +9,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.TensorObservationExample
 
 open CategoryTheory TensorRealization NativeTensorObservation
 
+/-- Use the rational identity algebra for the merged-sort test of the observation equation in
+Construction 7.5. -/
 private abbrev scalars := CommAlgCat.of ℚ ℚ
 
 /-- State and output both become the unique target sort. -/
@@ -49,6 +51,7 @@ Construction 7.5 uses a noninjective sort map. -/
 theorem mergedNames_not_injective : ¬ Function.Injective mergedNames.onSort :=
   fun injective => Bool.noConfusion (@injective true false rfl)
 
+/-- Keep the source names unchanged to isolate the effect of merging target sorts in Setup 7.1. -/
 private abbrev sourceNames : SignatureNames signature theory.signature :=
   SignatureNames.identity signature
 
@@ -72,15 +75,22 @@ def mergingComparison :
   rw [terms]
   exact ⟨.leaf .refl _, .refl _⟩
 
+/-- The rational line serves as both state and value after the sort identification in Setup 7.1. -/
 private abbrev mergedCarriers (_ : Unit) := ModuleCat.of ℚ ℚ
+/-- Select the sole argument of the merged unary read to evaluate the identity observation in
+Construction 7.5. -/
 private def mergedPoint : TensorPosition ([()] : List Unit) := ⟨(), Var.here⟩
 
+/-- The singleton input list reduces multilinearity of the merged read in Setup 7.1 to updates at
+its sole position. -/
 private theorem eq_mergedPoint (p : TensorPosition ([()] : List Unit)) : p = mergedPoint := by
   obtain ⟨_, v⟩ := p
   cases v with
   | here => rfl
   | there v => exact nomatch v
 
+/-- On the merged rational line, identity and zero provide distinguishable choices for the
+observation in Construction 7.5. -/
 private def mergedOperation (o : Bool) : TensorOperation ℚ mergedCarriers ⟨[()], ()⟩ := by
   cases o with
   | false => exact 0
@@ -104,14 +114,20 @@ def mergedModel : Models mergedTheory ℚ where
   obj := ⟨mergedCarriers, mergedOperation, fun q => nomatch q⟩
   property l := nomatch l
 
+/-- Use the sort-merging pullback of Setup 7.1 to compare both source carriers with the single
+target line. -/
 private abbrev mergedPullback : Models theory ℚ :=
   (modelPullback mergingProgram scalars).obj mergedModel
 
+/-- Since the interpretation uses names, Setup 7.1 evaluates each pulled-back read by restriction
+along the merged names. -/
 private theorem mergedPullback_structure : mergedPullback.obj = mergedModel.obj.restrict mergedNames := by
   change structurePullback ((Substitution.ofNames (k := ℚ) mergedNames).mapScalars
     (algebraMap ℚ ℚ)) mergedModel.obj = _
   rw [mapScalars_names, structurePullback_ofNames]
 
+/-- For Construction 7.5, project the state onto its first coordinate and fix values despite the
+shared target sort. -/
 private def mergingMaps : ∀ s, model.obj.carrier s →ₗ[ℚ] mergedPullback.obj.carrier s
   | true => LinearMap.fst ℚ ℚ ℚ
   | false => LinearMap.id
@@ -138,6 +154,8 @@ def mergingNative : model ⟶ mergedPullback := ObjectProperty.homMk {
     cases o <;> rfl
   preservesQuantity := fun q => nomatch q }
 
+/-- The absence of total operations and quantities makes carrier equality sufficient to identify the
+fixed value reduct in Construction 7.5. -/
 private theorem empty_operations_eq {A B : TensorStructure ℚ valueSignature}
     (carriers : A.carrier = B.carrier) : A = B := by
   cases A with
@@ -189,12 +207,18 @@ theorem merged_observation_preserved (x : Input ((namesReduct sourceNames scalar
     valueNames scalars (B := mergedModel) (show mergedFixed.val = mergedPullback from rfl)
     mergingFixedMap true (r := ()) rfl x
 
+/-- Redirect both names to the zero operation to test the designated target read in Construction
+7.5. -/
 private def mergedSwappedNames : SignatureNames signature mergedSignature :=
   { mergedNames with onTotal := fun _ => false, totalArity := fun _ => rfl }
 
+/-- Test vanishing on all inputs to distinguish the two merged observation reducts in Construction
+7.5. -/
 private def ZeroRead (M : TensorStructure ℚ signature) : Prop :=
   ∀ x : Input M true, M.total true x = 0
 
+/-- Restriction along the altered names always selects zero, contradicting the original read at one
+in Construction 7.5. -/
 private theorem merged_zero : ZeroRead ((namesReduct (P := mergedTheory) mergedSwappedNames scalars).obj
     mergedModel) := by
   rw [namesReduct_native]
@@ -202,6 +226,8 @@ private theorem merged_zero : ZeroRead ((namesReduct (P := mergedTheory) mergedS
   rw [TensorStructure.restrict_total_apply]
   rfl
 
+/-- The original merged read takes one to one over the rationals, ruling out the altered designation
+in Construction 7.5. -/
 private theorem merged_nonzero :
     ¬ ZeroRead ((namesReduct (P := mergedTheory) mergedNames scalars).obj mergedModel) := by
   rw [namesReduct_native]

@@ -66,7 +66,8 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
       (B := A.presentation i) (names i) (names i) (W.val i)) (W.val l))
   (R : CommAlgCat.{u} k) (D : TensorStructure R K)
 
-/-- The actual supported row restriction is unital. -/
+/-- Construction 7.4 tensor unit. For a reflexive context inclusion the pointwise fixed restriction
+identities assemble into the identity transformation. -/
 theorem nestedContextRows_id :
     nestedContextRows ident (le_refl U) names (@kept) (@treesU) (@treesU) R D = 𝟙 _ := by
   apply NatTrans.ext
