@@ -26,6 +26,14 @@
 
 [第4章の見取り図](figures/04-ariadne.svg)・[図3　残高から編集を読み出す](figures/03-decoding.svg)・[図4　問いの間での再利用](figures/04-reuse.svg)・[八配置と八範囲の照合](geth/results/scopes.csv)・[第II部の主張と証拠](claims.md#第ii部の証拠)
 
+## 第III部　対象と問いを越えて（日本語原稿）
+
+8. [第8章　観測と識別の幾何](ja/08-observation.md) — リズムの判断と復元を分け、故障数の分かるテストで位置や修正方向まで決まる条件を導く。時計の順序を変え、短い操作記録から次のテストを作る。
+9. [第9章　修復と合成の幾何](ja/09-repair.md) — ベルを止める操作と静かなまま移る操作を比較する。各担当が決める値と、輪につないだ音源の二組が同時に指定する量を取り出す。
+10. [第10章　変形と可能性の幾何](ja/10-deformation.md) — 関節の一次の動きが二次で止まる理由と、一周で人が入れ替わる条件を求める。Geth の診断と移行でそれぞれ必要な記録に戻る。
+
+[図5　音源の輪](figures/05-mixers.svg)・[四音源の試聴](applications/data/demo4.wav)・[図6　双子の経路](figures/06-twins.svg)・[計算の再現](applications/replay/README.md)・[先行研究との比較](related-work/part3.md)・[第III部の主張と証拠](claims.md#第iii部の証拠)
+
 ## 論文の構成
 
 [論文設計と各章のプロット](plan.md#章構成)では、要旨・キーワード・目次に続く独立した序論で、

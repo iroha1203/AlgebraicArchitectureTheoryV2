@@ -154,23 +154,30 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 [16マスの追加比較](related-work/08-rhythm.md)は、先行研究の三つの型をもとに回転・反転による同一視を調べた事後分析である。
 [全列挙と ArchSig の検査](related-work/rhythm.py)で、生成した64列を対象に三点目の位置3と7を比較する。Lean による検証は行っていない。
 
-## 第8〜10章と付録A の証拠
+## 第III部の証拠
 
-[異分野の計算実験](applications/experiments.md)は RQ2 の探索資料である。第6章の出金モデルと同じ定理を
-そのまま他の対象に適用できるかは、観測、許す故障、変更の単位、量化範囲をそろえて判断する。
+[第8章](ja/08-observation.md)・[第9章](ja/09-repair.md)・[第10章](ja/10-deformation.md)の対応。確認者は OpenAI Codex、確認日は2026年12月13日。
+この部の命題・系・定理は紙上で証明した。第6章の Lean による検証を、可換群に値を取る観測、適応戦略、ほかの題材の結論には広げない。
+[理論・第I〜II部・既存の測定表の固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/1a9e3fdc8eae2701e7053f343148ada96b87e62d)、
+[12例の計算資料の固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/3afae4464c8c2aa515cce5a07aa5c3f9274452a7/outreach/paper/shigure/applications)、
+[参照文献と使用箇所](related-work/part3.md)を使う。
 
-| 対象 | 証拠と主張できる範囲 |
-|---|---|
-| 第8章　観測と識別 | [時計の復号表](applications/data/clock.csv)は27状態での一つの適応戦略。逆順での不可能性は別の戦略列挙による。[赤青の箱](applications/experiments.md#赤青の箱)の全語検査は復元した線形モデルが対象。 |
-| 第9章　修復と合成 | [立方体](applications/experiments.md#ベルのキューブ)の許可範囲と、複数操作を順に実行した後の整合性を別に調べる。[音源の診断表](applications/data/mixers.csv)は規則の組分けと指定した出力に依存する。 |
-| 第10章　変形と可能性 | [二本棒の二次条件](applications/experiments.md#二本の棒)の導出は手計算。[双子の経路](applications/data/paths.csv)は有限列。[仮面の判定](applications/data/carousel.csv)は指定した置換ごとの計算。 |
+| 箇所 | 主張と条件 | 紙上の根拠と計算の範囲 |
+|---|---|---|
+| 8.1、表4・5 | 3連打を決めても回転と反転で異なる二型が残る | 命題1.14と[8・16マスの比較](related-work/08-rhythm.md)。[表5](compare_fibers.py)は Geth 保存値と8マスの列挙。16マスは[64列で二観測を検査](related-work/rhythm.py) |
+| 命題8.1 | 最大一誤答、固定・重複なしの二枚の比較。最小8問 | 二配色の異なる頂点集合を横切る辺を数える。[札](applications/replay/observations.py)は144回答で反転要否を検査し、Python で全グラフを列挙 |
+| 定理8.2 | 全三値列と固定した加法的観測で件数と位置の十分性が一致。二倍で消える部分群が各ファイバーの大きさを抑える | 定理6.2の差の構成と半分の差による単射。271設計で件数を CLI と照合。方向の判定数は Python。36目盛りの不可能性は上限の適用 |
+| 命題8.3、8.6 | 二手目の選択肢の積と共通部分、二項目の追加総額2 Gwei | 初手の各ファイバーに命題1.14を適用。[時計の戦略](applications/replay/observations.py)は Python の全列挙と[代表設計](applications/data/clock.csv)の CLI 検査を区別。出金は6.1節からの導出 |
+| 命題8.4 | 次元上限3、可逆な三行三列のもとでの線形実現の一意性 | 挿入した一文字を含む三行三列の行列を用いた基底の計算。[62表の階数、復元、二モデルの全語検査](applications/replay/observations.py)。結論は線形実現についてのもの |
+| 9.1〜3、命題9.1・9.2 | 射影の一致と全体解を区別。二元体上でベルを止める範囲と、操作ごとに保つ条件を比較 | 定理4.7と連結成分の計算。[立方体の全配置とアリアドネ](applications/replay/repairs.py)。CLI の証明書が扱う一回の範囲から移行手順は別に構成 |
+| 命題9.3 | 5行5列の決定的応答で一列を分ける合図が必要十分 | 偶奇の矛盾と応答表の構成。[四条件の求解](applications/replay/repairs.py)では全合図を探索していない |
+| 命題9.4・9.5、図5 | 有理数上の輪、無音時の斉次線形式、個別に可解な右辺の変更 | 漸化式、[理論12.5節](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md#125-複数lawの導来交差とtor)、Tor の長完全列と線形関数の延長。88問の求解、[音源の再合成](applications/replay/audio.py)、[44条件の診断](applications/data/mixers.csv) |
+| 命題10.1、10.3節 | 同じ有理点の二装置の一次の違い、二次への延長、自由な右支点を持つ解の族 | 1.5節の双対数と二次展開。[一次・二次・所定の高さの検査](applications/replay/motion.py)で、二次の係数式は手で導出。有限の解は元の長さの式へ再代入 |
+| 10.4、命題10.4、図6 | 連続な角度と離散経路での交換。四位置では一辺の通過回数の偶奇で足りる | 連続版は円の被覆。離散版は内積と符号の積。[八点の接線と経路](applications/replay/motion.py)、[六回の全32経路](applications/data/paths.csv)での観測検査 |
+| 命題10.2・系10.3 | 通常運転と可換な演出と置換のべき根の対応。衣装ごとの互換の場合の個数条件 | 巡回分解。[理論9.7節](../../../docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md#97-可換核を持つ群拡大の持ち上げ)は可換核の場合。[全49条件](applications/data/carousel.csv)で非可換核の直接探索も含め、置換列挙と照合 |
+| 10.8、表6 | 入口での二案の区別と、途中の違反の記録は異なる | 3章の正の出金と命題5.4のモデル。両履歴の中間版の回数対を手計算。異分野の計算を Geth の測定には含めない |
 
-上記の[異分野の14例](applications/experiments.md#再現資料の収録範囲)について、収録した再現資料は抜粋CSV 4表のみである。
-ArchSig の入力ファイル、CLI の実行手順と出力の証跡、Python の列挙・検算スクリプトはリポジトリに未収録である。
-本文の執筆前に、採用する例ごとにこれらの資料と期待結果をそろえ、査読前に別の環境で再実行して照合する。
-
-これらの実験から得た一般化の候補は
-Lean 未検証であり、新規性も未確認である。汎用計算エンジンへの展望は、これらの事例に基づく研究上の見通しとして述べる。
+[再現手順](applications/replay/README.md)から[各コマンドの判定](applications/data/results.csv)と生成する JSON をたどれる。自画像と映画の階段は本論には含めない。
 
 ### 電光板・リズム・作曲・調律
 
