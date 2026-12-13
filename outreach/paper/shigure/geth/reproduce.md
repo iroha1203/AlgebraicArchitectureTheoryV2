@@ -53,9 +53,9 @@ for c in json.load(open(sys.argv[1]))["candidates"]:
 done
 ```
 
-## 3. 上流試験・追加試験・ArchSig
+## 3. 上流テスト・追加テスト・ArchSig
 
-[上流試験の対照表](results/upstream.csv)で負例にした 6 配置は TestWithdrawals のみの失敗を期待する。
+[上流テストの対照表](results/upstream.csv)で負例にした 6 配置は TestWithdrawals のみの失敗を期待する。
 失敗理由は各ログの `api_test.go` の箇所を確認する。
 
 ```bash
@@ -80,10 +80,10 @@ done
 ```
 
 [変種の作成](variants.py)は H のループを抜き出して各位置に配置する。
-[計測](probe.py)は同じ版から別のコピーを作り、[追加試験](probe_test.go)を残高の読取りあり・なしで走らせる。
-[移行時刻の試験](fork_test.go)は H だけで行う。
+[計測](probe.py)は同じ版から別のコピーを作り、[追加テスト](probe_test.go)を残高の読取りあり・なしで走らせる。
+[移行時刻のテスト](fork_test.go)は H だけで行う。
 [集計](analyze.py)はソース上の加算箇所を数え、テストに与えた金額とログの入口残高から入力を生成する。
-`observed` は静的な実装箇所、`proposed` は実行観測と試験入力の転記を含む。
+`observed` は静的な実装箇所、`proposed` は実行観測とテスト入力の転記を含む。
 `proof_scope.source_freshness` は未確認で、固定版と入力ファイルのハッシュを別に照合する。
 
 全件の ArchMap と CLI 応答は作業先の `cli/`、`ratios/`、`observations/` に残る。
