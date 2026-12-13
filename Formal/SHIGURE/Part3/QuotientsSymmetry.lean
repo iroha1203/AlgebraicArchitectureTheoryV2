@@ -36,5 +36,7 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplitDiagramApi
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplittings
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletion
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletionExamples
+import Formal.SHIGURE.Part3.QuotientsSymmetry.RequestedPairTests
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyStepTests
 
 /-! # Named operation quotients and partial totalization -/

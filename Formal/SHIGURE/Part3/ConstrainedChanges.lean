@@ -1384,5 +1384,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.IndependentBasisTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCompletionLawTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRecoveryTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRestrictionTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.RefinedGeneratorTests
 
 /-! # Admissible rules and conditional changes with fixed identification -/
