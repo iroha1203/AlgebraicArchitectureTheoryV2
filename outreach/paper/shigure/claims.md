@@ -48,7 +48,7 @@
 |---|---|---|
 | 2.3 入力 | [型と量](geth/withdrawal.atoms)、[残高の規則](geth/withdrawal.law)、[観測記録](geth/results/input.archmap) | `Posting`、`Build`、`Replay` は順に共通処理、生成側、再実行側。`sites` に置いた静的観測（`observed`）を `pilot` が引き継ぎ、出金額と実行時の値（`proposed`）を加える。 |
 | 2.4 診断 | `verify` で `pilot` を検査 | [検査結果](geth/results/verify.json)の `generated` と `replayed` が各一件の違反。 |
-| 2.4 修復 | `solve --change place --optimize scope` と `--change frozen` | [通常](geth/results/place.json)と [C 固定](geth/results/frozen.json)の `evidence.certificates.ariadne.minimal_scopes` を `payload.edges` と照合する。`payload.param_assignments` に係数と入口残高が入る。 |
+| 2.4 修復 | `solve --change place --optimize scope` と `--change frozen` | [通常](geth/results/place.json)と [C 固定](geth/results/frozen.json)の `evidence.certificates.ariadne` で、消去した内部変数の個数（`eliminated_internal_vars`）、同時に固定すると修復できない箇所の組（`obstruction_hyperedges[].support_edges`）、包含極小な変更範囲（`minimal_scopes`）を確認する。各案の `payload.param_assignments` に係数と入口残高が入る。消去後の方程式は2.3節の式から紙上で導いた。 |
 | 2.4 識別 | [識別規則](geth/location.law)で `plan-obs --interpretation locations --target common` を実行 | `hidden` の二分岐で `common` の成否が分かれる。[単一出金の分岐](geth/results/single.archmap)と[応答](geth/results/single.json)、[空の出金一覧に対応する分岐](geth/results/empty.archmap)と[応答](geth/results/empty.json)の `candidates` を照合する。 |
 | 2.5 再検査 | `verify --on` で修復後の各案を検査 | 通常の [C 案](geth/results/place-0.json)・[GV 案](geth/results/place-1.json)と [C 固定時の GV 案](geth/results/frozen-0.json)の `verdict` は `established`。`proof_scope.reevaluation_verified` は修復で真、観測選択で偽。識別は分岐の値を直接比較した。 |
 | 2.5 費用 | [整数表記](geth/results/place.json)と[分母 1 の有理数表記](geth/results/rational-place.json) | `payload.changed_scope` に値の変わらない項目が含まれるかを調べ、`scope_cost` と実際に係数が変わった箇所数を比較する。 |

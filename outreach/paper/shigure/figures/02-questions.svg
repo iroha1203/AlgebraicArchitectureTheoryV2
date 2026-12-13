@@ -75,7 +75,7 @@
   <g class="question focus" transform="translate(484 417)">
     <rect width="250" height="88" rx="5"/>
     <text class="number" x="125" y="22">Q9</text>
-    <text x="125" y="47">Do the predicted and<tspan x="125" dy="22">measured balances agree?</tspan></text>
+    <text x="125" y="47">Do predictions match<tspan x="125" dy="22">measurements?</tspan></text>
   </g>
   <g class="check" transform="translate(325 277)">
     <rect width="250" height="88" rx="5"/>

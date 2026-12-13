@@ -14,7 +14,7 @@
 1. [第1章　SHIGURE の数学的基礎](ja/01-foundations.md) — 署名と Law からモデルの圏を定める。量のスキームと実現の商スタックを構成し、観測から変更を選べる条件を調べる。
 2. [第2章　計算可能な幾何 ― ArchSig](ja/02-archsig.md) — Geth の出金処理を例に、三つの基本入力から診断・修復・観測選択を経て実装との照合までを追う。
 
-[図2の編集元](figures/02-questions.svg)・[第I部の主張と証拠](claims.md#第i部の証拠)
+[第1章の見取り図](figures/01-foundations.svg)・[図2の編集元](figures/02-questions.svg)・[第I部の主張と証拠](claims.md#第i部の証拠)
 
 ## 論文の構成
 
