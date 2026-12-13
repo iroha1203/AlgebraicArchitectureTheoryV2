@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (A : IndependentMarkedDiagram P T)
     (f : P.FixedBlock)
 
+/-- Use the fixed names of Definition 8.5 to type the counit comparison with the prescribed fixed
+arrow. -/
 private abbrev fixedTheoryInclusion (f : P.FixedBlock) :=
   (P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f))
 

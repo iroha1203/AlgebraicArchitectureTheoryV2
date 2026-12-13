@@ -10,6 +10,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits PolynomialRealizatio
 open SemanticChanges SemanticChanges.CompletionCandidates
 open ActualModelExamples SheafPolynomialTwoThreeDescentExamples
 
+/-- Represent any local change over the identity interpretation as a primitive arrow to compare the
+two pin actions in Construction 8.8. -/
 private abbrev chartGenerator (i : Fin 2)
     (H : SheafPolynomialChange (Interpretation.identity theory) (localModel i) (localModel i)) :
     chartNativeSource i ⟶ chartNativeSource i :=
@@ -28,6 +30,8 @@ abbrev chartCollapseArrow (i : Fin 2) : chartNativeSource i ⟶ chartNativeSourc
 abbrev chartPinFunctor (i : Fin 2) :=
   PolynomialCandidateNativePins.functor (Marked.freeModuleSheaf (localCover.X i) 1)
 
+/-- Compute a primitive arrow's action by postcomposition on rank-one points to distinguish collapse
+from identity in Construction 8.8. -/
 private theorem chartGenerator_pin (i : Fin 2)
     (H : SheafPolynomialChange (Interpretation.identity theory) (localModel i) (localModel i))
     (s : SortName) (p : Marked.freeModuleSheaf (localCover.X i) 1 ⟶ (localModel i).str.carrier s) :
@@ -49,8 +53,12 @@ theorem chartIdentityArrow_pin (i : Fin 2) :
   exact (chartGenerator_pin i (SheafPolynomialHom.id (localModel i)).toIdentityChange s p).trans
     (congrArg (fun h => (⟨s, h⟩ : (chartPinFunctor i).obj (chartNativeSource i))) (Category.comp_id p))
 
+/-- Use the D(2) state line to construct two distinct inputs with the same collapse image in the
+Construction 8.8 test. -/
 private abbrev stateCarrier := (localModel 0).str.carrier SortName.state
 
+/-- Noninvertibility on the overlap forces the state identity on D(2) to differ from zero,
+separating the Construction 8.8 test pins. -/
 private theorem stateIdentity_ne_zero : (𝟙 stateCarrier) ≠ 0 := by
   intro zero
   apply nativeLocalCollapse_state_not_isIso

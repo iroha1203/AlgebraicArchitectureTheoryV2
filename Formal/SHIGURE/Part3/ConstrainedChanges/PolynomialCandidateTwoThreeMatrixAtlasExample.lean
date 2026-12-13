@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidateNativeDescentGate
 open PolynomialRealizations.SheafPolynomialQuadraticExamples
 
+/-- Use the recovered native diagram to test Proposition 7.9 descent by overlap products in both
+atlas variants. -/
 private theorem matrix_iff (altered : Bool) :
     (∀ e s, (explicitData altered).matrixOverlap e s) ↔ (onCharts altered).native.Laws := by
   let A := explicitData altered

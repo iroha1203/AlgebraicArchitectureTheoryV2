@@ -13,9 +13,13 @@ open PolynomialCandidateIndexedExecution SheafPolynomialTwoThreeDescentExamples
 
 attribute [local instance] chartNativeGroupoid
 
+/-- Take units in each original section ring as the allowed subset for the admitted records in
+Equation (8.1). -/
 private abbrev unitValues (i : Fin 2) : Set (Γ(localCover.X i, ⊤) : Type) :=
   {a | IsUnit a}
 
+/-- Identify both admitted observations with the signed member values to transfer their opposite
+unit outcomes to Equation (8.1). -/
 private theorem chartObservation_unit :
     IsUnit ((chartGatedObservation 0).obj (chartGatedEndpoint 0)).as ∧
       ¬ IsUnit ((chartGatedObservation 1).obj (chartGatedEndpoint 1)).as := by

@@ -16,6 +16,8 @@ def quadraticParameterSignFrame (s : signature.SortType) :
   | .parameter => negativeIdentityIso _
   | .value => Iso.refl _
 
+/-- Identity on the state line commutes with squaring after any pullback, allowing the parameter
+sign in the Construction 8.8 example. -/
 private theorem quadraticStateIdentity (Y : Scheme) (g : Y ⟶ base) (x : ModulePoint line g) :
     square.app Y g x ≫ (Scheme.Modules.pullback g).map (𝟙 line) =
       square.app Y g (x ≫ (Scheme.Modules.pullback g).map (𝟙 line)) := by
@@ -52,6 +54,8 @@ def quadraticParameterSignHom : globalModel ⟶ globalModel where
       square.app Y g (xs.get .here ≫ (Scheme.Modules.pullback g).map (𝟙 line))
     exact quadraticStateIdentity Y g (xs.get .here)
 
+/-- The sortwise sign maps square to identity, supplying the inverse for the full endpoint
+automorphism in Construction 8.8. -/
 private theorem quadraticParameterSignHom_involutive :
     quadraticParameterSignHom ≫ quadraticParameterSignHom = 𝟙 globalModel := by
   apply SheafPolynomialHom.ext

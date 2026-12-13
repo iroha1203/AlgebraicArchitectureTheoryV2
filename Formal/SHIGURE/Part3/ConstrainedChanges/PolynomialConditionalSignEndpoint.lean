@@ -20,7 +20,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 
 /-- The translation group in Definition 8.5 may act trivially on names. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- Use the same theory at each translation index. -/
+/-- Index for Construction 8.8. Constant theory data let the swap act trivially at both endpoints
+while retaining its permutation in the record. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
 /-- Retain the positive prescription of Definition 8.5. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false

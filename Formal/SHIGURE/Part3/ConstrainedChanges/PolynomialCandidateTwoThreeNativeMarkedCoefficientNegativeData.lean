@@ -24,10 +24,14 @@ namespace LocalizedFixedPinNegative
 
 attribute [local instance] diagramFixedRelEmpty diagramFixedPartialEmpty
 
+/-- The two indexed rows for Definition 8.5 use the same relation-free fixed signatures when the
+positive value changes. -/
 local instance markedFixedRelEmpty (b : markedSpec.FixedBlock) :
     IsEmpty (markedSpec.fixedSignature b).emptyTheory.signature.Rel :=
   diagramFixedRelEmpty b
 
+/-- Both rows inherit empty partial signatures from the signed diagram, so the Definition 8.5
+substitution uses total operations. -/
 local instance markedFixedPartialEmpty (b : markedSpec.FixedBlock) :
     IsEmpty (markedSpec.fixedSignature b).emptyTheory.signature.Partial :=
   diagramFixedPartialEmpty b
@@ -64,7 +68,8 @@ abbrev source : Σ _ : Index, Bool := ⟨star, false⟩
 /-- The comparison targets the row with the substituted fixed value. -/
 abbrev target : Σ _ : Index, Bool := ⟨star, true⟩
 
-/-- The genuine indexed rows over the integral base. -/
+/-- Test diagrams for Definition 8.5. Placing both mark choices over one integral index isolates the
+changed fixed identification before pullback to D(3). -/
 abbrev originalRows :=
   ofIndependentDiagrams (D := fun _ : Index => markedSpec) (alignment := fun _ => rfl) read
 

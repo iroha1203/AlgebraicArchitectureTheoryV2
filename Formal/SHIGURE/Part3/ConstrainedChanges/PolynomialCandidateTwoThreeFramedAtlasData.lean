@@ -29,6 +29,8 @@ noncomputable def originalData (altered : Bool) : FramedNativeAtlas spec localCo
 noncomputable def onCharts (altered : Bool) : FramedNativeAtlas spec (affineAtlasCover charts) :=
   charts_cover_eq.symm ▸ originalData altered
 
+/-- Use equality of covers to transfer both success and failure of the Proposition 7.9 mixed descent
+laws. -/
 private theorem transport_laws {C D : FppfCover base} (same : C = D) (data : FramedNativeAtlas spec C) :
     ((same ▸ data : FramedNativeAtlas spec D).native).Laws ↔ data.native.Laws := by
   cases same

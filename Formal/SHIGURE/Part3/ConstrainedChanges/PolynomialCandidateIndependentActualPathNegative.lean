@@ -10,10 +10,16 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidateNativeDescentGate
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Select the unchanged collapse as the left side of the named parallel-path relation of Definition
+8.5. -/
 private noncomputable abbrev firstEdge : P.shape.Edge := ⟨.source, .target, leftGenerator⟩
 
+/-- Select the right generator whose replacement by the identity tests the same relation of
+Definition 8.5. -/
 private noncomputable abbrev secondEdge : P.shape.Edge := ⟨.source, .target, rightGenerator⟩
 
+/-- Read the Boolean label of a parallel generator so the Definition 8.5 test changes only the right
+action. -/
 private def generatorSide (e : P.shape.Edge) : Bool :=
   (show PLift (e.1 = Vertex.source ∧ e.2.1 = Vertex.target) × Bool from e.2.2).2
 
@@ -29,17 +35,23 @@ noncomputable def changedDiagram : IndependentMarkedDiagram P integral where
   sharedComm _ s h := (Set.notMem_empty s h).elim
   parameter := diagram.parameter
 
+/-- Apply the sole named relation of the test shape to force equality of the two generator images
+under Definition 8.5. -/
 private theorem parallelGenerators_eq {C : Type*} [Category* C]
     (F : shape.Vertex ⥤q C) (h : shape.RespectsRelations (Paths.lift F)) :
     F.map leftGenerator = F.map rightGenerator :=
   (Paths.lift_toPath F leftGenerator).symm.trans
     ((h ()).trans (Paths.lift_toPath F rightGenerator))
 
+/-- Project equal total arrows to their dependent fibers to compare the two state actions in the
+Definition 8.5 test. -/
 private theorem fiber_heq {X : Scheme} {U V : TotalCategory (sheafPolynomialDiagramSemantics X)}
     {a b : U ⟶ V} (h : a = b) : HEq a.fiber b.fiber := by
   cases h
   rfl
 
+/-- Evaluate on the nonzero unit point of the integral line to refute the state equality forced by
+the relation of Definition 8.5. -/
 private theorem state_zero_ne_id : (0 : line ⟶ line) ≠ 𝟙 line := by
   intro h
   let F := Scheme.Modules.pullback (𝟙 base)

@@ -20,7 +20,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 
 /-- The translation group in Definition 8.5 may act trivially on names. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- Use the same theory at each translation index. -/
+/-- Index for the syntax test of Corollary 8.9. Constant theory data give a swap with identity
+endpoint action whose lift can be sought among solution comparisons. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
 /-- Retain the positive prescription of Definition 8.5. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false

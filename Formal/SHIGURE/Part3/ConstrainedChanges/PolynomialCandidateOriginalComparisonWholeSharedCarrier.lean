@@ -12,6 +12,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates RealizationFamilies
 open PolynomialCandidateComparisonFrames
 
+/-- Read a frame in its own coordinates to test shared frame preservation by identity in Proposition
+7.9. -/
 private theorem matrixOfFrame {X : Scheme.{u}} {m : ℕ} {A : X.Modules}
     (f : Marked.freeModuleSheaf X m ≅ A) :
     freeChartLinearMapMatrixEquiv (Iso.refl _) f f.hom = 1 := by
@@ -35,6 +37,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Match the target vertex by shape equality to test the interpreted shared sort of Definition 8.5.
+-/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -45,6 +49,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Fix the comparison type over the given theory isomorphisms for the shared carrier identity test
+in Theorem 8.6. -/
 private abbrev wholeChartComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws

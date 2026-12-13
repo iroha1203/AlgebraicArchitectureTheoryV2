@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = S} {T U : Over (Spec (.of k))} {O : I → Type w}
     (J : OriginalTheoryIndex P S same)
 
+/-- Use the quotient vertex to evaluate the component induced by diagram equality before coefficient
+change in Theorem 8.6. -/
 private abbrev vertex (v : S.Vertex) := (Quotient.functor S.NamedRelation).obj v
 
 /-- When two objects have the same indexed original execution, its
@@ -41,9 +43,15 @@ variable (f : U ⟶ T)
     (read : ∀ i, O i → {A : IndependentMarkedDiagram (P i) T // A.OriginalRelations})
     {D E : Σ i, O i}
 
+/-- Use the aligned readings to state when an original comparison component comes from object
+equality in Theorem 8.6. -/
 private abbrev originalRows := ofIndependentDiagrams (alignment := same) read
+/-- Locate the corresponding object equality among diagrams read after the coefficient change of
+Theorem 8.6. -/
 private abbrev pulledRows :=
   ofIndependentDiagrams (alignment := same) (pullbackIndependentData f read)
+/-- Use the execution isomorphisms at both endpoints to transport a component induced by equality
+under Theorem 8.6. -/
 private abbrev coeffIso (D : Σ i, O i) :=
   independentPulledExecutionIso (same D.1) f (read D.1 D.2).val (read D.1 D.2).property
 

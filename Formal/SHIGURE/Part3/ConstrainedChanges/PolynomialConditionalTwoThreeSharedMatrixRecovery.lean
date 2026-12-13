@@ -10,7 +10,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory SemanticChanges
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Use the three source sorts to test recovery of the signed identification by common-frame
+matrices in Proposition 7.9. -/
 local instance twoThreeSharedMatricesFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Frame all three fixed target sorts on the source refinement to detect the incorrect parameter
+sign in Proposition 7.9. -/
 local instance twoThreeSharedMatricesFiniteTarget : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1

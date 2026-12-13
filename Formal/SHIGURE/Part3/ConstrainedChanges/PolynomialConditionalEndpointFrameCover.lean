@@ -21,9 +21,13 @@ variable {X : Scheme.{u}} {S : Type u} [Finite S]
   (M : S → X.Modules) (n : S → ℕ)
   (rank : ∀ s, IsFiniteLocallyFreeOfRank (M s) (n s))
 
+/-- Choose an affine neighborhood framing all finitely many locally free carriers of prescribed
+ranks for the charts of Corollary 8.9. -/
 private def selectedFrameOpen (x : X) : X.affineOpens :=
   Classical.choose (exists_simultaneousAffineFrames M n rank x)
 
+/-- Each simultaneous frame neighborhood contains its indexing point, giving surjectivity of the
+cover used for Corollary 8.9. -/
 private theorem selectedFrameOpen_contains (x : X) :
     x ∈ (selectedFrameOpen M n rank x).1 :=
   (Classical.choose_spec (exists_simultaneousAffineFrames M n rank x)).1

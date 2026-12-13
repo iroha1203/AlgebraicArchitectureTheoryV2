@@ -30,13 +30,19 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] [Finite s
   {n : U.signature.SortType → ℕ} {e : SheafPolynomialDegreeBounds U.signature}
   (F : SheafPolynomialModel X U n e)
 
+/-- Keep the two prescribed ranks separate on the sum of sort types for simultaneous frames in
+Corollary 8.9. -/
 private abbrev sharedRank : sig.SortType ⊕ U.signature.SortType → ℕ :=
   Sum.elim rank n
 
+/-- Pair each descent member with the pulled fixed target to choose one common affine frame cover
+for Corollary 8.9. -/
 private abbrev sharedCarrier (r : cover.I₀) : sig.SortType ⊕ U.signature.SortType → (cover.X r).Modules :=
   Sum.elim (D.obj r).str.carrier (F.pullback (cover.f r)).str.carrier
 
 omit [Finite sig.SortType] [Finite U.signature.SortType] in
+/-- The two models supply local freeness at their respective ranks, enabling the common frame
+construction for Corollary 8.9. -/
 private theorem sharedCarrierRank (r : cover.I₀) (s : sig.SortType ⊕ U.signature.SortType) :
     IsFiniteLocallyFreeOfRank (sharedCarrier E rank d cover D F r s) (sharedRank (U := U) (n := n) rank s) := by
   cases s with

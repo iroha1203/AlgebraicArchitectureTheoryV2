@@ -33,6 +33,8 @@ theorem strictEndpointPresentation_inverse_map_record
   change (𝟙 _ ≫ f.fst ≫ 𝟙 _) = f.fst
   simp only [Category.id_comp, Category.comp_id]
 
+/-- Discreteness makes the comparison iso unique once record and witness agree, yielding literal
+recovery in Corollary 8.9. -/
 private theorem evaluatedFiber_ext {C E : Type*} [Groupoid C] (evaluation : C ⥤ Discrete E)
     (V : Set E) {x y : EvaluatedFiber evaluation V} (record : x.fst = y.fst) (witness : x.snd = y.snd) : x = y := by
   rcases x with ⟨a, v, h⟩

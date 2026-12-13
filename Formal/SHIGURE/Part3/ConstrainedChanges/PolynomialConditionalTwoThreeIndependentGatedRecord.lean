@@ -33,6 +33,8 @@ abbrev chartIndex := constantOriginalDiagramIndex stateSpec ChartIndex
 abbrev chartObject (i : Fin 2) :=
   Σ t : ChartIndex, IndependentLawfulObjects (P := fun _ : ChartIndex => stateSpec) (chartBase i) t
 
+/-- Use the single-index groupoid of lawful marked comparisons for the collapse admission test of
+Construction 8.8. -/
 local instance chartNativeGroupoid (i : Fin 2) : Groupoid (chartObject i) :=
   independentLawfulGroupoid chartIndex (chartBase i)
 

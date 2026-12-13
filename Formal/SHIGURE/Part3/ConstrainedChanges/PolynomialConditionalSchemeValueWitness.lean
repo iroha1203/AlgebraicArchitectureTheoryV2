@@ -24,9 +24,13 @@ section ValueWitness
 
 variable {C E W : Type*} [Groupoid C] (evaluation : C ⥤ Discrete E) (V : Set E) (coordinates : W ≃ V)
 
+/-- Forget membership after decoding the chosen coordinates of an allowed value to form the discrete
+leg of Equation (8.1). -/
 private abbrev evaluatedWitnessLeg : Discrete W ⥤ Discrete E :=
   Discrete.functor fun w => Discrete.mk (coordinates w).val
 
+/-- Use the coordinate bijection with the allowed subset to replace the value witness in Equation
+(8.1) while retaining all records. -/
 private def presentedValueWitnessEquivalence :
     CategoricalPullback evaluation (evaluatedWitnessLeg V coordinates) ≌ EvaluatedFiber evaluation V where
   functor := pullbackMap (𝟭 _) (𝟭 _) (Discrete.equivalence coordinates).functor

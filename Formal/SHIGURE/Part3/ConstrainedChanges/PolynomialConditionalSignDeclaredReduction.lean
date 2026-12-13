@@ -20,7 +20,8 @@ open PrimitiveDiagramCoefficientContextExamples
 
 /-- Use the translation group from the integral comparison in Corollary 8.9. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- The section giving value one on the two charts. -/
+/-- Declaration for the coefficient test of Construction 8.8. The positive integral section
+specifies the family used to identify the scheme map induced by reduction modulo two. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 
 /-- Construction 8.8. The diagram of algebras sends the map

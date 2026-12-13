@@ -13,8 +13,11 @@ open SheafPolynomialTwoThreeDescentExamples RawPairwiseGL
 
 open OriginalParameterWholeFixture
 
+/-- Choose D(2) to check the extra conditions of Definition 8.5 on the quadratic D(6) test. -/
 private abbrev two : localCover.I₀ := (0 : Fin 2)
 
+/-- Use identity theory arrows to supply the Definition 8.5 generator square for the quadratic
+self-comparison. -/
 private theorem q (e : quadraticSpec.shape.Edge) :
     Theory.ofInterpretation (quadraticSpec.interpretation e) ≫ (α e.2.1).hom =
       (α e.1).hom ≫ Theory.ofInterpretation
@@ -22,9 +25,12 @@ private theorem q (e : quadraticSpec.shape.Edge) :
   rcases e with ⟨x, y, f⟩
   exact (Category.comp_id _).trans (Category.id_comp _).symm
 
+/-- The identity on sorts preserves the declared ranks needed for the Theorem 8.6 chart matrices. -/
 private abbrev ranks : ∀ z s, quadraticSpec.rank (ρ.obj z) ((a z).onSort s) = quadraticSpec.rank z s :=
   fun _ _ => rfl
 
+/-- Read the chart isomorphism at the parameter vertex from the given Theorem 8.6 whole comparison.
+-/
 private noncomputable abbrev localEndpoint (r : localCover.I₀) :=
   D.chartVertexEndpoint D r vertex (ρ.obj vertex) (a vertex) (ranks vertex)
     (D.originalWholeChartGL D sameShape a α ha W ranks vertex r)

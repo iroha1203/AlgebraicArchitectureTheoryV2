@@ -23,7 +23,8 @@ open CategoryTheory CategoryTheory.Limits MvPolynomial PolynomialRealizations Se
 
 /-- The original quadratic family indexed by its singleton translation. -/
 private abbrev family := fun _ : Discrete PUnit.{1} => quadraticSpec
-/-- The common original quadratic diagram shape. -/
+/-- Shape for the scheme test of Corollary 8.9. Using one quadratic presentation keeps the record
+and equation fixed when the unit polynomial changes. -/
 private abbrev shape := quadraticSpec.shape
 /-- Each translation has the same original diagram shape. -/
 private abbrev same := fun _ : Discrete PUnit.{1} => (rfl : quadraticSpec.shape = shape)

@@ -21,10 +21,15 @@ local instance (b : stateSpec.FixedBlock) : IsEmpty (stateSpec.fixedSignature b)
 local instance (b : stateSpec.FixedBlock) : IsEmpty (stateSpec.fixedSignature b).emptyTheory.signature.Partial :=
   independentFixedPartialEmpty stateSpec b
 
+/-- Select the collapse source for the fixed state label in the source fiber of Construction 8.8. -/
 private abbrev stateVertex := markedIndexedEndpointVertex collapseEdge .source
+/-- Take points from the free line at the native source to identify the marked state column in
+Construction 8.8. -/
 private abbrev chartPoint (i : Fin 2) :=
   PolynomialCandidateNativePins.Points (Marked.freeModuleSheaf (localCover.X i) 1) (chartNativeSource i)
 
+/-- Use the record's fixed equation at rank one to identify the named column with the state frame
+for Construction 8.8. -/
 private theorem chartFixedComposite (i : Fin 2) :
     (freeRankIso (localCover.X i) (show (1 : ℕ) = 1 from rfl)).hom ≫
       (originalFixedFrame (P := stateSpec) (T := chartBase i) () ()).hom ≫

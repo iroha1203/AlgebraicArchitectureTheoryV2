@@ -16,10 +16,18 @@ open SheafPolynomialTwoThreeDescentExamples
 
 attribute [local instance] diagramFixedRelEmpty diagramFixedPartialEmpty
 
+/-- Keep the positive name's interpretation fixed while changing its matrix in the Definition 8.5
+overlap test. -/
 private abbrev a := (spec.fixedNames .positive).val.toInterpretation (T := spec.theory (spec.fixedVertex .positive))
+/-- Use the positive block's integral source for both local endpoint families in the descent test of
+Proposition 7.9. -/
 private noncomputable abbrev F := originalFixedSource spec integral .positive
+/-- Keep the original target vertex model on both opens to isolate the changed identification in
+Definition 8.5. -/
 private noncomputable abbrev M := diagram.model (spec.fixedVertex .positive)
 
+/-- Decode the negative matrix under the positive name on D(3) to test failure of overlap
+compatibility in Proposition 7.9. -/
 private noncomputable def wrongAtThree :
     SheafPolynomialEndpointIso a (F.pullback (localMap 1)) (M.pullback (localMap 1)) :=
   (diagram.affineFixedIdentificationEquiv three .positive).symm
@@ -31,10 +39,14 @@ noncomputable def wrongTwoThreeFixed (r : Fin 2) :
     SheafPolynomialEndpointIso a (F.pullback (localMap r)) (M.pullback (localMap r)) :=
   Function.update (twoThreeFixedLocal .positive) 1 wrongAtThree r
 
+/-- Use the distinct chart indices to keep the D(2) restriction unchanged in the fixed-mark descent
+test of Proposition 7.9. -/
 private theorem agreesOnTwo :
     twoThreeFixedLocal .positive (0 : Fin 2) = wrongTwoThreeFixed (0 : Fin 2) :=
   (Function.update_of_ne (by decide : (0 : Fin 2) ≠ 1) wrongAtThree (twoThreeFixedLocal .positive)).symm
 
+/-- Recover the negative identification from the substituted D(3) matrix to contradict agreement on
+the overlap in Proposition 7.9. -/
 private theorem wrongAtThree_recovers :
     wrongTwoThreeFixed (1 : Fin 2) = diagram.affineFixedMark three .negative := by
   have selected : wrongTwoThreeFixed (1 : Fin 2) = wrongAtThree := by

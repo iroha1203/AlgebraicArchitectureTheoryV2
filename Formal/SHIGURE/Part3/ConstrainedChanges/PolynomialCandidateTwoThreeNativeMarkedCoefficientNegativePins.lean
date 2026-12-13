@@ -16,6 +16,8 @@ open PolynomialCandidateNativePins ActualModelExamples
 /-- The prescribed named family of the actual pulled independent data. -/
 abbrev chartPins := independentNamedPins index chartRead
 
+/-- Choose the positive block's unique sort to detect a change of value at a fixed name in
+Definition 8.5. -/
 private abbrev fixedName : FixedNames markedSpec markedSpec.shape rfl () := ⟨⟨.positive, rfl⟩, ()⟩
 
 /-- Select the original positive fixed name with its prescribed rank one. -/

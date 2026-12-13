@@ -21,7 +21,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 private abbrev Index := SingleObj (Equiv.Perm Bool)
 /-- The same theory and names remain at the two ends of the loop. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- The section giving value one on the two charts. -/
+/-- Declaration for Construction 8.8. Prescribing one on both charts allows a single translation
+comparison to be tested at either end of the edge. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
 
 local notation "G" => independentLawfulGroupoid index integral

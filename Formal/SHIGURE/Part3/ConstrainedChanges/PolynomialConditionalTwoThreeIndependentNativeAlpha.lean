@@ -24,6 +24,8 @@ abbrev chartNativeSource (i : Fin 2) : TotalCategory (sheafPolynomialDiagramSema
 abbrev chartNativeTarget (i : Fin 2) : TotalCategory (sheafPolynomialDiagramSemantics (localCover.X i)) :=
   ⟨chartTheory, LocallyFreePolynomialModels.ofBounded (localUnframed i)⟩
 
+/-- Combine the identity theory map with the signed endpoint identification to construct the total
+isomorphism required by Construction 8.8. -/
 private def chartAlphaData (i : Fin 2) :
     TotalEndpointIso (sheafPolynomialDiagramSemantics (localCover.X i))
       (chartNativeSource i) (chartNativeTarget i) where

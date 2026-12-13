@@ -12,13 +12,21 @@ open AlgebraicGeometry CategoryTheory SchemeDescent MvPolynomial PolynomialReali
 open SemanticChanges SemanticChanges.CompletionCandidates GeneralQuadraticExamples ActualModelExamples
 open SheafPolynomialTwoThreeDescentExamples RawPairwiseGL
 
+/-- Use the D(2) member of the integral cover to read the Theorem 8.6 parameter on D(6). -/
 private abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- Take global sections of D(6) as the ring for testing the two Definition 8.5 coordinate
+conditions. -/
 private abbrev R : Type := Γ(overlapScheme, ⊤)
+/-- Fix the quadratic pairwise datum whose descended parameter is tested under Theorem 8.6. -/
 private abbrev D := originalPairwise
 
+/-- Use the map from D(6) to D(2) to interpret the integer coefficients of the Definition 8.5 tests.
+-/
 local instance : Algebra ℤ R :=
   SHIGURE.globalSectionsAlgebra (affineTestOver (T := integralTest) (cover := localCover) two overlapToTwo)
 
+/-- Recover the chart candidate by base change to read its retained coordinate as one in Theorem
+8.6. -/
 private theorem quadraticMemberParameter_one (r : localCover.I₀) :
     (D.chartNativeData r).parameters () (0 : Fin 1) = 1 := by
   letI : Algebra ℤ Γ(localCover.X r, ⊤) :=
@@ -38,11 +46,15 @@ theorem originalQuadraticAffineParameter_one :
   (D.affineTestParameter_recovers two overlapToTwo () (0 : Fin 1)).trans
     ((congrArg (fun x => overlapToTwo.appTop.hom x) (quadraticMemberParameter_one two)).trans (map_one _))
 
+/-- Negate only the state frame to test the Definition 8.5 conditions on the rank-one quadratic
+example. -/
 private noncomputable def stateSign : quadraticSpec.ComparisonMatrices R :=
   fun _ s => match s with
     | .state => -1
     | .parameter | .value => 1
 
+/-- Compute the single matrix entry acting on the state-valued parameter in the Definition 8.5 chart
+test. -/
 private theorem stateSign_parameter (x : quadraticSpec.RawData R) :
     (x.changeChart stateSign).parameters () (0 : Fin 1) = -x.parameters () (0 : Fin 1) := by
   let G : PolynomialBasisFamily R (fun _ : ActualModelExamples.signature.SortType => 1) := stateSign ()
@@ -56,16 +68,24 @@ private theorem stateSign_parameter (x : quadraticSpec.RawData R) :
   change _ = ∑ j : Fin 1, algebraMap R R (A 0 j) * x.parameters () j at read
   simpa only [Fin.sum_univ_one, Algebra.algebraMap_self, RingHom.id_apply, entry, neg_one_mul] using read
 
+/-- Apply the sign change to the descended D(6) coordinates before checking Definition 8.5
+admissibility. -/
 private abbrev signedRaw : quadraticSpec.RawData R :=
   (D.affineTestRawData two overlapToTwo).changeChart stateSign
 
+/-- Use recovery of the original value one to obtain the signed input for both Definition 8.5
+polynomials. -/
 private theorem signedParameter :
     signedRaw.parameters () (0 : Fin 1) = -1 :=
   (stateSign_parameter (D.affineTestRawData two overlapToTwo)).trans
     (congrArg Neg.neg originalQuadraticAffineParameter_one)
 
+/-- Locate the sole retained entry among the quadratic coordinates used in both Definition 8.5
+polynomials. -/
 private abbrev parameterCoordinate : quadraticSpec.Coordinate := .inr (.inr ⟨(), (0 : Fin 1)⟩)
 
+/-- Reduce the Definition 8.5 extra equation on any raw quadratic datum to its retained entry minus
+one. -/
 private theorem extra_read (x : quadraticSpec.RawData R) :
     MvPolynomial.aeval x.coordinates (quadraticSpec.extraEquation ()) =
       x.parameters () (0 : Fin 1) - 1 := by
@@ -74,11 +94,15 @@ private theorem extra_read (x : quadraticSpec.RawData R) :
         (1 : MvPolynomial quadraticSpec.Coordinate ℤ) := rfl
   rw [polynomial, map_sub, MvPolynomial.aeval_X, map_one]; rfl
 
+/-- Identify the Definition 8.5 unit polynomial with the retained entry to check invertibility after
+negation. -/
 private theorem unit_read (x : quadraticSpec.RawData R) :
     MvPolynomial.aeval x.coordinates (quadraticSpec.unitValue ()) =
       x.parameters () (0 : Fin 1) :=
   MvPolynomial.aeval_X x.coordinates parameterCoordinate
 
+/-- Map D(6) sections to the rationals to detect the nonzero Definition 8.5 residual after the sign
+change. -/
 private noncomputable abbrev testRational : R →+* ℚ :=
   overlapToRational.comp (Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom
 

@@ -15,6 +15,8 @@ open PolynomialRealizations SheafContextFamilies
 variable {C : Type v} [Groupoid.{w} C] {X : Scheme.{u}} {P : PrimitivePresentation.{u}}
   [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial]
 
+/-- Equip each selected declaration context with its locally free model category for the restriction
+functor of Corollary 8.9. -/
 local instance retainedMarkedModeCategory (W : DeclarationContext P) :
     Category (LocallyFreePolynomialModels X (Selected.theory W)) :=
   LocallyFreePolynomialModels.category (X := X) (T := Selected.theory W)
@@ -29,6 +31,8 @@ local notation "small" => LocallyFreePolynomialModels.carrier (X := X) (T := Sel
 local notation "large" => LocallyFreePolynomialModels.carrier (X := X) (T := Selected.theory V) kept
 local notation "restrict" => contextRestrictionFunctor (X := X) inside
 
+/-- Keep the module mark unchanged when context restriction retains its sort, enabling endpoint
+transport in Corollary 8.9. -/
 private abbrev retainSourceMark :
     EndpointFiber (R ⋙ large) M ⥤ EndpointFiber ((R ⋙ restrict) ⋙ small) M :=
   endpointFiberMap (F := R ⋙ large) (F' := (R ⋙ restrict) ⋙ small)

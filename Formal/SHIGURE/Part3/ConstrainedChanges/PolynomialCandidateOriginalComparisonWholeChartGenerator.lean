@@ -15,6 +15,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Identify corresponding generators via the shape equality of Definition 8.5 for the rectangular
+matrix equation. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -25,6 +27,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Use the chart laws to type the whole comparisons whose naturality gives the generator squares in
+Theorem 8.6. -/
 private abbrev wholeChartComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws

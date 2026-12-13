@@ -9,7 +9,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory SemanticChanges
 open SHIGURE.ConstrainedChanges ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Use finiteness of the quadratic source sorts to frame all source carriers on the coefficient
+tests of Corollary 8.9. -/
 local instance twoThreeCoefficientSourceFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Use the same finite sort set for the fixed target theory when refining the coefficient tests of
+Corollary 8.9. -/
 local instance twoThreeCoefficientTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "A" => polynomialDescendedModel actualEquations (fun _ => 1) quadraticBounds localCover localData
@@ -18,8 +22,12 @@ local notation "a" => Interpretation.identity theory
 local notation "B" => LocallyFreePolynomialModels.interpretationPullback (Interpretation.identity theory)
   (LocallyFreePolynomialModels.ofBounded globalModel)
 
+/-- Mark the descended model's state carrier to track the original record under coefficient change
+in Construction 8.8. -/
 private abbrev sourceModule : base.Modules := (A).str.carrier SortName.state
 
+/-- Interpret the probe's integer coefficients as global sections before the coefficient transport
+of Construction 8.8. -/
 private abbrev originalCoefficients : ℤ →+* Γ(base, ⊤) := Int.castRingHom _
 
 /-- The original written value condition on all its actual shared charts. -/
@@ -33,6 +41,8 @@ abbrev twoThreeOriginalProbeEvaluation :=
     (fun _ : Unit => twoThreeForwardGlobalProbe) (fun _ : Unit => twoThreeReverseGlobalProbe)
     originalCoefficients twoThreeEndpointProbePolynomial
 
+/-- Project the global condition to the chosen affine test so pullback preserves the required value
+two in Equation (8.1). -/
 private abbrev coefficientAt (i : (Cᵣ).I₀) :=
   pullMarkedConditionalFiber twoThreeMarkedSourceReadout B SortName.state sourceModule ((Cᵣ).f i)
     (fun _ : Unit => twoThreeForwardGlobalProbe) (fun _ : Unit => twoThreeReverseGlobalProbe)

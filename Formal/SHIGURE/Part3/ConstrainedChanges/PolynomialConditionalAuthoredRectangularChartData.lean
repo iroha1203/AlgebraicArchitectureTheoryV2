@@ -19,6 +19,8 @@ variable {X : Scheme.{u}} {M N : X.Modules} {m n q r s : ℕ}
   (equations : Fin r → MvPolynomial (Fin q) Γ(X, ⊤))
   (units : Fin s → MvPolynomial (Fin q) Γ(X, ⊤))
 
+/-- Use global sections as coefficients for the two rectangular matrices underlying the affine probe
+chart of Corollary 8.9. -/
 private abbrev Base (X : Scheme.{u}) (m n : ℕ) := rectangularCarrierChart (R := Γ(X, ⊤)) m n
 
 /-- Read an authored observable in the actual rectangular chart coordinates. -/

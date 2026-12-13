@@ -9,7 +9,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open AlgebraicGeometry CategoryTheory Opposite SchemeDescent SemanticChanges RealizationFamilies
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Use the finite quadratic source signature to evaluate signed state probes on simultaneous frames
+in Construction 8.8. -/
 local instance twoThreeProbeSourceFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- The fixed theory has the same three sorts, allowing target probes on each shared affine chart of
+Construction 8.8. -/
 local instance twoThreeProbeTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1

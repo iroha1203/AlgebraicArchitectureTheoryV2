@@ -12,10 +12,14 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathEx
 open AlgebraicGeometry CategoryTheory PolynomialRealizations RealizationFamilies
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointPairwise
 
+/-- Choose rank-one integral frames to test the path matrices of Definition 8.5 after changing the
+second generator. -/
 private noncomputable def integralFrame (v : P.shape.Vertex) (s : (P.signature v).SortType) :
     Marked.freeModuleSheaf (Spec (.of ℤ)) (P.rank v s) ≅ (changedDiagram.model v).str.carrier s :=
   Marked.Examples.twoThreeRankOneFreeIso (Spec (.of ℤ))
 
+/-- Discharge the shared matrix conditions of Definition 8.5 from the empty shared sets so the test
+isolates the path relation. -/
 private theorem changedShared (e : P.shape.Edge) :
     fixedMatrices (P.sharedSorts e) (P.sharedRanks e)
       ((PolynomialCandidateFullObject.rawData P changedDiagram.model changedDiagram.edge
@@ -23,10 +27,14 @@ private theorem changedShared (e : P.shape.Edge) :
   intro s hs
   exact (Set.notMem_empty s hs).elim
 
+/-- Extract the natural edge actions required by Definition 8.5 from the altered integral diagram
+before checking its parallel paths. -/
 private noncomputable def changedNatural : NaturalDiagramData P ℤ :=
   PolynomialCandidateFullObject.naturalData P changedDiagram.model changedDiagram.edge integralFrame
     changedDiagram.parameter changedShared
 
+/-- Use the integral frames to identify the altered carrier maps with the edge actions used in the
+Definition 8.5 matrix test. -/
 private theorem changedRead (e : P.shape.Edge) :
     specFreeChartCarrierNaturalsEquiv (P.rank e.1) (P.rank e.2.1)
       (changedDiagram.model e.1).str.carrier (changedDiagram.model e.2.1).str.carrier

@@ -10,7 +10,10 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasE
 open AlgebraicGeometry
 open AtlasExample (charts)
 
+/-- Use D(2) as both outer members of the Theorem 8.6 triple overlap test for the stored inverse. -/
 private abbrev two : charts.I₀ := (0 : Fin 2)
+/-- Place D(3) between the two D(2) charts to test the Theorem 8.6 inverse cocycle across
+localizations. -/
 private abbrev three : charts.I₀ := (1 : Fin 2)
 
 /-- The unit value stored by the actual chart is the pullback of the

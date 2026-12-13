@@ -10,10 +10,16 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathEx
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- Use the integral cover by D(2) and D(3) to test recovery of the nonlinear execution by
+Proposition 7.9. -/
 private abbrev twoThree := SheafPolynomialTwoThreeDescentExamples.localCover
 
+/-- Restrict the independent nonlinear diagram to both principal opens for the execution round trip
+of Theorem 8.6. -/
 private noncomputable abbrev atlas := diagram.actualHomAtlas twoThree
 
+/-- Use the given original relations to certify the two-chart atlas for the descent of Theorem 8.6.
+-/
 private theorem atlasLaws : atlas.Laws := diagram.actualHomAtlas_laws twoThree originalRelations
 
 /-- The actual two-chart cover recovers the independently specified

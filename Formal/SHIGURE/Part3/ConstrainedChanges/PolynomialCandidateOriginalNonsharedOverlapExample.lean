@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent Polyno
 open SemanticChanges SemanticChanges.CompletionCandidates
 open SheafPolynomialTwoThreeDescentExamples QuadraticCoverExamples RawPairwiseGL
 
+/-- Isolate a single vertex with no edges or relations for a Theorem 8.6 example of a nonshared
+carrier. -/
 private abbrev shape : FiniteDiagramPresentation where
   Vertex := Unit
   quiver := ⟨fun _ _ => Empty⟩
@@ -23,8 +25,12 @@ private abbrev shape : FiniteDiagramPresentation where
   left i := nomatch i
   right i := nomatch i
 
+/-- Discharge generator obligations in the Theorem 8.6 example using the empty edge type at its sole
+vertex. -/
 private abbrev noEdge (e : shape.Edge) : Empty := e.2.2
 
+/-- Leave the single sort free of operations so a sign change can act in the Theorem 8.6 overlap
+example. -/
 private abbrev signature : Signature where
   SortType := Unit
   Total := Empty
@@ -36,6 +42,8 @@ private abbrev signature : Signature where
   partialArity i := nomatch i
   quantityArity i := nomatch i
 
+/-- Choose a rank-one sort over the integers with no shared or fixed marks for the Definition 8.5
+example. -/
 private abbrev spec : PolynomialDiagramSpec ℤ where
   shape := shape
   signature _ := signature
@@ -77,6 +85,8 @@ private abbrev spec : PolynomialDiagramSpec ℤ where
   extraEquation i := nomatch i
   unitValue i := nomatch i
 
+/-- Over each integer algebra, use the empty Law and mark families to supply the Theorem 8.6 chart
+candidate. -/
 private def candidate (R : Type) [CommRing R] [Algebra ℤ R] : CandidateDiagram spec R where
   data :=
     { coefficients := fun _ _ => 0
@@ -92,25 +102,41 @@ private def candidate (R : Type) [CommRing R] [Algebra ℤ R] : CandidateDiagram
   unitInverse i := nomatch i
   unitEquation i := nomatch i
 
+/-- View a member of the two-open cover over the integral base for Theorem 8.6 coefficient
+evaluation. -/
 private abbrev memberTest (r : localCover.I₀) :=
   PolynomialEvaluationChart.coverTest integralTest localCover r
 
+/-- Use the Definition 8.5 candidate over each member's sections to obtain the corresponding chart
+point. -/
 private abbrev point (r : localCover.I₀) : OriginalCoverPoint spec integralTest localCover r := by
   letI : Algebra ℤ Γ(localCover.X r, ⊤) := SHIGURE.globalSectionsAlgebra (memberTest r)
   exact spec.chartPointCandidateEquiv.symm (candidate Γ(localCover.X r, ⊤))
 
+/-- Select D(2) as the positive frame chart in the Theorem 8.6 sign example. -/
 private abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- Select D(3) as the negative frame chart in the Theorem 8.6 sign example. -/
 private abbrev three : localCover.I₀ := (1 : Fin 2)
+/-- Take sections on the actual pairwise pullback as coefficients for the Theorem 8.6 transitions.
+-/
 private abbrev PairRing (r l : localCover.I₀) : Type := Γ(pullback (localCover.f r) (localCover.f l), ⊤)
+/-- Use the single free coordinate to express frame signs in the rank-one group of Definition 8.5.
+-/
 private abbrev RankOneGL (R : Type) [CommRing R] := Matrix.GeneralLinearGroup (Fin 1) R
 
+/-- Choose opposite signs on the two charts over any commutative ring for the Theorem 8.6 descent
+test. -/
 private def chartFrame (R : Type) [CommRing R] (r : Fin 2) : RankOneGL R :=
   if r = 0 then 1 else -1
 
+/-- Form the target frame times the inverse source frame to test the Theorem 8.6 cocycle on this
+cover. -/
 private def transition (R : Type) [CommRing R] (r l : Fin 2) :
     PolynomialBasisFamily R (fun _ : Unit => 1) :=
   fun _ => chartFrame R l * (chartFrame R r)⁻¹
 
+/-- Show that ring maps preserve the negative frame used on D(3) in the sign example for Theorem
+8.6. -/
 private theorem mapGLNegOne {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) :
     Matrix.GeneralLinearGroup.map f (-1 : RankOneGL R) = -1 := by
   apply Units.ext
@@ -121,12 +147,16 @@ private theorem mapGLNegOne {R S : Type} [CommRing R] [CommRing S] (f : R →+* 
   fin_cases j
   simp
 
+/-- Use preservation of both signs to restrict the chosen Theorem 8.6 frames along arbitrary ring
+maps. -/
 private theorem chartFrame_map {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) (r : Fin 2) :
     Matrix.GeneralLinearGroup.map f (chartFrame R r) = chartFrame S r := by
   by_cases h : r = 0
   · simp only [chartFrame, if_pos h, map_one]
   · simp only [chartFrame, if_neg h, mapGLNegOne]
 
+/-- Transport frame quotients along ring maps to compare all overlap matrices over one ring in
+Theorem 8.6. -/
 private theorem transition_map {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) (r l : Fin 2) :
     PolynomialBasisFamily.mapRing f (transition R r l) = transition S r l := by
   funext s
@@ -134,12 +164,16 @@ private theorem transition_map {R S : Type} [CommRing R] [CommRing S] (f : R →
     chartFrame S l * (chartFrame S r)⁻¹
   simp only [map_mul, map_inv, chartFrame_map]
 
+/-- Cancel equal frames after restriction to verify the diagonal identity for Theorem 8.6 descent.
+-/
 private theorem transition_unit {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) (r : Fin 2) :
     PolynomialBasisFamily.mapRing f (transition R r r) = 1 := by
   rw [transition_map]
   funext s
   exact mul_inv_cancel (chartFrame S r)
 
+/-- Cancel the middle frame over the common target ring to verify the Theorem 8.6 triple overlap
+law. -/
 private theorem transition_cocycle {R S T U : Type}
     [CommRing R] [CommRing S] [CommRing T] [CommRing U]
     (a : R →+* U) (b : S →+* U) (c : T →+* U) (r l t : Fin 2) :
@@ -152,6 +186,8 @@ private theorem transition_cocycle {R S T U : Type}
     (chartFrame U t * (chartFrame U l)⁻¹) * (chartFrame U l * (chartFrame U r)⁻¹)
   simp only [mul_assoc, inv_mul_cancel_left]
 
+/-- Use the absence of edges, operations and marks to extend signed transitions to Definition 8.5
+comparisons. -/
 private def signedComparison {R : Type} [CommRing R] [Algebra ℤ R]
     (C E : SemanticDiagram spec R) (r l : Fin 2) : WholeDiagramMatrixComparison C E where
   matrices _ := transition R r l
@@ -163,6 +199,8 @@ private def signedComparison {R : Type} [CommRing R] [Algebra ℤ R]
   square e := nomatch (noEdge e)
   parameter i := nomatch i
 
+/-- Evaluate the signed comparison over the pullback sections for each pair of charts in the Theorem
+8.6 example. -/
 private def comparison (r l : localCover.I₀) : OriginalCoverComparison spec integralTest localCover point r l :=
   @signedComparison (PairRing r l) _
     (SHIGURE.globalSectionsAlgebra (pairTest integralTest localCover r l)) _ _ r l
@@ -184,6 +222,8 @@ def originalNonsharedPairwise : RawPairwiseGL spec integralTest localCover where
       (pullback.fst (pullback.snd (localCover.f r) (localCover.f l))
         (pullback.fst (localCover.f l) (localCover.f t))).appTop.hom r l t
 
+/-- Detect the nonidentity transition in the Theorem 8.6 example by mapping its sole entry through
+D(6) to the rationals. -/
 private def mixedOverlapRational : PairRing two three →+* ℚ :=
   overlapToRational.comp
     ((Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom.comp

@@ -12,9 +12,11 @@ open RealizationFamilies.Quotient PolynomialCandidatePointPairwise.RawPairwiseGL
 open PolynomialCandidateComparisonFrames
 open ActualModelExamples SheafPolynomialQuadraticExamples SheafPolynomialTwoThreeDescentExamples
 
-/-- The coefficient ring of the original D(2) chart. -/
+/-- First chart ring for Theorem 8.6. Inverting two gives the chart where the fixed reduct can be
+read in the pulled ambient frames. -/
 private abbrev TwoRing := Localization.Away (2 : ℤ)
-/-- The coefficient ring of the original D(3) chart. -/
+/-- Second chart ring for Theorem 8.6. Inverting three gives the chart where the parameter frame is
+negated before passage to the overlap. -/
 private abbrev ThreeRing := Localization.Away (3 : ℤ)
 
 /-- The original single parameter carrier has a rank-one general linear group. -/

@@ -22,6 +22,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Use the common presentation to type the interpretation carrying a named parameter in Definition
+8.5. -/
 private abbrev parameterComparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -32,6 +34,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (parameterComparisonQuiver shape) e)))
 
+/-- Fix both diagrams' chart laws and theory components to test parameter preservation in Theorem
+8.6. -/
 private abbrev parameterWholeComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (parameterComparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws
@@ -45,13 +49,18 @@ local notation "sourceVertex" => P.parameterVertex p
 local notation "sourceSort" => P.parameterSort p
 local notation "targetVertex" => wholeParameterTargetVertex (P := P) (Q := Q) shape p
 
+/-- Project the comparison to the source parameter's vertex to state the global section equation of
+Definition 8.5. -/
 private abbrev wholeParameterEndpoint :=
   D.originalWholeEndpoint E shape a α ha W sourceVertex
 
+/-- Rebuild the parameter map in matched local frames from the GL extracted in Theorem 8.6. -/
 private abbrev chartParameterEndpoint (r : cover.I₀) :=
   D.chartVertexEndpoint E r sourceVertex targetVertex (a sourceVertex) (ranks sourceVertex)
     (D.originalWholeChartGL E shape a α ha W ranks sourceVertex r)
 
+/-- Use both vertex descent data to restrict the global parameter endpoint to a cover member in
+Theorem 8.6. -/
 private abbrev restrictedWholeParameterEndpoint (r : cover.I₀) :=
   polynomialCandidateRestrictEndpoint (P.equation sourceVertex) (Q.equation targetVertex)
     (P.rank sourceVertex) (Q.rank targetVertex) (P.degree sourceVertex).toSheaf
@@ -59,6 +68,8 @@ private abbrev restrictedWholeParameterEndpoint (r : cover.I₀) :=
     (a sourceVertex) (wholeParameterEndpoint D E shape a α ha W p) r
 
 include q in
+/-- Use generator compatibility to equate the rebuilt and restricted parameter endpoints in Theorem
+8.6. -/
 private theorem chartParameterEndpoint_eq_readout (r : cover.I₀) :
     chartParameterEndpoint D E shape a α ha W ranks p r =
       restrictedWholeParameterEndpoint D E shape a α ha W p r :=

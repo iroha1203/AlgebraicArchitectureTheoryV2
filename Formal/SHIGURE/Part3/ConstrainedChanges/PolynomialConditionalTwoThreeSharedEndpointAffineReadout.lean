@@ -12,7 +12,11 @@ namespace SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open SemanticChanges
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Use the three source sorts to refine the original cover for affine readout of the signed
+endpoint in Proposition 7.9. -/
 local instance twoThreeSharedAffineFinite : Finite signature.SortType := twoThreeSharedSortFinite
+/-- Frame all three target sorts on that refinement to compare the fixed identification with its
+local readout in Proposition 7.9. -/
 local instance twoThreeSharedAffineTargetFinite : Finite theory.signature.SortType := twoThreeSharedSortFinite
 
 local notation "R" => fun _ : signature.SortType => 1
@@ -25,6 +29,8 @@ local notation "charts" => originalEndpointFamilyOnSharedFrames actualEquations 
 local notation "normalize" => normalizedSharedEndpoint actualEquations R quadraticBounds localCover localData
   globalModel theoryMap
 
+/-- Restrict each member's endpoint along its actual refinement map to test recovery on the shared
+affines of Proposition 7.9. -/
 private noncomputable def restrictChart (i : (Cᵣ).I₀)
     (c : SheafPolynomialEndpointIso theoryMap (localData.obj (Sigma.fst i))
       (SheafPolynomialModel.pullback (localCover.f (Sigma.fst i)) globalModel)) :=

@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentM
 open AlgebraicGeometry CategoryTheory MvPolynomial PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- Use the natural model's Law to obtain vanishing of every vertex residual coefficient in the
+affine extraction of Theorem 8.6. -/
 private theorem naturalVertex_residual {k R : Type u} [CommRing k] [CommRing R]
     {P : PolynomialDiagramSpec k} (D : NaturalDiagramData P R) (v : P.shape.Vertex)
     (l : P.LawName v) (j) (ν) :
@@ -19,6 +21,8 @@ private theorem naturalVertex_residual {k R : Type u} [CommRing k] [CommRing R]
   exact (equationTheory_holds_all_iff_coeff_zero (P.equation v) (D.models v).val).1
     (D.models v).property l j ν
 
+/-- Apply preservation by the given natural generator to obtain both operation and quantity
+residuals of Definition 8.5. -/
 private theorem naturalGenerator_residuals {k R : Type u} [CommRing k] [CommRing R]
     {P : PolynomialDiagramSpec k} (D : NaturalDiagramData P R) (e : P.shape.Edge) :
     (∀ f j ν, coeff ν (totalStructureLinearResidual (P.interpretation e)

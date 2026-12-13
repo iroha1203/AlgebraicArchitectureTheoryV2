@@ -21,7 +21,8 @@ abbrev vertex := quadraticSpec.parameterVertex parameter
 abbrev sort := quadraticSpec.parameterSort parameter
 /-- The common original shape for comparing the quadratic diagram to itself. -/
 abbrev sameShape : quadraticSpec.shape = quadraticSpec.shape := rfl
-/-- The quiver alignment induced by the common shape. -/
+/-- Alignment for the identity test of Theorem 8.6. The shape equality supplies the quiver map used
+to read the quadratic parameter at corresponding vertices. -/
 abbrev ρ := PolynomialCandidateCommonShape.quiverOfEq sameShape
 
 /-- The original identity interpretation at each vertex. -/
