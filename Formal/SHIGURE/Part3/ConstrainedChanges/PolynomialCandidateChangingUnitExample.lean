@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartGL
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramDataExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisNonlinearExamples
 
