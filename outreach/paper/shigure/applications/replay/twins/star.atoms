@@ -1,0 +1,8 @@
+schema Twin version 1 {
+  entity Star "A double speed dial" {
+    x: Q "hidden x";
+    y: Q "hidden y";
+    a: Q "visible x";
+    b: Q "visible y";
+  }
+}

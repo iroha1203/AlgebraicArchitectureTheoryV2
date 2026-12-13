@@ -1,0 +1,52 @@
+law Rod using Hinge {
+  invariant required left_len(p: Joint) {
+    (p.x + 1) * (p.x + 1) + p.y * p.y == 1
+  }
+  invariant required right_len(p: Joint) {
+    (p.x - 1 - p.d) * (p.x - 1 - p.d) + p.y * p.y == 1
+  }
+  invariant required pinned(p: Joint) { p.y == 0 }
+  invariant optional rise(p: Joint, t: Q) { p.y == t }
+  invariant required left2(p: Joint) { 2 * p.a + 1 == 0 }
+  invariant required right2(p: Joint) { 2 * (p.b - p.a) + 1 == 0 }
+  change fixed(p: Joint, u: Q, v: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    fix p.d;
+  }
+  change fixed2(p: Joint, u: Q) {
+    allow p.a = u;
+    fix p.b;
+  }
+  change slide2(p: Joint, u: Q, w: Q) {
+    allow p.a = u;
+    allow p.b = w;
+  }
+  change raise(p: Joint, u: Q, v: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    fix p.d;
+    goal 5 * p.y' == 3;
+  }
+  change moved_pin(p: Joint, u: Q, v: Q, w: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    allow p.d = p.d + w;
+    goal 5 * p.d' == -2;
+    goal 5 * p.y' == 3;
+  }
+  change rail(p: Joint, u: Q, v: Q, w: Q, r: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    allow p.d = p.d + w;
+    allow p.s = r;
+    goal p.d' + (p.d' + 2) * p.s' * p.s' == 0;
+    goal 5 * p.y' == 3;
+  }
+  change glide(p: Joint, u: Q, v: Q, w: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    allow p.d = p.d + w;
+    goal 5 * p.y' == 3;
+  }
+}

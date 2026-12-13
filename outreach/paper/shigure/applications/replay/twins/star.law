@@ -1,0 +1,14 @@
+law Mirror using Twin {
+  invariant required horizontal(p: Star) { p.x * p.x - p.y * p.y == p.a }
+  invariant required vertical(p: Star) { 2 * p.x * p.y == p.b }
+  invariant optional turn(p: Star, t: Q) {
+    p.x*p.x - p.y*p.y == p.a - t*p.b and
+    2*p.x*p.y == p.b + t*p.a
+  }
+  change spin(p: Star, u: Q, v: Q) {
+    allow p.x = p.x + u;
+    allow p.y = p.y + v;
+    fix p.a;
+    fix p.b;
+  }
+}
