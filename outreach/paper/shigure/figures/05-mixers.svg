@@ -23,16 +23,16 @@
     <text x="386" y="196" class="node">C</text><text x="224" y="305" class="node">D</text>
   </g>
   <text x="99" y="106" class="top">X = A + B</text><text x="350" y="106" class="top">Y = B + C</text>
-  <text x="99" y="283" class="bottom">W = D + A</text><text x="350" y="283" class="bottom">Z = C + D</text>
+  <text x="99" y="283" class="bottom">P = D + A</text><text x="350" y="283" class="bottom">Z = C + D</text>
   <rect x="450" y="9" width="440" height="109" rx="7" fill="#e2f3ee"/>
   <text x="670" y="44" class="head top">UPPER ARC · ELIMINATE B</text>
   <text x="670" y="88" class="eq top">A − C = X − Y</text>
   <rect x="450" y="130" width="440" height="109" rx="7" fill="#f2edf8"/>
   <text x="670" y="165" class="head bottom">LOWER ARC · ELIMINATE D</text>
-  <text x="670" y="209" class="eq bottom">A − C = W − Z</text>
+  <text x="670" y="209" class="eq bottom">A − C = P − Z</text>
   <text x="670" y="276">The differences must agree.</text>
-  <text x="670" y="313" class="eq">W = X − Y + Z</text>
+  <text x="670" y="313" class="eq">P = X − Y + Z</text>
   <rect x="10" y="346" width="880" height="88" rx="7" fill="#124c60"/>
-  <text x="450" y="379" class="head" style="fill:#b8eee8">REVERSE ONE INPUT · W = D − A</text>
-  <text x="450" y="412" style="fill:white">Now A + C = Z − W. Together with A − C = X − Y, this determines both sources.</text>
+  <text x="450" y="379" class="head" style="fill:#b8eee8">REVERSE ONE INPUT · P = D − A</text>
+  <text x="450" y="412" style="fill:white">Now A + C = Z − P. Together with A − C = X − Y, this determines both sources.</text>
 </svg>
