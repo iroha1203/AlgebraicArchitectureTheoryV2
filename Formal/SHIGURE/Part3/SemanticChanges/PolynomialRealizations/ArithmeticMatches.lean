@@ -3,7 +3,7 @@ import Formal.SHIGURE.Part1.ContextSelectedStructures
 
 /-! # Evaluation on any structure agreeing on the retained names
 
-The ambient structure need not satisfy any forgotten axiom. Comparisons
+The ambient structure need not satisfy any omitted Law. Comparisons
 use the actual equivalences of carriers, with the argument lists of the
 original operations, even at repeated sorts and nullary operations.
 -/
