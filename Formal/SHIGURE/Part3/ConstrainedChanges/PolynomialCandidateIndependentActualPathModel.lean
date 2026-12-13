@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentMarkedDiagram
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescent
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentExamples
 
 /-! # The actual original nonlinear models and the parallel original generators -/
 

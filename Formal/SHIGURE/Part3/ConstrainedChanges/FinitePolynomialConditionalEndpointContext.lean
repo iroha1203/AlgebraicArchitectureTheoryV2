@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.RecordComparisonMatrixExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedContextFunctor
 
 /-! # Supported restriction of an external polynomial endpoint identification
 

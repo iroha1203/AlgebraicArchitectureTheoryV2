@@ -1,5 +1,5 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndexedSheafColumns
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedCoefficients
 
 /-! # The representative under a common-shape comparison
 

@@ -38,7 +38,7 @@ omit [Algebra k R] [Algebra k S] [Algebra k U] [IsScalarTower k R S] [IsScalarTo
 the test map, equals the direct change from R to U. -/
 theorem relativeCoefficientTargetSame :
     (B.baseChange (algebraMap R S)).baseChange b.toRingHom = B.baseChange (algebraMap R U) := by
-  rw [NaturalModel.baseChange_comp]
+  rw [NaturalModel.baseChange_comp B]
   exact congrArg B.baseChange (RingHom.ext fun r => b.commutes r)
 
 /-- The relative chart point equivalence commutes with the native coefficient

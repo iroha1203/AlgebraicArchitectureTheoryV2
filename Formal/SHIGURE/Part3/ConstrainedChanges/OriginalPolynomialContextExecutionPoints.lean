@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialExecutionRecords
-import Formal.SHIGURE.Part3.ConstrainedChanges.RecordComparisonMatrixExamples
 import Mathlib.CategoryTheory.PathCategory.MorphismProperty
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedContextFunctor
 
 /-! # Supported-context comparison on the original polynomial Execution diagrams -/
 

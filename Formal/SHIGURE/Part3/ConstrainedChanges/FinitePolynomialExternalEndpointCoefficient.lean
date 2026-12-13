@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedCoefficients
 
 /-! # Coefficient change of an external polynomial endpoint identification
 

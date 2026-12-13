@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramTerminals
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramLedgerExamples
 
 /-! # Original ledger split-coordinate interchange -/
 

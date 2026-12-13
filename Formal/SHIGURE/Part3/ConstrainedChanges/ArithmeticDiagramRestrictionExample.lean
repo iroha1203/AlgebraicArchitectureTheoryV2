@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramRestriction
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
 
 /-! # A proper restriction with nonempty arithmetic Laws at both vertices
 

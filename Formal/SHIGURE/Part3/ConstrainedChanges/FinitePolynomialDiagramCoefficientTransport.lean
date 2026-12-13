@@ -70,14 +70,14 @@ def mapCoefficients (c : CandidateDiagram P R) (f : R →ₐ[k] S) : CandidateDi
       ((c.data.vertex e.1).baseChange f.toRingHom)
       ((c.data.vertex e.2.1).baseChange f.toRingHom)
       ((c.data.matrices e).map f.toRingHom) op j) = 0
-    rw [totalStructureLinearResidual_coeff_baseChange, c.total, map_zero]
+    rw [totalStructureLinearResidual_coeff_baseChange (P.interpretation e), c.total, map_zero]
   quantity e q j ν := by
     rw [c.data.mapCoefficients_vertex f e.1, c.data.mapCoefficients_vertex f e.2.1]
     change coeff ν (quantityStructureLinearResidual (P.interpretation e)
       ((c.data.vertex e.1).baseChange f.toRingHom)
       ((c.data.vertex e.2.1).baseChange f.toRingHom)
       ((c.data.matrices e).map f.toRingHom) q j) = 0
-    rw [quantityStructureLinearResidual_coeff_baseChange, c.quantity, map_zero]
+    rw [quantityStructureLinearResidual_coeff_baseChange (P.interpretation e), c.quantity, map_zero]
   shared e := fixedMatrices_map (P.sharedSorts e) (P.sharedRanks e)
     (c.data.matrices e) f.toRingHom (c.shared e)
   relations r s i j := by

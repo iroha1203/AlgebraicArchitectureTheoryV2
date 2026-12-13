@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAffineAtlas
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescent
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 
 /-! # The original D(2), D(3) cover presented by its literal affine rings -/
 

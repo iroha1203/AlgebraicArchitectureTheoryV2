@@ -1,6 +1,7 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramSupportedContexts
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalInterpretationContextExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretations
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveBasicExamples
 
 /-! # Original tree support for a proper finite polynomial diagram
 

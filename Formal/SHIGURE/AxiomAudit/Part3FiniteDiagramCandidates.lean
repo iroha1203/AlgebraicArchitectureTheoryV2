@@ -119,6 +119,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinat
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerFixedProjectionFiber
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerLinearCandidates
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerWordConnection
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramDataExamples
 
 /-! # Kernel audit of finite polynomial diagram candidates -/
 

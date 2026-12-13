@@ -36,6 +36,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartInverse
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalOverlapExtra
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalTripleExtra
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChangingUnitExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartDescentExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentExamples
 
 /-! # Original affine charts, native paths and pullback comparisons -/
 
