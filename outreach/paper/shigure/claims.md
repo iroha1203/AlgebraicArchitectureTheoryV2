@@ -57,6 +57,29 @@
 判定の適用条件や探索上限は `proof_scope` で確認する。探索上限による未決（`resource_limit_exceeded`）は不能性の証明に使えない。`proof_scope.source_freshness` は `unchecked` なので、コードの版と入力の対応は[入力ハッシュ一覧](geth/results/inputs.json)で確認する。
 第2章末の問いに関連する ArchSig v0.6.0 の機能には、将来要求の `solve --future-req`、公開情報と合成の `compose --visibility` および `compose --merge`、段階移行の `compose --migrate`、影響分析の `diff --impact` がある。これらは本章の実験では使用していない。[計算仕様](../../../docs/tool/archsig_v0_6_0_io/computations.md)に機能ごとの入力条件を示す。
 
+## 第II部の証拠
+
+第3〜7章で参照する理論、計算、測定資料は[固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/eec2e14b0a24b1380ca1f708e51043af5d2ee439/outreach/paper/shigure)による。確認者は OpenAI Codex、確認日は2026年12月13日。
+第2章と同じ導入版および ArchSig v0.6.0 の保存資料を用いた。以下での実測値の確認は記録の再集計であり、Geth や ArchSig の新規実行を含まない。
+
+| 箇所 | 対象・仮定と結論 | 根拠と確認範囲 |
+|---|---|---|
+| [3.1–3.3](ja/03-diagnosis.md) | 一覧全体を加算する三か所の配置。正の出金では経路の一致が四配置、期待値との一致が二配置。差の組は七種類。 | 2.2節と命題1.14からの紙上の計算。[七ケースの定義](geth/probe_test.go)と[実測](geth/results/balances.csv)の `transfer` は通常の取引で5 wei を加え、同一口座に12、30 Gwei を出金。`initial` は取引直後。二口座の配分を交換する例は紙上の比較。 |
+| [4.1–4.2](ja/04-ariadne.md) | 入口残高の消去と復元、命題4.1の線形分離、変更を許す八範囲と二つの包含極小な範囲。 | [相対修復の定理11.5、11.7、11.8](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)のうち線形方程式の解に関する部分を二経路で直接証明。一般の修復の亜群の構成や、任意の二値制約への拡張を含まない。[二値配置の列挙](geth/check_design.py)と第2章の証明書を照合。 |
+| 4.3、7.3 | 同じ列を使って一次の応答を再計算できる。42条件の各八範囲で、以前の可否と異なるのは70件。 | [命題12.20](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md)の双対数環での展開。[条件表](geth/reuse/profiles.csv)の `Q5` のみを[検算](geth/reuse/check.py)。出金ゼロの42件と生成側のみの28件を分ける。 |
+| [5.1–5.2](ja/05-composition.md) | 二つの局所案の共有係数の一致と、同じ起点から互いに異なる位置を変える二編集の合成。 | 5.1節の四組と5.2節の紙上の恒等式。[独立に生成した配置](geth/variants.py)の C、GV、CGV、G、V を[上流テスト](geth/results/upstream.csv)と照合。 |
+| 5.3–5.4 | 導入版の時刻と一覧形式に対する応答。通常の取引を含むときの予測と再観測。 | [Go の直接呼び出し](geth/fork_test.go)と[結果](geth/results/fork.txt)の全九件。通信時の形式は対象外。[測定表](geth/results/balances.csv)の `transfer,a`。 |
+| [6.1–6.4](ja/06-test-design.md) | 三つの独立したスイッチの一意な最小編集。非負整数の重み、同一宛先、一ブロックの二増分での検出・件数・編集の決定条件と下限。 | 命題6.1と定理6.2の紙上の証明。[Lean の対応表とハッシュ](related-work/scope.md)および下記の検証範囲。[二項目の観測](geth/positions/data/observed.csv)と[配置](geth/positions/data/outcomes.csv)から[問い別に再集計](related-work/check.py)。 |
+| 6.5、図3 | 一項目の七つの値から選ぶ編集と二項目の復号。 | [Law](geth/positions/probe.law)と[全27通りの列挙・候補比較](geth/positions/predict.py)、[選択した編集](geth/positions/data/edits.csv)。図3は `tag=6995e678f1b4`、`base=3` の増分対 (4,6)。[予測](geth/positions/data/predictions.csv)の `00+ 00-`、[配置](geth/positions/data/outcomes.csv)の `25 → 61` に対応。各桁は C、G、V に1、2、4を割り当てた和。 |
+| [7.1–7.2](ja/07-evaluation.md) | 経路をまとめて一判定とした診断112件。正の出金の七例で通常二案と C 固定一案を再検査。 | [判定と測定の比較手順](geth/analyze.py)、[測定表](geth/results/balances.csv)、[21件の配置と費用](geth/results/literals.csv)、[第2章の再検査例](#第2章の計算と再現資料)。全件の応答は収録されていない。 |
+| 7.3、図4 | 利用先で重複を除いた件数と提供元別の内訳。 | [集計表](geth/reuse/summary.csv)の `all`、`model`、`before9`、[提供元別の表](geth/reuse/matrix.csv)。図4の New は利用先別の `new`。個別分類を独立に検証できる範囲は[集計の説明](geth/reuse/README.md)に従う。 |
+| 7.4–7.5 | 136配置に対する四入力の比較、ソース変更二例、72配置をまとめた計時。 | [予測の適用と出力比較](geth/positions/evaluate.py)、[配置別の照合](geth/positions/data/outcomes.csv)、[二例の選定と再ビルド](geth/positions/static.py)、[上流テストの結果](geth/positions/data/static/results.csv)。[計時方法](geth/positions/batch.py)と[保存表の検算](geth/positions/audit.py)。局所求解・再検査の性能は未測定。 |
+
+[Amounts.lean](related-work/Amounts.lean) の `ArchSigPaper` で命題6.1に対応するのは `nearest_spec`、`delta_iff`、一覧への拡張は `list_nearest`。
+定理6.2では `detects_pair`、`count_pair`、`count_iff_paths`、`count_iff_edits` が二経路の条件を与える。下限と達成は一経路の `detection_bound`、`count_bound`、`binary`、`ternary` と単射性の同値を併用する。
+異常位置を経由する含意、元の配置を識別できない例、七進の加重和は紙上で示した。単一ファイルの検証で末尾の13宣言の公理依存は `propext`、`Classical.choice`、`Quot.sound` の範囲に収まる。
+近接研究との比較は[修復に必要な変更範囲](related-work/related.md#修復に必要な変更範囲)と[出金額の下限と件数](related-work/related.md#出金額の下限と件数から編集への移行)を参照する。
+
 ## 理論・証明・実装・実証をどう照合するか
 
 一つの主張を四つの側面からたどれるようにする。たとえば「C を変更できなくても修復できる」という主張では、次の順に根拠を示す。
