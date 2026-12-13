@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFreeEndpointExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialMixedTerminalExamples
 
 /-! # The arrow recovered on the two rank-one translations
 

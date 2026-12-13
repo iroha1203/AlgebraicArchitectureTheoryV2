@@ -1,6 +1,6 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Tactic.Ring
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
 
 /-! # An actual sign identification of the original rich source modulo four
 

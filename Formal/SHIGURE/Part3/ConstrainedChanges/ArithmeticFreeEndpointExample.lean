@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFreeEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialMixedTerminalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramIndexedExample
 
 /-! # A conditional comparison between the two rank-one translations

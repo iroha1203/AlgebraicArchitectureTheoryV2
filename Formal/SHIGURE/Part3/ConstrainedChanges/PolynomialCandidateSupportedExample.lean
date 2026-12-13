@@ -1,5 +1,5 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSupportedExtras
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
 
 /-! # Testing the retained equation and unit of Theorem 8.6
 

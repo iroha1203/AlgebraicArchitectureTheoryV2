@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialExecutionRecords
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
 
 /-! # Original quadratic records in the genuine Execution category -/
 

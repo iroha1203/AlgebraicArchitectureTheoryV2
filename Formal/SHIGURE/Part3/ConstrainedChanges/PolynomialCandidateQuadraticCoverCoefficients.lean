@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalPointLocalData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartDescentExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 
 /-! # The original quadratic chart on D(2) and D(3)
