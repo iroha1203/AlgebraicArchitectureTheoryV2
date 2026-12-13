@@ -18,7 +18,7 @@
 
 ## 追加の証明と対照実験
 
-[第2章の図1](ja/02-archsig.md)に示す二経路で、同じ最終残高が何を保証するかを出発点にする。以下は2026年12月13日に OpenAI Codex が照合した追加分である。再現時にはこの表と同じ版のファイルを使う。[付録B](ja/appendix-b.md)で宣言の仮定を、[付録C](ja/appendix-c.md)で計算条件を、[付録D](ja/appendix-d.md)で実行版と測定の単位を確認できる。
+[第2章の図1](ja/02-archsig.md)に示す二経路で、同じ最終残高が何を保証するかを出発点にする。以下は2026年12月13日に OpenAI Codex が照合した追加分である。再現時にはこの表と同じ版のファイルを使う。[付録A](ja/appendix-a-lean-correspondence.md)で宣言の仮定を、[付録B](ja/appendix-b-reproduction.md)で計算条件・実行版・測定の単位を確認できる。
 
 | 本文 | 成立条件と結論 | 確認した証拠と限界 |
 |---|---|---|
@@ -27,7 +27,7 @@
 | 系5.3a、7.3 | 三変更の混合差分。全ての二変更での合格は一般には不十分 | [公開情報、合成、移行の137試行](geth/composition/README.md)。三者の代数的反例と[実際の二親マージ三件](geth/transitions/README.md)を分ける |
 | 5.3、7.3 | 倍率を替えた要求と元の要求では合否が異なる。版と時刻が異なると実行前に拒否される場合がある | [倍率、旧新版、Hive 由来の対照](geth/transitions/README.md)。[共通48条件](geth/directions/compare_reach.py)では二値の到達先集合まで一致。外部の Hive 全体の試験は含まない |
 | 7.5、表2a・2b | 同じ判定でも時間の短縮は条件に依存する | [局所消去](geth/elimination/README.md)では変更後に末端の再計算を減らしても遅くなった。[影響範囲](geth/impact/README.md)で選択した部分の再検査は全件と224件一致。範囲から V を故意に外した例で失敗 |
-| 命題6.6・6.7、8.6 | 三項目二回の最小上限は3 Gwei。入口を追加すると二進の額で配置を読める | [単射の具体例](related-work/Blocks.lean)、[入口と追試](geth/probes/README.md)の二項目全64配置と16項目72配置を分ける。直接の最適化の未決は[付録C](ja/appendix-c.md) |
+| 命題6.6・6.7、8.6 | 三項目二回の最小上限は3 Gwei。入口を追加すると二進の額で配置を読める | [単射の具体例](related-work/Blocks.lean)、[入口と追試](geth/probes/README.md)の二項目全64配置と16項目72配置を分ける。直接の最適化の未決は[付録B](ja/appendix-b-reproduction.md) |
 | 定理8.4a、命題8.7 | 固定した有限可換群での表示数と等号条件。次元上限のある線形実現の同定 | [四ボタンまでの列挙](applications/replay/designs.py)、[短い取引列からの復元](geth/fibers/README.md)。復元に使わなかった長さ4の48件で残高が一致 |
 | 9.5〜9.7、系10.2a、命題10.2b | 体上の可解性と整数条件、元の交差と一次近似の違い。各担当の障害を除いた後に合意の障害が残る | [音源の検算](applications/replay/designs.py)、[整数と第一 Tor](geth/fibers/data/linear.csv)、[移行の初手](geth/probes/README.md)、[横断性の条件](related-work/part3.md) |
 | [定理10.8・系10.9](ja/10b-history.md) | 幅を制限した変更で二重加算を読む条件。幅2の最小総額は項目数の三乗のオーダー | [三項目の全探索](applications/data/history.csv)で幅1、2、3の最小総額は順に6、12、13。[三版の実測](geth/probes/data/history.csv)と[公開範囲ごとの判定](geth/fibers/data/history.csv)は有限の例 |
@@ -71,12 +71,12 @@
 | 2.6 実測 | [測定表](geth/results/balances.csv)で `case=single`、`recipient=a` の行を選ぶ | `initial`、`entry_g`、`entry_v`、`final_g`、`final_v` を予測と照合する。[別に実行したテスト](geth/results/upstream.csv)は同じ配置の `TestWithdrawals` 列を参照する。 |
 
 判定の適用条件や探索上限は `proof_scope` で確認する。探索上限による未決（`resource_limit_exceeded`）は不能性の証明に使えない。`proof_scope.source_freshness` は `unchecked` なので、コードの版と入力の対応は[入力ハッシュ一覧](geth/results/inputs.json)で確認する。
-第2章末の問いに関連する ArchSig v0.6.0 の機能には、将来要求の `solve --future-req`、公開情報と合成の `compose --visibility` および `compose --merge`、段階移行の `compose --migrate`、影響分析の `diff --impact` がある。第2章で導入した入力を拡張し、[第II部の追加実験](ja/appendix-c.md)で使った。[計算仕様](../../../docs/tool/archsig_v0_6_0_io/computations.md)に機能ごとの入力条件を示す。
+第2章末の問いに関連する ArchSig v0.6.0 の機能には、将来要求の `solve --future-req`、公開情報と合成の `compose --visibility` および `compose --merge`、段階移行の `compose --migrate`、影響分析の `diff --impact` がある。第2章で導入した入力を拡張し、[第II部の追加実験](ja/appendix-b-reproduction.md)で使った。[計算仕様](../../../docs/tool/archsig_v0_6_0_io/computations.md)に機能ごとの入力条件を示す。
 
 ## 第II部の証拠
 
 第3〜7章の既存の計算と測定資料は[固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/eec2e14b0a24b1380ca1f708e51043af5d2ee439/outreach/paper/shigure)による。確認者は OpenAI Codex、確認日は2026年12月13日。
-[理論の固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/838fe690d8d24f20479e2e430a10aa57a0167f52/docs/aat/algebraic_geometric_theory)を参照。数学的結果の証明は本文に、機械検証の範囲は[付録B](ja/appendix-b.md)に示す。Geth の実測は、導入版の保存記録の再集計と[固定版からの再実行](ja/appendix-d.md)を分ける。ArchSig は v0.6.0 とソースが一致することを確認し、八出発点の求解と項目別の編集の予測を再実行した。
+[理論の固定版](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/tree/838fe690d8d24f20479e2e430a10aa57a0167f52/docs/aat/algebraic_geometric_theory)を参照。数学的結果の証明は本文に、機械検証の範囲は[付録A](ja/appendix-a-lean-correspondence.md)に示す。Geth の実測は、導入版の保存記録の再集計と[固定版からの再実行](ja/appendix-b-reproduction.md)を分ける。ArchSig は v0.6.0 とソースが一致することを確認し、八出発点の求解と項目別の編集の予測を再実行した。
 
 | 箇所 | 対象・仮定と結論 | 根拠と確認範囲 |
 |---|---|---|
@@ -125,7 +125,7 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 
 [Amounts.lean](related-work/Amounts.lean) の `ArchSigPaper` で命題6.1に対応するのは `nearest_spec`、`delta_iff`、一覧への拡張は `list_nearest`。
 定理6.2では `detects_pair`、`count_pair`、`count_iff_paths`、`count_iff_edits` が二経路の条件を与える。下限と達成は一経路の `detection_bound`、`count_bound`、`binary`、`ternary` と単射性の同値を併用する。
-[付録B](ja/appendix-b.md)には、重みの一意性、七進の加重和と複数回の容量の限界を含めた。単一ファイルの検証で末尾の13宣言の公理依存は `propext`、`Classical.choice`、`Quot.sound` の範囲に収まる。
+[付録A](ja/appendix-a-lean-correspondence.md)には、重みの一意性、七進の加重和と複数回の容量の限界を含めた。単一ファイルの検証で末尾の13宣言の公理依存は `propext`、`Classical.choice`、`Quot.sound` の範囲に収まる。
 近接研究との比較は[修復に必要な変更範囲](related-work/related.md#修復に必要な変更範囲)と[出金額の下限と件数](related-work/related.md#出金額の下限と件数から編集への移行)を参照する。
 
 ## 理論・証明・実装・実証をどう照合するか
@@ -152,7 +152,7 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 
 ## 出金一覧の追加実験
 
-[最小編集と入力額の下限](geth/positions/README.md)は、位置ごとに独立な二値の加算処理、等しい変更単価、同一宛先への非負整数額、指定した残高観測を仮定する。一つのブロックで両経路の増分対を読む場合の[検出・件数・編集の条件と金額の下限](related-work/06-amounts.md)は、[論文用の独立した Lean ファイルと検証手順](related-work/scope.md)に対応する。加重和と複数ブロックについては[付録Bの対応表](ja/appendix-b.md)を参照。
+[最小編集と入力額の下限](geth/positions/README.md)は、位置ごとに独立な二値の加算処理、等しい変更単価、同一宛先への非負整数額、指定した残高観測を仮定する。一つのブロックで両経路の増分対を読む場合の[検出・件数・編集の条件と金額の下限](related-work/06-amounts.md)は、[論文用の独立した Lean ファイルと検証手順](related-work/scope.md)に対応する。加重和と複数ブロックについては[付録Aの対応表](ja/appendix-a-lean-correspondence.md)を参照。
 [7件の求解](geth/positions/data/edits.csv)は重み付きの式の候補を与え、[配置別の照合](geth/positions/data/outcomes.csv)で二値配置での実行可能性と最小性を検査する。
 [Go ソースでの2例](geth/positions/data/static/results.csv)とテスト設定の変更は別々に数える。診断の所要時間は Geth のテストプロセスで測った。
 

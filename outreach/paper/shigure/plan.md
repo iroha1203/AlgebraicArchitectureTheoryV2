@@ -19,9 +19,9 @@
 | 第I部　ひとつの幾何（第1〜2章） | 問いの間で共有する数学的対象と、それを計算する方法 |
 | 第II部　ひとつの対象、多様な問い（第3〜7章） | Geth の変更を要求の理解から再検証まで追い、観測と修復からテストを設計する方法 |
 | 第III部　対象と問いを越えて（第8〜10章） | 題材を替えても使える判断基準と、結論を左右する仮定 |
-| Related Work | 既知の結果との対応、今回付け加えた構成と比較の範囲 |
-| Conclusions and Further Directions | 四つの回答、限界、Rising Sea から続く研究の展望 |
-| 謝辞・AI利用開示・参考文献・付録A〜D | 出典、検証範囲、再現に必要な資料 |
+| [Related Work](ja/11-related-work.md) | 既知の結果との対応、今回付け加えた構成と比較の範囲 |
+| [Conclusions and Further Directions](ja/12-conclusions-and-further-directions.md) | 四つの回答、限界、Rising Sea から続く研究の展望 |
+| [参考文献](ja/13-references.md)・付録A〜D | 出典、Lean 形式化、再現手順、追加計算例、AI 利用の開示 |
 
 章番号は三部の本論だけに付ける。序論・関連研究・結論はそれぞれ目次に載せる。SHIGURE は、スキームとスタックを導入した AAT の最新版である。SHIGURE エンジンは理論の一部を計算する Rust 実装、ArchSig はそのエンジンを搭載した CLI を指す。
 
@@ -208,10 +208,10 @@
 
 | 付録 | 収録するもの |
 |---|---|
-| A　異分野の問題集と実験資料 | [電光板、リズム、作曲、調律](applications/README.md)、[嘘を一度許す手品](applications/experiments.md#五枚の札)、[自画像](applications/experiments.md#自画像と映画の階段)、[映画の階段](applications/experiments.md#自画像と映画の階段)、時計の分解、旗の応答表、音源、棒、双子、仮面の実験詳細 |
-| [B　証明と形式化](ja/appendix-b.md) | [主張ごとの根拠](claims.md)、本文の仮定・結論、証明の詳細、Lean 宣言と固定版、形式化が及ぶ範囲。紙上の一般化候補は検証済みの結果と分ける |
-| [C　ArchSig の計算と再現](ja/appendix-c.md) | [実行手順](geth/reproduce.md)、Atom 定義・Law・ArchMap、CLI の版と引数、証跡、補助プログラム、計算上限 |
-| [D　Geth の事例研究](ja/appendix-d.md) | 固定コミット、テスト用変更、故障注入、比較入力、独立検査、再利用の分母と測定条件 |
+| [A　命題から引く Lean の対応と検証手順](ja/appendix-a-lean-correspondence.md) | [主張ごとの根拠](claims.md)、既存理論と本論文向け Lean 宣言の対応、検証コマンドと SHA-256、形式化が及ぶ範囲 |
+| [B　実験の再現手順（ArchSig・Geth・異分野）](ja/appendix-b-reproduction.md) | [ArchSig の実行手順](geth/reproduce.md)・表記差・未決の読み方、Geth の固定コミット・故障注入・表の再構成キー、[第III部12例の追試手順](applications/replay/README.md) |
+| [C　追加の計算例（手品・音楽・探索例）](ja/appendix-c-additional-examples.md) | [電光板、リズム補足、和音と調律](applications/README.md)、および本論外の探索例（[自画像と映画の階段](applications/experiments.md#自画像と映画の階段)） |
+| [D　AI 利用の開示](ja/appendix-d-ai-disclosure.md) | 著者の主導と最終責任、使用した AI ツールと用途、検証方法、[AI 利用記録](ai-use.md)への参照 |
 
 ## 二つの汎用性とその掛け合わせ
 

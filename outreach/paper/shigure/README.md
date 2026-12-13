@@ -52,12 +52,15 @@
 
 [図5　音源の輪](figures/05-mixers.svg)・[四音源の試聴](applications/data/demo4.wav)・[図6　双子の経路](figures/06-twins.svg)・[計算の再現](applications/replay/README.md)・[先行研究との比較](related-work/part3.md)・[第III部の主張と証拠](claims.md#第iii部の証拠)
 
-## 巻末付録
+## 関連研究・結論・参考文献・巻末付録
 
-- [付録A　異分野の計算実験](applications/experiments.md)と[追試の手順](applications/replay/README.md)
-- [付録B　命題から引く Lean の対応と検証手順](ja/appendix-b.md)
-- [付録C　ArchSig の計算と再現](ja/appendix-c.md)
-- [付録D　Geth を使った検証の再現](ja/appendix-d.md)
+- [関連研究](ja/11-related-work.md) — 診断可能性、極小修正集合、回帰テスト選択、重み付き和の識別、第III部の数学的道具との比較。
+- [結論と今後の展望](ja/12-conclusions-and-further-directions.md) — 四つの研究課題への回答、二つの汎用性の掛け合わせ、適用限界、*Rising Sea* への回帰。
+- [参考文献](ja/13-references.md) — 本稿で引用した先行理論・仕様・実装・文献の一覧。
+- [付録A　命題から引く Lean の対応と検証手順](ja/appendix-a-lean-correspondence.md)
+- [付録B　実験の再現手順（ArchSig・Geth・異分野）](ja/appendix-b-reproduction.md)
+- [付録C　追加の計算例（手品・音楽・探索例）](ja/appendix-c-additional-examples.md)
+- [付録D　AI 利用の開示](ja/appendix-d-ai-disclosure.md)
 
 [追加実験の一覧](experiment.md#7-追加実験と元の事後集計を分ける)から、倍率変更、マージ、局所消去、再検査と、追試・移行・履歴の測定に進める。
 
@@ -74,7 +77,7 @@
 
 本論の後に関連研究と結論・展望を独立して置く。結びでは [Rising Sea の序論](../rising-sea/ja/02-introduction.md)に立ち返り、
 SHIGURE エンジンが対象の違いを越えて多様な問いを扱う汎用計算エンジンへ発展するための条件を論じる。
-[付録A〜D](plan.md#付録)は異分野の実験、証明と Lean 形式化、ArchSig の計算、Geth の事例研究を扱う。
+[付録A〜D](plan.md#付録)は証明と Lean 形式化、ArchSig・Geth・異分野の再現手順、追加の計算例、AI 利用の開示を扱う。
 
 ## 対象と問いの二つの方向
 
