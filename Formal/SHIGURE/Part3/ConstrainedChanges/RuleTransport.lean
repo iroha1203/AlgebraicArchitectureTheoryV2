@@ -25,7 +25,8 @@ structure RuleComparisonMap (f : RuleMap R R')
     (G : RuleComparisonGraph R) (G' : RuleComparisonGraph R') where
   onGenerator : ∀ {x y}, G.Edge x y → G'.Edge (f.candidate x) (f.candidate y)
 
-/-- The induced map of candidate comparison quivers. -/
+/-- Quiver map for Definition 8.1. The rule map transports candidate vertices and the given
+generator assignment supplies the edges for the free groupoid lift. -/
 def RuleComparisonMap.prefunctor {f : RuleMap R R'}
     {G : RuleComparisonGraph R} {G' : RuleComparisonGraph R'}
     (g : RuleComparisonMap f G G') : RuleVertex G ⥤q RuleVertex G' where
@@ -94,18 +95,16 @@ theorem admissibleTransport_map_hom (Q : AdmissibleData R) (Q' : AdmissibleData 
     {x y : AdmissibleGroupoid R Q} (f : x ⟶ y) :
     ((admissibleTransport Q Q' F preserves).map f).hom = F.map f.hom := rfl
 
-/-- API for the mathlib free-groupoid lift: a primitive positive edge
-is evaluated by the original prefunctor. -/
+/-- Generator lemma for Proposition 8.2. Evaluation of a positive one-edge word reduces to the
+original assignment, supplying the generator case of transport naturality. -/
 theorem free_lift_map_generator {V D : Type*} [Quiver V] [Groupoid D]
     (A : V ⥤q D) {x y : V} (e : x ⟶ y) :
     (Quiver.FreeGroupoid.lift A).map ((Quiver.FreeGroupoid.of V).map e) = A.map e := by
   change (Paths.lift (Quiver.Symmetrify.lift A)).map e.toPosPath = A.map e
   exact Paths.lift_toPath (Quiver.Symmetrify.lift A) e.toPos
 
-/-- API for free comparison words: naturality on the generating edges
-extends uniquely to all arrows. The copy of the first functor uses the
-specified comparison isomorphisms, and uniqueness is mathlib's universal
-property of the free groupoid. -/
+/-- Extension lemma for Proposition 8.2. Given component isomorphisms, uniqueness of the free
+groupoid lift extends the generator squares to comparison words with inverses. -/
 theorem free_groupoid_naturality {V D : Type*} [Quiver V] [Groupoid D]
     (A B : Quiver.FreeGroupoid V ⥤ D) (components : ∀ x, A.obj x ≅ B.obj x)
     (generators : ∀ {x y : V} (e : x ⟶ y),

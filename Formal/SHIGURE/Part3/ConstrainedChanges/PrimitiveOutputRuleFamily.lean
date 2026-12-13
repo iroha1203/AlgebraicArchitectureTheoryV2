@@ -176,10 +176,12 @@ structure EndpointTransport (E : ∀ a : B, R.obj ⟨a⟩ ⥤ F.obj ⟨a⟩) whe
 
 variable (D : ∀ a : B, R.obj ⟨a⟩ ⥤ ChangeGroupoid (F.obj ⟨a⟩))
 
-/-- The source model of the specified record readout. -/
+/-- Source projection for Definition 8.1. Reading the left model of the specified change supplies
+the source comparison in the transported state square. -/
 abbrev leftEndpoint (a : B) := D a ⋙ Core.inclusion _ ⋙ Arrow.leftFunc
 
-/-- The target model of the specified record readout. -/
+/-- Target projection for Definition 8.1. Reading the right model of the specified change supplies
+the target comparison used after the transported state map. -/
 abbrev rightEndpoint (a : B) := D a ⋙ Core.inclusion _ ⋙ Arrow.rightFunc
 
 variable (L : EndpointTransport R F (leftEndpoint R F D))

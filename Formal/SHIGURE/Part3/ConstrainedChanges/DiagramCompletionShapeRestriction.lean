@@ -80,7 +80,8 @@ theorem diagramCompletionShapeRestriction_fixed (ι : K ⥤ J) (ι' : K' ⥤ J')
   simp [fixedIdentification, diagramCompletionShapeRestriction, endpointFiberMap,
     diagramShapeRestrictionIso]
 
-/-- Every comparison restricts by actual whiskering. -/
+/-- Restriction lemma for Theorem 8.12. The commuting square aligns the fixed shapes, leaving
+precomposition by the ambient shape functor on comparison components. -/
 theorem diagramCompletionShapeRestriction_map (ι : K ⥤ J) (ι' : K' ⥤ J')
     (L : J' ⥤ J) (l : K' ⥤ K) (e : l ⋙ ι ≅ ι' ⋙ L) (d : K ⥤ A)
     {x y : DiagramCompletion ι d} (f : x ⟶ y) :

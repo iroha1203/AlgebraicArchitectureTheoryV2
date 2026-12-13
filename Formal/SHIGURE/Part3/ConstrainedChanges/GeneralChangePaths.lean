@@ -154,6 +154,8 @@ private theorem adjacent_naturality {F : E ⥤ ChangeGroupoid C} {n : ℕ}
   simp only [Category.assoc, reassoc_of% (a.source_comm i)]
   rw [Arrow.w_assoc ((F.map (a.edge i)).iso.hom), a.target_comm i]
 
+/-- Use the endpoint identifications of §8.4 to turn a witnessed path into a composable chain for
+evaluation by Theorem 7.7. -/
 private noncomputable abbrev pathArrows {F : E ⥤ ChangeGroupoid C} {n : ℕ}
     (x : GeneralChangePath F n) : ComposableArrows C n :=
   ComposableArrows.mkOfObjOfMapSucc (fun i => (x.vertex i).of) x.adjacent
@@ -186,7 +188,8 @@ noncomputable def generalPathEvaluate (F : E ⥤ ChangeGroupoid C) (n : ℕ) :
     GeneralChangePath F n ⥤ ChangeGroupoid C :=
   Core.functorToCore (generalPathDiagram F n ⋙ diagramLongArrow n)
 
-/-- Initial model, retaining all comparisons. -/
+/-- Initial projection for §8.4. Taking vertex zero on paths and comparisons provides the model used
+to impose starting conditions even at length zero. -/
 def generalPathSource (F : E ⥤ ChangeGroupoid C) (n : ℕ) :
     GeneralChangePath F n ⥤ ModelGroupoid C where
   obj x := x.vertex 0
@@ -194,7 +197,8 @@ def generalPathSource (F : E ⥤ ChangeGroupoid C) (n : ℕ) :
   map_id := by intros; rfl
   map_comp := by intros; rfl
 
-/-- Final model, retaining all comparisons. -/
+/-- Final projection for §8.4. Taking the last vertex on paths and comparisons supplies the endpoint
+to identify with the next path's initial model. -/
 def generalPathTarget (F : E ⥤ ChangeGroupoid C) (n : ℕ) :
     GeneralChangePath F n ⥤ ModelGroupoid C where
   obj x := x.vertex (Fin.last n)
@@ -275,6 +279,8 @@ theorem generalPath_zero_equivalence (F : E ⥤ ChangeGroupoid C) :
     change 𝟙 (x.vertex 0) ≫ 𝟙 _ = 𝟙 _
     simp
 
+/-- Embed the first block of a path in §8.4, retaining its last vertex as the junction with the next
+block. -/
 private def firstPathVertex {n : ℕ} (m : ℕ) (i : Fin (n + 1)) : Fin (n + m + 1) :=
   ⟨i.val, by omega⟩
 
@@ -310,6 +316,8 @@ private def secondPathBlock (F : E ⥤ ChangeGroupoid C) (n m : ℕ) :
   map_id _ := rfl
   map_comp _ _ := rfl
 
+/-- Cut a witnessed path at the given length, using the shared vertex to supply the identity gluing
+in the 2-pullback of §8.4. -/
 private def splitPath (F : E ⥤ ChangeGroupoid C) (n m : ℕ) :
     GeneralChangePath F (n + m) ⥤ CategoricalPullback (generalPathTarget F n) (generalPathSource F m) where
   obj x := ⟨(firstPathBlock F n m).obj x, (secondPathBlock F n m).obj x, Iso.refl _⟩
@@ -326,6 +334,8 @@ private def joinVertices {n m : ℕ} {V : Fin (n + m + 1) → Sort*}
     (r : ∀ i : Fin (m + 1), V (Fin.natAdd n i)) : ∀ i, V i :=
   Fin.addCases (m := n) (n := m + 1) (fun i => l i.castSucc) r
 
+/-- Agreement at the junction recovers the entire left block of joined vertex data for the
+comparison squares in §8.4. -/
 private theorem joinVertices_left {n m : ℕ} {V : Fin (n + m + 1) → Sort*}
     (l : ∀ i : Fin (n + 1), V (firstPathVertex m i))
     (r : ∀ i : Fin (m + 1), V (Fin.natAdd n i)) (h : l (Fin.last n) = r 0) (i : Fin (n + 1)) :
@@ -337,6 +347,8 @@ private theorem joinVertices_left {n m : ℕ} {V : Fin (n + m + 1) → Sort*}
   | cast i =>
     exact Fin.addCases_left (m := n) (n := m + 1) (motive := V) (left := fun j : Fin n => l j.castSucc) (right := r) i
 
+/-- The right block supplies the junction, so its comparison squares in §8.4 can be checked before
+matching the left vertex map. -/
 private theorem joinVertices_right {n m : ℕ} {V : Fin (n + m + 1) → Sort*}
     (l : ∀ i : Fin (n + 1), V (firstPathVertex m i))
     (r : ∀ i : Fin (m + 1), V (Fin.natAdd n i)) (i : Fin (m + 1)) :
@@ -349,20 +361,28 @@ private structure PathEdgeAt (F : E ⥤ ChangeGroupoid C) (X Y : ModelGroupoid C
   src : X.of ≅ (F.obj rule).of.left
   tgt : (F.obj rule).of.right ≅ Y.of
 
+/-- Extract the rule and both endpoint identifications at a chosen step of §8.4 for transport during
+concatenation. -/
 private def edgeAt {F : E ⥤ ChangeGroupoid C} {n : ℕ} (x : GeneralChangePath F n) (i : Fin n) :
     PathEdgeAt F (x.vertex i.castSucc) (x.vertex i.succ) :=
   ⟨x.edge i, x.sourceIso i, x.targetIso i⟩
 
+/-- Use the given vertex isomorphisms to adjust both endpoint identifications in §8.4 while
+retaining the same rule witness. -/
 private def PathEdgeAt.transport {F : E ⥤ ChangeGroupoid C} {X Y X' Y' : ModelGroupoid C}
     (e : PathEdgeAt F X' Y') (a : X ≅ X') (b : Y ≅ Y') : PathEdgeAt F X Y :=
   ⟨e.rule, a.hom.iso ≪≫ e.src, e.tgt ≪≫ b.hom.iso.symm⟩
 
+/-- For fixed vertex maps, record the rule comparison and both commuting squares needed to assemble
+a path comparison in §8.4. -/
 private structure PathEdgeSquare {F : E ⥤ ChangeGroupoid C} {X Y X' Y' : ModelGroupoid C}
     (p : PathEdgeAt F X Y) (q : PathEdgeAt F X' Y') (a : X ⟶ X') (b : Y ⟶ Y') where
   rule : p.rule ⟶ q.rule
   src : a.iso.hom ≫ q.src.hom = p.src.hom ≫ (F.map rule).iso.hom.left
   tgt : (F.map rule).iso.hom.right ≫ q.tgt.hom = p.tgt.hom ≫ b.iso.hom
 
+/-- When the first edge is the transport of the second, the identity rule comparison realizes the
+required squares in §8.4. -/
 private def PathEdgeSquare.ofTransport {F : E ⥤ ChangeGroupoid C} {X Y X' Y' : ModelGroupoid C}
     (p : PathEdgeAt F X Y) (q : PathEdgeAt F X' Y') (a : X ≅ X') (b : Y ≅ Y')
     (h : p = q.transport a b) : PathEdgeSquare p q a.hom b.hom := by
@@ -375,15 +395,21 @@ private def PathEdgeSquare.ofTransport {F : E ⥤ ChangeGroupoid C} {X Y X' Y' :
     change 𝟙 _ ≫ q.tgt.hom = (q.tgt.hom ≫ b.hom.iso.inv) ≫ b.hom.iso.hom
     simp
 
+/-- Assemble the concatenated path of §8.4 from a vertex list and witnessed edges already identified
+with consecutive vertices. -/
 private def pathOfEdges {F : E ⥤ ChangeGroupoid C} {n : ℕ} (V : Fin (n + 1) → ModelGroupoid C)
     (p : ∀ i : Fin n, PathEdgeAt F (V i.castSucc) (V i.succ)) : GeneralChangePath F n :=
   ⟨V, fun i => (p i).rule, fun i => (p i).src, fun i => (p i).tgt⟩
 
+/-- Assemble a comparison in §8.4 from vertex maps using the supplied rule squares on adjacent
+vertices. -/
 private def pathOfSquares {F : E ⥤ ChangeGroupoid C} {n : ℕ} {x y : GeneralChangePath F n}
     (a : ∀ i, x.vertex i ⟶ y.vertex i)
     (p : ∀ i, PathEdgeSquare (edgeAt x i) (edgeAt y i) (a i.castSucc) (a i.succ)) : x ⟶ y :=
   ⟨a, fun i => (p i).rule, fun i => (p i).src, fun i => (p i).tgt⟩
 
+/-- Use the pullback square to match the vertex maps at the cut and lift a pair of block comparisons
+to the full path in §8.4. -/
 private def joinPathComparison {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : GeneralChangePath F (n + m)}
     (f : (splitPath F n m).obj x ⟶ (splitPath F n m).obj y) : x ⟶ y := by
   let l (i : Fin (n + 1)) := f.fst.vertex i
@@ -416,6 +442,8 @@ private def joinPathComparison {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : G
         joinVertices_right (V := fun j => x.vertex j ⟶ y.vertex j) l r i.succ, er i]
       exact f.snd.target_comm i
 
+/-- Verify fullness of the split functor in §8.4 by recovering both components of a compatible
+comparison after joining. -/
 private theorem splitPath_full {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : GeneralChangePath F (n + m)}
     (f : (splitPath F n m).obj x ⟶ (splitPath F n m).obj y) :
     (splitPath F n m).map (joinPathComparison f) = f := by
@@ -435,6 +463,8 @@ private theorem splitPath_full {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : G
       exact Fin.addCases_right (motive := fun j => x.edge j ⟶ y.edge j)
         (left := f.fst.edge) (right := f.snd.edge) i
 
+/-- Equality on both blocks determines every vertex and rule map, giving faithfulness of the split
+functor in §8.4. -/
 private theorem splitPath_faithful {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : GeneralChangePath F (n + m)}
     (f g : x ⟶ y) (h : (splitPath F n m).map f = (splitPath F n m).map g) : f = g := by
   apply GeneralChangePathHom.ext
@@ -445,6 +475,8 @@ private theorem splitPath_faithful {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y
     exact Fin.addCases (m := n) (n := m) (fun j => congrArg (fun t : (splitPath F n m).obj x ⟶ (splitPath F n m).obj y => t.fst.edge j) h)
       (fun j => congrArg (fun t : (splitPath F n m).obj x ⟶ (splitPath F n m).obj y => t.snd.edge j) h) i
 
+/-- Transport the edges along the given gluing isomorphism to realize any pair of paths in §8.4 up
+to comparison. -/
 private theorem splitPath_surjective {F : E ⥤ ChangeGroupoid C} {n m : ℕ}
     (x : CategoricalPullback (generalPathTarget F n) (generalPathSource F m)) :
     ∃ p, Nonempty ((splitPath F n m).obj p ≅ x) := by
@@ -467,6 +499,8 @@ private theorem splitPath_surjective {F : E ⥤ ChangeGroupoid C} {n m : ℕ}
   change (l (Fin.last n)).hom ≫ x.iso.hom = 𝟙 _ ≫ (r 0).hom
   simp [l]
 
+/-- Combine comparison lifting, uniqueness and essential surjectivity to identify witnessed paths
+with the two-block pullback of §8.4. -/
 private def splitPathEquivalence (F : E ⥤ ChangeGroupoid C) (n m : ℕ) :
     GeneralChangePath F (n + m) ≌ CategoricalPullback (generalPathTarget F n) (generalPathSource F m) := by
   letI : (splitPath F n m).IsEquivalence :=
@@ -475,12 +509,16 @@ private def splitPathEquivalence (F : E ⥤ ChangeGroupoid C) (n m : ℕ) :
       essSurj := ⟨fun x => splitPath_surjective x⟩ }
   exact (splitPath F n m).asEquivalence
 
+/-- Project a length-one path in §8.4 to its witnessed rule for the inductive description of the
+path groupoid. -/
 private def onePathEdge (F : E ⥤ ChangeGroupoid C) : GeneralChangePath F 1 ⥤ E where
   obj x := x.edge 0
   map f := f.edge 0
   map_id _ := rfl
   map_comp _ _ := rfl
 
+/-- Conjugate the endpoints of a rule comparison by the supplied identifications to lift it to
+length-one paths in §8.4. -/
 private def onePathLift {F : E ⥤ ChangeGroupoid C} {x y : GeneralChangePath F 1}
     (f : x.edge 0 ⟶ y.edge 0) : x ⟶ y where
   vertex := Fin.cons
@@ -496,6 +534,8 @@ private def onePathLift {F : E ⥤ ChangeGroupoid C} {x y : GeneralChangePath F 
     change _ = (x.targetIso 0).hom ≫ (x.targetIso 0).inv ≫ (F.map f).iso.hom.right ≫ (y.targetIso 0).hom
     simp
 
+/-- The two commuting endpoint squares recover a length-one comparison from its rule map, proving
+faithfulness in §8.4. -/
 private theorem onePathLift_map {F : E ⥤ ChangeGroupoid C} {x y : GeneralChangePath F 1}
     (f : x ⟶ y) : onePathLift (f.edge 0) = f := by
   apply GeneralChangePathHom.ext
@@ -516,24 +556,32 @@ private theorem onePathLift_map {F : E ⥤ ChangeGroupoid C} {x y : GeneralChang
     obtain rfl : i = 0 := Subsingleton.elim _ _
     rfl
 
+/-- Use the actual source and target of a given rule to show every witness occurs in a length-one
+path in §8.4. -/
 private def singleWitnessPath (F : E ⥤ ChangeGroupoid C) (e : E) : GeneralChangePath F 1 where
   vertex := Fin.cons ((F ⋙ source C).obj e) (fun _ => (F ⋙ target C).obj e)
   edge _ := e
   sourceIso i := by obtain rfl : i = 0 := Subsingleton.elim _ _; exact Iso.refl _
   targetIso i := by obtain rfl : i = 0 := Subsingleton.elim _ _; exact Iso.refl _
 
+/-- Use the unique lift of rule comparisons and the path on each rule to replace the length-one
+factor in §8.4. -/
 private instance onePathEdge_isEquivalence (F : E ⥤ ChangeGroupoid C) : (onePathEdge F).IsEquivalence where
   faithful := ⟨fun {x y} {f g} h =>
     (onePathLift_map f).symm.trans ((congrArg (onePathLift (x := x) (y := y)) h).trans (onePathLift_map g))⟩
   full := ⟨fun f => ⟨onePathLift f, rfl⟩⟩
   essSurj := ⟨fun e => ⟨singleWitnessPath F e, ⟨Iso.refl _⟩⟩⟩
 
+/-- Use the source identification and its comparison square to preserve the junction when replacing
+a one-step path in §8.4. -/
 private def onePathSourceIso (F : E ⥤ ChangeGroupoid C) :
     onePathEdge F ⋙ (F ⋙ source C) ≅ generalPathSource F 1 :=
   (NatIso.ofComponents (fun x => Core.isoMk (x.sourceIso 0)) (by
     intro x y f
     exact Core.hom_ext (f.source_comm 0))).symm
 
+/-- Invert the gluing isomorphism of a categorical pullback to put the one-step factor of §8.4 on
+the left. -/
 private def swapPathLegs {A B M : Type*} [Category* A] [Category* B] [Category* M]
     (L : A ⥤ M) (R : B ⥤ M) : CategoricalPullback L R ⥤ CategoricalPullback R L where
   obj x := ⟨x.snd, x.fst, x.iso.symm⟩
@@ -541,6 +589,8 @@ private def swapPathLegs {A B M : Type*} [Category* A] [Category* B] [Category* 
   map_id _ := rfl
   map_comp _ _ := rfl
 
+/-- Swapping twice restores each gluing isomorphism, allowing the equivalence on the left factor to
+act on the right in §8.4. -/
 private def swapPathLegsEquiv {A B M : Type*} [Category* A] [Category* B] [Category* M]
     (L : A ⥤ M) (R : B ⥤ M) : CategoricalPullback L R ≌ CategoricalPullback R L where
   functor := swapPathLegs L R
@@ -647,14 +697,20 @@ private def pathInterval {F : E ⥤ ChangeGroupoid C} {n : ℕ} (x : GeneralChan
     (x.vertex ⟨a, by omega⟩).of ⟶ (x.vertex ⟨b, by omega⟩).of := by
   exact (pathArrows x).map' a b hab hb
 
+/-- At any valid vertex the nerve identity of Theorem 7.7 starts the induction on the length of a
+path block in §8.4. -/
 private theorem pathInterval_self {F : E ⥤ ChangeGroupoid C} {n : ℕ} (x : GeneralChangePath F n)
     (a : ℕ) (ha : a ≤ n) : pathInterval x a a le_rfl ha = 𝟙 _ := by
   exact (pathArrows x).map'_self a ha
 
+/-- For a valid edge index, read the successor interval as its identified edge in the block
+induction of §8.4. -/
 private theorem pathInterval_succ {F : E ⥤ ChangeGroupoid C} {n : ℕ} (x : GeneralChangePath F n)
     (a : ℕ) (ha : a < n) : pathInterval x a (a + 1) (by omega) ha = x.adjacent ⟨a, ha⟩ := by
   exact ComposableArrows.mkOfObjOfMapSucc_map_succ (fun i => (x.vertex i).of) x.adjacent a ha
 
+/-- Use functoriality in Theorem 7.7 at three ordered path positions to split interval evaluation in
+§8.4. -/
 private theorem pathInterval_comp {F : E ⥤ ChangeGroupoid C} {n : ℕ} (x : GeneralChangePath F n)
     (a b d : ℕ) (hab : a ≤ b) (hbd : b ≤ d) (hd : d ≤ n) :
     pathInterval x a d (hab.trans hbd) hd = pathInterval x a b hab (hbd.trans hd) ≫
@@ -695,6 +751,8 @@ private theorem secondBlockMap {F : E ⥤ ChangeGroupoid C} {n m : ℕ} (x : Gen
       ((congrArg₂ (· ≫ ·) (ih (by omega)) e).trans
         (pathInterval_comp x n (n + j) (n + j + 1) (by omega) (by omega) (by omega)).symm)
 
+/-- Use interval composition at the shared vertex to compare whole-path evaluation with evaluation
+after splitting in §8.4. -/
 private def splitEvaluation (F : E ⥤ ChangeGroupoid C) (n m : ℕ) :
     generalPathEvaluate F (n + m) ≅ splitPath F n m ⋙ generalJoinEvaluate F n m := by
   refine NatIso.ofComponents (fun x => Core.isoMk (Arrow.isoMk (Iso.refl _) (Iso.refl _) ?_)) ?_
@@ -1139,11 +1197,15 @@ def generalFixedPathRestrict (F : E ⥤ ChangeGroupoid C) (n : ℕ) {I : Type i}
   map_id := by intro; exact CategoricalPullback.hom_ext rfl (Subsingleton.elim _ _)
   map_comp := by intros; exact CategoricalPullback.hom_ext rfl (Subsingleton.elim _ _)
 
+/-- Choose a vertex of either path in a glued pair so §8.4 can impose conditions on either copy of
+the junction. -/
 private def joinVertex {F : E ⥤ ChangeGroupoid C} {n m : ℕ}
     (x : GeneralPathJoin F n m) : Fin (n + 1) ⊕ Fin (m + 1) → ModelGroupoid C
   | .inl k => x.fst.vertex k
   | .inr k => x.snd.vertex k
 
+/-- Read the corresponding component of a pullback comparison for the chosen vertex evaluation in
+§8.4. -/
 private def joinVertexMap {F : E ⥤ ChangeGroupoid C} {n m : ℕ}
     {x y : GeneralPathJoin F n m} (a : x ⟶ y) :
     (p : Fin (n + 1) ⊕ Fin (m + 1)) → joinVertex x p ⟶ joinVertex y p
@@ -1220,21 +1282,29 @@ private def pullbackEvaluatedEquivalence {A A' : Type*} [Category* A] [Category*
   letI : Q.IsEquivalence := pullbackLeft_isEquivalence (Iso.refl _)
   exact Q.asEquivalence
 
+/-- Read a position in either block from the original path, retaining both labels of the cut for
+fixed conditions in §8.4. -/
 private def splitVertexAt {F : E ⥤ ChangeGroupoid C} {n m : ℕ} (x : GeneralChangePath F (n + m)) :
     Fin (n + 1) ⊕ Fin (m + 1) → ModelGroupoid C
   | .inl i => x.vertex (firstPathVertex m i)
   | .inr i => x.vertex (Fin.natAdd n i)
 
+/-- Select the vertex map of a path comparison at a given block position to check naturality of
+evaluation in §8.4. -/
 private def splitVertexAtMap {F : E ⥤ ChangeGroupoid C} {n m : ℕ} {x y : GeneralChangePath F (n + m)}
     (f : x ⟶ y) : (p : Fin (n + 1) ⊕ Fin (m + 1)) → splitVertexAt x p ⟶ splitVertexAt y p
   | .inl i => f.vertex (firstPathVertex m i)
   | .inr i => f.vertex (Fin.natAdd n i)
 
+/-- Identify each block position with its concatenated index by identity isomorphisms for the
+evaluation comparison in §8.4. -/
 private def splitVertexAtIso {F : E ⥤ ChangeGroupoid C} {n m : ℕ} (x : GeneralChangePath F (n + m)) :
     (p : Fin (n + 1) ⊕ Fin (m + 1)) → (x.vertex (generalConcatPosition n m p)).of ≅ (splitVertexAt x p).of
   | .inl _ => Iso.refl _
   | .inr _ => Iso.refl _
 
+/-- For any chosen family of positions, compare evaluating the path of §8.4 directly and evaluating
+its two blocks. -/
 private def splitVertexEvaluation (F : E ⥤ ChangeGroupoid C) (n m : ℕ) {J : Type i}
     (position : J → Fin (n + 1) ⊕ Fin (m + 1)) :
     generalVertexEvaluation F (n + m) (generalConcatPosition n m ∘ position) ≅
@@ -1347,12 +1417,16 @@ theorem generalFixedPath_right_unit (F : E ⥤ ChangeGroupoid C) (n : ℕ)
   · exact ⟨isoWhiskerLeft (CategoricalPullback.π₁ _ _) (generalRightUnitEvaluation F n)⟩
   · exact ⟨pullbackEvaluatedEquivalence r evaluation allowed⟩
 
+/-- Select a vertex from the three paths of a left-associated join to track fixed data under
+reassociation in §8.4. -/
 private def tripleLeftVertex {F : E ⥤ ChangeGroupoid C} {n m l : ℕ}
     (x : GeneralPathTripleLeft F n m l) : Fin (n + 1) ⊕ (Fin (m + 1) ⊕ Fin (l + 1)) → ModelGroupoid C
   | .inl k => x.fst.fst.vertex k
   | .inr (.inl k) => x.fst.snd.vertex k
   | .inr (.inr k) => x.snd.vertex k
 
+/-- Project a comparison of left-associated joins to the selected block and vertex for functorial
+evaluation in §8.4. -/
 private def tripleLeftVertexMap {F : E ⥤ ChangeGroupoid C} {n m l : ℕ}
     {x y : GeneralPathTripleLeft F n m l} (a : x ⟶ y) :
     (p : Fin (n + 1) ⊕ (Fin (m + 1) ⊕ Fin (l + 1))) → tripleLeftVertex x p ⟶ tripleLeftVertex y p
@@ -1465,7 +1539,8 @@ instance generalConstrainedPathGroupoid (F : E ⥤ ChangeGroupoid C) (n : ℕ)
   inv_comp := by intros; apply CategoryTheory.ObjectProperty.hom_ext; exact Groupoid.inv_comp _
   comp_inv := by intros; apply CategoryTheory.ObjectProperty.hom_ext; exact Groupoid.comp_inv _
 
-/-- Constructor for imposing conditions without discarding original witnesses. -/
+/-- Object constructor for §8.4. Evidence of the chosen path condition admits the entire sequence,
+including intermediate identifications and step witnesses. -/
 def generalConstrainedPathObj (F : E ⥤ ChangeGroupoid C) (n : ℕ)
     (condition : GeneralChangePath F n → Prop) (x : GeneralChangePath F n)
     (hx : condition x) : GeneralConstrainedPath F n condition := ⟨x, hx⟩

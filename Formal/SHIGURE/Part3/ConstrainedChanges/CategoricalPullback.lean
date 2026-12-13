@@ -29,8 +29,8 @@ instance fullSubcategoryGroupoid {G : Type u₁} [Groupoid.{v₁} G]
 variable {C : Type u₁} {M : Type u₂} {D : Type u₃}
   [Category.{v₁} C] [Category.{v₂} M] [Category.{v₃} D]
 
-/-- API for the two-fiber products in Definitions 8.1, 8.8, and 8.11:
-all comparisons are invertible, with inverse taken componentwise. -/
+/-- Groupoid instance for Construction 8.8 and Definition 8.11. Componentwise invertibility in the
+two input categories supplies inverses for compatible pairs in the pullback. -/
 noncomputable instance categoricalPullbackGroupoid [IsGroupoid C] [IsGroupoid D]
     (F : C ⥤ M) (G : D ⥤ M) :
     Groupoid (CategoricalPullback F G) :=
@@ -41,7 +41,8 @@ isomorphism is retained as data. -/
 abbrev EndpointFiber (F : C ⥤ M) (a : M) :=
   CategoricalPullback F ((Functor.const (Discrete PUnit.{1})).obj a)
 
-/-- Constructor API for a fixed-endpoint fiber. -/
+/-- Object constructor for Construction 8.8. The chosen endpoint isomorphism supplies the gluing
+data over the unique object of the terminal groupoid. -/
 @[simps!]
 def endpointFiberObj (F : C ⥤ M) (a : M) (c : C) (α : F.obj c ≅ a) :
     EndpointFiber F a := ⟨c, ⟨PUnit.unit⟩, α⟩

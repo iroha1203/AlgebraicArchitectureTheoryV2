@@ -22,7 +22,8 @@ variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
   {B : Type b} [Category.{hb} B] (F : TheorySemantics.{b,hb,w,hw} B)
   (ι : K ⥤ J) (fixed : K ⥤ TotalCategory F)
 
-/-- API for reading a recovered total endpoint: its complete Hom is the original isomorphism Hom. -/
+/-- Reconstruction lemma for Theorem 8.12. The endpoint isomorphism round trip recovers its full
+forward arrow for use in the fixed diagram comparison. -/
 theorem totalEndpointIso_ofIso_toHom {X Y : TotalCategory F} (e : X ≅ Y) :
     (TotalEndpointIso.ofIso e).toHom = e.hom :=
   congrArg Iso.hom (TotalEndpointIso.toIso_ofIso e)

@@ -438,7 +438,8 @@ def totalFunctor (b : R →+* S) :
   Pseudofunctor.CoGrothendieck.map
     (polynomialCoefficientFamily.map (CommRingCat.ofHom b).toLoc)
 
-/-- The original quotient theory arrow is unchanged. -/
+/-- Projection lemma for Theorem 8.6, step 5. Entrywise scalar transport leaves the comparison over
+its given quotient theory arrow. -/
 theorem totalFunctor_base (b : R →+* S)
     {X Y : TotalCategory (polynomialTotalSemantics R)} (a : X ⟶ Y) :
     ((totalFunctor b).map a).base = a.base := rfl
