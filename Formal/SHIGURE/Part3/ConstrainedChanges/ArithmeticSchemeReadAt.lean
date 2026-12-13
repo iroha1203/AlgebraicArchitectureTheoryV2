@@ -21,14 +21,6 @@ def readAt {J : X ⥤ M} (h : e.functor ⋙ F = J) : EndpointFiber J b ⥤ Endpo
   subst J
   exact candidateEndpointComparison e F b
 
-/-- The comparison keeps the specified identification up to the equality
-of the two presentations of its source. -/
-theorem readAt_obj {J : X ⥤ M} (h : e.functor ⋙ F = J) (x : EndpointFiber J b) :
-    (readAt e F b h).obj x =
-      ⟨e.functor.obj x.fst, x.snd, eqToIso (Functor.congr_obj h x.fst) ≪≫ x.iso⟩ := by
-  subst J
-  simp [readAt, candidateEndpointComparison]
-
 /-- Objectwise invertibility follows by lifting the same diagram at its
 specified index, without choosing a new isomorphism class representative. -/
 theorem readAt_bijective (bij : Function.Bijective e.functor.obj)
@@ -60,5 +52,15 @@ def readAtEquivalence (bij : Function.Bijective e.functor.obj)
       obtain ⟨x, rfl⟩ := (readAt_bijective e F b bij h).2 y
       exact ⟨x, ⟨Iso.refl _⟩⟩⟩ }
   exact (readAt e F b h).asEquivalence
+
+/-- The comparison keeps the specified identification up to the equality
+of the two presentations of its source. -/
+theorem readAt_obj (bij : Function.Bijective e.functor.obj)
+    {J : X ⥤ M} (h : e.functor ⋙ F = J) (x : EndpointFiber J b) :
+    (readAtEquivalence e F b bij h).functor.obj x =
+      ⟨e.functor.obj x.fst, x.snd, eqToIso (Functor.congr_obj h x.fst) ≪≫ x.iso⟩ := by
+  subst J
+  change (candidateEndpointComparison e F b).obj x = _
+  simp [candidateEndpointComparison]
 
 end SHIGURE.ConstrainedChanges.DiagramLaws

@@ -630,7 +630,6 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.indexedRead_bijective,
   SHIGURE.ConstrainedChanges.DiagramLaws.schemeEndpoint,
   SHIGURE.ConstrainedChanges.DiagramLaws.schemeEndpoint_bijective,
-  SHIGURE.ConstrainedChanges.DiagramLaws.schemeEndpoint_record,
   SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedBijection,
   SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedBijection_obj,
   SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedPoint_record,

@@ -75,12 +75,4 @@ theorem schemeEndpoint_bijective :
   readAt_bijective (indexedEquivalence L T) F b (indexedRead_bijective L T)
     (readEndpoint_eq L T edge side)
 
-/-- API for the readout of Construction 8.8. Read the same indexed
-model and identification, transporting only along the proved equality
-of endpoint functors. -/
-def schemeEndpoint_record :=
-  letI := G
-  letI := G₀
-  readAt_obj (indexedEquivalence L T) F b (readEndpoint_eq L T edge side)
-
 end SHIGURE.ConstrainedChanges.DiagramLaws
