@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FramedNative
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- Given equal endpoint models, reduce recovery of a dependent change in Theorem 8.6 to recovery of
+its carrier maps. -/
 private theorem change_heq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
     {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
     {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
@@ -33,6 +35,8 @@ noncomputable def toExplicit : ExplicitAffineAtlas P U where
   frame := D.frame
   model_eq r := D.localCore_model r (shared r)
 
+/-- Use the shared chart equations and the framed carrier readout to recover the given mixed edge in
+Theorem 8.6. -/
 private theorem edge_readback (r : U.I₀) (e : P.shape.Edge) :
     (D.toExplicit shared).edge r e = D.native.edge e r := by
   let C := D.localCore r (shared r)
@@ -49,6 +53,8 @@ private theorem edge_readback (r : U.I₀) (e : P.shape.Edge) :
     (D.localCore_model r (shared r) e.1) (D.localCore_model r (shared r) e.2.1) _ _ (heq_of_eq h)
   exact eq_of_heq ((cast_heq _ _).trans same)
 
+/-- Use equality of the full edge families to recover the original local diagram with its existing
+vertex data in Theorem 8.6. -/
 private theorem replaceEdges {X : Scheme.{u}} {cover : FppfCover.{u,u} X}
     (H : PolynomialCandidateLocalDiagram P cover)
     (e : ∀ (i : P.shape.Edge) (r : cover.I₀),

@@ -13,6 +13,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates Pseudofunctor.CoGrothe
 open NativeDecoratedTransport
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Use the locally free coefficient family of Proposition 7.9 to obtain the identity pullback cell
+for Theorem 8.6. -/
 private abbrev poly := LocallyFreePolynomialModels.schemeCoefficientFamily
 
 /-- The scheme coefficient unit is the native total modification on all

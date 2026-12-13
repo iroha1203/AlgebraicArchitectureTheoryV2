@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations Reali
 open SemanticChanges SemanticChanges.CompletionCandidates
 open PolynomialCandidatePointPairwise.RawPairwiseGL PolynomialCandidateComparisonFrames
 
+/-- Pull back a commuting shared frame square at equal ranks to establish the shared chart condition
+of Definition 8.5. -/
 private theorem pullFreeFrame_square {X Y : Scheme.{u}} (f : Y ⟶ X) {m n : ℕ} {M N : X.Modules}
     (a : Marked.freeModuleSheaf X m ≅ M) (b : Marked.freeModuleSheaf X n ≅ N)
     (same : n = m) (H : M ⟶ N) (square : a.hom ≫ H = (rankFrame same b).hom) :

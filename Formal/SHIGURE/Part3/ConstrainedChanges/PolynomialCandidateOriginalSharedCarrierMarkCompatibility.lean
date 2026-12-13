@@ -12,6 +12,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwis
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates RealizationFamilies
 
+/-- Pull back a transition between equal-rank frames to compare the local marks in Proposition 7.9.
+-/
 private theorem map_frameTransition {X Y : Scheme.{u}} (a : Y ⟶ X) {m : ℕ} {A B : X.Modules}
     (f : Marked.freeModuleSheaf X m ≅ A) (g : Marked.freeModuleSheaf X m ≅ B) :
     (Scheme.Modules.pullback a).map (f.inv ≫ g.hom) =
@@ -19,6 +21,8 @@ private theorem map_frameTransition {X Y : Scheme.{u}} (a : Y ⟶ X) {m : ℕ} {
   simp only [pullFreeFrame, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom, Iso.symm_inv,
     Functor.mapIso_hom, Functor.mapIso_inv, Functor.map_comp, Category.assoc, Iso.hom_inv_id_assoc]
 
+/-- Cancel intermediate frames when all four maps are frame transitions in the Proposition 7.9 mark
+square. -/
 private theorem frameTransitionSquare {C : Type*} [Category C] {F A B A' B' : C}
     (a : F ≅ A) (b : F ≅ B) (a' : F ≅ A') (b' : F ≅ B')
     (m : A ⟶ A') (n : B ⟶ B') (H : A ⟶ B) (K : A' ⟶ B')
@@ -33,6 +37,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (z : P.shape.Vertex) (s : (P.signature z).SortType)
     (identity : D.OriginalCarrierOverlapOne z s)
 
+/-- Use pullbacks of the free module of the declared rank as targets of the Proposition 7.9 shared
+marks. -/
 private abbrev F := Marked.freeModuleSheaf T.left (P.rank z s)
 
 /-- The original chart frame reads the same canonical pulled free carrier. -/

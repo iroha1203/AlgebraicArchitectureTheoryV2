@@ -21,6 +21,8 @@ the independent actual target generator action. -/
 abbrev OriginalRestrictedRelations : Prop :=
   P.shape.RespectsRelations (Paths.lift (ρ ⋙q B.originalEdges))
 
+/-- Use naturality of a path isomorphism to transfer the reindexed target relations required by
+Definition 8.5. -/
 private theorem reflectsNamedRelations {C : Type*} [Category C]
     (S : FiniteDiagramPresentation) {F G : Paths S.Vertex ⥤ C}
     (c : F ≅ G) (h : S.RespectsRelations G) : S.RespectsRelations F := by

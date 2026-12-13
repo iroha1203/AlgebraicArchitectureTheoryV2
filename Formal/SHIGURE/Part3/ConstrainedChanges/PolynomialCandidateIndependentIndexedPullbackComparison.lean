@@ -23,15 +23,25 @@ def pullbackIndependentData (i : I) (D : O i) :
     {A : IndependentMarkedDiagram (P i) U // A.OriginalRelations} :=
   ⟨(read i D).val.pullback f, (read i D).val.pullbackOriginalRelations f (read i D).property⟩
 
+/-- Fix the vertex theory identifications of the given aligned diagrams before coefficient change in
+Theorem 8.6. -/
 private abbrev originalRows := ofIndependentDiagrams (alignment := same) read
+/-- Read the new vertex theory identifications from diagrams pulled along the given coefficient map
+in Theorem 8.6. -/
 private abbrev pulledRows :=
   ofIndependentDiagrams (alignment := same) (pullbackIndependentData f read)
 
+/-- Use the quotient vertex of the shared presentation to evaluate the theory square after pullback
+in Theorem 8.6. -/
 private abbrev vertex (v : S.Vertex) := (Quotient.functor S.NamedRelation).obj v
+/-- Compare pullback of the original execution with execution of the pulled data using the given
+relations in Theorem 8.6. -/
 private abbrev coeffIso (D : Σ i, O i) :=
   independentPulledExecutionIso (same D.1) f (read D.1 D.2).val (read D.1 D.2).property
 
 omit [Groupoid I] in
+/-- Use the forward component's equality transport to eliminate the target theory cast in the
+pullback square of Theorem 8.6. -/
 private theorem coeffIso_hom_base (D : Σ i, O i) (v : S.Vertex) :
     ((coeffIso (same := same) f read D).hom.app (vertex v)).base ≫
       eqToHom ((pulledRows (same := same) f read).vertexTheory D.1 D.2 v) =
@@ -46,6 +56,8 @@ private theorem coeffIso_hom_base (D : Σ i, O i) (v : S.Vertex) :
   rw [c, eqToHom_map, eqToHom_trans]
 
 omit [Groupoid I] in
+/-- Use the inverse component's equality transport to align the source theory in the pullback square
+of Theorem 8.6. -/
 private theorem coeffIso_inv_base (D : Σ i, O i) (v : S.Vertex) :
     ((coeffIso (same := same) f read D).inv.app (vertex v)).base ≫
       eqToHom ((originalRows (same := same) read).vertexTheory D.1 D.2 v) =

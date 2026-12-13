@@ -66,6 +66,8 @@ abbrev Whole :=
     ∀ z : P.shape.Vertex, (TotalEndpointIso.ofIso
       (f.app ((Quotient.functor P.shape.NamedRelation).obj z))).theoryIso = ObjectProperty.isoMk _ (α z)}
 
+/-- Evaluate a one-edge path of a lawful descended diagram to extract the generator square from
+naturality in Theorem 8.6. -/
 private theorem descendedPaths_map_generator {z w : P.shape.Vertex} (f : Quiver.Hom z w) :
     (D.descendedPaths lawD).map f.toPath = (D.descendedEdges lawD).map f :=
   Paths.lift_toPath (D.descendedEdges lawD) f

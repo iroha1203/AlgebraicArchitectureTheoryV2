@@ -73,6 +73,8 @@ noncomputable def actualHomAtlas_pathIso (r : cover.I₀) :
       (S := polynomialCandidateVertexTheory P z) (T := polynomialCandidateVertexTheory P w)
       (P.interpretation ⟨z, w, f⟩) (A.model z) (A.model w) (A.edge ⟨z, w, f⟩))
 
+/-- Transfer path relations by the pullback isomorphism for the local laws of actualHomAtlas in
+Theorem 8.6. -/
 private theorem actualHomAtlas_relations (law : A.OriginalRelations) (r : cover.I₀) :
     P.shape.RespectsRelations ((A.actualHomAtlas cover).localPaths r) := by
   intro rel

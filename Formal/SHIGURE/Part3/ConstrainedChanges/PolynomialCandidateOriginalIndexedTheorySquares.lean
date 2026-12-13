@@ -11,10 +11,13 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution
 open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.CompletionCandidates
 open PolynomialIndexedOriginalDiagrams
 
+/-- Transport a generator with both endpoints along equal presentations for the Definition 8.5 index
+square. -/
 private abbrev edgeOfEq {A B : FiniteDiagramPresentation.{u}} (h : A = B) (e : A.Edge) : B.Edge :=
   let ρ := PolynomialCandidateCommonShape.quiverOfEq h
   ⟨ρ.obj e.1, ρ.obj e.2.1, ρ.map e.2.2⟩
 
+/-- Use both shape equalities to apply the Definition 8.5 index square at one common generator. -/
 private theorem comparedEdgeAtCommon {A B S : FiniteDiagramPresentation.{u}}
     (a : A = S) (b : B = S) (e : A.Edge) :
     edgeOfEq b (edgeOfEq (a.trans b.symm) e) = edgeOfEq a e := by
@@ -25,6 +28,8 @@ private theorem comparedEdgeAtCommon {A B S : FiniteDiagramPresentation.{u}}
 
 variable {k : Type u} [CommRing k]
 
+/-- Recover the original interpretation in a Definition 8.5 square by identifying a transported edge
+and its endpoints. -/
 private theorem originalTheoryEdge_atShape (P : PolynomialDiagramSpec k)
     {W : FiniteDiagramPresentation.{u}}
     (h : P.shape = W) (e : P.shape.Edge) {f : W.Edge} (hf : edgeOfEq h e = f) :
@@ -39,6 +44,8 @@ private theorem originalTheoryEdge_atShape (P : PolynomialDiagramSpec k)
   simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
   rfl
 
+/-- Move the four endpoint identifications of a commuting square onto the Definition 8.5 vertex
+comparisons. -/
 private theorem conjugateTheorySquare {C : Type*} [Category* C]
     {A B A' B' U V U' V' : C}
     (a : U = A) (b : V = B) (a' : U' = A') (b' : V' = B')
@@ -58,6 +65,8 @@ variable {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = S} (J : OriginalTheoryIndex P S same)
     {i j : I} (φ : i ⟶ j) (e : (P i).shape.Edge)
 
+/-- Select the target generator via the two shape equalities for the Definition 8.5 interpretation
+square. -/
 private abbrev comparedEdge := edgeOfEq ((same i).trans (same j).symm) e
 
 /-- The original naturality of the two specified vertex theory isomorphisms

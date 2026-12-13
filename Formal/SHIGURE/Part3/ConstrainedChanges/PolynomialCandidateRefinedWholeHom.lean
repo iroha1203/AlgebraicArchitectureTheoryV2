@@ -58,6 +58,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T C) (F : RawPairwiseGL Q T E)
     (shape : P.shape = Q.shape)
 
+/-- Match vertices and generators by shape equality before gluing the Theorem 8.6 comparison on two
+covers. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -91,12 +93,18 @@ abbrev RefinedVertexGL (z : P.shape.Vertex) :=
     Compatible (D.globalModel z) (F.globalModel ((comparisonQuiver shape).obj z)) (a z) R
       (refinedSourceFrame (E := E) D z) (refinedTargetFrame (C := C) F shape a ranks z) G}
 
+/-- Use matched ranks and projected frames to recover a Theorem 8.6 vertex isomorphism from
+compatible charts. -/
 private abbrev refinedVertexEquiv (z : P.shape.Vertex) :=
   endpointEquiv (D.globalModel z) (F.globalModel ((comparisonQuiver shape).obj z)) (a z) R
     (refinedSourceFrame (E := E) D z) (refinedTargetFrame (C := C) F shape a ranks z)
 
+/-- Descend each source edge using its chart laws before testing the Theorem 8.6 generator square
+locally. -/
 private abbrev originalSourceChange (e : P.shape.Edge) := D.localDiagram.descendedChange lawD e
 
+/-- Use shape equality and the target chart laws to descend the matching edge in the Theorem 8.6
+square. -/
 private abbrev originalTargetChange (e : P.shape.Edge) :=
   F.localDiagram.descendedChange lawF (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)
 
@@ -110,6 +118,8 @@ abbrev RefinedWholeGL :=
         ((originalTargetChange F shape e).pullback ((R).f r)) (q e)
           (((G e.1).val r).evaluate, ((G e.2.1).val r).evaluate)}
 
+/-- Use fppf descent to glue rank-matched vertex comparisons and reflect the generator squares for
+Theorem 8.6. -/
 private def refinedRawHomEquiv :
     RefinedWholeGL D F shape a α ha q ranks ≃
       PolynomialCandidateGlobalHom.Raw D.localDiagram F.localDiagram (comparisonQuiver shape)

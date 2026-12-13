@@ -14,6 +14,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePoi
 variable {k R : Type u} [CommRing k] [CommRing R] {P : PolynomialDiagramSpec k}
     (N : NaturalDiagramData P R)
 
+/-- Apply the Law of the recovered natural vertex to discharge each coefficient equation of
+Definition 8.5. -/
 private theorem vertexResidual (v : P.shape.Vertex) (l : P.LawName v) (j) (ν) :
     coeff ν ((P.equation v l).residual (N.readout.vertex v) j) = 0 := by
   have vertex : N.readout.vertex v = (N.models v).val := N.readout_recovers_vertex v
@@ -21,6 +23,8 @@ private theorem vertexResidual (v : P.shape.Vertex) (l : P.LawName v) (j) (ν) :
   exact (equationTheory_holds_all_iff_coeff_zero (P.equation v) (N.models v).val).1
     (N.models v).property l j ν
 
+/-- Read preservation of operations and quantities by a natural edge as the two families of
+residuals in Definition 8.5. -/
 private theorem mixedResiduals (e : P.shape.Edge) :
     (∀ f j ν, coeff ν (totalStructureLinearResidual (P.interpretation e)
       (N.readout.vertex e.1) (N.readout.vertex e.2.1) (N.readout.matrices e) f j) = 0) ∧

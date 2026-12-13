@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
 open AlgebraicGeometry CategoryTheory SchemeDescent
 open RealizationFamilies
 
+/-- Use both commuting frame squares to transport the Proposition 7.9 free line transition to
+further tests. -/
 private theorem frameTransition_through {C : Type*} [Category* C]
     {A B A' B' U V : C} (a : A ≅ U) (b : B ≅ U) (c : U ≅ V)
     (e : A ≅ A') (f : B ≅ B') (a' : A' ≅ V) (b' : B' ≅ V)

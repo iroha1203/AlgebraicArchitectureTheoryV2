@@ -76,14 +76,21 @@ local notation "lawD" => D.originalPointLocalLaws
 local notation "lawF" => F.originalPointLocalLaws
 local notation "hTarget" => polynomialCandidateTargetRelations_of_commonShape shape F.localDiagram lawF
 
+/-- Read the two vertex theory identifications from paired fppf charts on the common shape in
+Theorem 8.6. -/
 private abbrev diagrams (T : Over (Spec (.of k))) : Diagrams (X := T.left) (P := P) (same := same)
     (fun i => Σ C : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T C) :=
   ofPairedCharts (P := P) (same := same) T
 
+/-- Use the source chart laws to descend the source diagram for the Theorem 8.6 comparison fiber. -/
 private abbrev origDiagram := D.localDiagram.descendedDiagram lawD
+/-- Use equal shapes and the target chart laws to impose source path relations on the Theorem 8.6
+target. -/
 private abbrev targetDiagram :=
   PolynomialCandidateGlobalHom.targetDiagram F.localDiagram ρ lawF hTarget
 
+/-- Transport whole isomorphisms along both shape equalities before fixing the Theorem 8.6
+translation arrow. -/
 private def commonIsoEquiv :
     (origDiagram D ≅ targetDiagram (same := same) (i := i) F) ≃
       (diagramAtShape (same i) D ≅ diagramAtShape (same j) F) :=

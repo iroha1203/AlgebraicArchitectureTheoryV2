@@ -20,6 +20,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {S : FiniteDiagramPresentation.{u}} (same : P.shape = S)
     {T : Over (Spec (.of k))} (A : IndependentMarkedDiagram P T) (law : A.OriginalRelations)
 
+/-- Use the relation proof to type a rank-labelled map at the quotient vertex of the aligned diagram
+in Definition 8.5. -/
 private abbrev originalPin (n : ℕ) (v : S.Vertex) :=
   Points (Marked.freeModuleSheaf T.left n)
     ((independentDiagramAtShape same A law).obj ((Quotient.functor S.NamedRelation).obj v))
@@ -57,6 +59,8 @@ def independentParameterPin (v : S.Vertex) (p : ParameterNames P S same v) :
   subst v
   exact ⟨P.parameterSort p, A.parameter p⟩
 
+/-- Transport the pin's sort along the vertex theory equality to check the declared positions of
+Definition 8.5. -/
 private abbrev pinPosition (v : S.Vertex) {n : ℕ} (p : originalPin same A law n v) :=
   cast (congrArg (fun U : PolynomialTheory => U.obj.signature.SortType)
     (independentDiagramAtShape_vertexTheory same A law v)) p.1

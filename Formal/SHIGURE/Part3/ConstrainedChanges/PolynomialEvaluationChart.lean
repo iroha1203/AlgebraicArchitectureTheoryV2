@@ -101,7 +101,8 @@ theorem pullback_pointCondition {n q r s t : ℕ}
     Fin.addCases_left, Fin.addCases_right, heval]
   exact and_assoc
 
-/-- The set of all independent conditional points. -/
+/-- Point type for Corollary 8.9. Imposing equations and unit conditions on the original coordinates
+gives the independent points from which inverse variables are reconstructed. -/
 abbrev Point := {x : Fin P.coordinateCount → R // P.PointCondition x}
 
 /-- Inverse-variable values are reconstructed as the inverses of the

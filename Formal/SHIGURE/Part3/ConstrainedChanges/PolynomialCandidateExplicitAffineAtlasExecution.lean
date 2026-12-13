@@ -35,6 +35,8 @@ quotient by effective C2. No independently given global action is needed. -/
 noncomputable def execution : P.shape.Execution ⥤ TotalCategory (sheafPolynomialDiagramSemantics X) :=
   A.nativeDiagram.descendedDiagram (A.nativeLaws overlap)
 
+/-- Use equality of the path functors and both relation proofs to identify the quotient diagrams in
+Theorem 8.6. -/
 private theorem descend_eq_of_paths {C : Type*} [Category* C] (S : FiniteDiagramPresentation)
     {F G : Paths S.Vertex ⥤ C} (same : F = G)
     (sourceLaw : S.RespectsRelations F) (targetLaw : S.RespectsRelations G) :

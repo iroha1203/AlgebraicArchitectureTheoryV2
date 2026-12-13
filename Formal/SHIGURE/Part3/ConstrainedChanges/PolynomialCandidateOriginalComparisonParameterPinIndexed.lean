@@ -12,6 +12,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwis
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates RealizationFamilies
 
+/-- Use equality of named positions to transport the local parameter recovery equation of Definition
+8.5. -/
 private theorem pullbackIndexedPin_recovers {C C' : Type*} [Category C] [Category C']
     (F : C ⥤ C') {ι : Type*} (glob : ι → C) (loc : ι → C')
     (e : ∀ t, F.obj (glob t) ≅ loc t)

@@ -48,8 +48,12 @@ variable
     (K : T.left.Modules)
     (p : K ⟶ (D.globalModel z).str.carrier s)
 
+/-- Pass the original vertex to the quotient by named relations to evaluate the Definition 8.5 pin
+action. -/
 private abbrev atOriginal := (Quotient.functor (P i).shape.NamedRelation).obj z
 
+/-- Read the sort maps acting on Definition 8.5 pins from the whole comparison over the specified
+index arrow. -/
 private abbrev endpoint :
     SheafPolynomialEndpointIso (a z) (D.globalModel z)
       (F.globalModel (comparedVertex (same := same) (j := j) z)) :=

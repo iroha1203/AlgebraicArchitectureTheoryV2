@@ -70,9 +70,12 @@ theorem originalIndexVertexInterpretation_arrow :
       (originalIndexVertexTheoryIso J φ z).hom :=
   polynomialTheoryRepresentative_arrow _
 
-/-- The type of declared sorts of a polynomial theory. -/
+/-- Sort index for Definition 8.5. Reading the underlying signature supplies the labels transported
+by a theory isomorphism at a vertex. -/
 abbrev SortType (A : PolynomialTheory.{u}) := A.obj.signature.SortType
 
+/-- Compute the Definition 8.5 sort action of a theory isomorphism after identifying both endpoint
+theories. -/
 private theorem transported_sort {A B U V : PolynomialTheory.{u}}
     (left : A = B) (right : U = V) (e : B ≅ U) (s : SortType A) :
     Theory.sortMap ((ObjectProperty.ι _).mapIso (eqToIso left ≪≫ e ≪≫ eqToIso right)).hom s =
@@ -93,6 +96,8 @@ theorem originalIndexVertexInterpretation_onSort (s : ((P i).signature z).SortTy
     (targetTheory_atShape (same := same) (j := j) z)
     (((OriginalTheoryIndex.toTheoryIndex P S same J).theory (vertexOfEq (same i) z)).mapIso (asIso φ)) s
 
+/-- Use the matched vertex equality to express the target rank in the common shape for Definition
+8.5. -/
 private theorem rankAtOriginalVertex (B : PolynomialDiagramSpec k) {W : FiniteDiagramPresentation.{u}}
     (h : B.shape = W) (z : B.shape.Vertex) {v : W.Vertex} (hv : vertexOfEq h z = v)
     (s : SortType (theoryAtShape B W h v)) :
@@ -103,6 +108,8 @@ private theorem rankAtOriginalVertex (B : PolynomialDiagramSpec k) {W : FiniteDi
   cases h
   rfl
 
+/-- Return the common source rank to its original sort via the shape equality in the Definition 8.5
+rank check. -/
 private theorem originalRankAtShape (B : PolynomialDiagramSpec k) {W : FiniteDiagramPresentation.{u}}
     (h : B.shape = W) (z : B.shape.Vertex) (s : (B.signature z).SortType) :
     rankAtShape B W h (vertexOfEq h z)

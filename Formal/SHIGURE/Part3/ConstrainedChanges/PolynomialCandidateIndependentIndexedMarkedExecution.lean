@@ -19,22 +19,34 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     (J : OriginalDiagramIndex P S same)
     (read : ∀ i, O i → {A : IndependentMarkedDiagram (P i) T // A.OriginalRelations})
 
+/-- Align the independent readings by the given shape equalities to construct their named maps in
+Definition 8.5. -/
 private abbrev independent := ofIndependentDiagrams (alignment := same) read
 
+/-- Retrieve a labelled diagram together with its relation proof to define all four types of pins in
+Definition 8.5. -/
 private abbrev dataAt (D : Σ i, O i) := read D.1 D.2
 
+/-- Use the index action's rank preservation to name the independent shared source frames of
+Definition 8.5. -/
 private def independentSharedSourcePins : NamedPins (independent (same := same) read) :=
   fromRankedPins (fun v => J.sharedSource.toRankedLabels J.rank_map v)
     (fun D => independentSharedSourcePin (same D.1) (dataAt read D).val (dataAt read D).property)
 
+/-- Record each shared target frame under its translated rank label for the comparison equations of
+Definition 8.5. -/
 private def independentSharedTargetPins : NamedPins (independent (same := same) read) :=
   fromRankedPins (fun v => J.sharedTarget.toRankedLabels J.rank_map v)
     (fun D => independentSharedTargetPin (same D.1) (dataAt read D).val (dataAt read D).property)
 
+/-- Turn the supplied fixed identifications into named maps using the rank-preserving index action
+of Definition 8.5. -/
 private def independentFixedPins : NamedPins (independent (same := same) read) :=
   fromRankedPins (fun v => J.fixed.toRankedLabels J.rank_map v)
     (fun D => independentFixedPin (same D.1) (dataAt read D).val (dataAt read D).property)
 
+/-- Encode retained parameters as columns with rank-one domain under the parameter name action of
+Definition 8.5. -/
 private def independentParameterPins : NamedPins (independent (same := same) read) :=
   fromRankedPins (fun v => ⟨J.parameter.toFunctor v, fun _ _ => 1, fun _ _ => rfl⟩)
     (fun D => independentParameterPin (same D.1) (dataAt read D).val (dataAt read D).property)

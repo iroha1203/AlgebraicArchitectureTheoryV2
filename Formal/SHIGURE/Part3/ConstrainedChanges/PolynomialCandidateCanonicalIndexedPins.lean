@@ -59,36 +59,60 @@ local notation "ρ" => PolynomialCandidateCommonShape.quiverOfEq shape
 local notation "hTarget" =>
   polynomialCandidateTargetRelations_of_commonShape shape F.localDiagram F.originalPointLocalLaws
 
+/-- Retain each translation index, fppf cover and gluing family when typing the named pins of
+Definition 8.5. -/
 private abbrev indexedObjects := Σ i, Σ L : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T L
+/-- Locate the source name of Definition 8.5 on the chart carrying the given source cover and
+pairwise matrices. -/
 private abbrev sourceObject : indexedObjects (P := P) (T := T) := ⟨i, C, D⟩
+/-- Locate the transported name of Definition 8.5 on the target chart with its own cover and
+pairwise matrices. -/
 private abbrev targetObject : indexedObjects (P := P) (T := T) := ⟨j, E, F⟩
 
 variable (z : (P i).shape.Vertex) (n : ℕ)
     (p : ((originalNamedPins J T).names n (vertexOfEq (same i) z)).obj i)
 
+/-- Use the source shape identification to index both named maps of Definition 8.5 by the same
+vertex. -/
 private abbrev v := vertexOfEq (same i) z
+/-- Fix the free module sheaf of the name's rank as the common domain of the two pin maps in
+Definition 8.5. -/
 private abbrev K := Marked.freeModuleSheaf T.left n
+/-- Read the given rank and name on the source chart before transporting the pin back to the
+original diagram of Definition 8.5. -/
 private abbrev sourcePin := (originalNamedPins J T).pin (sourceObject D) n (v (same := same) z) p
+/-- Apply the index arrow to the name before reading the target pin in the comparison equation of
+Definition 8.5. -/
 private abbrev targetPin :=
   (originalNamedPins J T).pin (targetObject F) n (v (same := same) z)
     (((originalNamedPins J T).names n (v (same := same) z)).map φ p)
 
+/-- Identify the common vertex with its source descent object to transport the source pin of
+Definition 8.5. -/
 private abbrev sourceShape :=
   diagramAtShape_vertex (same i) D z
+/-- Use the given shape equalities to locate the target pin on the reindexed target diagram of
+Definition 8.5. -/
 private abbrev targetShape :=
   targetVertex_original (same := same) (i := i) F z
 
+/-- Carry the named source map along the vertex equality to state the comparison equation of
+Definition 8.5 on the descended model. -/
 private def sourceOriginal :
     Points (K (T := T) n)
       (D.originalDescendedDiagram.obj ((Quotient.functor (P i).shape.NamedRelation).obj z)) :=
   sourceShape (same := same) D z ▸ sourcePin J D z n p
 
+/-- Move the translated pin to the target diagram indexed by the source shape for the original
+equation of Definition 8.5. -/
 private def targetOriginal :
     Points (K (T := T) n)
       ((PolynomialCandidateGlobalHom.targetDiagram F.localDiagram ρ F.originalPointLocalLaws hTarget).obj
         ((Quotient.functor (P i).shape.NamedRelation).obj z)) :=
   targetShape (same := same) F z ▸ targetPin J φ F z n p
 
+/-- Use naturality of pin positions under the index arrow to type the target map at the translated
+source sort in Definition 8.5. -/
 private theorem targetPinSort :
     (targetOriginal J φ F z n p).1 = (a z).onSort (sourceOriginal J D z n p).1 := by
   have source := pinPosition_transport (sourceShape (same := same) D z)

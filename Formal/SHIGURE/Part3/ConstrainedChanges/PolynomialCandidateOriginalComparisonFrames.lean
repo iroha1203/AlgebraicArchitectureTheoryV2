@@ -29,6 +29,8 @@ theorem pullFrame_rankFrame {X Y : Scheme.{u}} (f : Y ⟶ X) {m n : ℕ} {A : X.
   cases same
   simp only [rankFrame, eqToIso_refl, Iso.refl_trans]
 
+/-- Realize a GL matrix over global sections on the free sheaf before changing frames in Proposition
+7.9. -/
 private abbrev freeBasisIso (X : Scheme.{u}) (m : ℕ)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤)) : Aut (Marked.freeModuleSheaf X m) :=
   (freeSheafAutomorphismMulEquiv X m).symm G
@@ -71,6 +73,8 @@ theorem frameGL_pullback {X Y : Scheme.{u}} (f : Y ⟶ X) {m : ℕ} {A B : X.Mod
     Iso.symm_inv, Functor.mapIso_hom, Functor.mapIso_inv, Functor.map_comp, Category.assoc,
     Iso.hom_inv_id_assoc]
 
+/-- Cancel the two chosen frames in frameGL to compare composites on a common free sheaf in
+Proposition 7.9. -/
 private theorem normalize_frameGL {X : Scheme.{u}} {m : ℕ} {A B : X.Modules}
     (a : Marked.freeModuleSheaf X m ≅ A) (b : Marked.freeModuleSheaf X m ≅ B)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤)) :
@@ -78,6 +82,8 @@ private theorem normalize_frameGL {X : Scheme.{u}} {m : ℕ} {A B : X.Modules}
   simp only [frameGL, Iso.trans_hom, Iso.symm_hom, Category.assoc, Iso.hom_inv_id_assoc,
     Iso.hom_inv_id, Category.comp_id]
 
+/-- Read the matrix of the induced free sheaf automorphism for the square test of Proposition 7.9.
+-/
 private theorem freeBasisIso_matrix (X : Scheme.{u}) (m : ℕ)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤)) :
     freeSheafLinearMapMatrixEquiv X m m (freeBasisIso X m G).hom = G.val :=

@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 open RealizationFamilies
 
+/-- Cancel the free line and vertex isomorphisms in the pullback formula to recover the Theorem 8.6
+parameter. -/
 private theorem parameterRecovery {C : Type*} [Category* C]
     {A B A' B' : C} (a : A ≅ A') (b : B ≅ B') (H : A ⟶ B) (m : A' ⟶ B')
     (read : H = a.hom ≫ m ≫ b.inv) : a.inv ≫ H ≫ b.hom = m := by

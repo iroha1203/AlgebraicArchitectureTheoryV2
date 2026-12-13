@@ -19,6 +19,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (ha : ∀ z, Theory.ofInterpretation (a z) = (α z).hom)
     (W : IndependentOriginalWholeHom A B la ρ h α) (z : P.shape.Vertex)
 
+/-- Use the named path quotient of Definition 8.5 to locate the component read by
+readIndependentEndpoint. -/
 private abbrev wholeVertex := (Quotient.functor P.shape.NamedRelation).obj z
 
 /-- Classify the same actual native endpoint, using the independently

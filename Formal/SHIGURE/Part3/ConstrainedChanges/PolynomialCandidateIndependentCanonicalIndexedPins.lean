@@ -37,24 +37,46 @@ local notation "hTarget" => independentIndexedTargetRelations (alignment := same
 variable (z : (P i).shape.Vertex) (n : ℕ)
     (p : ((independentNamedPins J read).names n (vertexOfEq (same i) z)).obj i)
 
+/-- Align the independently specified diagrams using the given shape equalities to compare named
+positions in Definition 8.5. -/
 private abbrev nativeDiagrams := ofIndependentDiagrams (alignment := same) read
+/-- Locate the original source vertex on the common shape for the independent name action of
+Definition 8.5. -/
 private abbrev v := vertexOfEq (same i) z
+/-- Use the rank of the independent name to fix one free domain for the pin equation of Definition
+8.5. -/
 private abbrev K := Marked.freeModuleSheaf T.left n
+/-- Read the named map of Definition 8.5 from the independent source object at the aligned vertex.
+-/
 private abbrev sourcePin := (independentNamedPins J read).pin ⟨i, D⟩ n (v (same := same) z) p
+/-- Read the independent target map at the name obtained by the chosen translation arrow of
+Definition 8.5. -/
 private abbrev targetPin :=
   (independentNamedPins J read).pin ⟨j, E⟩ n (v (same := same) z)
     (((independentNamedPins J read).names n (v (same := same) z)).map φ p)
 
+/-- Use the source relation proof and shape alignment to recover the original vertex for the pin
+equation of Definition 8.5. -/
 private abbrev sourceShape := independentDiagramAtShape_vertex (same i) A lawA z
+/-- Identify the aligned target vertex with its restriction to the source shape using the target
+relations of Definition 8.5. -/
 private abbrev targetShape := independentTargetVertex (alignment := same) (i := i) B lawB z
+/-- Pass the source vertex to the quotient by the named relations of Definition 8.5 to evaluate both
+executions there. -/
 private abbrev atOriginal := (Quotient.functor (P i).shape.NamedRelation).obj z
 
+/-- Transport the independent source pin along the vertex equality to express preservation on the
+original execution in Definition 8.5. -/
 private def sourceOriginal : Points (K (T := T) n) (((A).originalExecution lawA).obj (atOriginal z)) :=
   sourceShape (same := same) read D z ▸ sourcePin J read D z n p
 
+/-- Move the translated name's map to the restricted target execution for the independent comparison
+of Definition 8.5. -/
 private def targetOriginal : Points (K (T := T) n) ((originalRestrictedExecution B rho hTarget).obj (atOriginal z)) :=
   targetShape (same := same) read E z ▸ targetPin J read φ E z n p
 
+/-- Use compatibility of pin positions with the index action to match the original target sort with
+the translated sort in Definition 8.5. -/
 private theorem targetSort :
     (targetOriginal J read φ E z n p).1 = (a z).onSort (sourceOriginal J read D z n p).1 := by
   have source := pinPosition_transport (sourceShape (same := same) read D z)

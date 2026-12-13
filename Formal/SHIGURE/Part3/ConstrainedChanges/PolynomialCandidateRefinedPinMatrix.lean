@@ -13,6 +13,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateRefinedEndpointGL
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations RealizationFamilies
 open RealizationFamilies.Quotient PolynomialCandidateComparisonFrames PolynomialCandidateIndependent
 
+/-- Cancel both rank-matched frames to read the comparison matrix in the Definition 8.5 pin
+equation. -/
 private theorem frameGL_matrix {Y : Scheme.{u}} {A B : Y.Modules} {m : ℕ}
     (source : Marked.freeModuleSheaf Y m ≅ A) (target : Marked.freeModuleSheaf Y m ≅ B)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(Y, ⊤)) :
@@ -34,6 +36,8 @@ variable {X : Scheme.{u}} {M N : X.Modules} {l m : ℕ}
       (Scheme.Modules.pullback (C.f r)).obj N)
     (p : Marked.freeModuleSheaf X l ⟶ M) (q : Marked.freeModuleSheaf X l ⟶ N)
 
+/-- Use the free source pullback isomorphism to retain every column of a Definition 8.5 mark on a
+chart. -/
 private def pulledPin {A : X.Modules} (p : Marked.freeModuleSheaf X l ⟶ A) (r : C.I₀) :
     Marked.freeModuleSheaf (C.X r) l ⟶ (Scheme.Modules.pullback (C.f r)).obj A :=
   (freeModuleSheafPullbackIso (C.f r) l).inv ≫ (Scheme.Modules.pullback (C.f r)).map p
@@ -45,6 +49,8 @@ def PinMatrixSquare (r : C.I₀) (G : Matrix.GeneralLinearGroup (Fin m) Γ(C.X r
   G.val * freeChartLinearMapMatrixEquiv (Iso.refl _) (source r) (pulledPin C p r) =
     freeChartLinearMapMatrixEquiv (Iso.refl _) (target r) (pulledPin C q r)
 
+/-- Given the framed restriction of a map, express Definition 8.5 pin preservation by matrix
+multiplication. -/
 private theorem pulled_pin_iff (r : C.I₀) (h : M ⟶ N)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(C.X r, ⊤))
     (readout : (Scheme.Modules.pullback (C.f r)).map h = (frameGL (source r) (target r) G).hom) :

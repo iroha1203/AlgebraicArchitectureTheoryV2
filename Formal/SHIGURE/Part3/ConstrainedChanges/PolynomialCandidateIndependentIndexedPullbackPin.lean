@@ -22,11 +22,19 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T U : Over (Spec (.of k))} (f : U ⟶ T) (A : IndependentMarkedDiagram P T)
     (law : A.OriginalRelations)
 
+/-- Pull the original relation proof along the coefficient map to define pins on the new quotient
+diagram in Theorem 8.6. -/
 private abbrev pulledLaw := A.pullbackOriginalRelations f law
+/-- Pass to the common quotient vertex where the original and pulled columns of Theorem 8.6 are
+compared. -/
 private abbrev vertex (v : S.Vertex) := (Quotient.functor S.NamedRelation).obj v
+/-- Evaluate the execution comparison at the chosen vertex to map a pulled point into the new
+diagram in Theorem 8.6. -/
 private abbrev compareAt (v : S.Vertex) :=
   (independentPulledExecutionIso same f A law).hom.app (vertex v)
 
+/-- Reduce transport of a point along object equality to the functor identity law for the pin
+comparison of Theorem 8.6. -/
 private theorem map_eqToHom_point {C : Type*} [Category C] (F : C ⥤ Type u)
     {B B' : C} (h : B = B') (p : F.obj B) : HEq (F.map (eqToHom h) p) p := by
   cases h
@@ -61,6 +69,8 @@ theorem independentSharedTargetPin_pullback_heq (v : S.Vertex) (p : SharedTarget
   cases same
   rfl
 
+/-- Commute the given rank cast with column pullback to identify the fixed pin after coefficient
+change in Theorem 8.6. -/
 private theorem pullFreeColumn_rank {X Y : Scheme.{u}} (g : Y ⟶ X) {n m : ℕ}
     (w : n = m) {M : X.Modules} (p : Marked.freeModuleSheaf X n ⟶ M) :
     pullFreeColumn g ((freeRankIso X w).hom ≫ p) =

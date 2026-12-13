@@ -107,7 +107,8 @@ variable {k : Type u} [CommRing k] {S : Type u} [CommRing S] [Algebra k S]
 abbrev BasePoint (S : Type u) [CommRing S] [Algebra k S] :=
   {x : Fin n → S // ∀ i, MvPolynomial.aeval x (b i) = 0}
 
-/-- The value vector at an original coordinate array. -/
+/-- Value map for Construction 8.8. Evaluating the chosen polynomials on the original base point
+supplies the vector tested for membership in the allowed subset. -/
 def evaluationVector (x : BasePoint b S) : Fin q → S :=
   fun j => MvPolynomial.aeval x.val (v j)
 

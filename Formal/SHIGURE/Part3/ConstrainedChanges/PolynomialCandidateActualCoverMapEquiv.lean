@@ -30,6 +30,8 @@ member of the actual cover. -/
 theorem actualCoverEndpointRestrict_apply (c : SheafPolynomialEndpointIso a A B) (j : cover.I₀) :
     (actualCoverEndpointRestrict a cover c).val j = c.pullback (cover.f j) := rfl
 
+/-- Build the endpoint equivalence in Theorem 8.6 by applying unique fppf descent to each compatible
+family over the given interpretation. -/
 private theorem actualCoverEndpointRestrict_bijective :
     Function.Bijective (actualCoverEndpointRestrict (A := A) (B := B) a cover) := by
   apply (Function.bijective_iff_existsUnique _).2

@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} {cover : FppfCover.{u,v} T.left}
     (D : RawPairwiseGL P T cover)
 
+/-- Read the given pairwise basis matrices over overlap sections to test Proposition 7.9 shared
+identities. -/
 private abbrev originalOverlapMatrices (r l : cover.I₀) (z : P.shape.Vertex) :
     PolynomialBasisFamily Γ(pullback (cover.f r) (cover.f l), ⊤) (P.rank z) := by
   letI := SHIGURE.globalSectionsAlgebra (pairTest T cover r l)
@@ -49,6 +51,8 @@ theorem originalSharedTargetOverlapOne (e : P.shape.Edge) (s : (P.signature e.1)
 variable (z : P.shape.Vertex) (s : (P.signature z).SortType) (identity : D.OriginalCarrierOverlapOne z s)
 
 include identity in
+/-- Use the identity matrix assumption on this sort to reduce the Proposition 7.9 overlap map to a
+frame change. -/
 private theorem originalCarrierGeometricTransition_of_one (r l : cover.I₀) :
     (D.overlap r l z).hom.onSort s =
       (pullFreeFrame (pullback.fst (cover.f r) (cover.f l)) (D.frame r z s)).inv ≫

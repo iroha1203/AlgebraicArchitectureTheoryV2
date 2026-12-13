@@ -40,9 +40,13 @@ transport along the actual common-shape equality. -/
 theorem independentIndexedTargetRelations (ln : N.OriginalRelations) : OriginalRestrictedRelations N rho :=
   respectsRelations_quiverOfEq sameShape N.originalEdges ln
 
+/-- Restrict the lawful target execution along the aligned shape to compare it with the source
+execution in Definition 8.5. -/
 private abbrev target (ln : N.OriginalRelations) :=
   originalRestrictedExecution N rho (independentIndexedTargetRelations (alignment := alignment) (i := i) N ln)
 
+/-- Use both shape identifications to convert original whole isomorphisms into comparisons on the
+common shape in Theorem 8.6. -/
 private def commonIso :
     (M.originalExecution lm ≅ target (alignment := alignment) (i := i) N ln) ≃
       (independentDiagramAtShape (alignment i) M lm ≅ independentDiagramAtShape (alignment j) N ln) :=
@@ -66,6 +70,8 @@ theorem independentTargetVertex (z : (D i).shape.Vertex) :
   rw [same] at read
   exact read
 
+/-- At an aligned vertex, match the prescribed theory isomorphism of Definition 8.5 with the base
+square on the common diagram. -/
 private theorem label_iff (W : M.originalExecution lm ≅ target (alignment := alignment) (i := i) N ln)
     (z : (D i).shape.Vertex) :
     (TotalEndpointIso.ofIso (W.app ((Quotient.functor (D i).shape.NamedRelation).obj z))).theoryIso =
@@ -101,6 +107,8 @@ abbrev IndependentWholeAtIndex :=
     (independentIndexedTargetRelations (alignment := alignment) (i := i) N ln)
     (originalIndexVertexTheoryIso J φ)
 
+/-- Select whole isomorphisms on the common shape whose vertex bases implement the fixed translation
+arrow of Definition 8.5. -/
 private abbrev independentCommonFiber :=
   {W : independentDiagramAtShape (alignment i) M lm ≅ independentDiagramAtShape (alignment j) N ln //
     ∀ v : S.Vertex, (W.hom.app ((Quotient.functor S.NamedRelation).obj v)).base ≫

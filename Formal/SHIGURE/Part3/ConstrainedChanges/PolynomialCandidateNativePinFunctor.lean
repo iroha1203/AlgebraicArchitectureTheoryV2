@@ -49,6 +49,8 @@ theorem map_representative {T U : PolynomialTheory.{u}}
       ⟨i.onSort s, p ≫ f.onSort s⟩ := by
   simp only [map, eqToHom_refl, Category.comp_id] <;> rfl
 
+/-- Expose the model pullback unit so the pin action of Definition 8.5 reduces to identity on each
+labelled map. -/
 private theorem state_id (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :
     (𝟙 A : A ⟶ A).fiber =
       eqToHom ((congrArg (fun G : LocallyFreePolynomialModels X A.base.obj ⥤
@@ -57,6 +59,8 @@ private theorem state_id (A : TotalCategory (sheafPolynomialDiagramSemantics X))
   rw [Pseudofunctor.CoGrothendieck.categoryStruct_id_fiber]
   simp only [Functor.toPseudoFunctor'_mapId, eqToIso.inv, Cat.eqToHom_app]
 
+/-- Use model pullback coherence to compute the composite fiber for the pin action of Definition
+8.5. -/
 private theorem state_comp {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
     (f : A ⟶ B) (g : B ⟶ C) :
     (f ≫ g).fiber = f.fiber ≫ (PolynomialTheory.modelPullback f.base).map g.fiber ≫
@@ -67,6 +71,8 @@ private theorem state_comp {A B C : TotalCategory (sheafPolynomialDiagramSemanti
   simp only [Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app]
   rfl
 
+/-- Project composition over a single theory to module maps for the pin functor of Definition 8.5.
+-/
 private theorem row_comp_onSort (T : PolynomialTheory.{u})
     {A B C : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩}
     (f : A ⟶ B) (g : B ⟶ C) (s : T.obj.signature.SortType) :
@@ -74,6 +80,7 @@ private theorem row_comp_onSort (T : PolynomialTheory.{u})
       ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩).str.toCategoryStruct A B C f g).onSort s =
         f.onSort s ≫ g.onSort s := rfl
 
+/-- Reduce model equality to carrier transport at one sort for the pin functor of Definition 8.5. -/
 private theorem row_eqToHom_onSort (T : PolynomialTheory.{u})
     {A B : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩} (same : A = B)
     (s : T.obj.signature.SortType) :

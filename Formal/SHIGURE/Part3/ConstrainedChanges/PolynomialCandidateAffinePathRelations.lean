@@ -375,6 +375,8 @@ section PointReflection
 variable {k R : Type u} [CommRing k] [CommRing R]
     (P : PolynomialDiagramSpec k) (D : NaturalDiagramData P R)
 
+/-- Pair the theory at a vertex of Definition 8.5 with its bounded affine model to compare parallel
+maps in the total category. -/
 private abbrev framedNativeVertex
     (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v) (P.rank v) (P.degree v).toSheaf)
     (v : P.shape.Vertex) : TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of R))) :=
@@ -545,6 +547,8 @@ def framedAffineEdges : P.shape.Vertex ⥤q
     (m := P.rank v) (n := P.rank w) (d := (P.degree v).toSheaf) (e := (P.degree w).toSheaf)
     (P.interpretation ⟨v, w, f⟩) (M v) (M w) (H ⟨v, w, f⟩)
 
+/-- For the relations of Definition 8.5, recover the theory component of a lifted path by composing
+the specified generator interpretations. -/
 private theorem framedAffinePath_base {a b : P.shape.Vertex} (p : Quiver.Path a b) :
     ((Paths.lift (framedAffineEdges P M H)).map p).base =
       (ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation p)) :
@@ -567,17 +571,23 @@ private theorem framedAffinePath_base {a b : P.shape.Vertex} (p : Quiver.Path a 
 
 variable (S : Type u) [CommRing S] [Algebra R S]
 
+/-- Test the lifted affine paths on an arbitrary base algebra as required for the semantic relations
+of Definition 8.5. -/
 private def framedAffinePointDiagram : Paths P.shape.Vertex ⥤ Type u := by
   letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
     (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
   exact Paths.lift (framedAffineEdges P M H) ⋙
     sheafPointFunctor (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
 
+/-- Use the chosen vertex frame to express each algebra point as a sort and a vector of the rank
+specified in Definition 8.5. -/
 private def framedAffinePointCoordinates (v : P.shape.Vertex) :
     (framedAffinePointDiagram P M H S).obj v ≃ (Σ s, Fin (P.rank v s) → S) :=
   framedCoordinates (P.rank v) (M v).str.carrier (frame v) S
 
 include read in
+/-- Given the framed edge readout, identify one generator's action on algebra points for the path
+induction in Theorem 8.6. -/
 private theorem framedAffineGenerator_points {a b : P.shape.Vertex} (e : a ⟶ b)
     (y : (framedAffinePointDiagram P M H S).obj a) :
     framedAffinePointCoordinates P M H frame S b ((framedAffinePointDiagram P M H S).map e.toPath y) =
@@ -589,6 +599,8 @@ private theorem framedAffineGenerator_points {a b : P.shape.Vertex} (e : a ⟶ b
     (P.interpretation ⟨a, b, e⟩) (H ⟨a, b, e⟩) (D.edge ⟨a, b, e⟩).val (read ⟨a, b, e⟩) S y
 
 include read in
+/-- Extend the given generator readouts by path composition to compare the two sides of each
+relation in Definition 8.5. -/
 private theorem framedAffinePath_points {a b : P.shape.Vertex} (p : Quiver.Path a b)
     (y : (framedAffinePointDiagram P M H S).obj a) :
     framedAffinePointCoordinates P M H frame S b ((framedAffinePointDiagram P M H S).map p y) =

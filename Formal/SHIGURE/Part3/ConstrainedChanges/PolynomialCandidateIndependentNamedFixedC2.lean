@@ -37,6 +37,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (A : IndependentMarkedDiagram P T)
     (f : P.FixedBlock)
 
+/-- Read the interpretation from each fixed declaration of Definition 8.5 to test compatibility on
+the same glued vertex. -/
 private abbrev inclusion (f : P.FixedBlock) :=
   (P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f))
 

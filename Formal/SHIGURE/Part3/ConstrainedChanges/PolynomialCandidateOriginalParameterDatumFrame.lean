@@ -20,6 +20,8 @@ abbrev ParameterDatumCompatible {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
       (freeModuleSheafPullbackIso a 1 ≪≫ (freeModuleSheafPullbackIso b 1).symm).hom ≫
         (Scheme.Modules.pullback b).map (p l)
 
+/-- Paste the source frame and parameter squares to normalize the free line for Proposition 7.9
+descent. -/
 private theorem sourceFrame_square {C : Type*} [Category C]
     {A A' U U' B B' : C}
     (a : U ⟶ A) (b : U' ⟶ A') (p : A ⟶ B) (q : A' ⟶ B')

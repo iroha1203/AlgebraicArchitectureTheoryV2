@@ -19,9 +19,13 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {Q : FiniteDiagramPresentation.{u}} (same : P.shape = Q)
     {T : Over (Spec (.of k))} {C : FppfCover.{u,u} T.left} (D : RawPairwiseGL P T C)
 
+/-- Use the shape equality of the indexed Definition 8.5 presentations to locate the descended
+vertex of a mark. -/
 private abbrev indexedVertex (v : Q.Vertex) :=
   (diagramAtShape same D).obj ((Quotient.functor Q.NamedRelation).obj v)
 
+/-- For a Definition 8.5 mark of arity n, keep the sort and the entire map from the free module of
+rank n. -/
 private abbrev originalPin (n : ℕ) (v : Q.Vertex) :=
   PolynomialCandidateNativePins.Points (Marked.freeModuleSheaf T.left n) (indexedVertex same D v)
 
@@ -56,6 +60,8 @@ def parameterPinValue (v : Q.Vertex) (p : ParameterNames P Q same v) :
   subst v
   exact ⟨P.parameterSort p, D.originalDescendedParameter p⟩
 
+/-- Use the vertex theory equality to check all four kinds of Definition 8.5 marks against their
+declared sorts. -/
 private abbrev pinPosition (v : Q.Vertex) {n : ℕ} (pin : originalPin same D n v) :=
   cast (congrArg (fun A : PolynomialTheory => A.obj.signature.SortType)
     (diagramAtShape_vertexTheory same D v)) pin.1

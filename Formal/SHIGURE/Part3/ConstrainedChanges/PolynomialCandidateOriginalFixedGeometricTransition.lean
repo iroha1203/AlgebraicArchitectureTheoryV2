@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent Polyno
 open SemanticChanges SemanticChanges.CompletionCandidates
 open RealizationFamilies PolynomialCandidatePointOverlap
 
+/-- Cancel the identity in a framed transition to compute the overlap on a fixed sort in Proposition
+7.9. -/
 private theorem transition_through_unit {C : Type*} [Category* C]
     {F A B : C} (a : F ≅ A) (b : F ≅ B) (H : A ⟶ B) (g : F ⟶ F)
     (read : H = a.inv ≫ g ≫ b.hom) (unit : g = 𝟙 F) : H = a.inv ≫ b.hom := by

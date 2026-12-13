@@ -19,6 +19,8 @@ abbrev ModuleTestSquare {Y : Scheme.{u}} (q : Y ⟶ X) {r l : R.I₀}
   (Scheme.Modules.pullback p).map (maps r) ≫ (B.hom q p t hp ht).hom =
     (A.hom q p t hp ht).hom ≫ (Scheme.Modules.pullback t).map (maps l)
 
+/-- Apply the all-test Proposition 7.9 square to two maps from the overlap with equal composites to
+the base. -/
 private theorem pair {r l : R.I₀}
     (p : pullback (R.f r) (R.f l) ⟶ R.X r)
     (t : pullback (R.f r) (R.f l) ⟶ R.X l)

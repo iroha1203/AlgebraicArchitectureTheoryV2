@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
 
 open AlgebraicGeometry CategoryTheory SchemeDescent RealizationFamilies PolynomialRealizations
 
+/-- Use two compatible target isomorphisms to transfer the Proposition 7.9 parameter square to
+pulled carriers. -/
 private theorem transportTargetSquare {C : Type*} [Category* C]
     {A A' B B' N N' : C}
     (a : A ⟶ B) (b : A' ⟶ B') (e : N ≅ B) (f : N' ≅ B')
@@ -27,15 +29,21 @@ variable {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
     (ε : (fppfModuleComparison cover).obj ⟨N, hN⟩ ≅ B)
     (p : ∀ r, Marked.freeModuleSheaf (cover.X r) 1 ⟶ (B.obj r).obj)
 
+/-- Evaluate the given fppf descent isomorphism at a cover member to identify the Proposition 7.9
+target module. -/
 private noncomputable abbrev parameterCounitAt (i : cover.I₀) :
     (Scheme.Modules.pullback (cover.f i)).obj N ≅ (B.obj i).obj :=
   (ObjectProperty.ι _).mapIso ((fppfModuleDescentEvaluation cover i).mapIso ε)
 
+/-- Use the inverse local counit to express a Theorem 8.6 parameter between pullbacks of global
+modules. -/
 private noncomputable abbrev normalizedComponent (i : cover.I₀) :
     (Scheme.Modules.pullback (cover.f i)).obj (Marked.freeModuleSheaf X 1) ⟶
       (Scheme.Modules.pullback (cover.f i)).obj N :=
   normalizedFreeParameterComponent cover B p i ≫ (parameterCounitAt cover hN ε i).inv
 
+/-- Combine datum compatibility and counit naturality to apply Proposition 7.9 map descent to the
+parameter. -/
 private theorem normalizedComponent_comm
     (compatible : ParameterDatumCompatible cover B p)
     {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}

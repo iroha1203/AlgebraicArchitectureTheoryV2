@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (A : IndependentMarkedDiagram P T)
     (f : P.FixedBlock)
 
+/-- Use the declared fixed names to type the local endpoint isomorphisms for the affine descent of
+Theorem 8.6. -/
 private abbrev fixedInclusion (f : P.FixedBlock) :=
   (P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f))
 
