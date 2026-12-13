@@ -1380,5 +1380,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedWo
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalDetectedLoopAllowed
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordSolutionLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignWordLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.IndependentBasisTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCompletionLawTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRecoveryTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.ParallelRestrictionTests
 
 /-! # Admissible rules and conditional changes with fixed identification -/

@@ -1060,5 +1060,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedPrimitiveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationNoninvertible
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFixedSharedObservationPathNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPreservationTests
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingGraphTests
+import Formal.SHIGURE.Part3.SemanticChanges.TheoryRowTests
+import Formal.SHIGURE.Part3.SemanticChanges.OrdinaryContextStateTests
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedReductTests
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
