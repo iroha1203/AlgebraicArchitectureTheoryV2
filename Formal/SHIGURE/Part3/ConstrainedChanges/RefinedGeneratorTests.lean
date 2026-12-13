@@ -5,8 +5,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalCompar
 /-! # Signed generator comparisons on the common refinement
 
 API examples for Theorem 8.6 and the local bases of Proposition 7.9.
-The invertible signs on the integral quadratic diagram preserve the vertex
-laws. Varying the target sign tests compatibility with the original edge.
+The two rank-one vertices have no operations or vertex laws. The edge
+is the identity matrix. Changing the target sign therefore tests the
+generator square independently of vertex laws and overlap equations.
 
 ## Implementation notes
 
@@ -26,7 +27,7 @@ open SheafPolynomialTwoThreeDescentExamples QuadraticCoverExamples RawPairwiseGL
 open PolynomialCandidateComparisonFrames PolynomialCandidateRefinedEndpointGL
 
 /-- Fixture for Theorem 8.6.
-The quadratic diagram over the original two-chart cover. -/
+The rank-one identity edge over the D(2), D(3) cover of Spec ℤ. -/
 private abbrev D := originalPairwise
 /-- Fixture for Theorem 8.6.
 Compare the diagram to itself without reindexing its shape. -/
