@@ -54,8 +54,9 @@ theorem after_restriction (n : ℤ) :
     (((m.weaken properContext_le_full).satisfies (law n) (retained n)).symm.trans
       (m.satisfies (law n) (Set.subset_univ _)))
 
-/-- Altering just the zero at the retained state sort breaks agreement on the
-same model and the same comparison of carriers. -/
+/-- Replacing the zero vector at every sort by the all-ones vector breaks
+agreement for the same model and carrier comparison. The state coordinate
+already detects the discrepancy. -/
 theorem matches_test :
     let B := fullSelectedModel.val.toStructure ℤ
     let N := fullSelectedModel.val.arithmetic (RingHom.id ℤ) ℤ
