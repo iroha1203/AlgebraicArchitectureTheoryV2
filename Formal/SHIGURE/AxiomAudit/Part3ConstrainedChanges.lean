@@ -1044,6 +1044,22 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignMarkedEn
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalConstantFullEndpointSupport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignMarkedLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignMarkedLoopRetained
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalLiftSyntaxEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointWord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedWordRecords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedEndpointWord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalWordSolutionMap
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedWordSolution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedEndpointWord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordSolution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordSolutionComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalStrictVertexPresentation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordStrictComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointWordSection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRestrictedWordSolutionLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalDetectedLoopAllowed
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedWordSolutionLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSignWordLoop
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -5174,7 +5190,35 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signMarkedEndpoint,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.constantFullEndpointSupport,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signMarkedLoop,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signMarkedLoop_retained
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signMarkedLoop_retained,
+  SHIGURE.ConstrainedChanges.liftSyntaxEndpoint,
+  SHIGURE.ConstrainedChanges.liftSyntaxEndpointComparison,
+  SHIGURE.ConstrainedChanges.liftSyntaxEndpointComparison_hom_app_fst,
+  SHIGURE.ConstrainedChanges.endpointWordProjection,
+  SHIGURE.ConstrainedChanges.endpointWord,
+  SHIGURE.ConstrainedChanges.endpointWordComparison,
+  SHIGURE.ConstrainedChanges.restrictedWordRecords,
+  SHIGURE.ConstrainedChanges.restrictedEndpointWord,
+  SHIGURE.ConstrainedChanges.restrictedEndpointWord_syntax,
+  SHIGURE.ConstrainedChanges.restrictedEndpointWordComparison,
+  SHIGURE.ConstrainedChanges.wordSolutionMap,
+  SHIGURE.ConstrainedChanges.wordSolutionComparison,
+  SHIGURE.ConstrainedChanges.restrictedWordSolution,
+  SHIGURE.ConstrainedChanges.restrictedWordSolutionComparison,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedEndpointWord,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedEndpointWordComparison,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedWordSolution,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedWordSolutionComparison,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.strictVertexPresentation,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.strictVertexSolutions,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedWordStrictComparison,
+  SHIGURE.ConstrainedChanges.endpointWordSection,
+  SHIGURE.ConstrainedChanges.endpointWordSolutions,
+  SHIGURE.ConstrainedChanges.DetectsWordLoop,
+  SHIGURE.ConstrainedChanges.restrictedWordSolution_loop,
+  SHIGURE.ConstrainedChanges.DetectsWordLoop.allowed,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.retainedWordSolution_loop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.signWordLoop_iff
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
