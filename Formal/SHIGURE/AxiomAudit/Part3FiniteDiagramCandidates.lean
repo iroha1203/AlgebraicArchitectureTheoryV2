@@ -93,6 +93,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDeclaredComponents
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedRead
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedEndpoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedSolutions
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSupportedObj
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSupportedHom
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSupported
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedEndpointRestriction
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedSolutions
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedStrict
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -592,7 +598,13 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticEndpoint_eq,
   SHIGURE.ConstrainedChanges.DiagramLaws.readArithmeticEndpoint,
   SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticRetainedSolutionComparison,
-  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticRetainedStrictComparison
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticRetainedStrictComparison,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSupportedObj,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSupportedHom,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectSupported,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectedEndpointRestriction,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectedSolutionComparison,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectedStrictComparison
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
