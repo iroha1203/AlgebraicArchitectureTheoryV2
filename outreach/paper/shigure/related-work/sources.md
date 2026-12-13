@@ -6,13 +6,13 @@
 |---|---|---|---|---|
 | [Reiter、定理4.4](https://www.cs.ru.nl/P.Lucas/teaching/KeR/reiter.pdf) | 系と観測 | 異常と仮定する部品 | 極小横断集合 | 固定を解く位置に読み替え、C と GV を独立列挙 |
 | [Narodytska ら、定義1](https://ijcai.org/Proceedings/2018/0188.pdf) | 充足不能な節集合 | 除く節 | 極小修正集合 | 固定条件だけを外し、元の要求で具体解を再検査 |
-| [Marchezan ら、§4.6](https://link.springer.com/article/10.1007/s10270-022-00996-0) | 規則の評価木 | 修復操作 | 修復木 | 許可した操作を二値配置に戻して検査 |
+| [Marchezan ら、§4.6、アルゴリズム2](https://link.springer.com/article/10.1007/s10270-022-00996-0) | 規則の評価木 | 修復操作 | 修復木 | 許可した操作を二値配置に戻して検査 |
 | [Huang と Darwiche、The Complexities of Diagnostic Queries](https://cdn.aaai.org/AAAI/2005/AAAI05-048.pdf) | 事前変換したモデル | 観測 | 診断、最小要素数の診断 | 7編集を引く表を別途全列挙で検算 |
 | [Borrelli ら、§2](https://cse.lab.imtlucca.it/~bemporad/publications/papers/jota-mplp.pdf) | 線形計画の構造 | パラメータ | 実行可能領域、最適値、最適解 | 有理数の一次可解性を照合。倍率変更の実装は対象外 |
 | [Vidács ら、§I](https://www.inf.u-szeged.hu/~beszedes/research/CR-csmr18wcre21_submission_54.pdf) | 既存の試験群 | 選ぶ部分集合 | 検出と局所化の評価 | 既存試験を選ぶ代わりに金額を設計。位置は配列添字 |
 | [Golovin ら、§3](https://proceedings.neurips.cc/paper/2010/file/1e6e0a04d20f50967c64dac2d639a577-Paper.pdf) | 仮説の分割、分布、試験 | 観測に応じた選択 | 同値類の決定 | 一括試験で答えの割れる観測値を集計 |
 | [Lindström、式1.1](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/6E7EE9DAABF64BF4DF713B20C87F7C8F/S0008439500054813a.pdf/on-a-combinatorial-problem-in-number-theory.pdf) | 係数と成分の許容集合 | 重みベクトル | 重み付き和の単射性 | 一次元で総額を最小化。件数から単射性を導く過程を Lean で検査 |
-| [O’Shea、命題1](https://arxiv.org/pdf/1010.5486) | 秤量範囲と天秤 | 分銅の組 | 範囲内の全整数を量る構成 | 正常値を引いた三値の符号と対応。全表現の存在と識別を区別 |
+| [O’Shea、命題1とその直後の議論](https://arxiv.org/pdf/1010.5486) | 秤量範囲と天秤 | 分銅の組 | 範囲内の全整数を量る構成 | 正常値を引いた三値の符号と対応。全表現の存在と識別を区別 |
 | [Pucel、定義4・5、§4、§5.3](https://homepages.laas.fr/ypencole/papers/pucel_2008_refid82.pdf) | 状態と観測 | 対象の性質 | 修復の前提条件の診断可能性 | 真偽を問う場合と同じ条件。費用最小の編集を得る段階を別に示す |
 | [Javdani、式2](https://proceedings.mlr.press/v33/javdani14.pdf) | 仮説と決定領域 | 逐次試験 | 残る仮説を覆う一つの領域 | 共通の有効解を選べる条件との対応。最小解が一つなら分割になる |
 | [Bates、定義9](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0226299) | 係数写像 | パラメータ | 係数から識別できる関数 | 有限の全配置と代数モデルの識別性を分ける |
@@ -24,7 +24,7 @@
 | [Mechtaev、定義1.1](https://discovery.ucl.ac.uk/id/eprint/10088928/1/tosem18.pdf) | テスト | パッチ候補 | 同じ合否を保証する同値類 | 修復前の異なる配置に共通の編集を選ぶ |
 | [Lev、§1](https://math.haifa.ac.il/raphy/papers/dissociated.pdf) | 可換群 | 部分集合 | 部分和がすべて異なる条件 | 異常検出に必要な二値列の識別に対応 |
 | [Khovanova、pp. 1–2](https://arxiv.org/pdf/1406.3012) | 造幣所ごとの真偽と共通の重さ | 二回の採取枚数 | 真偽を決める最少の硬貨数という問題設定 | 同一の金額列で二経路を読む条件との差 |
-| [Appuswamy、定理III.6(a)、公開稿4.8](https://web.eng.ucsd.edu/~massimo/Papers_files/TargetFunctionClasses.pdf) | ネットワーク、有限の入力アルファベットと目的関数 | 線形符号 | 線形計算容量とルーティング容量が一致する条件 | 衝突を別の衝突に変換する発想を比較。整数上の三値の制限が異なる |
+| [Appuswamy ら、定理III.6(a)、公開原稿の定理4.8、式18](https://web.eng.ucsd.edu/~massimo/Papers_files/TargetFunctionClasses.pdf) | ネットワーク、有限の入力アルファベットと目的関数 | 線形符号 | 線形計算容量とルーティング容量が一致する条件 | 衝突を別の衝突に変換する発想を比較。整数上の三値の制限が異なる |
 | [Mandereau、公開稿定理2.10の証明、定義3.5](https://math-musique.pages.math.unistra.fr/biblioth%C3%A8que/2012%20-%20MANDEREAU%2C%20GHISI%2C%20AMIOT%20-%20Discrete%20Phase%20Retrieval%20in%20Musical%20Structures.pdf) | 距離ごとの打点対数 | 打点集合 | 8マスで3連打の有無が分かれる二組と高次相関の定義 | 二組はともに3マス進めると付録と一致。先頭を区別するかを明示 |
 | [Jedrzejewski、p. 5](https://arxiv.org/pdf/1304.6608) | 二点相関 | 16マス6打点の集合 | 回転・反転まで異なる三つの型 | 同じ三型で距離3と7の十分性を再計算 |
 
@@ -54,4 +54,4 @@
 22. John Mandereau, Daniele Ghisi, Emmanuel Amiot, Moreno Andreatta, Carlos Agon. [Discrete phase retrieval in musical structures](https://doi.org/10.1080/17459737.2011.608820). Journal of Mathematics and Music 5(2), 99–116, 2011.
 23. Franck Jedrzejewski, Tom Johnson. [The Structure of Z-related sets](https://arxiv.org/abs/1304.6608). arXiv:1304.6608v1, 2013.
 
-Appuswamy らは[公開稿の定理4.8の証明](https://arxiv.org/pdf/1101.0085#page=16)も照合した。版によって番号が異なる。書誌と原稿の確定状況は[調査範囲](README.md)を参照。
+Appuswamy らは[公開原稿の定理4.8の証明（式18）](https://arxiv.org/pdf/1101.0085#page=16)も照合した。版によって番号が異なる。書誌と原稿の確定状況は[調査範囲](README.md)を参照。
