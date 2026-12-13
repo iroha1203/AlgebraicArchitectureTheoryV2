@@ -111,7 +111,6 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_iff_coeff_zero,
   SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTermMap_baseChange,
   SHIGURE.PolynomialRealizations.NaturalStructure.extract_arithmeticTermMap_baseChange,
-  SHIGURE.PolynomialRealizations.NaturalStructure.is,
   SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_baseChange,
   SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_coeff_baseChange,
   SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_baseChange,

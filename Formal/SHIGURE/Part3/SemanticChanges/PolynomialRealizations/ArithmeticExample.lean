@@ -23,7 +23,10 @@ def signature : Signature.{0} where
   relInputs r := nomatch r
   partialArity p := nomatch p
 
+/-- The example of Proposition 7.9 has no relation symbols. -/
 instance : IsEmpty signature.Rel := ⟨fun r => nomatch r⟩
+
+/-- Only total primitives are used in this example of Proposition 7.9. -/
 instance : IsEmpty signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- Choose the operation by its action on every algebra. -/
