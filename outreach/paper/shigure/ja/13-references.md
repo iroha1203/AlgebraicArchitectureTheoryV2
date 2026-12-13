@@ -6,13 +6,13 @@
 
 **[AAT]** Hiroyuki Nakahata.
 *代数的アーキテクチャ論（Algebraic Architecture Theory / SHIGURE）*.
-リポジトリ数学本文 [docs/aat/algebraic_geometric_theory/README.md](../../../../docs/aat/algebraic_geometric_theory/README.md)。
+[『代数的アーキテクチャ論』](../../../../docs/aat/algebraic_geometric_theory/README.md)。
 参照箇所: 序論、第I部（第1〜3章）、第II部（第4〜6章）、第11〜12章、第20〜21章。
 
 **[RisingSea]** Hiroyuki Nakahata.
 *Rising Sea: Relative Algebraic Architecture Theory*.
 [日本語原稿](../../rising-sea/ja/02-introduction.md)。
-参照箇所: 序論、結論。
+参照箇所: 序論、関連研究、結論。
 
 **[SAGA]** Hiroyuki Nakahata.
 *SAGA: A Comparison Theorem for Local-to-Global Software Architecture — From Semantic Repair Cohomology to Algebraic-Geometric Descent*.
