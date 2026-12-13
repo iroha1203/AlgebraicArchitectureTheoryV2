@@ -28,6 +28,8 @@ local notation "D" => fun i => labels (L i) (d i)
 local notation "G" => independentMarkedGroupoid J (fun i (x : {A : IndependentMarkedDiagram (P i) T // IndependentMarkedDiagram.OriginalRelations A}) => x)
 local notation "H" => independentMarkedGroupoid (index L J) (fun i (x : {A : IndependentMarkedDiagram (compile (L i)) T // IndependentMarkedDiagram.OriginalRelations A}) => x)
 
+/-- Lift the original comparison to matching full subcategories in
+Theorem 8.6. Object surjectivity provides each required preimage. -/
 private def onLoci {B E : Type*} [Category* B] [Category* E]
     (F : B ⥤ E) (ff : F.FullyFaithful) (s : Function.Surjective F.obj)
     (p : ObjectProperty B) (q : ObjectProperty E) (h : ∀ x, p x ↔ q (F.obj x)) :

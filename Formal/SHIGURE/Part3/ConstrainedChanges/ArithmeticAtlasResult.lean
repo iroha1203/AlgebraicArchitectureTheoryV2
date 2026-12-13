@@ -35,7 +35,9 @@ theorem two_rejected :
       ((stateLaws 2).labels (twoSignDeclaration true)) :=
   fun h => twoSign_rejects (((stateLaws 2).admits_iff _ _).mp h).1
 
+/-- The target test scheme for the nonflat specialization of Theorem 8.6. -/
 private abbrev special : Over (Spec (.of ℤ)) := Over.mk reduction
+/-- Reduction of the given integral diagram along the original scheme map. -/
 private def modTwo : special ⟶ integral := Over.homMk reduction (Category.comp_id _)
 
 /-- Theorem 8.6 with the arithmetic equation present. On reduction modulo

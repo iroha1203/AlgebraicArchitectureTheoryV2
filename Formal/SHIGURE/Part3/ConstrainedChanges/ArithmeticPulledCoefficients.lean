@@ -31,6 +31,8 @@ theorem test_scalars (q : Spec (.of R) ⟶ T.left) :
 
 open PolynomialCandidateFullObject
 
+/-- Recover the actual chart model from its bounded array at a vertex
+before applying the arithmetic coefficient criterion of Proposition 7.9. -/
 private theorem raw_vertex
     (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v)
       (P.rank v) (P.degree v).toSheaf)

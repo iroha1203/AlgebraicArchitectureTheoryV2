@@ -15,6 +15,7 @@ variable {k R : Type u} [CommRing k] [CommRing R]
   {T : Over (Spec (.of k))}
 
 omit [CommRing R] in
+/-- The three coordinate blocks of Definition 8.5 exhaust the affine readout. -/
 private theorem same_entries (x : P.RawData R) (y : L.compile.RawData R)
     (hc : y.coefficients = x.coefficients) (hm : y.matrices = x.matrices)
     (hp : y.parameters = x.parameters) : y.coordinates = x.coordinates := by
@@ -26,6 +27,8 @@ private theorem same_entries (x : P.RawData R) (y : L.compile.RawData R)
 
 open PolynomialCandidateFullObject
 
+/-- Read the same models, edges and parameter sections in their given
+frames before and after adding the vertex equations. -/
 private theorem raw_coordinates
     (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v)
       (P.rank v) (P.degree v).toSheaf)

@@ -22,6 +22,8 @@ variable {k R : Type u} [CommRing k] [CommRing R]
   {P : PolynomialDiagramSpec k} (L : DiagramLaws P)
   {T : Over (Spec (.of k))}
 
+/-- Split the extra conditions of Definition 8.5 along equality of the
+coordinate arrays. Only the equation list has changed. -/
 private theorem compiled_raw [Algebra k R] (x : P.RawData R) (y : L.compile.RawData R)
     (h : y.coordinates = x.coordinates) :
     y.OriginalExtraConditions ↔ x.OriginalExtraConditions ∧ L.Coefficients x := by
