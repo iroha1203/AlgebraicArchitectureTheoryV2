@@ -237,6 +237,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticSheafExample.negative,
   SHIGURE.PolynomialRealizations.testSectionMap,
   SHIGURE.PolynomialRealizations.testSectionMap_apply,
+  SHIGURE.PolynomialRealizations.modulePointPullbackOver_homMk,
   SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_test,
   SHIGURE.PolynomialRealizations.SheafPolynomialStructure.arithmetic_test_over,
   SHIGURE.PolynomialRealizations.SheafPolynomialStructure.satisfies_iff_testIso,

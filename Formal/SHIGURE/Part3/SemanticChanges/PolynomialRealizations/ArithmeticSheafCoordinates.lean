@@ -63,15 +63,20 @@ theorem arithmetic_freeChart {Δ : List sig.SortType} {s : sig.SortType}
   apply CarrierArithmetic.value_map
   · intro t
     funext j
-    simp only [NaturalStructure.arithmetic, freeChartTestStructureMap_coordinate, arithmetic_zero,
+    change _ = (0 : S)
+    simp only [freeChartTestStructureMap_coordinate, arithmetic_zero,
       map_zero, Pi.zero_apply]
   · intro t a b
     funext j
-    simp only [NaturalStructure.arithmetic, freeChartTestStructureMap_coordinate, arithmetic_add,
+    change _ = (A.freeChartTestStructureMap rank d bounded frame S).onSort t a j +
+      (A.freeChartTestStructureMap rank d bounded frame S).onSort t b j
+    simp only [freeChartTestStructureMap_coordinate, arithmetic_add,
       map_add, Pi.add_apply]
   · intro t r a
     funext j
-    simp only [NaturalStructure.arithmetic, freeChartTestStructureMap_coordinate, arithmetic_scale,
+    change _ = algebraMap Γ(X, ⊤) S (c r) *
+      (A.freeChartTestStructureMap rank d bounded frame S).onSort t a j
+    simp only [freeChartTestStructureMap_coordinate, arithmetic_scale,
       map_smul, Pi.smul_apply, smul_eq_mul, map_mul]
     exact congrArg₂ (fun a b : S => a * b) (freeChartTest_scalar (X := X) S (c r)) rfl
 

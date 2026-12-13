@@ -33,6 +33,15 @@ theorem testSectionMap_apply (g : T ⟶ X) (h : T' ⟶ T) (M : X.Modules) (x : M
       testSectionMap g h M (modulePointTopEquiv M g x) :=
   modulePointPullback_top g h M x
 
+/-- On the canonical test triangle, the point pullback is the original pullback along the given map. -/
+theorem modulePointPullbackOver_homMk (g : T ⟶ X) (h : T' ⟶ T) (M : X.Modules)
+    (x : ModulePoint M g) :
+    modulePointPullbackOver (Over.homMk h rfl : Over.mk (h ≫ g) ⟶ Over.mk g) M x =
+      modulePointPullback g h M x := by
+  simp only [modulePointPullbackOver, Scheme.Modules.pullbackCongr, eqToIso_refl,
+    Iso.refl_hom, NatTrans.id_app]
+  rfl
+
 namespace SheafPolynomialStructure
 
 variable (A : SheafPolynomialStructure X sig) (c : k →+* Γ(X, ⊤))
@@ -65,8 +74,7 @@ theorem arithmetic_test_over {g : T ⟶ X} {g' : T' ⟶ X} (a : Over.mk g' ⟶ O
   change T' ⟶ T at h
   change h ≫ g = g' at hh
   subst g'
-  simpa only [modulePointPullbackOver, Scheme.Modules.pullbackCongr, eqToIso_refl,
-    Iso.refl_hom, NatTrans.id_app, Category.comp_id] using A.arithmetic_test c g h p x
+  simpa only [modulePointPullbackOver_homMk] using A.arithmetic_test c g h p x
 
 end SheafPolynomialStructure
 end SHIGURE.PolynomialRealizations
