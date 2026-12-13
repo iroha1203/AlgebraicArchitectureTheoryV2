@@ -112,6 +112,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrixRead
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeLocus
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemePresented
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrices
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeExample
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -644,7 +645,9 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.originalTriangle,
   SHIGURE.ConstrainedChanges.DiagramLaws.locusMatrices,
   SHIGURE.ConstrainedChanges.DiagramLaws.presentedMatrices,
-  SHIGURE.ConstrainedChanges.DiagramLaws.schemeMatrices
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Conditional.signed_lift,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Conditional.no_signed_lift
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates

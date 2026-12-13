@@ -349,6 +349,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrixRead
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeLocus
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemePresented
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrices
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartGL
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartReflection
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedRecovery
