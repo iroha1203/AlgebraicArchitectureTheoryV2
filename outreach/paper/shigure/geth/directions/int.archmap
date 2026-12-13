@@ -1,0 +1,38 @@
+archmap Run using Probe {
+  origin t proposed via runtime_observation note "normalized";
+  snapshot s0 by t {
+    subject sample: Trace @ "observations.csv:1-1" {
+      y = 0; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s1 by t {
+    subject sample: Trace @ "observations.csv:2-2" {
+      y = 1; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s2 by t {
+    subject sample: Trace @ "observations.csv:3-3" {
+      y = 2; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s3 by t {
+    subject sample: Trace @ "observations.csv:4-4" {
+      y = 3; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s4 by t {
+    subject sample: Trace @ "observations.csv:5-5" {
+      y = 4; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s5 by t {
+    subject sample: Trace @ "observations.csv:6-6" {
+      y = 5; c = 0; g = 0; v = 0;
+    }
+  }
+  snapshot s6 by t {
+    subject sample: Trace @ "observations.csv:7-7" {
+      y = 6; c = 0; g = 0; v = 0;
+    }
+  }
+}

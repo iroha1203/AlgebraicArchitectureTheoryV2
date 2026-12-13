@@ -1,0 +1,4 @@
+trial,merged,build,replay,build_wei,replay_wei,verdict
+C+GV,CGV,2,2,84000000000,84000000000,refuted
+G+V,GV,1,1,42000000000,42000000000,established
+C+G,CG,2,1,84000000000,42000000000,refuted

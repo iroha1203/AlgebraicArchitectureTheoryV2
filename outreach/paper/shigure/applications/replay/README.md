@@ -72,3 +72,16 @@ python3 -B outreach/paper/shigure/applications/replay/bridges.py
 | 10.8節の再集計 | [測定値](../../geth/positions/data/observed.csv)と[修復前の配置](../../geth/positions/data/outcomes.csv)の二項目の行を tag で結合。金額は1と base、Gwei 単位。C、G、V は各桁の1、2、4のビット。各配置で六ビットのいずれかを反転するか変更なしとして前後関係を作る。出力の archived pairs に続く六列は本文の表と同じ順。五種類の金額すべてで表の値を検査する |
 
 観測の十分性を比較する際、現在の配置が既知の条件だけで変更前の配置を観測に含める。次の配置は正解の照合と候補集合の構成に使う。保存値を再利用した一段階の比較であり、実際の移行を Geth で再実行する手続きではない。
+
+## 観測設計と変更幅の追加検算
+
+論文ディレクトリで Python 3.11 以上を使う。二つのスクリプトは標準ライブラリで列挙する。検算に `assert` を使うので最適化は無効にする。
+
+```sh
+python3 -B applications/replay/designs.py
+python3 -B applications/replay/history.py | diff -u applications/data/history.csv -
+```
+
+- [designs.py](designs.py) では定理8.4aの群と金額の候補、8.6節の追加観測、音源の輪の整数条件を調べる。固定した二手目と、初手の値を見て選べる二手目を同じ金額制約で比較する。
+- [history.py](history.py) では定理10.8の短い整数関係と三項目の512配置から得る衝突を別々に探す。[結果](../data/history.csv)では、同額を含む金額列を昇順にして重複を除いている。出力の差分が空であることを確認する。
+- [実装を動かす測定](../../geth/probes/README.md)と[ArchSig による判定](../../geth/fibers/README.md)は別に行う。

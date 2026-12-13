@@ -1,0 +1,13 @@
+case,teams,extra,combinations,false_matches,visibility,minimal_report_sets
+single,2,-,4,2,refuted,02|03|12|13
+single,2,factor,4,0,established,02|03|12|13
+single,2,entry,4,0,established,02|03|12|13
+single,3,-,8,6,refuted,024|025|034|035|124|125|134|135
+single,3,factor,8,0,established,024|025|034|035|124|125|134|135
+single,3,entry,8,0,established,024|025|034|035|124|125|134|135
+empty,2,-,4,2,refuted,02
+empty,2,factor,4,0,established,02
+empty,2,entry,4,2,refuted,02
+empty,3,-,8,6,refuted,024
+empty,3,factor,8,0,established,024
+empty,3,entry,8,6,refuted,024

@@ -1,0 +1,12 @@
+law ProbeLaw using Probe {
+  invariant required balanced(t: Trace) {
+    t.y + 3 * t.c + t.g + 2 * t.v == 3 and
+    t.c >= -1 and t.c <= 1 and t.g >= -1 and t.g <= 1 and t.v >= -1 and t.v <= 1
+  }
+  change repair(t: Trace, x: Z, y: Z, z: Z) {
+    fix t.y;
+    allow t.c = x cost 1;
+    allow t.g = y cost 1;
+    allow t.v = z cost 1;
+  }
+}

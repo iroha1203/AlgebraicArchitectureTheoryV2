@@ -1,0 +1,11 @@
+trial,exposure,goal,cases,readings,split,verdict
+positions,pair,counts,64,37,12,refuted
+positions,pair,sites,64,37,19,refuted
+positions,probe,counts,64,64,0,established
+positions,probe,sites,64,64,0,established
+positions,single,counts,64,49,0,established
+positions,single,sites,64,49,13,refuted
+positions,equal,counts,64,49,0,established
+positions,equal,sites,64,49,13,refuted
+positions,repeat,counts,64,37,12,refuted
+positions,repeat,sites,64,37,19,refuted

@@ -1,0 +1,9 @@
+schema Rank version 1 {
+  entity Trial "Two independent requests" {
+    c: Q "constant";
+    g: Q "unused";
+    v: Q "difference";
+    r: Q "generation target";
+    s: Q "replay target";
+  }
+}

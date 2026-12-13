@@ -1,0 +1,9 @@
+trial,ring,rhs,verdict,Tor1_nonzero,witness,Q_solution,SNF,obstruction_mod
+fixed,Q,1 1,established,True,vc - 1,,,
+free,Q,1 1,established,False,,,,
+fixedConflict,Q,1 0,refuted,False,,,,
+freeChange,Q,1 0,established,False,,,,
+integerGeth,Z,2 1,established,,,"vc=1, vg=1, vv=0",1 1,
+integerDouble,Z,1 1,refuted,,,vc=1/2,,8
+integerRing,Z,1 0 0 0,refuted,,,"va=1/2, vb=1/2, vc=-1/2, vd=1/2",,4
+integerEven,Z,2 0 0 0,established,,,"va=1, vb=1, vc=-1, vd=1",1 1 1 2,

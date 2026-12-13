@@ -1,0 +1,8 @@
+schema Probe version 1 {
+  entity Trace "One normalized observation and an initially empty edit" {
+    y: Z "weighted credit";
+    c: Z "common";
+    g: Z "generation";
+    v: Z "replay";
+  }
+}

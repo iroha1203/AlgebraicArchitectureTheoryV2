@@ -1,0 +1,9 @@
+schema Credit version 1 {
+  entity Payment "withdrawal" {
+    c: Q "shared";
+    g: Q "generation";
+    v: Q "validation";
+    d: Q "amount";
+    entry: Q "generation entry increment";
+  }
+}
