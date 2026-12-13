@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
 
 /-! # Two free sorts and a fixed primitive in the actual specified tensor models
 

@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
 
 /-! # Strict comparisons over the original fixed integral tensor reduct -/
 

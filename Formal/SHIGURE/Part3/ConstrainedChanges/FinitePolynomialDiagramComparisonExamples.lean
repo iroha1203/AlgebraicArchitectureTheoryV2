@@ -2,6 +2,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedCon
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedNormalForms
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.LinearPrimitiveBasicExamples
 
 /-! # Shared comparison tests on the original nonlinear whole diagram
 

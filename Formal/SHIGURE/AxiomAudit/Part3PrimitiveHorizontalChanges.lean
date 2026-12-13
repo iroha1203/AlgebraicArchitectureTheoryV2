@@ -7,6 +7,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveHorizontalExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveHorizontalCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveHorizontalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveRepresentativeTotal
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveRepresentativeTotalExamples
 
 /-! # Kernel audit for raw primitive horizontal composition and representative transport -/
 

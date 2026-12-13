@@ -8,6 +8,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyin
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingLiteralReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingBaseIso
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingOriginalScheme
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ConstantCopyingFibersExamples
 
 /-! # Kernel audit of the original nonconstant copying triple -/
 

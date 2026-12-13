@@ -388,6 +388,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingGraphTests
 import Formal.SHIGURE.Part3.SemanticChanges.TheoryRowTests
 import Formal.SHIGURE.Part3.SemanticChanges.OrdinaryContextStateTests
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedReductTests
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTotalNerveConsumersExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 

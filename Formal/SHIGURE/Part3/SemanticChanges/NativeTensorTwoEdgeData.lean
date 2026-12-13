@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumersExamples
 
 /-! # Two original integral tensor changes -/
 

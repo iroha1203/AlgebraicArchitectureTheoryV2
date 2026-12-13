@@ -23,6 +23,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.TotalTermDerivations
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.TranslationGraphDerivations
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationLocalDegreeExamples
 
 /-! # Kernel audit for the polynomial-interpretation foundation
 

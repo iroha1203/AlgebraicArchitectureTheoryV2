@@ -8,6 +8,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedPrimitivePreservation
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingProjectionModelExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingLedgerModelExamples
 import Formal.SHIGURE.Part3.SemanticChanges.TensorTheorySemantics
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMapsExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedPrimitivePreservationExamples
 
 /-! # Native copying meaning maps, shared data and all comparisons -/
 

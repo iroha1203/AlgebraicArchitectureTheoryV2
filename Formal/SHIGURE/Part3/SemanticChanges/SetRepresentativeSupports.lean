@@ -1,6 +1,5 @@
 import Formal.SHIGURE.Part1.ContextSelectedCategories
 import Formal.SHIGURE.Part1.IdentityInterpretation
-import Formal.SHIGURE.Part1.ContextExamples
 
 /-! # Supports of the original set interpretation and its actual proof trees
 
@@ -55,23 +54,5 @@ theorem representativeSupported_full {P Q : PrimitivePresentation.{u}}
   constructor
   · intro s hs; exact Set.mem_univ _
   all_goals intros; exact Set.subset_univ _
-
-/-- The actual required-inverse-Law presentation has a supported identity representative. -/
-theorem inverseLaw_identity_supported :
-    RepresentativeSupported (Interpretation.identity Chapter3.OmittedLaw.presentation.theory)
-      Chapter3.OmittedLaw.whole Chapter3.OmittedLaw.whole :=
-  representativeSupported_full _ _
-
-/-- Removing even the shared sort rejects the original representative. -/
-theorem inverseLaw_identity_not_supported_empty :
-    ¬ RepresentativeSupported (Interpretation.identity Chapter3.OmittedLaw.presentation.theory)
-      Chapter3.OmittedLaw.whole (empty Chapter3.OmittedLaw.presentation) := by
-  intro h
-  exact Set.notMem_empty _ (h.sorts () (Set.mem_univ _))
-
-/-- The same presentation has an actual set-valued model of its required Law. -/
-noncomputable def inverseLaw_selectedModel :
-    Model (DeclarationContext.Selected.theory Chapter3.OmittedLaw.whole) :=
-  (DeclarationContext.Selected.readFunctor _).obj Chapter3.OmittedLaw.fullModel
 
 end SHIGURE.SemanticChanges.SetTheory

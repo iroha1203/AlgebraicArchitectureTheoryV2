@@ -2,7 +2,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialEffectiveDescent
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFramedMode
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeComparisonTransport
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialMixedComparisonDescent
 
 /-! # Original bounded polynomial descent inside the actual polynomial mode
@@ -305,39 +304,5 @@ theorem polynomialMixedDescendedMode_target_native
     cover DS DT DS' DT' i j α β ha hb q L M compatibleL compatibleM C compatibleSource compatibleTarget r Y g
 
 end OriginalMixedComparisons
-namespace FramedModeExamples
-
-open SheafPolynomialQuadraticExamples SheafPolynomialComparisonExamples
-
-/-- The existing independent nonlinear model and noninvertible collapse
-supply a positive state square in the actual whole polynomial mode. -/
-theorem collapse_modeSquare :
-    (boundedModeComparisonData (Iso.refl ActualModelExamples.theory)
-      (Iso.refl ActualModelExamples.theory) rfl rfl
-      (quadraticIdentityEndpoint, quadraticIdentityEndpoint)).StateSquare
-        (boundedModeChange (Interpretation.identity ActualModelExamples.theory)
-          quadraticModel quadraticModel collapseChange)
-        (boundedModeChange (Interpretation.identity ActualModelExamples.theory)
-          quadraticModel quadraticModel collapseChange) (ObjectProperty.hom_ext _ rfl) :=
-  (boundedModeComparison_stateSquare_iff _ _ rfl rfl collapseChange collapseChange rfl _).2
-    collapse_rawComparisonSquare
-
-/-- The same original endpoints reject collapse versus identity in the
-actual whole mode; the original unit point witnesses the failed square. -/
-theorem collapse_identity_not_modeSquare :
-    ¬ (boundedModeComparisonData (Iso.refl ActualModelExamples.theory)
-      (Iso.refl ActualModelExamples.theory) rfl rfl
-      (quadraticIdentityEndpoint, quadraticIdentityEndpoint)).StateSquare
-        (boundedModeChange (Interpretation.identity ActualModelExamples.theory)
-          quadraticModel quadraticModel collapseChange)
-        (boundedModeChange (Interpretation.identity ActualModelExamples.theory)
-          quadraticModel quadraticModel quadraticIdentityChange) (ObjectProperty.hom_ext _ rfl) := by
-  intro square
-  exact collapse_identity_not_rawComparisonSquare
-    ((boundedModeComparison_stateSquare_iff _ _ rfl rfl collapseChange quadraticIdentityChange rfl _).1 square)
-
-end FramedModeExamples
-
-
 
 end SHIGURE.PolynomialRealizations

@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquares
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadout
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadoutExamples
 
 /-! # Actual comparison squares with empty carriers and empty sorts
 

@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedStateIsoEquivalence
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMapsExamples
 
 /-! # The existing copying change with two different endpoint comparisons -/
 

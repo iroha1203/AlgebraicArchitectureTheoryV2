@@ -3,7 +3,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetTotalConsumers
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveModelMaps
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsTransport
-import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareBasicExamples
 
 /-! # Original native total changes in every nerve degree
 
@@ -14,8 +13,6 @@ the already proved full theory/state comparison classifier.
 
 Implementation notes: mathlib's existing composable-arrow constructor supplies
 all long composites; no new path category or fullness premise is introduced.
-The concrete Boolean example has a noninvertible edge, a nonidentity theory
-and state comparison, and a negative assignment of the same endpoint data.
 -/
 
 universe u j h b hb w hw
@@ -283,39 +280,4 @@ theorem copyingNativeChain_adjacent (i : Fin n) :
 
 end OriginalCopyingChains
 
-namespace OriginalSetExamples
-open SetTotalIsoExamples TotalComparisonSquareBasicExamples
-
-/-- The original noninvertible constant-false change is an actual degree-one total nerve object. -/
-def falseChain : ChangeNerveGroupoid TotalModel 1 := ⟨ComposableArrows.mk₁ changeFalse⟩
-
-/-- The independently chosen constant-true change is another object in the same actual nerve. -/
-def trueChain : ChangeNerveGroupoid TotalModel 1 := ⟨ComposableArrows.mk₁ changeTrue⟩
-
-/-- The same original nonidentity λ and state isomorphisms give an actual natural chain comparison. -/
-def positiveComparison : falseChain ⟶ trueChain :=
-  ⟨ComposableArrows.isoMk₁ comparisons.source.toIso comparisons.target.toIso
-    ((comparisons.square_iff changeFalse changeTrue).1 positive_square).symm⟩
-
-/-- Its actual source comparison retains the original nonidentity theory swap. -/
-theorem positive_theory : (positiveComparison.iso.app 0).hom.base = theorySwap.hom := rfl
-
-/-- Its state comparison negates the original Boolean point, independently of its theory component. -/
-theorem positive_state : (positiveComparison.iso.app 0).hom.fiber.hom.onSort false false = true := rfl
-
-/-- Nerve objects retain noninvertible ordinary arrows rather than replacing them by core arrows. -/
-theorem original_edge_noninvertible : ¬ IsIso (changeNerveEdge falseChain 0 1 (by decide)) :=
-  changeFalse_not_isIso
-
-/-- The same valid endpoint isomorphisms do not define a nerve comparison when both original ordinary changes stay false. -/
-theorem wrong_state_comparison :
-    ¬ ∃ f : falseChain ⟶ falseChain,
-      f.iso.app 0 = comparisons.source.toIso ∧ f.iso.app 1 = comparisons.target.toIso := by
-  rintro ⟨f, left, right⟩
-  have square := changeNerveEdge_comparison f 0 1 (by decide)
-  change changeFalse ≫ (f.iso.app 1).hom = (f.iso.app 0).hom ≫ changeFalse at square
-  rw [left, right] at square
-  exact negative_state_square ((comparisons.square_iff changeFalse changeFalse).2 square.symm)
-
-end OriginalSetExamples
 end SHIGURE.SemanticChanges.NativeTotalNerveConsumers

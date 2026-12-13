@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeRepresentatives
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveRepresentativeTotalExamples
 
 /-! # Independent representative identification and state distinction
 

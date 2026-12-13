@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNativeModes
 import Formal.SHIGURE.Part3.SemanticChanges.SetAuxiliaryPartialContextExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
 import Mathlib.RingTheory.Flat.TorsionFree
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Tactic.NormNum

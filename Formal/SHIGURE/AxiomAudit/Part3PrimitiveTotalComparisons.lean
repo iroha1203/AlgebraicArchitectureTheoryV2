@@ -77,6 +77,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRawPathCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMapsExamples
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
