@@ -60,6 +60,9 @@ namespace NamedContext
 instance : LE (NamedContext S K) where
   le U V := ∃ h : U.ctx ≤ V.ctx, ∀ i, retainedContextNames (h i) (U.names i) = V.names i
 
+/-- The context order of Setup 7.1 extends to inclusions preserving the shared names of Construction
+7.5 because `retainedContextNames_id` and `retainedContextNames_comp` give reflexivity and
+transitivity. -/
 instance : Preorder (NamedContext S K) where
   le_refl U := ⟨le_refl _, fun i => retainedContextNames_id _ (U.names i)⟩
   le_trans U V W := by

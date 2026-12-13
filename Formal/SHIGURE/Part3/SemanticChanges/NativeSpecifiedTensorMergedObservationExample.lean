@@ -22,13 +22,19 @@ private abbrev sourceSignature : Signature :=
 private abbrev targetSignature : Signature :=
   { mergedSignature with Partial := Unit, partialArity := fun _ => ⟨[()], ()⟩ }
 
+/-- The source presentation for Construction 7.5 adds a partial operation from state to value to the
+two tensor reads over the rationals, with no required Laws. -/
 def sourceTheory : Presentation ℚ := RawShared.presentation sourceSignature
 
+/-- The target presentation for Construction 7.5 places the two reads and the partial operation on a
+single sort, with no required Laws. -/
 def targetTheory : Presentation ℚ := RawShared.presentation targetSignature
 
 private abbrev sourceNames : SignatureNames sourceSignature sourceTheory.signature :=
   SignatureNames.identity sourceSignature
 
+/-- For the translation in Setup 7.1, identify the state and value sorts while retaining both read
+names and the name of the declared partial operation. -/
 def mergedNames : SignatureNames sourceSignature targetTheory.signature where
   onSort := TensorTheory.TensorObservationExample.mergedNames.onSort
   onTotal := TensorTheory.TensorObservationExample.mergedNames.onTotal

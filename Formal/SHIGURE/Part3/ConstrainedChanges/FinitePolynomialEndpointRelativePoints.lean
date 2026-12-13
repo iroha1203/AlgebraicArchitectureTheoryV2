@@ -98,6 +98,8 @@ and its full native endpoint isomorphism with the same fixed model over R. -/
 abbrev SemanticEndpointObject :=
   Σ D : SemanticDiagram P S, SemanticEndpointIso P v n B D
 
+/-- For Corollary 8.9, naturality of the candidate models along the coefficient point rewrites
+the chart source as the vertex model of the recovered diagram. -/
 theorem relativeSourceSame (f : BaseRing (R := R) P →ₐ[R] S) :
     letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
     pointSourceModel (R := R) (S := S) P v = (semanticPointEquiv (R := R) P f).models v := by
@@ -108,6 +110,8 @@ theorem relativeSourceSame (f : BaseRing (R := R) P →ₐ[R] S) :
     (Algebra.TensorProduct.includeRight : P.chart.CoordinateRing →ₐ[k] BaseRing (R := R) P) v).symm
 
 omit [Algebra k S] [IsScalarTower k R S] in
+/-- For Construction 8.8, the coefficient point is an `R`-algebra map. Composition of base
+changes reduces the chart target to the fixed model extended directly to `S`. -/
 theorem relativeTargetSame (f : BaseRing (R := R) P →ₐ[R] S) :
     letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
     pointTargetModel (S := S) P v n B = B.baseChange (algebraMap R S) := by
@@ -118,6 +122,8 @@ theorem relativeTargetSame (f : BaseRing (R := R) P →ₐ[R] S) :
   apply congrArg B.baseChange
   exact RingHom.ext (fun r => f.commutes r)
 
+/-- For Corollary 8.9, the source and target equalities at a coefficient point transport
+endpoint isomorphisms to the recovered diagram with both state maps unchanged. -/
 def relativeEndpointReindex (f : BaseRing (R := R) P →ₐ[R] S) :
     letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
     NativeEndpointIso P v n B (S := S) ≃

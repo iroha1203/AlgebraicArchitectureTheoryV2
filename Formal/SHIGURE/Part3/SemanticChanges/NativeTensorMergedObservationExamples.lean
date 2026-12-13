@@ -23,12 +23,16 @@ abbrev mergedSignature : Signature where
   partialArity := Empty.elim
   quantityArity := Empty.elim
 
+/-- The target presentation for Construction 7.5 has one sort and two unary operations over the
+rationals, with no required Laws. -/
 def mergedTheory : Presentation ℚ where
   signature := mergedSignature
   fullDomain := ⟨inferInstanceAs (IsEmpty Empty), inferInstanceAs (IsEmpty Empty)⟩
   LawName := Empty
   law := Empty.elim
 
+/-- The example of Setup 7.1 maps both state and value to the single target sort and keeps the two
+read names distinct. -/
 def mergedNames : SignatureNames signature mergedSignature where
   onSort _ := ()
   onTotal := id
@@ -40,6 +44,8 @@ def mergedNames : SignatureNames signature mergedSignature where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- The distinct Boolean sort names have the same image, so this test of the observation equation in
+Construction 7.5 uses a noninjective sort map. -/
 theorem mergedNames_not_injective : ¬ Function.Injective mergedNames.onSort :=
   fun injective => Bool.noConfusion (@injective true false rfl)
 
@@ -51,6 +57,8 @@ def mergingProgram : Interpretation theory mergedTheory where
   toSubstitution := Substitution.ofNames mergedNames
   lawProof l := nomatch l
 
+/-- For the sixth equation of Construction 7.5, `comp_names_inner_total` identifies the translated
+reads with the designated target reads and yields reflexive derivations. -/
 def mergingComparison :
     ComparisonWitness (mergingProgram.comp (namesInterpretation sourceNames sourceNames))
       (namesInterpretation (Q := mergedTheory) sourceNames mergedNames) := by
@@ -90,6 +98,8 @@ private def mergedOperation (o : Bool) : TensorOperation ℚ mergedCarriers ⟨[
         subst i
         simp only [Function.update_self] }
 
+/-- The target model for the observation equation of Construction 7.5 interprets the two reads on
+the rational line by the identity and zero maps. -/
 def mergedModel : Models mergedTheory ℚ where
   obj := ⟨mergedCarriers, mergedOperation, fun q => nomatch q⟩
   property l := nomatch l

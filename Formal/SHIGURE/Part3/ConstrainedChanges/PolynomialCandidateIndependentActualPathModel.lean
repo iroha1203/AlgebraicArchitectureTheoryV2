@@ -10,8 +10,12 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathEx
 open AlgebraicGeometry CategoryTheory PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- This instance of Definition 8.5 uses quadratic models over ℤ and two parallel generators
+identified by a named relation to test path recovery in Theorem 8.6. -/
 noncomputable abbrev P : PolynomialDiagramSpec ℤ := PolynomialCandidateNativeDescentGate.spec
 
+/-- For the descent example of Theorem 8.6, the identity test over `Spec ℤ` gives the base on
+which both global vertex models are defined. -/
 noncomputable abbrev integral : Over (Spec (.of ℤ)) := Over.mk (𝟙 _)
 
 /-- Both separately named vertices carry the original nonlinear

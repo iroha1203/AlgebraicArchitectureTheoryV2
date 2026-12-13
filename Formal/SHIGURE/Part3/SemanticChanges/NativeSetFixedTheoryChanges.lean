@@ -70,6 +70,8 @@ def rawArrowEquiv : RawChange I D ≃ Arrow (TotalCategory (semantics I D)) :=
 def literalArrowEquiv : LiteralChange I D ≃ Arrow (TotalCategory (semantics I D)) :=
   (literalRawEquiv I D).trans (rawArrowEquiv I D)
 
+/-- Evaluate the primitive maps of Construction 7.5 as a total arrow for Theorem 7.6, using `I` for
+allowed interpretations and `D` for the shared structure. -/
 abbrev arrow (X : RawChange I D) : Arrow (TotalCategory (semantics I D)) :=
   rawArrowEquiv I D X
 
@@ -157,6 +159,8 @@ def rawComparisonEquiv (X Y : RawGroupoid I D) : Comparison I D X Y ≃ (X ⟶ Y
 theorem rawEvaluation_map_rawComparison (X Y : RawGroupoid I D) (g : Comparison I D X Y) :
     (rawEvaluation I D).map (rawComparisonEquiv I D X Y g) = comparisonEquiv I D X Y g := rfl
 
+/-- For the Set case of Theorem 7.6, the induced groupoid makes evaluation fully faithful and
+`rawArrowEquiv` supplies a preimage for each change over `I` with fixed data `D`. -/
 instance : (rawEvaluation I D).IsEquivalence where
   faithful := (fullyFaithfulInducedFunctor _).faithful
   full := (fullyFaithfulInducedFunctor _).full

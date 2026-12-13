@@ -40,7 +40,11 @@ def signature : Signature.{0} where
   partialArity p := nomatch p
   quantityArity _ := ⟨[.state], .state⟩
 
+/-- The three-sort signature declares no relations, as required for the polynomial models of Theorem
+7.8. -/
 instance : IsEmpty signature.Rel := ⟨fun r => nomatch r⟩
+/-- The three-sort signature has only total primitives, so evaluation in Theorem 7.8 needs no
+partial domains. -/
 instance : IsEmpty signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- Raw semantic operations, defined before extracting any coefficients. -/
@@ -76,7 +80,10 @@ def mixAtZero : Term signature [.state] .state :=
 /-- The theory requires the polynomial identity q(x)=f(x,0). -/
 def theory : Theory.{0} := ⟨signature, Unit, fun _ => Law.equality quantityTerm mixAtZero⟩
 
+/-- The Law `q(x) = f(x, 0)` adds no relation symbols to the theory used for Theorem 7.8. -/
 instance : IsEmpty theory.signature.Rel := ⟨fun r => nomatch r⟩
+/-- The Law uses only total terms, and the theory inherits the absence of partial operations
+required by Theorem 7.8. -/
 instance : IsEmpty theory.signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- The independent semantic operations satisfy the written Law on every algebra. -/

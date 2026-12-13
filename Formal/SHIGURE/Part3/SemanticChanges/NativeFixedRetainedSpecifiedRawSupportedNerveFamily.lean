@@ -29,6 +29,8 @@ support criterion in all nerve degrees. -/
 def originalSupportedNerveProperty (n : ℕ) : (originalAmbientNerveFamily A U n).ObjectProperty where
   prop S := originalSupportedNerveAt A U names R raw S.as n
 
+/-- Closure under coefficient change for the nerve of Theorem 7.7 follows because each vertex tests
+the same retained data over `R` before and after the change. -/
 instance originalSupportedNerve_map (n : ℕ) :
     (originalSupportedNerveProperty A U names R raw n).IsClosedUnderMapObj where
   map_obj := by

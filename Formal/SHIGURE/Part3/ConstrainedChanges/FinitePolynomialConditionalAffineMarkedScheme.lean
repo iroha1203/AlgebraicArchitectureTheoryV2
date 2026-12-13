@@ -10,10 +10,14 @@ namespace SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOrigi
 open CategoryTheory MvPolynomial PolynomialRealizations FinitePolynomialEndpointAffine
   FinitePolynomialEndpointEvaluation SemanticChanges.CompletionCandidates.GeneralQuadraticExamples
 
+/-- The affine construction after Corollary 8.9 imposes the chosen equation and unit condition
+on the forward parameter entry of the quadratic endpoint. -/
 def markedChart : PolynomialEvaluationChart CoefficientRing :=
   conditionalChart quadraticSpec vertex endpointRank endpointModel
     parameterEvaluation chartEquation chartUnit
 
+/-- For the chart after Corollary 8.9, the identity test over `Spec ℤ` selects integral points
+satisfying both conditions on the parameter. -/
 abbrev MarkedSchemePoint :=
   specOver (k := ℤ) ℤ ⟶ markedChart.schemeOverBase (R := ℤ)
 
@@ -45,6 +49,8 @@ point of the affine scheme over ℤ. -/
 def schemeReadout (p : MarkedSchemePoint) : OriginalEndpoint :=
   absoluteEquiv (schemeGoodPointEquiv p).val
 
+/-- For the chart after Corollary 8.9, the point equivalences reduce existence of an integral
+lift to the equation and unit test on the recovered coordinates. -/
 theorem schemeReadout_exists_iff (y : OriginalEndpoint) :
     (∃ p, schemeReadout p = y) ↔ good (absoluteEquiv.symm y) := by
   constructor

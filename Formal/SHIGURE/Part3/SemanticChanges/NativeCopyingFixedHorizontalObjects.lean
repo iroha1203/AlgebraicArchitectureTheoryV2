@@ -103,6 +103,8 @@ def sourceModel (A : FixedArrow D names data) : FixedCopyingModel (names A.arrow
 def targetModel (A : FixedArrow D names data) : FixedCopyingModel (names A.arrow.right.base) data :=
   ⟨A.arrow.right.fiber, A.rightFixed⟩
 
+/-- For the recovery in Theorem 7.6, the shared theory triangle in `A.fixed` ensures that pulling
+back the target along the chosen representative retains the prescribed reduct. -/
 def pulledTarget (A : FixedArrow D names data) : FixedCopyingModel (names A.arrow.left.base) data :=
   fixedQuotientEndpoint
     (i := (U.property.representative A.arrow.hom.base).restrictedInterpretation) A.fixed.1 A.targetModel

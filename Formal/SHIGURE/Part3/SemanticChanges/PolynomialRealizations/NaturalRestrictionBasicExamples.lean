@@ -28,7 +28,11 @@ def parameterSignature : Signature.{0} where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- The fixed parameter signature for Theorem 7.8 has no relations, so its reduct needs only the
+carrier and its constant. -/
 instance : IsEmpty parameterSignature.Rel := ⟨fun r => nomatch r⟩
+/-- The parameter constant is total and the signature declares no partial operations, as required
+for the polynomial reduct in Theorem 7.8. -/
 instance : IsEmpty parameterSignature.Partial := ⟨fun p => nomatch p⟩
 
 /-- Inclusion is closed under all input and output sorts, by its actual arity equality. -/

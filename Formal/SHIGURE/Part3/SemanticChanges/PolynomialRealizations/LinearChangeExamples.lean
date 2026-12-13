@@ -97,13 +97,20 @@ def unarySignature : Signature.{0} where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- The unary signature for the finite-field calculation in Example 7.10 has no relations to
+preserve. -/
 instance : IsEmpty unarySignature.Rel := ⟨fun r => nomatch r⟩
+/-- The signature used for Example 7.10 has a single total operation and no partial symbols. -/
 instance : IsEmpty unarySignature.Partial := ⟨fun p => nomatch p⟩
 
 /-- No Laws constrain the independent square and identity primitive choices. -/
 def unaryTheory : Theory.{0} := ⟨unarySignature, Empty, fun name => nomatch name⟩
 
+/-- The unary theory inherits the empty relation type, so the square and identity models of Example
+7.10 need no relation data. -/
 instance : IsEmpty unaryTheory.signature.Rel := ⟨fun r => nomatch r⟩
+/-- The unary theory has no partial operations, so the comparison in Example 7.10 tests the total
+operation on every input. -/
 instance : IsEmpty unaryTheory.signature.Partial := ⟨fun p => nomatch p⟩
 
 /-- The square primitive is an independently defined natural semantic function. -/

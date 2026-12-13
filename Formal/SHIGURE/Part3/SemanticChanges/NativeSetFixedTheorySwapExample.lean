@@ -17,8 +17,13 @@ namespace SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample
 open CategoryTheory PrimitiveCarrierExamples PrimitiveHorizontalBasicExamples
 open NativeSetFixedTheory
 
+/-- The swap example for Construction 7.5 uses a single shared sort with no primitive symbols. -/
 abbrev K := signature Unit
+/-- A theory with three sorts and no Laws supplies one fixed sort and two interchangeable variable
+sorts for the comparison in Theorem 7.6. -/
 abbrev T := theory (Option Bool)
+/-- The Boolean carrier on the sole shared sort lets the example test the fixed identity condition
+of Construction 7.5 on both values. -/
 abbrev data : Structure K := (PrimitiveCarrierExamples.source Bool).obj
 
 /-- The one fixed sort is included at the original third sort. -/
@@ -39,6 +44,8 @@ def fixedNames : Subsignature K T.signature :=
       rfl
     all_goals intro x; exact nomatch x⟩
 
+/-- The inclusion `fixedNames` marks `none` as the shared sort of Construction 7.5 in the three-sort
+theory. -/
 abbrev P : ClosedFixedTheory K := ⟨T, fixedNames⟩
 
 /-- Swap the original two variable names and retain the fixed one. -/
@@ -46,6 +53,8 @@ def swapSort : Option Bool → Option Bool
   | none => none
   | some b => some (!b)
 
+/-- With no primitive symbols or Laws to translate, `swapSort` gives the interpretation used for
+both theory components in the example of Theorem 7.6. -/
 abbrev swapInterpretation : Interpretation T T := sortInterpretation swapSort
 
 private theorem bare_equivalent {F G : Theory}
@@ -149,10 +158,16 @@ def stateSwap : model ≅ swappedModel where
     intro s x
     cases s <;> rfl
 
+/-- In this instance of Setup 7.1, the identity functor admits every theory arrow preserving the
+shared signature, including the swap. -/
 abbrev idx : ClosedFixedTheory K ⥤ ClosedFixedTheory K := 𝟭 _
 
+/-- The three-sort theory and its model with fixed Boolean carrier form the common endpoint of the
+change in Construction 7.4. -/
 abbrev totalPoint : TotalCategory (semantics idx data) := ⟨P, model⟩
 
+/-- The identity at `totalPoint` gives a change in Construction 7.4 whose two endpoint comparisons
+can both use the same nonidentity theory swap. -/
 abbrev identityChange : Arrow (TotalCategory (semantics idx data)) :=
   Arrow.mk (𝟙 totalPoint)
 

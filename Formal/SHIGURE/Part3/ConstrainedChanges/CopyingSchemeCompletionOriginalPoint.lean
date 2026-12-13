@@ -135,10 +135,20 @@ private def testedCompletionComparison (f : D ⟶ D') :
 
 end TestedIdentification
 
+/-- For the conditional completions after Theorem 8.12, this example admits every primitive
+parallel-pair record with its singleton parameter. -/
 abbrev admitted := testedAdmission (choices.copyingContextFamily retained) tests WalkingParallelPair
+
+/-- The evaluation in Theorem 8.12, step 3, reads each admitted record as a diagram in the
+retained context, forgetting the singleton parameter. -/
 abbrev readout := testedReadout (choices.copyingContextFamily retained) tests WalkingParallelPair
+
+/-- The target categories for the diagrams in Definition 8.11 come from the retained copying
+semantics evaluated on the chosen scheme tests. -/
 abbrev meaning := nativeMeaning (choices.copyingContextFamily retained) tests
 
+/-- In Definition 8.11 the fixed subcategory here is the whole parallel pair. Each admitted
+record carries an identification with the transported diagram. -/
 abbrev endpoints :=
   basedDiagramRecordEndpointFamily anchor meaning admitted readout
     (𝟭 WalkingParallelPair) diagram

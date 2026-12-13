@@ -141,8 +141,16 @@ theorem proper_restriction : ¬ retained ≤ restricted := by
       (retained.val (Discrete.mk ())).declarations := Set.mem_univ _
   exact stateOnlyNoRelation () (h (Discrete.mk ()) present)
 
+/-- For the Boolean example of Theorem 8.12, selecting the full context keeps the state sort
+and nullary relation together in the theory to be copied. -/
 abbrev oldTheory := Selected.theory (DeclarationContext.full presentation)
+
+/-- The full context of Construction 7.5 contains the unique nullary relation of this example.
+Its selected name indexes the section used for evaluation. -/
 abbrev relationName : oldTheory.signature.Rel := ⟨(), Set.mem_univ _⟩
+
+/-- The state sort retained under the restriction of Construction 7.5 lets us test model maps
+on individual Booleans before copying. -/
 abbrev stateName : oldTheory.signature.SortType := ⟨(), Set.mem_univ _⟩
 
 /-- A real Boolean carrier with the same true nullary relation. -/
@@ -179,6 +187,8 @@ def nativeFlip : nativeModel ≅ nativeModel where
     intro _ x
     cases x <;> rfl
 
+/-- For the comparison illustrating Definition 8.11, evaluating negation at `false`
+distinguishes its state component from the identity before copying. -/
 theorem nativeFlip_nonidentity : nativeFlip.hom ≠ 𝟙 nativeModel := by
   intro same
   have impossible := congrArg (fun k : nativeModel ⟶ nativeModel =>
@@ -188,6 +198,8 @@ theorem nativeFlip_nonidentity : nativeFlip.hom ≠ 𝟙 nativeModel := by
 /-- The same primitive collapse identifies the two original states. -/
 abbrev nativeCollapse := nativeStateMap (fun _ => false)
 
+/-- To illustrate the edges allowed by Definition 8.11, take the Boolean collapse. Its constant
+state map identifies two distinct inputs, ruling out a left inverse. -/
 theorem nativeCollapse_noninvertible : ¬ IsIso nativeCollapse := by
   intro h
   letI := h

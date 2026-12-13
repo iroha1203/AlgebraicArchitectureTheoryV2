@@ -71,6 +71,8 @@ theorem hom_ext {A B : FixedTotal D names data} {f g : A ⟶ B}
     (same : (forget D names data).map f = (forget D names data).map g) : f = g :=
   Subtype.ext (InducedCategory.hom_ext same)
 
+/-- For the shared data of Construction 7.5, `hom_ext` lets us check equality of fixed copying maps
+on the underlying total arrows. -/
 instance : (forget D names data).Faithful where
   map_injective := hom_ext
 

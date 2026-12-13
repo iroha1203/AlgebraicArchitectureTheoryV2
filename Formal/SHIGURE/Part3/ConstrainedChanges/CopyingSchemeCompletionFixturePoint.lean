@@ -11,6 +11,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 universe a ha v hv
 
+/-- For testing the comparison after Theorem 8.12, recover its source category at a given
+coefficient directly from the domain pseudofunctor. -/
 abbrev sourceFiber
     {F : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{ha,a}}
     {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
@@ -26,6 +28,8 @@ def anchorSelector : Discrete Bool ⥤ Discrete Bool :=
   (nativeDiscreteJointMap (E := values) (E' := values)
     (fun _ x => x) (fun {_ _} _ _ => rfl)).app anchor.base
 
+/-- At the identity test, the pullback in Construction 8.8, equation (8.1), matches the copied
+relation value with the chosen discrete Boolean witness. -/
 abbrev AnchorConditional := CategoricalPullback anchorEvaluation anchorSelector
 
 private def selectedOriginalEndpoint : AnchorConditional :=
