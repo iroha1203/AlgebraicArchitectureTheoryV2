@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 392" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Figure 3. Decoding two edits from one block</title>
+  <desc id="desc">Both items pay the same account. Generation adds four Gwei and replay adds six. The coefficients of one and three in each increase give the counts for each item. Add V for the first item and remove V for the second.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#456477"/>
+    </marker>
+    <style>
+      text { font: 19px Arial, Helvetica, sans-serif; text-anchor: middle; fill: #172f42 }
+      .label { font-size: 16px; font-weight: bold; letter-spacing: 1px; fill: #35576c }
+      .number { font-size: 26px; font-weight: bold }
+      .first { fill: #125c59 }
+      .second { fill: #614387 }
+      .flow { stroke: #456477; stroke-width: 2; fill: none; marker-end: url(#arrow) }
+      .edit { font-size: 23px; font-weight: bold; fill: white }
+    </style>
+  </defs>
+  <rect width="900" height="392" fill="white"/>
+  <rect x="14" y="12" width="872" height="54" rx="6" fill="#124c60"/>
+  <text x="450" y="47" class="edit">One block, one account, two withdrawals</text>
+  <rect x="292" y="84" width="276" height="228" rx="8" fill="#e1f3ef"/>
+  <rect x="592" y="84" width="276" height="228" rx="8" fill="#f0ebf8"/>
+  <text x="145" y="113" class="label">BALANCE INCREASE</text>
+  <text x="430" y="113" class="label first">ITEM 1 · 1 GWEI</text>
+  <text x="730" y="113" class="label second">ITEM 2 · 3 GWEI</text>
+  <path d="M24 131H876 M24 200H876 M24 259H876" stroke="#afc3cd" fill="none"/>
+  <text x="145" y="172">Generation · 4 Gwei</text>
+  <text x="145" y="237">Replay · 6 Gwei</text>
+  <text x="430" y="175" class="number first">1 × 1</text>
+  <text x="430" y="240" class="number first">0 × 1</text>
+  <text x="730" y="175" class="number second">1 × 3</text>
+  <text x="730" y="240" class="number second">2 × 3</text>
+  <g class="number">
+    <text x="275" y="172">=</text><text x="580" y="172">+</text>
+    <text x="275" y="237">=</text><text x="580" y="237">+</text>
+  </g>
+  <text x="145" y="292" class="label">COUNTS BY PATH</text>
+  <text x="430" y="294" class="number first">(1, 0)</text>
+  <text x="730" y="294" class="number second">(1, 2)</text>
+  <path class="flow" d="M430 306v21"/><path class="flow" d="M730 306v21"/>
+  <rect x="292" y="331" width="276" height="50" rx="6" fill="#125c59"/>
+  <rect x="592" y="331" width="276" height="50" rx="6" fill="#614387"/>
+  <text x="145" y="362" class="label">MINIMUM EDIT</text>
+  <text x="430" y="364" class="edit">Add V</text>
+  <text x="730" y="364" class="edit">Remove V</text>
+</svg>

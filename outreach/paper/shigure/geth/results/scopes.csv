@@ -1,0 +1,9 @@
+variant,supports,minimal,actual_changes,feasible_permissions
+S,CG CV,C GV,C GV,C CG CGV CV GV
+C,none,-,-,- C CG CGV CV G GV V
+G,CV GV,CG V,CG V,CG CGV CV GV V
+V,CG GV,CV G,CV G,CG CGV CV G GV
+GV,none,-,-,- C CG CGV CV G GV V
+CG,CG GV,CV G,CV G,CG CGV CV G GV
+CV,CV GV,CG V,CG V,CG CGV CV GV V
+CGV,CG CV,C GV,C GV,C CG CGV CV GV

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 550" role="img" aria-labelledby="map-title map-desc" xml:lang="en">
+  <title id="map-title">Chapter 4 at a glance</title>
+  <desc id="map-desc">Common processing C affects both paths. G and V each affect one. If both paths need one credit, allow C or both G and V. If only generation needs an increase, allow G or both C and V. With only C available, the difference between the two required changes decides feasibility. A common increase determines the correction.</desc>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#42596a"/>
+    </marker>
+    <style>
+      text { font: 18px Arial, Helvetica, sans-serif; fill: #243f52; text-anchor: middle }
+      .label { font-size: 16px; font-weight: bold; letter-spacing: 1px; fill: #236176 }
+      .name { font-size: 21px; font-weight: bold; fill: #14374a }
+      .route { fill: none; stroke: #42596a; stroke-width: 2; marker-end: url(#tip) }
+      .top .label { fill: #b8eee8 }
+      .top .name { fill: white }
+      .scope { font-size: 23px; font-weight: bold; fill: #125c59 }
+      .future { fill: #614387 }
+    </style>
+  </defs>
+  <rect width="900" height="550" fill="white"/>
+  <g class="top">
+    <rect x="8" y="6" width="884" height="82" rx="6" fill="#124c60"/>
+    <text class="label" x="450" y="35">§§ 4.1–4.2  ·  REPAIRS AND CHANGES OF COORDINATES</text>
+    <text class="name" x="450" y="66">C affects both paths. G affects generation. V affects replay.</text>
+  </g>
+  <text class="label" x="450" y="120">§ 4.3  ·  KEEP THE EQUATIONS FOR BOTH PATHS</text>
+  <text x="450" y="149">Recover local solutions after choosing which operations may change.</text>
+  <path class="route" d="M450 163V176H225V201"/>
+  <path class="route" d="M450 176H675V201"/>
+  <rect x="8" y="204" width="434" height="130" rx="6" fill="#e1f3ef" stroke="#68968f"/>
+  <text class="label" x="225" y="233">§ 4.4  ·  FIX THE CURRENT DEFECT</text>
+  <text x="225" y="269">Both paths lack one credit.</text>
+  <text class="scope" x="225" y="307">Allow C or allow both G and V</text>
+  <rect x="458" y="204" width="434" height="130" rx="6" fill="#f0ebf8" stroke="#9884ba"/>
+  <text class="label future" x="675" y="233">§ 4.5  ·  VARY THE REQUIREMENT</text>
+  <text x="675" y="269">Only generation needs an increase.</text>
+  <text class="scope future" x="675" y="307">Allow G or allow both C and V</text>
+  <path class="route" d="M225 334V353H450V373"/>
+  <path d="M675 334V353H450" fill="none" stroke="#42596a" stroke-width="2"/>
+  <rect x="8" y="376" width="884" height="166" rx="6" fill="#fff" stroke="#124c60" stroke-width="1.5"/>
+  <text class="label" x="450" y="405">§ 4.6  ·  WHAT MUST WE KNOW IF ONLY C CAN CHANGE?</text>
+  <path d="M450 420V486M28 494H872" fill="none" stroke="#b3c5cc" stroke-width="1.5"/>
+  <text class="name" x="225" y="442">Decide feasibility</text>
+  <text x="225" y="472">Are the two requested changes equal?</text>
+  <text class="name" x="675" y="442">Give a correction</text>
+  <text x="675" y="472">If so, what is their common value?</text>
+  <text x="450" y="525">§ 4.7  ·  Freezing operations can restrict coordinates, remove designs or require more data.</text>
+</svg>

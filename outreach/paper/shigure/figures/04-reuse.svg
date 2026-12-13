@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 626" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Figure 4. Information used across questions</title>
+  <desc id="desc">Read each row from the earlier question on the left to later questions at the top. Direct reuse of results occurs only from Q4 to Q5 and from Q7 to Q9. New items are listed by destination.</desc>
+  <style>
+    text { font: 17px Arial, Helvetica, sans-serif; text-anchor: middle; fill: #172f42 }
+    .heading { font-weight: bold; fill: white }
+    .source { font-weight: bold; fill: #35576c }
+    .group { text-anchor: start; font-weight: bold }
+    .direct { fill: #125c59 }
+    .checked { fill: #1b5387 }
+    .transformed { fill: #904d0f }
+    .note { font-size: 16px; text-anchor: start }
+  </style>
+  <rect width="970" height="626" fill="white"/>
+  <rect x="8" y="8" width="954" height="45" rx="5" fill="#124c60"/>
+  <text x="83" y="37" class="heading">Item</text>
+  <text x="187" y="37" class="heading">From</text>
+  <text x="267" y="37" class="heading">Q2</text>
+  <text x="359" y="37" class="heading">Q3</text>
+  <text x="451" y="37" class="heading">Q4</text>
+  <text x="543" y="37" class="heading">Q5</text>
+  <text x="635" y="37" class="heading">Q6</text>
+  <text x="727" y="37" class="heading">Q7</text>
+  <text x="819" y="37" class="heading">Q8</text>
+  <text x="911" y="37" class="heading">Q9</text>
+  <rect x="8" y="57" width="954" height="126" fill="#f3f7f9"/>
+  <rect x="8" y="183" width="954" height="42" fill="#e3ebf0"/>
+  <text x="20" y="84" class="group">Observations</text>
+  <text x="187" y="84" class="source">Q2</text>
+  <rect x="315" y="58" width="88" height="40" rx="4" fill="white"/>
+  <text x="359" y="75" class="direct">182 D</text>
+  <text x="359" y="93" class="checked">2 R</text>
+  <rect x="407" y="58" width="88" height="40" rx="4" fill="white"/>
+  <text x="451" y="84" class="direct">67 D</text>
+  <rect x="499" y="58" width="88" height="40" rx="4" fill="white"/>
+  <text x="543" y="75" class="direct">162 D</text>
+  <text x="543" y="93" class="transformed">20 T</text>
+  <rect x="591" y="58" width="88" height="40" rx="4" fill="white"/>
+  <text x="635" y="84" class="checked">48 R</text>
+  <rect x="683" y="58" width="88" height="40" rx="4" fill="white"/>
+  <text x="727" y="84" class="checked">24 R</text>
+  <text x="187" y="126" class="source">Q6</text>
+  <rect x="683" y="100" width="88" height="40" rx="4" fill="white"/>
+  <text x="727" y="126" class="checked">704 R</text>
+  <text x="187" y="168" class="source">Q7</text>
+  <rect x="867" y="142" width="88" height="40" rx="4" fill="white"/>
+  <text x="911" y="168" class="checked">9,360 R</text>
+  <text x="187" y="210" class="source">New</text>
+  <text x="267" y="210">774</text>
+  <text x="359" y="210">0</text>
+  <text x="451" y="210">0</text>
+  <text x="543" y="210">0</text>
+  <text x="635" y="210">1,362</text>
+  <text x="727" y="210">8,632</text>
+  <text x="819" y="210">156</text>
+  <text x="911" y="210">24</text>
+  <rect x="8" y="234" width="954" height="126" fill="#f3f7f9"/>
+  <rect x="8" y="360" width="954" height="42" fill="#e3ebf0"/>
+  <text x="20" y="261" class="group">Rules</text>
+  <text x="187" y="261" class="source">Q1</text>
+  <rect x="223" y="235" width="88" height="40" rx="4" fill="white"/>
+  <text x="267" y="261" class="direct">2 D</text>
+  <rect x="407" y="235" width="88" height="40" rx="4" fill="white"/>
+  <text x="451" y="261" class="direct">2 D</text>
+  <rect x="499" y="235" width="88" height="40" rx="4" fill="white"/>
+  <text x="543" y="261" class="transformed">3 T</text>
+  <rect x="591" y="235" width="88" height="40" rx="4" fill="white"/>
+  <text x="635" y="261" class="transformed">1 T</text>
+  <rect x="683" y="235" width="88" height="40" rx="4" fill="white"/>
+  <text x="727" y="261" class="direct">2 D</text>
+  <text x="187" y="303" class="source">Q4</text>
+  <rect x="499" y="277" width="88" height="40" rx="4" fill="white"/>
+  <text x="543" y="303" class="transformed">2 T</text>
+  <rect x="683" y="277" width="88" height="40" rx="4" fill="white"/>
+  <text x="727" y="294" class="direct">1 D</text>
+  <text x="727" y="312" class="transformed">2 T</text>
+  <text x="187" y="345" class="source">Q7</text>
+  <rect x="867" y="319" width="88" height="40" rx="4" fill="white"/>
+  <text x="911" y="345" class="direct">2 D</text>
+  <text x="187" y="387" class="source">New</text>
+  <text x="267" y="387">0</text>
+  <text x="359" y="387">1</text>
+  <text x="451" y="387">2</text>
+  <text x="543" y="387">6</text>
+  <text x="635" y="387">14</text>
+  <text x="727" y="387">0</text>
+  <text x="819" y="387">18</text>
+  <text x="911" y="387">0</text>
+  <rect x="8" y="411" width="954" height="84" fill="#f3f7f9"/>
+  <rect x="8" y="495" width="954" height="42" fill="#e3ebf0"/>
+  <text x="20" y="438" class="group">Results</text>
+  <text x="187" y="438" class="source">Q4</text>
+  <rect x="499" y="412" width="88" height="40" rx="4" fill="#c5ede3"/>
+  <text x="543" y="438" class="direct">1 D</text>
+  <text x="187" y="480" class="source">Q7</text>
+  <rect x="867" y="454" width="88" height="40" rx="4" fill="#c5ede3"/>
+  <text x="911" y="480" class="direct">756 D</text>
+  <text x="187" y="522" class="source">New</text>
+  <text x="267" y="522">48</text>
+  <text x="359" y="522">6</text>
+  <text x="451" y="522">20</text>
+  <text x="543" y="522">160</text>
+  <text x="635" y="522">128</text>
+  <text x="727" y="522">1,596</text>
+  <text x="819" y="522">19</text>
+  <text x="911" y="522">2,408</text>
+  <text x="20" y="573" class="note direct">D   Direct use</text>
+  <text x="197" y="573" class="note checked">R   Rechecked</text>
+  <text x="380" y="573" class="note transformed">T   Transformed</text>
+  <text x="575" y="573" class="note">New   No earlier source</text>
+  <text x="20" y="606" class="note">Only sources with recorded transfers are shown. Blank cells indicate no recorded transfer.</text>
+</svg>
