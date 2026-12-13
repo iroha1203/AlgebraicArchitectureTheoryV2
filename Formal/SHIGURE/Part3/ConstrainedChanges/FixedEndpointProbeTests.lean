@@ -19,7 +19,11 @@ open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.Compl
   PolynomialIndexedMixedFixture PolynomialIndexedMixedIndex PolynomialIndexedMixedNativeExample
   FinitePolynomialConditionalAffine
 
+/-- For Construction 8.8 the mixed index supplies an invertible arrow
+between the two original integral diagrams' indices. -/
 local instance : Groupoid.{0} Bool := twoIndexGroupoid
+/-- Use the same arrows for the underlying index category when forming
+the actual fixed-endpoint comparison of Construction 8.8. -/
 local instance : Category.{0} Bool := twoIndexGroupoid.toCategory
 
 local notation "same" => fun _ : Bool => (rfl : shape = shape)
