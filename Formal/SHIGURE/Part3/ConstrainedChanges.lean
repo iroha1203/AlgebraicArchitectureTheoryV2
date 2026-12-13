@@ -1388,5 +1388,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.RefinedGeneratorTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.FixedEndpointProbeTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeEndpointConditionTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalBasisComparisonTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramRecordEquivalenceExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialConditionalTransportExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordTransportCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramFamilyIntegrationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNativeExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

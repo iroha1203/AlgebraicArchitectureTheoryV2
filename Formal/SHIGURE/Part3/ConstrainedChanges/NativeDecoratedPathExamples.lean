@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedPathTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeStateTransportExamples
 
 /-! # Native coefficient paths retain independent original witnesses
 

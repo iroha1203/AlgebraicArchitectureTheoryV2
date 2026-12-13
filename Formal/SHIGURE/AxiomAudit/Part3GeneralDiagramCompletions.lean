@@ -57,6 +57,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionFixtureFam
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionOriginalPoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionFixturePoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionStrictPoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramRecordEquivalenceExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramFamilyIntegrationExamples
 
 /-! # General fixed-diagram completions and their comparisons -/
 

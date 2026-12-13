@@ -262,33 +262,31 @@ abbrev TensorFixedNativeCompletion (base : Type u) [CommRing base] (R : CommAlgC
 
 end ActualNativeModes
 
-namespace NativeFixedTensorGate
-open PrimitiveTensorDiagramExamples TensorTheory.PredicateExamples
+end SHIGURE.ConstrainedChanges
 
-/-- The actual prescribed fixed model diagram for the first native fixed-theory gate. -/
-def fixedDiagram : Discrete PUnit ⥤ SHIGURE.SemanticChanges.TensorTheory.Models theory scalars :=
-  (Functor.const (Discrete PUnit)).obj rationalModel
+namespace SHIGURE.ConstrainedChanges
+open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SemanticChanges
 
-/-- Reading the legitimate actual native completion gives a positive original raw packet and its separate Laws. -/
-def positive : TensorFixedNativeCompletion ℚ scalars theory (𝟭 (Discrete PUnit)) fixedDiagram :=
-  readNativePrimitiveFixedCompletion _ (tensorFixedNativeHomEquiv ℚ scalars theory) _ _
-    (diagramCompletionObj _ _ fixedDiagram (Functor.leftUnitor fixedDiagram))
+section ActualNativeEquivalences
+variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K] (ι : K ⥤ J)
 
-/-- The independently supplied nonidentity collapse is legal primitive data even at a proposed identity edge. -/
-def wrongIdentity : TensorFixedNativeData ℚ scalars theory (𝟭 (Discrete PUnit)) fixedDiagram where
-  vertex _ := rationalModel
-  edge _ := collapseMaps
-  fixedIso _ := Iso.refl _
+/-- Every shared-fixed native completion is recovered from original variable H and fixed A/B, including every native comparison. -/
+def closedFixedNativeCompletionEquivalence {S : Signature.{u}} (D : Structure S) (P : ClosedFixedTheory S)
+    (fixed : K ⥤ P.fixedModels D) : ClosedFixedNativeCompletion D P ι fixed ≌ DiagramCompletion ι fixed :=
+  nativePrimitiveFixedCompletionEquivalence (C := P.fixedModels D) _ (closedFixedNativeHomEquiv D P) ι fixed
 
-/-- The full original native identity equation rejects that collapse on the original rational point one. -/
-theorem wrongIdentity_not_laws : ¬ wrongIdentity.Laws (tensorFixedNativeHomEquiv ℚ scalars theory) := by
-  intro law
-  have h := congrArg (fun H : rationalModel ⟶ rationalModel => H.hom.onSort true (1 : ℚ))
-    (law.identity (Discrete.mk PUnit.unit))
-  exact zero_ne_one (show (0 : ℚ) = 1 from h)
+/-- Every copying fixed-theory completion and native sheaf comparison is presented by its original primitive families. -/
+def copyingFixedNativeCompletionEquivalence (X : Scheme.{u}) (T : Theory.{u})
+    (fixed : K ⥤ CopyingTheory.Models T X) : CopyingFixedNativeCompletion X T ι fixed ≌ DiagramCompletion ι fixed :=
+  nativePrimitiveFixedCompletionEquivalence (C := CopyingTheory.Models T X) _ (copyingFixedNativeHomEquiv X T) ι fixed
 
-/-- The positive reader supplies the complete original identity, composition and fixed naturality properties. -/
-theorem positive_laws : positive.val.Laws (tensorFixedNativeHomEquiv ℚ scalars theory) := positive.property
+/-- Every tensor fixed-theory completion and primitive linear comparison is recovered in the existing module-model category. -/
+def tensorFixedNativeCompletionEquivalence (base : Type u) [CommRing base] (R : CommAlgCat.{u} base)
+    (P : TensorTheory.Presentation base) (fixed : K ⥤ SHIGURE.SemanticChanges.TensorTheory.Models P R) :
+    TensorFixedNativeCompletion base R P ι fixed ≌ DiagramCompletion ι fixed :=
+  nativePrimitiveFixedCompletionEquivalence (C := SHIGURE.SemanticChanges.TensorTheory.Models P R) _
+    (tensorFixedNativeHomEquiv base R P) ι fixed
 
-end NativeFixedTensorGate
+end ActualNativeEquivalences
+
 end SHIGURE.ConstrainedChanges

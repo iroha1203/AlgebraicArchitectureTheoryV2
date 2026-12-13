@@ -12,6 +12,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.TransportTriangleDiagrams
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordTransportCompletion
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedPathTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedPathExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordTransportCompletionExamples
 
 /-! # Original witnessed paths and arbitrary state transport kernel audit -/
 

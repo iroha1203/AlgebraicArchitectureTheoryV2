@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalCompletionRecordSelector
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
 
 /-! # The original square's cyclic witness under strict shape and presentation comparison -/
 

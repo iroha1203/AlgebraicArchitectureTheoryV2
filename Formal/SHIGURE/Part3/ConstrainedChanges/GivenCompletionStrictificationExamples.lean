@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictification
-import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictification
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictificationExamples
 
 /-! # Admissibility of an original fixed identification -/
 

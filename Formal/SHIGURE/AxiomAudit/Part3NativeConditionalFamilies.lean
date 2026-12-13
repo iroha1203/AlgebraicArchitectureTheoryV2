@@ -21,6 +21,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialSingleCoefficientPoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalPredicateExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalBaseChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalJointTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialConditionalTransportExamples
 
 /-! # Standard-axiom audit of native independent conditional families and original joint transport -/
 

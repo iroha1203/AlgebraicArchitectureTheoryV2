@@ -17,6 +17,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramCompletion
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNativeExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramExamples
 
 /-! # Kernel axiom registration for primitive diagram completion presentations -/
 
