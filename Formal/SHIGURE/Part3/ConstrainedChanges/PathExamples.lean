@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PathConstantTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NaturalStateTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.MonicTransportFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.GeneralChangePaths
@@ -896,16 +897,6 @@ def identityAccepted : StateTransportGroupoid (Type) := ⟨⟨identityDomain, id
 def properAccepted : StateTransportGroupoid (Type) := ⟨⟨properDomain, properDomain_subobject⟩⟩
 
 variable (B : Type u) [Category.{v} B]
-
-/-- The same triangle as natural constant state functors over every coefficient object. -/
-def constantTriangle (x : TransportTriangle (Type)) : TransportTriangle (B ⥤ Type) :=
-  (TransportTriangle.map (Functor.const B)).obj x
-
-/-- Genuine subset examples remain monic as coefficient-indexed subfunctors,
-including when the indexing category is empty. -/
-theorem constantTriangle_preserves_subobject (x : TransportTriangle (Type)) (hx : x.IsSubobject) :
-    (constantTriangle B x).IsSubobject := by
-  exact (state_subfunctor_iff_injective _).mpr (fun _ => (mono_iff_injective x.inclusion).mp hx)
 
 /-- Any actual coefficient object detects that the constant Bool-to-one map
 is not a subfunctor. An empty indexing category is intentionally not assumed nonempty. -/

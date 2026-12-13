@@ -1404,5 +1404,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramLedgerExam
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedCoefficientTransportExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoconeCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PathConstantTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCancellation
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletionExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

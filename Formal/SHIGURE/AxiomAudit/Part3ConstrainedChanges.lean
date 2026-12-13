@@ -1068,6 +1068,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.RefinedGeneratorTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.FixedEndpointProbeTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeEndpointConditionTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalBasisComparisonTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.PathConstantTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCancellation
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
