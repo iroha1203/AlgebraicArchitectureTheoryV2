@@ -42,6 +42,12 @@ Ethereum の実行クライアント Geth を題材に、出金機能の導入�
 読者は[再現手順](geth/reproduce.md)に沿って、公開タグと同じソースから ArchSig をビルドし、予備実験の判定を Geth の動作と照合できる。
 研究課題の選定経緯は[ArchSig の機能と研究価値の棚卸し](../../../docs/note/n1022_archsig_v0_6_0_research_inventory.md)に残している。
 
+## 先行研究との比較
+
+[論文の位置づけと要旨案](related-work/README.md)から、[23本の比較表](related-work/sources.md)と[第10章の関連研究](related-work/10-related.md)を参照できる。
+[第7章の証明](related-work/07-amounts.md)では異常件数を決める試験と最小編集を決める試験を比較し、
+[第9章の追試](related-work/09-rhythm.md)では回転と反転を同じとみなしても復元できないリズムを調べる。
+
 ## 企画資料
 
 - [論文設計](plan.md) — 対象と問いの対応表、研究課題、章構成、アリアドネの位置づけ、主要な図表。
