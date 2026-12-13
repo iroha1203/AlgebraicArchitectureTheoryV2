@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 296" role="img" aria-labelledby="title desc" xml:lang="en">
-  <title id="title">A vertical motion and an exact solution</title>
+  <title id="title">Figure 10. A vertical motion and an exact solution</title>
   <desc id="desc">With the two anchors fixed, lifting the joint by t increases both squared lengths by t squared. Moving the right anchor left by two fifths lets both rods reach a height of three fifths without stretching.</desc>
   <style>
     text { font: 18px Arial, Helvetica, sans-serif; fill: #173d50; text-anchor: middle }

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 386" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Figure 5. The two withdrawal faces and their intersection</title>
+  <desc id="desc">Identify equal labels across panels. In both faces C goes from m to t and R goes from s to t. G and V are distinct edges from s to m. A translation at m adds b to each incoming edge and subtracts b from the outgoing edge.</desc>
+  <style>
+    text {font-family:Arial,Helvetica,sans-serif;fill:#18374a;text-anchor:middle;font-size:20px}
+    .head {font-size:22px;font-weight:bold}
+    .small {font-size:17px}
+    .node {font:italic 24px Georgia,serif;fill:white}
+    .edge {fill:none;stroke:#1c4055;stroke-width:3.5}
+    .label {font-weight:bold}
+    .spec {stroke-dasharray:8 5}
+  </style>
+  <defs>
+    <marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#1c4055"/></marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#007366"/></marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#ab4919"/></marker>
+    <g id="shared">
+      <path d="M12 17L89 130" class="edge" marker-end="url(#navy)"/>
+      <path d="M-81 149H80" class="edge spec" marker-end="url(#navy)"/>
+      <g fill="#18374a"><circle r="20"/><circle cx="-102" cy="149" r="20"/><circle cx="102" cy="149" r="20"/></g>
+      <text class="node" y="7">m</text>
+      <text class="node" x="-102" y="156">s</text>
+      <text class="node" x="102" y="156">t</text>
+      <text x="85" y="60" class="label">C</text>
+      <text x="85" y="82">−b</text>
+      <text y="176" class="label">R</text>
+    </g>
+  </defs>
+  <rect width="960" height="386" fill="white"/>
+  <rect x="330" y="12" width="300" height="308" rx="12" fill="#f0f5f8"/>
+  <g transform="translate(162 96)">
+    <text y="-52" class="head" style="fill:#007366">U₁ · Generation</text>
+    <path d="M-102 149L0 0 102 149Z" fill="#d9f3ed"/>
+    <path d="M-90 131L-13 19" class="edge" style="stroke:#007366" marker-end="url(#green)"/>
+    <text x="-85" y="60" class="label" style="fill:#007366">G</text>
+    <text x="-85" y="82">+b</text>
+    <text y="111" class="label" style="fill:#007366">C ∘ G = R</text>
+    <use href="#shared"/>
+  </g>
+  <g transform="translate(480 96)">
+    <text y="-52" class="head">W = U₁ ∩ U₂</text>
+    <use href="#shared"/>
+    <text x="-31" y="102" class="small">No face</text>
+  </g>
+  <g transform="translate(798 96)">
+    <text y="-52" class="head" style="fill:#ab4919">U₂ · Replay</text>
+    <path d="M-102 149L0 0 102 149Z" fill="#ffecd9"/>
+    <path d="M-90 131L-13 19" class="edge" style="stroke:#ab4919" marker-end="url(#red)"/>
+    <text x="-85" y="60" class="label" style="fill:#ab4919">V</text>
+    <text x="-85" y="82">+b</text>
+    <text y="111" class="label" style="fill:#ab4919">C ∘ V = R</text>
+    <use href="#shared"/>
+  </g>
+  <text x="162" y="303" class="small">Generation face</text>
+  <text x="480" y="303" class="small">Shared vertices and edges</text>
+  <text x="798" y="303" class="small">Replay face</text>
+  <rect x="12" y="332" width="936" height="46" rx="7" fill="#18374a"/>
+  <text x="480" y="362" style="fill:white">Shift the origin at m by b.   In edge order (C, G, V), the change is (−b, +b, +b).</text>
+</svg>

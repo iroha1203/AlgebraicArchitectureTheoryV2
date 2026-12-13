@@ -24,11 +24,11 @@ Geth に出金機能を導入するには、ブロックを処理するどの段
 
 導入版は C にだけ加算ループを置く。これを **C 案**と呼ぶ。導入版からこのループを取り除いたものが、修復の起点とする**加算なしの版**である。さらに、取り除いたループを G と V に一つずつ置いた **GV 案**を作った。どの版でも、出金一覧を受け渡す仕組みは変えていない。
 
-**Figure 1. Where can the withdrawal be credited?** The two copies start with the same balance after transactions. The original interface has no withdrawal list. In the extended interface, C denotes the same code in both calls.
+**図2　出金をどこで加えるか。**　変更前のインターフェースには出金一覧がない。変更後の二経路では、取引直後の残高をそろえ、同じ共通処理 C を呼ぶ。
 
 ![Each path keeps a separate balance. G and V act before the shared function, C inside it. The C and GV designs both credit 42 Gwei once per path.](../figures/01-withdrawals.svg)
 
-図1に示すように、二経路で共有するのは関数のコードである。生成と再実行には、同じ初期状態の独立したコピーを与えた。ブロックに通常の取引は含めず、出金を一件だけ含めた。このため GV 案では、各コピーに一度ずつ加算される。
+図2に示すように、二経路で共有するのは関数のコードである。生成と再実行には、同じ初期状態の独立したコピーを与えた。ブロックに通常の取引は含めず、出金を一件だけ含めた。このため GV 案では、各コピーに一度ずつ加算される。
 受取人の初期残高は 7 wei、出金額は 42 Gwei であり、仕様から求まる最終残高は $`7+42\times10^9=42{,}000{,}000{,}007`$ wei である。
 共通処理に入った時点の残高を**入口残高**、共通処理を終えた時点の残高を**最終残高**と呼ぶ。次の表に各経路での実測値を示す。単位はすべて wei である。
 
@@ -277,11 +277,11 @@ ArchSig v0.6.0 の出力では、同じ値でも入力の数値表記によっ�
 
 ### 九つの問いを結ぶ
 
-[序論の九つの問い](00-introduction.md#開発者の九つの問い)を図2でつなぐ。出発点は、出金処理を加えたときにも何を保つか（Q1）である。本章では取引直後の残高に指定額を加えるという要求を定めた上で、要求に違反する経路を特定し（Q2）、二案の識別に必要な観測を求め（Q3）、どこを変更すれば修復できるかを調べた（Q4）。
+[序論の九つの問い](00-introduction.md#開発者の九つの問いと四つの研究課題)を図3でつなぐ。出発点は、出金処理を加えたときにも何を保つか（Q1）である。本章では取引直後の残高に指定額を加えるという要求を定めた上で、要求に違反する経路を特定し（Q2）、二案の識別に必要な観測を求め（Q3）、どこを変更すれば修復できるかを調べた（Q4）。
 図の中央の Q4 から右へ進むと将来の要求への対応（Q5）、左へ進むと分担・合成・段階移行（Q6〜Q8）の問いに至る。
 下へ伸びる二本の矢印は、同じ修復案から残高を求める二通りの手順を示す。一方では配置を方程式に代入して残高を予測し、他方では同じ配置を実装した Geth を実行して残高を測る。両者を照合するのが Q9 である。
 
-**Figure 2. Nine questions about software evolution.** The two paths from Q4 to Q9 compare model predictions with balances measured in Geth for the same repair.
+**図3　ソフトウェアの進化をめぐる九つの問い。**　Q4 で選んだ修復案について、モデルの予測と Geth の実測を Q9 で照合する。
 
 ![Two paths from a proposed repair converge at Q9. The model predicts balances and Geth provides measurements. Other questions concern future requirements, coordination between teams, integration and migration.](../figures/02-questions.svg)
 

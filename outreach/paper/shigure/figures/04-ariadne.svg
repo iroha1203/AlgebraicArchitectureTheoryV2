@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 550" role="img" aria-labelledby="map-title map-desc" xml:lang="en">
-  <title id="map-title">Chapter 4 at a glance</title>
+  <title id="map-title">Figure 4. Chapter 4 at a glance</title>
   <desc id="map-desc">Common processing C affects both paths. G and V each affect one. If both paths need one credit, allow C or both G and V. If only generation needs an increase, allow G or both C and V. With only C available, the difference between the two required changes decides feasibility. A common increase determines the correction.</desc>
   <defs>
     <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">

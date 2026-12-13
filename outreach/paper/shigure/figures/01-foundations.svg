@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 554" role="img" aria-labelledby="map-title map-desc" xml:lang="en">
-  <title id="map-title">Chapter 1 at a glance</title>
+  <title id="map-title">Figure 1. Chapter 1 at a glance</title>
   <desc id="map-desc">Start with Atoms and Laws. For the calculations in Chapter 2, follow the left branch through quantities on a fixed structure. The right branch treats varying structures and their isomorphisms. Either way, observations group realizations into fibers. A decision must be constant on a fiber, while a common repair must work for every realization in it.</desc>
   <defs>
     <marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">

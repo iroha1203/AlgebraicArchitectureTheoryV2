@@ -9,7 +9,7 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
 /-!
-# Repair scopes after elimination (Theorem 4.7 and Proposition 4.8a)
+# Repair scopes after elimination (Theorem 4.7 and Proposition 4.9)
 
 A candidate may have several independent correction coordinates. Its contribution
 is a linear map to the common space of right hand sides. Scopes are finite.

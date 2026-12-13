@@ -1,4 +1,4 @@
-"""Check Theorem 10.8 on pairs of three-item histories. Run with Python >= 3.11."""
+"""Check Theorem 10.10 on pairs of three-item histories. Run with Python >= 3.11."""
 
 import csv
 import sys

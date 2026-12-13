@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-labelledby="title desc" xml:lang="en">
-  <title id="title">Figure 1. Where can the withdrawal be credited?</title>
+  <title id="title">Figure 2. Where can the withdrawal be credited?</title>
   <desc id="desc">The original interface has no withdrawal list. Once the interface accepts the list, generation and replay use independent copies of the same post-transaction balance. Each runs its own local code before entering the same Finalize function. Either C alone or G and V together add 42 Gwei once per copy.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">

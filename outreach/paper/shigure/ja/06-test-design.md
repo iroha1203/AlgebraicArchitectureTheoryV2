@@ -4,7 +4,7 @@
 
 ## 6.1　同じ残高から二通りの修復が残る
 
-[4.5節の比較表](04b-requirements.md)の最後の行に移る。一覧全体で共有していた三つのスイッチを、項目ごとに三つずつ用意する。各項目で加算の欠落や二重加算が独立に起こりうるとき、一つのブロックの残高増分から修正箇所を特定できるかを問う。
+[4.5節の比較表](04-ariadne.md#45次の要求に同じ箇所で応じられるかq5)の最後の行に移る。一覧全体で共有していた三つのスイッチを、項目ごとに三つずつ用意する。各項目で加算の欠落や二重加算が独立に起こりうるとき、一つのブロックの残高増分から修正箇所を特定できるかを問う。
 
 まず二件の出金を含む簡単な例で、テスト金額の選び方がなぜ問題になるかを見てみよう。同じ口座に1 Gwei と2 Gwei を出金したところ、ブロックの生成後も再実行後も残高は2 Gwei しか増えなかったとする。期待した増分は3 Gwei である。どの項目を直せばよいだろうか。
 
@@ -194,9 +194,9 @@ $`1+(b-1)\sum_i a_i=b^n`$ なら、小さい順に並べた重みは $`1,b,\ldot
 
 ## 6.5　一つのブロックから編集を読み出す
 
-下限を達成する金額を選べた。では、読み取った二つの数をどのように編集の指示に変えるのか。実際に測定した二項目の例を図3に示す〔3〕。
+下限を達成する金額を選べた。では、読み取った二つの数をどのように編集の指示に変えるのか。実際に測定した二項目の例を図6に示す〔3〕。
 
-**Figure 3. From two balance increases to two edits.** Read each path in base three. Match digits of the same weight before choosing an edit.
+**図6　二つの増分から二項目の編集を読む。**　経路ごとに三進表示に直し、同じ桁の数字を組にして編集を選ぶ。
 
 ![The block pays 1 and 3 Gwei to one account. Generation adds 4 Gwei and replay adds 6. The units digits give counts 1 and 0, so add V for the first item. The next digits give 1 and 2, so remove V for the second.](../figures/03-decoding.svg)
 
@@ -349,4 +349,4 @@ I_V-I_G+X=\sum_i a_i v_i.
 
 〔2〕[増分対の記録](../geth/positions/data/observed.csv)、[配置の記録](../geth/positions/data/outcomes.csv)、[問いごとの再集計](../related-work/check.py)、[増分対と加重和の比較](../geth/positions/data/collisions.csv)、[ArchSig による観測の十分性の検査](../geth/positions/data/fibers.csv)。異常の有無・件数・位置は測定後に集計した。
 
-〔3〕[図3の測定と計算](../claims.md#第ii部の証拠)、[編集に課した式](../geth/positions/probe.law)、[候補の照合と復号](../geth/positions/predict.py)、[七件の編集表](../geth/positions/data/edits.csv)。入力の `y` が本章の $`z`$ に当たる。
+〔3〕[図6の測定と計算](../claims.md#第ii部の証拠)、[編集に課した式](../geth/positions/probe.law)、[候補の照合と復号](../geth/positions/predict.py)、[七件の編集表](../geth/positions/data/edits.csv)。入力の `y` が本章の $`z`$ に当たる。

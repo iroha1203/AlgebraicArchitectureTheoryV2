@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 444" role="img" aria-labelledby="title desc" xml:lang="en">
-  <title id="title">Two arcs of a four-source mixer</title>
+  <title id="title">Figure 9. Two arcs of a four-source mixer</title>
   <desc id="desc">The arcs ABC and ADC share A and C. Each imposes the same difference until the last mixer subtracts A instead of adding it.</desc>
   <style>
     text { font-size: 18px; font-family: Arial, Helvetica, sans-serif; text-anchor: middle; fill: #173d50 }

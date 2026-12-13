@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 290" role="img" aria-labelledby="title desc" xml:lang="en">
-  <title id="title">Locating one wrong answer among eight pairwise comparisons</title>
+  <title id="title">Figure 8. Locating one wrong answer among eight pairwise comparisons</title>
   <desc id="desc">An error on AB changes only the parity of ABO. An error on AO changes the parity of both ABO and ADO.</desc>
   <style>
     text { font: bold 16px Arial, Helvetica, sans-serif; text-anchor: middle; fill: #173d50 }

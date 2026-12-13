@@ -10,7 +10,7 @@
 
 **本章の要約**　代数的アーキテクチャ論（Algebraic Architecture Theory、以下 AAT）は、個々の事実（Atom）と規則（Law）から、どのような構造が実現でき、何を保ちながら変更できるかを調べる純粋数学の理論である。SHIGURE は、スキームとスタックを導入した AAT の最新版である。構造と入力を固定したとき、多項式等式を満たす量の全体はアフィンスキームで表される。構造も変化する場合には、構造とその同型をスタックにまとめ、その上に量の空間を構成する。いずれの場合も、観測値を一つ固定すると、それと両立する実現の範囲が定まる。
 
-**Chapter 1 at a glance.** The left branch leads to the calculations in Chapter 2. Both branches lead to questions about observation and repair.
+**図1　第1章の見取り図。**　構造を固定する左の経路が第2章の計算につながる。構造を動かす場合にも、観測と修復の問いは共通する。
 
 ![Sections 1.1–1.4 introduce Atoms, Laws, models and coefficients. Section 1.5 fixes the structure. Sections 1.6–1.8 allow it to vary. Section 1.9 asks what an observation determines and when one edit repairs all compatible realizations.](../figures/01-foundations.svg)
 
