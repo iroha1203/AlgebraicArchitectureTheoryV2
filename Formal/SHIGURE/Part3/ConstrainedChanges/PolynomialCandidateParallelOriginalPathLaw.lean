@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescent
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentExamples
 
 /-! # The original nonlinear fixture's parallel path law in any ambient category -/
 
