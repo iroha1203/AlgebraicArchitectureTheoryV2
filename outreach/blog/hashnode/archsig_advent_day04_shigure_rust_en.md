@@ -1,27 +1,28 @@
 <!--
 Writing notes (docs/outreach/guideline.md Section 1)
 - Article type: Engineering / Architecture article (ArchSig Advent Calendar 2026 — Day 4: SHIGURE Engine Part 2 — Pure Rust Architecture)
-- Target audience: Rust engineers, compiler/CLI/tooling builders, and software architects curious about how an algebraic-geometry calculation engine is engineered into a reliable single-binary CLI.
+- Target audience: Rust engineers, compiler/CLI/tooling builders, and software architects curious about how Day 3's "one geometry" is engineered into a reliable single-binary CLI.
 - Takeaways:
-  1. Why ArchSig builds its own pure-Rust calculation kernel depending only on `num-bigint`—and where it draws a clean boundary to hand off bounded concurrency checks to TLA+ (TLC).
-  2. The 8-crate workspace, 7-stage execution pipeline, Unified Architecture IR, and automatic problem compiler dispatching across 25 backends.
-  3. How local elimination + tree-decomposition merge (Ariadne method) keeps large models scalable, and how 4 safety pillars (strict 3-valued verdicts, 50 limits + TLS/RAII cooperative cancellation, independent re-evaluation, and byte-identical 2-tier caching) keep computer algebra rock-solid in production CLIs.
+  1. How Day 3's "one geometry solving five software engineering problems" maps directly onto one Unified Architecture IR, an automatic problem compiler, and a shared coefficient trait in Rust.
+  2. Why ArchSig builds its own pure-Rust calculation kernel depending only on `num-bigint`—and where it draws a clean boundary to hand off bounded concurrency checks to TLA+ (TLC).
+  3. How local elimination + tree-decomposition merge (Ariadne method) keeps large models scalable, and how 4 safety pillars (strict 3-valued verdicts, 50 limits + TLS/RAII cooperative cancellation, independent re-evaluation, and byte-identical 2-tier caching) keep exact algebra rock-solid in production CLIs.
 -->
 
-# SHIGURE Engine (Part 2): Designing an Algebraic Geometry Engine in Pure Rust Without External Solvers
+# SHIGURE Engine (Part 2): Turning "One Geometry" into a Pure-Rust Single-Binary Engine
 
-*How ArchSig v0.6.0 turns exact computer algebra into a single-binary CLI that never guesses, never silently hangs, and independently checks its own answers.*
+*How ArchSig v0.6.0 maps one geometric space onto a Unified IR, a problem compiler, and an exact pure-Rust kernel with zero external solvers.*
 
 > **ArchSig Advent Calendar 2026 — Day 4**
 > Across 14 days (Dec 12–25), this series explores **ArchSig v0.6.0**, its calculation engine, and practical workflows. This article stands on its own—even if you haven't read Day 3 (Mathematics).
+> For an overview and documentation, see the [ArchSig website (iroha1203.dev/archsig)](https://iroha1203.dev/archsig/).
 
-When you hear "an engine that checks software architecture using modern algebraic geometry," you might assume it shells out to a heavyweight computer algebra system or an external SMT solver behind the scenes.
+Yesterday on Day 3 (Mathematics), we saw how **one single geometric space** built from design Laws—schemes and stacks—unifies five distinct software engineering problems: repairs and contradiction proofs, integer constraints, resilience to the next small change, multi-PR merging, and infinite operation sequences with partial observation.
+
+Hearing that, you might assume the tool shells out to a heavyweight computer algebra system or an external SMT solver behind the scenes.
 
 Yet the **SHIGURE Engine**—the core of the language-agnostic CLI **ArchSig** (v0.6.0)—uses zero external solvers and zero external runtimes. It ships as a **single pure-Rust binary** whose algebraic core depends solely on arbitrary-precision integers.
 
-Given observed facts from code (**Atom**) and desired design rules (**Law**), ArchSig not only detects violations, but computes minimal-change repairs, diagnoses integer obstructions, checks multi-PR merges, and plans minimal follow-up observations.
-
-Instead of drowning in line-by-line code listings, this post walks through the **architecture and engineering trade-offs**: the 8-crate workspace, the Unified IR and problem compiler, how local elimination scales across modules, and the four safety mechanisms that keep exact algebra rock-solid in everyday engineering.
+Today's question is: **how do you turn Day 3's "one geometry" into a pure-Rust, single-binary CLI that never guesses, never silently hangs, and checks its own answers?** Instead of drowning in line-by-line code listings, we will walk through the 8-crate workspace, the Unified IR and problem compiler that embody that single geometry in code, how local elimination scales across modules, and the four safety pillars that keep exact algebra rock-solid in daily engineering.
 
 ---
 
@@ -52,14 +53,16 @@ Why build this from scratch instead of wrapping an existing solver? Four practic
 
 Owning the algebraic core does not mean hitting every nail with the same hammer:
 
-- **SHIGURE Engine (pure Rust, self-contained)**: structural invariants, integer/rational/polynomial repairs, multi-PR gluing, minimal observation planning, and all-word safety for unguarded or finite-control polynomial operations.
+- **SHIGURE Engine (pure Rust, self-contained)**: structural invariants, integer/rational/polynomial repairs, change resilience (smoothness vs. singularities), multi-PR gluing, minimal observation planning, and all-word safety for unguarded or finite-control polynomial operations.
 - **TLA+ / TLC (optional downstream hub)**: bounded model checking of concurrent state transitions and deadlocks with arbitrary numeric guards (such as `if hp > 10`).
 
 Where uniform finiteness does not hold, the engine draws an explicit boundary, exports `.tla` / `.cfg` directly from the Unified IR, and ingests TLC's counterexamples back as raw facts without manual dual maintenance.
 
 ---
 
-## 2. Overall Architecture: 8 Crates and a 7-Stage Pipeline
+## 2. Overall Architecture: One Geometry Reflected as 8 Crates and a Single Pipeline
+
+Day 3's mathematical idea—"build one space $M$ from your Laws, then solve every problem by changing what you plug into or do with $M$"—maps directly onto ArchSig's software architecture: **every command flows through one Unified IR**.
 
 The ArchSig v0.6.0 workspace is split into **8 crates** with strictly one-way dependencies:
 
@@ -79,7 +82,7 @@ Running a command like `archsig solve ...` flows through seven deterministic sta
 
 ## 3. Hiding the Math Behind a Unified IR and Problem Compiler
 
-Even with dozens of algebraic techniques inside the engine, users never specify "use Gröbner bases here" or "run SNF there." Two layers hide that complexity: the **Unified Architecture IR** and the **Problem Compiler** (`crates/compiler`).
+Even though one geometry powers five very different problems, users never specify "use Gröbner bases here," "run SNF there," or "plug in dual numbers." Two layers hide that machinery: the **Unified Architecture IR** and the **Problem Compiler** (`crates/compiler`).
 
 ### The 8 Components of the Unified IR
 
@@ -102,11 +105,13 @@ Centralizing the **Bidirectional Dependency Graph** in the IR pays off immediate
 
 When a user invokes one of the six computation commands (`verify`, `solve`, `compose`, `triage`, `plan-obs`, `diff`), `crates/compiler` inspects **"command × options × expression class"** and dispatches deterministically across **25 internal backends**.
 
-Using RPG design rules as an example:
+Here is how the exact five problems from Day 3 route automatically out of the Unified IR:
 
-1. **Polynomial quest-reward constraints** (`solve` over `Q`) → classified as polynomial and routed to the cofactor-tracking Gröbner basis solver.
-2. **Integer equipment-slot constraints** (`solve` over `Z`) → classified as integer affine and routed to the integer Smith Normal Form (SNF) solver; if unsolvable, integer obstruction diagnosis ($\mathbb{Z}/p^\alpha\mathbb{Z}$) runs automatically.
-3. **All-operation-sequence check** (`verify --all-words`) → unguarded or finite-control polynomial operations enter the maximal safe scheme ascending chain; operations with general numeric guards (`if hp > 10`) are statically rejected as out-of-scope, returning `undetermined` with a `next_action` pointing to `archsig tla export`.
+1. **Repairs & contradiction proofs** (`solve` on polynomial constraints) → classified as polynomial and routed to the cofactor-tracking Gröbner basis solver.
+2. **Integer constraints & obstructions** (`solve` over `Z`) → classified as integer affine and routed to the integer Smith Normal Form (SNF) solver; if unsolvable, local prime-power diagnosis ($\mathbb{Z}/p^\alpha\mathbb{Z}$) runs automatically.
+3. **Resilience to the next small change** (`verify` / `diff` with future-requirement parameters) → routed to dual-number first-order lifting (Jacobian), syzygy checks, and higher-order deformation tests.
+4. **Multi-team / multi-PR merging** (`compose`) → uses the IR's visibility cover and symmetry generators to run Čech cochain complexes, cohomology, and holonomy gluing diagnostics.
+5. **Infinite operation sequences & partial observation** (`verify --all-words` / `plan-obs`) → unguarded or finite-control polynomial operations enter the maximal safe scheme ascending chain, while unobserved slots route to strong Kleene partial evaluation and minimal hitting sets. Operations with general numeric guards (`if hp > 10`) are statically rejected as out-of-scope, returning `undetermined` with a `next_action` pointing to `archsig tla export`.
 
 Encoding mathematical preconditions directly in the compiler prevents any solver backend from silently running outside its valid domain.
 
@@ -118,7 +123,7 @@ Encoding mathematical preconditions directly in the compiler prevents any solver
 
 ![3-Layer Architecture Inside crates/shigure: Exact Arithmetic, Pure Rust Algebraic Algorithms, and Task Solvers](../assets/archsig_advent_day04_shigure_layers_en.png)
 
-At the base, exact arithmetic unifies arbitrary-precision integers $\mathbb{Z}$, reduced-fraction rationals $\mathbb{Q}$, and prime finite fields $\mathbb{F}_p$ behind a common coefficient trait, powering multivariate polynomials with switchable monomial orders (Grevlex for speed, Lex for elimination).
+At the base, exact arithmetic unifies arbitrary-precision integers $\mathbb{Z}$, reduced-fraction rationals $\mathbb{Q}$, and prime finite fields $\mathbb{F}_p$ behind a **shared coefficient trait**. Day 3's ability to keep the exact same equations while switching the number system (coefficient ring) plugged into them is literally implemented as this Rust trait boundary. On top sits a multivariate polynomial ring with switchable monomial orders (Grevlex for speed, Lex for elimination).
 
 Choosing exact arithmetic over `f64`, however, introduces a classic computer-algebra hazard: **intermediate expression swell**. Even when the final answer is a tiny integer, numerators, denominators, and term counts can explode exponentially midway through Gaussian elimination or Gröbner reduction. That is why bit-length limits (default 16,384 bits) and polynomial term limits (default 16,384 terms) are enforced right at the arithmetic layer.
 
@@ -126,7 +131,7 @@ Above arithmetic, `algebra/` groups into three families:
 
 - **Linear & Integer Core**: rational RREF, integer Smith Normal Form (SNF), and rational halfspace elimination (emitting non-negative combination witnesses when infeasible).
 - **Polynomial & Ideal Core**: cofactor-tracking Gröbner bases (over fields and Strong Gröbner bases over $\mathbb{Z}$), invertibility encoding, syzygy computation, prime-power local refutation, and Hensel–Newton lifting.
-- **Local Synthesis & Structure Core**: local elimination with tree-decomposition merge (the Ariadne method), Čech cochain complexes with integer cohomology and holonomy, strong Kleene three-valued logic, and Hankel minimal linear realization.
+- **Local Synthesis & Structure Core**: local elimination with tree-decomposition merge (the Ariadne method), Čech cochain complexes with integer cohomology and holonomy, strong Kleene three-valued logic, and minimal linear realization from I/O traces.
 
 ### Never Solve the Whole System at Once: Local Elimination + Tree-Decomposition Merge
 
@@ -205,8 +210,8 @@ Two small infrastructure details turn the engine into a smooth building block fo
 
 Over Day 3 and Day 4, we looked at both sides of the SHIGURE Engine:
 
-- **Day 3 (Mathematics)**: how signatures, Laws, structure-preserving morphisms, schemes, integer obstructions, nilpotent directions, quotient stacks, and Noetherian chains unify five core architectural questions.
-- **Day 4 (Pure Rust Architecture)**: how an 8-crate workspace, Unified IR, automatic problem compiler, local elimination + tree-decomposition merge, and four safety pillars turn that mathematics into a reliable single-binary CLI.
+- **Day 3 (Mathematics)**: how **one single geometry** (space $M$ and stacks) built from design Laws solves five core engineering problems simply by changing what number system is plugged in or what operation is applied.
+- **Day 4 (Pure Rust Architecture)**: how that one geometry maps directly onto **one Unified IR, an automatic problem compiler, and a shared coefficient trait**, backed by local elimination + tree-decomposition merge and four safety pillars inside a single pure-Rust binary.
 
 With the philosophy (Day 2), mathematics (Day 3), and engine architecture (Day 4) in place, tomorrow's **Day 5 — "Starting Implementation Checks from a Single PRD"** kicks off the practical use-case track, showing how to run ArchSig alongside AI coding agents without hand-writing math or DSLs from scratch.
 
