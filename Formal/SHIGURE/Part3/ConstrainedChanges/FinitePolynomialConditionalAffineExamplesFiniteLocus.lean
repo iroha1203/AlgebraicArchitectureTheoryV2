@@ -41,13 +41,13 @@ def parameterScalar (p : PolynomialIndexedPoints.Points ℤ fixed.of) : Fin 1 �
   | ⟨SortName.parameter, x⟩ => x (0 : Fin 1)
   | ⟨SortName.state, _⟩ | ⟨SortName.value, _⟩ => 0
 
-/-- Equation for the sign example of Definition 8.5. Subtracting one from the marked coordinate
-distinguishes the identity identification from the negative sign over the integers. -/
+/-- Affine form of (8.1) after Corollary 8.9. Subtracting one from the marked coordinate after
+endpoint identification distinguishes the identity from the negative sign over the integers. -/
 def parameterEquation : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0 - 1
 
-/-- Unit test for Definition 8.5. Using the marked coordinate itself makes both signs pass the unit
-condition, isolating the effect of the equation. -/
+/-- Unit condition in the affine form of (8.1) after Corollary 8.9. Both signs of the transported
+marked coordinate are units, so only the equation distinguishes them. -/
 def parameterUnit : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0
 
