@@ -41,6 +41,22 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticShe
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixed
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixedExample
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafMixedComparison
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticReindex
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticComparisonMap
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticActionMap
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticActionExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticComparisonCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticActionCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSubstitution
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticBinding
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticOfTerm
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticTranslation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticNaturalTranslation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticTranslationExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticNaturalContext
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticNaturalContextExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafTranslation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSheafTranslationContext
 
 /-! # Kernel audit for actual term polynomials and unconditional equation residuals -/
 
@@ -279,7 +295,71 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticSheafExample.mixedCollapse_recovers,
   SHIGURE.PolynomialRealizations.ArithmeticSheafExample.incompatible_on_same_models,
   SHIGURE.PolynomialRealizations.arithmeticMixedLocalComparison,
-  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedComparison_recovers_iff
+  SHIGURE.PolynomialRealizations.arithmeticMixedDescendedComparison_recovers_iff,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.reindex,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.reindex_components,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.reindex_refl,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.reindex_trans,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.reindexAction,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.ofActionWitness_reindex,
+  SHIGURE.PolynomialRealizations.ArithmeticBased,
+  SHIGURE.PolynomialRealizations.ArithmeticAction,
+  SHIGURE.PolynomialRealizations.arithmeticComparisonMap,
+  SHIGURE.PolynomialRealizations.arithmeticActionMap,
+  SHIGURE.PolynomialRealizations.arithmeticActionMap_read,
+  SHIGURE.PolynomialRealizations.arithmeticActionMap_comm,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.basedPoint,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.reduce_arrow,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.cannot_recover_bad_target,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.mapTestAlgebra_id,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.mapTestAlgebra_comp,
+  SHIGURE.PolynomialRealizations.arithmeticComparisonMap_components,
+  SHIGURE.PolynomialRealizations.arithmeticComparisonMap_id,
+  SHIGURE.PolynomialRealizations.arithmeticComparisonMap_comp,
+  SHIGURE.PolynomialRealizations.arithmeticActionMap_id,
+  SHIGURE.PolynomialRealizations.arithmeticActionMap_comp,
+  SHIGURE.PolynomialRealizations.ArithmeticSubstitution,
+  SHIGURE.PolynomialRealizations.substituteArithmetic,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.value_substitute,
+  SHIGURE.PolynomialRealizations.substituteArithmetic_id,
+  SHIGURE.PolynomialRealizations.substituteArithmetic_comp,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticArguments,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTerm_substitute,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTerm_substitute_map,
+  SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_substitute_baseChange_iff,
+  SHIGURE.PolynomialRealizations.arithmeticLet,
+  SHIGURE.PolynomialRealizations.ofTotalTerm,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.value_ofTotalTerm,
+  SHIGURE.PolynomialRealizations.translateArithmetic,
+  SHIGURE.PolynomialRealizations.pullbackArithmetic,
+  SHIGURE.PolynomialRealizations.value_translateArithmetic,
+  SHIGURE.PolynomialRealizations.translateArithmeticLaw,
+  SHIGURE.PolynomialRealizations.satisfies_translateArithmeticLaw_iff,
+  SHIGURE.PolynomialRealizations.NaturalModel.arithmetic_interpretation,
+  SHIGURE.PolynomialRealizations.NaturalModel.satisfiesLaw_interpretation_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticTranslationExample.homogeneous,
+  SHIGURE.PolynomialRealizations.ArithmeticTranslationExample.quartic,
+  SHIGURE.PolynomialRealizations.ArithmeticTranslationExample.old_factor_fails,
+  SHIGURE.PolynomialRealizations.NaturalModel.extract_arithmeticTermMap_interpretation,
+  SHIGURE.PolynomialRealizations.NaturalModel.arithmeticResidual_interpretation,
+  SHIGURE.PolynomialRealizations.NaturalModel.arithmeticResidual_interpretation_context_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalModel.satisfiesLaw_interpretation_context_baseChange_iff,
+  SHIGURE.PolynomialRealizations.NaturalModel.bounded_satisfiesLaw_interpretation_context_baseChange_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.state,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.annihilates,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.annihilates_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.twice_fails,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.twice_after_reduction,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.replacementBounds,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.replacement_degree,
+  SHIGURE.PolynomialRealizations.ArithmeticNaturalContextExample.twice_coefficients_after_reduction,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.arithmetic_interpretation,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.satisfies_interpretation_iff,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.satisfiesLaw_interpretation_iff,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.satisfiesLaw_pullback_interpretation_iff,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.satisfiesLaw_translate_twice_iff,
+  SHIGURE.PolynomialRealizations.SheafContextFamilies.satisfiesLaw_supported_context_iff,
+  SHIGURE.PolynomialRealizations.SheafContextFamilies.satisfiesLaw_supported_pullback_iff
 ]
 
 end SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
