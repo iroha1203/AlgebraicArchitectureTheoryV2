@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticBinding
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticNaturalTranslation
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalInterpretationCoherence
 
@@ -50,8 +51,8 @@ theorem arithmeticResidual_interpretation (L : PolynomialLaw k S.signature Γ s)
     (A.interpretationPullback i).val.arithmeticResidual c L j =
       rename (restrictionInputEquiv i.onSort rank Γ).symm
         (A.val.arithmeticResidual c (translateArithmeticLaw i L) j) := by
-  simp only [NaturalStructure.arithmeticResidual, extract_arithmeticTermMap_interpretation,
-    translateArithmeticLaw, map_sub]
+  simp only [NaturalStructure.arithmeticResidual_eq_sub, extract_arithmeticTermMap_interpretation,
+    translateArithmeticLaw_left, translateArithmeticLaw_right, map_sub]
 
 end Interpretation
 

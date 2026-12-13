@@ -88,6 +88,14 @@ def translateArithmeticLaw (L : PolynomialLaw k S.signature Γ s) :
     PolynomialLaw k T.signature (Γ.map i.onSort) (i.onSort s) :=
   ⟨translateArithmetic i L.left, translateArithmetic i L.right⟩
 
+/-- The left side is the substitution of the original defining terms. -/
+theorem translateArithmeticLaw_left (L : PolynomialLaw k S.signature Γ s) :
+    (translateArithmeticLaw i L).left = translateArithmetic i L.left := rfl
+
+/-- The right side uses the same typed substitution. -/
+theorem translateArithmeticLaw_right (L : PolynomialLaw k S.signature Γ s) :
+    (translateArithmeticLaw i L).right = translateArithmetic i L.right := rfl
+
 /-- The translated Law and the Law on the actual pullback quantify over the same inputs. -/
 theorem satisfies_translateArithmeticLaw_iff (L : PolynomialLaw k S.signature Γ s) :
     M.Satisfies (translateArithmeticLaw i L) ↔ (pullbackArithmetic i h M).Satisfies L := by
@@ -95,7 +103,8 @@ theorem satisfies_translateArithmeticLaw_iff (L : PolynomialLaw k S.signature Γ
       M.value (x.mapSorts i.onSort) (translateArithmeticLaw i L).left =
         M.value (x.mapSorts i.onSort) (translateArithmeticLaw i L).right ↔
       (pullbackArithmetic i h M).value x L.left = (pullbackArithmetic i h M).value x L.right := by
-    simp only [translateArithmeticLaw, value_translateArithmetic i h M]
+    simp only [translateArithmeticLaw_left, translateArithmeticLaw_right,
+      value_translateArithmetic i h M]
   constructor
   · exact fun t x => (values x).mp (t _)
   · intro t y

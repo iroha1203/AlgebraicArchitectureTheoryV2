@@ -6,6 +6,20 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalInterp
 
 universe u
 noncomputable section
+namespace SHIGURE.PolynomialRealizations
+
+open RealizationFamilies
+
+/-- Test an original Law over all coefficient algebras. -/
+theorem NaturalStructure.satisfiesLaw_iff_forall {k R : Type u} [CommRing k] [CommRing R]
+    {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial]
+    {rank : sig.SortType → ℕ} {Γ : List sig.SortType} {s : sig.SortType}
+    (A : NaturalStructure R sig rank) (c : k →+* R) (L : PolynomialLaw k sig Γ s) :
+    A.satisfiesLaw c L ↔
+      ∀ (U : Type u) [CommRing U] [Algebra R U], (A.arithmetic c U).Satisfies L := Iff.rfl
+
+end SHIGURE.PolynomialRealizations
+
 namespace SHIGURE.PolynomialRealizations.NaturalModel
 
 open RealizationFamilies
@@ -54,7 +68,7 @@ theorem arithmetic_interpretation (U : Type u) [CommRing U] [Algebra R U]
 theorem satisfiesLaw_interpretation_iff (L : PolynomialLaw k S.signature Γ s) :
     (A.interpretationPullback i).val.satisfiesLaw c L ↔
       A.val.satisfiesLaw c (translateArithmeticLaw i L) := by
-  unfold NaturalStructure.satisfiesLaw
+  rw [NaturalStructure.satisfiesLaw_iff_forall, NaturalStructure.satisfiesLaw_iff_forall]
   refine forall_congr' fun U => forall_congr' fun _ => forall_congr' fun _ => ?_
   rw [satisfies_translateArithmeticLaw_iff i (A.evaluate U).property]
   apply forall_congr'

@@ -43,6 +43,12 @@ theorem arithmeticTerm_substitute_map {S : Type u} [CommRing S] (f : R →+* S)
   rw [← arithmeticTerm_substitute, ← arithmeticTerm_substitute,
     extract_arithmeticTermMap_baseChange]
 
+/-- Extract the two generic coordinates of a residual without reducing the evaluator. -/
+theorem arithmeticResidual_eq_sub (L : PolynomialLaw k sig Γ s) (j : Fin (rank s)) :
+    A.arithmeticResidual c L j =
+      extract (A.arithmeticTermMap c L.left) ⟨j⟩ - extract (A.arithmeticTermMap c L.right) ⟨j⟩ :=
+  rfl
+
 /-- The full coefficient test after a substitution and arbitrary specialization.
 The polynomial on the right is computed entirely in the original chart. -/
 theorem satisfiesLaw_substitute_baseChange_iff {S : Type u} [CommRing S] (f : R →+* S)
@@ -53,7 +59,7 @@ theorem satisfiesLaw_substitute_baseChange_iff {S : Type u} [CommRing S] (f : R 
   rw [satisfiesLaw_iff_coeff_zero]
   refine forall_congr' fun j => forall_congr' fun m => ?_
   rw [← coeff_map]
-  simp only [arithmeticResidual, map_sub, A.arithmeticTerm_substitute_map c f,
+  simp only [arithmeticResidual_eq_sub, map_sub, A.arithmeticTerm_substitute_map c f,
     (A.baseChange f).arithmeticTerm_substitute]
 
 end SHIGURE.PolynomialRealizations.NaturalStructure
