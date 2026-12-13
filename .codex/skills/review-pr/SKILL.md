@@ -56,11 +56,14 @@ fail-closed、反証試行、証拠要件、統合出力を適用する。
 
    | 分野 | 対象 | 委譲先 |
    | --- | --- | --- |
+   | 論文 | `outreach/paper/**` の原稿、検算、書誌、証拠対応、付録などをまとめた差分 | 数学的主張・証明・論文固有の Lean を含む場合は `$math-lean-review` の[論文査読](../math-lean-review/references/reviewer-lanes.md#論文査読)、それ以外は `$docs-review` |
    | AAT / Lean / 数学claim | `Formal/`、数学本文、研究GOAL、一次仕様、数学claim、および Lean 実装変更に伴う `docs/aat/` 台帳整合 | `$math-lean-review` |
    | Tooling | `tools/`、`docs/tool/` | `$tool-review` |
    | Website | `website/`、`docs/website/` | `$website-review` |
    | Docs / governance | docs-onlyの`docs/aat/`台帳、`docs/sft/`、非数学的な`docs/note/`、PRD、README、`AGENTS.md`、`docs/workflow/`、`.codex/skills/`、文章主体のIssue / PR template、cross-domain docs | `$docs-review`(レビューモード) |
 
+   - 論文の差分は上表の論文欄を優先し、同じ論文の README・書誌などを重ねて委譲しない。
+     論文以外の変更を含む場合は、残りの差分に通常の分野判定を適用する。
    - **Lean 実装(`Formal/`)を触る PR は、差分の大きさを問わず(1行でも)
      `$math-lean-review` の正式判定を必須とする。** `$math-lean-review`
      が合格を返さない限り `Mergeable` を出せない。

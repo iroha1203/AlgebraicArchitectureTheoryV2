@@ -12,6 +12,8 @@ math-lean-review が statement と一体で扱う。Lean 実装を含まない
 docs-only の `docs/aat/` 台帳差分はこの skill のレビューモードで扱う。
 数学本文・研究GOAL・一次仕様・数学claimの変更は、Lean差分の有無に
 かかわらず math-lean-review が扱う。
+論文の委譲先は [review-pr の分野判定](../review-pr/SKILL.md)に従う。
+文書だけの論文査読では [論文ガイドライン](../../../docs/paper/guideline.md)を適用する。
 `docs/tool/` は tool-review、`docs/website/` は website-review の所有。
 
 2つのモードを持つ。docs-only diff / docs review packet が渡された場合は
@@ -31,11 +33,10 @@ AAT / Lean status・theorem・GOALを扱う場合だけ
   差分・関連文書全体を通して一貫した視点で監査する。
 - 1本の subagent 内で、以下の4つの確認軸を漏れなく反証的に検査する。
 
-### 確認軸（1 lane 内で一貫検査）
+### 確認軸
 
 1. **保護対象と責務分離**
-   - `docs/aat/algebraic_geometric_theory/`, `docs/sft/software_field_theory.md`,
-     `docs/sft/aat_interface.md` への明示依頼なしの変更を疑う。
+   - [保護対象](../../../docs/workflow/guideline.md#保護対象3条件)への明示依頼なしの変更を疑う。
    - AAT / SFT / Tooling / Website の責務と完了条件の混同、
      Archive の source of truth 化を疑う。
 

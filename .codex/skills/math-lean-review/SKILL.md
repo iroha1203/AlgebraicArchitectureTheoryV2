@@ -35,7 +35,7 @@ fail-closed・反証試行・証拠要件・報告形式をそのまま適用す
 - explicit certificate はそれだけでは解消ではない。certificate / class membership / structure field / theorem argument が material premise を明示的に保持しているだけなら、未解消 premise として扱う。必ずその certificate 自体を生成する theorem / construction / finite witness / instance chain を追う。
 - theorem statement に現れる premise が proof term で実質的に使われているかを確認する。未使用の `sheafCondition`、`faithfulness`、`exactness`、`descent` などは、主張補強ではなく ledger/package への添付にすぎない可能性が高い。
 - 大定理モードでは、「大定理名の theorem が存在する」「main theorem が build する」「候補カードが proved と言っている」だけでは完了にしない。本文 / GOAL が要求する強さ、主要仮定の解消、依存補題のstatementとproof dependency、台帳の rigor label が揃って初めて証明完了候補とする。
-- `docs/aat/algebraic_geometric_theory/`、`docs/sft/software_field_theory.md`、`docs/sft/aat_interface.md` は保護対象。レビュー目的で読んでよいが、明示的な本文編集依頼なしに変更しない。
+- [保護対象](../../../docs/workflow/guideline.md#保護対象3条件)はレビュー目的で読んでよいが、明示的な本文編集依頼なしに変更しない。
 - AAT / GOAL / Lean theorem の claim scope 外にある事項を未達 finding にしない。たとえば ArchMap の抽出完全性、実プロジェクトからの evidence completeness、tooling の observation completeness、runtime measurement exhaustiveness は、対象 claim が明示的に要求していない限りレビュー対象外とする。
 - 入力で「対象外」と明示された後続義務の未実装も未達 finding にしない。ただし、対象内の主張が弱まっていないかと、対象外へ引き渡す接続口が破綻していないかは確認する。
 - coverage を明示する。読んだ本文、読んだ Lean 宣言、依存として追った範囲、未確認範囲、実行した検証を分ける。
@@ -188,7 +188,7 @@ rg -n "import ResearchLean\.AG" Formal Formal.lean
 
 ## Multi-Agent Review
 
-起動前に [査読構成](references/reviewer-lanes.md) でゲートを選ぶ。通常の Lean 実装 PR は数学・Lean 統合 1 lane。
+起動前に [査読構成](references/reviewer-lanes.md) でゲートを選ぶ。論文の差分には [論文査読](references/reviewer-lanes.md#論文査読)の確認項目を含める。
 Lean PRD 全体の最終判定は [prd-completion-review](../prd-completion-review/SKILL.md) が担当する。
 
 ### 起動と修正後の確認
