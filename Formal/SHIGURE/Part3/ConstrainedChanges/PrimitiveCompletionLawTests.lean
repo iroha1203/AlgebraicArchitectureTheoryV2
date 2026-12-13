@@ -57,7 +57,7 @@ theorem quotientCollapse_not_laws : ¬ quotientCollapse.Laws := by
   rw [h]
   infer_instance
 
-/-- Opposite Boolean constants admit the original nonidentity fixed state comparison. -/
+/-- Opposite Boolean constants support the original nonidentity fixed state comparison. -/
 theorem totalOpposite_laws : sourceData.totalData.Laws :=
   sourceData.totalLaws sourceData_laws
 
