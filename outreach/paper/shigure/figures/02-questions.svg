@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 514" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Figure 2. Nine questions about software evolution</title>
+  <desc id="desc">Preservation, diagnosis and observation guide the choice of a repair. A proposed repair raises further questions about future requirements, shared information, integration and migration. For the same repair, compare the balances predicted by the model with the balances measured in Geth.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#42596a"/>
+    </marker>
+    <style>
+      .flow { fill: none; stroke: #42596a; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow) }
+      .question rect { fill: #f4f7fa; stroke: #899daa; stroke-width: 1.5 }
+      .question text, .check text { font: 500 18px Arial, Helvetica, sans-serif; fill: #172f42; text-anchor: middle }
+      .question .number { font-size: 15px; font-weight: 700; fill: #166579; letter-spacing: 1px }
+      .focus rect { fill: #124c60; stroke: #124c60 }
+      .focus text { fill: white }
+      .focus .number { fill: #b8eee8 }
+      .check rect { fill: #eef8f6; stroke: #68968f; stroke-width: 1.5 }
+      .check .action { font-weight: 700; fill: #155c59 }
+    </style>
+  </defs>
+  <rect width="900" height="514" fill="white"/>
+  <g>
+    <path class="flow" d="M258 52H322"/>
+    <path class="flow" d="M575 52H639"/>
+    <path class="flow" d="M450 96V134"/>
+    <path class="flow" d="M767 96V116H526V134"/>
+    <path class="flow" d="M325 181H261"/>
+    <path class="flow" d="M575 181H639"/>
+    <path class="flow" d="M133 225V274"/>
+    <path class="flow" d="M133 365V414"/>
+    <path class="flow" d="M450 225V274"/>
+    <path class="flow" d="M450 251H767V274"/>
+    <path d="M450 365V391H767V365" fill="none" stroke="#42596a" stroke-width="2"/>
+    <path class="flow" d="M609 391V414"/>
+  </g>
+  <g class="question" transform="translate(8 8)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q1</text>
+    <text x="125" y="47">What must we<tspan x="125" dy="22">preserve?</tspan></text>
+  </g>
+  <g class="question" transform="translate(325 8)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q2</text>
+    <text x="125" y="47">Which requirements<tspan x="125" dy="22">are violated?</tspan></text>
+  </g>
+  <g class="question" transform="translate(642 8)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q3</text>
+    <text x="125" y="47">What must we<tspan x="125" dy="22">observe?</tspan></text>
+  </g>
+  <g class="question focus" transform="translate(325 137)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q4</text>
+    <text x="125" y="47">Which changes<tspan x="125" dy="22">suffice for repair?</tspan></text>
+  </g>
+  <g class="question" transform="translate(642 137)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q5</text>
+    <text x="125" y="47">Can we adapt to<tspan x="125" dy="22">new requirements?</tspan></text>
+  </g>
+  <g class="question" transform="translate(8 137)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q6</text>
+    <text x="125" y="47">What must teams<tspan x="125" dy="22">share?</tspan></text>
+  </g>
+  <g class="question" transform="translate(8 277)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q7</text>
+    <text x="125" y="47">Can we combine<tspan x="125" dy="22">parallel changes?</tspan></text>
+  </g>
+  <g class="question" transform="translate(8 417)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q8</text>
+    <text x="125" y="47">Can we migrate<tspan x="125" dy="22">in stages?</tspan></text>
+  </g>
+  <g class="question focus" transform="translate(484 417)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="number" x="125" y="22">Q9</text>
+    <text x="125" y="47">Do predictions match<tspan x="125" dy="22">measurements?</tspan></text>
+  </g>
+  <g class="check" transform="translate(325 277)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="action" x="125" y="36">Evaluate the model</text>
+    <text x="125" y="62">Predicted balances</text>
+  </g>
+  <g class="check" transform="translate(642 277)">
+    <rect width="250" height="88" rx="5"/>
+    <text class="action" x="125" y="36">Run Geth with the repair</text>
+    <text x="125" y="62">Measured balances</text>
+  </g>
+</svg>
