@@ -3,6 +3,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticIde
 
 /-! # Finite equations for vertex Laws in Definition 8.5
 
+The original `P.equation` uses primitive terms. Its syntax cannot express
+zero, addition or scalar multiplication directly on the carrier. Compiling
+a Law to coefficient equations in `extraEquation` preserves the original
+signature, translations and fixed data. The independent semantic test is
+equivalent to these equations by `holds_iff` and `compile_iff`. The names
+remain in `DiagramLaws`, even when several Laws give the same coefficient.
+
 Use the original common ambient ring, before any equations or unit
 conditions are imposed. Specializing its generic operations gives exactly
 the independently supplied operations, so every additional equation can
