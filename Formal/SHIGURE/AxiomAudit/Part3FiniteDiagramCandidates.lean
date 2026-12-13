@@ -82,6 +82,17 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectFramed
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSheafSquare
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedRestriction
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedIntegral
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFreeEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFreeEndpointExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticFreeRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSheafEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSheafEndpointExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticStrictDoubling
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDeclaredSolutions
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDeclaredComponents
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedRead
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticRetainedSolutions
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -550,7 +561,38 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.selectSheafSquare,
   SHIGURE.ConstrainedChanges.DiagramLaws.selectedRestrictionSquare,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.admitted_after_drop,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.selected_integral
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.selected_integral,
+  SHIGURE.ConstrainedChanges.DiagramLaws.freeSolutions,
+  SHIGURE.ConstrainedChanges.DiagramLaws.freeStrict,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.value,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.evaluation,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.allowed,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.positive,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.negative,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.comparison,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.marked_good,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.identity_not_good,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Endpoint.mixed_recovered_in_both,
+  SHIGURE.ConstrainedChanges.DiagramLaws.sheafSolutions,
+  SHIGURE.ConstrainedChanges.DiagramLaws.sheafStrict,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.doublingAdmitted,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.swapOnLaws,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.doublingEndpointLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.doublingSolutionLoop,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.MarkedAtlasExample.ArithmeticTest.strict_doubling,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticSolutionStrong,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticStrictRecovery,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticSolutionStrong_equivalence,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticSolutionStrong_component,
+  SHIGURE.ConstrainedChanges.DiagramLaws.endpointSupport_iff,
+  SHIGURE.ConstrainedChanges.DiagramLaws.markedExterior,
+  SHIGURE.ConstrainedChanges.DiagramLaws.markedExterior_vertex,
+  SHIGURE.ConstrainedChanges.DiagramLaws.retainedExecution,
+  SHIGURE.ConstrainedChanges.DiagramLaws.retainedLocusRead,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticEndpoint_eq,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readArithmeticEndpoint,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticRetainedSolutionComparison,
+  SHIGURE.ConstrainedChanges.DiagramLaws.arithmeticRetainedStrictComparison
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
