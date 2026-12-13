@@ -11,6 +11,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent
 open AlgebraicGeometry CategoryTheory Opposite SchemeDescent PolynomialRealizations
 open SemanticChanges
 
+/-- For Theorem 8.6, turn conjugacy by the two model isomorphisms into the generator square for
+boundedNativeCounit. -/
 private theorem boundedNativeCounit_square_of_eq {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
     {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
     {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}

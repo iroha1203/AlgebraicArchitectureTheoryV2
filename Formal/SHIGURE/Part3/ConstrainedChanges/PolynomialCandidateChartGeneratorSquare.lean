@@ -32,6 +32,8 @@ variable {X : Scheme.{u}} {S T S' T' : Theory.{u}}
     {a : Interpretation S S'} {b : Interpretation T T'}
     {i : Interpretation S T} {j : Interpretation S' T'}
 
+/-- Use the theory square of Definition 8.5 to align the target generator's output sort for the
+rectangular matrix product. -/
 private def targetCarrierMap (K : SheafPolynomialChange j A' B') (α : S ≅ S') (β : T ≅ T')
     (ha : Theory.ofInterpretation a = α.hom) (hb : Theory.ofInterpretation b = β.hom)
     (q : Theory.ofInterpretation i ≫ β.hom = α.hom ≫ Theory.ofInterpretation j)

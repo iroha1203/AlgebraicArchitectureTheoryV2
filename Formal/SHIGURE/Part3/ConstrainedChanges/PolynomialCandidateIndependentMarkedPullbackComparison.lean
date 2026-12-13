@@ -19,12 +19,20 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     (J : OriginalDiagramIndex P S same) (f : U ⟶ T)
     (read : ∀ i, O i → {A : IndependentMarkedDiagram (P i) T // A.OriginalRelations})
 
+/-- Use the original readings to state the hypothesis that a comparison preserves the names of
+Definition 8.5. -/
 private abbrev originalRows := ofIndependentDiagrams (alignment := same) read
+/-- Read the same labels after arbitrary coefficient change to state preservation of the pulled
+names in Theorem 8.6. -/
 private abbrev pulledRows :=
   ofIndependentDiagrams (alignment := same) (pullbackIndependentData f read)
 
+/-- Evaluate the coefficient isomorphism at the name's quotient vertex for the preservation proof in
+Theorem 8.6. -/
 private abbrev vertex (v : S.Vertex) := (Quotient.functor S.NamedRelation).obj v
 
+/-- Use the execution isomorphism from the given relations to transport each pulled pin along the
+whole comparison in Theorem 8.6. -/
 private abbrev coeffIso (D : Σ i, O i) :=
   independentPulledExecutionIso (same D.1) f (read D.1 D.2).val (read D.1 D.2).property
 

@@ -11,6 +11,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentM
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations RealizationFamilies
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidateComparisonFrames
 
+/-- Turn a commuting frame square at equal ranks into the identity entries required on shared sorts
+by Definition 8.5. -/
 private theorem frameSquare_matrix {X : Scheme.{u}} {m n : ℕ} {M N : X.Modules}
     (a : Marked.freeModuleSheaf X m ≅ M) (b : Marked.freeModuleSheaf X n ≅ N)
     (same : n = m) (H : M ⟶ N) (square : a.hom ≫ H = (rankFrame same b).hom)

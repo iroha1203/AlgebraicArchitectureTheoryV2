@@ -123,7 +123,8 @@ structure RuleComparisonWords (T : RuleFamilyTransport P) where
 
 variable {T} (W : RuleComparisonWords T)
 
-/-- Generated syntax transport on the quotient fibers. -/
+/-- Syntax functor for Definition 8.1. Transport of primitive data and comparison generators
+descends to the quotient using preservation of the specified relations. -/
 abbrev RuleFamilyTransport.syntaxMap (T : RuleFamilyTransport P) {a b : B} (f : a ⟶ b) :=
   ruleSyntaxMap R P T.raw T.generators T.relations f
 
@@ -142,7 +143,8 @@ def RuleComparisonWords.unitIso (a : B) : T.syntaxMap (𝟙 a) ≅ 𝟭 (SyntaxG
       have eq := CategoryTheory.Quotient.sound (P a).relation (W.unit_edge a edge)
       simpa only [Functor.map_comp] using eq)
 
-/-- Descend the specified composite comparison word. -/
+/-- Composition comparison for Definition 8.1. The specified words give invertible components on the
+quotient, and their naturality relations assemble them into an isomorphism. -/
 def RuleComparisonWords.compIso {a b c : B} (f : a ⟶ b) (g : b ⟶ c) :
     T.syntaxMap (f ≫ g) ≅ T.syntaxMap f ⋙ T.syntaxMap g :=
   NatIso.ofComponents (fun x =>

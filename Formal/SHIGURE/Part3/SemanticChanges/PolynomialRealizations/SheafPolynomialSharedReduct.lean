@@ -21,7 +21,8 @@ namespace SHIGURE.PolynomialRealizations.FixedShared
 
 open AlgebraicGeometry CategoryTheory LocallyFreePolynomialModels
 
-/-- Changing the law set preserves the relation names. -/
+/-- Construction 7.5 polynomial reduct helper. Dropping the Laws retains the empty relation alphabet
+needed to read the shared structure as a polynomial model. -/
 local instance emptyTheoryRelIsEmpty (S : Signature.{u}) [IsEmpty S.Rel] :
     IsEmpty S.emptyTheory.signature.Rel :=
   show IsEmpty S.Rel from inferInstance

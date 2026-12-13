@@ -28,6 +28,8 @@ abbrev IndependentOriginalWholeHom :=
     ∀ z : P.shape.Vertex, (TotalEndpointIso.ofIso
       (c.app ((Quotient.functor P.shape.NamedRelation).obj z))).theoryIso = ObjectProperty.isoMk _ (α z)}
 
+/-- Fix the atlas comparisons over a common cover and the prescribed vertex theories for transport
+along both counits in Theorem 8.6. -/
 private abbrev AtlasWhole :=
   PolynomialCandidateGlobalHom.Whole (A.actualHomAtlas cover) (B.actualHomAtlas cover)
     ρ (A.actualHomAtlas_laws cover la) (B.actualHomAtlas_laws cover lb)

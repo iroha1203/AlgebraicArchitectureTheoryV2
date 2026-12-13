@@ -21,7 +21,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates
 variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {X : Scheme.{u}} {U : X.AffineOpenCover}
 
-/-- The Law and relation proofs add no coordinates. -/
+/-- Extensionality lemma for Theorem 8.6. Proof irrelevance reduces the inverse laws for framed
+chart cores to equality of their underlying data. -/
 private theorem core_eq {R : Type u} [CommRing R] {C B : ExplicitChartCore P R}
     (data : C.data = B.data) : C = B := by
   cases C

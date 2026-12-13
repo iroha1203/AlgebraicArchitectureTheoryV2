@@ -51,13 +51,19 @@ def symmetricDegreePresheaf (M : X.Modules) (n : ℕ) : X.PresheafOfModules wher
     rw [(SymmetricAlgebraSheaf.presheaf M).map_comp]
     rfl
 
+/-- Sheafify over the identity of the structure ring to keep the degree coefficients of Proposition
+7.9(3) on the same scheme. -/
 private def sheafifyModulePresheaf (P : X.PresheafOfModules) : X.Modules :=
   (PresheafOfModules.sheafification (𝟙 X.ringCatSheaf.val)).obj P
 
+/-- Use the module sheafification adjunction to extend compatible degree maps into a given sheaf in
+Proposition 7.9(3). -/
 private def moduleSheafificationHomEquiv (P : X.PresheafOfModules) (N : X.Modules) :
     (sheafifyModulePresheaf P ⟶ N) ≃ (P ⟶ N.val) :=
   PresheafOfModules.sheafificationHomEquiv (𝟙 X.ringCatSheaf.val)
 
+/-- Transpose the identity of the sheafification to insert local degree elements into the sheaf of
+Proposition 7.9(3). -/
 private def moduleSheafificationUnit (P : X.PresheafOfModules) :
     P ⟶ (sheafifyModulePresheaf P).val :=
   moduleSheafificationHomEquiv P (sheafifyModulePresheaf P) (𝟙 _)

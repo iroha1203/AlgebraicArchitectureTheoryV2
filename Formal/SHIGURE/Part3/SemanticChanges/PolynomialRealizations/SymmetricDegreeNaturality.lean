@@ -26,8 +26,8 @@ variable {R : Type u} [CommRing R]
   {N : Type w} [AddCommGroup N] [Module R N]
   {P : Type z} [AddCommGroup P] [Module R P]
 
-/-- API for the canonical product: the existing symmetric-algebra map
-commutes with every actual symmetric tensor power. -/
+/-- Proposition 7.9(3) coefficient lemma. Checking products of pure tensors identifies the action on
+a symmetric power with the induced algebra map in that degree. -/
 theorem symPowerToAlgebra_natural (f : M →ₗ[R] N) (n : ℕ) :
     (symPowerToAlgebra R N n).comp (symPowerMap f) =
       (SHIGURE.symmetricMap M f).toLinearMap.comp (symPowerToAlgebra R M n) := by

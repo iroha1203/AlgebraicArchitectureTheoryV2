@@ -36,6 +36,8 @@ noncomputable def indexedEndpointPinReadout :
   · exact (Pin).map x.iso.hom.iso.hom (marks.pin x.fst n edge.1 (name x.fst.1))
   · exact (Pin).map x.iso.hom.iso.hom (marks.pin x.fst n edge.2.1 (name x.fst.1))
 
+/-- Combine the endpoint triangle and preservation of a named point to prove comparison invariance
+of the Construction 8.8 readout. -/
 private theorem pin_comp_fixed {C : Type*} [Category C] (P : C ⥤ Type u)
     {A B F : C} (a : A ⟶ F) (b : B ⟶ F) (c : A ⟶ B) (x : P.obj A) (y : P.obj B)
     (endpointCondition : c ≫ b = a) (pinCondition : P.map c x = y) :

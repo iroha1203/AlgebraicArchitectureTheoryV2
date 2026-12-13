@@ -202,13 +202,15 @@ theorem translation_selectAtomic (h : RepresentativeSupported I U V)
         Translation.atomic_graphAt, translation_total, translation_partial,
         translation_quantity] using joined
 
-/-- Context transport retains the truth formula. -/
+/-- Setting 7.1 formula induction. Eliminate the equality of translated contexts to handle truth
+without any primitive support obligations. -/
 private theorem cast_truth {sig : Signature.{u}} {Γ Δ : List sig.SortType} (same : Γ = Δ) :
     (Formula.truth (sig := sig) (Γ := Γ)).castContext same = .truth := by
   cases same
   rfl
 
-/-- Context transport retains the falsehood formula. -/
+/-- Setting 7.1 formula induction. Falsehood has no arguments to reindex, so eliminating the context
+equality settles this constant case. -/
 private theorem cast_falsehood {sig : Signature.{u}} {Γ Δ : List sig.SortType} (same : Γ = Δ) :
     (Formula.falsehood (sig := sig) (Γ := Γ)).castContext same = .falsehood := by
   cases same

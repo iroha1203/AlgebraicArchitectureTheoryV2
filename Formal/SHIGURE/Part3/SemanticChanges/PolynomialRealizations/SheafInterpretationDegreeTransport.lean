@@ -17,8 +17,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent
 
 variable {X : Scheme.{u}}
 
-/-- API for the actual input-coproduct comparison: both directions follow from
-linear precomposition and native cancellation, with no new degree premise. -/
+/-- Proposition 7.9(4) degree criterion. For finite locally free modules precomposition by the
+inverse input isomorphism recovers the original bound. -/
 theorem HasSheafDegreeLE.precomp_iso_iff {E E' F : X.Modules}
     (p : E' ≅ E) (hE : IsFiniteLocallyFreeModule E)
     (hE' : IsFiniteLocallyFreeModule E') (hF : IsFiniteLocallyFreeModule F)

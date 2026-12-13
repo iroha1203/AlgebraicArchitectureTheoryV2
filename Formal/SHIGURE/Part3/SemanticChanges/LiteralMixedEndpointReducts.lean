@@ -226,7 +226,8 @@ private theorem binary_predicate_heq_of_readback {S : Type u} {X Y : S → Type 
   funext xs y
   exact propext (readback xs y)
 
-/-- A common output carrier cast is injective. -/
+/-- Theorem 7.6 reduct helper. Cancelling a common carrier transport reduces an output equality in
+the mixed signature to the original sort. -/
 private theorem cast_eq_cast_iff {X Y : Type u} (same : X = Y) (x y : X) :
     cast same x = cast same y ↔ x = y := by
   cases same

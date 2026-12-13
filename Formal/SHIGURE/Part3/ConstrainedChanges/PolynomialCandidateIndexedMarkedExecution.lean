@@ -17,7 +17,10 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
   {same : ∀ i, (P i).shape = Q} {X : Scheme.{u}} {O : I → Type w}
   (N : Diagrams (X := X) (same := same) O) (T : OriginalTheoryIndex P Q same)
 
+/-- Evaluate named marks of Definition 8.5 at the image of the common vertex in the execution
+category. -/
 private abbrev atVertex (v : Q.Vertex) := (Quotient.functor Q.NamedRelation).obj v
+/-- Use a free sheaf of rank n to read all n columns of a named mark together in Definition 8.5. -/
 private abbrev readPin (n : ℕ) := PolynomialCandidateNativePins.functor (Marked.freeModuleSheaf X n)
 
 /-- The original named columns at each vertex have a specified action on
@@ -63,6 +66,8 @@ theorem trans {a : Comparison N T D E} {b : Comparison N T E F}
     marks.pin F n v ((marks.names n v).map b.index ((marks.names n v).map a.index p))
   rw [ha n v p, hb n v]
 
+/-- Invert a functorial point equation to prove closure of the marked comparisons of Definition 8.5
+under inversion. -/
 private theorem inverse_pin {C : Type*} [Category* C] (F : C ⥤ Type u)
     {A B : C} (e : A ≅ B) (x : F.obj A) (y : F.obj B) (h : F.map e.hom x = y) :
     F.map e.inv y = x :=

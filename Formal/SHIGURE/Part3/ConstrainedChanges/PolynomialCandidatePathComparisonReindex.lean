@@ -9,6 +9,8 @@ open CategoryTheory
 variable {V W C : Type*} [Quiver V] [Quiver W] [Category* C]
     (ρ : V ⥤q W) (F G : W ⥤q C)
 
+/-- Evaluate a restricted diagram on the image path to reuse naturality under Definition 8.5
+generator reindexing. -/
 private theorem map_reindexedPath {a b : V} (p : Quiver.Path a b) :
     (Paths.lift (ρ ⋙q F)).map p = (Paths.lift F).map (ρ.mapPath p) := by
   induction p with

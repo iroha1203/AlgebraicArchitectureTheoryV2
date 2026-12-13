@@ -54,7 +54,8 @@ def ofModelHom (f : A ⟶ ((mixedModels E R).map v.op).toFunctor.obj B) :
 @[simp] theorem ofModelHom_toModelHom (H : IndexedPrimitiveMap E R v A B) :
     ofModelHom H.toModelHom = H := Subtype.ext rfl
 
-/-- Every native model map is reconstructed in full. -/
+/-- Theorem 7.6 tensor arrow helper. Extensionality on sort maps recovers a model morphism into the
+indexed pullback from its primitive family. -/
 @[simp] theorem toModelHom_ofModelHom
     (f : A ⟶ ((mixedModels E R).map v.op).toFunctor.obj B) :
     (ofModelHom f).toModelHom = f :=
@@ -211,7 +212,8 @@ def targetTotal (X : TotalMixedObject E R) : TotalCategory (mixedSemantics E R) 
 def edge (X : TotalMixedObject E R) : X.sourceTotal ⟶ X.targetTotal :=
   ⟨X.translation, IndexedPrimitiveMap.toModelHom X.primitive⟩
 
-/-- Form the actual whole arrow object. -/
+/-- Construction 7.4 specified object. Bundle the mixed edge with its two indexed models for
+comparison in the total arrow category. -/
 def toArrow (X : TotalMixedObject E R) : Arrow (TotalCategory (mixedSemantics E R)) :=
   Arrow.mk X.edge
 
@@ -220,7 +222,8 @@ def ofArrow (a : Arrow (TotalCategory (mixedSemantics E R))) : TotalMixedObject 
   ⟨a.left.base, a.right.base, a.hom.base, a.left.fiber, a.right.fiber,
     IndexedPrimitiveMap.ofModelHom a.hom.fiber⟩
 
-/-- Every actual total arrow is recovered as a whole. -/
+/-- Theorem 7.6 specified recovery. Rebuilding the primitive map in its original fiber restores the
+entire total arrow with both indices. -/
 @[simp] theorem toArrow_ofArrow (a : Arrow (TotalCategory (mixedSemantics E R))) :
     (ofArrow a).toArrow = a := by
   rcases a with ⟨⟨i, A⟩, ⟨l, B⟩, ⟨v, f⟩⟩

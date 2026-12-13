@@ -18,8 +18,12 @@ variable {X : Scheme.{u}} {S : Theory.{u}} [IsEmpty S.signature.Rel] [IsEmpty S.
     (M : SheafPolynomialModel X (equationTheory Eqn) rank d) (a : Interpretation S (equationTheory Eqn))
     (L : ActualCoverEndpoint a cover F M)
 
+/-- Use the given model's fppf restrictions as the vertex datum for fixed-mark descent in Theorem
+8.6. -/
 private noncomputable abbrev datum := actualVertexDatum Eqn rank d cover M
 
+/-- For Theorem 8.6, overlap compatibility of the local endpoint isomorphisms gives a unique mark on
+the vertex glued by Proposition 7.9. -/
 private theorem effective_exists :
     type_of% (polynomialMixedFixedReduct_existsUnique Eqn rank d cover (datum Eqn rank d cover M) F a L.val
       (IndependentMarkedDiagram.fixedReduct_compatible_on_comparison Eqn rank d cover F M a L.val L.property)) :=

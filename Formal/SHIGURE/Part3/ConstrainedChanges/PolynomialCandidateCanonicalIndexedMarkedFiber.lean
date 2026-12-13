@@ -30,6 +30,8 @@ own `FppfCover.{u,u}` with its matrix descent record over the common base. -/
 abbrev IndexedChartObject :=
   Σ i, Σ C : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T C
 
+/-- Realize the indexed diagrams of Definition 8.5 on a common shape while retaining each object's
+fppf cover and gluing data. -/
 private abbrev actualDiagrams :
     Diagrams (X := T.left) (P := P) (same := same)
       (fun i => Σ C : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T C) :=
@@ -52,9 +54,13 @@ def canonicalPins (name : canonicalMarkedNames J T D) :
     RefinedPinPair D.2.2 E.2.2 shape a :=
   canonicalIndexedPinPair J φ D.2.2 E.2.2 name.1 name.2.1 name.2.2
 
+/-- Fix the translation arrow of Definition 8.5 before imposing the named equations on comparisons
+of the descended charts. -/
 private abbrev NativeIndexFiber :=
   {W : Comparison (actualDiagrams (same := same) T) J.theory D E // W.index = φ}
 
+/-- Use the given shape identifications to encode a whole comparison over a fixed arrow as an
+indexed comparison in Theorem 8.6. -/
 private def nativeFiberEquiv :
     OriginalWholeAtIndex J.theory φ D.2.2 E.2.2 ≃ NativeIndexFiber J T D E φ :=
   (originalIndexedWholeFiberEquiv J.theory φ D.2.2 E.2.2).trans
@@ -65,6 +71,8 @@ private def nativeFiberEquiv :
         left_inv := fun W => Subtype.ext rfl
         right_inv := fun W => Subtype.ext (Comparison.ext W.property.symm rfl) })
 
+/-- Transport the named equations along the common shape to restrict the whole comparison
+equivalence of Theorem 8.6 to marked arrows. -/
 private theorem originalPins_iff_native (W) :
     (∀ p, originalPinEquation D.2.2 E.2.2 shape a α ha (canonicalPins J T D E φ p) W) ↔
       PreservesNamedPins (actualDiagrams (same := same) T) J.theory (originalNamedPins J T)
@@ -82,10 +90,14 @@ abbrev NativeMarkedHom :=
   {W : Comparison (actualDiagrams (same := same) T) J.theory D E //
     PreservesNamedPins (actualDiagrams (same := same) T) J.theory (originalNamedPins J T) W}
 
+/-- Impose preservation of the names of Definition 8.5 on the comparison fiber over the chosen
+translation arrow. -/
 private abbrev MarkedNativeIndexFiber :=
   {W : NativeIndexFiber J T D E φ //
     PreservesNamedPins (actualDiagrams (same := same) T) J.theory (originalNamedPins J T) W.val}
 
+/-- Exchange the pin and index restrictions on the same comparison to assemble the marked Hom
+equivalence of Theorem 8.6. -/
 private def reassociateMarkedFiber :
     MarkedNativeIndexFiber J T D E φ ≃ {W : NativeMarkedHom J T D E // W.val.index = φ} where
   toFun W := ⟨⟨W.val.val, W.property⟩, W.val.property⟩

@@ -35,7 +35,8 @@ namespace TotalComparison
 variable {J : Type u} [Category.{v} J] {F : TheorySemantics.{u,v,w,z} J}
   {X₀ X₁ Y₀ Y₁ : TotalCategory F} {h : X₀ ⟶ X₁} {h' : Y₀ ⟶ Y₁}
 
-/-- API for the raw comparison subtype: its independent endpoint data determine it. -/
+/-- Theorem 7.6 extensionality rule. Once the endpoint data agree, proof irrelevance identifies the
+witnesses for the theory and state squares. -/
 @[ext] theorem ext {c d : TotalComparison F h h'} (hc : c.val = d.val) : c = d :=
   Subtype.ext hc
 
@@ -44,31 +45,37 @@ def toArrowIso (c : TotalComparison F h h') : Arrow.mk h ≅ Arrow.mk h' :=
   Arrow.isoMk c.val.source.toIso c.val.target.toIso
     ((c.val.square_iff h h').1 c.property)
 
-/-- API for `toArrowIso`: its whole source isomorphism is the original independent comparison. -/
+/-- Theorem 7.6 source rule. Forming the arrow isomorphism packages the source theory and state data
+as its left vertical isomorphism. -/
 @[simp] theorem toArrowIso_sourceIso (c : TotalComparison F h h') :
     Comma.leftIso c.toArrowIso = c.val.source.toIso := by
   apply Iso.ext
   rfl
 
-/-- API for `toArrowIso`: its whole target isomorphism is the original independent comparison. -/
+/-- Theorem 7.6 target rule. The independently chosen target theory and state data give the right
+side of the packaged comparison square. -/
 @[simp] theorem toArrowIso_targetIso (c : TotalComparison F h h') :
     Comma.rightIso c.toArrowIso = c.val.target.toIso := by
   apply Iso.ext
   rfl
 
-/-- API for `toArrowIso`: the original source theory hom is retained definitionally. -/
+/-- Theorem 7.6 base square accessor. Projecting the left side supplies the source theory map used
+before the second interpretation. -/
 @[simp] theorem toArrowIso_sourceTheoryHom (c : TotalComparison F h h') :
     c.toArrowIso.hom.left.base = c.val.source.theoryIso.hom := rfl
 
-/-- API for `toArrowIso`: the original target theory hom is retained definitionally. -/
+/-- Theorem 7.6 base square accessor. Projecting the right side supplies the target theory map used
+after the first interpretation. -/
 @[simp] theorem toArrowIso_targetTheoryHom (c : TotalComparison F h h') :
     c.toArrowIso.hom.right.base = c.val.target.theoryIso.hom := rfl
 
-/-- API for `toArrowIso`: the source state hom is in its original source fiber. -/
+/-- Theorem 7.6 state square accessor. The left vertical arrow carries the source comparison into
+the pullback along its theory isomorphism. -/
 @[simp] theorem toArrowIso_sourceStateHom (c : TotalComparison F h h') :
     totalState F c.toArrowIso.hom.left = c.val.source.stateIso.hom := rfl
 
-/-- API for `toArrowIso`: the target state hom is in its original target fiber. -/
+/-- Theorem 7.6 state square accessor. The right vertical arrow supplies the target comparison to
+pull back along the first interpretation. -/
 @[simp] theorem toArrowIso_targetStateHom (c : TotalComparison F h h') :
     totalState F c.toArrowIso.hom.right = c.val.target.stateIso.hom := rfl
 
@@ -82,43 +89,52 @@ def ofArrowIso (e : Arrow.mk h ≅ Arrow.mk h') : TotalComparison F h h' := by
   rw [TotalEndpointIso.toIso_ofIso, TotalEndpointIso.toIso_ofIso]
   exact e.hom.w
 
-/-- API for recovery: the source endpoint data come from the original whole source isomorphism. -/
+/-- Theorem 7.6 source recovery. Apply endpoint decomposition to the entire left isomorphism of the
+given arrow square to obtain the source data. -/
 @[simp] theorem ofArrowIso_source (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.source = TotalEndpointIso.ofIso (Comma.leftIso e) := rfl
 
-/-- API for recovery: the target endpoint data come from the original whole target isomorphism. -/
+/-- Theorem 7.6 target recovery. Decompose the right isomorphism separately so the target data may
+vary independently of the source. -/
 @[simp] theorem ofArrowIso_target (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.target = TotalEndpointIso.ofIso (Comma.rightIso e) := rfl
 
-/-- API for recovery: the whole source theory isomorphism is the actual base projection. -/
+/-- Theorem 7.6 theory recovery. Project the left endpoint through the total category's forgetful
+functor to obtain both directions of the source theory comparison. -/
 @[simp] theorem ofArrowIso_sourceTheoryIso (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.source.theoryIso =
       (Pseudofunctor.CoGrothendieck.forget F).mapIso (Comma.leftIso e) := rfl
 
-/-- API for recovery: the whole target theory isomorphism is the actual base projection. -/
+/-- Theorem 7.6 theory recovery. The base functor on the right endpoint supplies the target theory
+isomorphism used in the recovered interpretation square. -/
 @[simp] theorem ofArrowIso_targetTheoryIso (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.target.theoryIso =
       (Pseudofunctor.CoGrothendieck.forget F).mapIso (Comma.rightIso e) := rfl
 
-/-- API for recovery: the source state hom is the original total source arrow's state. -/
+/-- Theorem 7.6 source state rule. Endpoint decomposition takes the left fiber map directly as the
+forward component in the original source fiber. -/
 @[simp] theorem ofArrowIso_sourceStateHom (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.source.stateIso.hom = e.hom.left.fiber :=
   TotalEndpointIso.ofIso_stateIso_hom (Comma.leftIso e)
 
-/-- API for recovery: the target state hom is the original total target arrow's state. -/
+/-- Theorem 7.6 target state rule. Recover the forward map from the right fiber component before
+applying the interpretation pullback in the state equation. -/
 @[simp] theorem ofArrowIso_targetStateHom (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.target.stateIso.hom = e.hom.right.fiber :=
   TotalEndpointIso.ofIso_stateIso_hom (Comma.rightIso e)
 
-/-- API for recovery: the source theory inverse is the original inverse square's base arrow. -/
+/-- Theorem 7.6 source inverse rule. Project the left side of the inverse square to select the
+return interpretation for source state recovery. -/
 @[simp] theorem ofArrowIso_sourceTheoryInv (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.source.theoryIso.inv = e.inv.left.base := rfl
 
-/-- API for recovery: the target theory inverse is the original inverse square's base arrow. -/
+/-- Theorem 7.6 target inverse rule. The right side of the inverse square determines the return
+theory map for the target endpoint. -/
 @[simp] theorem ofArrowIso_targetTheoryInv (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.target.theoryIso.inv = e.inv.right.base := rfl
 
-/-- API for recovery: the source state inverse uses the original inverse state and actual κ/η. -/
+/-- Theorem 7.6 source inverse formula. Pull the inverse left fiber map along the forward source
+theory map and cancel the round trip using κ and η. -/
 theorem ofArrowIso_sourceStateInv (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.source.stateIso.inv =
       (F.map e.hom.left.base.op.toLoc).toFunctor.map e.inv.left.fiber ≫
@@ -127,7 +143,8 @@ theorem ofArrowIso_sourceStateInv (e : Arrow.mk h ≅ Arrow.mk h') :
             X₀.fiber :=
   TotalEndpointIso.ofIso_stateIso_inv (Comma.leftIso e)
 
-/-- API for recovery: the target state inverse uses the original inverse state and actual κ/η. -/
+/-- Theorem 7.6 target inverse formula. The forward target theory map pulls the inverse right fiber
+map into the target fiber, where κ and η remove the round trip. -/
 theorem ofArrowIso_targetStateInv (e : Arrow.mk h ≅ Arrow.mk h') :
     (ofArrowIso e).val.target.stateIso.inv =
       (F.map e.hom.right.base.op.toLoc).toFunctor.map e.inv.right.fiber ≫
@@ -182,12 +199,14 @@ def totalComparisonChangeHomEquiv (h : X₀ ⟶ X₁) (h' : Y₀ ⟶ Y₁) :
     apply CoreHom.ext
     exact TotalComparison.toArrowIso_ofArrowIso e.iso
 
-/-- API for the change-groupoid equivalence: its whole underlying isomorphism is `toArrowIso`. -/
+/-- Theorem 7.6 forward comparison rule. Passing to the core in Construction 7.4 keeps the square
+assembled from the two endpoint isomorphisms. -/
 @[simp] theorem totalComparisonChangeHomEquiv_iso
     (h : X₀ ⟶ X₁) (h' : Y₀ ⟶ Y₁) (c : TotalComparison F h h') :
     ((totalComparisonChangeHomEquiv F h h') c).iso = c.toArrowIso := rfl
 
-/-- API for inverse change-groupoid recovery: it reads the whole underlying square isomorphism. -/
+/-- Theorem 7.6 inverse comparison rule. Read the isomorphism underlying a change groupoid morphism
+to recover both theory and state comparisons by endpoint decomposition. -/
 @[simp] theorem totalComparisonChangeHomEquiv_symm_apply
     (h : X₀ ⟶ X₁) (h' : Y₀ ⟶ Y₁)
     (e : change (TotalCategory F) h ⟶ change (TotalCategory F) h') :

@@ -16,14 +16,20 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {X : Scheme.{u}} {U : X.AffineOpenCover} (A : ExplicitAffineAtlas P U)
     (e : P.shape.Edge) (s : (P.signature e.1).SortType)
 
+/-- Take carrier descent data at the generator's input sort for the overlap square in Proposition
+7.9. -/
 private noncomputable abbrev sourceDatum :=
   polynomialCarrierDescentData (P.theory e.1) (P.rank e.1) (P.degree e.1).toSheaf
     (affineAtlasCover U) (A.vertex e.1) s
 
+/-- Use the generator's sort translation to choose the output carrier descent data for the square in
+Proposition 7.9. -/
 private noncomputable abbrev targetDatum :=
   polynomialCarrierDescentData (P.theory e.2.1) (P.rank e.2.1) (P.degree e.2.1).toSheaf
     (affineAtlasCover U) (A.vertex e.2.1) ((P.interpretation e).onSort s)
 
+/-- Read the decoded edge at the chosen input sort on each chart for the morphism descent test of
+Proposition 7.9. -/
 private noncomputable abbrev onSort (r : U.I₀) := (A.edge r e).onSort s
 
 /-- At one original generator and sort, the matrices use the actual two
@@ -37,6 +43,8 @@ def matrixOverlap : Prop :=
     (fun i j => pullFreeFrame (pullback.fst (U.f i) (U.f j)) (A.frame i e.2.1 ((P.interpretation e).onSort s)))
     (fun i j => pullFreeFrame (pullback.snd (U.f i) (U.f j)) (A.frame j e.2.1 ((P.interpretation e).onSort s)))
 
+/-- In the given overlap frames, turn the edge matrix squares into the pairwise compatibility needed
+for Proposition 7.9 and conversely. -/
 private theorem matrixOverlap_iff_pairwise :
     A.matrixOverlap e s ↔ PolynomialModuleMarksPairwise (affineAtlasCover U)
       (sourceDatum A e s) (targetDatum A e s) (onSort A e s) :=

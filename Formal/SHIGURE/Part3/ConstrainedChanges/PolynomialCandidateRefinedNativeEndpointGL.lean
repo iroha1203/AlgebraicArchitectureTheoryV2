@@ -24,6 +24,8 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
     (target : ∀ (r : R.I₀) s, Marked.freeModuleSheaf (R.X r) (m s) ≅
       ((B.pullback (R.f r)).str.carrier (a.onSort s)))
 
+/-- Use both chart frames to convert compatible Theorem 8.6 matrices into endpoint data for fppf
+descent. -/
 private def nativeChartFamilyEquiv :
     {G : ∀ r, ChartGL A B a R source target r //
       EndpointNativeCoverCompatible R (fun r => (G r).evaluate)} ≃

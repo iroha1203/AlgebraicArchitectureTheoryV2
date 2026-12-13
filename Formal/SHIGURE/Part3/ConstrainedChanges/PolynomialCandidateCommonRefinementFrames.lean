@@ -31,6 +31,8 @@ private def affineMembers (C : FppfCover.{u,u} X) : FppfCover.{u,u} X := by
     ⟨inferInstanceAs (Flat ((C.X i).affineCover.f j)),
       inferInstanceAs (LocallyOfFinitePresentation ((C.X i).affineCover.f j))⟩)
 
+/-- Project each affine refinement patch to its original fppf member to pull both frames onto one
+cover in Theorem 8.6. -/
 private def toMember (C : FppfCover.{u,u} X) :
     (affineMembers C).toPreZeroHypercover.Hom C.toPreZeroHypercover where
   s₀ i := i.1
@@ -52,7 +54,8 @@ def right (C E : FppfCover.{u,u} X) :
     (cover C E).toPreZeroHypercover.Hom E.toPreZeroHypercover :=
   (toMember (intersection C E)).comp (PreZeroHypercover.interSnd _ _)
 
-/-- The actual selected members are affine schemes. -/
+/-- Cover lemma for Theorem 8.6. Affine opens of pairwise intersections supply affine tests on which
+the two original frames can be compared. -/
 theorem member_isAffine (C E : FppfCover.{u,u} X) (r : (cover C E).I₀) :
     IsAffine ((cover C E).X r) := by
   change IsAffine (Spec (((intersection C E).X r.1).affineOpenCover.X r.2))

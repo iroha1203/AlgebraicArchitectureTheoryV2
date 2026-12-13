@@ -30,8 +30,8 @@ private theorem reframeParameterSquare {C : Type*} [Category* C]
   rw [← Category.assoc e.hom τ, frame, Category.assoc, Iso.hom_inv_id_assoc]
   exact square
 
-/-- API for Theorem 8.6. A retained section of a polynomial model gives
-compatible local maps on any cover of Proposition 7.9. -/
+/-- Parameter descent lemma for Theorem 8.6. Restricting one global map from the free rank-one sheaf
+supplies compatible local maps for the carrier descent data. -/
 theorem actualParameter_compatible {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
     {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {rank : T.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds T.signature}

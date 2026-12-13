@@ -19,6 +19,8 @@ variable {k R : Type u} [CommRing k] [CommRing R] (P : PolynomialDiagramSpec k)
     (shared : ∀ e, fixedMatrices (P.sharedSorts e) (P.sharedRanks e)
       ((rawData P M H frame parameter).matrices e))
 
+/-- Identify the framed carrier map with the extracted edge of Definition 8.5 so its path equations
+can be read in coordinates. -/
 private theorem generator_readout (e : P.shape.Edge) :
     specFreeChartCarrierNaturalsEquiv (P.rank e.1) (P.rank e.2.1)
       (M e.1).str.carrier (M e.2.1).str.carrier (frame e.1) (frame e.2.1)

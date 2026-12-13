@@ -17,10 +17,14 @@ variable {R S : Type u} [CommRing R] [CommRing S] [Algebra R S]
   {M : Type v} [AddCommGroup M] [Module R M]
   {N : Type w} [AddCommGroup N] [Module R N] [Module S N] [IsScalarTower R S N]
 
+/-- Lift the target's scalar tower pointwise to multilinear maps for the tensor extension in
+Proposition 7.9(4). -/
 local instance multilinearScalarTower {ι : Type*} :
     IsScalarTower R S (MultilinearMap S (fun _ : ι => S ⊗[R] M) N) where
   smul_assoc r s f := MultilinearMap.ext fun x => smul_assoc r s (f x)
 
+/-- Commutation of target scalars passes to multilinear maps by evaluation, enabling extension one
+slot at a time in Proposition 7.9(4). -/
 local instance multilinearScalarComm {ι : Type*} :
     SMulCommClass S R (MultilinearMap S (fun _ : ι => S ⊗[R] M) N) where
   smul_comm s r f := MultilinearMap.ext fun x => smul_comm s r (f x)

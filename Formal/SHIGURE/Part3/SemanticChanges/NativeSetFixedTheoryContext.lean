@@ -68,6 +68,8 @@ abbrev small : J ⥤ ClosedFixedTheory K :=
 abbrev atIndex (i : J) : (R.large.obj i).fixedModels D ⥤ (R.small.obj i).fixedModels D :=
   retainedContextFixedRestriction (inside i) (R.names i) D
 
+/-- At a common closed fixed theory and datum, lift equality of underlying models to compare objects
+of the pullback square in Setup 7.1. -/
 private theorem fixedModel_eq {P : ClosedFixedTheory K} {A B : P.fixedModels D}
     (same : A.model = B.model) : A = B := by
   cases A
@@ -75,6 +77,8 @@ private theorem fixedModel_eq {P : ClosedFixedTheory K} {A B : P.fixedModels D}
   cases same
   rfl
 
+/-- Use faithful forgetting to lift the native functor equality to the entire fixed-model pullback
+square of Setup 7.1. -/
 private theorem fixedFunctor_eq {C : Type*} [Category* C] {P : ClosedFixedTheory K}
     {F G : C ⥤ P.fixedModels D} (same : F ⋙ FixedModel.forget = G ⋙ FixedModel.forget) :
     F = G := by

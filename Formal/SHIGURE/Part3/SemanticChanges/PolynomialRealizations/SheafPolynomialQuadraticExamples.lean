@@ -33,7 +33,8 @@ instance base_isAffine : IsAffine base :=
 /-- The actual structure line, rather than a coordinate function type. -/
 def line : base.Modules := unitModule base
 
-/-- The top affine chart of the integral base. -/
+/-- Proposition 7.9(3) quadratic fixture. Affineness of the integral spectrum lets the whole base
+serve as a chart for reading the square coefficient. -/
 abbrev chart : base.affineOpens := ⟨⊤, isAffineOpen_top _⟩
 
 /-- The singleton basis identifies sections of the actual structure line with scalars. -/

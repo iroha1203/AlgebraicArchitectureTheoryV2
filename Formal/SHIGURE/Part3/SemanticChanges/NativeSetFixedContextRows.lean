@@ -21,6 +21,8 @@ open DeclarationContext NativeSetTotalConsumers
 variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
 variable {S : ChosenInterpretations.{u} J}
 
+/-- Use equality on all five kinds of names to establish identity and composition of fixed-name
+inclusions for Setup 7.1. -/
 private theorem signatureNames_ext {A B : Signature.{u}} (f g : SignatureNames A B)
     (hs : f.onSort = g.onSort) (ht : f.onTotal = g.onTotal) (hr : f.onRel = g.onRel)
     (hp : f.onPartial = g.onPartial) (hq : f.onQuantity = g.onQuantity) : f = g := by
@@ -75,6 +77,8 @@ instance : Preorder (NamedContext S K) where
 abbrev theoryIndex (U : NamedContext S K) : J ⥤ ClosedFixedTheory K :=
   selectedFixedTheoryFunctor S U.ctx U.names U.fixed
 
+/-- Transport the fixed-model restriction along the given equality of retained names to obtain the
+required target row in Setup 7.1. -/
 private def namedRestriction {P : PrimitivePresentation.{u}} {U V : DeclarationContext P}
     (h : U ≤ V) (n : Subsignature K (Selected.signature U))
     (m : Subsignature K (Selected.signature V)) (same : retainedContextNames h n = m)
@@ -83,6 +87,8 @@ private def namedRestriction {P : PrimitivePresentation.{u}} {U V : DeclarationC
   subst m
   exact retainedContextFixedRestriction h n D
 
+/-- Use agreement of the retained names to compute the underlying model functor of named restriction
+for Setup 7.1. -/
 private theorem namedRestriction_forget {P : PrimitivePresentation.{u}} {U V : DeclarationContext P}
     (h : U ≤ V) (n : Subsignature K (Selected.signature U))
     (m : Subsignature K (Selected.signature V)) (same : retainedContextNames h n = m)
@@ -92,6 +98,8 @@ private theorem namedRestriction_forget {P : PrimitivePresentation.{u}} {U V : D
   subst m
   exact retainedContextFixedRestriction_forget h n D
 
+/-- For a common signature inclusion and datum, recover equality of fixed models from their
+underlying models to compare restriction rows in Setup 7.1. -/
 private theorem fixedModel_ext {T : Theory.{u}} {n : Subsignature K T.signature} {D : Structure K}
     {A B : FixedModel T n D} (same : A.model = B.model) : A = B := by
   cases A
@@ -99,6 +107,8 @@ private theorem fixedModel_ext {T : Theory.{u}} {n : Subsignature K T.signature}
   cases same
   rfl
 
+/-- Use faithful forgetting and equality of underlying functors to check the strict restriction laws
+for fixed rows in Setup 7.1. -/
 private theorem fixedFunctor_ext {C : Type*} [Category* C] {T : Theory.{u}}
     {n : Subsignature K T.signature} {D : Structure K}
     {F G : C ⥤ FixedModel T n D} (same : F ⋙ FixedModel.forget = G ⋙ FixedModel.forget) : F = G := by
@@ -145,6 +155,8 @@ theorem restrictAt_comp {U V W : NamedContext S K} (f : U ≤ V) (g : V ≤ W) (
       rw [Functor.assoc, Selected.modelRestriction_comp]
     _ = _ := (restrictAt_forget D (f.trans g) i).symm
 
+/-- Given both fixed triangles and agreement of retained names, construct the row transformation for
+a supported inclusion in Setup 7.1. -/
 private def ofNamesRowChange (U V : S.ClosedContextFamily) (h : U ≤ V)
     (n : ∀ i, Subsignature K (Selected.signature (U.val i)))
     (m : ∀ i, Subsignature K (Selected.signature (V.val i)))
@@ -155,6 +167,8 @@ private def ofNamesRowChange (U V : S.ClosedContextFamily) (h : U ≤ V)
   subst m
   exact (Retained.mk n smallFixed largeFixed : Retained S U V h).contextRowChange D
 
+/-- Read the row transformation at one theory index as named restriction using the component of the
+given name equality in Setup 7.1. -/
 private theorem ofNamesRowChange_app (U V : S.ClosedContextFamily) (h : U ≤ V)
     (n : ∀ i, Subsignature K (Selected.signature (U.val i)))
     (m : ∀ i, Subsignature K (Selected.signature (V.val i)))

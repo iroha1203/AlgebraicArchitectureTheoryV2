@@ -34,7 +34,8 @@ def matrixValue (w : MatrixWords P R n) : Matrix (Fin n) (Fin n) R :=
 def matrixQuote (M : Matrix (Fin n) (Fin n) R) : MatrixWords P R n :=
   Matrix.of fun i j => scalarWord P (M i j)
 
-/-- Theorem 8.6. Each supplied entry is recovered. -/
+/-- Matrix lemma for Theorem 8.6, step 1. Entrywise scalar evaluation recovers a quoted square
+matrix before the inverse equations are imposed. -/
 theorem matrixQuote_value (M : Matrix (Fin n) (Fin n) R) :
     matrixValue P (matrixQuote P M) = M := by
   ext i j

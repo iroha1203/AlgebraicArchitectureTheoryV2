@@ -31,6 +31,8 @@ theorem canonicalFramedTransition {X Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
   simpa only [Iso.trans_hom, Category.assoc, Iso.inv_hom_id_assoc, Iso.hom_inv_id,
     Category.comp_id] using eq
 
+/-- A common rank isomorphism in both frame pairs gives compatibility of fixed marks in Theorem 8.6.
+-/
 private theorem fixedRankFrameSquare {𝒜 : Type*} [Category* 𝒜]
     {U V A A' B B' : 𝒜} (a : U ≅ A) (a' : U ≅ A')
     (b : V ≅ B) (b' : V ≅ B') (h : U ≅ V) :
@@ -44,14 +46,20 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 local notation "w" => P.fixedVertex f
 local notation "F" => originalFixedSource P T f
+/-- Use the fixed names of Definition 8.5 to type the descended mark over the specified vertex
+theory. -/
 private abbrev originalFixedInterpretation (f : P.FixedBlock) :
     Interpretation (P.fixedSignature f).emptyTheory (P.theory (P.fixedVertex f)) :=
   (P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f))
 
 local notation "i" => originalFixedInterpretation f
 
+/-- Use absence of relation symbols in the fixed signature to apply polynomial reduct descent in
+Theorem 8.6. -/
 local instance fixedRelEmpty : IsEmpty (P.fixedSignature f).emptyTheory.signature.Rel :=
   show IsEmpty (P.fixedSignature f).Rel from inferInstance
+/-- The fixed signature excludes partial operations as needed for polynomial mark descent in Theorem
+8.6. -/
 local instance fixedPartialEmpty : IsEmpty (P.fixedSignature f).emptyTheory.signature.Partial :=
   show IsEmpty (P.fixedSignature f).Partial from inferInstance
 
@@ -90,6 +98,8 @@ theorem originalFixedMark_compatible :
     ((fixedRankFrameSquare xa yb ua vb h).trans
       (congrArg₂ (fun l r => l ≫ r) source right).symm)
 
+/-- Apply fixed reduct descent to compatible chart marks for the unique global identification of
+Theorem 8.6. -/
 private theorem existsUnique_originalDescendedFixedMark :
     ∃! c : SheafPolynomialEndpointIso i F (D.globalModel w),
       ∀ (r : cover.I₀) (s : (P.fixedSignature f).SortType),

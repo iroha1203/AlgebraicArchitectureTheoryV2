@@ -71,8 +71,8 @@ namespace PrimitivePreserves
 
 variable {u : Interpretation S T} {A : Model S} {B : Model T} {H : CarrierMaps u A B}
 
-/-- API for `PrimitivePreserves`: turn the primitive equations into a map of
-the actual Part I structures. The graph comparison supplies the value equations. -/
+/-- Theorem 7.6 reconstruction step. The interpretation's pullback graph equivalence converts
+primitive value witnesses into commutation equations for a structure map. -/
 noncomputable def toStructureMap (preserves : PrimitivePreserves u A B H) :
     StructureMap A.obj (u.pullback.obj B).obj where
   onSort := H

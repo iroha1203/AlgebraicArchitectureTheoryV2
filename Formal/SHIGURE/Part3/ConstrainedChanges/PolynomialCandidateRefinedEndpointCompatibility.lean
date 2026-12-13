@@ -23,12 +23,16 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
 
 variable (L : ∀ r, SheafPolynomialEndpointIso a (A.pullback (R.f r)) (B.pullback (R.f r)))
 
+/-- Use quasi-coherence of both carriers to check the Proposition 7.9 overlap square for a pulled
+isomorphism. -/
 private theorem pairwiseOfPulledEndpoint (c : SheafPolynomialEndpointIso a A B) :
     PairwiseCompatible A B a R (endpointMaps A B a R (fun i => c.pullback (R.f i))) := by
   intro s
   exact pulledModuleMap_pairwise R (A.carrierRank s).1.quasiCoherent
     (B.carrierRank (a.onSort s)).1.quasiCoherent (c.onSort s).hom
 
+/-- Use effective endpoint descent to transfer the Proposition 7.9 pairwise test to any compatible
+cover family. -/
 private theorem pairwiseOfActualCoverEndpoint (original : ActualCoverEndpoint a R A B) :
     PairwiseCompatible A B a R (endpointMaps A B a R original.val) :=
   let F := actualCoverEndpointEquiv (A := A) (B := B) a R

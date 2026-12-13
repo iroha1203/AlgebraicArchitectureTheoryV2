@@ -83,6 +83,8 @@ def symmetricCoefficientSheaf_affineSectionEquiv (E F : X.Modules)
       (TensorProduct.congr (LinearEquiv.refl Γ(X, U.1) (F.val.obj (op U.1)))
         (boundedSymmetricDualSheaf_affineSectionEquiv E hE U d))
 
+/-- Componentwise linear equivalences preserve a given summand inclusion, so affine readback in
+Proposition 7.9(3) keeps its degree. -/
 private theorem directSum_congr_lof
     {R : Type*} [Semiring R] {J : Type*} [DecidableEq J] {M N : J → Type*}
     [∀ j, AddCommMonoid (M j)] [∀ j, AddCommMonoid (N j)]
@@ -93,6 +95,8 @@ private theorem directSum_congr_lof
   change DirectSum.lmap (fun j => (e j).toLinearMap) (DirectSum.lof R J M j x) = _
   exact DirectSum.lmap_lof _ j x
 
+/-- Reindexing the lifted degree set preserves each included coefficient when comparing affine
+direct sums in Proposition 7.9(3). -/
 private theorem directSum_ulift_lof
     {R : Type*} [Semiring R] {J : Type*} [DecidableEq J] {M : J → Type*}
     [∀ j, AddCommMonoid (M j)] [∀ j, Module R (M j)] (j : J) (x : M j) :

@@ -24,6 +24,8 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
     (target : ∀ (r : R.I₀) s, Marked.freeModuleSheaf (R.X r) (m s) ≅
       ((B.pullback (R.f r)).str.carrier (a.onSort s)))
 
+/-- Keep the given framed matrices while replacing double overlap equations by all Proposition 7.9
+test squares. -/
 private def geometricConditionsEquiv :
     {G : ∀ r, ChartGL A B a R source target r // Compatible A B a R source target G} ≃
     {G : ∀ r, ChartGL A B a R source target r //

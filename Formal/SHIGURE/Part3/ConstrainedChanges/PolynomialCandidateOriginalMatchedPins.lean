@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T C) (F : RawPairwiseGL Q T E)
     (shape : P.shape = Q.shape)
 
+/-- Use the shape equality to locate the translated target vertex for each Definition 8.5 pin pair.
+-/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -40,6 +42,8 @@ structure RefinedPinPair where
   target : Marked.freeModuleSheaf T.left arity ⟶
     (F.globalModel ((comparisonQuiver shape).obj vertex)).str.carrier ((a vertex).onSort sort)
 
+/-- For Definition 8.5 pin equations, reindex the lawful target diagram along the given shape
+equality. -/
 private abbrev targetDiagram :=
   PolynomialCandidateGlobalHom.targetDiagram F.localDiagram (comparisonQuiver shape) lawF targetRelations
 

@@ -27,6 +27,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     {same : ∀ i, (P i).shape = S} {T U : Over (Spec (.of k))}
     (J : OriginalDiagramIndex P S same)
 
+/-- For Theorem 8.6, evaluate indexed lawful diagrams in the full target groupoid while retaining
+their marked comparisons. -/
 private def asOriginalIndependentFunctor {O : I → Type w}
     (read : ∀ i, O i → IndependentLawfulObjects (P := P) U i) :
     @CategoryTheory.Functor (Σ i, O i) (independentMarkedGroupoid J read).toCategory

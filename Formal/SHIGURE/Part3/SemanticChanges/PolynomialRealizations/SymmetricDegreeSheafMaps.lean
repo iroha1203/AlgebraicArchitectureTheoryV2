@@ -68,6 +68,8 @@ theorem symmetricDegreePresheafMap_comp (f : M ⟶ N) (g : N ⟶ P) (n : ℕ) :
   ext U x
   exact LinearMap.congr_fun (degreePieceMap_comp (R := X.presheaf.obj U) (f.val.app U).hom (g.val.app U).hom n) x
 
+/-- Computing the adjunction on a section shows how to check a degree sheaf map on presheaf inputs
+in Proposition 7.9(4). -/
 private theorem degreeSheafHomEquiv_apply (M : X.Modules) (n : ℕ) (T : X.Modules)
     (g : symmetricDegreeSheaf M n ⟶ T) (U : X.Opensᵒᵖ)
     (x : (symmetricDegreePresheaf M n).obj U) :
@@ -131,6 +133,8 @@ theorem symmetricDegreeInclusion_unit (M : X.Modules) (n : ℕ) (U : X.Opensᵒ�
   exact (degreeSheafHomEquiv_apply M n _ (symmetricDegreeInclusion M n) U x).symm.trans
     (congrArg (fun g => g.app U x) (symmetricDegreeInclusion_restrict M n))
 
+/-- For a given module morphism, compare the algebra map on unit sections with the sectionwise
+symmetric map in Proposition 7.9(4). -/
 private theorem symmetricAlgebraSheafMap_unit (f : M ⟶ N) (U : X.Opensᵒᵖ)
     (x : SymmetricAlgebra (X.presheaf.obj U) (M.val.obj U)) :
     (SymmetricAlgebraSheaf.map f).right.val.app U

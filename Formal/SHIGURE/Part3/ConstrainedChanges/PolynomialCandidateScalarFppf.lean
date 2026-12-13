@@ -12,6 +12,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent MvPolynomial
 variable {k : Type u} [CommRing k]
     (T : Over (Spec (.of k))) (cover : FppfCover.{u,v} T.left)
 
+/-- Encode vanishing by one coordinate equation to reflect the Theorem 8.6 zero test along an fppf
+cover. -/
 private def scalarZeroChart : PolynomialEvaluationChart k where
   coordinateCount := 1
   equationCount := 1
@@ -19,6 +21,7 @@ private def scalarZeroChart : PolynomialEvaluationChart k where
   equation _ := X 0
   unitValue := Fin.elim0
 
+/-- Use a single coordinate as the sole unit condition for Theorem 8.6 descent of invertibility. -/
 private def scalarUnitChart : PolynomialEvaluationChart k where
   coordinateCount := 1
   equationCount := 0

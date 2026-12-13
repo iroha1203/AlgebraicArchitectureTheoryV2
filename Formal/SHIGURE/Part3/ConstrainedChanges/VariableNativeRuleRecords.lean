@@ -35,7 +35,8 @@ structure Entry (S T : Theory.{u}) where
 
 variable {S T : Theory.{u}}
 
-/-- The raw state as an arrow of tagged carriers. -/
+/-- Carrier diagram for Definition 8.1. Tagging each state with its translated sort places records
+with different interpretations in the same comma category. -/
 def diagram (e : Entry S T) : Comma (taggedCarrier S.signature) (taggedCarrier T.signature) :=
   ⟨e.change.X, e.change.Y, asHom fun a => ⟨e.interpretation.onSort a.1, e.change.f a.1 a.2⟩⟩
 

@@ -20,12 +20,18 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
     (A : SheafPolynomialModel X S m dA) (B : SheafPolynomialModel X U n dB)
     (a : Interpretation S U) (R : FppfCover.{u,u} X)
 
+/-- Use quasi-coherence to take the canonical fppf descent datum for the Proposition 7.9 overlap
+test. -/
 private abbrev datum (M : X.Modules) (h : IsQuasiCoherentModule M) :=
   (fppfModuleComparison R).obj ⟨M, h⟩
 
+/-- Obtain the source transitions in Proposition 7.9 from local freeness of the chosen source sort.
+-/
 private abbrev sourceDatum (s : S.signature.SortType) :=
   datum R (A.str.carrier s) (A.carrierRank s).1.quasiCoherent
 
+/-- Use local freeness at the translated target sort for the other transitions in the Proposition
+7.9 square. -/
 private abbrev targetDatum (s : S.signature.SortType) :=
   datum R (B.str.carrier (a.onSort s)) (B.carrierRank (a.onSort s)).1.quasiCoherent
 

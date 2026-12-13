@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitAffi
 open AlgebraicGeometry CategoryTheory PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointPairwise
 
+/-- Transport all mixed edges along equality of the vertex models to reuse the path relations of
+Definition 8.5. -/
 private theorem framedEdges_modelEq {k R : Type u} [CommRing k] [CommRing R] (P : PolynomialDiagramSpec k)
     {M N : ∀ z, SheafPolynomialModel (Spec (.of R)) (P.theory z) (P.rank z) (P.degree z).toSheaf}
     (eq : M = N) (H : ∀ e : P.shape.Edge, SheafPolynomialChange (P.interpretation e) (M e.1) (M e.2.1)) :

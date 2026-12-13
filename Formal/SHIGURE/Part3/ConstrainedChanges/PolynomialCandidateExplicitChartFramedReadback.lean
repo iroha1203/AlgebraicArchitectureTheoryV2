@@ -15,6 +15,8 @@ variable {k R : Type u} [CommRing k] [CommRing R] {P : PolynomialDiagramSpec k}
     (E : ∀ (v : P.shape.Vertex) (_ : (P.signature v).SortType), (Spec (.of R)).Modules)
     (F : ∀ v s, Marked.freeModuleSheaf (Spec (.of R)) (P.rank v s) ≅ E v s)
 
+/-- Use the two given frames and the edge's sort map to recover carrier maps from natural linear
+actions in Theorem 8.6. -/
 private abbrev edgeEquiv (e : P.shape.Edge) :=
   specFreeChartCarrierNaturalsEquiv (R := R) (sig := P.signature e.1) (tau := P.signature e.2.1)
     (P.rank e.1) (P.rank e.2.1) (E e.1) (E e.2.1) (F e.1) (F e.2.1) (P.interpretation e).onSort
@@ -29,6 +31,8 @@ theorem edgeOn_recovers_carriers (D : NaturalDiagramData P R) (same : C.naturalD
   exact (C.edgeOn_readout E F e).trans
     ((congrArg (fun N : NaturalDiagramData P R => (N.edge e).val) same).trans read)
 
+/-- Use the rank-one source and the declared target frame to recover the parameter map from its
+column in Theorem 8.6. -/
 private abbrev parameterEquiv (p : P.Parameter) :=
   freeChartLinearMapMatrixEquiv (m := 1) (Iso.refl (Marked.freeModuleSheaf (Spec (.of R)) 1))
     (F (P.parameterVertex p) (P.parameterSort p))

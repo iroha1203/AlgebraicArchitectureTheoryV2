@@ -23,6 +23,8 @@ variable {X : Scheme.{u}} {S U : Theory.{u}}
     (target : ∀ (r : R.I₀) s, Marked.freeModuleSheaf (R.X r) (m s) ≅
       ((B.pullback (R.f r)).str.carrier (a.onSort s)))
 
+/-- Use the chosen equal-rank chart frames to convert the Theorem 8.6 carrier isomorphisms to full
+matrices. -/
 private def frameEquiv (r : R.I₀) :=
   freeChartCarrierIsoBasisEquiv m ((A.pullback (R.f r)).str.carrier)
     (fun s => (B.pullback (R.f r)).str.carrier (a.onSort s)) (source r) (target r)

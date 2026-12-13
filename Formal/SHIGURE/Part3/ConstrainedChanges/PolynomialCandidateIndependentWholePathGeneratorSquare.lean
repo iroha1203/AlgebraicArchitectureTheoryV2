@@ -13,6 +13,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
     {T : Over (Spec (.of k))} (A : IndependentMarkedDiagram P T)
     (cover : FppfCover.{u,v} T.left) (law : A.OriginalRelations)
 
+/-- Given the path relations, reduce a lifted generator to its descended edge for the counit square
+of Theorem 8.6. -/
 private theorem sourcePath_generator {z w : P.shape.Vertex} (f : z ⟶ w) :
     ((A.actualHomAtlas cover).descendedPaths (A.actualHomAtlas_laws cover law)).map f.toPath =
       ((A.actualHomAtlas cover).descendedEdges (A.actualHomAtlas_laws cover law)).map f :=

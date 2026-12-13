@@ -14,6 +14,8 @@ open scoped TensorProduct
 
 variable {X Y : Scheme.{u}} (f : Y ⟶ X) (M : X.Modules)
 
+/-- The pullback unit on an open supplies the semilinear generator map along a scheme morphism in
+Proposition 7.9(4). -/
 private def pullbackGeneratorAt (U : X.Opensᵒᵖ) :
     M.val.obj U →ₛₗ[(f.app U.unop).hom]
       ((pullback f).obj M).val.obj (op (f ⁻¹ᵁ U.unop)) where
@@ -21,12 +23,16 @@ private def pullbackGeneratorAt (U : X.Opensᵒᵖ) :
   map_add' := map_add _
   map_smul' := (((pullbackPushforwardAdjunction f).unit.app M).val.app U).hom.map_smul
 
+/-- Extend the semilinear pullback of generators to the intrinsic degree piece before sheafifying in
+Proposition 7.9(4). -/
 private def pullbackDegreeAt (n : ℕ) (U : X.Opensᵒᵖ) :
     intrinsicDegreePiece (X.presheaf.obj U) (M.val.obj U) n →ₛₗ[(f.app U.unop).hom]
       intrinsicDegreePiece (Y.presheaf.obj (op (f ⁻¹ᵁ U.unop)))
         (((pullback f).obj M).val.obj (op (f ⁻¹ᵁ U.unop))) n :=
   degreePieceSemilinearMap (f.app U.unop).hom (pullbackGeneratorAt f M U) n
 
+/-- Compatibility of the pullback unit with restrictions assembles the local degree maps of
+Proposition 7.9(4). -/
 private theorem pullbackDegreeAt_naturality (n : ℕ) {U V : X.Opensᵒᵖ} (i : U ⟶ V)
     (x : (symmetricDegreePresheaf M n).obj U) :
     pullbackDegreeAt f M n V ((symmetricDegreePresheaf M n).map i x) =
@@ -140,6 +146,8 @@ theorem symmetricDegreePullbackMap_pure_unit (n : ℕ) (U : X.Opensᵒᵖ)
   rw [map_prod]
   exact Finset.prod_congr rfl (fun i _ => SymmetricAlgebraSheaf.semilinearMap_ι _ _ (x i))
 
+/-- For any module sheaf, restriction acts on each factor of a pure section in the affine pullback
+calculation of Proposition 7.9(4). -/
 private theorem symmetricDegreePure_restrict {Z : Scheme.{u}} (N : Z.Modules)
     (n : ℕ) {U V : Z.Opensᵒᵖ} (i : U ⟶ V) (x : ULift.{u} (Fin n) → N.val.obj U) :
     (symmetricDegreeSheaf N n).val.map i (symmetricDegreePure N n U x) =
@@ -175,6 +183,8 @@ theorem symmetricDegreePullbackMap_affine_pure (n : ℕ)
     symmetricDegreePure_restrict]
   rfl
 
+/-- On affine opens, projectivity from finite local freeness identifies pure quotient tensors with
+pure degree sections in Proposition 7.9(4). -/
 private theorem degreeAffineUnit_tprod {Z : Scheme.{u}} (N : Z.Modules)
     (hN : IsFiniteLocallyFreeModule N) (U : Z.affineOpens) (n : ℕ)
     [Module.Projective Γ(Z, U.1) (N.val.obj (op U.1))]
@@ -188,6 +198,8 @@ private theorem degreeAffineUnit_tprod {Z : Scheme.{u}} (N : Z.Modules)
   apply Subtype.ext
   exact symPowerDegreeEquiv_tprod n x
 
+/-- Factorization through two linear equivalences transfers bijectivity to the affine pullback
+comparison in Proposition 7.9(4). -/
 private theorem linearMap_bijective_of_equiv_comparison
     {K : Type*} [Semiring K] {E F G : Type*}
     [AddCommMonoid E] [AddCommMonoid F] [AddCommMonoid G]
@@ -204,11 +216,15 @@ private theorem linearMap_bijective_of_equiv_comparison
   rw [he]
   exact (e.symm.trans q).bijective
 
+/-- Pointwise agreement on generators identifies the tuples used in the pure tensor comparison of
+Proposition 7.9(4). -/
 private theorem functionTuple_congr {ι E F : Type*} (a b : E → F)
     (h : ∀ z, a z = b z) (x : ι → E) :
     (fun i => a (x i)) = (fun i => b (x i)) :=
   funext fun i => h (x i)
 
+/-- Given the image of each unit tensor under scalar extension, compute the transported symmetric
+product with its scalar in Proposition 7.9(4). -/
 private theorem symmetricBaseChange_trans_tprod
     {K B : Type u} [CommRing K] [CommRing B] [Algebra K B]
     {Q L T : Type*} [AddCommGroup Q] [AddCommGroup L] [AddCommGroup T]
@@ -226,6 +242,8 @@ private theorem symmetricBaseChange_trans_tprod
   exact functionTuple_congr (fun z => e.toLinearMap ((1 : B) ⊗ₜ[K] z)) k he x
 
 
+/-- For finite locally free inputs and affine opens related by inverse image containment, scalar
+extension proves bijectivity in Proposition 7.9(4). -/
 private theorem symmetricDegreePullbackMap_affine_bijective
     (hM : IsFiniteLocallyFreeModule M) (n : ℕ)
     (U : X.affineOpens) (V : Y.affineOpens) (inside : V.1 ≤ f ⁻¹ᵁ U.1) :
@@ -300,6 +318,8 @@ private theorem symmetricDegreePullbackMap_affine_bijective
 
 
 
+/-- For quasi-coherent modules, bijectivity on affine sections detects the local isomorphism
+required by Proposition 7.9(4). -/
 private theorem degreeAffineRestriction_isIso {Z : Scheme.{u}}
     {P Q : Z.Modules} (a : P ⟶ Q)
     (hP : IsQuasiCoherentModule P) (hQ : IsQuasiCoherentModule Q)
@@ -349,6 +369,8 @@ def symmetricDegreePullbackIso (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
   asIso (symmetricDegreePullbackMap f M n)
 
 
+/-- Evaluate the adjoint of a module map after the pullback unit to compare sections on inverse
+images in Proposition 7.9(4). -/
 private theorem modulePullbackAdjoint_apply {E : X.Modules} {T : Y.Modules}
     (a : (pullback f).obj E ⟶ T) (U : X.Opensᵒᵖ) (x : E.val.obj U) :
     (((pullbackPushforwardAdjunction f).homEquiv E T) a).val.app U x =
@@ -358,12 +380,16 @@ private theorem modulePullbackAdjoint_apply {E : X.Modules} {T : Y.Modules}
   rfl
 
 
+/-- The pullback adjunction recovers the direct-image degree map used to test compatibility with
+inclusion in Proposition 7.9(4). -/
 private theorem symmetricDegreePullbackMap_adjoint (n : ℕ) :
     ((pullbackPushforwardAdjunction f).homEquiv _ _) (symmetricDegreePullbackMap f M n) =
       symmetricDegreePullbackDirectMap f M n :=
   ((pullbackPushforwardAdjunction f).homEquiv _ _).apply_symm_apply _
 
 
+/-- On pure products the direct-image comparison applies the pullback unit factorwise, giving the
+generator test for Proposition 7.9(4). -/
 private theorem symmetricDegreePullbackDirectMap_pure (n : ℕ) (U : X.Opensᵒᵖ)
     (x : ULift.{u} (Fin n) → M.val.obj U) :
     (symmetricDegreePullbackDirectMap f M n).val.app U (symmetricDegreePure M n U x) =
@@ -393,6 +419,8 @@ theorem symmetricDegreeAlgebraPullbackDirect_ι (U : X.Opensᵒᵖ) (m : M.val.o
 
 attribute [irreducible] symmetricDegreeAlgebraPullbackDirect
 
+/-- Transfer a commuting direct-image square across the adjunction to compare the two pullback
+composites in Proposition 7.9(4). -/
 private theorem adjointSquare {C D : Type*} [Category C] [Category D]
     {F : C ⥤ D} {G : D ⥤ C} (adj : F ⊣ G)
     {E : C} {N T : D} (a : F.obj E ⟶ N) (j : N ⟶ T)
@@ -402,6 +430,8 @@ private theorem adjointSquare {C D : Type*} [Category C] [Category D]
   apply (adj.homEquiv E T).injective
   rw [adj.homEquiv_naturality_right, ha, hs, Equiv.apply_symm_apply]
 
+/-- If the degree and algebra maps use the same generator map, pure products give compatibility with
+degree inclusion in Proposition 7.9(4). -/
 private theorem degreeDirectSquare (N : Y.Modules) (n : ℕ)
     (q : M ⟶ (pushforward f).obj N)
     (a : SymmetricAlgebraSheaf.algebra M ⟶ (pushforwardAlgebra f).obj (SymmetricAlgebraSheaf.algebra N))
@@ -452,6 +482,8 @@ theorem symmetricDegreePullbackMap_inclusion (n : ℕ) :
       (symmetricDegreePullbackDirectMap_pure f M n)
       (symmetricDegreeAlgebraPullbackDirect_ι f M))
 
+/-- The identity pullback constraint cancels the adjunction unit on sections, giving the unit
+calculation for Proposition 7.9(4). -/
 private theorem degreePullbackId_unit_apply {Z : Scheme.{u}} (T : Z.Modules)
     (U : Z.Opensᵒᵖ) (x : T.val.obj U) :
     ((pullbackId Z).hom.app T).val.app U
@@ -488,6 +520,8 @@ theorem symmetricDegreePullbackMap_id (M : X.Modules) (n : ℕ) :
   exact degreePullbackId_unit_apply M U (x i)
 
 
+/-- Naturality of the pullback unit moves a module morphism through the section calculation for
+composition in Proposition 7.9(4). -/
 private theorem degreePullbackUnit_naturality {Z W : Scheme.{u}} (g : W ⟶ Z)
     {P Q : Z.Modules} (q : P ⟶ Q) (U : Z.Opensᵒᵖ) (x : P.val.obj U) :
     ((pullback g).map q).val.app (op (g ⁻¹ᵁ U.unop))
@@ -496,6 +530,8 @@ private theorem degreePullbackUnit_naturality {Z W : Scheme.{u}} (g : W ⟶ Z)
   exact (congrArg (fun a => a.val.app U x) ((pullbackPushforwardAdjunction g).unit.naturality q)).symm
 
 
+/-- For composable scheme maps, the inverse compositor takes the composite unit to successive units
+in Proposition 7.9(4). -/
 private theorem degreePullbackComp_inv_unit_apply {Z : Scheme.{u}}
     (f : Y ⟶ X) (g : Z ⟶ Y) (T : X.Modules) (U : X.Opensᵒᵖ) (x : T.val.obj U) :
     ((pullbackComp g f).inv.app T).val.app (op ((g ≫ f) ⁻¹ᵁ U.unop))

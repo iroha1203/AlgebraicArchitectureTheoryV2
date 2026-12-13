@@ -16,6 +16,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 attribute [local instance] independentFixedRelEmpty independentFixedPartialEmpty
 
+/-- Use equality of the composite base maps to identify the carrier of model pullback composition
+with module transport in Theorem 8.6. -/
 private theorem pullbackCompModelCarrier {X Y Z : Scheme.{u}} {K : Theory.{u}}
     [IsEmpty K.signature.Rel] [IsEmpty K.signature.Partial]
     {n : K.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds K.signature}
@@ -48,6 +50,8 @@ theorem originalFixedSourcePullback_frame (b : P.FixedBlock) (s : (P.fixedSignat
   rw [pullbackCompModelCarrier]
   exact pullFreeFrame_composition T.hom f.left f.w a
 
+/-- Cancel the inverse comparison between compatible source frames to read the pulled fixed column
+of Theorem 8.6. -/
 private theorem fixedColumn_paste {C : Type*} [Category* C] {E M N L : C}
     (a : E ≅ M) (c : M ≅ N) (b : E ≅ N) (h : a ≪≫ c = b) (p : M ⟶ L) :
     b.hom ≫ c.inv ≫ p = a.hom ≫ p := by

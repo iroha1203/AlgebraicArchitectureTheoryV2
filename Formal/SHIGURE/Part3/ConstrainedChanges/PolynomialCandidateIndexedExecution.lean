@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
   {P : I → PolynomialDiagramSpec k} {Q : FiniteDiagramPresentation.{u}}
   {same : ∀ i, (P i).shape = Q} {X : Scheme.{u}}
 
+/-- The common presentation in Definition 8.5 locates each indexed diagram's vertex theory in the
+path quotient. -/
 private abbrev executionVertex (v : Q.Vertex) :=
   (Quotient.functor Q.NamedRelation).obj v
 
@@ -31,6 +33,8 @@ structure Diagrams (O : I → Type w) where
 variable {O : I → Type w} (N : Diagrams (X := X) (same := same) O)
   (T : OriginalTheoryIndex P Q same)
 
+/-- Use the given vertex theory equality to type the base square of an indexed comparison in
+Definition 8.5. -/
 private abbrev vertexTheoryIso (D : Σ i, O i) (v : Q.Vertex) :=
   eqToIso (N.vertexTheory D.1 D.2 v)
 

@@ -39,7 +39,8 @@ noncomputable def originalExtraRefinementCover :
     exact ⟨inferInstanceAs (Flat ((testCover U q).openCover.f r)),
       inferInstanceAs (LocallyOfFinitePresentation ((testCover U q).openCover.f r))⟩)
 
-/-- Each actual refined test is affine. -/
+/-- Refinement lemma for Theorem 8.6. Each member of the refined pullback cover is a spectrum,
+allowing the extra conditions to be tested in chart rings. -/
 theorem originalExtraRefinementCover_affine (r : (originalExtraRefinementCover U (q := q)).I₀) :
     IsAffine ((originalExtraRefinementCover U (q := q)).X r) :=
   inferInstanceAs (IsAffine (Spec ((testCover U q).X r)))

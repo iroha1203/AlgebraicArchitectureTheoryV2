@@ -20,12 +20,19 @@ variable {X : Scheme.{u}} (R : FppfCover.{u,u} X)
     (target : ∀ r : R.I₀, Marked.freeModuleSheaf (R.X r) m ≅ (Scheme.Modules.pullback (R.f r)).obj N)
     (G : ∀ r : R.I₀, Matrix.GeneralLinearGroup (Fin m) Γ(R.X r, ⊤))
 
+/-- Pull both frames from the first member to the overlap for the Proposition 7.9 matrix product. -/
 private abbrev p (r l : R.I₀) := pullback.fst (R.f r) (R.f l)
+/-- Pull the second member's frames to the same overlap for the other side of the Proposition 7.9
+product. -/
 private abbrev t (r l : R.I₀) := pullback.snd (R.f r) (R.f l)
 
+/-- Take the canonical fppf transitions of a quasi-coherent module for the Proposition 7.9 matrix
+test. -/
 private abbrev datum (M : X.Modules) (hM : IsQuasiCoherentModule M) :=
   (fppfModuleComparison R).obj ⟨M, hM⟩
 
+/-- Interpret the supplied invertible matrix in the two equal-rank frames for the Proposition 7.9
+overlap square. -/
 private abbrev evaluated (r : R.I₀) := (frameGL (source r) (target r) (G r)).hom
 
 /-- The literal matrix product equation in the four original pulled frames.

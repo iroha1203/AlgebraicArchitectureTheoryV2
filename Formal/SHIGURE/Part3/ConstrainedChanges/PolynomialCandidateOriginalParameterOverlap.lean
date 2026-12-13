@@ -11,6 +11,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent Polyno
 open SemanticChanges SemanticChanges.CompletionCandidates
 open RealizationFamilies PolynomialCandidatePointOverlap
 
+/-- Identify the affine test of a map over the base with its section map to restrict Definition 8.5
+columns. -/
 private theorem affineProjection_sectionMap {k : Type u} [CommRing k]
     {X Y : Over (Spec (.of k))} (f : Y ⟶ X) :
     letI := SHIGURE.globalSectionsAlgebra X
@@ -22,6 +24,8 @@ private theorem affineProjection_sectionMap {k : Type u} [CommRing k]
   change (SHIGURE.specGlobalHom (f.left ≫ X.left.toSpecΓ)).hom = f.left.appTop.hom
   exact originalAffineTest_sectionMap f.left
 
+/-- Use the rank-one source frames and the comparison of columns to prove the Proposition 7.9
+parameter square. -/
 private theorem parameterSquare_of_columns {Y : Scheme.{u}} {m : ℕ}
     {A A' B B' : Y.Modules}
     (a : A ≅ Marked.freeModuleSheaf Y 1) (b : A' ≅ Marked.freeModuleSheaf Y 1)
@@ -53,6 +57,8 @@ local notation "w" => P.parameterVertex p
 local notation "s" => P.parameterSort p
 local notation "n" => P.rank w s
 
+/-- Pull the given frame at the Definition 8.5 parameter sort to a test for reading the restricted
+column. -/
 private abbrev parameterTargetFrame {Y : Scheme.{u}} (r : cover.I₀) (f : Y ⟶ cover.X r) :=
   canonicalPulledFrame (P.rank w) (D.model r w).str.carrier (D.frame r w) f s
 
@@ -72,7 +78,11 @@ theorem parameter_pullback_matrix {Y : Scheme.{u}} (r : cover.I₀) (f : Y ⟶ c
   simp only [normalized, canonicalFreePull_matrix, D.parameter_framed_matrix]
   rfl
 
+/-- Restrict the first chart's parameter along the first overlap projection in the Proposition 7.9
+square. -/
 private abbrev parameterLeft (r l : cover.I₀) := pullback.fst (cover.f r) (cover.f l)
+/-- Use the second projection for the target column and its free line in the Proposition 7.9 overlap
+square. -/
 private abbrev parameterRight (r l : cover.I₀) := pullback.snd (cover.f r) (cover.f l)
 
 /-- The actual pullback of the local parameter and the original transition

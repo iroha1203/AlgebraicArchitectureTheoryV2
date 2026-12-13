@@ -42,7 +42,8 @@ def Graph (i : Interpretation S T) (A : Models T B) (op : Operation S.signature)
     ((renameTuple i.onSort A.obj.carrier op.arity.inputs).val.app U x) ∈
     (A.obj.interpretFormula (i.translation.operation op).graph).carrier.obj U
 
-/-- API for translating native derivations on the existing locally split cover. -/
+/-- Setting 7.1 copying soundness step. On the model's splitting cover each derivation gives a Law,
+which then holds by locality. -/
 private theorem derived_law (A : Models T B) {Γ : List T.signature.SortType}
     {p q : Formula T.signature Γ} (d : Derivation T p q) :
     A.obj.holdsLaw (⟨Γ, p, q⟩ : Law T.signature) := by
@@ -92,7 +93,8 @@ private theorem tuple_retype_apply {K L : Type u} (g : K → L) (A : L → Zaris
     (renameTuple g A Γ).val.app U a =
       Assignment.mapSorts (X := fun t => (A t).val.obj U) g a := rfl
 
-/-- API for restriction of the translated operation graph. -/
+/-- Setting 7.1 copying helper. Restriction of satisfying sections keeps a translated operation
+graph stable when constructing its sheaf map. -/
 private theorem graph_restrict (i : Interpretation S T) (A : Models T B)
     (op : Operation S.signature) {U V : (Over B)ᵒᵖ} (g : U ⟶ V)
     {x : (sheafTuple (A.obj.carrier ∘ i.onSort) op.arity.inputs).val.obj U}
@@ -113,7 +115,8 @@ private theorem graph_restrict (i : Interpretation S T) (A : Models T B)
   rw [← hn] at h'
   exact h'
 
-/-- API for mapping the translated graph by every preserving sheaf morphism. -/
+/-- Setting 7.1 copying helper. Preservation of the translated graph by a model morphism supplies
+the value comparison for its pullback. -/
 private theorem graph_map (i : Interpretation S T) {A D : Models T B}
     (h : A ⟶ D) (op : Operation S.signature) (U : (Over B)ᵒᵖ)
     {x : (sheafTuple (A.obj.carrier ∘ i.onSort) op.arity.inputs).val.obj U}
@@ -136,7 +139,8 @@ private theorem graph_map (i : Interpretation S T) {A D : Models T B}
   rw [ht]
   exact hm
 
-/-- API for mapping a translated relation or partial domain. -/
+/-- Setting 7.1 copying helper. Positivity transports membership along model maps for both
+translated relations and partial domains. -/
 private theorem predicate_map (i : Interpretation S T) {A D : Models T B}
     (h : A ⟶ D) {Γ : List S.signature.SortType}
     (p : Formula T.signature (Γ.map i.onSort)) (U : (Over B)ᵒᵖ)
@@ -157,7 +161,8 @@ private theorem predicate_map (i : Interpretation S T) {A D : Models T B}
   rw [ht]
   exact hm
 
-/-- API for the ordinary variable-renaming action on interpreted positive formulas. -/
+/-- Setting 7.1 substitution helper. Typed tuple reindexing tests satisfaction of a renamed formula
+on the original sheaf structure. -/
 private theorem mem_formula_rename
     {C : Type v} [Category.{w} C] {J : GrothendieckTopology C}
     {sig : Signature.{u}} (A : SheafStructure sig J)
@@ -217,7 +222,8 @@ private theorem mem_formula_rename
         · rfl
     rw [hs]
 
-/-- API for single valuedness of a translated term graph in a copying model. -/
+/-- Setting 7.1 copying uniqueness step. Two graph witnesses over one assignment can be compared in
+a common context by renaming the result variables. -/
 private theorem term_graph_unique (A : Models T B) {Γ : List T.signature.SortType}
     {s : T.signature.SortType} (t : Term T.signature Γ s) (U : (Over B)ᵒᵖ)
     (x : (sheafTuple A.obj.carrier Γ).val.obj U)
@@ -254,7 +260,8 @@ private theorem term_graph_unique (A : Models T B) {Γ : List T.signature.SortTy
       exact hz
   exact hl U hyp
 
-/-- API for the unique-choice principle for the actual sheaf interpretation of term graphs. -/
+/-- Setting 7.1 copying existence step. Definedness gives local graph witnesses whose uniqueness
+lets them glue to the section used for evaluation. -/
 private theorem term_graph_exists_unique (A : Models T B)
     {Γ : List T.signature.SortType} {s : T.signature.SortType}
     (t : Term T.signature Γ s) (U : (Over B)ᵒᵖ)
@@ -424,7 +431,8 @@ private theorem pullback_graph_iff (i : Interpretation S T) (A : Models T B)
       exact ⟨hd, ((partial_graph i A p U x).mp hd).unique
         ((partial_graph i A p U x).mp hd).exists.choose_spec hg⟩
 
-/-- API for the atomic step of copying theory substitution. -/
+/-- Setting 7.1 copying substitution base case. Reindex the input tuple along the interpretation to
+test a pulled atom by its translated formula. -/
 private theorem pullback_atomic_iff (i : Interpretation S T) (A : Models T B)
     {Γ : List S.signature.SortType} (p : Atomic S.signature Γ)
     (U : (Over B)ᵒᵖ) (a : Assignment (fun s => (A.obj.carrier (i.onSort s)).val.obj U) Γ) :
@@ -479,7 +487,8 @@ private theorem tuple_surjective {K L : Type u} (g : K → L) (A : L → Zariski
   intro s v
   exact Assignment.mapSorts_apply (X := fun t => (A t).val.obj U) g pre v
 
-/-- API for positive formulas, including sheaf-local disjunction and existential witnesses. -/
+/-- Setting 7.1 copying substitution lemma. Induction extends the atomic calculation to positive
+formulas with local witnesses, enabling pullback of Laws. -/
 private theorem pullback_formula_iff (i : Interpretation S T) (A : Models T B)
     {Γ : List S.signature.SortType} (p : Formula S.signature Γ)
     (U : (Over B)ᵒᵖ) (a : (sheafTuple (A.obj.carrier ∘ i.onSort) Γ).val.obj U) :
@@ -553,7 +562,8 @@ private theorem pullback_formula_iff (i : Interpretation S T) (A : Models T B)
                 i.onSort ((sheafTuple (A.obj.carrier ∘ i.onSort) Γ).val.map g.op a) v)))
     rw [hs]
 
-/-- API for equality of predicates from their satisfying section sets. -/
+/-- Setting 7.1 predicate helper. Equality of the underlying subpresheaves also identifies their
+locality proofs when comparing translated structures. -/
 private theorem predicate_ext {C : Type v} [Category.{w} C]
     {J : GrothendieckTopology C} {F : Sheaf J (Type u)} {P Q : SheafPredicate F}
     (h : P.carrier = Q.carrier) : P = Q := by
@@ -753,7 +763,8 @@ private theorem equivalent_formula (A : Models T B) {Γ : List T.signature.SortT
   ⟨fun ha => derived_law A h.forward.some U ha,
     fun ha => derived_law A h.backward.some U ha⟩
 
-/-- API for the carrier component of equality transport in the actual copying fiber. -/
+/-- Setting 7.1 carrier rule. Projecting a model equality to one sort computes the transport used by
+strict pullback comparisons. -/
 private theorem model_eqToHom_onSort {A D : Models T B} (h : A = D)
     (s : T.signature.SortType) :
     (eqToHom h).hom.onSort s = eqToHom (congrArg (fun M : Models T B => M.obj.carrier s) h) := by

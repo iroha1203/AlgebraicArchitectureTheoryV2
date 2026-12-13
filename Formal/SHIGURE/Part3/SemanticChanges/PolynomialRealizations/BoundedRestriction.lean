@@ -38,8 +38,8 @@ variable {S T : Signature.{u}}
 variable {R R' : Type u} [CommRing R] [CommRing R']
   [IsEmpty T.Rel] [IsEmpty T.Partial] {rank : T.SortType → ℕ}
 
-/-- API for degree restriction: renaming actual polynomial variables preserves
-any prescribed upper bound, without an injectivity or nonzero-ring premise. -/
+/-- Proposition 7.9(4) degree helper. The total degree inequality for renaming preserves the
+selected chart even when argument variables coincide. -/
 theorem rename_mem_restrictTotalDegree {I J : Type u} {n : ℕ}
     (e : I → J) {p : MvPolynomial I R}
     (hp : p ∈ MvPolynomial.restrictTotalDegree I R n) :

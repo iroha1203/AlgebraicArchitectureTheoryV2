@@ -27,7 +27,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise
 variable {k : Type u} [CommRing k]
 variable {K P Q : TensorTheory.Presentation k}
 
-/-- 元の共有primitive名を空Law shared theoryから含める。 -/
+/-- Setting 7.1 shared comparison helper. The absence of source Laws lets the prescribed primitive
+names alone define the interpretation. -/
 private def namedSharedInclusion {B : Presentation k}
     (sourceNames : Subsignature K.signature B.signature) (n : Subsignature K.signature P.signature) :
     Interpretation (sharedPrimitiveTheory sourceNames) P := sharedNameInterpretation sourceNames n
@@ -52,7 +53,8 @@ private theorem conclusion_support {P : Presentation k} {d : ProofTree P}
   all_goals aesop
 
 omit [CommRing k] in
-/-- 型付きexpressionの両shapeを揃えたHEqはsupportの等式を与える。 -/
+/-- Setting 7.1 support helper. Align both tensor shapes before comparing the declarations used by
+heterogeneously equal expressions. -/
 private theorem support_heq {P : Presentation k}
     {X Y X' Y' : TensorShape P.signature.SortType}
     {e : TensorExpression k P.signature X Y} {e' : TensorExpression k P.signature X' Y'}
@@ -60,7 +62,8 @@ private theorem support_heq {P : Presentation k}
     expressionSupport P e = expressionSupport P e' :=
   expressionSupport_eq_of_heq P hx hy he
 
-/-- named totalのsupportは、そのtarget primitive名そのものを含む。 -/
+/-- Setting 7.1 support step. The named translation contains its target operation even after arity
+transport, so retention forces that name to survive. -/
 private theorem named_total_support (sourceNames : Subsignature K.signature P.signature) (n : Subsignature K.signature Q.signature)
     (f : K.signature.Total) :
     Declaration.total (n.val.onTotal f) ∈ expressionSupport Q ((namedSharedInclusion (K := K) (B := P) sourceNames n).total f) := by
@@ -86,7 +89,8 @@ private theorem named_quantity_support (sourceNames : Subsignature K.signature P
   rw [sameSupport]
   exact Or.inr rfl
 
-/-- 元の共有比較のraw導出supportは、実preimage共有contextの単調性を導く。 -/
+/-- Setting 7.1 context lemma. Support of the representative and the shared comparison trees yields
+the inclusion needed to restrict the target shared datum. -/
 theorem retained_shared_context_le
     (i : Interpretation P Q)
     (nP : Subsignature K.signature P.signature) (nQ : Subsignature K.signature Q.signature)
@@ -120,7 +124,8 @@ theorem retained_shared_context_le
     obtain ⟨a, _⟩ := hd
     exact nomatch a
 
-/-- 元Dの2つの実preimage制限は、導出された包含に沿うnative pullbackで一致する。 -/
+/-- Theorem 7.6 tensor data lemma. Pull back along the inclusion derived from shared comparison
+support to identify the two restrictions of one diagram. -/
 theorem retained_data_along_raw_shared
     (i : Interpretation P Q)
     (nP : Subsignature K.signature P.signature) (nQ : Subsignature K.signature Q.signature)
@@ -146,7 +151,8 @@ theorem retained_data_along_raw_shared
     rw [TensorTheory.pullback_comp, scalarNames]
   exact Functor.congr_obj rows D
 
-/-- 独立した任意のrestricted native fixed model全体。その像に限定しない。 -/
+/-- Theorem 7.6 target category. Fix only the reduct on the preimage of the selected names,
+admitting independently given models of the restricted theory. -/
 abbrev TargetFixedModels (n : Subsignature K.signature P.signature) (U : Context P)
     (R : CommAlgCat.{u} k) (D : TensorStructure R K.signature) :=
   FixedModels (retainedNames (K := K) n U) R (retainedData (K := K) n U R D)
@@ -159,14 +165,16 @@ variable {k : Type u} [CommRing k]
 variable {K P Q : TensorTheory.Presentation k}
 
 omit [CommRing k] in
-/-- 元のtyped name合成をプログラム合成に接続する。 -/
+/-- Setting 7.1 substitution helper. Composing the name maps first gives a single tensor program for
+either route around a naming square. -/
 private theorem named_composition {A B C : Signature.{u}}
     (g : SignatureNames B C) (f : SignatureNames A B) :
     (Substitution.ofNames (k := k) g).comp (.ofNames f) = .ofNames (g.comp f) :=
   named_comp g f
 
 omit [CommRing k] in
-/-- retained nameの平方を、元の共有比較木が使うraw contextに適用する。 -/
+/-- Setting 7.1 support helper. Express the preimage square as equality of substitutions so that
+shared comparison trees apply to retained programs. -/
 private theorem retained_name_programs (n : Subsignature K.signature P.signature) (U : Context P) :
     (Substitution.ofNames (k := k) U.names.val).comp (.ofNames (retainedNames (K := K) n U).val) =
       (Substitution.ofNames n.val).comp (.ofNames (rawSharedContext (K := K) (B := P) n n U).names.val) :=
@@ -181,7 +189,8 @@ private theorem retained_name_sort (n : Subsignature K.signature P.signature) (U
   exact congrFun (congrArg Substitution.onSort (retained_name_programs (K := K) n U)) s
 
 omit [CommRing k] in
-/-- sort-map equalityに沿うプログラム輸送は、その宣言supportを変えない。 -/
+/-- Setting 7.1 typing helper. Rewriting the sort map in an operation's input and output shapes
+leaves its support available for restriction. -/
 private theorem transported_program_support {S : Type u} {Q : Presentation k}
     (a : Arity S) {f g : S → Q.signature.SortType} (hs : f = g)
     (e : TensorExpression k Q.signature (.arguments (a.inputs.map f)) (.sort (f a.output))) :
@@ -234,19 +243,22 @@ private theorem original_shared_supported
       exact nomatch l
 
 omit [CommRing k] in
-/-- 名前包含へのpostcomposeで一致するプログラムは、元の署名でも一致する。 -/
+/-- Setting 7.1 cancellation helper. Injectivity of a subsignature lets ambient program equalities
+descend to the selected vocabulary. -/
 private theorem cancel_named_postcomposition {A B C : Signature.{u}} (n : Subsignature B C)
     {i j : Substitution k A B}
     (same : (Substitution.ofNames n.val).comp i = (Substitution.ofNames n.val).comp j) : i = j :=
   Substitution.ofNames_comp_cancel n same
 
-/-- 空Lawの実retained sourceから選択presentationへの名前付き解釈。 -/
+/-- Setting 7.1 retained interpretation. The shared preimage has no Laws, so its inclusion needs
+only the names selected by the context. -/
 def retainedNameInterpretation (n : Subsignature K.signature P.signature) (U : Context P) :
     Interpretation (rawSharedContext (K := K) (B := P) n n U).selected U.selected where
   toSubstitution := Substitution.ofNames (retainedNames (K := K) n U).val
   lawProof l := nomatch l
 
-/-- 名前付きモデルpullback後の忘却は、全native named reductそのもの。 -/
+/-- Theorem 7.6 reduct helper. Identifying the substitution with the named program computes the
+underlying functor on models and all their maps. -/
 private theorem forget_named_model_pullback {A B : Presentation k} (i : Interpretation A B)
     (n : Subsignature A.signature B.signature)
     (programs : i.toSubstitution = Substitution.ofNames n.val) (R : CommAlgCat.{u} k) :
@@ -580,7 +592,8 @@ private def totalWitness (i : TensorTheory.Specified.Interpretation P Q)
   total f := w.total f
   quantity q := w.quantity q
 
-/-- 原木supportも、同じselected total names上でfieldwiseに読む。 -/
+/-- Setting 7.1 support conversion. Reuse the total and quantity branches of the specified
+comparison trees in the ordinary tensor context argument. -/
 private theorem totalTrees (i : TensorTheory.Specified.Interpretation P Q)
     (nP : Subsignature K P.signature) (nQ : Subsignature K Q.signature)
     (U : TensorTheory.Specified.Context P) (V : TensorTheory.Specified.Context Q)
@@ -822,7 +835,8 @@ private theorem signatureNames_ext {S T : Signature.{u}} {f g : SignatureNames S
 
 variable {K : Signature.{u}} {P Q : TensorTheory.Specified.Presentation k}
 
-/-- 原Dの全relation/domain/valueを保持した実preimage間のdata合成等式。 -/
+/-- Theorem 7.6 specified data lemma. Support of programs and preservation of relation and partial
+names align both restrictions of the shared diagram. -/
 theorem retained_data_along_raw_shared
     (i : TensorTheory.Specified.Interpretation P Q)
     (nP : Subsignature K P.signature) (nQ : Subsignature K Q.signature)

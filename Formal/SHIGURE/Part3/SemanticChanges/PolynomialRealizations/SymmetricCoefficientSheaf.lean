@@ -47,6 +47,8 @@ def symmetricCoefficientPure (E F : X.Modules) (d : ℕ) (i : Fin (d+1))
     ((symmetricDegreeBoundedInclusion E d i).val.app U
       (symmetricDegreePure (dualModule E) i.val U x))
 
+/-- Finite local freeness of the module passes to each symmetric degree and then to the bounded sum
+in Proposition 7.9(3). -/
 private theorem finiteDegreeSum_finiteLocallyFree (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (d : ℕ) :
     IsFiniteLocallyFreeModule (∐ fun i : ULift.{u} (Fin (d+1)) => symmetricDegreeSheaf M i.down.val) :=

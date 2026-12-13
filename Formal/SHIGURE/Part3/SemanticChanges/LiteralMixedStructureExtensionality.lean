@@ -18,9 +18,8 @@ namespace SHIGURE.SemanticChanges.LiteralMixed
 
 open CategoryTheory SharedPrimitiveNames
 
-/-- API for `Structure.Graph`: after identifying carrier families, equality
-of a total function gives heterogeneous equality of its complete graph. This
-supports the additional map-symbol case of Construction 7.5 extensionality. -/
+/-- Theorem 7.6 extensionality helper. Identifying carriers turns agreement of total operations into
+graph agreement for the added map symbols. -/
 private theorem total_graph_heq_of_total_heq {S : Signature.{u}}
     (U V : Structure S) (carriers : U.carrier = V.carrier) (t : S.Total)
     (same : HEq (U.total t) (V.total t)) :
@@ -37,9 +36,8 @@ private theorem total_graph_heq_of_total_heq {S : Signature.{u}}
       rw [Structure.graph_total_iff, Structure.graph_total_iff]
       exact Iff.of_eq (congrArg (fun g => g xs = y) values)
 
-/-- API for `Structure.eq_of_graphs`: heterogeneous equalities of all full
-primitive predicates determine a structure after its carrier identification.
-This preserves partial values on every input in their original domain. -/
+/-- Theorem 7.6 reconstruction helper. After aligning carriers, primitive predicate and graph
+comparisons supply the inputs to structure extensionality. -/
 private theorem eq_of_primitive_heqs {S : Signature.{u}}
     (U V : Structure S) (carriers : U.carrier = V.carrier)
     (relations : ∀ r, HEq (U.relation r) (V.relation r))
@@ -61,9 +59,8 @@ private theorem eq_of_primitive_heqs {S : Signature.{u}}
 
 variable {K : Signature.{u}} {P Q : ClosedFixedTheory K}
 
-/-- API for the literal mixed signature: the full endpoint reducts identify
-all three summands of each relation predicate. The fixed reduct equality is
-obtained from their common fixed-name inclusion by the main theorem. -/
+/-- Construction 7.5 relation case. Each relation belongs to a source, target or shared reduct,
+whose equality supplies the corresponding predicate comparison. -/
 private theorem relations_heq_of_endpoint_reducts
     (f : P ⟶ Q) (U V : Structure (signature P Q f))
     (carriers : U.carrier = V.carrier)
@@ -85,9 +82,8 @@ private theorem relations_heq_of_endpoint_reducts
       (relation_eq_of_fixed (rightNames P Q f).val V.carrier U V
         carriers rfl right c.val)
 
-/-- API for the literal mixed signature: the full endpoint reducts identify
-all three summands of each partial-domain predicate. The fixed reduct equality is
-obtained from their common fixed-name inclusion by the main theorem. -/
+/-- Construction 7.5 domain case. The three reduct equalities determine every partial domain on the
+aligned carriers before comparing values. -/
 private theorem domains_heq_of_endpoint_reducts
     (f : P ⟶ Q) (U V : Structure (signature P Q f))
     (carriers : U.carrier = V.carrier)
@@ -109,9 +105,8 @@ private theorem domains_heq_of_endpoint_reducts
       (domain_eq_of_fixed (rightNames P Q f).val V.carrier U V
         carriers rfl right c.val)
 
-/-- API for `Structure.Graph` on the literal mixed signature: the fixed
-and both independent endpoint reducts recover every original total
-graph with all its input positions and result values. -/
+/-- Construction 7.5 total case. Reduct equality determines the graphs of the original operations,
+leaving the added state maps to be checked separately. -/
 private theorem original_total_graph_heq_of_endpoint_reducts
     (f : P ⟶ Q) (U V : Structure (signature P Q f))
     (carriers : U.carrier = V.carrier)
@@ -135,9 +130,8 @@ private theorem original_total_graph_heq_of_endpoint_reducts
       (graph_eq_of_fixed (rightNames P Q f).val V.carrier U V
         carriers rfl right (.total c.val))
 
-/-- API for `Structure.Graph` on the literal mixed signature: the fixed
-and both independent endpoint reducts recover every original partial
-graph with all its input positions and result values. -/
+/-- Construction 7.5 partial case. Reading the appropriate reduct graph compares outputs on defined
+inputs without choosing default values. -/
 private theorem partial_graph_heq_of_endpoint_reducts
     (f : P ⟶ Q) (U V : Structure (signature P Q f))
     (carriers : U.carrier = V.carrier)
@@ -161,9 +155,8 @@ private theorem partial_graph_heq_of_endpoint_reducts
       (graph_eq_of_fixed (rightNames P Q f).val V.carrier U V
         carriers rfl right (.partialOp c.val))
 
-/-- API for `Structure.Graph` on the literal mixed signature: the fixed
-and both independent endpoint reducts recover every original quantity
-graph with all its input positions and result values. -/
+/-- Construction 7.5 quantity case. The endpoint and shared reducts supply graph comparisons even
+when the result belongs to a shared value sort. -/
 private theorem quantity_graph_heq_of_endpoint_reducts
     (f : P ⟶ Q) (U V : Structure (signature P Q f))
     (carriers : U.carrier = V.carrier)

@@ -227,7 +227,8 @@ open scoped TensorProduct
 
 variable {k : Type u} [CommRing k] {P : Presentation k} {K : Signature.{u}}
 
-/-- 等しいnative tensor structure間の輸送はcarrier上では恒等写像とHEq。 -/
+/-- Setting 7.1 tensor helper. Heterogeneous equality compares a transported sort map with the
+identity while its two carrier types still differ. -/
 private theorem tensor_eq_to_hom_on_sort_heq {R : Type u} [CommRing R]
     {X Y : TensorStructure R K} (h : X = Y) (s : K.SortType) :
     HEq ((eqToHom h).onSort s)
@@ -235,7 +236,8 @@ private theorem tensor_eq_to_hom_on_sort_heq {R : Type u} [CommRing R]
   cases h
   rfl
 
-/-- 元のnative scalar unitは、元dataのunitと全共有還元で可換する。 -/
+/-- Theorem 7.6 fixed unit square. The model's prescribed reduct equality aligns the scalar unit on
+the model with the one on shared data. -/
 theorem fixed_coefficient_unit_reduct_square
     (names : Subsignature K P.signature) (R : CommAlgCat.{u} k)
     (data : TensorStructure R K) (A : FixedModels (P := P) names R data) :

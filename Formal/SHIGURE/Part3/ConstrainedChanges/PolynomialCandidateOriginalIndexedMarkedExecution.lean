@@ -32,6 +32,8 @@ def namesAtArity (R : RankedLabels (I := I)) (n : ℕ) : I ⥤ Type u where
     funext p
     exact Subtype.ext (congrFun (R.labels.map_comp f g) p.val)
 
+/-- For Definition 8.5, keep the two families of mark names distinct as the translation groupoid
+acts on each. -/
 private def sumNames (A B : I ⥤ Type u) : I ⥤ Type u where
   obj i := A.obj i ⊕ B.obj i
   map f := Sum.map (A.map f) (B.map f)
@@ -90,6 +92,8 @@ theorem combinePins_respectsIndex (J : OriginalTheoryIndex P Q same)
   | inl p => exact ha D E φ n v p
   | inr p => exact hb D E φ n v p
 
+/-- Use the declared arity equality to read the original sort when checking Definition 8.5 index
+compatibility. -/
 private theorem fromRankedPins_position (names : Q.Vertex → RankedLabels (I := I))
     (pin : ∀ (D : Σ i, O i) (v : Q.Vertex) (p : (names v).labels.obj D.1),
       PolynomialCandidateNativePins.Points (Marked.freeModuleSheaf X ((names v).rank D.1 p))
@@ -122,23 +126,33 @@ theorem fromRankedPins_respectsIndex (J : OriginalTheoryIndex P Q same)
 
 variable (J : OriginalDiagramIndex P Q same) (T : Over (Spec (.of k)))
 
+/-- For Theorem 8.6, place each paired fppf chart family on the common shape to read its descended
+marks. -/
 private abbrev charts :
     Diagrams (X := T.left) (P := P) (same := same)
       (fun i => Σ C : FppfCover.{u,u} T.left, RawPairwiseGL (P i) T C) :=
   ofPairedCharts (P := P) (same := same) T
 
+/-- Use Definition 8.5 rank preservation to register the full shared frame at each source incidence.
+-/
 private def sharedSourcePins : NamedPins (charts (P := P) (same := same) T) :=
   fromRankedPins (fun v => J.sharedSource.toRankedLabels J.rank_map v)
     (fun D v p => sharedSourcePinValue (same D.1) D.2.2 v p)
 
+/-- For Definition 8.5, index each interpreted target frame by its own incidence and preserved rank.
+-/
 private def sharedTargetPins : NamedPins (charts (P := P) (same := same) T) :=
   fromRankedPins (fun v => J.sharedTarget.toRankedLabels J.rank_map v)
     (fun D v p => sharedTargetPinValue (same D.1) D.2.2 v p)
 
+/-- Use the fixed block ranks of Definition 8.5 to include every column of each descended
+identification. -/
 private def fixedPins : NamedPins (charts (P := P) (same := same) T) :=
   fromRankedPins (fun v => J.fixed.toRankedLabels J.rank_map v)
     (fun D v p => fixedPinValue (same D.1) D.2.2 v p)
 
+/-- For Definition 8.5, encode each retained section as a map from a rank-one source with its
+indexed name. -/
 private def parameterPins : NamedPins (charts (P := P) (same := same) T) :=
   fromRankedPins (fun v => ⟨J.parameter.toFunctor v, fun _ _ => 1, fun _ _ => rfl⟩)
     (fun D v p => parameterPinValue (same D.1) D.2.2 v p)

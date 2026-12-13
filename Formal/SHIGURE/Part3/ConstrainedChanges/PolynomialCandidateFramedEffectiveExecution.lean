@@ -46,7 +46,8 @@ theorem gluedDiagram_frames (z : P.shape.Vertex) (s : (P.signature z).SortType)
           (affineAtlasCover U) (B.native.vertex z) r s = B.frame r z s :=
   (B.exists_globalFrames law shared common).choose_spec.2 z s h r
 
-/-- The original path relations descend unchanged. -/
+/-- Descent lemma for Theorem 8.6. The relations on descended native paths allow the glued diagram
+to be read on the original execution quotient. -/
 theorem gluedDiagram_relations :
     (B.gluedDiagram (T := T) (U := U) law shared marks fixed common sections).OriginalRelations :=
   B.native.descendedPaths_respectsRelations law

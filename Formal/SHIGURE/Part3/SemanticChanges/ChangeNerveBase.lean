@@ -48,7 +48,8 @@ def changeNerveGlueObj {n : ℕ} (X : ChangeNervePair C n) :
 
 variable {C}
 
-/-- Read any long edge without imposing invertibility. -/
+/-- Theorem 7.7 edge accessor. An ordinal inequality picks out the composite in the underlying
+diagram, including the identity for equal indices. -/
 def changeNerveEdge {n : ℕ} (X : ChangeNerveGroupoid C n)
     (i j : Fin (n + 1)) (h : i ≤ j) : X.of.obj i ⟶ X.of.obj j :=
   X.of.map (homOfLE h)

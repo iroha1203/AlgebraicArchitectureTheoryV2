@@ -454,7 +454,8 @@ def totalSignature (K : Signature.{u}) : Signature.{u} where
   relInputs r := nomatch r
   partialArity p := nomatch p
 
-/-- 元の全primitiveとそのarityを保持する空Law presentation。 -/
+/-- Setting 7.1 shared presentation. Retain every arity and specified partial name with an empty Law
+family so arbitrary shared diagrams can be read. -/
 def presentation (K : Signature.{u}) : Presentation k where
   totalTheory := {
     signature := totalSignature K
@@ -467,7 +468,8 @@ def presentation (K : Signature.{u}) : Presentation k where
   partialArity := K.partialArity
 
 omit [CommRing k] in
-/-- 定義上、全relation/domain/value vocabularyは元のKそのもの。 -/
+/-- Setting 7.1 signature check. Recombining the total vocabulary with the original relation and
+partial fields lets the reduct use the given diagram type. -/
 theorem signature_eq (K : Signature.{u}) : (presentation (k := k) K).signature = K := by
   cases K
   rfl
@@ -596,12 +598,14 @@ theorem namesInterpretation_scalarSubstitution (n : SignatureNames K P.signature
   · rfl
   · rfl
 
-/-- 係数を変えた包含は既存のnative named substitutionそのもの。 -/
+/-- Setting 7.1 scalar helper. A translation by included names specializes to the named substitution
+needed for the fixed reduct at each algebra. -/
 theorem inclusion_scalarSubstitution (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) :
     (inclusion n).substitution.mapScalars (algebraMap k R) = fixedNamesSubstitution n R :=
   namesInterpretation_scalarSubstitution n.val R
 
-/-- 空Lawモデル性を忘れると元の任意の共有native diagramへ戻る。 -/
+/-- Theorem 7.6 shared data functor. Forget model properties of the Law-free presentation to compare
+pullbacks directly as diagrams on the original signature. -/
 def forget (K : Signature.{u}) (R : CommAlgCat.{u} k) :
     Models (presentation (k := k) K) R ⥤ TensorDomainStructure.Diagrams R K :=
   (modelProperty (presentation K) R).ι
@@ -650,7 +654,8 @@ theorem inclusion_forget (n : Subsignature K P.signature) (R : CommAlgCat.{u} k)
     pullback (inclusion n) R ⋙ forget K R = fixedReduct (P := P) n R :=
   namesInterpretation_forget n.val R
 
-/-- The original injective shared-primitive square. -/
+/-- Setting 7.1 pullback criterion. Program comparison and the two name equalities ensure that
+pulling back preserves the prescribed shared reduct. -/
 theorem fixedPullbackSquare (i : Interpretation P Q)
     (sourceNames : Subsignature K P.signature) (targetNames : Subsignature K Q.signature)
     (program : TensorTheory.ComparisonWitness
@@ -881,7 +886,8 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 open CategoryTheory CategoryTheory.Bicategory Opposite
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
-/-- StrongTransの2つのdata欄を比較する最小の局所補題。 -/
+/-- Setting 7.1 transformation helper. Equality of components and heterogeneous equality of
+naturality cells suffice to compare the coefficient and reduct routes. -/
 private theorem strong_trans_data_ext {I : Type j} [Category.{h} I]
     {F G : I ⥤ Cat.{v,u}}
     (α β : F.toPseudoFunctor' ⟶ G.toPseudoFunctor')
@@ -979,7 +985,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h} J]
 
-/-- 全indexの元の共有還元は、実際のtotal native係数拡大と可換する。 -/
+/-- Theorem 7.6 total coefficient lemma. Shared comparisons for representatives of the index arrows
+let fiberwise scalar compatibility assemble over the entire diagram. -/
 theorem fixed_total_coefficient_square
     (E : J ⥤ Presentation k) (names : ∀ i, Subsignature K (E.obj i).signature)
     (rep : ∀ {i l : J}, (i ⟶ l) → Interpretation (E.obj i) (E.obj l))

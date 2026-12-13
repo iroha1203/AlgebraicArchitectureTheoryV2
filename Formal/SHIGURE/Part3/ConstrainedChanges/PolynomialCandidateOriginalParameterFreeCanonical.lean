@@ -11,6 +11,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
 open AlgebraicGeometry CategoryTheory SchemeDescent
 open RealizationFamilies
 
+/-- Use the two frame factorizations through one test to identify the canonical Proposition 7.9 line
+transition. -/
 private theorem frameTransition_canonical {C : Type*} [Category* C]
     {A B A' B' U V : C} (a : A ≅ U) (b : B ≅ U) (c : V ≅ U)
     (e : A' ≅ V) (f : B' ≅ V) (p : A' ⟶ A) (q : B' ⟶ B)

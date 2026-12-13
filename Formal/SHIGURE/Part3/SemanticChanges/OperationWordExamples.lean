@@ -97,7 +97,8 @@ inductive SplitOperation where
   | apply (u : R)
   | compact (t : R)
 
-/-- A single state sort for the split ledger. -/
+/-- Example 7.3 alphabet. One state sort makes both split ledger generators loops so their words can
+mix updates and compactions. -/
 inductive SplitSort (R : Type u) : Type u where
   | state
 
@@ -120,7 +121,8 @@ def split (lam μ : R) : @PartialSystem (SplitSort R) (splitQuiver R) where
     | .apply u => (x.1 + lam * u, x.2 + (1 - lam) * u)
     | .compact t => (x.1 + μ * t, x.2 - μ * t)
 
-/-- The indivisible state system. -/
+/-- Example 7.3 target system. A parameter acts by total addition on a single balance, giving the
+execution semantics for translated updates. -/
 def atomic : @PartialSystem (AtomicSort R) (atomicQuiver R) where
   State _ := R
   step u x := Part.some (x + u)
@@ -136,7 +138,8 @@ def translation : @WordTranslation (SplitSort R) (AtomicSort R) (splitQuiver R) 
 def projection (lam μ : R) : StateMap (translation R) (split R lam μ) (atomic R) where
   mapState _ x := x.1 + x.2
 
-/-- The split-ledger observation is the total balance. -/
+/-- Example 7.3 observation. Summing the two balances makes compaction invisible and agrees with the
+atomic read after projection. -/
 def splitRead (x : R × R) : R := x.1 + x.2
 
 /-- The indivisible-ledger observation is its sole stored balance. -/
@@ -157,7 +160,8 @@ theorem translation_apply_parameter (u : R) :
 theorem projection_observes (lam μ : R) (x : R × R) :
     atomicRead R ((projection R lam μ).mapState SplitSort.state x) = splitRead R x := rfl
 
-/-- Both ledger generators satisfy Equation (7.1). -/
+/-- Example 7.3 simulation step. The split weights add to one and the compaction shifts cancel,
+giving the execution clauses of (7.1). -/
 theorem projection_forward (lam μ : R) : ForwardSimulation (projection R lam μ) := by
   intro s t e x hx
   cases e with

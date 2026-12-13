@@ -76,7 +76,8 @@ variable {A B : FixedCopyingModel names data}
 def mk (f : A.model ⟶ B.model) (fixed : FixesCarriers A B f) : Hom A B :=
   ⟨InducedCategory.homMk f, fixed⟩
 
-/-- Read the whole original copying model arrow. -/
+/-- Theorem 7.6 copying accessor. Forget the fixed reduct condition to use the underlying sheaf
+model morphism in primitive preservation equations. -/
 def modelHom (f : Hom A B) : A.model ⟶ B.model := f.val.hom
 
 /-- Each fixed arrow retains its actual shared-carrier identities. -/

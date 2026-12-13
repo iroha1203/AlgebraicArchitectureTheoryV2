@@ -124,7 +124,8 @@ noncomputable def RuleCandidate.eval {S : RuleShape.{u}} {R : RuleData.{u,v} S}
     {i : S.TypeName} (e : RuleCandidate R i) : R.Data i :=
   Classical.choose e.property
 
-/-- Evaluation API for candidates. -/
+/-- Evaluation lemma for Definition 8.1. The witness that a closed expression is defined justifies
+using its chosen value in the soundness induction of Proposition 8.2. -/
 theorem RuleCandidate.evaluates {S : RuleShape.{u}} {R : RuleData.{u,v} S}
     {i : S.TypeName} (e : RuleCandidate R i) : RuleEvaluates e.val e.eval :=
   Classical.choose_spec e.property
@@ -214,7 +215,8 @@ structure RuleVertex {S : RuleShape.{u}} {R : RuleData.{u,v} S}
     [Groupoid.{w} (R.Data S.outputType)] (G : RuleComparisonGraph R) where
   candidate : RuleCandidate R S.outputType
 
-/-- The comparison graph of Definition 8.1. -/
+/-- Quiver for Definition 8.1. The specified generators between output candidates supply the edges
+from which the free comparison groupoid is built. -/
 instance ruleVertexQuiver {S : RuleShape.{u}} {R : RuleData.{u,v} S}
     [Groupoid.{w} (R.Data S.outputType)] (G : RuleComparisonGraph R) : Quiver (RuleVertex G) :=
   ⟨fun e f => G.Edge e.candidate f.candidate⟩
@@ -301,7 +303,8 @@ theorem RuleMap.evaluates {S : RuleShape.{u}} {R R' : RuleData.{u,v} S}
         (fun j => f.expression (arguments j)) (fun j => f.onData _ (values j))
         ih (f.domain_mem r ⟨(p, values), defined⟩)
 
-/-- Transport of candidates preserves definedness. -/
+/-- Transport for Definition 8.1. Preservation of rule domains and interpretation sends the
+evaluation witness to one for the transported expression. -/
 def RuleMap.candidate {S : RuleShape.{u}} {R R' : RuleData.{u,v} S}
     (f : RuleMap R R') {i : S.TypeName} (e : RuleCandidate R i) : RuleCandidate R' i :=
   ⟨f.expression e.val, ⟨f.onData i e.eval, f.evaluates e.evaluates⟩⟩

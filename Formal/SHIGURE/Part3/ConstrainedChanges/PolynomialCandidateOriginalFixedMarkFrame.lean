@@ -16,7 +16,8 @@ def freeRankIso (X : Scheme.{u}) {m n : ℕ} (h : n = m) :
     Marked.freeModuleSheaf X m ≅ Marked.freeModuleSheaf X n :=
   (eqToIso (congrArg (Marked.freeModuleSheaf X) h)).symm
 
-/-- The canonical pullback of a single free frame. -/
+/-- Frame construction for Proposition 7.9. The pullback isomorphism for a free sheaf of the
+prescribed rank identifies the source of the transported frame. -/
 abbrev pullFreeFrame {X Y : Scheme.{u}} (f : Y ⟶ X) {n : ℕ} {A : X.Modules}
     (a : Marked.freeModuleSheaf X n ≅ A) :
     Marked.freeModuleSheaf Y n ≅ (Scheme.Modules.pullback f).obj A :=
@@ -35,6 +36,8 @@ theorem pullFixedRankIso {X Y : Scheme.{u}} (f : Y ⟶ X) {m n : ℕ}
     Functor.mapIso_symm, Iso.trans_hom, Iso.symm_hom, Iso.trans_inv, Iso.symm_inv,
     Category.assoc, Iso.hom_inv_id_assoc]
 
+/-- Use agreement of the two source frames under comparison to simplify the local fixed mark formula
+in Theorem 8.6. -/
 private theorem fixedMarkFrame_paste {C : Type*} [Category* C] {U V A B E : C}
     (a : U ≅ A) (b : U ≅ B) (e : A ≅ B) (h : U ≅ V) (t : V ≅ E)
     (read : a ≪≫ e = b) : e ≪≫ b.symm ≪≫ h ≪≫ t = a.symm ≪≫ h ≪≫ t := by
@@ -50,8 +53,12 @@ local notation "F" => PolynomialCandidateOriginalFixed.sheafModel (P.fixedData f
 local notation "ρ" => P.fixedRank f
 local notation "w" => P.fixedVertex f
 
+/-- Use absence of relations in the fixed signature to form the prescribed source frame in
+Definition 8.5. -/
 local instance sourceRelEmpty : IsEmpty (P.fixedSignature f).emptyTheory.signature.Rel :=
   show IsEmpty (P.fixedSignature f).Rel from inferInstance
+/-- Use the absence of partial primitives to pull back the prescribed polynomial source model of
+Definition 8.5. -/
 local instance sourcePartialEmpty : IsEmpty (P.fixedSignature f).emptyTheory.signature.Partial :=
   show IsEmpty (P.fixedSignature f).Partial from inferInstance
 
@@ -61,9 +68,13 @@ def originalFixedFrame (s : (P.fixedSignature f).SortType) :
     Marked.freeModuleSheaf T.left (ρ s) ≅ (originalFixedSource P T f).str.carrier s :=
   canonicalPulledFrame ρ (F).str.carrier (PolynomialCandidateOriginalFixed.frame (P.fixedData f)) T.hom s
 
+/-- Use pullback coherence and affine factorization to compare both fixed sources on each chart in
+Theorem 8.6. -/
 private def fixedSourceAffineComparison (r : cover.I₀) :=
   (F).pullbackCompIso T.hom (cover.f r) ≪≫ (factorModelIso F (cover.f r ≫ T.hom)).symm
 
+/-- Use frame composition and affine factorization to read the fixed mark in its source frame in
+Theorem 8.6. -/
 private theorem fixedSourceFrame_factors (r : cover.I₀) (s : (P.fixedSignature f).SortType) :
     letI : Algebra k Γ(cover.X r, ⊤) :=
       SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)

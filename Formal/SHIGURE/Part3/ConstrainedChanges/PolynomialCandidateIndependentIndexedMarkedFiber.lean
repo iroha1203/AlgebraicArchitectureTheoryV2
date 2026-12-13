@@ -19,6 +19,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     (read : ∀ i, O i → {A : IndependentMarkedDiagram (P i) T // A.OriginalRelations})
     (D E : Σ i, O i) (φ : D.1 ⟶ E.1)
 
+/-- Place both lawful readings of Definition 8.5 on the common shape to form the comparison fiber
+over a translation. -/
 private abbrev diagrams := ofIndependentDiagrams (alignment := same) read
 
 local notation "A" => Subtype.val (read (Sigma.fst D) (Sigma.snd D))
@@ -35,9 +37,13 @@ abbrev independentIndexedMarkNames :=
 abbrev independentIndexedPins (name : independentIndexedMarkNames J read D) :=
   independentCanonicalIndexedPin J read φ D.2 E.2 name.1 name.2.1 name.2.2
 
+/-- Select independent comparisons with the specified index before enforcing the named maps of
+Definition 8.5. -/
 private abbrev NativeIndexFiber :=
   {W : Comparison (diagrams (same := same) read) J.theory D E // W.index = φ}
 
+/-- Use the shape alignment to recover indexed comparisons from independent whole isomorphisms over
+a given arrow in Theorem 8.6. -/
 private def nativeFiberEquiv :
     IndependentWholeAtIndex J.theory φ A B lawA lawB ≃ NativeIndexFiber J read D E φ :=
   (independentWholeAtIndexEquiv J.theory φ A B lawA lawB).trans
@@ -47,6 +53,8 @@ private def nativeFiberEquiv :
         left_inv := fun _ => Subtype.ext rfl
         right_inv := fun W => Subtype.ext (Comparison.ext W.property.symm rfl) })
 
+/-- Use surjectivity of the vertex alignment to match all original pin equations with indexed
+preservation in Theorem 8.6. -/
 private theorem originalPins_iff_native (W : IndependentWholeAtIndex J.theory φ A B lawA lawB) :
     (∀ p, independentIndexedPinEquation J read φ D.2 E.2 (independentIndexedPins J read D E φ p) W) ↔
       PreservesNamedPins (diagrams (same := same) read) J.theory (independentNamedPins J read)
@@ -64,10 +72,14 @@ abbrev IndependentNativeMarkedHom :=
   {W : Comparison (diagrams (same := same) read) J.theory D E //
     PreservesNamedPins (diagrams (same := same) read) J.theory (independentNamedPins J read) W}
 
+/-- Restrict the chosen translation fiber to the comparisons preserving all independent names of
+Definition 8.5. -/
 private abbrev MarkedNativeIndexFiber :=
   {W : NativeIndexFiber J read D E φ //
     PreservesNamedPins (diagrams (same := same) read) J.theory (independentNamedPins J read) W.val}
 
+/-- Interchange the fixed-index and name-preservation conditions to identify the fiber of the marked
+Hom in Theorem 8.6. -/
 private def reassociateMarkedFiber :
     MarkedNativeIndexFiber J read D E φ ≃ {W : IndependentNativeMarkedHom J read D E // W.val.index = φ} := by
   let atIndex (W : Comparison (diagrams (same := same) read) J.theory D E) := W.index = φ

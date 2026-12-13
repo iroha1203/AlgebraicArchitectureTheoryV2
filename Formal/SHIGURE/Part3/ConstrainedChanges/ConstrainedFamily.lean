@@ -115,12 +115,14 @@ def isoExpandedEquivalence {D : Type u₂} [Groupoid.{v₂} D] (Φ : C ⥤ D) :
   counitIso := NatIso.ofComponents (fun _ => Iso.refl _) (by intros; simp)
   functor_unitIso_comp := by intros; simp
 
-/-- API for either endpoint of a change, as in Construction 8.8. -/
+/-- Index for Construction 8.8. Choosing which end to fix lets both fibers use the same evaluation
+and comparison conditions. -/
 inductive EndpointChoice
   | source
   | target
 
-/-- The actual endpoint functor from Construction 7.4. -/
+/-- Endpoint projection for Construction 8.8. The choice selects the corresponding component of each
+comparison square from Construction 7.4. -/
 def EndpointChoice.functor (p : EndpointChoice) (A : Type u₂) [Category.{v₂} A] :
     ChangeGroupoid A ⥤ ModelGroupoid A :=
   match p with
@@ -154,7 +156,8 @@ def collapseExpandedFiber {A : Type u₂} [Category.{v₂} A]
   map_id := by intros; rfl
   map_comp := by intros; rfl
 
-/-- The inverse of the first-stage fiber comparison. -/
+/-- Expansion functor for Construction 8.8. Pairing a record with its own underlying change gives
+the reverse comparison on fibers while retaining the endpoint mark. -/
 @[simps!]
 def expandEndpointFiber {A : Type u₂} [Category.{v₂} A]
     (Φ : C ⥤ ChangeGroupoid A) (p : EndpointChoice) (a : ModelGroupoid A) :

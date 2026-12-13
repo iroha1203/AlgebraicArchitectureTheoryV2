@@ -105,18 +105,21 @@ theorem changeNerveFace_edge_comp {n : ℕ} (i : Fin (n + 2))
         changeNerveEdge X i (i.succAbove k) hik :=
   (changeNerveEdge_comp X _ _ _ hji hik).symm
 
-/-- The first face forgets the first vertex and edge. -/
+/-- Theorem 7.7 face rule. Skipping vertex zero shifts every surviving index by one when reading the
+shortened chain. -/
 @[simp] theorem changeNerveFace_zero_obj_vertex {n : ℕ}
     (X : ChangeNerveGroupoid C (n + 1)) (j : Fin (n + 1)) :
     ((changeNerveFace C 0).obj X).of.obj j = X.of.obj j.succ := rfl
 
-/-- The last face forgets the last vertex and edge. -/
+/-- Theorem 7.7 face rule. Skipping the final vertex uses the initial segment inclusion, so the
+remaining indices keep their values. -/
 @[simp] theorem changeNerveFace_last_obj_vertex {n : ℕ}
     (X : ChangeNerveGroupoid C (n + 1)) (j : Fin (n + 1)) :
     ((changeNerveFace C (Fin.last (n + 1))).obj X).of.obj j = X.of.obj j.castSucc := by
   rw [changeNerveFace_obj_vertex, Fin.succAbove_last_apply]
 
-/-- A degeneracy duplicates the selected vertex. -/
+/-- Theorem 7.7 degeneracy rule. The ordinal surjection identifies adjacent indices at the insertion
+site, giving the endpoints of the new identity. -/
 @[simp] theorem changeNerveDegeneracy_obj_vertex {n : ℕ} (i : Fin (n + 1))
     (X : ChangeNerveGroupoid C n) (j : Fin (n + 2)) :
     ((changeNerveDegeneracy C i).obj X).of.obj j = X.of.obj (i.predAbove j) := rfl
