@@ -73,8 +73,8 @@ theorem SheafNaturalMap.ext_affine_tests {E F : X.Modules} {a b : SheafNaturalMa
   exact h (Spec Γ(T, U.1)) (U.property.fromSpec ≫ g)
     (modulePointPullback g U.property.fromSpec E x)
 
-/-- The top section of a pulled-back actual point is the original
-pullback adjunction unit, followed by the canonical composition constraint. -/
+/-- Proposition 7.9(4) section rule. Use the adjunction unit and pullback compositor to compute
+coordinates after changing the test scheme. -/
 theorem modulePointPullback_top {T T' : Scheme.{u}} (g : T ⟶ X) (f : T' ⟶ T)
     (E : X.Modules) (x : ModulePoint E g) :
     modulePointTopEquiv E (f ≫ g) (modulePointPullback g f E x) =

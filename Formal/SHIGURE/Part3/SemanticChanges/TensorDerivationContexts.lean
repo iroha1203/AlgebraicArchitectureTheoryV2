@@ -40,7 +40,8 @@ inductive Declaration (P : Presentation k)
 
 variable {P Q W : Presentation k}
 
-/-- All typed sorts in the boundary of an expression. -/
+/-- Setting 7.1 derivation helper. Collect the sorts of both tensor factors recursively so
+restrictions retain the types needed at each program node. -/
 def shapeSorts {S : Type u} : TensorShape S → Set S
   | .unit => ∅
   | .sort s => {s}

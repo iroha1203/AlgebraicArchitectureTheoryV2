@@ -276,8 +276,8 @@ private theorem translated_nonlaw_supported (h : RepresentativeSupported I U V)
 
 namespace RepresentativeSupported
 
-/-- API for restriction of an actual representative: every supported positive formula has supported translated syntax.
-The premises are exactly retained source syntax and the original representative's support record. -/
+/-- Setting 7.1 formula lemma. The representative's support covers every translated occurrence and
+reindexed sort of a positive formula retained at the source. -/
 theorem formula_supported (h : RepresentativeSupported I U V)
     {Γ : List P.signature.SortType} (p : Formula P.signature Γ)
     (keep : Declaration.formulaSupport p ⊆ U.declarations) :
@@ -334,8 +334,8 @@ private theorem names_formula_heq {S T : Signature.{u}} (n : SignatureNames S T)
 
 namespace RepresentativeSupported
 
-/-- API for nested restrictions: both sort paths retain the original representative's same ambient sort.
-Only context inclusions and the two original support records are used. -/
+/-- Setting 7.1 nesting helper. The two support witnesses select the same ambient sort under both
+inclusions, leaving only subtype membership proofs to identify. -/
 theorem nested_sort_square (small : RepresentativeSupported I U V)
     (large : RepresentativeSupported I Ub Vb) (hU : U ≤ Ub) (hV : V ≤ Vb)
     (s : Selected.SortName U) :
@@ -394,7 +394,8 @@ theorem nested_formula_square (small : RepresentativeSupported I U V)
     (Selected.selectFormula (erasedFormula p) keep) p (select_erasedFormula p keep)
     (nested_selected_formula_square small large hU hV (erasedFormula p) keep)
 
-/-- API for the actual selected signatures: the ordered translated contexts of the nested square agree position by position. -/
+/-- Setting 7.1 context rule. Apply the nested sort square along the argument list to align
+translated assignments even when sorts repeat. -/
 theorem nested_context_square (small : RepresentativeSupported I U V)
     (large : RepresentativeSupported I Ub Vb) (hU : U ≤ Ub) (hV : V ≤ Vb)
     (Γ : List (Selected.SortName U)) :

@@ -24,7 +24,8 @@ universe u
 
 namespace SHIGURE.Term
 
-/-- API for Part I substitution: the total evaluator reads the substituted values. -/
+/-- Proposition 7.9(4) evaluation helper. With no partial symbols, Part I substitution evaluates
+every replacement term to form the new assignment. -/
 theorem totalValue_substitute {sig : Signature.{u}} [IsEmpty sig.Partial]
     {Γ Δ : List sig.SortType} {s : sig.SortType} (t : Term sig Γ s)
     (θ : Substitution sig Γ Δ) (A : Structure sig) (e : Assignment A.carrier Δ) :
@@ -54,7 +55,8 @@ def NaturalStructure.termArgumentsPolynomial (A : NaturalStructure R sig rank)
     InputCoordinate rank Δ → MvPolynomial (InputCoordinate rank Γ) R :=
   fun p => A.termPolynomial (args p.1.2) p.2
 
-/-- API for total constructors: substitute actual argument polynomials into the primitive. -/
+/-- Proposition 7.9(4) operation rule. Substitute the typed argument coordinates into one output
+polynomial of a total symbol at the universal input. -/
 theorem NaturalStructure.termPolynomial_total (A : NaturalStructure R sig rank)
     (f : sig.Total) (args : ∀ {t}, Var (sig.totalArity f).inputs t → Term sig Γ t)
     (j : Fin (rank (sig.totalArity f).output)) :
@@ -67,7 +69,8 @@ theorem NaturalStructure.termPolynomial_total (A : NaturalStructure R sig rank)
   rw [← aeval_eq_bind₁]
   rfl
 
-/-- API for quantity constructors: quantities use the same actual argument substitution. -/
+/-- Proposition 7.9(4) quantity rule. Use the quantity's own input profile and output rank to expand
+its application by polynomial substitution. -/
 theorem NaturalStructure.termPolynomial_quantity (A : NaturalStructure R sig rank)
     (q : sig.Quantity) (args : ∀ {t}, Var (sig.quantityArity q).inputs t → Term sig Γ t)
     (j : Fin (rank (sig.quantityArity q).output)) :
@@ -97,7 +100,8 @@ def NaturalStructure.typedSubstitution (A : NaturalStructure R sig rank)
     (init : Term sig Γ s) {t : sig.SortType} (i : Var Γ t) (j : Fin (rank t)) :
     A.typedSubstitution init ⟨⟨t, .there i⟩, j⟩ = X ⟨⟨t, i⟩, j⟩ := rfl
 
-/-- API for strict `letBind`: substitute the initializer while preserving every free position. -/
+/-- Proposition 7.9(4) binding rule. Substitute initializer coordinates into the new head position
+of the body while fixing all original input coordinates. -/
 theorem NaturalStructure.termPolynomial_letBind (A : NaturalStructure R sig rank)
     {t : sig.SortType} (init : Term sig Γ s) (body : Term sig (s :: Γ) t)
     (j : Fin (rank t)) :

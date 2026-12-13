@@ -18,7 +18,8 @@ open CategoryTheory
 variable {X Y Z A B C : Type*}
   [Category* X] [Category* Y] [Category* Z] [Category* A] [Category* B] [Category* C]
 
-/-- The evaluation square for an identity route. -/
+/-- Theorem 7.7 coherence helper. The two functor unitors compare evaluation before and after an
+identity transport for any evaluation functor. -/
 def unit (E : X ⥤ A) : 𝟭 X ⋙ E ≅ E ⋙ 𝟭 A :=
   Functor.leftUnitor E ≪≫ (Functor.rightUnitor E).symm
 

@@ -31,7 +31,8 @@ def natural (G : PolynomialBasisFamily R m) : NaturalLinearStateFamily R id m m 
 @[simp] theorem natural_matrices (G : PolynomialBasisFamily R m) :
     G.natural.matrices = G.matrices := StateMatrices.matrices_toNatural _
 
-/-- The unit basis acts by the original identity maps. -/
+/-- Proposition 7.9(2) action unit. The matrix identity on each sort induces the neutral natural
+family used for both endpoint basis actions. -/
 @[simp] theorem natural_one :
     (1 : PolynomialBasisFamily R m).natural = identityLinearStateFamily R m := by
   exact StateMatrices.toNatural_identity

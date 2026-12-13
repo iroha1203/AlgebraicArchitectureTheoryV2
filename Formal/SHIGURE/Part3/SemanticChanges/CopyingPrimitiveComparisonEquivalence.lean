@@ -131,7 +131,8 @@ noncomputable def primitiveComparisonCounitComponent
     simp only [Category.id_comp, CategoryTheory.Functor.map_id, CategoryTheory.Category.comp_id,
       PrimitiveModelMap.toModelHom_ofModelHom]))
 
-/-- Naturality of the raw object recovery components. -/
+/-- Theorem 7.6 copying unit. The endpoint components of each raw comparison make reconstruction
+natural on the full primitive groupoid. -/
 noncomputable def primitiveComparisonUnitIso :
     𝟭 (PrimitiveComparisonGroupoid i B₀) ≅
       primitiveComparisonFunctor i B₀ ⋙ primitiveComparisonInverse i B₀ :=

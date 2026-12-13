@@ -55,7 +55,8 @@ def termWeight (d : PrimitiveDegreeBounds sig) :
   | _, _, .app (.partialOp p) _ => isEmptyElim p
   | _, _, .letBind init body => d.termWeight body * max 1 (d.termWeight init)
 
-/-- A variable has structural degree weight one. -/
+/-- Proposition 7.9(4) degree base case. Assign unit weight to a variable because its universal
+input is a coordinate, independently of primitive bounds. -/
 @[simp] theorem termWeight_var (d : PrimitiveDegreeBounds sig)
     {Γ : List sig.SortType} {s} (i : Var Γ s) : d.termWeight (.var i) = 1 := rfl
 

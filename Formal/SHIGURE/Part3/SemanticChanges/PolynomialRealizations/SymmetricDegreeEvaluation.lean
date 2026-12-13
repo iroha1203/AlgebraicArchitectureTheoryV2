@@ -14,6 +14,8 @@ open AlgebraicGeometry CategoryTheory Opposite SchemeDescent
 
 variable {X : Scheme.{u}}
 
+/-- Evaluate a sheafification adjoint on a unit section to compute the image of a pure degree
+product in Proposition 7.9(3). -/
 private theorem moduleSheafification_apply (P : X.PresheafOfModules)
     (N : X.Modules)
     (f : (PresheafOfModules.sheafification (𝟙 X.ringCatSheaf.val)).obj P ⟶ N)

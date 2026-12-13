@@ -100,6 +100,8 @@ theorem nativeSetContextRestriction_vertical {X Y : D.ClosedContextFamily} (insi
         (F.theoryUnit (op X) i).hom.app ((F.coefficientChange b i).obj B)
   rw [Functor.map_comp, Category.assoc, F.interchange_theoryUnit]
 
+/-- Use equality of functors to compare their images of a state map across dependent endpoints in
+the restriction square of Setup 7.1. -/
 private theorem functor_map_heq {C E : Type*} [Category* C] [Category* E]
     {F G : C ⥤ E} (e : F = G) {A B : C} (g : A ⟶ B) : HEq (F.map g) (G.map g) := by
   cases e
@@ -122,6 +124,8 @@ theorem retainedContextFixedRestriction_total_map {X Y : D.ClosedContextFamily} 
   exact (heq_of_eq (nativeSetContextRestriction_vertical D inside i
     (FixedModel.Hom.modelHom g))).trans (functor_map_heq same g).symm
 
+/-- Transport an isomorphism across equality of functors to compare the retained fiber and total
+restriction on comparisons in Theorem 7.6. -/
 private theorem functor_mapIso_heq {C E : Type*} [Category* C] [Category* E]
     {F G : C ⥤ E} (e : F = G) {A B : C} (g : A ≅ B) : HEq (F.mapIso g) (G.mapIso g) := by
   cases e

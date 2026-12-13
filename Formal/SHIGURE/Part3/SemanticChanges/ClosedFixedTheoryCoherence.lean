@@ -22,7 +22,8 @@ open CategoryTheory
 
 variable {K : Signature.{u}} {P Q R : ClosedFixedTheory K} (D : Structure K)
 
-/-- API for the fixed-model object: its reduct equality is proof-irrelevant. -/
+/-- Setting 7.1 coherence helper. Definition 2.2 adds a proof of reduct equality to the model, so
+model equality suffices for strict pullback laws. -/
 private theorem fixedModel_ext {A B : P.fixedModels D} (h : A.model = B.model) :
     A = B := by
   cases A

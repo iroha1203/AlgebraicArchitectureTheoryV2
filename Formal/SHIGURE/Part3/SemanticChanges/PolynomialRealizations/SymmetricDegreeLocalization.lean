@@ -18,9 +18,13 @@ variable {R A : Type u} [CommRing R] [CommRing A] [Algebra R A]
   {M : Type v} [AddCommGroup M] [Module R M]
   {N : Type w} [AddCommGroup N] [Module R N] [Module A N] [IsScalarTower R A N]
 
+/-- Use the algebra map to view the target symmetric degree over the source ring before localizing
+in Proposition 7.9(3). -/
 local instance localizedSymmetricModule (n : ℕ) : Module R (SymmetricDegree A N n) :=
   Module.compHom _ (algebraMap R A)
 
+/-- The restricted scalar action gives the tower needed to apply a module map to every tensor factor
+in Proposition 7.9(3). -/
 local instance localizedSymmetricTower (n : ℕ) : IsScalarTower R A (SymmetricDegree A N n) :=
   IsScalarTower.of_algebraMap_smul fun _ _ => rfl
 

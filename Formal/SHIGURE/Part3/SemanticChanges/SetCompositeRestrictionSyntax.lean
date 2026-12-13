@@ -26,7 +26,8 @@ theorem graphInputSupport {A : PrimitivePresentation.{u}} {C : DeclarationContex
     Declaration.sorts Γ ⊆ C.declarations :=
   (tailSortsSubset s Γ).trans ((Declaration.sorts_subset_formulaSupport t.graph).trans hg)
 
-/-- The graph root retains the actual result sort. -/
+/-- Setting 7.1 graph helper. The result sort heads the graph context, so retaining the formula
+supplies its output declaration for typed substitution. -/
 theorem graphOutputSupport {A : PrimitivePresentation.{u}} {C : DeclarationContext A}
     {Γ : List A.signature.SortType} {s : A.signature.SortType} (t : Term A.signature Γ s)
     (hg : Declaration.formulaSupport t.graph ⊆ C.declarations) :

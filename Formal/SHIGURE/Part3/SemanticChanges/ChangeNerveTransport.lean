@@ -26,8 +26,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 variable {C : Type u} [Category.{v} C] {D : Type w} [Category.{z} D]
 
-/-- API for the transport of Theorem 7.7: every comparison component is mapped
-by the original semantic functor. The simp direction exposes that component. -/
+/-- Theorem 7.7 transport rule. Postcomposition by a semantic functor reduces comparison
+calculations to its action on each vertex isomorphism. -/
 @[simp] theorem changeNerveMap_map_component (F : C ⥤ D) (n : ℕ)
     {X Y : ChangeNerveGroupoid C n} (f : X ⟶ Y) (i : Fin (n + 1)) :
     (((changeNerveMap F n).map f).iso.app i).hom =

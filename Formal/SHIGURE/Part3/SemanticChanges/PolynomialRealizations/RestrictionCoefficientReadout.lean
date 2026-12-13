@@ -26,7 +26,8 @@ open MvPolynomial ConstrainedChanges.PolynomialNaturalMaps
 variable {R : Type u} [CommRing R] {S T : Signature.{u}}
   {rank : T.SortType → ℕ}
 
-/-- API for typed reindexing: the original argument position is retained. -/
+/-- Proposition 7.9(4) coordinate helper. Sort translation leaves the argument index intact,
+distinguishing repeated sorts when reading restricted coefficients. -/
 theorem position_mapSorts (sorts : S.SortType → T.SortType)
     {Γ : List S.SortType} {s : S.SortType} (i : Var Γ s) :
     (i.mapSorts sorts).position = i.position := by

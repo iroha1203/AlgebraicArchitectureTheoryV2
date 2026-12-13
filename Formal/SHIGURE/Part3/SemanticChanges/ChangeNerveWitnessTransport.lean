@@ -35,6 +35,8 @@ theorem generalPathMap_adjacent {n : ℕ} (x : GeneralChangePath F n) (i : Fin n
   rw [invEq]
   simp only [Category.assoc, B.map_comp, reassoc_of% cancel]
 
+/-- For Theorem 7.7, recover each in-range successor arrow from the witnessed path to check
+naturality of reconstruction. -/
 private theorem pathAdjacent {n : ℕ} (x : GeneralChangePath F n) (k : ℕ) (hk : k < n) :
     ((generalPathToChangeNerve C F n).obj x).of.map' k (k + 1) = x.adjacent ⟨k, hk⟩ :=
   ComposableArrows.mkOfObjOfMapSucc_map_succ (fun i => (x.vertex i).of) x.adjacent k hk

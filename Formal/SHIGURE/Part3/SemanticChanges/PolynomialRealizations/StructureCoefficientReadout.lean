@@ -66,12 +66,16 @@ theorem NaturalStructure.toStructure_quantity_aeval (A : NaturalStructure R sig 
     (assignmentCoordinatesEquiv rank S _ xs) ⟨j⟩).symm
 
 omit [IsEmpty sig.Rel] [IsEmpty sig.Partial] in
+/-- Equality of evaluated structures transports their dependent total maps for the coefficient
+recovery in Proposition 7.9(1). -/
 private theorem structure_total_heq {A B : Structure sig} (h : A = B) :
     HEq A.total B.total := by
   cases h
   rfl
 
 omit [IsEmpty sig.Rel] [IsEmpty sig.Partial] in
+/-- Extract equality of the dependent quantity maps from equality of structures to recover quantity
+coefficients in Proposition 7.9(1). -/
 private theorem structure_quantity_heq {A B : Structure sig} (h : A = B) :
     HEq A.quantity B.quantity := by
   cases h

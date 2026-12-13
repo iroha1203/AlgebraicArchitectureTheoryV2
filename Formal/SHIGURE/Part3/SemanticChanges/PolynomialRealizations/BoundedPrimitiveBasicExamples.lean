@@ -24,6 +24,8 @@ def quadraticBounds : PrimitiveDegreeBounds signature where
     | .observe => 2
   quantity _ := 2
 
+/-- The rank-one integer mixing polynomial is the state square plus the parameter, giving its degree
+bound in Proposition 7.9(1). -/
 private theorem mix_coefficient (j : Fin 1) :
     natural.coefficients.total .mix j =
       ((X ⟨⟨SortName.state, .here⟩, 0⟩ :
@@ -31,11 +33,15 @@ private theorem mix_coefficient (j : Fin 1) :
           [SortName.state, SortName.parameter]) ℤ) ^ 2 +
         X ⟨⟨SortName.parameter, .there .here⟩, 0⟩) := rfl
 
+/-- Read the state square from the single output coordinate to check the observation bound in
+Proposition 7.9(1). -/
 private theorem observe_coefficient (j : Fin 1) :
     natural.coefficients.total .observe j =
       (X ⟨⟨SortName.state, .here⟩, 0⟩ :
         MvPolynomial (InputCoordinate (sig := signature) (fun _ => 1) [SortName.state]) ℤ) ^ 2 := rfl
 
+/-- The sole quantity has the same square polynomial, so its independent degree check in Proposition
+7.9(1) uses degree two. -/
 private theorem quantity_coefficient (q : Unit) (j : Fin 1) :
     natural.coefficients.quantity q j =
       (X ⟨⟨SortName.state, .here⟩, 0⟩ :
@@ -73,7 +79,8 @@ def recoveredModel : NaturalModel ℤ theory (fun _ => 1) :=
     rw [quadraticCoefficients_recovers]
     exact natural_laws⟩
 
-/-- Recovery is equality of actual all-algebra models. -/
+/-- Proposition 7.9(1) quadratic test. Reading back the bounded coefficients of the nonlinear
+primitive identifies the original model on every test algebra. -/
 theorem recoveredModel_eq : recoveredModel = model :=
   Subtype.ext quadraticCoefficients_recovers
 

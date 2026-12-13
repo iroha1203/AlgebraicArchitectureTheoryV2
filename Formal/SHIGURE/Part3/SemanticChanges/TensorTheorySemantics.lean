@@ -39,7 +39,8 @@ structure Substitution (k : Type u) (S T : Signature.{u}) where
   quantity (q : S.Quantity) : TensorExpression k T (.arguments ((S.quantityArity q).inputs.map onSort))
     (.sort (onSort (S.quantityArity q).output))
 
-/-- Extend the coefficients of the written programs. -/
+/-- Setting 7.1 tensor substitution. Extend scalars in each total and quantity expression while
+keeping the sort map used to type the pullback. -/
 def Substitution.mapScalars (i : Substitution k S T) (b : k →+* R) : Substitution R S T where
   onSort := i.onSort
   total f := (i.total f).mapScalars b
@@ -1217,7 +1218,8 @@ private theorem restrict_identity_obj (A : TensorStructure R S) :
     rw [renamed_id]
     rfl
 
-/-- The unit comparison has identity carrier maps. -/
+/-- Setting 7.1 tensor unit. Identity naming fixes structures and carrier maps, giving the functor
+equality used to build the unit comparison. -/
 theorem pullback_id : pullback (Substitution.ofNames (k := R) (SignatureNames.identity S)) =
     𝟭 (TensorStructure R S) := by
   have ho (A : TensorStructure R S) :=

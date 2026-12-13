@@ -355,7 +355,8 @@ abbrev OverlapRing := Localization.Away (6 : ℤ)
 /-- The actual overlap is Spec ℤ[1/6], independently of either model's coefficients. -/
 def overlapScheme : Scheme := Spec (.of OverlapRing)
 
-/-- The overlap remains an actual affine spectrum. -/
+/-- Proposition 7.9(3) descent fixture. The intersection of the two localization charts is presented
+as a spectrum for comparing quadratic coefficients. -/
 instance overlapScheme_isAffine : IsAffine overlapScheme :=
   inferInstanceAs (IsAffine (Spec (.of OverlapRing)))
 

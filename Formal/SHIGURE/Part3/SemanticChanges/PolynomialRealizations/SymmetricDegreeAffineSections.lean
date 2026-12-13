@@ -37,6 +37,8 @@ theorem symmetricDegree_affine_coefficients (M : X.Modules)
   obtain ⟨N, hN, ⟨e⟩⟩ := isFiniteLocallyFreeModule_iff_on_affineOpens.mp hM U
   exact finiteLocallyFree_of_moduleIso (affinePresentationSectionsIso U.property M N e) hN
 
+/-- For a finite locally free input, localization on principal opens supplies the gluing condition
+for degree sections in Proposition 7.9(3). -/
 private theorem degreeRestriction_localizes (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (U : X.affineOpens) (r : Γ(X, U.1)) (n : ℕ) :
     IsLocalizedModule (.powers r)
@@ -73,9 +75,13 @@ private theorem degreeRestriction_localizes (M : X.Modules)
   rw [maps]
   exact isLocalizedModule_intrinsicDegreePiece (.powers r) f n
 
+/-- Use the underlying module of the symmetric algebra sheaf to contain the affine degree images of
+Proposition 7.9(3). -/
 private abbrev degreeAmbient (M : X.Modules) : X.Modules :=
   algebraUnderlyingModule (SymmetricAlgebraSheaf.algebra M)
 
+/-- For a finite locally free module, collect the degree inclusion ranges and their localization
+laws for gluing in Proposition 7.9(3). -/
 private def degreeAffineData (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
     AffineSubmoduleData (degreeAmbient M) where
   submodule U := LinearMap.range ((symmetricDegreePresheafInclusion M n).app (op U.1)).hom
@@ -112,9 +118,13 @@ private def degreeAffineData (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) 
       rw [hz]
       exact Submodule.subset_span ⟨_, ⟨t, rfl⟩, rfl⟩
 
+/-- Quasi-coherence from finite local freeness lets the affine degree images glue inside the
+symmetric algebra in Proposition 7.9(3). -/
 private def degreeGlued (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n : ℕ) : X.Modules :=
   (degreeAffineData M hM n).module (SymmetricAlgebraSheaf.isQuasiCoherent_algebra M hM.quasiCoherent)
 
+/-- Naturality of the degree inclusion puts every restricted section in its affine image, defining
+the comparison of Proposition 7.9(3). -/
 private def degreeToGlued (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
     symmetricDegreePresheaf M n ⟶ (degreeGlued M hM n).val where
   app U := ModuleCat.ofHom {
@@ -129,6 +139,8 @@ private def degreeToGlued (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n 
     apply Subtype.ext
     exact PresheafOfModules.naturality_apply (symmetricDegreePresheafInclusion M n) i x
 
+/-- On an affine, finite local freeness gives injectivity and the range description gives
+surjectivity for the degree comparison of Proposition 7.9(3). -/
 private theorem degreeToGlued_affine_bijective (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (n : ℕ) (U : X.affineOpens) :
     Function.Bijective ((degreeToGlued M hM n).app (op U.1)) := by
@@ -147,9 +159,13 @@ private theorem degreeToGlued_affine_bijective (M : X.Modules)
     obtain ⟨t, ht⟩ := hz'
     exact ⟨t, Subtype.ext ht⟩
 
+/-- Pass the degree comparison for a finite locally free module to additive presheaves for the local
+tests in Proposition 7.9(3). -/
 private def degreeToGluedAdd (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :=
   (PresheafOfModules.toPresheaf _).map (degreeToGlued M hM n)
 
+/-- Injectivity on the affine basis detects local equality of degree sections for the sheafification
+argument in Proposition 7.9(3). -/
 private instance degreeToGlued_locallyInjective (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
     Presheaf.IsLocallyInjective (Opens.grothendieckTopology X) (degreeToGluedAdd M hM n) where
@@ -163,6 +179,8 @@ private instance degreeToGlued_locallyInjective (M : X.Modules)
       ((congrArg ((degreeGlued M hM n).presheaf.map (homOfLE inside).op) h).trans
         ((degreeToGluedAdd M hM n).naturality_apply (homOfLE inside).op y).symm)
 
+/-- Surjectivity on the affine basis supplies local lifts of glued degree sections in Proposition
+7.9(3). -/
 private instance degreeToGlued_locallySurjective (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
     Presheaf.IsLocallySurjective (Opens.grothendieckTopology X) (degreeToGluedAdd M hM n) where
@@ -174,10 +192,14 @@ private instance degreeToGlued_locallySurjective (M : X.Modules)
     exact (degreeToGlued_affine_bijective M hM n ⟨V, hV⟩).surjective
       ((degreeGlued M hM n).presheaf.map (homOfLE inside).op x)
 
+/-- Lift the degree inclusion for a finite locally free input through sheafification to compare the
+two sheaves in Proposition 7.9(3). -/
 private def degreeGluedMap (M : X.Modules) (hM : IsFiniteLocallyFreeModule M) (n : ℕ) :
     symmetricDegreeSheaf M n ⟶ degreeGlued M hM n :=
   (symmetricDegreeSheafHomEquiv M n _).symm (degreeToGlued M hM n)
 
+/-- Local injectivity and surjectivity on additive presheaves suffice to invert the lifted module
+map in Proposition 7.9(3). -/
 private theorem moduleSheafificationLift_isIso (P : X.PresheafOfModules) (N : X.Modules)
     (g : P ⟶ N.val)
     [Presheaf.IsLocallyInjective (Opens.grothendieckTopology X)
@@ -198,6 +220,8 @@ private theorem moduleSheafificationLift_isIso (P : X.PresheafOfModules) (N : X.
     ((PresheafOfModules.toPresheaf _).map g)) ≫ _)
   infer_instance
 
+/-- The two local tests identify the sheafified degree with its glued image for finite locally free
+inputs in Proposition 7.9(3). -/
 private instance degreeGluedMap_isIso (M : X.Modules)
     (hM : IsFiniteLocallyFreeModule M) (n : ℕ) : IsIso (degreeGluedMap M hM n) := by
   letI : Presheaf.IsLocallyInjective (Opens.grothendieckTopology X)
@@ -209,6 +233,8 @@ private instance degreeGluedMap_isIso (M : X.Modules)
   exact moduleSheafificationLift_isIso (symmetricDegreePresheaf M n) (degreeGlued M hM n)
     (degreeToGlued M hM n)
 
+/-- The sheafification adjunction recovers the presheaf comparison on unit sections, allowing affine
+bijectivity to transfer in Proposition 7.9(3). -/
 private theorem degreeGluedMap_unit (M : X.Modules) (hM : IsFiniteLocallyFreeModule M)
     (n : ℕ) (U : X.Opensᵒᵖ) (x : (symmetricDegreePresheaf M n).obj U) :
     (degreeGluedMap M hM n).val.app U ((symmetricDegreeSheafUnit M n).app U x) =

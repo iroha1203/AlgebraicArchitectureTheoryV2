@@ -21,6 +21,8 @@ open scoped Classical TensorProduct
 
 variable (R : Type u) [CommRing R] (ι κ : Type u)
 
+/-- Sum the homogeneous pieces through degree d to assemble the bounded polynomial of Proposition
+7.9(3). -/
 private def boundedHomogeneousSum (d : ℕ) :
     (∀ i : Fin (d + 1), MvPolynomial.homogeneousSubmodule ι R i.val) →ₗ[R]
       MvPolynomial.restrictTotalDegree ι R d where
@@ -36,6 +38,8 @@ private def boundedHomogeneousSum (d : ℕ) :
     apply Subtype.ext
     simp only [Pi.smul_apply, Submodule.coe_smul_of_tower, Finset.smul_sum, RingHom.id_apply]
 
+/-- Use homogeneous projection at each index through d to recover individual degree coefficients in
+Proposition 7.9(3). -/
 private def boundedHomogeneousComponents (d : ℕ) :
     MvPolynomial.restrictTotalDegree ι R d →ₗ[R]
       (∀ i : Fin (d + 1), MvPolynomial.homogeneousSubmodule ι R i.val) where
@@ -50,6 +54,8 @@ private def boundedHomogeneousComponents (d : ℕ) :
     apply Subtype.ext
     exact map_smul _ _ _
 
+/-- Projection kills the other homogeneous degrees, giving a left inverse to bounded assembly in
+Proposition 7.9(3). -/
 private theorem homogeneousComponents_sum (d : ℕ)
     (p : ∀ i : Fin (d + 1), MvPolynomial.homogeneousSubmodule ι R i.val) :
     boundedHomogeneousComponents R ι d (boundedHomogeneousSum R ι d p) = p := by
@@ -70,6 +76,8 @@ private theorem homogeneousComponents_sum (d : ℕ)
         simp only [hval, h, ite_false]
     _ = (p j).val := by simp only [Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
+/-- The total degree bound excludes higher components, giving the reconstruction direction of
+Proposition 7.9(3). -/
 private theorem sum_homogeneousComponents (d : ℕ)
     (p : MvPolynomial.restrictTotalDegree ι R d) :
     boundedHomogeneousSum R ι d (boundedHomogeneousComponents R ι d p) = p := by
@@ -109,6 +117,8 @@ def homogeneousBoundedPolynomialEquiv (d : ℕ) :
     ((homogeneousBoundedPolynomialEquiv R ι d).symm p i : MvPolynomial ι R) =
       MvPolynomial.homogeneousComponent i.val p.val := rfl
 
+/-- Assembly of a single homogeneous summand preserves its polynomial, identifying each degree in
+the chart of Proposition 7.9(3). -/
 private theorem homogeneousBoundedPolynomialEquiv_single (d : ℕ) (i : Fin (d + 1))
     (p : MvPolynomial.homogeneousSubmodule ι R i.val) :
     (homogeneousBoundedPolynomialEquiv R ι d (Pi.single i p) : MvPolynomial ι R) = p.val := by

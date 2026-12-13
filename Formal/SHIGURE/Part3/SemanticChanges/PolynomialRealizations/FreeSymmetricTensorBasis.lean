@@ -20,6 +20,8 @@ open scoped Classical
 variable {R : Type u} [CommRing R] {M : Type v} [AddCommGroup M] [Module R M]
   {κ : Type w}
 
+/-- Lift a permutation of basis lists to tensor slots for Proposition 7.9(3). The ring parameter
+fixes the universe of those slots. -/
 private def vectorPermutation (_R : Type u) {n : ℕ} {x y : List.Vector κ n}
     (h : x.val.Perm y.val) : Equiv.Perm (ULift.{u} (Fin n)) := by
   classical
@@ -30,6 +32,8 @@ private def vectorPermutation (_R : Type u) {n : ℕ} {x y : List.Vector κ n}
       e.trans <| (finCongr y.property).trans Equiv.ulift.symm
 
 omit [CommRing R] in
+/-- The lifted permutation matches each basis index, making the symmetric tensor in Proposition
+7.9(3) independent of list order. -/
 private theorem vectorPermutation_get {n : ℕ} {x y : List.Vector κ n}
     (h : x.val.Perm y.val) (i : ULift.{u} (Fin n)) :
     y.get ((vectorPermutation (_R := R) h i).down) = x.get i.down := by
@@ -73,6 +77,8 @@ def basisTupleSym {n : ℕ} (p : ULift.{u} (Fin n) → κ) : Sym κ n :=
   funext i
   simp only [List.Vector.get_ofFn, ULift.up_down]
 
+/-- Expand the monomial of a multiset as a product of variables to read unordered basis tensors in
+Proposition 7.9(3). -/
 private theorem monomial_multiset (s : Multiset κ) :
     MvPolynomial.monomial (Multiset.toFinsupp s) (1 : R) =
       (s.map (MvPolynomial.X : κ → MvPolynomial κ R)).prod := by

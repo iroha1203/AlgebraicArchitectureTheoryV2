@@ -63,8 +63,8 @@ theorem NaturalStructure.restrict_comp {U : Signature.{u}}
   rw [NaturalStructure.toStructure_restrict, NaturalStructure.toStructure_restrict,
     NaturalStructure.toStructure_restrict, SignatureNames_restrict_comp]
 
-/-- API for actual restriction: scalar restriction of the original semantic
-families commutes with restriction to the selected typed primitive names. -/
+/-- Proposition 7.9(4) reduct rule. Componentwise evaluation on test algebras lets arbitrary scalar
+change pass through selection by typed names. -/
 theorem NaturalStructure.restrict_baseChange (A : NaturalStructure R T rank)
     (names : SignatureNames S T) (f : R →+* R') :
     (A.restrict names).baseChange f = (A.baseChange f).restrict names := by

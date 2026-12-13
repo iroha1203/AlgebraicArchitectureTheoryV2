@@ -320,7 +320,8 @@ theorem ofActionWitness_source_hom (w : {g : MovingBasisGroup D // p.changeBasis
   cases h
   rfl
 
-/-- Target forward map of the same native comparison. -/
+/-- Proposition 7.9(2) target rule. A right action witness gives the inverse target basis as the
+forward comparison on natural families. -/
 theorem ofActionWitness_target_hom (w : {g : MovingBasisGroup D // p.changeBasis g = q}) :
     (ofActionWitness w).targetIso.hom = w.val.val.2⁻¹.natural := by
   rcases w with ⟨g, h⟩

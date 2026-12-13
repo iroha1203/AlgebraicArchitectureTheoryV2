@@ -26,7 +26,8 @@ variable {σ τ : Type u} {R : Type u} [CommRing R]
   (fixed : Set σ) (ranks : ∀ s ∈ fixed, n (sortMap s) = m s)
   (S : Type u) [CommRing S] [Algebra R S]
 
-/-- API for recovering a variable entry from a fixed matrix, with its original indices. -/
+/-- Theorem 7.8 coordinate rule. The inverse assignment uses the variable sort and its row and
+column to recover an entry outside the prescribed fixed blocks. -/
 theorem matrixAssignmentEquiv_symm_apply
     (M : {M : StateMatrices S sortMap m n // fixedMatrices fixed ranks M})
     (v : UniversalMatrixVariable sortMap m n fixed) :

@@ -21,6 +21,8 @@ open scoped TensorProduct
 
 variable {X : Scheme.{u}}
 
+/-- The identity structure algebra has the tensor unit as underlying module, providing the scalar
+target for evaluation in Proposition 7.9(3). -/
 private def identityAlgebraModuleIso :
     algebraUnderlyingModule (Under.mk (𝟙 X.sheaf)) ≅ unitModule X where
   hom :=
@@ -44,6 +46,8 @@ private def identityAlgebraModuleIso :
   hom_inv_id := by ext U x; rfl
   inv_hom_id := by ext U x; rfl
 
+/-- On each open, the inverse right unitor tensors a section with one to insert a point into the
+pairing of Proposition 7.9(3). -/
 private theorem tensorRightUnit_inv_section (M : X.Modules) (U : X.Opensᵒᵖ)
     (m : M.val.obj U) :
     (tensorModuleRightUnit M).inv.val.app U m =
@@ -59,6 +63,8 @@ private theorem tensorRightUnit_inv_section (M : X.Modules) (U : X.Opensᵒᵖ)
     _ = _ := congr($((tensorModuleRightUnit M).hom_inv_id).val.app U
       (tensorModulePure M (unitModule X) U m (1 : X.presheaf.obj U)))
 
+/-- On a pure local tensor, the dual pairing evaluates the given functional on its argument for
+Proposition 7.9(3). -/
 private theorem moduleDualEvaluation_section (E : X.Modules) (U : X.Opensᵒᵖ)
     (a : (dualModule E).val.obj U) (m : E.val.obj U) :
     (moduleDualEvaluation E).val.app U (tensorModulePure (dualModule E) E U a m) =

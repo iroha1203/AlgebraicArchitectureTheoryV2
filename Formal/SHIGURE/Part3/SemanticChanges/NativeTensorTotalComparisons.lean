@@ -48,7 +48,8 @@ variable {E : J ⥤ Presentation k} {R : CommAlgCat.{u} k}
 @[simp] theorem totalMixedEquivalence_functor_obj (X : TotalMixedGroupoid E R) :
     ((totalMixedEquivalence E R).functor.obj X).of = X.toArrow := rfl
 
-/-- Every original raw object is recovered as a whole. -/
+/-- Theorem 7.6 tensor inverse law. Reconstructing the total arrow recovers the chosen index arrow,
+independent models and primitive linear maps together. -/
 @[simp] theorem totalMixedEquivalence_inverse_forward (X : TotalMixedGroupoid E R) :
     (totalMixedEquivalence E R).inverse.obj ((totalMixedEquivalence E R).functor.obj X) = X :=
   TotalMixedObject.ofArrow_toArrow X
@@ -179,7 +180,8 @@ variable {E : J ⥤ Presentation k} {R : CommAlgCat.{u} k}
 @[simp] theorem totalMixedEquivalence_functor_obj (X : TotalMixedGroupoid E R) :
     ((totalMixedEquivalence E R).functor.obj X).of = X.toArrow := rfl
 
-/-- Every original raw object is recovered as a whole. -/
+/-- Theorem 7.6 specified inverse law. The arrow reconstruction retains the full mixed object,
+including the endpoints with their specified domains. -/
 @[simp] theorem totalMixedEquivalence_inverse_forward (X : TotalMixedGroupoid E R) :
     (totalMixedEquivalence E R).inverse.obj ((totalMixedEquivalence E R).functor.obj X) = X :=
   TotalMixedObject.ofArrow_toArrow X

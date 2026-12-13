@@ -38,7 +38,8 @@ noncomputable def toHom (f : PrimitiveComparison X Y) : X ⟶ Y :=
 noncomputable def ofHom (f : X ⟶ Y) : PrimitiveComparison X Y :=
   ofCommaIso f.hom.iso
 
-/-- The raw data survives reconstruction exactly. -/
+/-- Theorem 7.6 Set inverse law. The comma isomorphism retains the entire endpoint pair needed to
+reconstruct a raw comparison from a groupoid morphism. -/
 @[simp] theorem ofHom_toHom (f : PrimitiveComparison X Y) : ofHom f.toHom = f :=
   ofCommaIso_toCommaIso f
 

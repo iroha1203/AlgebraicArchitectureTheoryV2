@@ -53,6 +53,8 @@ def freeSymmetricReadback (b : Module.Basis κ R M) (n : ℕ) :
       else 0 :=
   (MvPolynomial.basisMonomials κ R).constr_basis R _ d
 
+/-- With a chosen basis, check monomial reconstruction before passing to the symmetric quotient in
+Proposition 7.9(3). -/
 private theorem readback_chart_mk (b : Module.Basis κ R M) (n : ℕ) :
     (freeSymmetricReadback b n).comp
       ((freeSymmetricChart b n).comp
@@ -101,6 +103,8 @@ theorem freeSymmetricChart_symBasisTensor (b : Module.Basis κ R M) {n : ℕ}
     rw [← hp, symBasisTensor_basisTupleSym, freeSymmetricChart_basis_tprod,
       monomial_basisTupleSym]
 
+/-- Basis tensors have degree-n monomials as images, allowing the free chart in Proposition 7.9(3)
+to land in the homogeneous piece. -/
 private theorem freeSymmetricChart_mem (b : Module.Basis κ R M) (n : ℕ)
     (x : SymmetricDegree R M n) :
     freeSymmetricChart b n x ∈ MvPolynomial.homogeneousSubmodule κ R n := by
@@ -129,6 +133,8 @@ private theorem freeSymmetricChart_mem (b : Module.Basis κ R M) (n : ℕ)
   induction x using AddCon.induction_on with
   | H a => exact hle ⟨a, rfl⟩
 
+/-- Homogeneity of degree n ensures monomial readback gives a right inverse to the chosen chart in
+Proposition 7.9(3). -/
 private theorem chart_readback_homogeneous (b : Module.Basis κ R M) (n : ℕ)
     (p : MvPolynomial κ R) (hp : p.IsHomogeneous n) :
     freeSymmetricChart b n (freeSymmetricReadback b n p) = p := by

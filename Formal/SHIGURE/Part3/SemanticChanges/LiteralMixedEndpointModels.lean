@@ -52,7 +52,8 @@ def rightEndpoint (P Q : ClosedFixedTheory K) (f : P ⟶ Q) (C : Model (endpoint
     Model Q.theory :=
   ⟨(rightNames P Q f).val.restrict C.obj, ((endpointTheory_holds_iff P Q f C.obj).mp C.property).2⟩
 
-/-- The read source is the actual full named reduct. -/
+/-- Construction 7.5 source accessor. Renamed endpoint Laws allow the entire left name reduct of a
+mixed model to serve as the source structure. -/
 theorem leftEndpoint_obj (P Q : ClosedFixedTheory K) (f : P ⟶ Q)
     (C : Model (endpointTheory P Q f)) :
     (leftEndpoint P Q f C).obj = (leftNames P Q f).val.restrict C.obj := rfl

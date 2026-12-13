@@ -63,9 +63,13 @@ section Tower
 
 variable {T : Type u} [CommRing T] [Algebra S T] [Algebra R T] [IsScalarTower R S T]
 
+/-- Restrict scalars along the composite algebra map to compare direct and iterated symmetric
+degrees in Proposition 7.9(4). -/
 local instance compositeSymmetricModule (n : ℕ) : Module R (SymmetricDegree T (T ⊗[R] M) n) :=
   Module.compHom _ (algebraMap R T)
 
+/-- The restricted action on the final degree satisfies the scalar tower law needed for the
+composition test in Proposition 7.9(4). -/
 local instance compositeSymmetricTower (n : ℕ) :
     IsScalarTower R T (SymmetricDegree T (T ⊗[R] M) n) :=
   IsScalarTower.of_algebraMap_smul fun _ _ => rfl

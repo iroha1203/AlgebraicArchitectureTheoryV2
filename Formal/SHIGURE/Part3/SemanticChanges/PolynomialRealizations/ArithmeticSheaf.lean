@@ -36,7 +36,8 @@ def SatisfiesLaw {Δ : List sig.SortType} {s : sig.SortType} (L : PolynomialLaw 
 
 variable (g : T ⟶ X) (s : sig.SortType)
 
-/-- The section of the zero term is zero. -/
+/-- Definition 6.1 evaluation rule. Transporting arithmetic through the point to section equivalence
+reduces the zero constructor to module zero. -/
 theorem arithmetic_zero :
     modulePointTopEquiv (A.carrier s) g ((A.arithmetic c g).zero s) = 0 :=
   Equiv.apply_symm_apply _ _

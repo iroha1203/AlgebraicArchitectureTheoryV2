@@ -36,8 +36,8 @@ def freeSheafLinearMapMatrixEquiv (X : Scheme.{u}) (m n : ℕ) :
           (SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ n).toEquiv).trans
           (Equiv.piComm fun (_ : Fin m) (_ : Fin n) => Γ(X, ⊤)))))
 
-/-- API for the classification: the recovered map is the whole original sheaf
-morphism, rather than merely an equality on selected section coordinates. -/
+/-- Proposition 7.9(3) free chart rule. The matrix equivalence reconstructs the sheaf morphism from
+its global entries for independently chosen ranks. -/
 theorem freeSheafLinearMapMatrix_left_inv (X : Scheme.{u}) (m n : ℕ)
     (f : (SheafOfModules.free (R := X.ringCatSheaf) (ULift.{u} (Fin m))) ⟶
       (SheafOfModules.free (R := X.ringCatSheaf) (ULift.{u} (Fin n)))) :
@@ -45,8 +45,8 @@ theorem freeSheafLinearMapMatrix_left_inv (X : Scheme.{u}) (m n : ℕ)
       (freeSheafLinearMapMatrixEquiv X m n f) = f :=
   (freeSheafLinearMapMatrixEquiv X m n).symm_apply_apply f
 
-/-- API for the classification: every rectangular matrix is recovered, including
-the empty matrices when one of the prescribed ranks is zero. -/
+/-- Proposition 7.9(3) coordinate rule. Reading the map built from a rectangular array recovers
+every entry, including the cases of zero rank. -/
 theorem freeSheafLinearMapMatrix_right_inv (X : Scheme.{u}) (m n : ℕ)
     (A : Matrix (Fin n) (Fin m) Γ(X, ⊤)) :
     freeSheafLinearMapMatrixEquiv X m n
@@ -105,8 +105,8 @@ private theorem freeSheafLinearMapMatrix_eq_toMatrix (X : Scheme.{u}) (m n : ℕ
   ext i j
   exact freeSheafLinearMapMatrix_globalBasis X m n f i j
 
-/-- API for every actual global section: the actual sheaf map acts by the
-classified rectangular matrix, retaining arbitrary input vectors. -/
+/-- Proposition 7.9(3) section formula. In free coordinates a global input vector tests the
+classified sheaf map by ordinary matrix multiplication. -/
 theorem freeSheafLinearMapMatrix_section (X : Scheme.{u}) (m n : ℕ)
     (f : (SheafOfModules.free (R := X.ringCatSheaf) (ULift.{u} (Fin m))) ⟶
       (SheafOfModules.free (R := X.ringCatSheaf) (ULift.{u} (Fin n))))

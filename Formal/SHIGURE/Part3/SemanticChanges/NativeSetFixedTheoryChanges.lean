@@ -48,14 +48,20 @@ def literalRawEquiv : LiteralChange I D ≃ RawChange I D :=
   Equiv.sigmaCongrRight fun _ => Equiv.sigmaCongrRight fun _ =>
     Equiv.sigmaCongrRight fun v => comparisonDataEquiv (I.map v) D
 
+/-- Index semantic state data by both endpoints and their allowed theory arrow for the
+total-category equivalence of Theorem 7.6. -/
 private abbrev SemanticChange :=
   Σ i : J, Σ k : J, Σ v : i ⟶ k, SemanticComparisonData (I.map v) D
 
+/-- Apply the fixed Hom equivalence at each chosen theory arrow and pair of models to recover the
+state from Construction 7.5 in Theorem 7.6. -/
 private def rawSemanticEquiv : RawChange I D ≃ SemanticChange I D :=
   Equiv.sigmaCongrRight fun _ => Equiv.sigmaCongrRight fun _ =>
     Equiv.sigmaCongrRight fun v => Equiv.sigmaCongrRight fun A =>
       Equiv.sigmaCongrRight fun B => fixedHomEquiv (I.map v) D A B
 
+/-- Assemble the two fixed models, index arrow and state into a total arrow and recover them by
+projection for Theorem 7.6. -/
 private def semanticArrowEquiv : SemanticChange I D ≃ Arrow (TotalCategory (semantics I D)) where
   toFun X := ⟨⟨X.1, X.2.2.2.1⟩, ⟨X.2.1, X.2.2.2.2.1⟩, ⟨X.2.2.1, X.2.2.2.2.2⟩⟩
   invFun Y := ⟨Y.left.base, Y.right.base, Y.hom.base, Y.left.fiber, Y.right.fiber, Y.hom.fiber⟩

@@ -19,6 +19,8 @@ section Coefficients
 
 variable {R : Type u} [CommRing R] {M : Type u} [AddCommGroup M] [Module R M]
 
+/-- For finitely many variables, homogeneous projection splits the inclusion and maps bounded
+polynomials onto the degree piece in Proposition 7.9(3). -/
 private theorem homogeneous_finite_projective (κ : Type v) [Finite κ] (n : ℕ) :
     Module.Finite R (MvPolynomial.homogeneousSubmodule κ R n) ∧
       Module.Projective R (MvPolynomial.homogeneousSubmodule κ R n) := by
@@ -44,6 +46,8 @@ private theorem homogeneous_finite_projective (κ : Type v) [Finite κ] (n : ℕ
     rw [MvPolynomial.homogeneousComponent_of_mem x.property, if_pos rfl]
   exact ⟨Module.Finite.of_surjective q hq, Module.Projective.of_split H.subtype p hs⟩
 
+/-- The standard basis transfers finite projectivity from homogeneous polynomials to the free
+module's intrinsic degree in Proposition 7.9(3). -/
 private theorem finiteFreeDegree_finite_projective (k n : ℕ) :
     Module.Finite R (intrinsicDegreePiece R (Fin k → R) n) ∧
       Module.Projective R (intrinsicDegreePiece R (Fin k → R) n) := by

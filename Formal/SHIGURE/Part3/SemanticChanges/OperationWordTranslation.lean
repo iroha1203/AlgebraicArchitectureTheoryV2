@@ -84,7 +84,8 @@ def word (τ : WordTranslation V W) {s : V} : {t : V} →
   | _, .nil => .nil
   | _, .cons p e => (τ.word p).comp (τ.onEdge e)
 
-/-- Empty words translate to empty words. -/
+/-- Theorem 7.2 induction rule. The path recursion starts with the identity word at the translated
+sort, including translations that erase a generator. -/
 @[simp] theorem word_nil (τ : WordTranslation V W) (s : V) :
     τ.word (.nil : Quiver.Path s s) = .nil := rfl
 

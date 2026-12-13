@@ -17,9 +17,13 @@ namespace SHIGURE.PolynomialRealizations
 variable {R S : Type u} [CommRing R] [CommRing S] [Algebra R S]
   {M : Type v} [AddCommGroup M] [Module R M]
 
+/-- Restrict the extended symmetric degree along the algebra map to receive the original tensor
+generators in Proposition 7.9(4). -/
 local instance extendedSymmetricModule (n : ℕ) : Module R (SymmetricDegree S (S ⊗[R] M) n) :=
   Module.compHom _ (algebraMap R S)
 
+/-- The induced scalar tower permits linear extension from the original symmetric quotient over any
+algebra in Proposition 7.9(4). -/
 local instance extendedSymmetricTower (n : ℕ) :
     IsScalarTower R S (SymmetricDegree S (S ⊗[R] M) n) :=
   IsScalarTower.of_algebraMap_smul fun _ _ => rfl

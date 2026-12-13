@@ -86,7 +86,8 @@ def theoryPullback (R : B) {T T' : J} (u : T ⟶ T') : F.fiber R T' ⥤ F.fiber 
 def coefficientChange {R S : B} (b : R ⟶ S) (T : J) : F.fiber R T ⥤ F.fiber S T :=
   ((F.map b.toLoc).app (.mk (Opposite.op T))).toFunctor
 
-/-- Setting 7.1's theory unit `η : Id ≅ id*`. -/
+/-- Setting 7.1 unit construction. Reverse the theory pseudofunctor's identity constraint at the
+chosen coefficient to obtain the orientation of η. -/
 def theoryUnit (R : B) (T : J) :
     𝟭 (F.fiber R T) ≅ F.theoryPullback R (𝟙 T) :=
   (Cat.Hom.toNatIso ((F.obj (.mk R)).mapId (.mk (Opposite.op T)))).symm
@@ -96,7 +97,8 @@ def theoryComposition (R : B) {T T' T'' : J} (u : T ⟶ T') (v : T' ⟶ T'') :
     F.theoryPullback R v ⋙ F.theoryPullback R u ≅ F.theoryPullback R (u ≫ v) :=
   (Cat.Hom.toNatIso ((F.obj (.mk R)).mapComp v.op.toLoc u.op.toLoc)).symm
 
-/-- Evaluate an invertible modification at a theory. -/
+/-- Setting 7.1 coefficient helper. Evaluating both modification directions and their inverse laws
+at one theory supplies a fiberwise comparison. -/
 def modificationAt {G H : Pseudofunctor (LocallyDiscrete Jᵒᵖ) Cat}
     {α β : G ⟶ H} (e : α ≅ β) (T : J) :
     α.app (.mk (Opposite.op T)) ≅ β.app (.mk (Opposite.op T)) where

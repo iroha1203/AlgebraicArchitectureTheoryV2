@@ -26,11 +26,13 @@ def PrimitiveModelMap.toTotalHom (H : PrimitiveModelMap i A B) :
     TotalModel.ofModel S A ⟶ TotalModel.ofModel T B :=
   TotalModel.homMk (Theory.ofInterpretation i) H.toModelHom
 
-/-- API for total readout: the base is the chosen interpretation class. -/
+/-- Theorem 7.7 base projection. Packaging a primitive family as a total arrow keeps the
+representative's interpretation class for composing translations. -/
 @[simp] theorem PrimitiveModelMap.toTotalHom_theory (H : PrimitiveModelMap i A B) :
     TotalModel.theory H.toTotalHom = Theory.ofInterpretation i := rfl
 
-/-- API for total readout: the state is the recovered actual model arrow. -/
+/-- Theorem 7.7 state projection. The primitive preservation proof supplies the model morphism used
+to compute a total composite in the source fiber. -/
 @[simp] theorem PrimitiveModelMap.toTotalHom_state (H : PrimitiveModelMap i A B) :
     TotalModel.state H.toTotalHom = H.toModelHom := rfl
 
