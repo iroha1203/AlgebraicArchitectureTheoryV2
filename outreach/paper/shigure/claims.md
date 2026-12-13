@@ -25,40 +25,54 @@
 3. **実装**　[公開タグと同じソースからビルドした ArchSig](geth/reproduce.md) で C を固定すると、[G と V の分担案](geth/results/frozen.json)だけが残り、[元の規則での再検査](geth/results/frozen-0.json)にも通った。
 4. **実証**　[Geth の測定表](geth/results/balances.csv)の `single` で、受取人 a の最終残高は C 案でも分担案でも期待どおり 42,000,000,007 wei だった。共通処理の入口では、C 案は 7 wei、分担案はすでに 42,000,000,007 wei だった。
 
-この計算で示せるのは三位置に限った結論である。一般の分類定理の証明、Lean の検証範囲、CLI が返した証跡、実コードの試験結果にはそれぞれ個別の根拠を付ける。
+この計算で示せるのは三位置に限った結論である。一般の分類定理の証明、Lean の検証範囲、CLI が返した証跡、実コードのテスト結果にはそれぞれ個別の根拠を付ける。
 
 ## Geth の事例で区別する証拠
 
 [予備実験](geth/README.md)で固定した旧版と導入版は、変更された型、呼出し、実際の加算位置の根拠になる。
 二つの極小範囲は、実験用の中間版で操作を三か所に制限したときの予測である。
-[独立検算](geth/check_design.py)は二値配置と上流の期待残高を扱う。[アリアドネの証跡](geth/results/place.json)、[上流試験](geth/results/upstream.csv)、[実測結果と限界](geth/results.md)を参照する。
+[独立検算](geth/check_design.py)は二値配置と上流の期待残高を扱う。[アリアドネの証跡](geth/results/place.json)、[上流テスト](geth/results/upstream.csv)、[実測結果と限界](geth/results.md)を参照する。
 
-## 第8章の再利用評価
+## 第7章の再利用評価
 
 [利用先別の事後集計](geth/reuse/README.md)では、照合専用の利用を含む場合と除いた場合を併記する。
 [検算](geth/reuse/check.py)で集計表と第5問の一次条件を確認できる。個々の利用関係の独立確認には元の項目別記録と入力・応答が必要である。
 
 ## 出金一覧の追加実験
 
-[最小編集と入力額の下限](geth/positions/README.md)は、位置ごとに独立な二値の加算処理、等しい変更単価、同一宛先への非負整数額、指定した残高観測を仮定する。一つのブロックで両経路の増分対を読む場合の[検出・件数・編集の条件と金額の下限](related-work/07-amounts.md)は、[論文用の独立した Lean ファイルと検証手順](related-work/scope.md)に対応する。加重和だけを読む場合と複数ブロックの下限は紙上の議論である。
+[最小編集と入力額の下限](geth/positions/README.md)は、位置ごとに独立な二値の加算処理、等しい変更単価、同一宛先への非負整数額、指定した残高観測を仮定する。一つのブロックで両経路の増分対を読む場合の[検出・件数・編集の条件と金額の下限](related-work/06-amounts.md)は、[論文用の独立した Lean ファイルと検証手順](related-work/scope.md)に対応する。加重和だけを読む場合と複数ブロックの下限は紙上の議論である。
 [7件の求解](geth/positions/data/edits.csv)は重み付きの式の候補を与え、[配置別の照合](geth/positions/data/outcomes.csv)で二値配置での実行可能性と最小性を検査する。
-[Go ソースでの2例](geth/positions/data/static/results.csv)と試験設定の変更は別々に数える。診断の所要時間は Geth の試験プロセスで測った。
+[Go ソースでの2例](geth/positions/data/static/results.csv)とテスト設定の変更は別々に数える。診断の所要時間は Geth のテストプロセスで測った。
 
 ## 対象と問いの掛け合わせ
 
 [出金とリズムの比較](experiment.md#6-対象と問いを掛け合わせた比較)では、定理20.4 の観測十分性の条件を有限集合上で調べた。
 [共通の検算プログラム](compare_fibers.py)は観測値ごとに必要な答えと元の状態を別々に数える。
 
-- Geth では[元の配置](geth/positions/data/outcomes.csv)から正しい二配置への反転数を比較し、[観測記録](geth/positions/data/observed.csv)と試験 ID で対応させる。必要な編集が割れる組数を[既存の集計](geth/positions/data/collisions.csv)の `pair` 欄と照合する。
+- Geth では[元の配置](geth/positions/data/outcomes.csv)から正しい二配置への反転数を比較し、[観測記録](geth/positions/data/observed.csv)とテスト ID で対応させる。必要な編集が割れる組数を[既存の集計](geth/positions/data/collisions.csv)の `pair` 欄と照合する。
 - リズムでは[付録の検算](applications/check.py)で求めた3連打のない8案に加え、原曲の循環移動8列も含める。いずれの条件でも同じ16列を使う。
 
 共通なのは観測値ごとに答えの一致を調べる判定手順である。Atom 定義や Law は対象ごとに異なる。
 この事後比較は記録と全列挙による検算であり、ArchSig の追加実行や Lean による検証は行っていない。
 
-[16マスの追加比較](related-work/09-rhythm.md)は、先行研究の三つの型をもとに回転・反転による同一視を調べた事後分析である。
+[16マスの追加比較](related-work/08-rhythm.md)は、先行研究の三つの型をもとに回転・反転による同一視を調べた事後分析である。
 [全列挙と ArchSig の検査](related-work/rhythm.py)で、生成した64列を対象に三点目の位置3と7を比較する。Lean による検証は行っていない。
 
-## 付録A の証拠と適用範囲
+## 第8〜10章と付録A の証拠
+
+[異分野の計算実験](applications/experiments.md)は RQ2 の探索資料である。第6章の出金モデルと同じ定理を
+そのまま他の対象に適用できるかは、観測、許す故障、変更の単位、量化範囲をそろえて判断する。
+
+| 対象 | 証拠と主張できる範囲 |
+|---|---|
+| 第8章　観測と識別 | [時計の復号表](applications/data/clock.csv)は27状態での一つの適応戦略。逆順での不可能性は別の戦略列挙による。[赤青の箱](applications/experiments.md#赤青の箱)の全語検査は復元した線形モデルが対象。 |
+| 第9章　修復と合成 | [立方体](applications/experiments.md#ベルのキューブ)の許可範囲と、複数操作を順に実行した後の整合性を別に調べる。[音源の診断表](applications/data/mixers.csv)は規則の組分けと指定した出力に依存する。 |
+| 第10章　変形と可能性 | [二本棒の二次条件](applications/experiments.md#二本の棒)の導出は手計算。[双子の経路](applications/data/paths.csv)は有限列。[仮面の判定](applications/data/carousel.csv)は指定した置換ごとの計算。 |
+
+各表は実験の抜粋であり、CLI の全入力と全証跡は含まない。これらの実験から得た一般化の候補は
+Lean 未検証であり、新規性も未確認である。汎用計算エンジンへの展望は、これらの事例に基づく研究上の見通しとして述べる。
+
+### 電光板・リズム・作曲・調律
 
 [応用例](applications/README.md)は有限モデルの計算例である。各例の紙上の議論と[独立検算](applications/check.py)を対応させる。付録固有の結論は Lean 未検証である。
 
