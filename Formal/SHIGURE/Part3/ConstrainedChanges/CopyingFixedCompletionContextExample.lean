@@ -7,11 +7,21 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open CategoryTheory CategoryTheory.Limits SemanticChanges Opposite DeclarationContext
 
+/-- Fix the opposite of the integral base scheme to vary only the declaration context in Theorem
+8.12, step 5. -/
 private abbrev sourceScheme := op CopyingPrimitiveExamples.base
+/-- Select the unique theory index of the Boolean family for the fixed-theory restriction in Theorem
+8.12, step 5. -/
 private abbrev i : Discrete Unit := Discrete.mk ()
+/-- Use the supported inclusion of the state context into the full context to restrict the fixed
+diagram as in Construction 7.5. -/
 private abbrev inside := CopyingSchemeCompletionFixture.restricted_le_retained
+/-- Take the Boolean identity interpretation and its chosen comparisons as the family data for the
+restriction in Construction 7.5. -/
 private abbrev D := CopyingSchemeCompletionFixture.choices
 
+/-- Apply the supported inclusion at the unique theory over the integral base to forget the relation
+in Theorem 8.12, step 5. -/
 private def contextMeaning : OriginalMeaning ⥤
     CopyingTheory.Models (Selected.theory (CopyingSchemeCompletionFixture.restricted.val i))
       CopyingPrimitiveExamples.base :=
@@ -35,6 +45,8 @@ theorem fixedCopyingContextSelectorGamma :
     gamma.fst.fst = originalGamma ∧ gamma.snd = acceptedGamma.snd :=
   selectedTargetGamma_readout contextMeaning
 
+/-- Invert the display equivalence for the supported restriction to test exclusion of the false
+witness in (8.1). -/
 private def contextDisplayReadout : TargetSelectorDisplay contextMeaning ⥤ SelectedPackets :=
   contextTransport.inverse ⋙ sourceDisplay.functor
 

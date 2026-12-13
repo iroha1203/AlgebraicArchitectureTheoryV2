@@ -31,8 +31,8 @@ def LiftsEndpointIsosAt (F : C ⥤ M) (a : M) : Prop :=
   ∀ (c : C) (α : F.obj c ≅ a), ∃ (d : C) (h : F.obj d = a) (γ : c ≅ d),
     F.mapIso γ ≪≫ eqToIso h = α
 
-/-- API for the optional original-record case of Corollary 8.9: the primitive
-lift supplies an actual isomorphism to a strict object in the original fiber. -/
+/-- Essential surjectivity for the optional case of Corollary 8.9. Lifting the given endpoint
+isomorphism inside the record category supplies a strict representative. -/
 theorem originalStrictInclusion_essSurj (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) : (StrictEndpointProperty F a).ι.EssSurj := by
   refine ⟨fun x => ?_⟩
@@ -57,8 +57,8 @@ def originalStrictEndpointEquivalence (F : C ⥤ M) (a : M)
   letI := originalStrictInclusion_isEquivalence F a lift
   exact (StrictEndpointProperty F a).ι.asEquivalence
 
-/-- API for the original-record equivalence: its comparison map keeps the
-original record comparison and all witness data that this comparison carries. -/
+/-- Projection lemma for Corollary 8.9. With endpoint lifts available, the equivalence uses
+inclusion on strict comparisons, exposing their record arrows. -/
 @[simp] theorem originalStrictEndpointEquivalence_map_fst (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) {x y : StrictEndpointFiber F a} (f : x ⟶ y) :
     ((originalStrictEndpointEquivalence F a lift).functor.map f).fst = f.hom.fst := rfl
@@ -72,8 +72,8 @@ def originalStrictConditionalEquivalence (F : C ⥤ M) (a : M)
       EvaluatedFiber evaluation V :=
   evaluatedPresentation (originalStrictEndpointEquivalence F a lift) evaluation V
 
-/-- API for the conditional original-record presentation: the forward map
-reads exactly the original strict record, including its original witnesses. -/
+/-- Record projection for Corollary 8.9. Under the endpoint lifting hypothesis, inclusion into the
+evaluated fiber keeps all witnesses of the original strict record. -/
 @[simp] theorem originalStrictConditionalEquivalence_obj_record (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) {E : Type s}
     (evaluation : EndpointFiber F a ⥤ Discrete E) (V : Set E)
@@ -81,8 +81,8 @@ reads exactly the original strict record, including its original witnesses. -/
     ((originalStrictConditionalEquivalence F a lift evaluation V).functor.obj x).fst.fst =
       x.fst.obj.fst := rfl
 
-/-- API for the conditional original-record presentation: evaluation uses
-exactly the same chosen endpoint identification in the actual endpoint fiber. -/
+/-- Identification lemma for Corollary 8.9. The equivalence built from endpoint lifts feeds the
+strict object's own endpoint mark to the evaluation functor. -/
 @[simp] theorem originalStrictConditionalEquivalence_obj_identification (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) {E : Type s}
     (evaluation : EndpointFiber F a ⥤ Discrete E) (V : Set E)
@@ -90,8 +90,8 @@ exactly the same chosen endpoint identification in the actual endpoint fiber. -/
     ((originalStrictConditionalEquivalence F a lift evaluation V).functor.obj x).fst.iso =
       x.fst.obj.iso := rfl
 
-/-- API for the conditional original-record presentation: the selected value
-and its membership witness in the subset are the same subtype object. -/
+/-- Value projection for Corollary 8.9. The lifted strict presentation uses the restricted
+evaluation, so inclusion reuses the chosen value and its membership proof. -/
 @[simp] theorem originalStrictConditionalEquivalence_obj_witness (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) {E : Type s}
     (evaluation : EndpointFiber F a ⥤ Discrete E) (V : Set E)
@@ -99,8 +99,8 @@ and its membership witness in the subset are the same subtype object. -/
     ((originalStrictConditionalEquivalence F a lift evaluation V).functor.obj x).snd =
       x.snd := rfl
 
-/-- API for the conditional original-record presentation: its actual forward
-map on comparisons is the original-record comparison, without quotienting it. -/
+/-- Comparison lemma for Corollary 8.9. In the presence of endpoint lifts, projecting the forward
+equivalence twice recovers the comparison of the admitted records. -/
 @[simp] theorem originalStrictConditionalEquivalence_map_record (F : C ⥤ M) (a : M)
     (lift : LiftsEndpointIsosAt F a) {E : Type s}
     (evaluation : EndpointFiber F a ⥤ Discrete E) (V : Set E)

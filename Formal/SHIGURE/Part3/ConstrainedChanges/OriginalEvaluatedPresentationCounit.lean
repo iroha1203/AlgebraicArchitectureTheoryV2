@@ -18,6 +18,8 @@ variable {B : Type b} [Category.{hb} B]
   (D : B → Cat.{hd,d}) (e : ∀ S, (D S : Type _) ≌ (F.obj (.mk S) : Type _))
   (before : FamilyComparison P F) (after : FamilyComparison F Q)
 
+/-- Compose restoration with evaluation from the given fiber equivalences to apply the presentation
+counit in Theorem 8.12. -/
 private abbrev originalPresentationComposite :=
   (equivalentFiberRestoration F D e).comp (equivalentFiberEvaluation F D e)
 

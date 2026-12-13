@@ -32,6 +32,8 @@ def anchorSelector : Discrete Bool ⥤ Discrete Bool :=
 relation value with the chosen discrete Boolean witness. -/
 abbrev AnchorConditional := CategoricalPullback anchorEvaluation anchorSelector
 
+/-- Use truth of the copied relation to pair the original based endpoint with its Boolean witness in
+(8.1). -/
 private def selectedOriginalEndpoint : AnchorConditional :=
   ⟨basedOriginalEndpoint, Discrete.mk true, eqToIso (congrArg Discrete.mk relationValue_true)⟩
 

@@ -22,7 +22,8 @@ local instance : Groupoid admitsFlip.FullSubcategory := fullSubcategoryGroupoid 
 /-- The original nonidentity identification is admitted by the rule. -/
 private def admittedTwist : admitsFlip.FullSubcategory := ⟨twisted.snd, ⟨rfl, (Iso.refl_trans _).symm⟩⟩
 
-/-- Assign the positive value to each admitted record. -/
+/-- Test evaluation for Construction 8.8. Assigning true throughout the admitted flip subcategory
+isolates the effect of requiring the original fixed identification. -/
 private def evaluationOfAdmitted : admitsFlip.FullSubcategory ⥤ Discrete Bool :=
   (Functor.const admitsFlip.FullSubcategory).obj (Discrete.mk true)
 

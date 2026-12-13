@@ -9,6 +9,8 @@ namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open CategoryTheory CategoryTheory.Limits SemanticChanges
 open PrimitiveDiagramCoefficientContextExamples
 
+/-- Specialize the interchange of Theorem 8.12, step 5, to reduction modulo two and the Boolean
+context inclusion at the sole theory. -/
 private def originalFixedCopyingInterchange :=
   Cat.Hom.toNatIso (CoefficientTheoryFamily.modificationAt
     (NativeDecoratedTransport.copyingContextScalarModification CopyingSchemeCompletionFixture.choices
@@ -17,6 +19,8 @@ private def originalFixedCopyingInterchange :=
 
 universe c hc b hb a ha
 
+/-- For Theorem 8.12, step 5, whisker a natural isomorphism of meaning functors with the given
+readout of fully fixed parallel pairs. -/
 private def fixedInterchangeRecords
     {C : Type c} [Category.{hc} C]
     {A : Type a} [Category.{ha} A] {B : Type b} [Category.{hb} B]

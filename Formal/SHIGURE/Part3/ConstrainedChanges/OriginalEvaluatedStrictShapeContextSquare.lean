@@ -23,12 +23,16 @@ private structure DisplayCell (L R : FamilyComparison P Q) where
     (L.naturality f).hom.app x ≫ (Q.map f.toLoc).toFunctor.map ((iso S).hom.app x) =
       (iso T).hom.app ((P.map f.toLoc).toFunctor.obj x) ≫ (R.naturality f).hom.app x
 
+/-- Paste two comparisons with a common middle family map, using their naturality to retain
+coefficient compatibility in Theorem 8.12. -/
 private def DisplayCell.trans {L M R : FamilyComparison P Q}
     (c : DisplayCell L M) (d : DisplayCell M R) : DisplayCell L R where
   iso S := c.iso S ≪≫ d.iso S
   naturality f x := originalDiagramCell_vertical L M R c.iso d.iso
     (fun {_ _} g y => c.naturality g y) (fun {_ _} g y => d.naturality g y) f x
 
+/-- Reverse a display isomorphism and its naturality square to orient the target cancellation in
+Theorem 8.12. -/
 private def DisplayCell.symm {L R : FamilyComparison P Q}
     (c : DisplayCell L R) : DisplayCell R L where
   iso S := (c.iso S).symm
@@ -37,18 +41,24 @@ private def DisplayCell.symm {L R : FamilyComparison P Q}
 
 variable {R : Pseudofunctor (LocallyDiscrete B) Cat.{hr,r}}
 
+/-- Precompose the given display comparison with a family map to carry its coefficient naturality
+through source restriction in Theorem 8.12. -/
 private def DisplayCell.whiskerLeft (L : FamilyComparison P Q) {M N : FamilyComparison Q R}
     (c : DisplayCell M N) : DisplayCell (L.comp M) (L.comp N) where
   iso S := Functor.isoWhiskerLeft (L.app S) (c.iso S)
   naturality f x := originalDiagramCell_whiskerLeft L M N c.iso
     (fun {_ _} g y => c.naturality g y) f x
 
+/-- Postcompose a display comparison with the remaining family map when pasting the presentation
+counit in Theorem 8.12. -/
 private def DisplayCell.whiskerRight {L M : FamilyComparison P Q} (N : FamilyComparison Q R)
     (c : DisplayCell L M) : DisplayCell (L.comp N) (M.comp N) where
   iso S := Functor.isoWhiskerRight (c.iso S) (N.app S)
   naturality f x := originalDiagramCell_whiskerRight L M N c.iso
     (fun {_ _} g y => c.naturality g y) f x
 
+/-- Reassociate three composable family maps fiberwise to expose the restoration and evaluation pair
+in Theorem 8.12. -/
 private def DisplayCell.associator {T : Pseudofunctor (LocallyDiscrete B) Cat.{ht,t}}
     (L : FamilyComparison P Q) (M : FamilyComparison Q R)
     (N : FamilyComparison R T) : DisplayCell ((L.comp M).comp N) (L.comp (M.comp N)) where
@@ -59,6 +69,8 @@ private def DisplayCell.associator {T : Pseudofunctor (LocallyDiscrete B) Cat.{h
       CategoryTheory.Functor.map_id, CategoryTheory.Functor.map_comp,
       Category.id_comp, Category.comp_id, Category.assoc]
 
+/-- Remove the identity family map left by counit cancellation while preserving coefficient
+naturality in Theorem 8.12. -/
 private def DisplayCell.rightUnitor (L : FamilyComparison P Q) :
     DisplayCell (L.comp (FamilyComparison.identity Q)) L where
   iso S := Functor.rightUnitor (L.app S)
@@ -78,7 +90,11 @@ variable {B : Type b} [Category.{hb} B]
   (D : B → Cat.{hv₀,v₀}) (e : ∀ a, (D a : Type _) ≌ (Q.obj (.mk a) : Type _))
   (before : FamilyComparison P Q) (after : FamilyComparison Q R)
 
+/-- Use the inverse fiber equivalences to restore the intervening display in the comparison of
+Theorem 8.12. -/
 private abbrev present := equivalentFiberRestoration Q D e
+/-- Read the restored display through the forward fiber equivalences so the counit applies in
+Theorem 8.12. -/
 private abbrev evaluate := equivalentFiberEvaluation Q D e
 
 /-- Cancel the common original evaluated presentation between two real transports. -/
@@ -110,11 +126,23 @@ variable {B : Type b} [Category.{hb} B]
   (eU₀ : ∀ S, (U₀ S : Type _) ≌ (U.obj (.mk S) : Type _))
   (eU₁ : ∀ S, (U₁ S : Type _) ≌ (U.obj (.mk S) : Type _))
 
+/-- Evaluate the initial source display by its given equivalence to start both orders of restriction
+in Theorem 8.12. -/
 private abbrev oldV := equivalentFiberEvaluation V V₀ eV₀
+/-- Read the restricted source display through its equivalence before applying the native context
+map in Theorem 8.12. -/
 private abbrev newV := equivalentFiberEvaluation V V₁ eV₁
+/-- Restore the restricted source via the inverse equivalence to implement shape restriction before
+context change in Theorem 8.12. -/
 private abbrev restoreV := equivalentFiberRestoration V V₁ eV₁
+/-- Restore the original target via the given equivalence when context change comes first in Theorem
+8.12. -/
 private abbrev oldU := equivalentFiberRestoration U U₀ eU₀
+/-- Evaluate the original target display to cancel its restoration before the final shape
+restriction in Theorem 8.12. -/
 private abbrev oldUReader := equivalentFiberEvaluation U U₀ eU₀
+/-- Use the new target equivalence to restore the common output of the two routes in Theorem 8.12.
+-/
 private abbrev newU := equivalentFiberRestoration U U₁ eU₁
 
 /-- The source restriction followed by the shaped native comparison. -/
@@ -126,6 +154,8 @@ def originalStrictContextThenShape :=
   (((oldV V₀ eV₀).comp native).comp (oldU U₀ eU₀)).comp
     ((oldUReader U₀ eU₀).comp (newU U₁ eU₁))
 
+/-- Use the intermediate counits to compare shape restriction before and after the given context map
+in Theorem 8.12. -/
 private def originalStrictMixedShapeCell :
     DisplayCell (originalStrictShapeThenContext native V₀ V₁ U₁ eV₀ eV₁ eU₁)
       (originalStrictContextThenShape native V₀ U₀ U₁ eV₀ eU₀ eU₁) :=

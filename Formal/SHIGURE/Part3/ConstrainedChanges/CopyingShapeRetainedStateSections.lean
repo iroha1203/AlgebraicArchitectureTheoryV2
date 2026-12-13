@@ -14,6 +14,8 @@ def restrictedStateSort :
     (Selected.theory CopyingBooleanRelationContext.stateOnly).signature.SortType :=
   ⟨(), Set.mem_singleton _⟩
 
+/-- Specialize the supported inclusion of Construction 7.5 at the sole theory to read the same state
+after taking the reduct. -/
 private abbrev stateContextInclusion :=
   CopyingSchemeCompletionFixture.restricted_le_retained (Discrete.mk ())
 

@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges
 open CategoryTheory SemanticChanges Opposite DeclarationContext
 open AlgebraicGeometry PolynomialRealizations
 
+/-- Apply the target equivalence counit after transporting completions along the given functor to
+recover their evaluation in Theorem 8.12. -/
 private def fixedContextReadbackEvaluationIso
     {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
     {A : Type a} [Category.{ha} A] {B : Type b} [Category.{hb} B]

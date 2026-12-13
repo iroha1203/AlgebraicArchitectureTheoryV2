@@ -9,6 +9,8 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open CategoryTheory CategoryTheory.Limits
 
+/-- Lift a natural isomorphism of readouts over the same fixed pair to the strict displays with the
+Boolean selector after Theorem 8.12. -/
 private def strictSelectorInterchange
     {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
     {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :
@@ -19,6 +21,8 @@ private def strictSelectorInterchange
 def fixedCopyingOriginalStrictSelectorChi :=
   strictSelectorInterchange fixedCopyingOriginalContextChi
 
+/-- Check that a readout isomorphism over the fixed pair preserves both the restored comparison of
+(8.2) and its true selector arrow. -/
 private theorem strictSelectorInterchangeGamma
     {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
     {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :
@@ -33,6 +37,8 @@ theorem fixedCopyingOriginalStrictSelectorChi_gamma :
     type_of% (strictSelectorInterchangeGamma fixedCopyingOriginalContextChi) :=
   strictSelectorInterchangeGamma fixedCopyingOriginalContextChi
 
+/-- Use injectivity of the identity shape inclusion to compare the two strict restorations along a
+readout isomorphism in Theorem 8.12, step 5. -/
 private abbrev strictSelectorRestoration
     {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
     {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :=
@@ -43,6 +49,8 @@ private abbrev strictSelectorRestoration
 def fixedCopyingOriginalStrictSelectorRestoration :=
   strictSelectorRestoration fixedCopyingOriginalContextChi
 
+/-- Apply naturality of the restoration isomorphism to the accepted Boolean comparison to check the
+two routes in Theorem 8.12, step 5. -/
 private theorem strictSelectorRestorationNaturality
     {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
     {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :

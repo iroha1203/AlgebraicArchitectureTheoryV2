@@ -8,16 +8,30 @@ namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SemanticChanges Opposite
 open CopyingSchemeCompletionFixture PrimitiveDiagramCoefficientContextExamples
 
+/-- Use the spectrum of the integers as the common base for both vertices of the copying example of
+Definition 8.11. -/
 private abbrev base := CopyingPrimitiveExamples.base
+/-- Select the full Boolean theory so the observation used after Theorem 8.12 still has its nullary
+relation. -/
 private abbrev theory := CopyingBooleanRelationContext.oldTheory
+/-- Take copied models of the full Boolean theory over the integral base as the ambient category of
+Definition 8.11. -/
 private abbrev Meaning := CopyingTheory.Models theory base
+/-- Use the identity translation to type primitive edges between copied models at one theory in
+Theorem 8.12, step 1. -/
 private abbrev originalRaw (X Y : Meaning) :=
   CopyingTheory.PrimitiveModelMap (Interpretation.identity theory) X Y
+/-- Use the fixed-theory correspondence between primitive maps and copied model morphisms to
+evaluate the diagrams in Theorem 8.12, step 3. -/
 private abbrev originalHom := copyingFixedNativeHomEquiv base theory
 
+/-- Recover the primitive edge from the copied constant Boolean map to realize the noninvertible
+arrows allowed by Definition 8.11. -/
 private def primitiveCollapse : originalRaw copyingModel copyingModel :=
   (originalHom copyingModel copyingModel).symm copyingCollapse
 
+/-- Copy Boolean negation as the source isomorphism in the fixed identification of Definition 8.11.
+-/
 private def originalFlip : copyingModel ≅ copyingModel :=
   nativeCopied.mapIso CopyingBooleanRelationContext.nativeFlip
 
@@ -46,7 +60,8 @@ observation is the original copied relation, read before either change. -/
 def originalEvaluation : OriginalPackets ⥤ Discrete Bool :=
   (Functor.const OriginalPackets).obj (Discrete.mk relationValue)
 
-/-- The actual original Boolean selector category. -/
+/-- Selector for the copying example of Construction 8.8. The identity on discrete Booleans makes a
+selected value agree with the packet evaluation by equality. -/
 abbrev originalSelector := 𝟭 (Discrete Bool)
 
 /-- The original fixed packets together with their selected evaluation. -/

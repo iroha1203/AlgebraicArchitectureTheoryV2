@@ -13,6 +13,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 abbrev spanShape : WalkingSpan ⥤ WalkingParallelPair :=
   span WalkingParallelPairHom.left WalkingParallelPairHom.right
 
+/-- Use the span unitors with both shapes fully fixed to restrict the Boolean relation display along
+the two edges in Theorem 8.12, step 5. -/
 private def spanSquare :
     spanShape ⋙ 𝟭 WalkingParallelPair ≅ (𝟭 WalkingSpan) ⋙ spanShape :=
   Functor.rightUnitor spanShape ≪≫ (Functor.leftUnitor spanShape).symm

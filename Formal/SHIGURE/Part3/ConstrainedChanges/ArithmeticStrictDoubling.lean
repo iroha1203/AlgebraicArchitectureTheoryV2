@@ -23,7 +23,8 @@ local notation "a" => Functor.obj F doublingAdmitted
 local notation "test" => CategoryTheory.Functor.obj
   (CategoryTheory.Functor.const (EndpointFiber F a)) (Discrete.mk true)
 
-/-- Full faithfulness reflects a nonidentity loop. -/
+/-- Detection lemma for Corollary 8.9. Faithfulness of the strictification equivalence distinguishes
+the integral swap from the identity after transport. -/
 private theorem stays_nontrivial {A B : Type*} [Category* A] [Category* B]
     (e : A ≌ B) {x : A} {f : x ⟶ x} (ne : f ≠ 𝟙 _) : e.functor.map f ≠ 𝟙 _ :=
   fun h => ne (e.functor.map_injective (h.trans (e.functor.map_id _).symm))

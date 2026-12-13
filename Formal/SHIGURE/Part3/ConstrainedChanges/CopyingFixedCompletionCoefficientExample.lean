@@ -8,8 +8,12 @@ namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open CategoryTheory CategoryTheory.Limits SemanticChanges
 open PrimitiveDiagramCoefficientContextExamples
 
+/-- Keep the Boolean sort and nullary relation fixed while testing coefficient transport in Theorem
+8.12, step 5. -/
 private abbrev theory := CopyingBooleanRelationContext.oldTheory
 
+/-- Use reduction modulo two to pull copied models back from the integral base for the fixed diagram
+test of Theorem 8.12, step 5. -/
 private def coefficientMeaning : OriginalMeaning ⥤ CopyingTheory.Models theory modTwoBase :=
   Copying.restrictCopyingCoefficients theory reduction
 
@@ -30,6 +34,8 @@ theorem fixedCopyingCoefficientSelectorGamma :
     gamma.fst.fst = originalGamma ∧ gamma.snd = acceptedGamma.snd :=
   selectedTargetGamma_readout coefficientMeaning
 
+/-- Invert the display equivalence for reduction modulo two to test the original packet against the
+false witness in (8.1). -/
 private def coefficientDisplayReadout : TargetSelectorDisplay coefficientMeaning ⥤ SelectedPackets :=
   coefficientTransport.inverse ⋙ sourceDisplay.functor
 

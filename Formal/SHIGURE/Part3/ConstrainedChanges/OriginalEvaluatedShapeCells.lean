@@ -17,8 +17,12 @@ variable {B : Type b} [Category.{hb} B] (anchor : CompletionCoefficientAnchor B)
   [∀ S : B, IsGroupoid (H.obj (.mk S))]
   (readout : FamilyComparison H (diagramGroupoidFamily M J))
 
+/-- Use the record readout and anchored fixed diagram to track the original endpoint family through
+shape restrictions in Theorem 8.12. -/
 private abbrev originalEndpoint := basedDiagramRecordEndpointFamily anchor M H readout ι fixed
 
+/-- Transport the fixed diagram along the anchor arrow before checking identity and composite
+restrictions in Theorem 8.12. -/
 private abbrev originalFixedAt (S : B) : K ⥤ M.obj (.mk S) :=
   fixed ⋙ Cat.Hom.toFunctor (M.map (Quiver.Hom.toLoc (anchor.arrow S)))
 

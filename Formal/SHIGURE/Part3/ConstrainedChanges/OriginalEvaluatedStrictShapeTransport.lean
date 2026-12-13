@@ -21,7 +21,11 @@ variable {B : Type b} [Category.{hb} B] (anchor : CompletionCoefficientAnchor B)
   (ι' : K' ⥤ J') (L : J' ⥤ J) (l : K' ⥤ K) (square : l ⋙ ι ≅ ι' ⋙ L)
   (hinj' : Function.Injective ι'.obj)
 
+/-- Use the anchored readout to keep the original record endpoint as the evaluation domain for
+Theorem 8.12. -/
 private abbrev originalEndpoint := basedDiagramRecordEndpointFamily anchor M H readout ι fixed
+/-- Apply the given anchor arrow to the fixed diagram for strictification at each coefficient in
+Theorem 8.12. -/
 private abbrev originalFixedAt (S : B) : K ⥤ M.obj (.mk S) :=
   fixed ⋙ Cat.Hom.toFunctor (M.map (Quiver.Hom.toLoc (anchor.arrow S)))
 
@@ -34,6 +38,8 @@ variable (E : B ⥤ Type e) (W : B ⥤ Type w)
     (discreteValueFamily E))
   (selector : FamilyComparison (discreteValueFamily W) (discreteValueFamily E))
 
+/-- Keep the pullback of the original evaluation and selector as the common family for both strict
+presentations of Construction 8.8. -/
 private abbrev originalEvaluated :=
   twoPullbackFamily _ _ _ evaluation selector
 
@@ -44,10 +50,14 @@ private def originalStrictEquivalence (S : B) :=
       (readout.app S) hinj)
     (evaluation.app S) (selector.app S)
 
+/-- Use injectivity of the original inclusion on objects to strictify before imposing the selector
+in Theorem 8.12. -/
 private abbrev originalStrictCat (S : B) := Cat.of (CategoricalPullback
   ((originalDiagramGivenStrictification ι (originalFixedAt anchor M fixed S)
     (readout.app S) hinj).functor ⋙ evaluation.app S) (selector.app S))
 
+/-- Use the shape square and injectivity of the restricted inclusion on objects to present the same
+selector after restriction in Theorem 8.12. -/
 private abbrev restrictedStrictCat (S : B) := Cat.of (CategoricalPullback
   ((originalBasedShapeGivenStrictification anchor M ι fixed H readout ι' L l square hinj' S).functor ⋙
     evaluation.app S) (selector.app S))

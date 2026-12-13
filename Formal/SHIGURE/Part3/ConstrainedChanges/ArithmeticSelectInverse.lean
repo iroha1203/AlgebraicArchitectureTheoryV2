@@ -22,7 +22,8 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 local notation "M" => select L K
 
-/-- Compare two inverse records on the same entries. -/
+/-- Uniqueness lemma for Definition 8.5. Equal chart coordinates give the same unit polynomial
+value, whose cancellation determines the inverse recorded after selection. -/
 private theorem same_inverse {R : Type u} [CommRing R] [Algebra k R]
     {x : L.compile.RawData R} {y : (M).compile.RawData R}
     (e : y.coordinates = x.coordinates) (a : x.OriginalExtraWitness)

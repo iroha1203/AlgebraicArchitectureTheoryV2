@@ -26,6 +26,8 @@ open CategoryTheory SHIGURE.SemanticChanges
 
 variable {B : Type b} [Category.{bh} B] {S T : Theory.{u}}
 
+/-- Use the unary operations of the given signature as edges for evaluating words in the model
+families of Proposition 8.18. -/
 local instance : Quiver.{u} S.signature.SortType := OperationWord.quiver S.signature
 
 /-- Original model carriers form a state functor at each named sort. -/

@@ -72,6 +72,8 @@ def copyingAllSchemesCompletionAnchor : CompletionCoefficientAnchor Scheme.{u}áµ
 section ActualCopying
 variable {I : Type d} [Category.{hd} I] (D : SetTheory.ChosenInterpretations.{u,d,hd,x} I)
 
+/-- For the joint restriction in Theorem 8.12, step 5, use the copying family determined by the
+chosen interpretations and a closed context over schemes. -/
 private def copyingJointSchemeFamily (V : D.ClosedContextFamily) :=
   D.copyingContextFamily V
 

@@ -161,7 +161,8 @@ theorem no_double_zero_square (left right : integers 0 ≅ integers 0) :
   have impossible := (cancel _).symm.trans ((congrArg (right.inv.onSort ()) same).trans (cancel _))
   exact (by decide : (2 : Int) * 1 ≠ 2 * 0) impossible
 
-/-- A theory naming a single nullary operation. -/
+/-- Source signature for Construction 7.5. One constant suffices to compare a literal translation
+with a composite closed replacement. -/
 def singletonSignature : Signature.{0} where
   SortType := Unit
   Total := Unit
@@ -176,7 +177,8 @@ def singletonSignature : Signature.{0} where
 /-- The source leaves the value of its named constant unrestricted. -/
 def sourceTheory : Theory.{0} := ⟨singletonSignature, Empty, fun n => nomatch n⟩
 
-/-- The source constant has value two. -/
+/-- Source structure for Construction 7.5. Choosing two for the unrestricted constant separates the
+target literal one from its sum with itself in the preservation equation. -/
 def sourceData : Structure singletonSignature where
   carrier _ := Int
   total _ _ := 2
@@ -185,14 +187,16 @@ def sourceData : Structure singletonSignature where
   partialValue p := nomatch p
   quantity q := nomatch q
 
-/-- The target constant itself, as a closed term. -/
+/-- Term for Construction 7.5. The nullary target symbol supplies both inputs of the composite
+translation and a separate test of literal preservation. -/
 def literal : Term signature [] () := Term.app (sig := signature) (.total false) (@Term.argsNil signature [])
 
 /-- A genuinely composite closed replacement, adding the target constant to itself. -/
 def twiceLiteral : Term signature [] () :=
   Term.app (sig := signature) (.total true) (literal.argsCons (literal.argsCons Term.argsNil))
 
-/-- Require the composite replacement to be defined. -/
+/-- Target presentation for Construction 7.5. The written definedness Law supplies a totality
+derivation for translating the source constant to the sum of two literals. -/
 def targetTheory : Theory.{0} := ⟨signature, Unit, fun _ => ⟨[], .truth, twiceLiteral.defined⟩⟩
 
 /-- The two replacement terms evaluate at one and two, respectively. -/

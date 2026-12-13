@@ -120,7 +120,8 @@ def evaluation (side : EndpointChoice) : EndpointFiber (endpoint side) fixed ⥤
   map_id _ := Subsingleton.elim _ _
   map_comp _ _ := Subsingleton.elim _ _
 
-/-- Select the specified marked value one. -/
+/-- Allowed set for Construction 8.8. Testing for one after transporting the marked integer makes
+acceptance sensitive to the endpoint identification. -/
 def selected : Set Int := {z | z = 1}
 
 /-- The raw zero state map has the original two integer structures before their Law proofs. -/

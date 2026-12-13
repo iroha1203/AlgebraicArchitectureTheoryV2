@@ -13,7 +13,8 @@ namespace SHIGURE.ConstrainedChanges.NativeTransportExamples
 
 open CategoryTheory SHIGURE.SemanticChanges
 
-/-- One unary total operation and no required Laws. -/
+/-- Signature for the lift test of Theorem 8.16. A single unary symbol suffices to test a section of
+the projection against the auxiliary Boolean toggle. -/
 def signature : Signature.{0} where
   SortType := Unit
   Total := Unit

@@ -28,6 +28,8 @@ def presentation : PrimitivePresentation where
 /-- The selected theory reuses the actual identity interpretation. -/
 abbrev representative := Interpretation.identity presentation.theory
 
+/-- The nullary relation has no variables to rename, so composing identity translations leaves its
+formula unchanged for the comparison in Setting 7.1. -/
 private theorem relationComposite (r : Unit) :
     (representative.comp representative).translation.relation r =
       representative.translation.relation r := by
@@ -38,12 +40,16 @@ private theorem relationComposite (r : Unit) :
   funext s v
   exact nomatch v
 
+/-- Supply the unit comparison of Setting 7.1 for the Boolean identity interpretation by reflexivity
+on the sole relation. -/
 private def unitWitness : ComparisonWitness representative representative where
   sorts := rfl
   operation f := by cases f <;> rename_i e <;> exact nomatch e
   relation r := ⟨.refl _, .refl _⟩
   partialDomain e := nomatch e
 
+/-- Build the composition comparison of Setting 7.1 from the unchanged nullary formula and the
+absence of operations in the Boolean signature. -/
 private def compWitness :
     ComparisonWitness representative (representative.comp representative) where
   sorts := rfl
@@ -79,12 +85,16 @@ def stateOnly : DeclarationContext presentation where
     rw [Declaration.sort_dependencies]
     exact Set.empty_subset _
 
+/-- The singleton context contains only a sort, excluding the relation and making the restriction in
+Construction 7.5 proper. -/
 private theorem stateOnlyNoRelation (r : Unit) :
     Declaration.relation r ∉ stateOnly.declarations := by
   intro h
   have same := Set.mem_singleton_iff.mp h
   cases same
 
+/-- Verify support in Construction 7.5 for the identity translation on the retained state sort, with
+no laws or operations to check. -/
 private theorem representativeStateOnly :
     RepresentativeSupported representative stateOnly stateOnly where
   sorts _ h := h
@@ -97,12 +107,16 @@ private theorem representativeStateOnly :
   definedPartial e := nomatch e
   preserves e := nomatch e.val
 
+/-- For Construction 7.5, the state context retains no relation or operation, so both comparison
+trees in the restricted family are supported. -/
 private theorem comparisonStateOnly {I K : Interpretation presentation.theory presentation.theory}
     (c : ComparisonWitness I K) : ComparisonSupported c stateOnly stateOnly where
   operation f _ := by cases f <;> rename_i e <;> exact nomatch e
   relation r h := (stateOnlyNoRelation r h).elim
   partialDomain e := nomatch e
 
+/-- The full context contains every dependency of any comparison witness, giving the unit and
+composition support required by Construction 7.5. -/
 private theorem comparisonFull {I K : Interpretation presentation.theory presentation.theory}
     (c : ComparisonWitness I K) :
     ComparisonSupported c (DeclarationContext.full presentation)

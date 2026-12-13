@@ -10,14 +10,22 @@ open CategoryTheory CategoryTheory.Limits SemanticChanges Opposite
 open NativeDecoratedTransport
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- At the base test, evaluate existence of a section of the retained state sheaf on each endpoint
+for Construction 8.8. -/
 private def retainedAnchorEvaluation : endpoints.obj (.mk anchor.base) ⥤ Discrete Bool :=
   (retainedFixedStateEvaluation (G := endpoints)).app anchor.base
 
+/-- Use the Boolean selector in (8.1) to record a witness for the retained state observation at the
+base. -/
 private abbrev AnchorRetainedState := CategoricalPullback retainedAnchorEvaluation anchorSelector
 
+/-- A section of the original state sheaf supplies the true witness in (8.1) for the endpoint with
+its original identification. -/
 private def originalRetainedState : AnchorRetainedState :=
   ⟨basedOriginalEndpoint, Discrete.mk true, eqToIso (congrArg Discrete.mk (retainedStateValue_true _))⟩
 
+/-- Use the retained state section again with the flipped identification to give the target of the
+selected comparison in (8.1). -/
 private def flippedRetainedState : AnchorRetainedState :=
   ⟨basedFlippedEndpoint, Discrete.mk true, eqToIso (congrArg Discrete.mk (retainedStateValue_true _))⟩
 
@@ -30,6 +38,8 @@ def originalRetainedStateGamma : originalRetainedState ⟶ flippedRetainedState 
 theorem originalRetainedStateGamma_original :
     originalRetainedStateGamma.fst = anchorGamma.fst := rfl
 
+/-- Equip the admitted fiber with inverses from the full subcategory of decorated records for the
+state example after Theorem 8.12. -/
 local instance retainedStateAdmittedGroupoid : Groupoid (admitted.obj (.mk anchor.base)) :=
   @Groupoid.ofIsGroupoid
     (admitted.obj (.mk anchor.base)) (Cat.str (admitted.obj (.mk anchor.base)))
@@ -38,21 +48,33 @@ local instance retainedStateAdmittedGroupoid : Groupoid (admitted.obj (.mk ancho
         ((SingletonCompletionSelectorData.data retainedRecords).decoration anchor.base)) from
         retainedAdmitted anchor.base).FullSubcategory)))
 
+/-- Use the base structure arrow of Theorem 8.12, step 5, to fix the same transported pair for the
+retained state test. -/
 private abbrev anchorFixed :=
   diagram ⋙ (meaning.map (anchor.arrow anchor.base).toLoc).toFunctor
 
+/-- Keep the admitted base record beside a strict realization of the full parallel pair for state
+evaluation after Theorem 8.12. -/
 private abbrev AnchorDisplay :=
   OriginalDiagramGivenStrictDisplay (𝟭 WalkingParallelPair) anchorFixed (readout.app anchor.base)
 
+/-- The identity inclusion is injective on vertices, giving the strictification equivalence used
+before state evaluation in Theorem 8.12, step 4. -/
 private def retainedStateStrictification : AnchorDisplay ≌ endpoints.obj (.mk anchor.base) :=
   originalDiagramGivenStrictification (𝟭 WalkingParallelPair) anchorFixed
     (readout.app anchor.base) Function.injective_id
 
+/-- Compose strictification with the base observation of state sections to evaluate the retained
+record as in Construction 8.8. -/
 private def retainedStateStrictEvaluation : AnchorDisplay ⥤ Discrete Bool :=
   retainedStateStrictification.functor ⋙ retainedAnchorEvaluation
 
+/-- Match the strict state observation to its discrete Boolean witness in (8.1) to receive the two
+restored identifications. -/
 private abbrev AnchorRetainedStrict := CategoricalPullback retainedStateStrictEvaluation anchorSelector
 
+/-- Use the inverse equivalence on (8.1) induced by strictification to restore both state witnesses
+and their comparison. -/
 private def restoreRetainedState : AnchorRetainedState ⥤ AnchorRetainedStrict :=
   (nativeJointEvaluatedPresentation (S := AnchorDisplay) (C := endpoints.obj (.mk anchor.base))
     retainedStateStrictification retainedAnchorEvaluation anchorSelector).inverse
@@ -76,12 +98,16 @@ theorem stateStrictGamma_original :
   change originalRetainedStateGamma.fst = anchorGamma.fst
   exact originalRetainedStateGamma_original
 
+/-- Read the codomain family of the given context comparison at a coefficient test to check target
+witnesses after Theorem 8.12. -/
 private abbrev targetStateFiber
     {F : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hx,x}}
     {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hy,y}}
     (_ : FamilyComparison F G) (S : Coefficients) : Type y :=
   G.obj (.mk S)
 
+/-- Apply the coefficient arrow before context restriction to test the retained state after
+reduction modulo two in Theorem 8.12, step 5. -/
 private def stateTargetAfterCoefficient
     {F : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hx,x}}
     {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hy,y}}

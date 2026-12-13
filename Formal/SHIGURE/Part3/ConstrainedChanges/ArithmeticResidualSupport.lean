@@ -22,8 +22,8 @@ variable {k R : Type u} [CommRing k] [CommRing R]
 
 include ht hq
 
-/-- Evaluation API for Definition 6.1. Only the primitive symbols occurring in the
-term are needed because the common free chart fixes zero, addition and scaling. -/
+/-- Term lemma for Definition 6.1. Induction uses agreement on supported symbols for primitive
+applications and the common free chart for the linear operations. -/
 private theorem value_eq_of_symbols_subset {Γ : List P.signature.SortType}
     {s : P.signature.SortType} (p : PolynomialTerm k P.signature Γ s)
     (hp : symbols p ⊆ U.declarations) (S : Type u) [CommRing S] [Algebra R S]

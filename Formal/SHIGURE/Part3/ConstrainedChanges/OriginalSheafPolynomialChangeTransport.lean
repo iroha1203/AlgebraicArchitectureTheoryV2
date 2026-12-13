@@ -17,12 +17,18 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
+/-- Use closed contexts of theories without relations or partial operations to transport polynomial
+changes over schemes in Theorem 7.6. -/
 private abbrev nativeChanges (U : D.ClosedContextFamily) :=
   changeFamily (totalCoefficientFamily (SheafContextFamilies.chosenCoefficientFamily D U))
 
+/-- Retain the mixed comparisons of Theorem 7.6 over each scheme for the chosen closed context of
+polynomial theories. -/
 private abbrev originalFibers (U : D.ClosedContextFamily) (X : Scheme.{u}ᵒᵖ) :=
   Cat.of (MixedGroupoid (ContextFamilies.chosenTheory D U) X.unop)
 
+/-- Apply the mixed equivalence of Theorem 7.6 in each closed context to transfer coefficient
+transport to the original polynomial comparisons. -/
 private def originalEquivalence (U : D.ClosedContextFamily) (X : Scheme.{u}ᵒᵖ) :
     originalFibers D U X ≌ (nativeChanges D U).obj ⟨X⟩ :=
   mixedEquivalence (ContextFamilies.chosenTheory D U) X.unop

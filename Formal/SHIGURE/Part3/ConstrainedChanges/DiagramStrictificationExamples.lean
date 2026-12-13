@@ -81,7 +81,8 @@ theorem collapsedInclusion_not_object_injective :
 def collidingFixed : Discrete Bool ⥤ Codiscrete Bool :=
   Codiscrete.functor Discrete.as
 
-/-- The ambient diagram chooses the false object. -/
+/-- Test outside the inclusion hypothesis of Theorem 8.12. Choosing false at the collapsed vertex
+allows isomorphic identifications with both prescribed Booleans. -/
 def collapsedDiagram : Discrete PUnit ⥤ Codiscrete Bool :=
   Codiscrete.functor (fun _ => false)
 

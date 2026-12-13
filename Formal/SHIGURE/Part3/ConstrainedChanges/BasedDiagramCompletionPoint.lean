@@ -46,6 +46,8 @@ variable {B : Type r} [Category.{hr} B] (anchor : CompletionCoefficientAnchor B)
   (M : Pseudofunctor (LocallyDiscrete B) Cat.{v,u})
   (a : M.obj (.mk anchor.base))
 
+/-- For Theorem 8.12, step 5, lift the anchor's commuting triangle to the locally discrete base so
+the compositor transports the fixed realization. -/
 private theorem completionCoefficientTriangle {X Y : B} (f : X ⟶ Y) :
     (anchor.arrow X).toLoc ≫ f.toLoc = (anchor.arrow Y).toLoc :=
   congrArg (fun t => t.toLoc) (anchor.triangle f)
