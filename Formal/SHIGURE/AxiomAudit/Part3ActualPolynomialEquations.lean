@@ -14,6 +14,17 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticIde
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticExample
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticScaling
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticIdealExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMoving
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingNaturality
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingPresentation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingAffine
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticModelIso
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticBasis
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticRestrictedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticAction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticMovingExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticChartExample
 
 /-! # Kernel audit for actual term polynomials and unconditional equation residuals -/
 
@@ -139,7 +150,66 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticExample.value_neg,
   SHIGURE.PolynomialRealizations.ArithmeticExample.equations,
   SHIGURE.PolynomialRealizations.ArithmeticExample.doubling_kills,
-  SHIGURE.PolynomialRealizations.ArithmeticExample.identity_does_not_kill
+  SHIGURE.PolynomialRealizations.ArithmeticExample.identity_does_not_kill,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.SatisfiesLaws,
+  SHIGURE.PolynomialRealizations.universalMovingChange,
+  SHIGURE.PolynomialRealizations.universalMovingChange_map,
+  SHIGURE.PolynomialRealizations.movingArithmeticIdeal,
+  SHIGURE.PolynomialRealizations.movingArithmeticIdeal_le_ker_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingRing,
+  SHIGURE.PolynomialRealizations.arithmeticMovingEquiv,
+  SHIGURE.PolynomialRealizations.arithmeticMovingEquiv_val,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.mapTestAlgebra,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.mapTestAlgebra_val,
+  SHIGURE.PolynomialRealizations.arithmeticMovingEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingArithmeticIdeal_fg,
+  SHIGURE.PolynomialRealizations.arithmeticMovingRing_finitePresentation,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_hom,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_isAffine,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_isAffineHom,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_quasiCompact,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_quasiSeparated,
+  SHIGURE.PolynomialRealizations.arithmeticMovingScheme_locallyOfFinitePresentation,
+  SHIGURE.PolynomialRealizations.arithmeticMovingInclusion,
+  SHIGURE.PolynomialRealizations.arithmeticMovingInclusion_isClosedImmersion,
+  SHIGURE.PolynomialRealizations.affineArithmeticMovingPointEquiv,
+  SHIGURE.PolynomialRealizations.affineArithmeticMovingPointEquiv_specOverMap,
+  SHIGURE.PolynomialRealizations.affineArithmeticMovingPointEquiv_natural,
+  SHIGURE.PolynomialRealizations.arithmeticMovingSchemePointEquiv,
+  SHIGURE.PolynomialRealizations.arithmeticMovingSchemePointEquiv_apply,
+  SHIGURE.PolynomialRealizations.arithmeticMovingSchemePointEquiv_val,
+  SHIGURE.PolynomialRealizations.arithmeticMovingSchemePointEquiv_natural,
+  SHIGURE.PolynomialRealizations.arithmeticMovingSchemePointEquiv_affine,
+  SHIGURE.PolynomialRealizations.NaturalLinearModelIso.arithmetic_map,
+  SHIGURE.PolynomialRealizations.NaturalLinearModelIso.satisfiesLaw_iff,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.satisfiesLaws_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.changeBasis,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.changeBasis_val,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.changeBasis_one,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.changeBasis_mul,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingPoint.changeBasis_matrix,
+  SHIGURE.PolynomialRealizations.restrictComparisons,
+  SHIGURE.PolynomialRealizations.restrictComparisonsFullyFaithful,
+  SHIGURE.PolynomialRealizations.restrictComparisonEquivalence,
+  SHIGURE.PolynomialRealizations.arithmeticActionObject,
+  SHIGURE.PolynomialRealizations.arithmeticBasedObject,
+  SHIGURE.PolynomialRealizations.arithmeticActionEquivalence,
+  SHIGURE.PolynomialRealizations.arithmeticActionArrow_iff,
+  SHIGURE.PolynomialRealizations.arithmeticActionEquivalence_map,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.square,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.laws,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.point,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.positive,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.negative,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.endpoints,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.liftPoint,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.liftPoint_recovers,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.no_target_lift,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_recovers,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_changeBasis,
+  SHIGURE.PolynomialRealizations.ArithmeticMovingExample.affine_bad_source
 ]
 
 end SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
