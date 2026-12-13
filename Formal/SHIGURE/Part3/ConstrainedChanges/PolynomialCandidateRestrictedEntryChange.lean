@@ -49,13 +49,13 @@ local notation "baseDecl" => (fun j => OriginalExtraCoordinates.pullback f (decl
 local notation "before" => coefficientRecordedObject f (smallDecl decl) i (small decl i X)
 local notation "after" => small baseDecl i (coefficientRecordedObject f decl i X)
 
-/-- API for Definition 8.5. Read the original scalar in the chart
-specified by the candidate, keeping its dependent coefficient ring. -/
+/-- Coordinate projection for Definition 8.5. Indexing by the recorded chart keeps the scalar in the
+ring needed for the refinement map. -/
 def recordedCoordinate (r : X.1.U.I₀) (l : (P i).Coordinate) : X.1.U.X r :=
   (X.1.D.core r).data.coordinates l
 
-/-- API for Theorem 8.6. This projection uses the same refinement
-leg as the full coefficient array of the re-extracted candidate. -/
+/-- Transport lemma for Theorem 8.6, step 5. Re-extraction along the chosen refinement sends each
+recorded scalar through that chart's ring map. -/
 theorem recordedCoordinate_change (j : (actualAffineTestCover X.1.U f.left).I₀) (l : (P i).Coordinate) :
     recordedCoordinate baseDecl i (coefficientRecordedObject f decl i X) j l =
       chartEntryMap (actualAffineTestCover_chartMap X.1.U f.left j)

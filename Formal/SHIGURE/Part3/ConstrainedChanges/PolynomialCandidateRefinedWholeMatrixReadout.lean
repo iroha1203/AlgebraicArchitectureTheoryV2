@@ -18,6 +18,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T C) (F : RawPairwiseGL Q T E)
     (shape : P.shape = Q.shape)
 
+/-- Identify the target vertex by shape equality to read back the Theorem 8.6 matrix on a common
+chart. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable

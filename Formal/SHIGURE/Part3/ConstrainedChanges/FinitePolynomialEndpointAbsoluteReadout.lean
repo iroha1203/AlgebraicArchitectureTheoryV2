@@ -13,6 +13,8 @@ open CategoryTheory PolynomialRealizations SemanticChanges
   SemanticChanges.CompletionCandidates FinitePolynomialCandidateBaseChange
   FinitePolynomialEndpointAffine
 
+/-- Given agreement on each fiber, the inverse law for dependent sums recovers the forward matrix
+from absolute points in Corollary 8.9. -/
 private theorem sigmaCongr_symm_readout {I J V : Type*} {A : I → Type*} {B : J → Type*}
     (e : I ≃ J) (fiber : ∀ i, A i ≃ B (e i))
     (readA : ∀ i, A i → V) (readB : ∀ j, B j → V)
@@ -31,8 +33,14 @@ variable {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (n : (P.signature v).SortType → ℕ) (B : NaturalModel R (P.theory v) n)
 
+/-- Use the relation-free vertex of Definition 8.5 to extract the native state map from an absolute
+endpoint identification. -/
 local instance : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- The absence of partial operations in Definition 8.5 lets the relative matrix formula apply at
+each recovered coefficient point. -/
 local instance : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Use the category of natural models over the test algebra for the total vertex theory to read the
+forward map in Corollary 8.9. -/
 local instance : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

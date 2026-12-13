@@ -22,7 +22,8 @@ open CategoryTheory CategoryTheory.Limits MvPolynomial PolynomialRealizations Se
 
 /-- The original quadratic family indexed by its singleton translation. -/
 private abbrev family := fun _ : Discrete PUnit.{1} => quadraticSpec
-/-- The common original quadratic diagram shape. -/
+/-- Shape for the coefficient test of Corollary 8.9. The singleton quadratic presentation identifies
+the same edge before and after reduction modulo three. -/
 private abbrev shape := quadraticSpec.shape
 /-- Each translation has the same original diagram shape. -/
 private abbrev same := fun _ : Discrete PUnit.{1} => (rfl : quadraticSpec.shape = shape)
@@ -31,7 +32,8 @@ private abbrev index := constantOriginalDiagramIndex quadraticSpec (Discrete PUn
 /-- The translation used by both original marked records. -/
 private abbrev chosen : Discrete PUnit.{1} := Discrete.mk PUnit.unit
 
-/-- The theory of the original selected endpoint. -/
+/-- Endpoint data for Construction 8.8. Using the selected vertex theory permits the identity theory
+identification for both marked evaluations. -/
 private abbrev fixedTheory := diagramPolynomialTheory quadraticSpec vertex
 /-- The original theory identification shared by the two evaluations. -/
 private abbrev theoryIdentification : fixedTheory ≅ fixed.of.base := Iso.refl _

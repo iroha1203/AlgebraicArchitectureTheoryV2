@@ -14,7 +14,8 @@ abbrev leftGenerator :
     @Quiver.Hom shape.Vertex shape.quiver .source .target :=
   ⟨⟨⟨rfl, rfl⟩⟩, false⟩
 
-/-- The original second member of the same named pair. -/
+/-- Generator for the path test of Definition 8.5. The true label selects the second parallel edge
+whose image must match that of the first. -/
 abbrev rightGenerator :
     @Quiver.Hom shape.Vertex shape.quiver .source .target :=
   ⟨⟨⟨rfl, rfl⟩⟩, true⟩

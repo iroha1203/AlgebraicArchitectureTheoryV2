@@ -54,8 +54,8 @@ theorem nativeEdge_base (e : S.Edge) :
   rw [originalExecution_path, Paths.lift_toPath]
   rfl
 
-/-- API for Theorem 8.6. The index condition of Definition 8.5
-determines the theory component of every naturality square. -/
+/-- Base calculation for Theorem 8.6. Matching both vertex arrows to the index comparison of
+Definition 8.5 supplies the theory part of generator naturality. -/
 theorem nativeIndexedSquare_base (e : S.Edge)
     (f : (F).obj ((πQ).obj e.1) ⟶ (G).obj ((πQ).obj e.1))
     (g : (F).obj ((πQ).obj e.2.1) ⟶ (G).obj ((πQ).obj e.2.1))

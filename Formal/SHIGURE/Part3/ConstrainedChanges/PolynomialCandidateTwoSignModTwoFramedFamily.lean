@@ -19,7 +19,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 
 /-- The translation group in Definition 8.5 may act trivially on names. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- The only theory index in this test of Theorem 8.6. -/
+/-- Index for the syntax test of Theorem 8.6. A loop at the sole translation object tests whether a
+restored comparison word remains nonidentity in characteristic two. -/
 private abbrev star : Index := SingleObj.star _
 /-- The same nonlinear theory and named data are used in Definition 8.5. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index

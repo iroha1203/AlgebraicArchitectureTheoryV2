@@ -12,6 +12,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution
 open AlgebraicGeometry CategoryTheory
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialIndexedOriginalDiagrams
 
+/-- Infer the matrix Hom type for Theorem 8.6 from the domain of the marked Hom equivalence on each
+pair of charts. -/
 private abbrev equivalenceSource {A : Type v} {B : Type w} (_ : A ≃ B) := A
 
 variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]

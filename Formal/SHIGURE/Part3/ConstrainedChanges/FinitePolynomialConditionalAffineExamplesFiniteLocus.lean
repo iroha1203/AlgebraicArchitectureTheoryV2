@@ -11,14 +11,26 @@ open CategoryTheory PolynomialRealizations SemanticChanges
   PolynomialSupportedTerminals FinitePolynomialDiagramComparisonExamples GeneralQuadraticExamples
   ActualModelExamples
 
+/-- Retain the single quadratic translation from Definition 8.5 to compare both marked examples on
+one finite value locus. -/
 private abbrev locusFamily := fun _ : Discrete PUnit.{1} => quadraticSpec
+/-- Use the common quadratic shape to locate the edge whose source carries the parameter tested in
+(8.1). -/
 private abbrev locusShape := quadraticSpec.shape
+/-- The constant specification has the same shape by reflexivity, aligning the two endpoint tests in
+(8.1). -/
 private abbrev locusSame := fun _ : Discrete PUnit.{1} => (rfl : quadraticSpec.shape = locusShape)
+/-- Use the constant quadratic index of Definition 8.5 to keep the original comparison data in the
+finite locus example. -/
 private abbrev locusIndex := constantOriginalDiagramIndex quadraticSpec (Discrete PUnit.{1})
 
+/-- Inherit the indexed groupoid of integral quadratic diagrams from Definition 8.5 to form the
+fiber used by both locus tests. -/
 local instance : Groupoid (IndexedSemanticDiagram locusFamily (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) locusFamily locusShape locusSame locusIndex
 
+/-- Fix the forward edge's source in Construction 8.8 so the identity and sign identifications face
+the same equation and unit condition. -/
 private abbrev locusEndpoint :=
   FinitePolynomialConditional.endpoint (R := ℤ) locusFamily locusShape locusSame locusIndex homEdge .source
 
@@ -29,11 +41,13 @@ def parameterScalar (p : PolynomialIndexedPoints.Points ℤ fixed.of) : Fin 1 �
   | ⟨SortName.parameter, x⟩ => x (0 : Fin 1)
   | ⟨SortName.state, _⟩ | ⟨SortName.value, _⟩ => 0
 
-/-- The marked coordinate is required to equal one. -/
+/-- Affine form of (8.1) after Corollary 8.9. Subtracting one from the marked coordinate after
+endpoint identification distinguishes the identity from the negative sign over the integers. -/
 def parameterEquation : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0 - 1
 
-/-- The same coordinate is required to be invertible. -/
+/-- Unit condition in the affine form of (8.1) after Corollary 8.9. Both signs of the transported
+marked coordinate are units, so only the equation distinguishes them. -/
 def parameterUnit : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0
 

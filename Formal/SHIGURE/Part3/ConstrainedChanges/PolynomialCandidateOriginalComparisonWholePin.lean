@@ -35,6 +35,8 @@ variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
     (D : RawPairwiseGL P T cover) (E : RawPairwiseGL Q T cover)
     (shape : P.shape = Q.shape)
 
+/-- Transport the source vertex by the common shape to type the target of every pin column in
+Definition 8.5. -/
 private abbrev comparisonQuiver := PolynomialCandidateCommonShape.quiverOfEq shape
 
 variable
@@ -45,6 +47,8 @@ variable
       (α e.1).hom ≫ Theory.ofInterpretation
         (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (comparisonQuiver shape) e)))
 
+/-- Use chart laws and theory components to compare a global pin with its matrix equations in
+Theorem 8.6. -/
 private abbrev wholeChartComparison :=
   PolynomialCandidateGlobalHom.Whole D.localDiagram E.localDiagram (comparisonQuiver shape)
     D.originalPointLocalLaws E.originalPointLocalLaws

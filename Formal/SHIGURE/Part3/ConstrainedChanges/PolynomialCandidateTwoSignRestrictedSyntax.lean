@@ -23,9 +23,11 @@ private abbrev Index := SingleObj (Equiv.Perm Bool)
 private abbrev star : Index := SingleObj.star _
 /-- Constant translation data for the integral example of Theorem 8.6. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index
-/-- Prescribe the positive section on both charts. -/
+/-- Declaration for the word test of Theorem 8.6. Keeping the positive section on both charts
+permits full context restriction with the same parameter condition. -/
 private abbrev decl (_ : Index) := twoSignDeclaration false
-/-- The recorded arrays over D(2) and D(3). -/
+/-- Input for the syntax test of Theorem 8.6. The indexed D(2) and D(3) arrays supply the endpoint
+of the swap word before its coordinates are retyped. -/
 private abbrev item : Σ i, RecordedCandidate decl i := ⟨star, twoSignRecorded⟩
 
 local notation "U0" => (fun v => full (diagramPresentation twoSignSpec v))

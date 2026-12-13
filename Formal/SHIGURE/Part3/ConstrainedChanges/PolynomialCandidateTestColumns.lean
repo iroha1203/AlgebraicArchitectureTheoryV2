@@ -30,13 +30,13 @@ def testColumns (ι : ∀ M : X.Modules, Points M A → Points M B)
   let x := ι (A.fiber.str.carrier p.1) ⟨p.1, 𝟙 _⟩
   ⟨x.1, p.2 ≫ (Scheme.Modules.pullback q).map x.2⟩
 
-/-- API for Theorem 8.6. Precompose a labelled column by any
-module map while retaining the sort in Definition 8.5. -/
+/-- Test map for Theorem 8.6. Precomposition changes the probing module while keeping the sort label
+needed to compare carrier maps. -/
 def preColumn {L M : X.Modules} (a : L ⟶ M) (p : Points M A) : Points L A :=
   ⟨p.1, a ≫ p.2⟩
 
-/-- API for Theorem 8.6. The actual sheaf state map commutes with
-all changes of column source, including the zero module. -/
+/-- Naturality lemma for Theorem 8.6. Associativity of composition with the sheaf state map extends
+the column calculation to arbitrary changes of test module. -/
 theorem map_preColumn (f : A ⟶ B) {L M : X.Modules} (a : L ⟶ M) (p : Points M A) :
     PolynomialCandidateNativePins.map L f (preColumn a p) =
       preColumn a (PolynomialCandidateNativePins.map M f p) := by

@@ -47,6 +47,8 @@ noncomputable def affineTestRawData : P.RawData Γ(Y, ⊤) where
     (D.affineTestDescendedParameter r f p) j 0
 
 omit [IsAffine Y] in
+/-- Read a retained parameter after an affine test map by applying its ring map entrywise to the
+chart value in Theorem 8.6. -/
 private theorem affineTestCandidate_parameter (p : P.Parameter)
     (j : Fin (P.rank (P.parameterVertex p) (P.parameterSort p))) :
     letI : Algebra k Γ(Y, ⊤) :=

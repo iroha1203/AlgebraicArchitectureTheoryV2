@@ -20,7 +20,8 @@ open PolynomialCandidateIndexedExecution PolynomialSupportedTerminals
 
 /-- The translation group in Definition 8.5 may act trivially on names. -/
 private abbrev Index := SingleObj (Equiv.Perm Bool)
-/-- The only theory index in this test of Theorem 8.6. -/
+/-- Index for the matrix family of Theorem 8.6. The swap at the unique object tests detection by
+evaluation after nonflat coefficient transport. -/
 private abbrev star : Index := SingleObj.star _
 /-- The same nonlinear theory and named data are used in Definition 8.5. -/
 private abbrev index := constantOriginalDiagramIndex twoSignSpec Index

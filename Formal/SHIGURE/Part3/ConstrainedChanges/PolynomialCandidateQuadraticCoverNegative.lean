@@ -10,9 +10,11 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits PolynomialRealizatio
 open SemanticChanges SemanticChanges.CompletionCandidates GeneralQuadraticExamples
 open SheafPolynomialTwoThreeDescentExamples
 
-/-- Select the member where 2 is invertible. -/
+/-- First index for the overlap test of Theorem 8.6. The chart inverting two supplies one leg of the
+D(6) test for the parameter sign. -/
 private abbrev twoIndex : localCover.I₀ := (0 : Fin 2)
-/-- Select the member where 3 is invertible. -/
+/-- Second index for the overlap test of Theorem 8.6. The chart inverting three supplies the other
+leg used to compare signs at the rational point. -/
 private abbrev threeIndex : localCover.I₀ := (1 : Fin 2)
 
 /-- The actual D(6) test of the double overlap uses the original two

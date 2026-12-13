@@ -45,6 +45,8 @@ abbrev ChartPoint :=
   Σ i : I, AllTheoryAbsolutePoint (R := R) (S := S) (P i)
     (originalVertexFromShape P Q same i (selectedVertex Q edge side)) a.of
 
+/-- Use the specified shape equality of Definition 8.5 to identify either endpoint on the common
+shape with its original vertex model. -/
 private theorem totalAtShape_original {k S : Type u} [CommRing k] [CommRing S] [Algebra k S]
     (P : PolynomialDiagramSpec k) (Q : FiniteDiagramPresentation.{u})
     (same : P.shape = Q) (D : SemanticDiagram P S) (v : Q.Vertex) :
@@ -178,6 +180,8 @@ before substituting a tensor chart, dependent object sum or native category. -/
 private def inverseReadout {X Y Z : Type*} (coordinate : X ≃ Y) (value : X → Z) : Y → Z :=
   fun y => value (coordinate.symm y)
 
+/-- The inverse law of a coordinate equivalence recovers the polynomial value on a chart point in
+the affine construction after Corollary 8.9. -/
 private theorem inverseReadout_formula {X Y Z : Type*}
     (coordinate : X ≃ Y) (value : X → Z) (x : X) :
     inverseReadout coordinate value (coordinate x) = value x :=

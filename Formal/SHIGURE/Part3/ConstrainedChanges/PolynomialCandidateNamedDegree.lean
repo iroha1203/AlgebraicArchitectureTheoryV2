@@ -21,18 +21,16 @@ open AlgebraicGeometry PolynomialRealizations
 
 attribute [local instance] FixedShared.emptyTheoryRelIsEmpty FixedShared.emptyTheoryPartialIsEmpty
 
-/-- API for the named translation of Construction 7.5. In the weight
-estimate of Proposition 7.9 the maximum for an ordered list of variables
-is at most one, including the empty input of a nullary primitive. -/
+/-- Weight estimate for Proposition 7.9. Variables in the named translation of Construction 7.5 have
+weight one, and the empty argument list contributes zero. -/
 private theorem namedArgumentWeight {S : Type u} (Γ : List S) :
     termArgumentMaximum Γ (fun _ => 1) ≤ 1 := by
   induction Γ with
   | nil => exact Nat.zero_le _
   | cons _ _ ih => exact max_le le_rfl ih
 
-/-- API for Theorem 8.6. A total operation of Definition 8.5 reindexed
-along the arity equality supplied by its names in Construction 7.5
-has weight at most its original bound. -/
+/-- Degree lemma for Theorem 8.6. The name's arity equality reduces total operation substitution to
+variables of weight one, preserving the bound of Definition 8.5. -/
 private theorem namedTotalWeight {L : Signature.{u}} [IsEmpty L.Partial]
     (d : PrimitiveDegreeBounds L) (f : L.Total) {a : Arity L.SortType}
     (h : L.totalArity f = a) :
@@ -42,9 +40,8 @@ private theorem namedTotalWeight {L : Signature.{u}} [IsEmpty L.Partial]
   exact (Nat.mul_le_mul_left (d.total f) (namedArgumentWeight (L.totalArity f).inputs)).trans_eq
     (Nat.mul_one _)
 
-/-- API for Theorem 8.6. The quantity arity from Construction 7.5
-retains its own bound from Definition 8.5 under the same reindexing
-of the input variables as a total operation. -/
+/-- Quantity estimate for Theorem 8.6. Reindexing the input variables by the named arity uses the
+quantity's own degree bound from Definition 8.5. -/
 private theorem namedQuantityWeight {L : Signature.{u}} [IsEmpty L.Partial]
     (d : PrimitiveDegreeBounds L) (q : L.Quantity) {a : Arity L.SortType}
     (h : L.quantityArity q = a) :

@@ -6,6 +6,8 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
 open CategoryTheory
 
+/-- Identify a subtype cut out by an object predicate with the objects of its full subcategory to
+retain all comparisons in (8.1). -/
 private def subtypeFullObjectEquiv {X : Type*} [Category X] (p : ObjectProperty X) :
     {x : X // p x} ≃ p.FullSubcategory where
   toFun x := ⟨x.val,x.property⟩

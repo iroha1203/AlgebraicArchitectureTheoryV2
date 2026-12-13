@@ -53,7 +53,8 @@ private theorem eq_of_readout {x y : P.RawData R}
     simpa only [StateMatrices.matrices_toNatural] using h
   · exact hp
 
-/-- The identity GL retains every original coordinate. -/
+/-- Action lemma for Definition 8.5. Identity basis changes preserve each part of the chart readout,
+allowing extra polynomial conditions to be checked in the initial coordinates. -/
 theorem changeChart_one : x.changeChart 1 = x := by
   apply eq_of_readout
   · intro v

@@ -13,6 +13,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePoi
 open PolynomialCandidatePointOverlap PolynomialCandidateComparisonFrames
 open RealizationFamilies
 
+/-- Use the affine sections isomorphism to read each framed carrier map over its base ring for Lemma
+8.4. -/
 private theorem specCarrierMatrix {R : Type u} [CommRing R] {sig tau : Signature.{u}}
     (m : sig.SortType → ℕ) (n : tau.SortType → ℕ)
     (A : sig.SortType → (Spec (.of R)).Modules) (B : tau.SortType → (Spec (.of R)).Modules)

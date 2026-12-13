@@ -16,10 +16,18 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (n : (P.signature v).SortType → ℕ) (B : NaturalModel R (P.theory v) n)
 
+/-- Use the relation-free signature supplied by Definition 8.5 when identifying the candidate model
+at the postcomposed point. -/
 local instance mappedRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- The absence of partial symbols at the vertex in Definition 8.5 permits transport of the entire
+relative model isomorphism. -/
 local instance mappedPartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Form the original identification in the total vertex theory's natural model category over the
+source algebra for Corollary 8.9. -/
 local instance mappedSourceCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
+/-- Compose the transported identification with both model equalities over the target algebra to
+test naturality in Corollary 8.9. -/
 local instance mappedTargetCategory : Category.{u+1,u+1} (NaturalModels U (P.theory v)) :=
   @NaturalModels.instCategory U inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

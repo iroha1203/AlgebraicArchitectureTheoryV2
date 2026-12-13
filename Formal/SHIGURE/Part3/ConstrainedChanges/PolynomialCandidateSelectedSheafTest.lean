@@ -24,13 +24,13 @@ variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
     (A : SheafPolynomialModel X (P.theory v) (P.rank v) (P.degree v).toSheaf)
     (Y : Scheme.{u}) (g : Y ⟶ X)
 
-/-- API for Definition 8.5. Give the Laws of a sheaf test the original
-presentation names used by Construction 7.5. -/
+/-- Ambient test for Construction 7.5. Reading each tagged Law through its underlying name lets the
+original sheaf model discharge the presentation requirements. -/
 def ambientSheafTest : Model (diagramPresentation P v).theory :=
   ⟨A.str.toStructure Y g, fun l => A.holds Y g l.val⟩
 
-/-- API for Construction 7.5. Replace each selected equation by the
-corresponding selected Law while retaining the entire sheaf evaluator. -/
+/-- Restricted test for Construction 7.5. Identifying each selected equation with its Law lets the
+restricted sheaf model certify the test in the selected theory. -/
 def selectedSheafTest : Model (Selected.theory (U v)) :=
   ⟨(selectedSheafVertex P U A).str.toStructure Y g, fun l => by
     rw [← selectedEquation_toLaw (U v) l]

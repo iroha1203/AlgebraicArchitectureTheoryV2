@@ -34,14 +34,22 @@ isomorphism from its vertex model to the fixed sign model. -/
 abbrev OriginalEndpoint :=
   SemanticEndpointObject (S := ℤ) quadraticSpec vertex endpointRank endpointModel
 
+/-- Use the empty relation type at the quadratic vertex to form the marked natural models in this
+instance of Definition 8.5. -/
 local instance : IsEmpty (quadraticSpec.theory vertex).signature.Rel :=
   quadraticSpec.relationEmpty vertex
+/-- Use the quadratic signature's absence of partial operations in Definition 8.5 to interpret the
+sign and identity maps on natural models. -/
 local instance : IsEmpty (quadraticSpec.theory vertex).signature.Partial :=
   quadraticSpec.partialEmpty vertex
+/-- Take natural models over the integers for the total quadratic theory to compose the sign
+identification of Construction 8.8. -/
 local instance : Category (NaturalModels ℤ (quadraticSpec.theory vertex)) :=
   @NaturalModels.instCategory ℤ inferInstance (quadraticSpec.theory vertex)
     (quadraticSpec.relationEmpty vertex) (quadraticSpec.partialEmpty vertex)
 
+/-- For equal natural models of fixed rank, equality transport fixes each vector, simplifying the
+endpoint map of Construction 8.8. -/
 private theorem fixedRankEqToIso_apply {T : Theory.{0}}
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {rank : T.signature.SortType → ℕ} {A B : NaturalModel ℤ T rank}
@@ -50,6 +58,8 @@ private theorem fixedRankEqToIso_apply {T : Theory.{0}}
   cases h
   rfl
 
+/-- Apply identity base change over the integers to identify the fixed sign model with the target
+required by Construction 8.8. -/
 private theorem endpointAtIdentityModel :
     endpointModel = endpointModel.baseChange (algebraMap ℤ ℤ) := by
   rw [Algebra.algebraMap_self, NaturalModel.baseChange_id]
@@ -98,6 +108,8 @@ def parameterEvaluation :
   fun _ => MvPolynomial.X (coordinateEnumeration quadraticSpec vertex endpointRank
     (.inl ⟨SortName.parameter, (0 : Fin 1), (0 : Fin 1)⟩))
 
+/-- Use one variable over the quadratic coefficient ring to express both finite conditions of the
+chart after Corollary 8.9. -/
 private abbrev ValuePolynomial :=
   @MvPolynomial (Fin 1) CoefficientRing (inferInstance : CommRing CoefficientRing).toCommSemiring
 
@@ -141,6 +153,8 @@ def parameterValue (x : AbsoluteMarkedPoint) : Fin 1 → ℤ :=
   letI : Algebra CoefficientRing ℤ := x.1.toRingHom.toAlgebra
   fun j => MvPolynomial.aeval x.2.val (parameterEvaluation j)
 
+/-- Test the marked forward entry against the image of one under a rank-one linear family using the
+basis formula of Lemma 8.4. -/
 private theorem parameterMatrix_eq_markedCarrier
     (H : NaturalLinearStateFamily ℤ id endpointRank endpointRank) :
     H.matrices SortName.parameter (0 : Fin 1) (0 : Fin 1) =

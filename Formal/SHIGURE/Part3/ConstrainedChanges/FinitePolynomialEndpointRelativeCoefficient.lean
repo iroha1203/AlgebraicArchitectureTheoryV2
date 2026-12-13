@@ -23,10 +23,18 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (n : (P.signature v).SortType → ℕ) (B : NaturalModel R (P.theory v) n)
 
+/-- Use the chosen vertex's empty relation type from the polynomial data of Definition 8.5 when
+changing a relative point's state map. -/
 local instance coefficientRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- The total operations of Definition 8.5 leave no partial symbols to interpret when extending the
+chart's forward map. -/
 local instance coefficientPartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Take natural models of the total vertex theory over the source algebra to read the forward map
+before base change in Corollary 8.9. -/
 local instance coefficientSourceCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
+/-- Over the target algebra, use the same vertex model category to compare the forward map with its
+scalar extension in Corollary 8.9. -/
 local instance coefficientTargetCategory : Category.{u+1,u+1} (NaturalModels U (P.theory v)) :=
   @NaturalModels.instCategory U inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

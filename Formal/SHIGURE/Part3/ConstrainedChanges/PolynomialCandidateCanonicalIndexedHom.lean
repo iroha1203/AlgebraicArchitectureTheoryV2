@@ -20,6 +20,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
 
 variable (D E : IndexedChartObject (P := P) T) (φ : D.1 ⟶ E.1)
 
+/-- Use the common refinement at the specified index arrow to convert the matrix pin equations of
+Definition 8.5 into marked comparisons. -/
 private abbrev matrixMarkEquiv := canonicalIndexedMatrixPinEquiv J φ D.2.2 E.2.2
 
 /-- The original marked Hom at each actual index arrow is classified by

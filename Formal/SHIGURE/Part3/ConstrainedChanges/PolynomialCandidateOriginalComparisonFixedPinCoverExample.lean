@@ -11,8 +11,13 @@ open SemanticChanges.CompletionCandidates GeneralQuadraticExamples
 open PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 open RawPairwiseGL
 
+/-- Select the unique quadratic block to test recovery of fixed identifications in Definition 8.5.
+-/
 private abbrev fixedBlock : quadraticSpec.FixedBlock := ()
+/-- Use D(2) for the first restriction of the quadratic fixed mark in the descent test of Theorem
+8.6. -/
 private abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- Use D(3) to check the same quadratic identification in the second local frame of Theorem 8.6. -/
 private abbrev three : localCover.I₀ := (1 : Fin 2)
 
 /-- The original nonempty fixed signature of the quadratic chart has its own

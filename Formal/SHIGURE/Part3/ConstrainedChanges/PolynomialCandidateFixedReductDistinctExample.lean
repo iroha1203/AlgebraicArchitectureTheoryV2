@@ -50,7 +50,8 @@ private def properInclusion : Subsignature K signature :=
 /-- Use the original named inclusion to compare the proper fixed reduct with the full model. -/
 private abbrev translation : Interpretation K.emptyTheory theory := properInclusion.val.toInterpretation
 
-/-- The proper fixed signature has no relation names. -/
+/-- Signature instance for Definition 8.5. An empty relation type removes relation checks when
+comparing distinct identifications of the same fixed reduct. -/
 local instance fixedRelEmpty : IsEmpty K.emptyTheory.signature.Rel := inferInstanceAs (IsEmpty Empty)
 /-- The proper fixed signature has no partial operation names. -/
 local instance fixedPartialEmpty : IsEmpty K.emptyTheory.signature.Partial := inferInstanceAs (IsEmpty Empty)

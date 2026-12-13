@@ -11,7 +11,8 @@ open CategoryTheory DeclarationContext PolynomialRealizations SemanticChanges
   PolynomialIndexedOriginalDiagrams PolynomialIndexedProperContextExample
   ActualModelExamples FinitePolynomialConditionalAffine FinitePolynomialConditionalAffine.FullOriginalExamples
 
-/-- The discrete index of the original signed record. -/
+/-- Index for the marked example of Corollary 8.9. A single translation isolates the sign of the
+endpoint identification when restricting the context over the integers modulo four. -/
 private abbrev I := Discrete PUnit.{1}
 
 local notation "P" => fun _ : I => finiteSpec

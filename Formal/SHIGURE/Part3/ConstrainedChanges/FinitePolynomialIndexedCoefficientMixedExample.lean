@@ -12,23 +12,35 @@ open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.Compl
   PolynomialIndexedMixedFixture PolynomialIndexedMixedIndex PolynomialIndexedOriginalDiagrams
   PolynomialIndexedCoefficients
 
+/-- Choose a two-object groupoid for the translation indices in Definition 8.5 to test base change
+on a mixed comparison. -/
 local instance mixedExampleGroupoid : Groupoid.{0} Bool := twoIndexGroupoid
 
+/-- Equip the integral diagrams of Definition 8.5 with the original index action so the mixed
+comparison can undergo base change. -/
 local instance mixedIntegerDiagrams : Groupoid (IndexedSemanticDiagram spec (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) spec shape (fun _ => rfl) originalIndex
 
+/-- Use the same shape and index action over ℤ/4 to form the intermediate comparison in the tower
+testing Theorem 8.6. -/
 local instance mixedModFourDiagrams : Groupoid (IndexedSemanticDiagram spec (R := ZMod 4)) :=
   indexedSemanticGroupoid (R := ZMod 4) spec shape (fun _ => rfl) originalIndex
 
+/-- Use the original index action over ℤ/2 to compare the direct and iterated images in Theorem 8.6.
+-/
 local instance mixedModTwoDiagrams : Groupoid (IndexedSemanticDiagram spec (R := ZMod 2)) :=
   indexedSemanticGroupoid (R := ZMod 2) spec shape (fun _ => rfl) originalIndex
 
 local notation "coeff" => indexedSemanticCoefficientFunctor spec shape (fun _ => rfl) originalIndex
 
+/-- Uniqueness of the ℤ-algebra map to ℤ/2 identifies the composite reduction used in the tower test
+for Theorem 8.6. -/
 private theorem modFour_comp_modTwo :
     modFourToModTwo.comp (Algebra.ofId ℤ (ZMod 4)) = indexedMixedReduction :=
   Subsingleton.elim _ _
 
+/-- Given equality of the coefficient functors in Theorem 8.6, compare their images of one arrow
+even when endpoint types differ. -/
 private theorem map_heq_of_functor_eq {C D : Type*} [Category C] [Category D]
     {F G : C ⥤ D} (h : F = G) {x y : C} (f : x ⟶ y) :
     HEq (F.map f) (G.map f) := by

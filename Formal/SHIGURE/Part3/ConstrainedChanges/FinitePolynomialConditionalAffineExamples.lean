@@ -41,6 +41,8 @@ private theorem actual_reduct_from_natural
     names.restrict (A.toStructure K) = D.toStructure K := by
   rw [← NaturalStructure.toStructure_restrict, h]
 
+/-- Use the bounded sign model with identity edge maps and parameter one as the quadratic data for
+the fixed target of Construction 8.8. -/
 private def fullSignData : NaturalDiagramData quadraticSpec ℤ where
   models _ := parameterSignModel
   bounds _ := parameterSignModel_bounds
@@ -48,11 +50,15 @@ private def fullSignData : NaturalDiagramData quadraticSpec ℤ where
   shared _ := by intro K inst alg sort hs x j; rfl
   parameters _ _ := 1
 
+/-- Project the parameter summand of the coordinates in Definition 8.5 to evaluate the extra
+equation and unit polynomial directly. -/
 private theorem parameter_coordinate {P : PolynomialDiagramSpec ℤ}
     (D : NaturalDiagramData P ℤ) (p : P.Parameter)
     (j : Fin (P.rank (P.parameterVertex p) (P.parameterSort p))) :
     D.coordinates (.inr (.inr ⟨p,j⟩)) = D.parameters p j := rfl
 
+/-- A rank-one parameter equal to one makes the quadratic example's extra polynomial vanish as
+required by Definition 8.5. -/
 private theorem full_parameter_equation (D : NaturalDiagramData quadraticSpec ℤ)
     (one : D.parameters () (0 : Fin 1) = 1) (i : quadraticSpec.EquationName) :
     MvPolynomial.aeval D.coordinates (quadraticSpec.extraEquation i) = 0 := by
@@ -60,6 +66,8 @@ private theorem full_parameter_equation (D : NaturalDiagramData quadraticSpec �
       (MvPolynomial.X (.inr (.inr ⟨(),(0 : Fin 1)⟩)) - 1 : MvPolynomial quadraticSpec.Coordinate ℤ) := rfl
   rw [polynomial, map_sub, MvPolynomial.aeval_X, map_one, parameter_coordinate, one, sub_self]
 
+/-- Evaluate the quadratic unit polynomial at the prescribed parameter one to verify the unit
+condition of Definition 8.5. -/
 private theorem full_parameter_unit (D : NaturalDiagramData quadraticSpec ℤ)
     (one : D.parameters () (0 : Fin 1) = 1) (i : quadraticSpec.UnitName) :
     IsUnit (MvPolynomial.aeval D.coordinates (quadraticSpec.unitValue i)) := by
@@ -85,14 +93,26 @@ def fullSignDiagram : SemanticDiagram quadraticSpec ℤ where
   equations := full_parameter_equation fullSignData rfl
   units := full_parameter_unit fullSignData rfl
 
+/-- Use one discrete translation index for the quadratic diagrams of Definition 8.5 so both sign
+examples lie in the same family. -/
 private abbrev family := fun _ : Discrete PUnit.{1} => quadraticSpec
+/-- Take the quadratic specification's own shape to locate the source of the chosen generating edge
+in Construction 8.8. -/
 private abbrev shape := quadraticSpec.shape
+/-- Reflexivity identifies the constant quadratic family's shape at its sole index for the indexed
+endpoint of Construction 8.8. -/
 private abbrev same := fun _ : Discrete PUnit.{1} => (rfl : quadraticSpec.shape = shape)
+/-- Use the constant index data of Definition 8.5 for the quadratic theory so the shared parameter
+is tested against all diagram comparisons. -/
 private abbrev index := constantOriginalDiagramIndex quadraticSpec (Discrete PUnit.{1})
 
+/-- Equip the integral quadratic diagrams with their indexed groupoid from Definition 8.5 to test
+invariance of the marked point. -/
 local instance : Groupoid (IndexedSemanticDiagram family (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) family shape same index
 
+/-- Select the source of the forward generator over the integers to define the shared point and its
+fixed identification in Construction 8.8. -/
 private abbrev endpoint :=
   FinitePolynomialConditional.endpoint (R := ℤ) family shape same index homEdge .source
 
@@ -166,6 +186,8 @@ private def nativeTotalIso (T : PolynomialTheory.{0}) (A B : NaturalModels ℤ T
     { theoryIso := Iso.refl _
       stateIso := e ≪≫ (polynomialCoefficientFamily.theoryUnit (CommRingCat.of ℤ) T).app B }).toIso
 
+/-- For a same-theory isomorphism over the integers, remove the theory unit to compute the signed
+point in Construction 8.8. -/
 private theorem nativeTotalIso_point (T : PolynomialTheory.{0}) (A B : NaturalModels ℤ T.obj)
     (e : @CategoryTheory.Iso
       ((polynomialTotalSemantics ℤ).obj ⟨Opposite.op T⟩)

@@ -27,8 +27,8 @@ attribute [local instance] FixedShared.emptyTheoryRelIsEmpty FixedShared.emptyTh
 variable {X : Scheme.{u}} {v : P.shape.Vertex}
     (A : SheafPolynomialModel X (P.theory v) (P.rank v) (P.degree v).toSheaf)
 
-/-- API for Construction 7.5. Reading a named reduct on a test recovers
-the full named structure, so that the original Law evaluator applies. -/
+/-- Test lemma for Construction 7.5. For total operations and quantities the name interpretation
+restricts the evaluated structure directly, allowing reuse of its Law evaluator. -/
 theorem namedTest {K : Signature.{u}} {S : Theory.{u}}
     [IsEmpty K.Rel] [IsEmpty K.Partial] [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     (names : SignatureNames K S.signature) (B : LocallyFreePolynomialModels X S)

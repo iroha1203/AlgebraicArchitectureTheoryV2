@@ -54,9 +54,11 @@ def ledgerRank : LedgerSort.{u} → ℕ
   | .split => 2
   | .single | .parameter | .value => 1
 
-/-- 台帳署名には関係記号がない。 -/
+/-- Signature instance for Example 8.7. The empty relation type removes relation preservation cases
+when assembling the split and atomic ledger models. -/
 instance : IsEmpty ledgerSignature.Rel := inferInstanceAs (IsEmpty PEmpty)
-/-- 台帳署名には部分写像記号がない。 -/
+/-- Signature instance for Example 8.7. The ledger uses total operations, so checking the diagram
+requires no partial domain cases. -/
 instance : IsEmpty ledgerSignature.Partial := inferInstanceAs (IsEmpty PEmpty)
 
 variable {R : Type u} [CommRing R]
@@ -441,9 +443,11 @@ def ledgerFixedSignature : Signature.{u} where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
-/-- 固定台帳署名には関係記号がない。 -/
+/-- Fixed signature instance for Example 8.7. The empty relation type discharges the relation cases
+for comparisons with the prescribed ledger data. -/
 instance : IsEmpty ledgerFixedSignature.Rel := inferInstanceAs (IsEmpty PEmpty)
-/-- 固定台帳署名には部分写像記号がない。 -/
+/-- Fixed signature instance for Example 8.7. With no partial symbols, the fixed ledger comparison
+has no domain preservation obligations. -/
 instance : IsEmpty ledgerFixedSignature.Partial := inferInstanceAs (IsEmpty PEmpty)
 
 /-- The fixed roles are included literally, keeping the original named carriers. -/

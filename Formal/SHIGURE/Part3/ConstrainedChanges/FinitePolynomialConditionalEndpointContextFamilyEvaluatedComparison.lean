@@ -104,6 +104,8 @@ local notation "rightValue" => endpointContextThenCoefficient_probeValue P Q sam
   U trees closed fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A E b support
   (K := K) original retained sourceInvariant rightInvariant
 
+/-- With supported endpoint probes and comparison invariance, use the mixed comparison to preserve
+the selected value of (8.1) after rebasing. -/
 private theorem rebasedProbeValue
     (probeSupport : IndexedEndpointPolynomialProbeSupport P Q same edge side U trees closed
       fixedSorts fixedTotals fixedQuantities extraSupport unitSupport Ecoeff original retained)

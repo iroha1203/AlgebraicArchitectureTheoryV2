@@ -40,10 +40,18 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (a : TotalCategory (polynomialTotalSemantics R)) (τ : diagramPolynomialTheory P v ≅ a.base)
 
+/-- The relation-free vertex of Definition 8.5 allows the recovered state isomorphism to be paired
+with its external theory isomorphism. -/
 local instance wholeRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- Use the empty partial type of the vertex in Definition 8.5 to read the state equation underneath
+the total coefficient comparison. -/
 local instance wholePartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Use the polynomial vertex fiber over the source algebra to supply the state component of the
+total identification in Construction 8.8. -/
 local instance wholeSourceCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
+/-- Use the target model fiber of the same polynomial vertex to lift the commuting state equation to
+a total arrow as in Setting 7.1. -/
 local instance wholeTargetCategory : Category.{u+1,u+1} (NaturalModels U (P.theory v)) :=
   @NaturalModels.instCategory U inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

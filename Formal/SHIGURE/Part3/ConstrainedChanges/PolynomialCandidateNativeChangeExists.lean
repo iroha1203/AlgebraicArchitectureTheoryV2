@@ -25,9 +25,8 @@ variable {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
     {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
     (i : Interpretation S.obj T.obj) (A : SheafPolynomialModel X S.obj m d)
     (B : SheafPolynomialModel X T.obj n e)
-/-- API for Theorem 8.6. The chosen interpretation of Construction
-7.5 suffices to read an arbitrary arrow over its quotient class as
-a primitive change on the bounded sheaf models of Definition 8.5. -/
+/-- Representative lemma for Theorem 8.6. Identifying the base arrow with the chosen interpretation
+class lets the bounded models use its primitive sheaf preservation equations. -/
 theorem nativeChange_exists (f :
     (⟨S, LocallyFreePolynomialModels.ofBounded A⟩ : TotalCategory (sheafPolynomialDiagramSemantics X)) ⟶
     (⟨T, LocallyFreePolynomialModels.ofBounded B⟩ : TotalCategory (sheafPolynomialDiagramSemantics X)))
@@ -41,8 +40,8 @@ theorem nativeChange_exists (f :
   unfold boundedSheafPolynomialPrimitiveEdge
   rw [Equiv.apply_symm_apply]
 
-/-- API for Theorem 8.6. Each actual comparison acts by the translated
-sort and the original sheaf component on every test column. -/
+/-- Column formula for Theorem 8.6. A representative from Construction 7.5 supplies the translated
+sort and the sheaf map to postcompose with a test column. -/
 theorem nativeChange_column (H : SheafPolynomialChange i A B)
     (M : X.Modules) (s : S.obj.signature.SortType) (p : M ⟶ A.str.carrier s) :
     PolynomialCandidateNativePins.map M

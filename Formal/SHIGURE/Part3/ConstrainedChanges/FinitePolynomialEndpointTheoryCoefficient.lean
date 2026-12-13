@@ -18,6 +18,8 @@ namespace SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
 open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.CompletionCandidates
   PolynomialTotalTerminals FinitePolynomialCandidateBaseChange
 
+/-- Use the polynomial coefficient family of Setting 7.1 for both the compositor and its interchange
+with theory pullback. -/
 private abbrev poly := polynomialCoefficientFamily
 
 section Normalization
@@ -70,9 +72,13 @@ section TestMap
 variable {R S U : Type u} [CommRing R] [CommRing S] [CommRing U]
   [Algebra R S] [Algebra R U]
 
+/-- Bundle the algebra structure map as the coefficient arrow extending the fixed realization in
+Construction 8.8. -/
 private abbrev extensionMap (R S : Type u) [CommRing R] [CommRing S] [Algebra R S] :
     CommRingCat.of R ⟶ CommRingCat.of S := CommRingCat.ofHom (algebraMap R S)
 
+/-- View a test algebra morphism as a ring arrow so its scalar compatibility normalizes the two
+extensions in Construction 8.8. -/
 private abbrev testMap (b : S →ₐ[R] U) :
     CommRingCat.of S ⟶ CommRingCat.of U := CommRingCat.ofHom b.toRingHom
 
@@ -138,10 +144,18 @@ variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
   (a : TotalCategory (polynomialTotalSemantics R)) (τ : diagramPolynomialTheory P v ≅ a.base)
 
+/-- Use the relation-free vertex signature from Definition 8.5 to form the model fiber for the
+theory and coefficient interchange. -/
 local instance chiRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
+/-- The total signature in Definition 8.5 supplies the empty partial type needed to reindex the
+relative isomorphism before interchange. -/
 local instance chiPartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
+/-- Use natural models of the chosen polynomial vertex over the source algebra to append the
+interchange of Setting 7.1 to the identification. -/
 local instance chiSourceCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
   @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
+/-- Over the target algebra, compose the source comparison, interchange and fixed-model comparison
+in the same vertex fiber of Setting 7.1. -/
 local instance chiTargetCategory : Category.{u+1,u+1} (NaturalModels U (P.theory v)) :=
   @NaturalModels.instCategory U inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
 

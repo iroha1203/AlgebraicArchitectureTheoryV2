@@ -23,10 +23,8 @@ attribute [local instance] FixedShared.emptyTheoryRelIsEmpty FixedShared.emptyTh
 
 variable {R : Type u} [CommRing R]
 
-/-- API for Theorem 8.6, step 5. On each algebra of Definition 8.5
-the named pullback of the total polynomial vocabulary evaluates to
-the original reduct of Construction 7.5. Lemma 8.4 thus identifies
-the natural operations, including the quantities. -/
+/-- Reduct lemma for Theorem 8.6, step 5. With only total operations and quantities, pullback along
+the name interpretation gives the restriction used in affine extraction. -/
 private theorem namedNatural {K : Signature.{u}} {T : Theory.{u}}
     [IsEmpty K.Rel] [IsEmpty K.Partial] [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     (names : SignatureNames K T.signature) {rank : T.signature.SortType → ℕ}

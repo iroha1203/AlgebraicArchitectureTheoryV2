@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwis
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates
 
+/-- Evaluate fppf carrier descent for an equational theory at the two overlap projections of
+Proposition 7.9. -/
 private theorem carrierDescent_geometric {sig : Signature.{u}}
     [IsEmpty sig.Rel] [IsEmpty sig.Partial] {I : Type u}
     (E : I → ActualPolynomialEquation sig) (rank : sig.SortType → ℕ)

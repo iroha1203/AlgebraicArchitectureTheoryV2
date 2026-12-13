@@ -52,7 +52,8 @@ private theorem ordinary_positive_allowed :
   rw [originalOrdinaryUnitTest_coordinate, map_one, map_one]
   rfl
 
-/-- The localization defining D(3) inverts three. -/
+/-- Unit check for Definition 8.5. At the prescribed coordinate one the polynomial 4 minus X
+evaluates to three, which the chart localization inverts. -/
 private theorem ordinary_three_isUnit : IsUnit (3 : OrdinaryThreeRing) := by
   have h : IsUnit (algebraMap ℤ OrdinaryThreeRing (3 : ℤ)) :=
     IsLocalization.Away.algebraMap_isUnit 3

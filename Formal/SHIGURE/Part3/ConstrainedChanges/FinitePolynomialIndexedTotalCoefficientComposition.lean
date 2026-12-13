@@ -13,6 +13,8 @@ open CategoryTheory PolynomialRealizations SemanticChanges Pseudofunctor.CoGroth
   FinitePolynomialEndpointAbsolute NativeDecoratedTransport
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Use the polynomial coefficient family of Theorem 8.6 to compare consecutive algebra maps on the
+total category. -/
 private abbrev poly := polynomialCoefficientFamily
 
 variable {A B C : CommRingCat.{u}} (f : A ⟶ B) (g : B ⟶ C)

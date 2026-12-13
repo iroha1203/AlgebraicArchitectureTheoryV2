@@ -10,6 +10,8 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations RealizationFamilies
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialIndexedOriginalDiagrams
 
+/-- For the pin transport in Theorem 8.6, reduce a functor's action on an object equality to its
+identity law. -/
 private theorem point_heq_map_eqToHom {C : Type u} [Category.{v} C] (F : C ⥤ Type w)
     {A B : C} (e : A = B) (x : F.obj A) : HEq x (F.map (eqToHom e) x) := by
   subst B
@@ -23,6 +25,8 @@ variable {k : Type u} [CommRing k] {I : Type u} [Groupoid.{u} I]
     {marks : NamedPins N} {i : I} {D E : O i}
     {c : Comparison N J ⟨i, D⟩ ⟨i, E⟩}
 
+/-- Locate the component whose equality transport is tested for an unchanged translation index in
+Theorem 8.6. -/
 private abbrev atVertex (v : Q.Vertex) := (Quotient.functor Q.NamedRelation).obj v
 
 /-- If the original index is identity and the comparison component is a

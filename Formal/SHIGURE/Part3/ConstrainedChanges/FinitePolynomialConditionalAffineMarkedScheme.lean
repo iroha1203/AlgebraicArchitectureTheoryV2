@@ -21,11 +21,15 @@ satisfying both conditions on the parameter. -/
 abbrev MarkedSchemePoint :=
   specOver (k := ℤ) ℤ ⟶ markedChart.schemeOverBase (R := ℤ)
 
+/-- Test the marked entry against the equation and unit after Corollary 8.9 using the integral
+point's own coefficient map. -/
 private def good (x : AbsoluteMarkedPoint) : Prop :=
   letI : Algebra CoefficientRing ℤ := x.1.toRingHom.toAlgebra
   parameterValue x ∈ PolynomialEvaluationChart.valueLocus (k := CoefficientRing)
     chartEquation chartUnit ℤ
 
+/-- Move a fiberwise predicate outside the dependent sum to combine the coefficient map and
+admissible matrix tuple in (8.1). -/
 private def sigmaConditionEquiv {I : Type*} {A : I → Type*}
     (P : (i : I) → A i → Prop) :
     (Σ i, {a : A i // P i a}) ≃ {x : Sigma A // P x.1 x.2} where
@@ -66,6 +70,8 @@ theorem schemeReadout_exists_iff (y : OriginalEndpoint) :
     rw [schemeReadout, Equiv.apply_symm_apply]
     exact absoluteEquiv.apply_symm_apply y
 
+/-- Use the marked point's coefficient algebra to express the chart test after Corollary 8.9 by the
+original integral equation and unit. -/
 private theorem good_iff_valueLocus (x : AbsoluteMarkedPoint) :
     good x ↔ parameterValue x ∈ PolynomialEvaluationChart.valueLocus
       parameterEquation parameterUnit ℤ := by

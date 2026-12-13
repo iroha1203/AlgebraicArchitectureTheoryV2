@@ -17,8 +17,8 @@ open CategoryTheory MvPolynomial PolynomialRealizations DeclarationContext
   SemanticChanges SemanticChanges.SetTheory SemanticChanges.CompletionCandidates
 
 
-/-- API for Construction 7.5. The full target contains both actual
-derivation trees of each comparison, independently of the source. -/
+/-- Support lemma for Construction 7.5. The full target contains both derivation trees of each
+retained comparison, whatever the source context. -/
 private theorem fullSupportsComparison {A B : PrimitivePresentation.{u}}
     {i j : Interpretation A.theory B.theory} (w : ComparisonWitness i j)
     (V : DeclarationContext A) : ComparisonSupported w V (full B) where

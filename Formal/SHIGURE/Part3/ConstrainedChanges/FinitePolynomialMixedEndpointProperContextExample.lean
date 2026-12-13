@@ -14,7 +14,11 @@ open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.Compl
   PolynomialIndexedMixedContextInputExample PolynomialIndexedMixedProperContextInput
   FinitePolynomialConditionalAffine
 
+/-- Use the chosen invertible translation between the two indices to mark the source in Construction
+8.8. -/
 local instance : Groupoid.{0} Bool := twoIndexGroupoid
+/-- Give the source theory functor the underlying category of the chosen two-index groupoid in
+Definition 8.5. -/
 local instance : Category.{0} Bool := twoIndexGroupoid.toCategory
 
 local notation "same" => fun _ : Bool => (rfl : shape = shape)
@@ -32,14 +36,20 @@ local notation "Tc" => indexedContextOriginalDiagramIndex spec shape same origin
   fiberPathTrees mixedProperPathsClosed mixedProperFixedSorts mixedProperFixedTotals
   mixedProperFixedQuantities mixedProperExtraSupport mixedProperUnitSupport mixedProperContextInput
 
+/-- Use the restricted index action on integral diagrams to receive the marked comparison after
+supported restriction in Corollary 8.9. -/
 local instance : Groupoid (IndexedSemanticDiagram (Pc) (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) (Pc) shape same (Tc)
 
-/-- The original record over the first index. -/
+/-- Source data for Construction 8.8. The diagram at false receives the mixed source identification
+over the swap to the fixed endpoint at true. -/
 private def D : IndexedSemanticDiagram spec (R := ℤ) := ⟨false, diagram false⟩
-/-- The original record over the second index. -/
+/-- Target data for Construction 8.8. The diagram at true supplies the fixed endpoint and hence the
+identity mark for the mixed comparison. -/
 private def E : IndexedSemanticDiagram spec (R := ℤ) := ⟨true, diagram true⟩
 
+/-- Use the original index action over ℤ to form the source fiber containing the swap and sign
+comparison of Construction 8.8. -/
 local instance : Groupoid (IndexedSemanticDiagram spec (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) spec shape same originalIndex
 

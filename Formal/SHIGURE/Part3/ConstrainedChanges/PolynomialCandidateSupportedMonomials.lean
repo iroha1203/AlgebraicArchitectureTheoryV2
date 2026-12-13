@@ -19,16 +19,15 @@ open PolynomialRealizations
 
 variable {I J : Type u} (e : I ≃ J) (d : ℕ)
 
-/-- API for Theorem 8.6. The typed input equivalence from Construction 7.5
-preserves the total degree bound of Definition 8.5, including degree zero. -/
+/-- Monomial map for Theorem 8.6. The input equivalence of Construction 7.5 preserves the sum of
+exponents, so both directions respect the same degree bound. -/
 def supportedMonomialEquiv : BoundedMonomial I d ≃ BoundedMonomial J d :=
   Equiv.subtypeEquiv (Finsupp.equivCongrLeft e) (fun ν => by
     change ν.sum (fun _ n => n) ≤ d ↔ (Finsupp.equivMapDomain e ν).sum (fun _ n => n) ≤ d
     rw [Finsupp.sum_equivMapDomain])
 
-/-- API for Theorem 8.6. Lemma 8.4 reads a primitive coefficient over
-any commutative ring. With the finite input positions of Definition 8.5,
-renaming its polynomial selects exactly the inverse monomial index. -/
+/-- Coefficient formula for Theorem 8.6. Finite input positions allow the bounded polynomial of
+Definition 8.5 to be read at the inverse index after renaming. -/
 theorem supportedMonomialEquiv_coeff [Finite I] {R : Type u} [CommRing R]
     (c : BoundedMonomial I d → R) (ν : BoundedMonomial J d) :
     MvPolynomial.coeff ν.val

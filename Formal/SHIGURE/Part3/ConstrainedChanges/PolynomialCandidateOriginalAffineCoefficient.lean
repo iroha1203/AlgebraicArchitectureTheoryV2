@@ -23,8 +23,8 @@ variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
     {R : Type u} [CommRing R] {q : Spec (.of R) ⟶ T.left} (a : D.OriginalAffineTest q)
     (v : P.shape.Vertex)
 
-/-- API for Lemma 8.4. The total entry of the original test of
-Definition 8.5 is read in the actual chosen frame at the vertex. -/
+/-- Total operation projection for Lemma 8.4. The chosen vertex frame identifies the chart entry
+indexed by output and bounded monomial with the generic polynomial coefficient. -/
 theorem affineTest_total (f : (P.signature v).Total)
     (j : Fin (P.rank v ((P.signature v).totalArity f).output))
     (ν : BoundedMonomial (InputCoordinate (P.rank v) ((P.signature v).totalArity f).inputs)
@@ -34,8 +34,8 @@ theorem affineTest_total (f : (P.signature v).Total)
         (rank := P.rank v) (P.degree v) ((D.model v).pullback q) (a.frame v)).val.coefficients.total f j) :=
   rfl
 
-/-- API for Lemma 8.4. The quantity entry of the original test of
-Definition 8.5 is read in the actual chosen frame at the vertex. -/
+/-- Quantity projection for Lemma 8.4. The frame of the quantity's output sort determines which
+component to read at a bounded monomial on the affine test. -/
 theorem affineTest_quantity (f : (P.signature v).Quantity)
     (j : Fin (P.rank v ((P.signature v).quantityArity f).output))
     (ν : BoundedMonomial (InputCoordinate (P.rank v) ((P.signature v).quantityArity f).inputs)

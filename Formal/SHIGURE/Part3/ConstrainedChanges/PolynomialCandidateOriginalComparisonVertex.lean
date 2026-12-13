@@ -18,6 +18,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointLocal
 open PolynomialTotalTerminals PolynomialIndexedEndpointMatrices
 
+/-- Use the rank agreement of Definition 8.5 to express the pullback of the target model at the
+source ranks. -/
 private abbrev interpretedAtRank {R : Type u} [CommRing R] {S U : Theory.{u}}
     [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
@@ -68,10 +70,14 @@ variable {R : Type u} [CommRing R] {S U : Theory.{u}}
     (readA : A.toSpecNaturalModel d af = A₀) (readB : B.toSpecNaturalModel e bf = B₀)
     (G : ModelBasisComparison A₀ (interpretedAtRank a ranks B₀))
 
+/-- Use both affine readout equalities to realize a preserving basis comparison on the given models
+in Theorem 8.6. -/
 private def endpointFromChartReadout : SheafPolynomialEndpointIso a A B :=
   PolynomialCandidateChartEndpoints.ofBasis (d := d) (e := e) (A := A) (B := B)
     (source := af) (target := bf) (a := a) (ranks := ranks) (reindexModelBasis a ranks readA readB G)
 
+/-- Reindexing preserves entries, so the endpoint on each sort uses the input matrices of Theorem
+8.6. -/
 private theorem endpointFromChartReadout_onSort (s : S.signature.SortType) :
     (endpointFromChartReadout d e A B af bf a ranks readA readB G).onSort s =
       ((specFreeChartCarrierIsoBasisEquiv m A.str.carrier (fun t => B.str.carrier (a.onSort t)) af
