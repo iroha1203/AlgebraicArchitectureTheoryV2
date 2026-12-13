@@ -154,7 +154,7 @@ theorem pointIso_hom_coefficient_natural
     (pointIso P v n B ((chart (R := R) P v n B).mapPoint f x)).hom.val.matrices =
       ((NaturalModels.coefficientChange (P.theory v) f.toRingHom).map
         (pointIso P v n B x).hom).val.matrices := by
-  rw [pointIso_hom_matrices, NaturalModels.coefficientChange_map_matrices,
+  rw [pointIso_hom_matrices, NaturalModels.coefficientChange_map_matrices (P.theory v),
     pointIso_hom_matrices]
   rfl
 
@@ -165,7 +165,7 @@ theorem pointIso_inv_coefficient_natural
     (pointIso P v n B ((chart (R := R) P v n B).mapPoint f x)).inv.val.matrices =
       ((NaturalModels.coefficientChange (P.theory v) f.toRingHom).map
         (pointIso P v n B x).inv).val.matrices := by
-  rw [pointIso_inv_matrices, NaturalModels.coefficientChange_map_matrices,
+  rw [pointIso_inv_matrices, NaturalModels.coefficientChange_map_matrices (P.theory v),
     pointIso_inv_matrices]
   rfl
 

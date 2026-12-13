@@ -118,7 +118,7 @@ theorem relativeTargetSame (f : BaseRing (R := R) P →ₐ[R] S) :
   letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
   change (B.baseChange (R' := BaseRing (R := R) P)
     (algebraMap R (BaseRing (R := R) P))).baseChange f.toRingHom = _
-  rw [NaturalModel.baseChange_comp]
+  rw [NaturalModel.baseChange_comp B]
   apply congrArg B.baseChange
   exact RingHom.ext (fun r => f.commutes r)
 
