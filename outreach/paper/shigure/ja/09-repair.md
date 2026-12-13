@@ -247,7 +247,7 @@ W=X-Y+Z
 **命題9.5a（整数での修復を妨げる剰余）**　変更を許す列を集めた整数行列を $`B_M`$、整数の要求を $`o`$ とする。整数の可逆な行・列操作で
 
 ```math
-P B_M Q = \operatorname{diag}(d_1,\ldots,d_\ell,0,\ldots),
+P B_M Q = \mathrm{diag}(d_1,\ldots,d_\ell,0,\ldots),
 \qquad d_i>0,\qquad d_i\mid d_{i+1}
 ```
 
