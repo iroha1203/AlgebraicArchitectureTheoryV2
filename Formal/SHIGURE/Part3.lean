@@ -69,5 +69,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedLinearPr
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationLocalDegreeExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeDescentExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModelCategoryExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramDataExamples
 
 /-! # Part III: semantic changes -/

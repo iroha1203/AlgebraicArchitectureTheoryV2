@@ -26,6 +26,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.RuleExpressionSubstitution
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedComparisons
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedNormalForms
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedContexts
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramNormalFormExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialMixedTerminalExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramLedgerExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminalExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedCoefficients
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedContextFunctor
 
 /-! # Kernel audit of polynomial candidate normal forms and proper-context terminals -/
 
