@@ -6,6 +6,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.TermPolynomia
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationResiduals
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationCoefficientTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticEvaluation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticFree
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticResidual
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticCoefficientTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticIdeal
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticScaling
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticIdealExample
 
 /-! # Kernel audit for actual term polynomials and unconditional equation residuals -/
 
@@ -86,7 +94,52 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryTerm_one_polynomial_ne_zero,
   SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRank_holds,
   SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRing_coeff_zero,
-  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRing_holds
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRing_holds,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.ext,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.value,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.Satisfies,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.satisfies_iff,
+  SHIGURE.PolynomialRealizations.CarrierArithmetic.value_map,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmetic,
+  SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmetic_map,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTermMap,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTerm_aeval,
+  SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_iff_residual_zero,
+  SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_iff_coeff_zero,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticTermMap_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.extract_arithmeticTermMap_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_coeff_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.satisfiesLaw_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_map_aeval,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_coeff_specialize,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticResidual_coeff_specialize_zero_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticEquation,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticGenerators,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticIdeal,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticIdeal_fg,
+  SHIGURE.PolynomialRealizations.NaturalStructure.arithmeticIdeal_le_ker_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.signature,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.scaling,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.twice,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.doubling,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.identity_fails,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.coefficient_test,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.doublingMap,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.zeroFamily,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.negFamily,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.neg_comp_neg,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.neg_ne_id,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.zero_not_injective,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.doublingMap_value,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.value_zero,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.value_neg,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.equations,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.doubling_kills,
+  SHIGURE.PolynomialRealizations.ArithmeticExample.identity_does_not_kill
 ]
 
 end SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
