@@ -55,7 +55,7 @@ structure Supported : Prop where
     L.equation E i (L.retain e i a) = imageLaw (S := L.atIndex C i) (T := L.atIndex E i)
       (SetTheory.contextInterpretation (L.leBase e i)) a
   check : ∀ (C : L.Context) {i t : J} (f : i ⟶ t) (a : L.index C i),
-    LawTree.Checks (L.Entry C t) (L.tree f a.val)
+    LawTree.Checks ((L.base C).val t) (L.Entry C t) (L.tree f a.val)
       (imageLaw (S := L.atIndex C i) (T := L.atIndex C t)
         ((L.base C).property.representative f).restrictedInterpretation a)
 
@@ -71,7 +71,7 @@ theorem acts (C : L.Context) {i t : J} (f : i ⟶ t) :
   apply (h.check C f a).sound M
   intro b hb e he
   obtain ⟨_, rfl⟩ := he
-  exact valid ⟨b, C.property.2 f a.val a.property hb⟩
+  exact valid ⟨b, (C.property.2 f a.val a.property).1 hb⟩
 
 include h in
 /-- The same retained Law witnesses permission of the declaration reduct. -/

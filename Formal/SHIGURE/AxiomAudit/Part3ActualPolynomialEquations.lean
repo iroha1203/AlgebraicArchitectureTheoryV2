@@ -68,11 +68,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSch
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticFreeCells
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSchemeCells
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticFamilyExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSupport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticLawTree
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticLawNames
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticChosen
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSortLaws
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticLawOnlyExample
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticTreeExample
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticFreeContexts
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ArithmeticSchemeContexts
 
@@ -464,8 +466,16 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticTheoryExample.admitted,
   SHIGURE.PolynomialRealizations.ArithmeticTheoryExample.admittedCollapse,
   SHIGURE.PolynomialRealizations.ArithmeticTheoryExample.collapse_survives,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.symbols,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.names,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.support,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.support_le_iff,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.selectTerm,
+  SHIGURE.PolynomialRealizations.ArithmeticSupport.select,
   SHIGURE.PolynomialRealizations.LawTree,
   SHIGURE.PolynomialRealizations.LawTree.uses,
+  SHIGURE.PolynomialRealizations.LawTree.primitives,
+  SHIGURE.PolynomialRealizations.LawTree.slot,
   SHIGURE.PolynomialRealizations.LawTree.Checks,
   SHIGURE.PolynomialRealizations.LawTree.Checks.sound,
   SHIGURE.PolynomialRealizations.ContextEquations,
@@ -491,6 +501,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ContextEquations.chosen,
   SHIGURE.PolynomialRealizations.ContextEquations.restrictions,
   SHIGURE.PolynomialRealizations.ContextEquations.onSorts,
+  SHIGURE.PolynomialRealizations.ContextEquations.onSorts_support,
   SHIGURE.PolynomialRealizations.ContextEquations.allSorts,
   SHIGURE.PolynomialRealizations.ContextEquations.empty_le_allSorts,
   SHIGURE.PolynomialRealizations.ContextEquations.first_only_not_closed,
@@ -505,6 +516,21 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.ArithmeticLawOnlyExample.rankOne_rejected,
   SHIGURE.PolynomialRealizations.ArithmeticLawOnlyExample.law_only_strict,
   SHIGURE.PolynomialRealizations.ArithmeticLawOnlyExample.law_only_direction,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.noRelations,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.noPartials,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.sourceOnly,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.selected,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.source_supported,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.empty_target,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.wrong,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.both,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.goal,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.entry_test,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.check_test,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.unsupported,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.intermediate,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.intermediate_support,
+  SHIGURE.PolynomialRealizations.ArithmeticTreeExample.intermediate_checked,
   SHIGURE.PolynomialRealizations.ContextEquations.freeChosen,
   SHIGURE.PolynomialRealizations.ContextEquations.freeContexts,
   SHIGURE.PolynomialRealizations.ContextEquations.freeChosen_fiber,

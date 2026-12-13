@@ -19,10 +19,8 @@ variable {J : Type j} [Category.{v} J]
 /-- The additional declarations and the fixed trees used by their translations. -/
 structure ContextEquations (k : Type u) (D : SetTheory.ChosenInterpretations.{u} J) where
   Name : J → Type u
-  support (i : J) : Name i → Set (Declaration (D.presentation i))
-  law (i : J) (a : Name i) (U : DeclarationContext (D.presentation i)) :
-    support i a ⊆ U.declarations → ArithmeticEquation k (Selected.signature U)
-  tree : ∀ {i t : J}, (i ⟶ t) → Name i → LawTree k (Name t)
+  law (i : J) : Name i → ArithmeticEquation k (D.presentation i).signature
+  tree : ∀ {i t : J}, (i ⟶ t) → Name i → LawTree k (Name t) (D.presentation t)
 
 namespace ContextEquations
 
@@ -31,8 +29,9 @@ variable {k : Type u} {D : SetTheory.ChosenInterpretations.{u} J} (L : ContextEq
 /-- Closure uses the original comparison trees in the first coordinate and
 the exact named leaves of each additional derivation in the second. -/
 def Closed (C : D.ClosedContextFamily) (S : ∀ i, Set (L.Name i)) : Prop :=
-  (∀ i, ∀ a ∈ S i, L.support i a ⊆ (C.val i).declarations) ∧
-    ∀ {i t : J} (f : i ⟶ t), ∀ a ∈ S i, (L.tree f a).uses ⊆ S t
+  (∀ i, ∀ a ∈ S i, ArithmeticSupport.support (L.law i a) ≤ C.val i) ∧
+    ∀ {i t : J} (f : i ⟶ t), ∀ a ∈ S i, (L.tree f a).uses ⊆ S t ∧
+      (L.tree f a).primitives ⊆ (C.val t).declarations
 
 /-- Componentwise inclusions can change just the Law coordinate. -/
 abbrev Context :=
@@ -63,7 +62,8 @@ abbrev index (C : L.Context) (i : J) := ↥(C.val.2 i)
 /-- Read a selected Law in its own restricted signature. -/
 def equation (C : L.Context) (i : J) (a : L.index C i) :
     ArithmeticEquation k (Selected.signature ((L.base C).val i)) :=
-  L.law i a.val _ (C.property.1 i a.val a.property)
+  ArithmeticSupport.select (L.law i a.val)
+    ((ArithmeticSupport.support_le_iff _).mp (C.property.1 i a.val a.property))
 
 /-- Inclusion transports a name without choosing a different name for the same equation. -/
 def retain {C E : L.Context} (e : C ≤ E) (i : J) (a : L.index C i) : L.index E i :=
