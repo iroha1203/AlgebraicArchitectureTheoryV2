@@ -1,0 +1,9 @@
+archmap Test using Rank {
+  origin o proposed via static_analysis note "Grid";
+  snapshot initial by o {
+    subject a: Trial { c = 0/1; g = 0/1; v = 0/1; r = 1/1; s = 1/1; }
+    subject b: Trial { c = 0/1; g = 0/1; v = 0/1; r = 0/1; s = 0/1; }
+    subject f: Trial { c = 0/1; g = 0/1; v = 1/1; r = 1/1; s = 0/1; }
+    subject h: Trial { c = 0/1; g = 0/1; v = -1/1; r = 0/1; s = 1/1; }
+  }
+}

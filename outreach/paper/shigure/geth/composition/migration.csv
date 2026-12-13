@@ -1,0 +1,7 @@
+allowance,width,verdict,shortest,witnesses
+0,1,refuted,-,-
+0,2,refuted,-,-
+0,3,established,1,hop
+1,1,established,3,add_g del_c add_v
+1,2,established,2,add_g cv_next|cg_now add_v
+1,3,established,1,hop

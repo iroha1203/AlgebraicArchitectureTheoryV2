@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 290" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Locating one wrong answer among eight pairwise comparisons</title>
+  <desc id="desc">An error on AB changes only the parity of ABO. An error on AO changes the parity of both ABO and ADO.</desc>
+  <style>
+    text { font: bold 16px Arial, Helvetica, sans-serif; text-anchor: middle; fill: #173d50 }
+    .label { fill: white; dominant-baseline: central }
+    .small { font-weight: normal }
+    .edge { fill: none; stroke: #173d50; stroke-width: 2.5 }
+    .wrong { stroke: #ad3d14; stroke-width: 6; stroke-dasharray: 10 3 }
+  </style>
+  <rect width="720" height="290" fill="#fff"/>
+  <defs>
+    <g id="cards">
+      <circle cx="-80" cy="-80" r="16" fill="#126861"/>
+      <circle cx="80" cy="-80" r="16" fill="#126861"/>
+      <circle cx="80" cy="80" r="16" fill="#126861"/>
+      <circle cx="-80" cy="80" r="16" fill="#126861"/>
+      <circle r="16" fill="#126861"/>
+      <text class="label" x="-80" y="-80">A</text>
+      <text class="label" x="80" y="-80">B</text>
+      <text class="label" x="80" y="80">C</text>
+      <text class="label" x="-80" y="80">D</text>
+      <text class="label">O</text>
+    </g>
+    <path id="wheel" class="edge" d="M-80 -80 H80 V80 H-80 Z M-80 -80 L80 80 M-80 80 L80 -80"/>
+  </defs>
+  <g transform="translate(180 143)">
+    <text y="-115">Wrong answer on AB</text>
+    <path fill="#fce8c8" d="M-80 -80 H80 L0 0 Z"/>
+    <use href="#wheel"/>
+    <path class="wrong" d="M-80 -80 H80"/>
+    <use href="#cards"/>
+    <text y="-45">odd</text>
+    <text class="small" y="123">One triangle changes parity</text>
+  </g>
+  <g transform="translate(540 143)">
+    <text y="-115">Wrong answer on AO</text>
+    <path fill="#fce8c8" d="M-80 -80 H80 L-80 80 Z"/>
+    <use href="#wheel"/>
+    <path class="wrong" d="M-80 -80 L0 0"/>
+    <use href="#cards"/>
+    <text y="-45">odd</text>
+    <text x="-51" y="5">odd</text>
+    <text class="small" y="123">Two triangles change parity</text>
+  </g>
+</svg>

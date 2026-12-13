@@ -1,0 +1,9 @@
+schema Rank version 1 {
+  entity Trial "Two independent requests" {
+    c: Q "common correction";
+    g: Q "generation correction";
+    v: Q "replay correction";
+    r: Q "generation target";
+    s: Q "replay target";
+  }
+}

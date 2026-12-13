@@ -1,0 +1,85 @@
+response,arguments,exit,verdict
+trace/SC.json,plan-obs --from-trace sampleS --compare sampleC --max-state-dim 2 --check-minimality --no-cache --full-evidence,1,refuted
+trace/CGV.json,plan-obs --from-trace sampleC --compare sampleGV --max-state-dim 2 --check-minimality --no-cache --full-evidence,0,established
+fixed/solve.json,solve --snapshot begin --change Build.fit --diagnose --no-cache --full-evidence,0,established
+free/solve.json,solve --snapshot begin --change Build.fit --diagnose --no-cache --full-evidence,0,established
+fixedConflict/solve.json,solve --snapshot begin --change Build.fit --diagnose --no-cache --full-evidence,1,refuted
+freeChange/solve.json,solve --snapshot begin --change Build.fit --diagnose --no-cache --full-evidence,0,established
+integerGeth/solve.json,solve --snapshot begin --change Build.fit --rational-relax --no-cache --full-evidence,0,established
+integerDouble/solve.json,solve --snapshot begin --change Build.fit --rational-relax --no-cache --full-evidence,1,refuted
+integerRing/solve.json,solve --snapshot begin --change Build.fit --rational-relax --no-cache --full-evidence,1,refuted
+integerEven/solve.json,solve --snapshot begin --change Build.fit --rational-relax --no-cache --full-evidence,0,established
+positions/lock.json,lock,0,established
+positions/paircounts.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.pair --target L.counts0 --target L.counts1 --target L.counts2 --target L.counts3 --target L.counts4 --target L.counts5 --target L.counts6 --target L.counts7 --no-cache --full-evidence,1,refuted
+positions/pairsites.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.pair --target L.sites0 --target L.sites1 --target L.sites2 --target L.sites3 --target L.sites4 --target L.sites5 --no-cache --full-evidence,1,refuted
+positions/probecounts.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.probe --target L.counts0 --target L.counts1 --target L.counts2 --target L.counts3 --target L.counts4 --target L.counts5 --target L.counts6 --target L.counts7 --no-cache --full-evidence,0,established
+positions/probesites.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.probe --target L.sites0 --target L.sites1 --target L.sites2 --target L.sites3 --target L.sites4 --target L.sites5 --no-cache --full-evidence,0,established
+positions/singlecounts.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.single --target L.counts0 --target L.counts1 --target L.counts2 --target L.counts3 --target L.counts4 --target L.counts5 --target L.counts6 --target L.counts7 --no-cache --full-evidence,0,established
+positions/singlesites.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.single --target L.sites0 --target L.sites1 --target L.sites2 --target L.sites3 --target L.sites4 --target L.sites5 --no-cache --full-evidence,1,refuted
+positions/equalcounts.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.equal --target L.counts0 --target L.counts1 --target L.counts2 --target L.counts3 --target L.counts4 --target L.counts5 --target L.counts6 --target L.counts7 --no-cache --full-evidence,0,established
+positions/equalsites.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.equal --target L.sites0 --target L.sites1 --target L.sites2 --target L.sites3 --target L.sites4 --target L.sites5 --no-cache --full-evidence,1,refuted
+positions/repeatcounts.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.repeat --target L.counts0 --target L.counts1 --target L.counts2 --target L.counts3 --target L.counts4 --target L.counts5 --target L.counts6 --target L.counts7 --no-cache --full-evidence,1,refuted
+positions/repeatsites.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.repeat --target L.sites0 --target L.sites1 --target L.sites2 --target L.sites3 --target L.sites4 --target L.sites5 --no-cache --full-evidence,1,refuted
+allGuesses/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,2,undetermined
+amounts12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts21/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts22/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts23/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts24/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts32/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts34/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts42/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts43/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts44/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts45/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+amounts54/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_0_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_0_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_0_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_1_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_1_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_1_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_2_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_2_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_2_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_3_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_3_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_3_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_4_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_4_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_4_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_5_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_5_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_5_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock7_123_6_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_100_1_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_100_1_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_110_2_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_110_2_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_0/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_6/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_12/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_18/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_24/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_30/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_36/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_42/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+clock3_111_1_48/plan.json,plan-obs --interpretation unknown --adaptive --change L.guess --no-cache --full-evidence,1,refuted
+n16w1distinct/lock.json,lock,0,established
+n16w1distinct/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,0,established
+n16w1distinct/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n16w1tie/lock.json,lock,0,established
+n16w1tie/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n16w1tie/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n16w2distinct/lock.json,lock,0,established
+n16w2distinct/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n16w2distinct/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n16w2ternary/lock.json,lock,0,established
+n16w2ternary/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,0,established
+n16w2ternary/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --target L.doubled4 --target L.doubled5 --target L.doubled6 --target L.doubled7 --target L.doubled8 --target L.doubled9 --target L.doubled10 --target L.doubled11 --target L.doubled12 --target L.doubled13 --target L.doubled14 --target L.doubled15 --target L.doubled16 --target L.doubled17 --target L.doubled18 --target L.doubled19 --target L.doubled20 --target L.doubled21 --target L.doubled22 --target L.doubled23 --target L.doubled24 --target L.doubled25 --target L.doubled26 --target L.doubled27 --target L.doubled28 --target L.doubled29 --target L.doubled30 --target L.doubled31 --no-cache --full-evidence,1,refuted
+n2w2binary/lock.json,lock,0,established
+n2w2binary/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --no-cache --full-evidence,1,refuted
+n2w2binary/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --no-cache --full-evidence,1,refuted
+n2w2ternary/lock.json,lock,0,established
+n2w2ternary/sequencedoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.sequence --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --no-cache --full-evidence,0,established
+n2w2ternary/lastdoubled.json,plan-obs --check-fibers --snapshot allcases --locked --expose L.last --target L.doubled0 --target L.doubled1 --target L.doubled2 --target L.doubled3 --no-cache --full-evidence,0,established

@@ -1,0 +1,121 @@
+{
+  "all_directions_tangent": true,
+  "base_point_residuals": [
+    "0"
+  ],
+  "base_point_valid": true,
+  "cotangent_dual_dim": 1,
+  "non_tangent_directions": [],
+  "obstruction_space_dim": 1,
+  "pair_results": [
+    {
+      "b_vector": [
+        "0"
+      ],
+      "first": "pr_0",
+      "mixed_obstruction_zero": true,
+      "pair_correction": [
+        "0",
+        "0",
+        "0"
+      ],
+      "second": "pr_1",
+      "verified": true
+    },
+    {
+      "b_vector": [
+        "0"
+      ],
+      "first": "pr_0",
+      "mixed_obstruction_zero": true,
+      "pair_correction": [
+        "0",
+        "0",
+        "0"
+      ],
+      "second": "pr_2",
+      "verified": true
+    },
+    {
+      "b_vector": [
+        "0"
+      ],
+      "first": "pr_1",
+      "mixed_obstruction_zero": true,
+      "pair_correction": [
+        "0",
+        "0",
+        "0"
+      ],
+      "second": "pr_2",
+      "verified": true
+    }
+  ],
+  "reevaluation": {
+    "checked": true,
+    "detail": "independently verified 3 pair and 1 triple polynomial lift(s) without char-2/3 division",
+    "matched": true,
+    "scope": "mathematical_model_reevaluation"
+  },
+  "single_param_order2": [
+    {
+      "correction_w": [
+        "0",
+        "0",
+        "0"
+      ],
+      "dir_id": "pr_0",
+      "order2_liftable": true,
+      "quadratic_residual": [
+        "0"
+      ],
+      "verified": true
+    },
+    {
+      "correction_w": [
+        "0",
+        "0",
+        "0"
+      ],
+      "dir_id": "pr_1",
+      "order2_liftable": true,
+      "quadratic_residual": [
+        "0"
+      ],
+      "verified": true
+    },
+    {
+      "correction_w": [
+        "0",
+        "0",
+        "0"
+      ],
+      "dir_id": "pr_2",
+      "order2_liftable": true,
+      "quadratic_residual": [
+        "0"
+      ],
+      "verified": true
+    }
+  ],
+  "tangent_dim": 3,
+  "triple_results": [
+    {
+      "all_pairs_liftable": true,
+      "direct_fixed_pair_liftable": false,
+      "first": "pr_0",
+      "indeterminacy_dim": 0,
+      "quotient_certificate": [
+        "1"
+      ],
+      "quotient_obstruction_dim": 1,
+      "r3_verified": true,
+      "r_w_vector": [
+        "1"
+      ],
+      "second": "pr_1",
+      "third": "pr_2",
+      "triple_lift_exists": false
+    }
+  ]
+}
