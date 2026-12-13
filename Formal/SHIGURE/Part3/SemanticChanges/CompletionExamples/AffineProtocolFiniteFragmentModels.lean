@@ -79,12 +79,14 @@ def names (N : ℕ) : SignatureNames (signature.{u} N) AffineProtocol.signature.
 /-- The finite fragment has no partial symbols, just like the original protocol. -/
 instance (N : ℕ) : IsEmpty (signature.{u} N).Partial := ⟨fun e => nomatch e⟩
 
-/-- Zero in any retained typed context. -/
+/-- Example 7.11 finite syntax. The nullary shared symbol supplies the parameter for the zero
+translation Law in every retained context. -/
 def zeroTerm {N : ℕ} {Γ : List (SortName.{u} N)} : Term (signature N) Γ .parameter :=
   Term.app (sig := signature N) (Γ := Γ) (.total (Symbol.zero))
     (fun {s} (i : Var ([] : List (SortName N)) s) => nomatch i)
 
-/-- Addition of the shared parameter terms. -/
+/-- Example 7.11 finite syntax. Apply the shared binary symbol to two parameter terms to express
+composition of translations within the fragment. -/
 def addTerm {N : ℕ} {Γ : List (SortName.{u} N)}
     (p q : Term (signature N) Γ .parameter) : Term (signature N) Γ .parameter :=
   Term.app (sig := signature N) (.total Symbol.add) (p.argsCons (q.argsCons Term.argsNil))

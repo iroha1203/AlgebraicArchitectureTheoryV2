@@ -8,8 +8,8 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.ClosedFixedTheoryNonliteralExamples
 
-/-- API for the example: strict binding followed by its bound variable has the
-original value graph, using only existing rules and no definedness premise. -/
+/-- Setting 7.1 example helper. The two graph derivations justify using a strict let expression for
+a fixed operation under any variable renaming. -/
 def letVarGraphAt {T : Theory.{u}} {Γ Δ : List T.signature.SortType}
     {s : T.signature.SortType} (t : Term T.signature Γ s)
     (ρ : Renaming Γ Δ) (y : Var Δ s) :

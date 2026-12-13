@@ -17,6 +17,8 @@ variable {X : Scheme.{u}} {S T : Theory.{u}}
   {i : Interpretation S T}
   {A : LocallyFreePolynomialModels X S} {B : LocallyFreePolynomialModels X T}
 
+/-- In the strict fiber of Theorem 7.6, lifting the identity forces both endpoint components up to
+the specified object equalities. -/
 private theorem strictEndpointComparison_maps {M N : StrictEndpointFiber i A B} (f : M ⟶ N) :
     (endpoints X i).map f.1 = eqToHom M.2 ≫ 𝟙 (Core.mk A, Core.mk B) ≫ eqToHom N.2.symm := by
   letI : Functor.IsHomLift (endpoints X i) (𝟙 (Core.mk A, Core.mk B)) f.1 := f.2

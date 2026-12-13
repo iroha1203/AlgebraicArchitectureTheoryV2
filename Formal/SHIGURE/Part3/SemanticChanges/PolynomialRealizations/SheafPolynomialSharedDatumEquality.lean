@@ -60,9 +60,13 @@ end NativeStructure
 
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 
+/-- The shared theory has no relation data to recover from a carrier transport when identifying the
+fixed datum in Construction 7.5. -/
 local instance datumEmptyRelation : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
+/-- In Construction 7.5, once the carriers are identified and the map acts by that transport,
+only total operations and quantities remain to compare since relations and partial maps are absent. -/
 local instance datumEmptyPartial : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

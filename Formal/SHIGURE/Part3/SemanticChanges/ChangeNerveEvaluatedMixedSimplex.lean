@@ -15,17 +15,25 @@ variable {X C B D E : Type*}
     {T : X ⥤ D} (evaluate : T ≅ e ⋙ g) {L R : C ⥤ E}
     (left : r ⋙ a ≅ L) (right : R ≅ g ⋙ t) (square : L ≅ R)
 
+/-- For Theorem 7.7, whisker the given left comparison by evaluation to read the first composite in
+the mixed square. -/
 private def leftRead : (e ⋙ r) ⋙ a ≅ e ⋙ L :=
   Functor.associator e r a ≪≫ Functor.isoWhiskerLeft e left
 
+/-- For Theorem 7.7, use the evaluation isomorphism and inverse right comparison to read the
+transported composite. -/
 private def rightRead : T ⋙ t ≅ e ⋙ R :=
   Functor.isoWhiskerRight evaluate t ≪≫ Functor.associator e g t ≪≫
     Functor.isoWhiskerLeft e right.symm
 
+/-- Paste the route identifications around the mixed square of Theorem 7.7 so its target uses the
+supplied transport. -/
 private def pasting : (e ⋙ r) ⋙ a ≅ T ⋙ t :=
   Functor.associator e r a ≪≫ Functor.isoWhiskerLeft e (left ≪≫ square ≪≫ right) ≪≫
     (Functor.associator e g t).symm ≪≫ Functor.isoWhiskerRight evaluate.symm t
 
+/-- Cancel the inverse comparisons in the pasted square to recover the original Theorem 7.7
+isomorphism after evaluation. -/
 private theorem pasting_read :
     pasting e r a g t evaluate left right square ≪≫ rightRead e g t evaluate right =
       leftRead e r a left ≪≫ Functor.isoWhiskerLeft e square := by
@@ -47,13 +55,19 @@ variable {C D : Type*} [Category* C] [Category* D]
     {X : ℕ → Type*} [∀ n, Category* (X n)]
     (e : ∀ n, X n ≌ ChangeNerveGroupoid C n)
 
+/-- Use the degreewise equivalence of Theorem 7.7 to apply a semantic functor to the reconstructed
+chain. -/
 private def nativeRoute (F : C ⥤ D) (n : ℕ) := (e n).functor ⋙ changeNerveMap F n
 
+/-- Whisker the evaluation comparison for an ordinal map by the induced nerve functor to reindex the
+native route in Theorem 7.7. -/
 private def nativeRouteSimplex (F : C ⥤ D) {m n : SimplexCategory} (θ : m ⟶ n) :
     nativeRoute e F n.len ⋙ changeNerveSimplexMap D θ ≅
       evaluatedSimplexMap e θ ⋙ nativeRoute e F m.len :=
   Functor.isoWhiskerRight (evaluatedSimplexMap_evaluation e θ).symm (changeNerveMap F m.len)
 
+/-- For Theorem 7.7, naturality of a given functor isomorphism lets its nerve comparison pass
+through native reindexing. -/
 private theorem nativeRouteSimplex_naturality {F G : C ⥤ D} (square : F ≅ G)
     {m n : SimplexCategory} (θ : m ⟶ n) :
     Functor.isoWhiskerRight (Functor.isoWhiskerLeft (e n.len).functor (changeNerveMapIso square n.len))
@@ -79,12 +93,16 @@ private theorem nativeRouteSimplex_naturality {F G : C ⥤ D} (square : F ≅ G)
   rw [read]
   exact (comparison.hom.naturality a).symm
 
+/-- Use the two degreewise identifications with the native route to transfer Theorem 7.7 reindexing
+to the given presentation. -/
 private def routeSimplex (F : C ⥤ D) (P : ∀ n, X n ⥤ ChangeNerveGroupoid D n)
     (read : ∀ n, P n ≅ nativeRoute e F n) {m n : SimplexCategory} (θ : m ⟶ n) :
     P n.len ⋙ changeNerveSimplexMap D θ ≅ evaluatedSimplexMap e θ ⋙ P m.len :=
   Functor.isoWhiskerRight (read n.len) (changeNerveSimplexMap D θ) ≪≫
     nativeRouteSimplex e F θ ≪≫ Functor.isoWhiskerLeft (evaluatedSimplexMap e θ) (read m.len).symm
 
+/-- If evaluation recovers the given square in every degree, transfer its ordinal naturality to the
+presented routes of Theorem 7.7. -/
 private theorem routeSimplex_naturality {F G : C ⥤ D} (square : F ≅ G)
     {P Q : ∀ n, X n ⥤ ChangeNerveGroupoid D n}
     (readP : ∀ n, P n ≅ nativeRoute e F n) (readQ : ∀ n, Q n ≅ nativeRoute e G n)
@@ -132,9 +150,13 @@ variable {C B D E : Type*} [Category* C] [Category* B] [Category* D] [Category* 
     (T : ∀ n, X n ⥤ ChangeNerveGroupoid D n)
     (evaluate : ∀ n, T n ≅ (e n).functor ⋙ changeNerveMap g n)
 
+/-- Keep the two nerve actions separate after evaluation to state the left side of the mixed
+compatibility in Theorem 7.7. -/
 private def leftRoute (n : ℕ) :=
   ((e n).functor ⋙ changeNerveMap r n) ⋙ changeNerveMap a n
 
+/-- Apply the last nerve action to the supplied degreewise transport for the right side of the mixed
+compatibility in Theorem 7.7. -/
 private def rightRoute (n : ℕ) := T n ⋙ changeNerveMap t n
 
 /-- The two genuine ordinal routes around the evaluated mixed comparison agree.

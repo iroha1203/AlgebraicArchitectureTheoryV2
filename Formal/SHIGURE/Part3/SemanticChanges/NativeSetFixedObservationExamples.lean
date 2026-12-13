@@ -168,7 +168,8 @@ theorem evaluation_select (a b : Bool) :
 def source : theory.fixedModels prescribed :=
   (ClosedFixedTheory.pullback prescribed (select true)).obj target
 
-/-- A state of the actual source model. -/
+/-- Construction 7.5 observation test. Transport false through the pullback carrier equality to
+distinguish the designated read from the other Boolean read. -/
 def sourceState : source.model.obj.carrier ((observation false).names.onSort ObservationSort.state) :=
   cast (ClosedFixedTheory.pullbackObj_carrier prescribed (select true) target false).symm false
 

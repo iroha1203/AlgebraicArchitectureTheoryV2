@@ -43,7 +43,8 @@ abbrev base (C : L.Context) : D.ClosedContextFamily := C.val.1
 /-- The original declarations are included under any enlarged context. -/
 theorem leBase {C E : L.Context} (e : C ≤ E) : L.base C ≤ L.base E := e.1
 
-/-- Forget the scalar Law names on the context order. -/
+/-- Setting 7.1 context functor. Monotonicity of the underlying selection lets the original
+restriction diagram ignore the extra arithmetic Law names. -/
 def projection : L.Context ⥤ D.ClosedContextFamily where
   obj := L.base
   map e := homOfLE (L.leBase (leOfHom e))
@@ -52,7 +53,8 @@ def projection : L.Context ⥤ D.ClosedContextFamily where
 def empty (C : D.ClosedContextFamily) : L.Context :=
   ⟨⟨C, fun _ => ∅⟩, fun _ _ ha => False.elim ha, fun _ _ ha => False.elim ha⟩
 
-/-- The least selection of extra equations lies below every selection over this base. -/
+/-- Setting 7.1 context helper. Keeping the same declarations and choosing no extra Laws gives a
+canonical inclusion for comparison with each selection. -/
 theorem empty_le (C : L.Context) : L.empty (L.base C) ≤ C :=
   ⟨le_rfl, fun _ => Set.empty_subset _⟩
 

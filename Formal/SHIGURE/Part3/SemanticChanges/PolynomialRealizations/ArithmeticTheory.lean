@@ -64,7 +64,8 @@ theorem permitted_iff (i : Interpretation S.theory.obj T.theory.obj) :
     exact ⟨fun R _ c A a j => (A.2.satisfiesLaw_interpretation_iff i c _).mpr (h.1 R c A a j),
       fun X c A a j => (A.satisfiesLaw_interpretation_iff i c _).mpr (h.2 X c A a j)⟩
 
-/-- The identity is allowed for every family of Laws. -/
+/-- Setting 7.1 identity criterion. Identity pullback on both algebra and locally free models
+preserves an arbitrary chosen family of arithmetic Laws. -/
 theorem permitted_id (T : ArithmeticTheory k) : Permitted (S := T) (T := T) (𝟙 T.theory) := by
   constructor
   · intro R _ c A a

@@ -119,7 +119,8 @@ noncomputable def restrictedToFull : model false false ⟶ interpretation.pullba
 theorem restrictedToFull_apply (s : Bool) (x : Bool) :
     restrictedToFull.hom.onSort s x = x := rfl
 
-/-- An input of the declared state/value context. -/
+/-- Construction 7.5 test assignment. Put the Boolean state before the value to test forward
+preservation and failure of reflection on the same input. -/
 def input (state value : Bool) : Assignment (realization false false).carrier [false, true] :=
   Assignment.cons state (Assignment.cons value Assignment.empty)
 
@@ -189,7 +190,8 @@ theorem changed_total_fails :
   have impossible := (Structure.graph_total_iff _ _ _ _).1 graph
   exact Bool.noConfusion impossible
 
-/-- Alter just the partial value on its full domain. -/
+/-- Construction 7.5 partial test. Negate the first argument while retaining the full domain to
+isolate the independent value equation. -/
 def changedPartial : Model theory :=
   ⟨{ realization true true with partialValue := fun _ xs => !(xs.val.head) }, fun name => nomatch name⟩
 

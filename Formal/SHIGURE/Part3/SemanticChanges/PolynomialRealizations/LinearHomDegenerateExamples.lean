@@ -19,7 +19,8 @@ open DegenerateModelExamples
 /-- There are no shared conditions in the zero-rank infinite-primitive fixture. -/
 def fixedSorts : Set zeroRankTheory.signature.SortType := ∅
 
-/-- Both independent finite-free ranks are zero. -/
+/-- Theorem 7.8 degenerate fixture. Constant zero ranks satisfy the shared rank condition for the
+identity translation with an empty fixed set. -/
 def fixedRanks : ∀ s ∈ fixedSorts,
     (fun _ : zeroRankTheory.signature.SortType => 0)
       ((Interpretation.identity zeroRankTheory).onSort s) = 0 := fun _ _ => rfl
@@ -29,7 +30,8 @@ theorem infinite_total_symbols : Infinite zeroRankTheory.signature.Total := by
   change Infinite ℕ
   infer_instance
 
-/-- Its quantity family is infinite as well. -/
+/-- Theorem 7.8 degenerate check. Natural numbers index the quantities even though rank zero leaves
+no output coordinates for their residuals. -/
 theorem infinite_quantity_symbols : Infinite zeroRankTheory.signature.Quantity := by
   change Infinite ℕ
   infer_instance

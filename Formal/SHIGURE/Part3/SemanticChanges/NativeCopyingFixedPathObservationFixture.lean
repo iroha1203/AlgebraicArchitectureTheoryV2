@@ -23,8 +23,12 @@ def presentation : PrimitivePresentation where
   laws := ⟨Empty, Empty.elim, Empty.elim⟩
   derived n := nomatch n
 
+/-- Represent every index arrow by the identity of the two-observation theory for the full context
+of Setting 7.1. -/
 private abbrev idRep := Interpretation.identity presentation.theory
 
+/-- Choose the two operation derivations from interpretation equivalence to witness the Setting 7.1
+comparisons for this signature. -/
 private def witness {a b : Interpretation presentation.theory presentation.theory}
     (same : a.Equivalent b) : ComparisonWitness (P := presentation) (Q := presentation) a b where
   sorts := same.onSort_eq
@@ -50,6 +54,8 @@ def chosen : ChosenInterpretations Index where
 /-- Retain all declarations of the original unary observation presentation. -/
 abbrev declarations := DeclarationContext.full presentation
 
+/-- Full declarations retain both operation derivations, giving support for the unit and composition
+comparisons of Setting 7.1. -/
 private theorem witnessSupported {a b : Interpretation presentation.theory presentation.theory}
     (w : ComparisonWitness (P := presentation) (Q := presentation) a b) :
     ComparisonSupported w declarations declarations where
@@ -70,6 +76,8 @@ def ctx : chosen.ClosedContextFamily :=
 /-- The original theory on the selected unary observation context. -/
 abbrev selectedTheory := Selected.theory declarations
 
+/-- Name the sort labelled true in the full context as the shared value sort for both observations
+of Construction 7.5. -/
 private def selectedNames : Subsignature values selectedTheory.signature where
   val := {
     onSort := fun _ => ⟨true, Set.mem_univ _⟩
@@ -118,6 +126,8 @@ def toOriginal : Interpretation selectedTheory theory.theory :=
     definedPartial := n.definedPartial
     preserves n := nomatch n.val.val }
 
+/-- Identify composition of selected names with the inclusion of theories to check both naming
+triangles in Setting 7.1. -/
 private theorem original_names_comp {L : Signature}
     (f : SignatureNames L selectedTheory.signature) :
     ((Selected.names declarations).comp f).ambientHom =
@@ -142,6 +152,8 @@ private theorem original_names_comp {L : Signature}
   exact literal.trans (g.toTranslation.comp_formula_equivalent
     (S := L.emptyTheory) (T := selectedTheory) (U := theory.theory) f.toTranslation p).symm
 
+/-- Reduce the Construction 7.5 naming triangles to equality on the five kinds of signature names by
+proof irrelevance. -/
 private theorem names_ext {S T : Signature} (f g : SignatureNames S T)
     (sorts : f.onSort = g.onSort) (totals : f.onTotal = g.onTotal)
     (relations : f.onRel = g.onRel) (partials : f.onPartial = g.onPartial)
@@ -155,6 +167,8 @@ private theorem names_ext {S T : Signature} (f g : SignatureNames S T)
   cases quantities
   rfl
 
+/-- Agreement of selected and original value names under inclusion allows the copied target to
+furnish the fixed endpoint in Setting 7.1. -/
 private theorem selected_shared :
     PreservesSharedTheoryTriangle (Theory.ofInterpretation toOriginal) (names point) theory.names := by
   change (names point).val.ambientHom ≫ Theory.ofInterpretation toOriginal = theory.names.val.ambientHom
@@ -186,7 +200,8 @@ theorem selected_designated (b : Bool) :
 
 /-- The integer scheme of the original unary observation model. -/
 abbrev base := Spec (CommRingCat.of ℤ)
-/-- The identity test on the original integer scheme. -/
+/-- Construction 7.5 copying fixture. The identity over the integral base gives the test object for
+evaluating both observation maps globally. -/
 abbrev test := Over.mk (𝟙 base)
 
 /-- The fixed value sheaf structure of the original unary observation fixture. -/

@@ -17,9 +17,13 @@ variable {C : Type u} [Category.{v} C] {D : Type w} [Category.{z} D]
   (F : C ⥤ D) (L : ∀ n, X n ⥤ Y n)
   (evaluation : ∀ n, L n ⋙ (E' n).functor ≅ (E n).functor ⋙ changeNerveMap F n)
 
+/-- Combine source reindexing with the given comparison in the reindexed degree to form the first
+route in Theorem 7.7. -/
 private def reindexThenTransport {m n : SimplexCategory} (θ : m ⟶ n) :=
   EvaluatedTransport.paste (evaluatedSimplexMap_evaluation E θ) (evaluation m.len)
 
+/-- Paste the given transport comparison with target reindexing to obtain the other side of the
+Theorem 7.7 square. -/
 private def transportThenReindex {m n : SimplexCategory} (θ : m ⟶ n) :=
   EvaluatedTransport.paste (evaluation n.len) (evaluatedSimplexMap_evaluation E' θ)
 

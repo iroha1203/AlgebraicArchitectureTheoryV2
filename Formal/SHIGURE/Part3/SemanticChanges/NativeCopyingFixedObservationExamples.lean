@@ -9,13 +9,21 @@ namespace SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples
 
 open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 
+/-- Use the integral affine base for the constant Copying realization of the two observations in
+Construction 7.5. -/
 private abbrev base := Spec (CommRingCat.of ℤ)
 
+/-- Take the identity object over the integral base to test the Construction 7.5 equation on global
+sections. -/
 private abbrev test := Over.mk (𝟙 base)
 
+/-- Realize the target of the two-observation example by the constant Copying functor over the
+integers for Construction 7.5. -/
 private def copiedTargetModel : Models theory.theory base :=
   (Copying.constantCopyingModelFunctor theory.theory ℤ).obj target.model
 
+/-- Restrict that target to its named values so both endpoints use the same fixed sheaf in
+Construction 7.5. -/
 private def copyingData : SheafStructure values (Scheme.zariskiTopology.over base) :=
   Copying.restrictDeclarations theory.names.val copiedTargetModel.obj
 
@@ -23,13 +31,19 @@ private def copyingData : SheafStructure values (Scheme.zariskiTopology.over bas
 def copiedTarget : FixedCopyingModel theory.names copyingData :=
   ⟨copiedTargetModel, rfl⟩
 
+/-- Use the name map selecting true to test translation of the other observation in Construction
+7.5. -/
 private def selectTrue : Interpretation theory.theory theory.theory :=
   (selectNames true).toInterpretation (T := theory.theory)
 
+/-- Use the fixed theory morphism of the true selection to pull back the target with its prescribed
+values in Setting 7.1. -/
 private theorem fixedTriangle :
     PreservesSharedTheoryTriangle (Theory.ofInterpretation selectTrue) theory.names theory.names :=
   ClosedFixedTheory.Hom.triangle (select true)
 
+/-- The selection sends the false observation to the true one, supplying the compatibility needed
+for Construction 7.5 evaluation. -/
 private theorem designatedTriangle :
     (observation false).CopyingCompatible (observation true) selectTrue :=
   compatible_select false true
@@ -51,6 +65,8 @@ def copyingPrimitive :
   (fixedPrimitiveHomEquiv selectTrue theory.names copyingData copiedSource copiedTarget.model
     (fixedQuotientEndpoint fixedTriangle copiedTarget).fixed).symm (𝟙 copiedSource)
 
+/-- Use the constant false section on the identity test to compare the designated readings of
+Construction 7.5. -/
 private def copyingState :
     (copiedSource.model.obj.carrier ((observation false).names.onSort ObservationSort.state)).val.obj
       (op test) :=

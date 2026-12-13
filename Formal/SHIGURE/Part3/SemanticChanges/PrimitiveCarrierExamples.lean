@@ -75,7 +75,8 @@ theorem any_function_preserves {X Y : Type} (f : X → Y) :
 noncomputable def emptyArrow : source Empty ⟶ interpretation.pullback.obj (target Empty) :=
   (any_function_preserves (fun x => nomatch x)).toModelHom
 
-/-- This arrow really has an empty source carrier. -/
+/-- Construction 7.5 carrier test. Choosing the empty type at the sole source sort exercises
+preservation equations with no source inputs. -/
 theorem empty_source : IsEmpty ((source Empty).obj.carrier ()) :=
   ⟨fun x => nomatch x⟩
 

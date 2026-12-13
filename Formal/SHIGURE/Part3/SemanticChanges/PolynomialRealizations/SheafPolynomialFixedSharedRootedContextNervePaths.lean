@@ -30,9 +30,8 @@ private def pathRouteComparison {C E : Type*} [Category* C] [Category* E]
     (changePathsToNerveNaturalityIso L n) (changePathsToNerveNaturalityIso R n)
     (changeNerveMapIso χ n)
 
-/-- API for Theorem 7.7. Given the comparison of the two semantic routes
-from Theorem 7.6, evaluation of its path lift recovers the comparison on
-chains via the naturality isomorphisms of the path equivalence. -/
+/-- Theorem 7.7 evaluation lemma. Naturality of the path equivalence identifies the evaluated lift
+of a semantic comparison with its vertexwise nerve action. -/
 private theorem pathRouteComparison_evaluation {C E : Type*} [Category* C] [Category* E]
     {L R : C ⥤ E} (χ : L ≅ R) (n : ℕ) :
     Functor.isoWhiskerRight (pathRouteComparison χ n) (changePathsToNerve E n) ≪≫

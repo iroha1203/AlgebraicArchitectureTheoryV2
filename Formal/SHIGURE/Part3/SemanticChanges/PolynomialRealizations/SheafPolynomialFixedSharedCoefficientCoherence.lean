@@ -24,9 +24,13 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
+/-- The shared signature has no relations, so its theory admits the polynomial coefficient unit of
+Proposition 7.9(4). -/
 local instance coherenceEmptyTheoryRelIsEmpty : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
+/-- The absence of shared partial operations permits the total polynomial model comparison for
+coefficient towers in Proposition 7.9(4). -/
 local instance coherenceEmptyTheoryPartialIsEmpty : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

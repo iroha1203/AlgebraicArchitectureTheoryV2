@@ -16,9 +16,13 @@ variable {T : PolynomialTheory.{u}} (names : Subsignature K T.obj.signature)
 variable (A : LocallyFreePolynomialModels X T.obj) (data : SharedModels X K)
 variable (e : (namedReduct (T := T) names.val).obj A ≅ data)
 
+/-- Use the relation-free shared signature to read the given reduct isomorphism on module sheaves in
+Construction 7.5. -/
 local instance pointEmptyRelation : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
+/-- The shared theory has no partial operations, so replacing named carriers requires only the
+polynomial reduct data of Construction 7.5. -/
 local instance pointEmptyPartial : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

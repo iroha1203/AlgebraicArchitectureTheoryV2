@@ -29,17 +29,25 @@ abbrev FixedTotal :=
 
 namespace FixedTotal
 
+/-- Induce the total Copying category on objects with the prescribed reduct before imposing the
+arrow conditions of Construction 7.5. -/
 private abbrev Ambient :=
   InducedCategory (TotalCategory (D.copyingModels U R).toPseudoFunctor')
     (Subtype.val : FixedTotal D names data → TotalCategory (D.copyingModels U R).toPseudoFunctor')
 
+/-- Select ambient arrows preserving both the shared theory names and carrier identities required by
+Construction 7.5. -/
 private def condition : MorphismProperty (Ambient D names data) :=
   fun _ _ f => FixedHorizontal D names f.hom
 
+/-- Use closure of the shared condition under identities and composition to form the fixed
+subcategory of Setting 7.1. -/
 private instance condition_multiplicative : (condition D names data).IsMultiplicative where
   id_mem A := FixedHorizontal.id D names A.val
   comp_mem _ _ hf hg := FixedHorizontal.comp D names hf hg
 
+/-- View each fixed object in the induced category so the wide subcategory construction retains the
+original objects of Setting 7.1. -/
 private def includeAmbient (A : FixedTotal D names data) : Ambient D names data := A
 
 /-- Use actual total identities and composition, with the original κ. -/

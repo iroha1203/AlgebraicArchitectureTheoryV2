@@ -10,6 +10,8 @@ namespace SHIGURE.PolynomialRealizations.TotalComparisons.OriginalExamples
 open AlgebraicGeometry CategoryTheory SemanticChanges
 open ActualModelExamples SheafPolynomialQuadraticExamples
 
+/-- Use the merged-sort collapse as the input arrow for testing recovery of a noninjective change in
+Theorem 7.6. -/
 private abbrev original := FramedModeOriginalExamples.MergedSort.collapse
 
 /-- The actual merged-sort collapse is accepted with its original independent endpoints. -/

@@ -29,6 +29,8 @@ def oneLoop : FiniteDiagramPresentation.{0} where
   left r := nomatch r
   right r := nomatch r
 
+/-- Use the single generator of this Definition 8.5 diagram to form paths of arbitrary length at its
+unique vertex. -/
 local instance : Quiver oneLoop.Vertex := oneLoop.quiver
 
 /-- A path of every natural length in the finite one-loop presentation. -/

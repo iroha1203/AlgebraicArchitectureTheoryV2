@@ -12,6 +12,8 @@ open AlgebraicGeometry CategoryTheory LocallyFreePolynomialModels
 open LocallyFreePolynomialModels.PrimitiveSheafChange
 open ActualModelExamples SheafPolynomialQuadraticExamples SheafInterpretationExamples
 
+/-- Package the given merged collapse and quadratic target to check preservation on tests for
+Construction 7.5. -/
 private abbrev primitiveCollapse : PrimitiveSheafChange base mergedInterpretation :=
   ⟨mergedPulled, quadratic, PrimitiveStateMap.ofHom mergedCollapse⟩
 

@@ -15,6 +15,8 @@ open CategoryTheory CategoryTheory.Limits SHIGURE.ConstrainedChanges
 
 variable {S T : Theory.{u}} {u : Interpretation S T} {A : Model S} {B : Model T}
 
+/-- Given endpoint isomorphisms, convert equality of transported arrows into the comparison square
+needed for fiber recovery in Theorem 7.6. -/
 private theorem transported_square_iff
     {C D : Type*} [Category C] [Category D] (F : D ⥤ C)
     {x y a : C} {x' y' b : D} (α : x ≅ a) (β : y ≅ a)

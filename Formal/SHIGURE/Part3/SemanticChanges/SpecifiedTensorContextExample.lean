@@ -8,7 +8,8 @@ noncomputable section
 namespace SHIGURE.SemanticChanges.TensorTheory.Specified.UnaryContextExample
 open TensorRealization
 
-/-- Names for the two unary partial operations. -/
+/-- Setting 7.1 restriction fixture. Distinct labels p and q let a context retain one partial
+operation while both have the same type. -/
 inductive Name | p | q deriving DecidableEq
 
 /-- The shared total theory has one sort and no primitive operations or Laws. -/
@@ -20,7 +21,8 @@ def totalTheory : TensorTheory.Presentation ℚ where
   LawName := Empty
   law := Empty.elim
 
-/-- Add two unary partial operations of the same type. -/
+/-- Setting 7.1 tensor example. Give both partial names the same unary profile over the rationals to
+test selection independently of arity. -/
 def theory : Specified.Presentation ℚ where
   totalTheory := totalTheory
   Rel := Empty

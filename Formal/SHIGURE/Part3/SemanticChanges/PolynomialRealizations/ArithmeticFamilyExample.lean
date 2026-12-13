@@ -13,10 +13,12 @@ namespace SHIGURE.PolynomialRealizations.ArithmeticTheoryExample
 open AlgebraicGeometry CategoryTheory Opposite ArithmeticTheory
 open SheafInterpretationExamples SheafPolynomialQuadraticExamples
 
-/-- The ground ring as its own algebra. -/
+/-- Proposition 7.9(4) fixture. The identity of the integer ring gives the initial coefficient
+object for testing the restricted polynomial family. -/
 def integers : Under (CommRingCat.of ℤ) := Under.mk (𝟙 (CommRingCat.of ℤ))
 
-/-- The actual nonflat specialization. -/
+/-- Proposition 7.9(4) example. The quotient modulo two defines a nonflat coefficient arrow over the
+integers for testing transport of arithmetic Laws. -/
 def reduction : integers ⟶ Under.mk (CommRingCat.ofHom (Int.castRingHom (ZMod 2))) :=
   Under.homMk (CommRingCat.ofHom (Int.castRingHom (ZMod 2))) (Category.id_comp _)
 

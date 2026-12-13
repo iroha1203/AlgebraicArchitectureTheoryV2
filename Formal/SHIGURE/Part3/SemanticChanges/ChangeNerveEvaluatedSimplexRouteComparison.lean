@@ -28,6 +28,8 @@ def EvaluatedTransportRouteComparisonSimplexLaw (lifted : ∀ n, L n ≅ R n)
     {m n : SimplexCategory} (θ : m ⟶ n) : Prop :=
   EvaluatedTransportComparisonSimplexLaw E E' (F := F ⋙ G) (G := F' ⋙ G') L R left right lifted θ
 
+/-- Insert the nerve compositors at both ends of a given composite isomorphism to test its ordinal
+naturality in Theorem 7.7. -/
 private def routeComparison (χ : F ⋙ G ≅ F' ⋙ G') (n : ℕ) :=
   (changeNerveMapComp F G n).symm ≪≫ changeNerveMapIso χ n ≪≫ changeNerveMapComp F' G' n
 

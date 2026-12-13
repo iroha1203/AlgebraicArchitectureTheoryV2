@@ -44,6 +44,8 @@ def ctx : chosen.ClosedContextFamily :=
 /-- The original index arrow between the two distinct chosen vertices. -/
 abbrev jump : (0 : Index) ⟶ 1 := homOfLE (by decide)
 
+/-- The jump acts through an identity index, isolating the effect of changing the shared names in
+the Construction 7.5 test. -/
 private theorem jumpTheory :
     (chosen.restrictedTheoryFunctor ctx.val ctx.property).map jump = 𝟙 selectedTheory := by
   let T := ObservationFixture.chosen.restrictedTheoryFunctor
@@ -63,6 +65,8 @@ theorem jump_fixes_shared : SharedTheoryArrow chosen matched jump := by
   rw [jumpTheory]
   exact CategoryTheory.Category.comp_id ((matched 0).val.ambientHom)
 
+/-- Send the value name to the state sort at the second index to violate the shared triangle of
+Construction 7.5. -/
 private def stateNames : Subsignature values selectedTheory.signature where
   val := {
     onSort := fun _ => (ObservationFixture.selectedObservation true).names.onSort ObservationSort.state

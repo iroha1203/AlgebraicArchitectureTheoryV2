@@ -16,9 +16,17 @@ open CategoryTheory PolynomialBasisMatrixExamples
 
 /-- The existing one-sort vocabulary is reused without new primitive declarations. -/
 abbrev rankTwoSignature := NameOnlyFullExamples.emptyCarrierSignature
+/-- The one-sort signature has no relation names, so the rank-two model in Proposition 7.9(2) needs
+no relation data. -/
 local instance : IsEmpty rankTwoSignature.Rel := inferInstanceAs (IsEmpty PEmpty)
+/-- The one-sort signature has no partial names, so the rank-two model needs no domain data in
+Proposition 7.9(2). -/
 local instance : IsEmpty rankTwoSignature.Partial := inferInstanceAs (IsEmpty PEmpty)
+/-- The empty shared signature contributes no relations to the fixed data of the rank-two example in
+Proposition 7.9(2). -/
 local instance : IsEmpty emptySignature.Rel := inferInstanceAs (IsEmpty PEmpty)
+/-- The empty shared signature contributes no domain constraints to the rank-two basis comparison in
+Proposition 7.9(2). -/
 local instance : IsEmpty emptySignature.Partial := inferInstanceAs (IsEmpty PEmpty)
 
 /-- Reuse the original one-sort empty vocabulary, with no imposed equations. -/
@@ -38,6 +46,8 @@ def fixedData : MovingFixedData ℤ (Interpretation.identity (equationTheory equ
   targetRanks := fun s => PEmpty.elim s
   sharedSorts := fun s => PEmpty.elim s
 
+/-- With no shared declarations, both rank-two endpoints have the required reduct over every integer
+algebra in Proposition 7.9(2). -/
 private theorem fixed_reduct (U : Type) [CommRing U] [Algebra ℤ U] :
     (emptyNames rankTwoSignature).val.restrict (model.evaluate U).obj = fixedData.data.toStructure U := by
   refine Structure.ext ?_ ?_ ?_ ?_ ?_ ?_
@@ -121,7 +131,8 @@ theorem correct_actual_square (U : Type) [CommRing U] [Algebra ℤ U] (x : Fin 2
     (PolynomialBasisFamily.natural ((family lower)⁻¹)).app U ()
       ((point 1).change.val.val.app U () x) := correctComparison.comm U () x
 
-/-- The concrete correct point reads exactly F⁻¹ H G. -/
+/-- Proposition 7.9(2) rank-two test. The upper source and lower target bases specialize the right
+action formula to the expected inverse on the left. -/
 theorem correct_change_matrix :
     ((point 1).changeBasis (bases upper lower)).change.val.val.matrices () = correctChange := by
   rw [MovingSemanticPoint.changeBasis_matrix, point_matrices]

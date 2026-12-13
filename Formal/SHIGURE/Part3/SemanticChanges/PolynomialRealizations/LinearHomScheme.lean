@@ -52,6 +52,8 @@ theorem linearHomScheme_hom :
       Spec.map (CommRingCat.ofHom
         (algebraMap R (LinearHomCoordinateRing i A B fixed ranks))) := rfl
 
+/-- Full faithfulness of Spec over the base identifies coordinate algebra maps with affine test
+points for Theorem 7.8. -/
 private theorem linearHom_specOverMap_bijective
     (S : Type u) [CommRing S] [Algebra R S] :
     Function.Bijective
@@ -130,6 +132,8 @@ theorem linearHomAffineAlgebraPointEquiv_X
       (linearHomPointEquiv i A B fixed ranks S
         (linearHomAffineAlgebraPointEquiv i A B fixed ranks S p)) v)
 
+/-- Contravariance of Spec turns composition with a test algebra map into precomposition of scheme
+points in Theorem 7.8. -/
 private theorem linearHom_specOverMap_comp
     {S S' : Type u} [CommRing S] [CommRing S'] [Algebra R S] [Algebra R S']
     (f : LinearHomCoordinateRing i A B fixed ranks →ₐ[R] S) (g : S →ₐ[R] S') :

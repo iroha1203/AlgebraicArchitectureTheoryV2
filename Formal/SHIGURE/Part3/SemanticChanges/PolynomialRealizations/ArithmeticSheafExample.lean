@@ -22,7 +22,8 @@ theorem positive :
   simp only [law, CarrierArithmetic.value, SheafPolynomialStructure.arithmetic_add,
     SheafPolynomialStructure.arithmetic_scale, map_ofNat, two_smul]
 
-/-- The unit point is nonzero as a top section. -/
+/-- Definition 6.1 sheaf test. Injectivity of the section equivalence preserves the nonzero witness
+needed to refute the equation identifying doubling with identity. -/
 theorem unit_ne :
     modulePointTopEquiv (unitModule base) (𝟙 base) unitPoint ≠ 0 := by
   intro h

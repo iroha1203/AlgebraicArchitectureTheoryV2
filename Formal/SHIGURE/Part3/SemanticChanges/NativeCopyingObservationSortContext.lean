@@ -19,11 +19,15 @@ def sorts : DeclarationContext presentation where
     rw [Declaration.sort_dependencies]
     exact Set.empty_subset _
 
+/-- The context contains only sort declarations, so neither observation requires a totality
+derivation after restriction in Setting 7.1. -/
 private theorem noTotal (f : presentation.signature.Total) :
     Declaration.total f ∉ sorts.declarations := by
   rintro ⟨s, h⟩
   cases h
 
+/-- Exclusion of totals and absence of partial operations and quantities remove all operation
+support obligations in Setting 7.1. -/
 private theorem noOperation (f : Operation presentation.signature) :
     Declaration.ofOperation f ∉ sorts.declarations := by
   cases f with
@@ -31,6 +35,8 @@ private theorem noOperation (f : Operation presentation.signature) :
   | partialOp p => exact nomatch p
   | quantity q => exact nomatch q
 
+/-- The identity translation keeps both sorts and the restricted context has no operations, giving
+the representative support of Setting 7.1. -/
 private theorem representativeSupported :
     RepresentativeSupported (Interpretation.identity presentation.theory) sorts sorts where
   sorts _ h := h
@@ -43,6 +49,8 @@ private theorem representativeSupported :
   definedPartial p := nomatch p
   preserves l := nomatch l.val
 
+/-- With only sorts retained, every comparison witness satisfies the derivation support required for
+units and composition in Setting 7.1. -/
 private theorem comparisonSupported {I K : Interpretation presentation.theory presentation.theory}
     (c : ComparisonWitness I K) : ComparisonSupported c sorts sorts where
   operation f h := (noOperation f h).elim
@@ -69,6 +77,8 @@ theorem strictlySmaller : ¬ ctx ≤ selected := by
       (ctx.val point).declarations := Set.mem_univ _
   exact noTotal true (h point present)
 
+/-- Use either retained Boolean sort as the image of the value name to test shared syntax after
+restriction in Construction 7.5. -/
 private def selectedNames (b : Bool) : Subsignature values (Selected.signature sorts) where
   val := {
     onSort := fun _ => ⟨b, ⟨b, rfl⟩⟩
@@ -92,6 +102,8 @@ private def selectedNames (b : Bool) : Subsignature values (Selected.signature s
 /-- Use the same one-sort shared vocabulary with either original sort as its selected name. -/
 abbrev sharedNames (b : Bool) : SharedNames chosen selected values := fun _ => selectedNames b
 
+/-- Choosing the original value sort gives literal agreement under inclusion, supplying the shared
+triangle of Construction 7.5. -/
 private theorem sharedTriangle (i : Index) :
     PreservesSharedTheoryTriangle (Theory.ofInterpretation (contextInterpretation (inside i)))
       (sharedNames true i) (names i) := by
