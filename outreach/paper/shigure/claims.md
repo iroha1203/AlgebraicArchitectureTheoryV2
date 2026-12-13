@@ -167,7 +167,7 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 | 8.1、表4・5 | 3連打を決めても回転と反転で異なる二型が残る | 命題1.14と[8・16マスの比較](related-work/08-rhythm.md)。[表5](compare_fibers.py)は Geth 保存値と8マスの列挙。16マスは[64列で二観測を検査](related-work/rhythm.py) |
 | 命題8.1 | 最大一誤答、固定・重複なしの二枚の比較。最小8問 | 二配色の異なる頂点集合を横切る辺を数える。[札](applications/replay/observations.py)は144回答で反転要否を検査し、Python で全グラフを列挙 |
 | 定理8.2 | 全三値列と固定した加法的観測で件数と位置の十分性が一致。二倍で消える部分群が各ファイバーの大きさを抑える | 定理6.2の差の構成と半分の差による単射。271設計で件数を CLI と照合。方向の判定数は Python。36目盛りの不可能性は上限の適用 |
-| 命題8.3、8.6 | 二手目の選択肢の積と共通部分、二項目の追加総額2 Gwei | 初手の各ファイバーに命題1.14を適用。[時計の戦略](applications/replay/observations.py)は Python の全列挙と[代表設計](applications/data/clock.csv)の CLI 検査を区別。出金は6.1節からの導出 |
+| 命題8.3、8.6節 | 二手目の選択肢の積と共通部分、二項目の追加総額2 Gwei | 初手の各ファイバーに命題1.14を適用。[時計の戦略](applications/replay/observations.py)は Python の全列挙と[代表設計](applications/data/clock.csv)の CLI 検査を区別。出金は6.1節からの導出 |
 | 命題8.4 | 次元上限3、可逆な三行三列のもとでの線形実現の一意性 | 挿入した一文字を含む三行三列の行列を用いた基底の計算。[62表の階数、復元、二モデルの全語検査](applications/replay/observations.py)。結論は線形実現についてのもの |
 | 9.1〜3、命題9.1・9.2 | 射影の一致と全体解を区別。二元体上でベルを止める範囲と、操作ごとに保つ条件を比較 | 定理4.7と連結成分の計算。[立方体の全配置とアリアドネ](applications/replay/repairs.py)。CLI の証明書が扱う一回の範囲から移行手順は別に構成 |
 | 命題9.3 | 5行5列の決定的応答で一列を分ける合図が必要十分 | 偶奇の矛盾と応答表の構成。[四条件の求解](applications/replay/repairs.py)では全合図を探索していない |
