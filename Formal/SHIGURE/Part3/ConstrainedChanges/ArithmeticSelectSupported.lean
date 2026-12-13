@@ -45,7 +45,9 @@ def selectSupported : src ⥤ dst := by
   exact {
     obj := selectSupportedObj L J d K Z v
     map := selectSupportedHom L J d K Z v
-    map_id := fun x => by rfl
-    map_comp := fun f g => by rfl }
+    map_id := fun x => InducedCategory.hom_ext (CategoricalPullback.hom_ext
+      ((selectLocus L J d K).map_id x.1.fst) (Subsingleton.elim _ _))
+    map_comp := fun f g => InducedCategory.hom_ext (CategoricalPullback.hom_ext
+      ((selectLocus L J d K).map_comp f.hom.fst g.hom.fst) (Subsingleton.elim _ _)) }
 
 end SHIGURE.ConstrainedChanges.DiagramLaws
