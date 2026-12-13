@@ -1,6 +1,7 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramMode
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisNonlinearExamples
+import Mathlib.CategoryTheory.Limits.Shapes.Equalizers
 
 /-! # Original nonlinear polynomial edges and their completion recovery
 

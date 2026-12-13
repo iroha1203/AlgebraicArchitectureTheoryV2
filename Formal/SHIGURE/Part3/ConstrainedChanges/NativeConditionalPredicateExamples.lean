@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.MarkedNativeConditionalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeModePrimitiveTransport
-import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetJointCoherence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramExamples
 
 /-! # The original raw primitive and native coherence predicates
 

@@ -1,9 +1,11 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNativeModes
 import Formal.SHIGURE.Part3.SemanticChanges.SetAuxiliaryPartialContextExamples
-import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
 import Mathlib.RingTheory.Flat.TorsionFree
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Tactic.NormNum
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveMapExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
+import Mathlib.CategoryTheory.Limits.Shapes.Equalizers
 
 /-! # Actual nonflat coefficient and proper-context diagram consumers
 
