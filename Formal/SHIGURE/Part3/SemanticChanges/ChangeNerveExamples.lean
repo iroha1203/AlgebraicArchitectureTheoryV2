@@ -18,10 +18,12 @@ abbrev C := Model theory
 /-- The first edge is a genuine noninjective model arrow. -/
 def first : ChangeGroupoid C := change C (modelMap (fun _ => false))
 
-/-- The remaining edge is an actual one-arrow functor. -/
+/-- Theorem 7.7 example. Follow the constant change by the identity of its target to isolate the
+effect of changing the gluing isomorphism. -/
 def tail : ChangeNerveGroupoid C 1 := ⟨ComposableArrows.mk₁ (𝟙 fullModel)⟩
 
-/-- Strictly composable data uses the identity gluing. -/
+/-- Equation (7.2) example. The first target already equals the next source, so reflexive gluing
+gives a reference pair for comparison. -/
 def plain : ChangeNervePair C 0 := ⟨first, tail, Iso.refl _⟩
 
 /-- The same edges may carry a different specified intermediate identification. -/

@@ -14,6 +14,8 @@ variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
   (names : SharedNames D U K)
   (data : SheafStructure K (Scheme.zariskiTopology.over R.unop))
 
+/-- Read the forward map of a total endpoint isomorphism to turn the Theorem 7.6 shared condition
+into the lifting criterion. -/
 private theorem endpointFixes_ofIso_iff
     {A B : TotalCategory (D.copyingModels U R).toPseudoFunctor'} (e : A ≅ B) :
     EndpointFixesShared D names (TotalEndpointIso.ofIso e) ↔ FixedHorizontal D names e.hom := by
@@ -33,8 +35,12 @@ theorem allEndpointsFixShared_iff
   and_congr (endpointFixes_ofIso_iff D names (Comma.leftIso e))
     (endpointFixes_ofIso_iff D names (Comma.rightIso e))
 
+/-- Forget the prescribed reducts on both ends of an arrow to identify the ambient squares to be
+lifted in Theorem 7.6. -/
 private abbrev forgetArrows := (FixedTotal.forget D names data).mapArrow
 
+/-- When both forward endpoint maps preserve the shared data, lift their commuting square to a fixed
+arrow isomorphism for Theorem 7.6. -/
 private def liftArrowIso {A B : Arrow (FixedTotal D names data)}
     (e : (forgetArrows D names data).obj A ≅ (forgetArrows D names data).obj B)
     (left : FixedHorizontal D names e.hom.left) (right : FixedHorizontal D names e.hom.right) : A ≅ B :=

@@ -48,6 +48,8 @@ def fixedCoefficientTotal (b : R ⟶ S) (names : SharedNames D U K)
     (fun h => coefficientTotal_fixedReduct D b names h)
     (fun h => ⟨h.1, coefficientTotal_fixesShared D b names h.2⟩)
 
+/-- Project the shared theory triangle for a context inclusion to sorts to transport the fixed
+identity condition of Construction 7.5. -/
 private theorem contextTriangle_sorts (inside : U ≤ V) (i : J)
     (kept : PreservesSharedTheoryTriangle (Theory.ofInterpretation (contextInterpretation (inside i)))
       (small i) (large i)) :

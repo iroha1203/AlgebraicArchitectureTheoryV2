@@ -27,7 +27,8 @@ def signature : Signature where
   Quantity := Empty
   quantityArity e := nomatch e
 
-/-- The primitive proposition itself. -/
+/-- Setting 7.1 tree fixture. A nullary relation supplies a closed formula shared by two Law names,
+isolating the choice of derivation leaves. -/
 def atom : Formula signature [] := .atom (.rel () (fun {s} _ => nomatch s))
 
 /-- Both Law names state the same reflexive sequent on the actual primitive relation. -/

@@ -28,7 +28,8 @@ def rawPull (B : Structure T.signature) : Structure S.signature where
 
 variable {B : Structure T.signature} (M : CarrierArithmetic k B)
 
-/-- Reindex the arithmetic on the same carriers. -/
+/-- Proposition 7.9(4) arithmetic helper. Pull back zero, addition and scaling along the
+representative's sort map before checking translated equations. -/
 def rawArithmetic : CarrierArithmetic k (rawPull i B) where
   zero s := M.zero (i.onSort s)
   add s := M.add (i.onSort s)

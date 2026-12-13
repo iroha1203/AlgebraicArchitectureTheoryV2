@@ -9,7 +9,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NamedDataIso
 
-/-- The original integral coefficient algebra. -/
+/-- Setting 7.1 tensor fixture. Take the integers as their own algebra to place the original model
+in the fixed fiber before scalar extension. -/
 abbrev integralScalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ ℤ
 
 /-- The coefficient root corresponding to the original integral row. -/

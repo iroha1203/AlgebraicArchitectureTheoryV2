@@ -13,10 +13,14 @@ open AlgebraicGeometry CategoryTheory CopyingTheory
 variable {K : Signature.{u}} {P Q : ClosedFixedTheory K} {r : K.SortType}
   {X : Scheme.{u}} {data : SheafStructure K (Scheme.zariskiTopology.over X)}
 
+/-- Restrict a fixed Copying model to the designated observation names to evaluate the last equation
+of Construction 7.5. -/
 private def namedReduct (o : DesignatedObservation P r)
     (A : FixedCopyingModel P.names data) :=
   Copying.restrictDeclarations o.names A.model.obj
 
+/-- Combine the designated output sort with the fixed reduct equality to read observations in the
+shared sheaf of Construction 7.5. -/
 private def copyingValueEq (o : DesignatedObservation P r)
     (A : FixedCopyingModel P.names data) :
     (namedReduct o A).carrier ObservationSort.value = data.carrier r :=
@@ -31,6 +35,8 @@ def readCopying (o : DesignatedObservation P r) (A : FixedCopyingModel P.names d
   cast (congrArg (fun C => C.val.obj U) (copyingValueEq o A))
     (((namedReduct o A).sections U).total PUnit.unit (Assignment.cons x Assignment.empty))
 
+/-- For equal sheaves, compute the induced map on sections as a cast to simplify the fixed output
+equation of Construction 7.5. -/
 private theorem eqToHom_section {A B : Sheaf (Scheme.zariskiTopology.over X) (Type u)}
     (same : A = B) (U : (Over X)ᵒᵖ) (x : A.val.obj U) :
     (eqToHom same).val.app U x = cast (congrArg (fun C => C.val.obj U) same) x := by
@@ -94,6 +100,8 @@ theorem copyingReduct_pullback (kept : o.CopyingCompatible p i)
         (F.obj B.model).obj) (pullback_equivalent _ _ equiv)
     _ = _ := named_pullback_reduct p.names B.model
 
+/-- Given equal section structures and a common value type, transport the input before comparing the
+two readings in Construction 7.5. -/
 private theorem readCopying_congr {M N : Structure observationSignature.{u}} (same : M = N)
     {V : Type u} (valueM : M.carrier ObservationSort.value = V)
     (valueN : N.carrier ObservationSort.value = V)

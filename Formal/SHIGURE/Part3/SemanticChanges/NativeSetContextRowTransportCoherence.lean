@@ -20,6 +20,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 variable {J : Type j} [Category.{h} J]
 
+/-- Compare components and dependent naturality cells to check that promotion of strict Set rows
+preserves units and composition in Setup 7.1. -/
 private theorem strong_ext {F G : LocallyDiscrete Jᵒᵖ ⥤ᵖ Cat.{v,u}}
     {a b : F ⟶ G} (same : a.app = b.app)
     (cells : ∀ {i k} (v : i ⟶ k), HEq (a.naturality v) (b.naturality v)) :

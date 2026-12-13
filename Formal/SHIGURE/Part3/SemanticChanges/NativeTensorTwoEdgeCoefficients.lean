@@ -11,10 +11,12 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 open CategoryTheory
 open SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients
 
-/-- The actual intermediate coefficient ring. -/
+/-- Setting 7.1 tower fixture. Residues modulo four provide the intermediate integer algebra for
+successive reduction of the tensor chain. -/
 abbrev modFourScalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ (ZMod 4)
 
-/-- The final coefficient ring for both paths. -/
+/-- Setting 7.1 tower fixture. The algebra of residues modulo two gives the common target for direct
+reduction and reduction through modulo four. -/
 abbrev modTwoScalars : CommAlgCat.{0} ℤ := CommAlgCat.of ℤ (ZMod 2)
 
 /-- The first coefficient change reduces integers modulo four. -/

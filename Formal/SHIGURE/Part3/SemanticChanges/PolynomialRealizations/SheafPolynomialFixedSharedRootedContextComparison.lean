@@ -30,9 +30,8 @@ local notation "ctx[" S "]" =>
     (namedTotalRestriction D inside (Comma.left S)) (𝟭 _)
     (namedRestrictionReduct D inside (Comma.left S)) (rootedData data S)
 
-/-- API for Theorem 7.6. Give the original comparison of Construction 7.5
-the same source and target functors as the fixed coefficient action of
-Construction 7.4, for the polynomial mode of Setting 7.1. -/
+/-- Theorem 7.6 rooted interchange. Regroup the comparison for a supported inclusion and a map over
+the base to compose with fixed coefficient actions. -/
 abbrev rootedContextComparison {S T : Over X} (f : T ⟶ S) :
     ctx[S] ⋙ rootedCoefficientTotal data D U f ≅ rootedCoefficientTotal data D V f ⋙ ctx[T] :=
   regroup (rootedCoefficientContextIso data D inside f)

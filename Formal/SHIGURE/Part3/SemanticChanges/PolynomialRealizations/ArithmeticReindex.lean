@@ -37,7 +37,8 @@ theorem reindex_components (h : D = D') (c : NaturalLinearComparison p q) :
   cases h
   exact ⟨rfl, rfl, rfl, rfl⟩
 
-/-- Reindexing a comparison preserves identities. -/
+/-- Proposition 7.9 comparison rule. Eliminate equality of prescribed data to compute the identity
+comparison in the transported fiber. -/
 theorem reindex_refl (h : D = D') :
     (refl p).reindex h = refl (p.transport h) := by
   cases h

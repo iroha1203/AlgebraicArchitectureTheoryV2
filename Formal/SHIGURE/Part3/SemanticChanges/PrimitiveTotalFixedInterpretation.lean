@@ -29,7 +29,8 @@ open CategoryTheory
 
 variable {S T : Theory.{u}} {i : Interpretation S T}
 
-/-- API for identity-theory comparisons: the actual inverse unit in the original model fiber. -/
+/-- Theorem 7.6 endpoint helper. Reverse the identity pullback equality at a model to type its state
+isomorphism over the identity theory arrow. -/
 def primitiveIdentityStateIso (R : Theory.{u}) (A : Model R) :
     A ≅ (Theory.modelPullback (𝟙 R)).obj A :=
   eqToIso (congrArg (fun F : Model R ⥤ Model R => F.obj A)
@@ -79,7 +80,8 @@ def fixedPrimitiveArrowIso {X Y : PrimitiveComparisonGroupoid i}
     ((HasFibers.ι (p := TotalModel.projection) T).mapIso c.targetIso)
     (primitiveComparison_total_square c)
 
-/-- API for the actual comparison: its entire source is the original fiber-inclusion image. -/
+/-- Theorem 7.6 source projection. Including the fixed comparison in the total arrow category sends
+its source isomorphism through the source fiber inclusion. -/
 theorem fixedPrimitiveArrowIso_source {X Y : PrimitiveComparisonGroupoid i}
     (c : PrimitiveComparison X Y) :
     Comma.leftIso (fixedPrimitiveArrowIso c) =
@@ -87,7 +89,8 @@ theorem fixedPrimitiveArrowIso_source {X Y : PrimitiveComparisonGroupoid i}
   apply Iso.ext
   rfl
 
-/-- API for the actual comparison: its entire target is independently the original inclusion image. -/
+/-- Theorem 7.6 target projection. The target fiber inclusion independently recovers the second
+endpoint of the induced total comparison square. -/
 theorem fixedPrimitiveArrowIso_target {X Y : PrimitiveComparisonGroupoid i}
     (c : PrimitiveComparison X Y) :
     Comma.rightIso (fixedPrimitiveArrowIso c) =

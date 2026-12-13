@@ -17,7 +17,11 @@ namespace SHIGURE.PolynomialRealizations.MovingBasisSingularExamples
 open CategoryTheory ActualModelExamples BoundedPrimitiveBasicExamples
   PolynomialBasisNonlinearExamples SemanticChanges.ClosedFixedTheoryEmptyExamples
 
+/-- The shared signature has no relations, allowing the empty natural datum for the singular example
+of Proposition 7.9(2). -/
 local instance : IsEmpty emptySignature.Rel := inferInstanceAs (IsEmpty PEmpty)
+/-- No partial names occur in the fixed signature, so the singular example of Proposition 7.9(2)
+needs no shared domain data. -/
 local instance : IsEmpty emptySignature.Partial := inferInstanceAs (IsEmpty PEmpty)
 
 /-- The natural model on the already existing empty fixed vocabulary. -/
@@ -25,6 +29,8 @@ def emptyNatural : NaturalStructure ℤ emptySignature (fun _ => 0) where
   total f := PEmpty.elim f
   quantity q := PEmpty.elim q
 
+/-- Over any integer algebra, emptiness of every shared declaration identifies the singular
+example's reduct with the empty datum in Proposition 7.9(2). -/
 private theorem emptyNatural_structure (S : Type) [CommRing S] [Algebra ℤ S] :
     emptyNatural.toStructure S = emptyData := by
   refine Structure.ext ?_ ?_ ?_ ?_ ?_ ?_

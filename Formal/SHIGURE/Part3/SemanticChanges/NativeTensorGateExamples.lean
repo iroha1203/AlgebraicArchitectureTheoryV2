@@ -15,7 +15,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeGateExamples
 
 open CategoryTheory TensorRealization
 
-/-- Two variable sorts and one shared fixed sort. -/
+/-- Construction 7.5 tensor fixture. The two Boolean labels distinguish variable sorts while the
+extra option labels the shared scalar constant's sort. -/
 abbrev SortName := Option Bool
 
 /-- A nonempty total vocabulary has a constant at the shared fixed sort. -/

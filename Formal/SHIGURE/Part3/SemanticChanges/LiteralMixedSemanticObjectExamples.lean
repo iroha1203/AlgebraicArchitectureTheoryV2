@@ -16,7 +16,8 @@ namespace SHIGURE.SemanticChanges.LiteralMixedSemanticObjectExamples
 
 open CategoryTheory LiteralMixed LiteralMixedLawExamples LiteralMixedFixedHomExamples
 
-/-- The prescribed original fixed Bool structure. -/
+/-- Theorem 7.6 semantic fixture. The common Bool structure fixes the shared sort when interpreting
+the projection in the strict endpoint fiber. -/
 private abbrev D := NameOnlyBasicExamples.fixedData
 /-- The original independent source with proper partial domain. -/
 private abbrev A := LiteralMixedPartialExamples.source

@@ -13,9 +13,13 @@ open AlgebraicGeometry CategoryTheory SchemeDescent
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 variable {W X Y Z : Scheme.{u}} (data : SharedModels X K)
 
+/-- The shared theory inherits the absence of relations needed to read polynomial map composition on
+carriers in Proposition 7.9(4). -/
 local instance rootedEmptyTheoryRelIsEmpty : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
+/-- With no shared partial declarations, the polynomial theory supports carrier transport along
+pullback equalities in Proposition 7.9(4). -/
 local instance rootedEmptyTheoryPartialIsEmpty : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

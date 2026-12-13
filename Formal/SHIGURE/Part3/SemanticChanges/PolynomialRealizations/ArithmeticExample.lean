@@ -48,7 +48,8 @@ theorem doubling : (scaling 2).satisfiesLaw (RingHom.id ℤ) twice := by
   rw [Subsingleton.elim j (0 : Fin 1)]
   rfl
 
-/-- Identity fails on the integer one. -/
+/-- Definition 6.1 Law test. Evaluating the identity scaling at one in the ground algebra refutes
+the equation requiring doubling on all algebras. -/
 theorem identity_fails : ¬ (scaling 1).satisfiesLaw (RingHom.id ℤ) twice := by
   intro h
   have e := congrFun (h ℤ ⟨fun _ _ => 1⟩) 0

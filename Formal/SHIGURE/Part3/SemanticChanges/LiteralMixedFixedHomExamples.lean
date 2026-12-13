@@ -15,7 +15,8 @@ namespace SHIGURE.SemanticChanges.LiteralMixedFixedHomExamples
 
 open CategoryTheory LiteralMixed LiteralMixedLawExamples
 
-/-- The original prescribed fixed Bool structure. -/
+/-- Theorem 7.6 fixed Hom fixture. Use the prescribed Bool data at both ends to test the projection
+with a proper partial domain. -/
 private abbrev D := NameOnlyBasicExamples.fixedData
 /-- The independent source model with proper partial domain. -/
 private abbrev A := LiteralMixedPartialExamples.source

@@ -9,6 +9,8 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoef
 
 open CategoryTheory TensorRealization NamedDataIso NativeFixedTotalGate RawTwoEdge
 
+/-- Rebase along the inverse coefficient unit for the shared datum so the Setting 7.1 test uses the
+original integral model and arrow. -/
 private noncomputable abbrev originalRebase :=
   rebaseTotal theories.{0} names (@representative) (@representative_eq) (@sharedWitness)
     scalars (fixedDataUnit scalars sharedData).symm

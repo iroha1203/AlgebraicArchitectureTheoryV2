@@ -92,7 +92,8 @@ def translateArithmeticLaw (L : PolynomialLaw k S.signature Γ s) :
 theorem translateArithmeticLaw_left (L : PolynomialLaw k S.signature Γ s) :
     (translateArithmeticLaw i L).left = translateArithmetic i L.left := rfl
 
-/-- The right side uses the same typed substitution. -/
+/-- Proposition 7.9(4) translation rule. Project the translated equation to compare its right side
+with evaluation of the representative's operation terms. -/
 theorem translateArithmeticLaw_right (L : PolynomialLaw k S.signature Γ s) :
     (translateArithmeticLaw i L).right = translateArithmetic i L.right := rfl
 

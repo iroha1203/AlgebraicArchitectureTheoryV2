@@ -84,6 +84,8 @@ def actualFixedModel (U : Type) [CommRing U] [Algebra ℤ U] :
 theorem actualFixedModel_model (U : Type) [CommRing U] [Algebra ℤ U] :
     (actualFixedModel U).model = model.evaluate U := rfl
 
+/-- Equality of structures identifies their dependent total operations, letting the fixed constant
+distinguish two candidate reducts in Theorem 7.8. -/
 private theorem total_heq {sig : Signature} {A B : Structure sig} (h : A = B) :
     HEq A.total B.total := by
   cases h

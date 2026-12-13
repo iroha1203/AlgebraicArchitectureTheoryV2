@@ -37,7 +37,8 @@ def rootedContextNerves (S : Over X) (n : ℕ) :=
 def rootedCoefficientContextNerve (n : ℕ) :=
   changeNerveMapIso (rootedCoefficientContextIso data D inside f) n
 
-/-- The actual rooted unit on the complete nerve. -/
+/-- Theorem 7.7 rooted unit. Lift the total unit over a test scheme to each degree so its components
+compare all vertices of a fixed chain. -/
 def rootedCoefficientNerveUnit (U : NamedContext D K) (S : Over X) (n : ℕ) :=
   changeNerveMapIso (rootedCoefficientTotalUnit data D U S) n
 

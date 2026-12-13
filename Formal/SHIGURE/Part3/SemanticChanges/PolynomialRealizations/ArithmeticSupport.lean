@@ -33,7 +33,8 @@ def names (e : ArithmeticEquation k P.signature) : Set (Declaration P) :=
   Declaration.sorts e.1 ∪ insert (.sort e.2.1)
     (symbols e.2.2.left ∪ symbols e.2.2.right)
 
-/-- The least declaration context for the equation in Definition 3.1. -/
+/-- Definition 3.1 support construction. Close the input and result sorts together with both sides'
+primitive names to permit typed selection of the equation. -/
 def support (e : ArithmeticEquation k P.signature) : DeclarationContext P :=
   closure (names e)
 

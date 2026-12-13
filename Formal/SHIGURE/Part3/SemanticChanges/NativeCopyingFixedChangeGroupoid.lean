@@ -73,6 +73,8 @@ abbrev FixedRawGroupoid :=
 def fixedRawEvaluation : FixedRawGroupoid D names data ⥤ FixedChanges D names data :=
   inducedFunctor _
 
+/-- Use the fixed arrow isomorphism correspondence to recover all vertical comparisons between two
+evaluated presentations in Theorem 7.6. -/
 private def fixedRawVerticalNativeHomEquiv (X Y : FixedRawGroupoid D names data) :
     FixedRawVertical D names data X Y ≃
       ((fixedRawEvaluation D names data).obj X ⟶ (fixedRawEvaluation D names data).obj Y) where

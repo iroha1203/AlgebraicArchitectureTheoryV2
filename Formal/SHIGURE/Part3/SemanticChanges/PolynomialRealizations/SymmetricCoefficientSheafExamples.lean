@@ -38,6 +38,8 @@ theorem specInt_square_coefficient_not_additive :
   simp only [map_pow, map_add, map_one] at bad
   norm_num at bad
 
+/-- The structure sheaf is free of rank one on affines, supplying both local freeness hypotheses for
+reduction modulo two in Proposition 7.9(4). -/
 private theorem structureLine_finiteLocallyFree (X : Scheme) :
     IsFiniteLocallyFreeModule (unitModule X) := by
   apply isFiniteLocallyFreeModule_iff_on_affineOpens.mpr

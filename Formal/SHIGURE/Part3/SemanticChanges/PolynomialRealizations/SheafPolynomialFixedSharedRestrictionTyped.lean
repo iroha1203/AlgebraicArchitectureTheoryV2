@@ -17,9 +17,8 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 variable {U V W : NamedContext D K}
 
-/-- API for Theorem 7.6. Express the ordinary context functor from
-Construction 7.5 with the endpoints used by the two total reducts.
-This keeps the comparison independent of the context diagram's packaging. -/
+/-- Theorem 7.6 restriction functor. Use the support witness of the named inclusion to type ordinary
+polynomial restriction at the domains of both total reducts. -/
 def namedTotalRestriction (i : U ≤ V) (T : Scheme.{u}) :
     TotalCategory (chosenModels D V.ctx T).toPseudoFunctor' ⥤
       TotalCategory (chosenModels D U.ctx T).toPseudoFunctor' :=

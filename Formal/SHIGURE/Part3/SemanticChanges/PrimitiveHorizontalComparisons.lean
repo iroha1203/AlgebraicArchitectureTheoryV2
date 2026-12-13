@@ -48,14 +48,16 @@ def primitiveHorizontalComparison
         (K.onSort (i.onSort s) (H.onSort s x))
     rw [hH s x, hK (i.onSort s) (H.onSort s x)]
 
-/-- API for horizontal comparison: its source is exactly the outer source isomorphism. -/
+/-- Theorem 7.7 source rule. For two squares sharing a middle comparison, horizontal composition
+keeps the first square's source isomorphism. -/
 @[simp] theorem primitiveHorizontalComparison_sourceIso
     (H : PrimitiveModelMap i A B) (H' : PrimitiveModelMap i A' B')
     (K : PrimitiveModelMap j B C) (K' : PrimitiveModelMap j B' C')
     (a : A ≅ A') (b : B ≅ B') (c : C ≅ C') (hH) (hK) :
     (primitiveHorizontalComparison H H' K K' a b c hH hK).sourceIso = a := rfl
 
-/-- API for horizontal comparison: its target is exactly the outer target isomorphism. -/
+/-- Theorem 7.7 target rule. The second square supplies the outer target isomorphism once the common
+middle comparison has been used for pasting. -/
 @[simp] theorem primitiveHorizontalComparison_targetIso
     (H : PrimitiveModelMap i A B) (H' : PrimitiveModelMap i A' B')
     (K : PrimitiveModelMap j B C) (K' : PrimitiveModelMap j B' C')
@@ -79,8 +81,8 @@ theorem primitiveHorizontalComparison_model_square
     (Y := ⟨A', C', primitiveHorizontal H' K'⟩) a c).1
     (primitiveHorizontalComparison H H' K K' a b c hH hK).comm
 
-/-- API for the raw square: vertical substitution derives its composite from
-the original two equations; it requires no completed composite square. -/
+/-- Theorem 7.7 comparison helper. Substitute the first carrier equation into the second to verify
+vertical composition at every translated sort. -/
 theorem primitiveComparison_square_trans
     (H : PrimitiveModelMap i A B) (H' : PrimitiveModelMap i A' B')
     (H'' : PrimitiveModelMap i A'' B'')
@@ -156,8 +158,8 @@ private theorem primitiveVertical_toTotalHom {R : Theory.{u}} {M N : Model R}
     h ≫ TotalModel.state (𝟙 (TotalModel.ofModel R N))
   rw [PrimitiveModelMap.toModelHom_ofModelHom, TotalModel.state_id]
 
-/-- API for the existing fiber inclusion: precomposing total primitive readout
-acts by the original source model map, at every carrier input. -/
+/-- Theorem 7.7 source calculation. Including a map from the source fiber lets a total composite be
+evaluated by applying that map before the primitive family. -/
 theorem primitiveTotal_inclusion_comp_apply (h : A ⟶ A')
     (H : PrimitiveModelMap i A' B) (s : S.signature.SortType)
     (x : A.obj.carrier s) :
@@ -176,8 +178,8 @@ theorem primitiveTotal_inclusion_comp_apply (h : A ⟶ A')
   exact point.symm.trans (by simpa only [primitiveVertical_apply] using
     primitiveHorizontal_total_comp_apply (primitiveVertical h) H s x)
 
-/-- API for the existing fiber inclusion: postcomposing total primitive readout
-acts by the original target model map at the translated source sort. -/
+/-- Theorem 7.7 target calculation. After including the target model map, evaluate it at the
+translated sort on the output of the primitive family. -/
 theorem primitiveTotal_comp_inclusion_apply (H : PrimitiveModelMap i A B)
     (h : B ⟶ B') (s : S.signature.SortType) (x : A.obj.carrier s) :
     (TotalModel.state

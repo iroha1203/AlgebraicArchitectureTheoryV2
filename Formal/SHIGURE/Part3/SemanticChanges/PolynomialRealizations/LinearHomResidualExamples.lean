@@ -18,6 +18,8 @@ namespace SHIGURE.PolynomialRealizations
 
 open MvPolynomial
 
+/-- For total polynomial models with matching fixed ranks, specialize Theorem 7.8 to test residual
+vanishing over the base ring. -/
 private theorem residualIdeal_aeval_iff {R : Type u} [CommRing R] {T₀ T₁ : Theory.{u}}
     [IsEmpty T₀.signature.Rel] [IsEmpty T₀.signature.Partial]
     [IsEmpty T₁.signature.Rel] [IsEmpty T₁.signature.Partial]

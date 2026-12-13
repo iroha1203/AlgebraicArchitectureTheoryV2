@@ -62,7 +62,8 @@ def constantComparison : PrimitiveComparison (change (fun _ => false))
   targetIso := Iso.refl _
   comm _ _ := rfl
 
-/-- The change itself need not be invertible. -/
+/-- Construction 7.5 example. The constant Boolean state component identifies two inputs,
+illustrating the inclusion of noninvertible changes in Construction 7.4. -/
 theorem constant_not_injective :
     ¬ Function.Injective ((change (fun _ => false)).comparison.onSort false) := by
   intro h

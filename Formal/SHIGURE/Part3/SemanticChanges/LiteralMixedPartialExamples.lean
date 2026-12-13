@@ -140,7 +140,8 @@ def preservingProjection : StructureMap sourceStructure (targetStructure true fa
   partial_comm _ _ := rfl
   quantity_comm _ _ := rfl
 
-/-- Two distinct actual states have the same H value. -/
+/-- Construction 7.5 example. Varying only the second Boolean gives a collision for the state
+component of the mixed projection. -/
 theorem projection_not_injective : ¬ Function.Injective (projection true) := by
   intro inj
   have bad := congrArg Prod.snd (inj (show projection true (false, false) =

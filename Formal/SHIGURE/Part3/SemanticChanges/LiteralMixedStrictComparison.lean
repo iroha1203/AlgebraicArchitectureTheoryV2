@@ -8,7 +8,8 @@ noncomputable section
 namespace SHIGURE.SemanticChanges.LiteralMixed
 open CategoryTheory
 
-/-- 定理7.6。両端が所定の等号による移送なら、可換式は状態射の一致を与える。 -/
+/-- Theorem 7.6 comma helper. Once the two endpoint equalities identify the vertical maps with
+transports, commutativity determines the remaining arrow. -/
 private theorem comma_eq_of_identity_pair {C E : Type*} [Category* C] [Category* E]
     {F : E ⥤ C} {X Y : Comma (𝟭 C) F} (g : X ⟶ Y)
     (a : X.left = Y.left) (b : X.right = Y.right)
@@ -25,7 +26,8 @@ private theorem comma_eq_of_identity_pair {C E : Type*} [Category* C] [Category*
   subst f'
   rfl
 
-/-- 定理7.6。両端を恒等に固定した比較は混合解釈全体の等号を与える。 -/
+/-- Theorem 7.6 strict fiber criterion. The prescribed endpoint transports reduce the comparison
+square to equality, which mixed reconstruction reflects. -/
 theorem strictEndpointFiber_eq_of_identity_pair {K : Signature.{u}} {P Q : ClosedFixedTheory K}
     (f : P ⟶ Q) (D : Structure K) {A : P.fixedModels D} {B : Q.fixedModels D}
     (X Y : StrictEndpointFiber f D A B) (g : X.val ⟶ Y.val)

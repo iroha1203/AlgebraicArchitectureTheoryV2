@@ -12,9 +12,13 @@ open AlgebraicGeometry CategoryTheory SchemeDescent
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 variable {W X Y Z : Scheme.{u}} (data : SharedModels X K)
 
+/-- Carry the shared signature's absence of relations to its theory for the pullback identity in
+Proposition 7.9(4). -/
 local instance sharedCoherenceEmptyTheoryRelIsEmpty : IsEmpty K.emptyTheory.signature.Rel :=
   show IsEmpty K.Rel from inferInstance
 
+/-- Use the lack of shared partial operations to form iterated polynomial pullbacks in Proposition
+7.9(4). -/
 local instance sharedCoherenceEmptyTheoryPartialIsEmpty : IsEmpty K.emptyTheory.signature.Partial :=
   show IsEmpty K.Partial from inferInstance
 

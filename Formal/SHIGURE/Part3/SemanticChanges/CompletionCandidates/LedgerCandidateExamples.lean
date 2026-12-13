@@ -93,6 +93,8 @@ namespace SHIGURE.SemanticChanges.CompletionCandidates.GeneralQuadraticExamples
 
 open CategoryTheory PolynomialRealizations MvPolynomial
 
+/-- Use two Boolean labels at one vertex so the inverse relations of this Definition 8.5 example can
+test both orders. -/
 local instance pairQuiver : Quiver Unit := ⟨fun _ _ => Bool⟩
 
 /-- Two independent generating maps are designated as mutual inverses. -/

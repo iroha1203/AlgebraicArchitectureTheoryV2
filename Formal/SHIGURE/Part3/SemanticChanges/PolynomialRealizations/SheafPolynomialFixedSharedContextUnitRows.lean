@@ -20,8 +20,8 @@ variable {J : Type j} [Category.{h} J] {A B : Jᵒᵖ ⥤ Cat.{v,u}}
 
 local notation "row[" α "," i "]" => Cat.Hom.toFunctor (Pseudofunctor.StrongTrans.app α (LocallyDiscrete.mk (op i)))
 
-/-- Constructor for ContextUnitLaw in Theorem 7.6. The chosen interpretations
-of Setting 7.1 supply the vertical units and the square on each fiber. -/
+/-- Theorem 7.6 unit criterion. For a commuting restriction square with vertical coefficient units,
+lift the fiberwise unit equation through the original index inclusion. -/
 theorem contextUnitLawOfRows
     (L : A.toPseudoFunctor' ⟶ B.toPseudoFunctor')
     (F : A.toPseudoFunctor' ⟶ A.toPseudoFunctor')

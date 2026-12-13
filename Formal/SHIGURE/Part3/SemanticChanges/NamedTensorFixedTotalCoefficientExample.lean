@@ -10,10 +10,14 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoef
 
 open CategoryTheory TensorRealization NamedDataIso NativeFixedTotalGate RawTwoEdge
 
+/-- Use the integral root and shared interpretation witnesses to test the coefficient unit of
+Setting 7.1 on the original Tensor change. -/
 private noncomputable abbrev coefficientUnit :=
   rootedTotalCoefficientUnit theories.{0} names (@representative) (@representative_eq) (@sharedWitness)
     sharedData integral
 
+/-- Use the reductions modulo four and then two to test naturality of the Setting 7.1 compositor on
+the refixed arrow. -/
 private noncomputable abbrev coefficientTower :=
   rootedTotalCoefficientTower theories.{0} names (@representative) (@representative_eq) (@sharedWitness)
     sharedData reduceFour reduceTwo

@@ -30,7 +30,8 @@ variable {Y : Scheme.{u}} {U V : NamedContext D K} {S T : Over X}
 def primitiveCoefficientSegal (U : NamedContext D K) (f : Y ⟶ X) (data : SharedModels X K) (n : ℕ) :=
   primitivePathSegalNaturality D (coefficientTotal D U f data) n
 
-/-- Theorem 7.7. Gluing commutes with scheme pullback. -/
+/-- Theorem 7.7 gluing comparison. Apply inverse Segal naturality to scheme pullback on the fixed
+total category so the shared data travel with the path. -/
 def primitiveCoefficientSegalInverse (U : NamedContext D K) (f : Y ⟶ X) (data : SharedModels X K) (n : ℕ) :=
   primitivePathSegalInverseNaturality D (coefficientTotal D U f data) n
 

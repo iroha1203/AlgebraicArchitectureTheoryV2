@@ -11,9 +11,8 @@ open AlgebraicGeometry CategoryTheory SemanticChanges
 open NativeCopyingTotalConsumers.ObservationFixture (chosen)
 open SheafPolynomialBasicExamples (base)
 
-/-- API for the observation example of Theorem 7.6. The supported interchange
-square supplies equality of functors. Its images of a state map can have
-different endpoint expressions, so we extract a heterogeneous equality. -/
+/-- Theorem 7.6 observation helper. The interchange functor equality compares images of the same
+state map even when their endpoint expressions differ. -/
 private theorem maps_heq_of_eq {C E : Type*} [Category* C] [Category* E]
     {F G : C ⥤ E} (same : F = G) {A B : C} (H : A ⟶ B) :
     HEq (F.map H) (G.map H) := by

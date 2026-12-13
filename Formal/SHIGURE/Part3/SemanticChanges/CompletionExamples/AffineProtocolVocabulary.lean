@@ -46,7 +46,8 @@ def signature : Signature.{u} where
   Quantity := PEmpty
   quantityArity e := nomatch e
 
-/-- All operations in Example 7.11 are total. -/
+/-- Example 7.11 signature helper. The empty partial alphabet discharges the partial domain and
+value obligations in Construction 7.5. -/
 instance : IsEmpty signature.Partial := ⟨fun e => nomatch e⟩
 
 /-- The fixed zero parameter, in any original input context. -/
@@ -79,7 +80,8 @@ inductive LawName : Type u
   | addition (n : ℕ)
   | down (n : ℕ)
 
-/-- The zero translation fixes every state. -/
+/-- Example 7.11 Law constructor. A single state variable at level n and the shared zero term
+express the identity of translation by zero. -/
 def zeroLaw (n : ℕ) : Law signature.{u} :=
   Law.equality (translateTerm n (Γ := [.state n]) (.var .here) zeroTerm) (.var .here)
 

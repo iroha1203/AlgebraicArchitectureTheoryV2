@@ -15,7 +15,8 @@ namespace SHIGURE.PolynomialRealizations.ArithmeticTreeExample
 open CategoryTheory DeclarationContext SemanticChanges ArithmeticTheory
 open NativeCopyingTotalConsumers.SharedTheoryArrowExamples (Index chosen ctx jump)
 
-/-- The original observation symbols are total. -/
+/-- Proposition 7.9 syntax fixture. Both chosen observation presentations have an empty relation
+alphabet, as required for polynomial Law tests. -/
 local instance noRelations (i : Index) : IsEmpty (chosen.presentation i).signature.Rel :=
   ⟨fun r => nomatch r⟩
 

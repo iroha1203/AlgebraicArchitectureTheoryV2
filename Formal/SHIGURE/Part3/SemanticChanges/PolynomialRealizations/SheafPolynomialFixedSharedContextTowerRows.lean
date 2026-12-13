@@ -21,9 +21,8 @@ variable {J : Type j} [Category.{h} J] {A B C D E H : Jᵒᵖ ⥤ Cat.{v,u}}
 
 local notation "row[" α "," i "]" => Cat.Hom.toFunctor (Pseudofunctor.StrongTrans.app α (LocallyDiscrete.mk (op i)))
 
-/-- API for the three transports of ContextTowerLaw in Theorem 7.6.
-The restriction square on each fiber identifies the total comparison
-with a vertical arrow over the original theory index. -/
+/-- Theorem 7.6 tower helper. A fiberwise object equality identifies the total restriction transport
+with a vertical map at the object's theory index. -/
 private theorem contextComparisonOfRows
     (P : A.toPseudoFunctor' ⟶ B.toPseudoFunctor')
     (Q : C.toPseudoFunctor' ⟶ D.toPseudoFunctor')
@@ -37,9 +36,8 @@ private theorem contextComparisonOfRows
     (eqToIso a).hom.app M = verticalArrow D M.base (eqToHom (s M.base M.fiber)) :=
   (eqToHom_app a M).trans (verticalArrow_eqToHom D M.base (s M.base M.fiber)).symm
 
-/-- Constructor for ContextTowerLaw in Theorem 7.6. The three squares and
-the two vertical compositors are supplied by the chosen interpretations
-of Setting 7.1. It suffices to compare the two paths on each fiber. -/
+/-- Theorem 7.6 tower criterion. Given three commuting restriction squares and two vertical
+compositors from Setting 7.1, check the pasting in each final fiber. -/
 theorem contextTowerLawOfRows
     (P : A.toPseudoFunctor' ⟶ B.toPseudoFunctor')
     (Q : C.toPseudoFunctor' ⟶ D.toPseudoFunctor')
