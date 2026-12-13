@@ -5,7 +5,7 @@
 仕様変更を診断するために得た知識は、修復、分担、移行の判断にどこまで使えるか。
 対象そのものを替えたとき、問いを結ぶどの関係が残るか。
 
-[要旨と目次](ja/00-abstract.md)・[序論](ja/00-introduction.md)　AAT と SHIGURE の構想から、SHIGURE エンジンと ArchSig、三部全10章の成果と限界までを概観する。
+[要旨と目次](ja/00-abstract.md)・[序論](ja/00-introduction.md)・[準備と記法](ja/00-notation.md)　AAT と SHIGURE の構想から、主要記号と用語の早見表、SHIGURE エンジンと ArchSig、三部全10章の成果と限界までを概観する。
 
 ## どこから読むか
 

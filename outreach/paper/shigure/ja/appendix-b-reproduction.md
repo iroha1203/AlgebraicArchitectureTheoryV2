@@ -66,7 +66,7 @@
 
 ## B.3　異分野の計算実験の再現（第III部）
 
-第III部（第8〜10章）で扱った 12 の計算例とリズムの追試は、すべて [ArchSig v0.6.0](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0) と Python による独立検算で再現できる。各例は理想化したモデルであり、物理装置の測定や Lean での一般定理の検証は含まない（第8章の定理8.2を除く）。
+第III部（第8〜10章）で扱った12の計算例とリズムの追試は、すべて [ArchSig v0.6.0](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/releases/tag/v0.6.0) と Python による独立検算で再現できる。各例は理想化したモデルであり、物理装置の測定や Lean での一般定理の検証は含まない（第8章の定理8.2を除く）。
 
 | 章 | 対象 | 入力生成・検算スクリプト | 期待結果・抜粋データ |
 |---|---|---|---|
