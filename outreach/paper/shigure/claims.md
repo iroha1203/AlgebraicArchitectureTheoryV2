@@ -23,14 +23,14 @@
 | 本文 | 成立条件と結論 | 確認した証拠と限界 |
 |---|---|---|
 | 命題1.8、3.2、3.6 | 係数の特殊化や許可範囲を固定する順序で、必要な区別が変わる | [第1章](ja/01-foundations.md)の残差イデアルの像と[第3章](ja/03-diagnosis.md)の出金0、八配置と八範囲。編集の指定方法ごとに比較 |
-| 命題4.8a、定理4.9・4.10 | 全要求の可否を保つのに必要十分な各候補の像は、具体的な補正を決めるには足りない | [三候補の反例](related-work/Images.lean)と[一次計算](geth/directions/README.md)。新旧62条件で496判定。固定した観測の階数と実装の費用を区別 |
+| [命題4.8a、定理4.9・4.10](ja/04b-requirements.md) | 全要求の可否を保つのに必要十分な各候補の像は、具体的な補正を決めるには足りない | [三候補の反例](related-work/Images.lean)と[一次計算](geth/directions/README.md)。新旧62条件で496判定。固定した観測の階数と実装の費用を区別 |
 | 系5.3a、7.3 | 三変更の混合差分。全ての二変更での合格は一般には不十分 | [公開情報、合成、移行の137試行](geth/composition/README.md)。三者の代数的反例と[実際の二親マージ三件](geth/transitions/README.md)を分ける |
 | 5.3、7.3 | 倍率を替えた要求と元の要求では合否が異なる。版と時刻が異なると実行前に拒否される場合がある | [倍率、旧新版、Hive 由来の対照](geth/transitions/README.md)。[共通48条件](geth/directions/compare_reach.py)では二値の到達先集合まで一致。外部の Hive 全体の試験は含まない |
 | 7.5、表2a・2b | 同じ判定でも時間の短縮は条件に依存する | [局所消去](geth/elimination/README.md)では変更後に末端の再計算を減らしても遅くなった。[影響範囲](geth/impact/README.md)で選択した部分の再検査は全件と224件一致。範囲から V を故意に外した例で失敗 |
 | 命題6.6・6.7、8.6 | 三項目二回の最小上限は3 Gwei。入口を追加すると二進の額で配置を読める | [単射の具体例](related-work/Blocks.lean)、[入口と追試](geth/probes/README.md)の二項目全64配置と16項目72配置を分ける。直接の最適化の未決は[付録C](ja/appendix-c.md) |
 | 定理8.4a、命題8.7 | 固定した有限可換群での表示数と等号条件。次元上限のある線形実現の同定 | [四ボタンまでの列挙](applications/replay/designs.py)、[短い取引列からの復元](geth/fibers/README.md)。復元に使わなかった長さ4の48件で残高が一致 |
 | 9.5〜9.7、系10.2a、命題10.2b | 体上の可解性と整数条件、元の交差と一次近似の違い。各担当の障害を除いた後に合意の障害が残る | [音源の検算](applications/replay/designs.py)、[整数と第一 Tor](geth/fibers/data/linear.csv)、[移行の初手](geth/probes/README.md)、[横断性の条件](related-work/part3.md) |
-| 定理10.8・系10.9 | 幅を制限した変更で二重加算を読む条件。幅2の最小総額は項目数の三乗のオーダー | [三項目の全探索](applications/data/history.csv)で幅1、2、3の最小総額は順に6、12、13。[三版の実測](geth/probes/data/history.csv)と[公開範囲ごとの判定](geth/fibers/data/history.csv)は有限の例 |
+| [定理10.8・系10.9](ja/10b-history.md) | 幅を制限した変更で二重加算を読む条件。幅2の最小総額は項目数の三乗のオーダー | [三項目の全探索](applications/data/history.csv)で幅1、2、3の最小総額は順に6、12、13。[三版の実測](geth/probes/data/history.csv)と[公開範囲ごとの判定](geth/fibers/data/history.csv)は有限の例 |
 
 ## 第I部の証拠
 
