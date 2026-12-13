@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Same visit counts, different endpoints</title>
+  <desc id="desc">Both walks visit A three times, B twice, C and D once. The first crosses DA once and the second twice. Signs refer to the representatives in Section 10.4.</desc>
+  <defs>
+    <style>
+      text { font-size: 18px; font-family: Arial, Helvetica, sans-serif; fill: #173d50; text-anchor: middle }
+      .heading { font-weight: bold; font-size: 16px; letter-spacing: 1px }
+      .letter { font-weight: bold; font-size: 23px }
+      .neg { fill: #a4381c }
+      .pos { fill: #0b695f }
+      .mark { stroke: #be492c; stroke-width: 4; stroke-linecap: round }
+    </style>
+    <g id="frame">
+      <rect x="-27" y="-23" width="54" height="82" rx="6" fill="#eef4f6"/>
+    </g>
+    <g id="track">
+      <path d="M214 0H826" stroke="#486576" stroke-width="2"/>
+      <use href="#frame" x="214"/><use href="#frame" x="316"/><use href="#frame" x="418"/>
+      <use href="#frame" x="520"/><use href="#frame" x="622"/><use href="#frame" x="724"/><use href="#frame" x="826"/>
+      <text x="87" y="6">Display</text><text x="87" y="44">Hidden sign</text>
+    </g>
+  </defs>
+  <rect width="900" height="450" fill="white"/>
+  <rect x="10" y="8" width="880" height="55" rx="6" fill="#124c60"/>
+  <text x="450" y="42" class="heading" style="fill:white">BOTH WALKS · A × 3, B × 2, C × 1, D × 1</text>
+  <text x="450" y="100" class="heading neg">ONE CROSSING · OPPOSITE POINT (−5, 0)</text>
+  <use href="#track" y="145"/>
+  <text y="153" class="letter"><tspan x="214">A</tspan><tspan x="316">B</tspan><tspan x="418">C</tspan><tspan x="520">D</tspan><tspan x="622">A</tspan><tspan x="724">B</tspan><tspan x="826">A</tspan></text>
+  <text y="193" class="letter pos"><tspan x="214">+</tspan><tspan x="316">+</tspan><tspan x="418">+</tspan><tspan x="520">+</tspan><tspan x="622" class="neg">−</tspan><tspan x="724" class="neg">−</tspan><tspan x="826" class="neg">−</tspan></text>
+  <path d="M565 135l12 20m0 -20 -12 20" class="mark"/>
+  <path d="M26 227H874" stroke="#b7ccd1"/>
+  <text x="450" y="263" class="heading pos">TWO CROSSINGS · STARTING POINT (5, 0)</text>
+  <use href="#track" y="308"/>
+  <text y="316" class="letter"><tspan x="214">A</tspan><tspan x="316">B</tspan><tspan x="418">C</tspan><tspan x="520">B</tspan><tspan x="622">A</tspan><tspan x="724">D</tspan><tspan x="826">A</tspan></text>
+  <text y="356" class="letter pos"><tspan x="214">+</tspan><tspan x="316">+</tspan><tspan x="418">+</tspan><tspan x="520">+</tspan><tspan x="622">+</tspan><tspan x="724" class="neg">−</tspan><tspan x="826">+</tspan></text>
+  <path d="M667 298l12 20m0 -20 -12 20M769 298l12 20m0 -20 -12 20" class="mark"/>
+  <path d="M153 401l12 20m0 -20 -12 20" class="mark"/>
+  <text x="489" y="417">Crossing A–D in either direction reverses the hidden sign.</text>
+</svg>
