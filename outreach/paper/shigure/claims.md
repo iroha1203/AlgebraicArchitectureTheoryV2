@@ -23,14 +23,14 @@
 | 本文 | 成立条件と結論 | 確認した証拠と限界 |
 |---|---|---|
 | 命題1.8、3.2、3.6 | 係数の特殊化や許可範囲を固定する順序で、必要な区別が変わる | [第1章](ja/01-foundations.md)の残差イデアルの像と[第3章](ja/03-diagnosis.md)の出金0、八配置と八範囲。編集の指定方法ごとに比較 |
-| [命題4.8a、定理4.9・4.10](ja/04b-requirements.md) | 全要求の可否を保つのに必要十分な各候補の像は、具体的な補正を決めるには足りない | [三候補の反例](related-work/Images.lean)と[一次計算](geth/directions/README.md)。新旧62条件で496判定。固定した観測の階数と実装の費用を区別 |
-| 系5.3a、7.3 | 三変更の混合差分。全ての二変更での合格は一般には不十分 | [公開情報、合成、移行の137試行](geth/composition/README.md)。三者の代数的反例と[実際の二親マージ三件](geth/transitions/README.md)を分ける |
+| [命題4.9、定理4.11・4.11](ja/04-ariadne.md) | 全要求の可否を保つのに必要十分な各候補の像は、具体的な補正を決めるには足りない | [三候補の反例](related-work/Images.lean)と[一次計算](geth/directions/README.md)。新旧62条件で496判定。固定した観測の階数と実装の費用を区別 |
+| 系5.4、7.3 | 三変更の混合差分。全ての二変更での合格は一般には不十分 | [公開情報、合成、移行の137試行](geth/composition/README.md)。三者の代数的反例と[実際の二親マージ三件](geth/transitions/README.md)を分ける |
 | 5.3、7.3 | 倍率を替えた要求と元の要求では合否が異なる。版と時刻が異なると実行前に拒否される場合がある | [倍率、旧新版、Hive 由来の対照](geth/transitions/README.md)。[共通48条件](geth/directions/compare_reach.py)では二値の到達先集合まで一致。外部の Hive 全体の試験は含まない |
-| 7.5、表2a・2b | 同じ判定でも時間の短縮は条件に依存する | [局所消去](geth/elimination/README.md)では変更後に末端の再計算を減らしても遅くなった。[影響範囲](geth/impact/README.md)で選択した部分の再検査は全件と224件一致。範囲から V を故意に外した例で失敗 |
+| 7.5、表5・4 | 同じ判定でも時間の短縮は条件に依存する | [局所消去](geth/elimination/README.md)では変更後に末端の再計算を減らしても遅くなった。[影響範囲](geth/impact/README.md)で選択した部分の再検査は全件と224件一致。範囲から V を故意に外した例で失敗 |
 | 命題6.6・6.7、8.6 | 三項目二回の最小上限は3 Gwei。入口を追加すると二進の額で配置を読める | [単射の具体例](related-work/Blocks.lean)、[入口と追試](geth/probes/README.md)の二項目全64配置と16項目72配置を分ける。直接の最適化の未決は[付録B](ja/appendix-b-reproduction.md) |
-| 定理8.4a、命題8.7 | 固定した有限可換群での表示数と等号条件。次元上限のある線形実現の同定 | [四ボタンまでの列挙](applications/replay/designs.py)、[短い取引列からの復元](geth/fibers/README.md)。復元に使わなかった長さ4の48件で残高が一致 |
-| 9.5〜9.7、系10.2a、命題10.2b | 体上の可解性と整数条件、元の交差と一次近似の違い。各担当の障害を除いた後に合意の障害が残る | [音源の検算](applications/replay/designs.py)、[整数と第一 Tor](geth/fibers/data/linear.csv)、[移行の初手](geth/probes/README.md)、[横断性の条件](related-work/part3.md) |
-| [定理10.8・系10.9](ja/10b-history.md) | 幅を制限した変更で二重加算を読む条件。幅2の最小総額は項目数の三乗のオーダー | [三項目の全探索](applications/data/history.csv)で幅1、2、3の最小総額は順に6、12、13。[三版の実測](geth/probes/data/history.csv)と[公開範囲ごとの判定](geth/fibers/data/history.csv)は有限の例 |
+| 定理8.5、命題8.8 | 固定した有限可換群での表示数と等号条件。次元上限のある線形実現の同定 | [四ボタンまでの列挙](applications/replay/designs.py)、[短い取引列からの復元](geth/fibers/README.md)。復元に使わなかった長さ4の48件で残高が一致 |
+| 9.5〜9.7、系10.3、命題10.4 | 体上の可解性と整数条件、元の交差と一次近似の違い。各担当の障害を除いた後に合意の障害が残る | [音源の検算](applications/replay/designs.py)、[整数と第一 Tor](geth/fibers/data/linear.csv)、[移行の初手](geth/probes/README.md)、[横断性の条件](related-work/part3.md) |
+| [定理10.10・系10.11](ja/10-deformation.md) | 幅を制限した変更で二重加算を読む条件。幅2の最小総額は項目数の三乗のオーダー | [三項目の全探索](applications/data/history.csv)で幅1、2、3の最小総額は順に6、12、13。[三版の実測](geth/probes/data/history.csv)と[公開範囲ごとの判定](geth/fibers/data/history.csv)は有限の例 |
 
 ## 第I部の証拠
 
@@ -85,7 +85,7 @@
 | 3.3–3.4 | 観測五項目からの極小な六集合。二値の全許可範囲の可否は四種類、適用できる符号付き編集には七種類の区別が必要。 | 命題1.14・1.15、命題3.3・3.4、定理3.5。対称差と補集合による証明は、追加・削除に前提条件がある場合。[五項目の全32集合の照合](geth/check_part2.py)。 |
 | [4.1–4.4](ja/04-ariadne.md) | 固定した線形部分をもつアフィン操作。補正の亜群、局所データからの復元、許可範囲の双対分類。 | [定理11.5〜11.8](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_11_ariadne_relative_repairs.md)の頂点・辺・面を用いる場合。定理4.4・4.6・4.7は有限次元で合成と射の式から証明。系4.8の二値への復帰は出金の二式に限定。[二値配置の列挙](geth/check_design.py)、[八出発点の結果](geth/results/scopes.csv)。 |
 | 4.2、第4章の見取り図 | 命題1.12で使った基底変換と平行移動の関係。 | [1.7節の右作用](ja/01-foundations.md)を一入力の演算に適用。座標を一つ加え、基底を選んだ体上の表示で、対象を設定4.1の行列、射を許された平行移動に限定。[見取り図](figures/04-ariadne.svg)の両分岐は4.4・4.5節、下段は4.6・4.7節の計算。 |
-| 4.6–4.7 | 未知の右辺に関する可否、補正の観測下限と三項への分解。 | [定理21.4・21.6・21.17](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)。定理4.9は可解な点を含むアフィン族と任意の線形測定、定理4.10は全変更で実現できる右辺全体。二値の設計に対する測定数の主張には使わない。 |
+| 4.6–4.7 | 未知の右辺に関する可否、補正の観測下限と三項への分解。 | [定理21.4・21.6・21.17](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_21_repair_and_observation.md)。定理4.10は可解な点を含むアフィン族と任意の線形測定、定理4.11は全変更で実現できる右辺全体。二値の設計に対する測定数の主張には使わない。 |
 | 4.5、7.3 | 同じ列を使って一次の応答を再計算できる。42条件の各八範囲で、以前の可否と異なるのは70件。 | [命題12.20](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md)の双対数環での展開。[条件表](geth/reuse/profiles.csv)の `Q5` のみを[検算](geth/reuse/check.py)。出金ゼロの42件と生成側のみの28件を分ける。 |
 | [5.1–5.2](ja/05-composition.md) | 二つの局所案の共有係数の一致と、同じ起点から互いに異なる位置を変える二編集の合成。 | 5.1節の四組と5.2節の紙上の恒等式。[独立に生成した配置](geth/variants.py)の C、GV、CGV、G、V を[上流テスト](geth/results/upstream.csv)と照合。 |
 | 5.1 | 必要な境界の公開と、接続写像による全体の欠陥の復元。 | [定理20.22・20.25](../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)の二部分での計算。定理5.2は設定4.1の二部分での直接証明。禁止辺があると0次の延長が破れる反例を併記。 |
@@ -93,12 +93,12 @@
 | 5.3–5.4 | 導入版の時刻と一覧形式に対する応答。通常の取引を含むときの予測と再観測。 | [Go の直接呼び出し](geth/fork_test.go)と[結果](geth/results/fork.txt)の全九件。通信時の形式は対象外。[測定表](geth/results/balances.csv)の `transfer,a`。 |
 | [6.1–6.4](ja/06-test-design.md) | 三つの独立したスイッチの一意な最小編集。非負整数の重み、同一宛先、一ブロックの二増分での検出・件数・編集の決定条件と下限。 | 命題6.1と定理6.2の紙上の証明。[Lean の対応表とハッシュ](related-work/scope.md)および下記の検証範囲。[二項目の観測](geth/positions/data/observed.csv)と[配置](geth/positions/data/outcomes.csv)から[問い別に再集計](related-work/check.py)。 |
 | 6.2、6.4–6.6 | 任意の適用可能な符号付き編集、最小総額での重みの一意性、先に一つの和にした場合と複数ブロックの場合の下限。 | 定理3.5を各項目に適用。補題6.3、系6.4、定理6.5は本稿で紙上証明。金額行列は非負整数で事前固定。行数が項目数を割り切るときに上限の最適値と等号条件を決定。 |
-| 6.5、図3 | 一項目の七つの値から選ぶ編集と二項目の復号。 | [Law](geth/positions/probe.law)と[全27通りの列挙・候補比較](geth/positions/predict.py)、[選択した編集](geth/positions/data/edits.csv)。図3は `tag=6995e678f1b4`、`base=3` の増分対 (4,6)。[予測](geth/positions/data/predictions.csv)の `00+ 00-`、[配置](geth/positions/data/outcomes.csv)の `25 → 61` に対応。各桁は C、G、V に1、2、4を割り当てた和。 |
+| 6.5、図4 | 一項目の七つの値から選ぶ編集と二項目の復号。 | [Law](geth/positions/probe.law)と[全27通りの列挙・候補比較](geth/positions/predict.py)、[選択した編集](geth/positions/data/edits.csv)。図4は `tag=6995e678f1b4`、`base=3` の増分対 (4,6)。[予測](geth/positions/data/predictions.csv)の `00+ 00-`、[配置](geth/positions/data/outcomes.csv)の `25 → 61` に対応。各桁は C、G、V に1、2、4を割り当てた和。 |
 | 6.5 | 直接の費用最適化で三つの編集欄が未観測と判定された理由。 | [三値の列挙型](geth/positions/probe.atoms)、[入力の初期化と求解](geth/positions/predict.py)、[未決の応答](geth/positions/data/optimization.json)。v0.6.0 の[変更前の値を取り込む条件](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig/crates/compiler/src/solve/optimize_lower.rs#L184-L215)と[数値変換の対象](https://github.com/iroha1203/AlgebraicArchitectureTheoryV2/blob/cdd60d6e4ea338f4f752fc9295c9bf0b7f64e8ee/tools/archsig/crates/compiler/src/poly_lower.rs#L457-L479)。`Edit.Keep` は入力済みだが、変換先がない。 |
 | [7.1–7.2](ja/07-evaluation.md) | 経路をまとめて一判定とした診断112件。正の出金の七例で通常二案と C 固定一案を再検査。 | [判定と測定の比較手順](geth/analyze.py)、[測定表](geth/results/balances.csv)、[21件の配置と費用](geth/results/literals.csv)、[第2章の再検査例](#第2章の計算と再現資料)。九問の実験の[応答索引と保存値](geth/reuse/README.md)はハッシュで突き合わせる。 |
-| 7.2（表2）、7.4–7.5（表3） | 区間差448個、逆順の比較16対、八配置と八範囲の照合、入力別の比較と時間の範囲。 | [保存値の検算](geth/check_part2.py)、[ArchSig と二値全探索の照合](geth/check_scopes.py)。`ac7b6a5620ee` の過剰分は `before=6053210714556033` と[入力](geth/positions/position_test.go)からの予測。実測の列は `*_same_root`、`*_before`、`*_after`。 |
-| 7.3、図4 | 利用先で重複を除いた件数と提供元別の内訳。 | [集計表](geth/reuse/summary.csv)の `all`、`model`、`before9`、[提供元別の表](geth/reuse/matrix.csv)。図4の New は利用先別の `new`。個別分類を独立に検証できる範囲は[集計の説明](geth/reuse/README.md)に従う。 |
-| 7.4–7.5 | 136配置に対する四入力の比較、ソース変更二例、72配置をまとめた計時。 | [予測の適用と出力比較](geth/positions/evaluate.py)、[配置別の照合](geth/positions/data/outcomes.csv)、[二例の選定と再ビルド](geth/positions/static.py)、[上流テストの結果](geth/positions/data/static/results.csv)。[計時方法](geth/positions/batch.py)と[保存表の検算](geth/positions/audit.py)。局所消去と部分再検査は表2a・2bで別に測定。 |
+| 7.2（表2）、7.4–7.5（表5） | 区間差448個、逆順の比較16対、八配置と八範囲の照合、入力別の比較と時間の範囲。 | [保存値の検算](geth/check_part2.py)、[ArchSig と二値全探索の照合](geth/check_scopes.py)。`ac7b6a5620ee` の過剰分は `before=6053210714556033` と[入力](geth/positions/position_test.go)からの予測。実測の列は `*_same_root`、`*_before`、`*_after`。 |
+| 7.3、図5 | 利用先で重複を除いた件数と提供元別の内訳。 | [集計表](geth/reuse/summary.csv)の `all`、`model`、`before9`、[提供元別の表](geth/reuse/matrix.csv)。図5の New は利用先別の `new`。個別分類を独立に検証できる範囲は[集計の説明](geth/reuse/README.md)に従う。 |
+| 7.4–7.5 | 136配置に対する四入力の比較、ソース変更二例、72配置をまとめた計時。 | [予測の適用と出力比較](geth/positions/evaluate.py)、[配置別の照合](geth/positions/data/outcomes.csv)、[二例の選定と再ビルド](geth/positions/static.py)、[上流テストの結果](geth/positions/data/static/results.csv)。[計時方法](geth/positions/batch.py)と[保存表の検算](geth/positions/audit.py)。局所消去と部分再検査は表5・4で別に測定。 |
 
 ### 第II部で追加した検算
 
@@ -180,26 +180,26 @@ diff -u geth/positions/data/predictions.csv "$work/positions/data/predictions.cs
 
 | 箇所 | 主張と条件 | 紙上の根拠と計算の範囲 |
 |---|---|---|
-| 8.1、表4・5 | 3連打を決めても回転と反転で異なる二型が残る | 命題1.14と[8・16マスの比較](related-work/08-rhythm.md)。[表5](compare_fibers.py)は Geth 保存値と8マスの列挙。16マスは[64列で二観測を検査](related-work/rhythm.py) |
+| 8.1、表8・7 | 3連打を決めても回転と反転で異なる二型が残る | 命題1.14と[8・16マスの比較](related-work/08-rhythm.md)。[表7](compare_fibers.py)は Geth 保存値と8マスの列挙。16マスは[64列で二観測を検査](related-work/rhythm.py) |
 | 命題8.1 | 最大一誤答、固定・重複なしの二枚の比較。最小8問 | 二配色の異なる頂点集合を横切る辺を数える。[札](applications/replay/observations.py)は144回答で反転要否を検査し、Python で全グラフを列挙 |
 | 定理8.2 | 全三値列と固定した加法的観測で件数と位置の十分性が一致。二倍で消える部分群が各ファイバーの大きさを抑える | 定理6.2の差の構成と半分の差による単射。271設計で件数を CLI と照合。方向の判定数は Python。36目盛りの不可能性は上限の適用 |
 | 定理8.3・系8.4 | 全三値列、固定された一回の巡回加法観測。最小の目盛り数、全最小設計の分類と個数 | 半周を作る符号列の一意性と衝突数、位数が三のべきの複素数を使う因数分解。[検算](applications/replay/bridges.py)は1〜3ボタン、2目盛りから全状態数まで143,172設計 |
-| 定理8.6、8.4節末 | 7と3の順序、全初手の分類、奇数の表示数の積での固定設計と適応構成の差 | 初手の符号と置換、読みごとの必要十分条件。三ボタンは状態対による検算。反復例は適応設計の最小性を含まない |
-| 命題8.5、8.6節 | 二手目の選択肢の積と共通部分、二項目の追加総額は正の額で2 Gwei、0を許すと1 Gwei | 初手の各ファイバーに命題1.14を適用。[時計の戦略](applications/replay/observations.py)は Python の全列挙と[代表設計](applications/data/clock.csv)の CLI 検査を区別。出金は6.1節からの導出 |
-| 命題8.7 | 次元上限3、可逆な三行三列のもとでの線形実現の一意性 | 挿入した一文字を含む三行三列の行列を用いた基底の計算。[62表の階数、復元、二モデルの全語検査](applications/replay/observations.py)。結論は線形実現についてのもの |
+| 定理8.7、8.4節末 | 7と3の順序、全初手の分類、奇数の表示数の積での固定設計と適応構成の差 | 初手の符号と置換、読みごとの必要十分条件。三ボタンは状態対による検算。反復例は適応設計の最小性を含まない |
+| 命題8.6、8.6節 | 二手目の選択肢の積と共通部分、二項目の追加総額は正の額で2 Gwei、0を許すと1 Gwei | 初手の各ファイバーに命題1.14を適用。[時計の戦略](applications/replay/observations.py)は Python の全列挙と[代表設計](applications/data/clock.csv)の CLI 検査を区別。出金は6.1節からの導出 |
+| 命題8.8 | 次元上限3、可逆な三行三列のもとでの線形実現の一意性 | 挿入した一文字を含む三行三列の行列を用いた基底の計算。[62表の階数、復元、二モデルの全語検査](applications/replay/observations.py)。結論は線形実現についてのもの |
 | 9.1〜3、命題9.1・9.2 | 射影の一致と全体解を区別。二元体上でベルを止める範囲と、操作ごとに保つ条件を比較 | 定理4.7と連結成分の計算。[立方体の全配置とアリアドネ](applications/replay/repairs.py)。CLI の証明書が扱う一回の範囲から移行手順は別に構成 |
 | 定理9.3 | 線形方程式の解からの移行。変更幅と可否の識別に必要な任意線形測定数 | 小範囲の核の和による分解。定理4.7に必須変更を一つ加えて操作を生成。二元体の3行4列全4,096行列で到達集合と照合 |
 | 命題9.4 | 5行5列の決定的応答で一列を分ける合図が必要十分 | 偶奇の矛盾と応答表の構成。[四条件の求解](applications/replay/repairs.py)では全合図を探索していない |
-| 命題9.5・9.6、図5 | 有理数上の輪、無音時の斉次線形式、個別に可解な右辺の変更 | 漸化式、[理論12.5節](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md#125-複数lawの導来交差とtor)、Tor の長完全列と線形関数の延長。88問の求解、[音源の再合成](applications/replay/audio.py)、[44条件の診断](applications/data/mixers.csv) |
-| 定理9.7 | 個別に可解な線形要求の全体合成、担当対だけで足りる条件、線形比較数の最小値 | 関係空間への制限と完全列、定理4.7と9.3への代入。四音源の625注文と三面の有理解の例を検算 |
-| 系9.8 | 項目別に正しい二値配置の移行。手順は上書きのない固定反転列、金額は正の整数 | 三ビットごとの核と部分集合和。1〜4項目で入口の金額を列挙。[移行手順の追加実行](geth/probes/README.md)と比較 |
+| 命題9.5・9.7、図7 | 有理数上の輪、無音時の斉次線形式、個別に可解な右辺の変更 | 漸化式、[理論12.5節](../../../docs/aat/algebraic_geometric_theory/part_4/chapter_12_deformations_and_obstructions.md#125-複数lawの導来交差とtor)、Tor の長完全列と線形関数の延長。88問の求解、[音源の再合成](applications/replay/audio.py)、[44条件の診断](applications/data/mixers.csv) |
+| 定理9.8 | 個別に可解な線形要求の全体合成、担当対だけで足りる条件、線形比較数の最小値 | 関係空間への制限と完全列、定理4.7と9.3への代入。四音源の625注文と三面の有理解の例を検算 |
+| 系9.9 | 項目別に正しい二値配置の移行。手順は上書きのない固定反転列、金額は正の整数 | 三ビットごとの核と部分集合和。1〜4項目で入口の金額を列挙。[移行手順の追加実行](geth/probes/README.md)と比較 |
 | 命題10.1、10.3節 | 同じ有理点の二装置の一次の違い、二次への延長、自由な右支点を持つ解の族 | 1.5節の双対数と二次展開。[一次・二次・所定の高さの検査](applications/replay/motion.py)で、二次の係数式は手で導出。有限の解は元の長さの式へ再代入 |
-| 定理10.2 | 低次までの係数と補正空間を固定した一段階の延長。元の二式と微分の第一 Tor の違い | 単項式の係数比較と定理9.7、主イデアルの共通部分。高さを2tとした両残差を12次まで検算。級数の収束を仮定しない |
-| 10.4、命題10.5、図6 | 連続な角度と離散経路での交換。四位置では一辺の通過回数の偶奇で足りる | 連続版は円の被覆。離散版は内積と符号の積。[八点の接線と経路](applications/replay/motion.py)、[六回の全32経路](applications/data/paths.csv)での観測検査 |
-| 命題10.3・系10.4 | 通常運転と可換な演出と置換のべき根の対応。衣装ごとの互換の場合の個数条件 | 巡回分解。[理論9.7節](../../../docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md#97-可換核を持つ群拡大の持ち上げ)は可換核の場合。[全49条件](applications/data/carousel.csv)で非可換核の直接探索も含め、置換列挙と照合 |
-| 定理10.6 | 閉じた歩道について後から任意の辺の符号を指定する固定長の記録 | 木の外の通過回数の偶奇。立方体の4,096配置を全閉路の偶奇で区別すると32種類 |
-| 定理10.7、10.8節後半 | 全版で同じ整数額を使う項目別配置のモデル。二重加算の記録、変更幅による最小総額、個数の逐次更新 | 版の差の復号、三値列の反転、同じ続きを付ける [Kozen の序論](related-work/part3.md) の議論。[保存値](geth/positions/data/observed.csv)の二項目320行と[変更前の配置](geth/positions/data/outcomes.csv)から一段階を再構成。[構成した三版を実行](geth/probes/data/history.csv)し、実際の開発履歴とは区別 |
-| 10.8、表6 | 入口での二案の区別と、途中の違反の記録は異なる | 3章の正の出金と命題5.4のモデル。両履歴の中間版の回数対を手計算。異分野の計算を Geth の測定には含めない |
+| 定理10.2 | 低次までの係数と補正空間を固定した一段階の延長。元の二式と微分の第一 Tor の違い | 単項式の係数比較と定理9.8、主イデアルの共通部分。高さを2tとした両残差を12次まで検算。級数の収束を仮定しない |
+| 10.4、命題10.7、図10 | 連続な角度と離散経路での交換。四位置では一辺の通過回数の偶奇で足りる | 連続版は円の被覆。離散版は内積と符号の積。[八点の接線と経路](applications/replay/motion.py)、[六回の全32経路](applications/data/paths.csv)での観測検査 |
+| 命題10.5・系10.6 | 通常運転と可換な演出と置換のべき根の対応。衣装ごとの互換の場合の個数条件 | 巡回分解。[理論9.7節](../../../docs/aat/algebraic_geometric_theory/part_3/chapter_9_quotients_symmetry_and_lifts.md#97-可換核を持つ群拡大の持ち上げ)は可換核の場合。[全49条件](applications/data/carousel.csv)で非可換核の直接探索も含め、置換列挙と照合 |
+| 定理10.8 | 閉じた歩道について後から任意の辺の符号を指定する固定長の記録 | 木の外の通過回数の偶奇。立方体の4,096配置を全閉路の偶奇で区別すると32種類 |
+| 定理10.9、10.8節後半 | 全版で同じ整数額を使う項目別配置のモデル。二重加算の記録、変更幅による最小総額、個数の逐次更新 | 版の差の復号、三値列の反転、同じ続きを付ける [Kozen の序論](related-work/part3.md) の議論。[保存値](geth/positions/data/observed.csv)の二項目320行と[変更前の配置](geth/positions/data/outcomes.csv)から一段階を再構成。[構成した三版を実行](geth/probes/data/history.csv)し、実際の開発履歴とは区別 |
+| 10.8、表8 | 入口での二案の区別と、途中の違反の記録は異なる | 3章の正の出金と命題5.5のモデル。両履歴の中間版の回数対を手計算。異分野の計算を Geth の測定には含めない |
 
 [追加の有限検算](applications/replay/bridges.py)は Python だけで行い、元の12例の CLI 実行数に含めない。[再現手順](applications/replay/README.md)から[各コマンドの判定](applications/data/results.csv)と生成する JSON をたどれる。自画像と映画の階段は本論には含めない。
 

@@ -19,7 +19,7 @@
 
 **第II部　ひとつの対象、多様な問い**
 - [第3章　診断と観測](03-diagnosis.md)
-- [第4章　アリアドネ ― 修復と設計](04-ariadne.md)（[後半：要求の変更と観測の選択](04b-requirements.md)）
+- [第4章　アリアドネ ― 修復と設計](04-ariadne.md)
 - [第5章　分担・合成・進化](05-composition.md)
 - [第6章　観測と修復からテストを設計する](06-test-design.md)
 - [第7章　実証評価](07-evaluation.md)
@@ -27,7 +27,7 @@
 **第III部　対象と問いを越えて**
 - [第8章　観測と識別の幾何](08-observation.md)
 - [第9章　修復と合成の幾何](09-repair.md)
-- [第10章　変形と可能性の幾何](10-deformation.md)（[後半：出金の変更履歴と第III部のまとめ](10b-history.md)）
+- [第10章　変形と可能性の幾何](10-deformation.md)
 
 **関連研究・結論・参考文献・付録**
 - [関連研究](11-related-work.md)
