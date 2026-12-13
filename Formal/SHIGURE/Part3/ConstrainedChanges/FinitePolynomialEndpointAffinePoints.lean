@@ -150,8 +150,8 @@ def pointHom (x : (chart (R := R) P v n B).Point (R := S)) :
     NaturalLinearPrimitiveChange (Interpretation.identity (P.theory v))
       (pointSourceModel (R := R) (S := S) P v) (pointTargetModel (S := S) P v n B) := by
   refine ⟨(pointForward P v n B x).toNatural, ?_⟩
-  apply (structureLinearPreservesAll_models_iff _ _ _ _).mp
-  apply (structureLinearPreservesAll_iff_coeff_zero _ _ _ _).mpr
+  apply (structureLinearPreservesAll_models_iff (Interpretation.identity (P.theory v)) _ _ _).mp
+  apply (structureLinearPreservesAll_iff_coeff_zero (Interpretation.identity (P.theory v)) _ _ _).mpr
   constructor
   · intro f j ν
     rw [← point_source_structure P v n B x, ← point_target_structure P v n B x,
@@ -167,8 +167,8 @@ def pointInv (x : (chart (R := R) P v n B).Point (R := S)) :
     NaturalLinearPrimitiveChange (Interpretation.identity (P.theory v))
       (pointTargetModel (S := S) P v n B) (pointSourceModel (R := R) (S := S) P v) := by
   refine ⟨(pointReverse P v n B x).toNatural, ?_⟩
-  apply (structureLinearPreservesAll_models_iff _ _ _ _).mp
-  apply (structureLinearPreservesAll_iff_coeff_zero _ _ _ _).mpr
+  apply (structureLinearPreservesAll_models_iff (Interpretation.identity (P.theory v)) _ _ _).mp
+  apply (structureLinearPreservesAll_iff_coeff_zero (Interpretation.identity (P.theory v)) _ _ _).mpr
   constructor
   · intro f j ν
     rw [← point_target_structure P v n B x, ← point_source_structure P v n B x,
