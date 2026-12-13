@@ -283,6 +283,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectionChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectWords
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectWordsChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramCombinedRestriction
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartGL
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartReflection
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedRecovery

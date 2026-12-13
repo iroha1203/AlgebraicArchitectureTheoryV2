@@ -46,6 +46,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectionChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectWords
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramSelectWordsChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticDiagramCombinedRestriction
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectExample
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -420,7 +421,20 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.selectWordsEvaluation,
   SHIGURE.ConstrainedChanges.DiagramLaws.selectWordsChange,
   SHIGURE.ConstrainedChanges.DiagramLaws.selectAndRestrictEvaluation,
-  SHIGURE.ConstrainedChanges.ArithmeticContextExample.combinedSquare
+  SHIGURE.ConstrainedChanges.ArithmeticContextExample.combinedSquare,
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectWords_exact,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.family,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.keep,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.kept,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.target,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.sourceMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.targetMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.sourceSemantics,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.targetSemantics,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.wordAt,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.sourceRead,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.read_at,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Selection.mixed_selected
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
