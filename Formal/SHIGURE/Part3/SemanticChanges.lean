@@ -1073,5 +1073,18 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveRepresentativeTotalExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SetChosenInterpretationsExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SetRepresentativeSupportsExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadoutExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryEmptyVocabulary
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingParameterizedStateMaps
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIdentityPair
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ConstantCopyingBaseChange
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ConstantCopyingRelabeling
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CopyingTriplesWithoutPrimitives
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CountableProductPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalLinearIdentityPreservation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.RankOneSymmetricMonomial
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafNaturalZeroAndIdentity
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialReframing
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ZeroRankNaturalStructures
+import Formal.SHIGURE.Part3.SemanticChanges.StrictLetValueGraphs
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

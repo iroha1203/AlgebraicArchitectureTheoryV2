@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalModels
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ZeroRankNaturalStructures
 import Mathlib.Data.ZMod.Basic
 
 /-! # Rank-zero, empty-sort and zero-ring actual models
@@ -16,38 +16,11 @@ chosen scalar zero. Constants use the coefficient algebra map so that the same
 definition applies to every commutative ring, including the zero ring.
 -/
 
-universe u
-
 noncomputable section
 
 namespace SHIGURE.PolynomialRealizations.DegenerateModelExamples
 
 open CategoryTheory MvPolynomial
-
-/-- Zero-rank output carriers permit every primitive, even with infinitely many symbols. -/
-def zeroRankNatural (R : Type u) [CommRing R] (sig : Signature.{u}) :
-    NaturalStructure R sig (fun _ => 0) where
-  total _ :=
-    { app := fun _ _ _ _ i => Fin.elim0 i.down
-      naturality := fun _ _ i => Fin.elim0 i.down }
-  quantity _ :=
-    { app := fun _ _ _ _ i => Fin.elim0 i.down
-      naturality := fun _ _ i => Fin.elim0 i.down }
-
-/-- Empty output coordinates force uniqueness of the independent semantic primitives. -/
-theorem zeroRank_natural_eq {R : Type u} [CommRing R] {sig : Signature.{u}}
-    (A B : NaturalStructure R sig (fun _ => 0)) : A = B := by
-  apply NaturalStructure.ext
-  · funext f
-    apply ConstrainedChanges.PolynomialNaturalMaps.NaturalMap.ext
-    intro S inst alg
-    funext x i
-    exact Fin.elim0 i.down
-  · funext q
-    apply ConstrainedChanges.PolynomialNaturalMaps.NaturalMap.ext
-    intro S inst alg
-    funext x i
-    exact Fin.elim0 i.down
 
 /-- Countably many unary totals and nullary quantities share a zero-rank sort. -/
 def zeroRankSignature : Signature.{0} where

@@ -16,11 +16,6 @@ namespace SHIGURE.SemanticChanges.BooleanCopying
 open AlgebraicGeometry CategoryTheory Opposite
 open SHIGURE.Copying
 
-/-- A ring equivalence gives an actual scheme isomorphism with the contravariant orientation. -/
-def schemeIsoOfRingEquiv {R T : Type u} [CommRing R] [CommRing T] (r : R ≃+* T) :
-    Spec (CommRingCat.of T) ≅ Spec (CommRingCat.of R) :=
-  Scheme.Spec.mapIso r.toCommRingCatIso.op
-
 /-- The lifted original product and the coefficientwise lifted product are actual isomorphic rings in the same universe. -/
 def liftedOriginalRingEquiv :
     BooleanProductRing.{u} ≃+* ULift.{u} (ℕ → ZMod 2) :=

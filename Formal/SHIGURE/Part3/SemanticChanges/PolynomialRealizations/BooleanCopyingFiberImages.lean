@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingTriple
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CopyingTripleFiberImages
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.SetTheory.Cardinal.Finite
