@@ -11,3 +11,6 @@
 | Allen Hatcher. [Algebraic Topology](https://pi.math.cornell.edu/~hatcher/AT/AT-doublepage.pdf#page=35), Cambridge University Press, 2002, Proposition 1.30 | 被覆のホモトピー持ち上げと経路持ち上げ | 10.4節で円周上の経路に連続な偏角を取る。四位置の符号は内積から別に計算する |
 | Brian Conrad. [Group cohomology and group extensions](https://math.stanford.edu/~conrad/210BPage/handouts/gpext.pdf), Math 210B, §2 | 可換核の群拡大と2コサイクル | 10.5節で可換な核の場合の切断を説明する。非可換な核での判定は命題10.2から直接得る |
 | Jesús Leaños, Rutilo Moreno, Luis M. Rivera-Martínez. [On the number of mth roots of permutations](https://arxiv.org/pdf/1005.1531#page=7), arXiv:1005.1531v4, 2011, Theorem 3 | 巡回の個数によるべき根の存在条件。原稿では Knopfmacher と Warlimont に帰属 | 系10.3で互換だけの場合を直接証明し、駅の回転を保つ演出に適用する |
+| Dexter Kozen. [Partial Automata and Finitely Generated Congruences: An Extension of Nerode’s Theorem](https://www.cs.cornell.edu/kozen/Papers/anil.pdf#page=2), §1 | 語の続きによる同値関係と有限オートマトンの対応 | 10.8節では現在位置を既知とし、続きの履歴を付けると答えが異なる二つの過去を区別する。木に関する拡張は使わない |
+
+第8章の三進表示の分類で使った一のべき根の和、第9章の線形関数の延長、第10章の木の外の辺による閉路の表示は、それぞれ本文で必要な形を導いた。時計の最小設計、担当をまたぐ比較、出金の版の差を読む設計について、文献全体に対する初出性は主張しない。
