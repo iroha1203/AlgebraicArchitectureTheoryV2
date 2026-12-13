@@ -12,10 +12,12 @@ for arbitrary linear polynomial substitutions, including zero coefficient rings.
 universe u
 noncomputable section
 
-namespace MvPolynomial
+namespace SHIGURE.PolynomialRealizations
 
-/-- API for linear substitutions: substituting polynomials of degree at most one
-never increases total degree, without a nonzero-ring assumption. -/
+open MvPolynomial
+
+/-- In Proposition 7.9, bound each substituted monomial using the linear input
+coordinates. This keeps the prescribed degree bound even over the zero ring. -/
 theorem totalDegree_bind₁_le_of_linear {R : Type u} [CommRing R]
     {σ τ : Type u} (p : MvPolynomial σ R) (v : σ → MvPolynomial τ R)
     (hv : ∀ i, (v i).totalDegree ≤ 1) :
@@ -41,11 +43,7 @@ theorem totalDegree_bind₁_le_of_linear {R : Type u} [CommRing R]
     _ ≤ p.totalDegree := totalDegree_finsetSum_le (fun d hd =>
       (mono d (coeff d p)).trans (le_totalDegree hd))
 
-end MvPolynomial
-
-namespace SHIGURE.PolynomialRealizations
-
-open MvPolynomial ConstrainedChanges.PolynomialNaturalMaps
+open ConstrainedChanges.PolynomialNaturalMaps
 
 variable {R : Type u} [CommRing R] {sig : Signature.{u}} {m : sig.SortType → ℕ}
 
