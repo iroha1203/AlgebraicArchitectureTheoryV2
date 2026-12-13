@@ -24,7 +24,11 @@ Geth に出金機能を導入するには、ブロックを処理するどの段
 
 導入版は C にだけ加算ループを置く。これを **C 案**と呼ぶ。導入版からこのループを取り除いたものが、修復の起点とする**加算なしの版**である。さらに、取り除いたループを G と V に一つずつ置いた **GV 案**を作った。どの版でも、出金一覧を受け渡す仕組みは変えていない。
 
-[序論の図1](../figures/01-withdrawals.svg)のように、二経路で共有するのは関数のコードである。生成と再実行には、同じ初期状態の独立したコピーを与えた。ブロックに通常の取引は含めず、出金を一件だけ含めた。このため GV 案では、各コピーに一度ずつ加算される。
+**Figure 1. Where can the withdrawal be credited?** The two copies start with the same balance after transactions. The original interface has no withdrawal list. In the extended interface, C denotes the same code in both calls.
+
+![Each path keeps a separate balance. G and V act before the shared function, C inside it. The C and GV designs both credit 42 Gwei once per path.](../figures/01-withdrawals.svg)
+
+図1に示すように、二経路で共有するのは関数のコードである。生成と再実行には、同じ初期状態の独立したコピーを与えた。ブロックに通常の取引は含めず、出金を一件だけ含めた。このため GV 案では、各コピーに一度ずつ加算される。
 受取人の初期残高は 7 wei、出金額は 42 Gwei であり、仕様から求まる最終残高は $`7+42\times10^9=42{,}000{,}000{,}007`$ wei である。
 共通処理に入った時点の残高を**入口残高**、共通処理を終えた時点の残高を**最終残高**と呼ぶ。次の表に各経路での実測値を示す。単位はすべて wei である。
 

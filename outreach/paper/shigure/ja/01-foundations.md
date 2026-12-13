@@ -14,7 +14,7 @@
 
 ![Sections 1.1–1.4 introduce Atoms, Laws, models and coefficients. Section 1.5 fixes the structure. Sections 1.6–1.8 allow it to vary. Section 1.9 asks what an observation determines and when one edit repairs all compatible realizations.](../figures/01-foundations.svg)
 
-**読み方**　[序論](00-introduction.md)で見た二案を方程式で比べるには、1.1〜1.5節で記号の意味と量の方程式を押さえ、1.9節で観測から判定や修復を選ぶ条件を読めば、[第2章](02-archsig.md)に進める。
+**読み方**　[序論](00-introduction.md)で述べた診断と修復の関係を追うには、1.1〜1.5節で記号の意味と量の方程式を押さえ、1.9節で観測から要求の成否を判定し、修復を選ぶための条件を読む。[第2章](02-archsig.md)では、この二つの条件を実装に即して調べる。
 構造そのものを動かすと、座標の違いが実際の設計の違いを表すかを見分ける必要が生じる。1.6〜1.8節ではこのために同型を記録する。4.2節で二つの修復を同じとみなす条件を調べるときに戻ってもよい。
 
 ## 1.1　署名・構造・Atom
