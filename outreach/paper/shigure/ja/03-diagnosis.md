@@ -325,10 +325,10 @@ $`D>0`$ とする。正常な配置の集合は $`S=\{\{C\},\{G,V\}\}`$ であ�
 第二の主張では、変更数の最小性をまだ要求していない。
 
 **証明**　$`T=p\mathbin{\triangle}\{C\}`$ とする。
-可否を $`\operatorname{feasible}(p,M)`$ と書く。正常な二案は互いに補集合だから、GV に移るために反転すべき箇所は $`\mathcal{E}\setminus T`$ である。従って
+可否を $`\mathrm{feasible}(p,M)`$ と書く。正常な二案は互いに補集合だから、GV に移るために反転すべき箇所は $`\mathcal{E}\setminus T`$ である。従って
 
 ```math
-\operatorname{feasible}(p,M)
+\mathrm{feasible}(p,M)
 \quad\Longleftrightarrow\quad
 T\subseteq M\quad\text{or}\quad \mathcal{E}\setminus T\subseteq M.
 ```

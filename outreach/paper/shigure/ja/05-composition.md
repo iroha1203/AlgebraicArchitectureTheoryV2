@@ -185,7 +185,7 @@ z=d^0(b_U|_W-b_V|_W).
 
 ```math
 \Omega \simeq
-\frac{H^1(W)}{\operatorname{im} H^1(U)+\operatorname{im} H^1(V)}
+\frac{H^1(W)}{\mathrm{im}\,H^1(U)+\mathrm{im}\,H^1(V)}
 ```
 
 となる。ここで像は重なりへの制限の像である。二つの消し方の差を、まず表し方の変更で割り、次に各自が選び直せる設計の差で割ったことになる。
