@@ -8,7 +8,7 @@ namespace SHIGURE.PolynomialRealizations.ArithmeticTheoryExample
 
 open CategoryTheory ArithmeticTheory NaturalInterpretationContextExamples ArithmeticTranslationExample
 
-/-- The extra axiom specifies the scaling of the quantity at the input x+x. -/
+/-- The extra Law specifies the scaling of the quantity at the input x+x. -/
 def source (n : ℤ) : ArithmeticTheory ℤ where
   theory := ⟨presentation.theory, inferInstance, inferInstance⟩
   index := Unit
