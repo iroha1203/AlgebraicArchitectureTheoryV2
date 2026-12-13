@@ -2,8 +2,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedCoe
 
 /-! # Supported contexts and indexed native comparisons
 
-Theorem 8.6 uses the full comparison-word equivalence to restrict every
-indexed native comparison and prove the identity and composition laws.
+For Theorem 8.6, the support conditions let us restrict each native comparison
+directly. Extensionality and the action on points give the functor laws.
+We also identify comparison words with native arrows. The compatibility of
+this identification with restriction is proved in FinitePolynomialDiagramProperTerminals.
 -/
 
 universe u
