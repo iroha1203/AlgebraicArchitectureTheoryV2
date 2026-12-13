@@ -665,4 +665,6 @@ R(u)=\{e\in E\mid u\in D_e,\ m_e(u)\in S\}
 [第2章](02-archsig.md)では、構造を固定した量の方程式に命題1.8を適用し、得られた解のうち実装に移せる範囲を定める。
 その上で、命題1.14と命題1.15を用いて、要求の成否の判定と修復案の選択にそれぞれどの観測が必要かを調べる。
 
-本章で用いた結果の出典は[主張と証拠の対応表](../claims.md#第i部の証拠)に示す。
+### 出典と再現資料
+
+1.1〜1.8節の構成は[『代数的アーキテクチャ論』](../../../../docs/aat/algebraic_geometric_theory/README.md)の第I部（第1〜3章）と第II部（第4〜6章）に基づく。1.9節の観測による判定と修復の選択については、同書の[第20章](../../../../docs/aat/algebraic_geometric_theory/part_6/chapter_20_observation_sufficiency_and_selection.md)を参照。各命題の形式化の範囲と検証手順は[付録B](appendix-b.md)に示す。
