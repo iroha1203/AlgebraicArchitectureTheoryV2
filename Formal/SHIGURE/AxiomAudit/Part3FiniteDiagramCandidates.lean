@@ -99,6 +99,20 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectSupported
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedEndpointRestriction
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedSolutions
 import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSelectedStrict
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeNative
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeReadEq
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeFiberHom
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeReadAt
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeBijection
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeSolutions
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeRecord
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeGroupoid
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrixRead
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemePresented
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeMatrices
+import Formal.SHIGURE.Part3.ConstrainedChanges.ArithmeticSchemeExample
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
@@ -604,7 +618,36 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.DiagramLaws.selectSupported,
   SHIGURE.ConstrainedChanges.DiagramLaws.selectedEndpointRestriction,
   SHIGURE.ConstrainedChanges.DiagramLaws.selectedSolutionComparison,
-  SHIGURE.ConstrainedChanges.DiagramLaws.selectedStrictComparison
+  SHIGURE.ConstrainedChanges.DiagramLaws.selectedStrictComparison,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedNativeComparisons.NativeData.edgeReadout,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedNativeComparisons.NativeData.readObjects_edge,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readEdge_eq,
+  SHIGURE.ConstrainedChanges.DiagramLaws.endpointReadFullyFaithful,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readAt,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readAt_obj,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readAt_bijective,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readAtEquivalence,
+  SHIGURE.ConstrainedChanges.DiagramLaws.readEndpoint_eq,
+  SHIGURE.ConstrainedChanges.DiagramLaws.indexedRead_bijective,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeEndpoint,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeEndpoint_bijective,
+  SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedBijection,
+  SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedBijection_obj,
+  SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedPoint_record,
+  SHIGURE.ConstrainedChanges.DiagramLaws.evaluatedGroupoid_point,
+  SHIGURE.ConstrainedChanges.DiagramLaws.pointsOverRecords,
+  SHIGURE.ConstrainedChanges.DiagramLaws.groupoidOverPoints,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeSolutions,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemePointsOverRecords,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemePoint_holds,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeGroupoid,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeGroupoidOverPoints,
+  SHIGURE.ConstrainedChanges.DiagramLaws.originalTriangle,
+  SHIGURE.ConstrainedChanges.DiagramLaws.locusMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLaws.presentedMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLaws.schemeMatrices,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Conditional.signed_lift,
+  SHIGURE.ConstrainedChanges.DiagramLawExample.Conditional.no_signed_lift
 ]
 
 end SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
