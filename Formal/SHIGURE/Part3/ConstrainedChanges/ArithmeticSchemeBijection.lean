@@ -35,6 +35,7 @@ theorem evaluatedBijection_obj (x : EvaluatedFiber ev V) :
   apply (solutionObjectEquiv (e.inverse ⋙ ev) V).symm.injective
   exact Subtype.ext rfl
 
+
 /-- The comparison of solution objects lies over the original record. -/
 theorem evaluatedPoint_record {A : Type*} (i : A ≃ EvaluatedFiber ev V) (p : A)
     (x : X) (h : (i p).fst = x) :
@@ -52,5 +53,25 @@ theorem evaluatedGroupoid_point {A : Type*} [Groupoid A]
     evaluatedBijection e bij ev V (i p)
   rw [h]
   exact evaluatedBijection_obj e bij ev V _
+
+
+/-- API for Corollary 8.9. Return the point bijection together with
+its actual projection to the independent endpoint. -/
+def pointsOverRecords {A : Type*} (i : A ≃ EvaluatedFiber ev V)
+    (record : A → X) (h : ∀ p, (i p).fst = record p) :
+    {j : A ≃ EvaluatedFiber (e.inverse ⋙ ev) V //
+      ∀ p, (j p).fst = e.functor.obj (record p)} :=
+  ⟨i.trans (evaluatedBijection e bij ev V),
+    fun p => evaluatedPoint_record e bij ev V i p (record p) (h p)⟩
+
+/-- API for Corollary 8.9. Return the equivalence and its agreement
+with the specified point readout on the whole object set. -/
+def groupoidOverPoints {A : Type*} [Groupoid A]
+    (g : A ≌ EvaluatedFiber ev V) (i : A ≃ EvaluatedFiber ev V)
+    (h : ∀ p, g.functor.obj p = i p) :
+    {G : A ≌ EvaluatedFiber (e.inverse ⋙ ev) V //
+      ∀ p, G.functor.obj p = i.trans (evaluatedBijection e bij ev V) p} :=
+  ⟨g.trans (evaluatedPresentation e.symm ev V).symm,
+    fun p => evaluatedGroupoid_point e bij ev V g i p (h p)⟩
 
 end SHIGURE.ConstrainedChanges.DiagramLaws

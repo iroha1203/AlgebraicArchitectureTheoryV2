@@ -52,18 +52,17 @@ local notation "coords" => finiteConditionalPointEquiv (S := S) P₀ Q same edge
 
 /-- The first projection reads the original diagram together with its
 actual fixed identification from the two matrices of the chart. -/
-def schemeSolutions_record :=
+def schemePointsOverRecords :=
   letI := G
   letI := G₀
   fun (ev : EndpointFiber F₀ fixed ⥤ Discrete (Fin q → S))
-      (formula : ∀ x, (ev.obj (read x)).as = value x) (p : pts) =>
-    evaluatedPoint_record (schemeEndpoint L T edge side fixed)
-      (schemeEndpoint_bijective L T edge side fixed) ev
-      V
+      (formula : ∀ x, (ev.obj (read x)).as = value x) =>
+    pointsOverRecords (schemeEndpoint L T edge side fixed)
+      (schemeEndpoint_bijective L T edge side fixed) ev V
       (schemeSolutionEquiv (S := S) P₀ Q same T₀ edge side a polynomials equations units ev formula)
-      p (read (Subtype.val (coords (tuple p))))
+      (fun p => read (Subtype.val (coords (tuple p))))
       (schemeSolution_record (S := S) P₀ Q same T₀ edge side a polynomials equations units
-        ev formula p)
+        ev formula)
 
 /-- The affine point alone forces every original Definition 6.1 Law on
 the independent vertex models, even before assuming comparison invariance. -/
