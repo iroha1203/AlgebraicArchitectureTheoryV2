@@ -64,14 +64,14 @@ def pointsOverRecords {A : Type*} (i : A ≃ EvaluatedFiber ev V)
   ⟨i.trans (evaluatedBijection e bij ev V),
     fun p => evaluatedPoint_record e bij ev V i p (record p) (h p)⟩
 
-/-- API for Corollary 8.9. Return the equivalence and its agreement
-with the specified point readout on the whole object set. -/
+/-- API for Corollary 8.9. Read a point in the original evaluated
+fiber with the two equalities to its groupoid and point presentations. -/
 def groupoidOverPoints {A : Type*} [Groupoid A]
     (g : A ≌ EvaluatedFiber ev V) (i : A ≃ EvaluatedFiber ev V)
-    (h : ∀ p, g.functor.obj p = i p) :
-    {G : A ≌ EvaluatedFiber (e.inverse ⋙ ev) V //
-      ∀ p, G.functor.obj p = i.trans (evaluatedBijection e bij ev V) p} :=
-  ⟨g.trans (evaluatedPresentation e.symm ev V).symm,
-    fun p => evaluatedGroupoid_point e bij ev V g i p (h p)⟩
+    (p : A) (h : g.functor.obj p = i p) :
+    {y : EvaluatedFiber (e.inverse ⋙ ev) V //
+      y = (g.trans (evaluatedPresentation e.symm ev V).symm).functor.obj p ∧
+      y = i.trans (evaluatedBijection e bij ev V) p} :=
+  ⟨_, rfl, evaluatedGroupoid_point e bij ev V g i p h⟩
 
 end SHIGURE.ConstrainedChanges.DiagramLaws

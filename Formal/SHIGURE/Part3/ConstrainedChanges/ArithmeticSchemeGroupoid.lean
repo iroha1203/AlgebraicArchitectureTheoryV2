@@ -73,10 +73,11 @@ solution of the point bijection, including the discrete value witness. -/
 def schemeGroupoidOverPoints :=
   letI := G
   letI := G₀
-  groupoidOverPoints (schemeEndpoint L T edge side fixed)
-    (schemeEndpoint_bijective L T edge side fixed) ev V rep
-    (schemeSolutionEquiv (S := S) P₀ Q same T₀ edge side a polynomials equations units ev
-      (originalValue_formula (S := S) P₀ Q same T₀ edge side a polynomials))
-    (schemePresentation_object (S := S) P₀ Q same T₀ edge side a polynomials equations units invariant)
+  fun (p : sch) =>
+    groupoidOverPoints (schemeEndpoint L T edge side fixed)
+      (schemeEndpoint_bijective L T edge side fixed) ev V rep
+      (schemeSolutionEquiv (S := S) P₀ Q same T₀ edge side a polynomials equations units ev
+        (originalValue_formula (S := S) P₀ Q same T₀ edge side a polynomials)) p
+      (schemePresentation_object (S := S) P₀ Q same T₀ edge side a polynomials equations units invariant p)
 
 end SHIGURE.ConstrainedChanges.DiagramLaws
