@@ -362,6 +362,26 @@ import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedComparisonSquares
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSquareTransport
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorChi
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedChi
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSupportSquare
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedStage
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedForget
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedNerveSquare
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedFamilyComparison
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedFamilyReadback
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedFamilyDiagram
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedReadCell
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedScalarLaws
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorNerve
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedNerve
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedStageNerve
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedPathReadback
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorPath
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedPath
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedTensorScalar
+import Formal.SHIGURE.Part3.SemanticChanges.RetainedSpecifiedScalar
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2578,7 +2598,47 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTower_assoc,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedUnit_readback,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedTower_left,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedTower_right
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedTower_right,
+  SHIGURE.SemanticChanges.retainedSquare_transport,
+  SHIGURE.SemanticChanges.TensorTheory.retainedTensorChi_transport,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.retainedSpecifiedChi_transport,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportRestriction_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedContext_stage_eq,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedContext_forget,
+  SHIGURE.SemanticChanges.retainedReadPair,
+  SHIGURE.SemanticChanges.retainedNerveSquare,
+  SHIGURE.SemanticChanges.retainedNerveSquare_readback,
+  SHIGURE.SemanticChanges.changeNerveFamilyComparison,
+  SHIGURE.SemanticChanges.changeNerveFamilyComparison_square,
+  SHIGURE.SemanticChanges.retainedFamily_readback,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.Reads,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.readback,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.readCell,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.readCell_eq,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.readAt,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.readAt_eq,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.ScalarUnit,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.scalarUnit,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.nextInput,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.ScalarTower,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.scalarTower,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensorDiagram,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensorNerve_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecifiedDiagram,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecifiedNerve_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedStageDiagram,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedStageNerve_readback,
+  SHIGURE.SemanticChanges.EvaluatedTransport.readback_comp,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.ReadsPath,
+  SHIGURE.SemanticChanges.RetainedFamilyDiagram.path_readback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawNestedCoefficientChi_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.ReadsSupportedPath,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedPaths_readback,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensor_scalarUnit,
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedTensor_scalarTower,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retainedSpecified_scalarTower
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
