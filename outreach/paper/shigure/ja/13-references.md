@@ -73,7 +73,7 @@ UAI 1996, 124–132（MSR-TR-96-06, 1996）。
 
 **[Golovin10]** Daniel Golovin, Andreas Krause, and Debajyoti Ray.
 *Near-Optimal Bayesian Active Learning with Noisy Observations*.
-Advances in Neural Information Processing Systems 23, 2010.
+Advances in Neural Information Processing Systems 23, pp. 766–774, 2010.
 [公開版](https://proceedings.neurips.cc/paper/2010/file/1e6e0a04d20f50967c64dac2d639a577-Paper.pdf)。
 参照箇所: §3（同値類の決定）。
 
@@ -213,6 +213,7 @@ arXiv:1304.6608v1, 2013.
 
 **[Kozen]** Dexter Kozen.
 *Partial Automata and Finitely Generated Congruences: An Extension of Nerode’s Theorem*.
+In *Logical Methods: In Honor of Anil Nerode’s Sixtieth Birthday*, Birkhäuser, pp. 490–511, 1993.
 [公開版](https://www.cs.cornell.edu/kozen/Papers/anil.pdf#page=2)。
 参照箇所: §1（語の続きによる右不変な同値関係と Myhill–Nerode の定理）。
 

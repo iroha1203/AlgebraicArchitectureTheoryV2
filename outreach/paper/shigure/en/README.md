@@ -37,12 +37,9 @@ python3 outreach/paper/_tools/paper.py check outreach/paper/shigure/paper.json -
   embedded in the LaTeX source, so the PDF built on arXiv has zero broken links.
 - Reproduction assets (CSV files, ArchSig inputs, Geth harnesses, Python
   scripts, and auxiliary Lean files) are packaged in the companion Zenodo
-  deposit and referenced by their archive-relative paths in `\texttt{...}`
-  (documented in Preliminaries Section P.4 and Appendix B). Once the Zenodo
-  record DOI is minted, add the DOI link in `00-notation.tex` (Section P.4),
-  `appendix-a-lean-correspondence.tex` (Section A.3), and
-  `appendix-b-reproduction.tex` (opening paragraph) before uploading the final
-  source bundle to arXiv.
+  deposit (`https://doi.org/10.5281/zenodo.25205222`) and referenced by their
+  archive-relative paths in `\texttt{...}` (documented in Preliminaries
+  Section P.4, Appendix A.3, and Appendix B).
 
 ## Conventions (aligned with Rising Sea)
 

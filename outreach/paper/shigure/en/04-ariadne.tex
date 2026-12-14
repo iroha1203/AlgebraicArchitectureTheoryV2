@@ -655,14 +655,14 @@ $(\eta+Jb,z+Kb)$, the new internal kernel component is
 \begin{aligned}
 \eta+Jb-s(r-F(z+Kb))
  &=\eta-s(r-Fz)+Jb+sFKb\\
- &=n+(1-sL)Jb.
+ &=n+(\mathrm{id}-sL)Jb.
 \end{aligned}
 \]
-Because $L(1-sL)=0$, the added term indeed lies in $N=\ker L$. Thus the
+Because $L(\mathrm{id}-sL)=0$, the added term indeed lies in $N=\ker L$. Thus the
 precomputed local presentation has objects and morphisms
 \[
 (z,n)\in R_{\mathrm{ext}}\times N,\qquad
-b:(z,n)\longmapsto\bigl(z+Kb,\ n+(1-sL)Jb\bigr).
+b:(z,n)\longmapsto\bigl(z+Kb,\ n+(\mathrm{id}-sL)Jb\bigr).
 \]
 Morphisms record the original $b$, not merely the coordinate change: even if
 shifting both ends of an edge equally leaves the operation unchanged, that
@@ -774,8 +774,8 @@ capable of changing $\lambda$. The following three conditions are equivalent:
 
 \begin{proof}
 The equivalence of~(1) and~(2) was just shown. If $M$ is disjoint from some
-$E_\lambda$, then $\lambda$ vanishes on every linear combination of permitted
-columns, so $o$ cannot lie in $W_M$ whenever $\lambda(o)\ne 0$.
+$E_\lambda$, then $\lambda$ vanishes on every element of $W_M$,
+so $o$ cannot lie in $W_M$ whenever $\lambda(o)\ne 0$.
 
 Conversely, if $o\notin W_M$, extend a basis of $W_M$ by $o$ and then to a
 basis of $W$. Defining $\lambda$ to send $o$ to $1$ and all other basis vectors

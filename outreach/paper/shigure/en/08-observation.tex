@@ -1,4 +1,4 @@
-\chapter*{Summary of Part III}
+\chapter*{Overview of Part III}
 
 In Part~II, using Geth's withdrawal processing as our stage, we followed a
 development cycle---design, test design, implementation and verification, and
@@ -1102,10 +1102,11 @@ candidates survive, all with generation counts $(1,1,1,2)$ and replay counts
 (0,1,0,2),\ (0,1,2,1),\ (2,0,0,2),\ (2,0,2,1),\ (2,2,1,1).
 \]
 Separating them with additional total $2$ would force replay readings to exhaust
-$0$ through $4$: using one item gives at most $3$ values, using the fourth item
-never yields $0$, and placing $1$ on any two of the first three items collides
-either candidates $1$ and $2$ (items $1,2$), candidates $2$ and $3$ (items
-$1,3$), or candidates $2$ and $5$ (items $2,3$). Conversely, with $(0,2,0,1)$,
+$0$ through $4$: using one item gives at most $3$ values, using index~$3$
+never yields $0$, and placing $1$ on any two of indices~$0,1,2$ collides
+either candidates $1$ and $2$ (indices~$0,1$), candidates $2$ and $3$
+(indices~$0,2$), or candidates $2$ and $5$ (indices~$1,2$). Conversely, with
+$(0,2,0,1)$,
 the difference $b$ of two states matching in both rounds on one path satisfies
 $2b_1+b_3=0$ and $b_0+4b_2=14b_1$; since $|b_0+4b_2|\le 10$, we get $b_1=b_3=0$
 and hence $b_0=b_2=0$.

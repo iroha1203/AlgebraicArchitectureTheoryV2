@@ -457,7 +457,7 @@ Substituting the eliminated solutions back into the original four equations of
 \S\ref{sec:2.3}: in the $C$ design, both entry balances are $B$ and predicted
 final balances are $B+1\cdot D$; in the $GV$ design, both entry balances are
 $B+D$ and predicted final balances are $(B+D)+0\cdot D$. All four residuals
-vanish in both designs. ArchSig likewise re-checked the two repairs obtained
+vanish in both designs. ArchSig likewise re-checked the two inclusion-minimal repairs obtained
 when all three sites are editable and the one repair obtained with $C$ fixed,
 returning \texttt{established} for all three. All checks up to this point are
 within the model; comparison with balances measured in modified Geth binaries is
@@ -505,9 +505,9 @@ $C, G, V$ & $(2,2)$ & $(2,2)$ & Fail \\
 \textbf{Prediction agreement is distinct from specification compliance.}
 Predicted and measured credit multiplicities agreed across all eight variants.
 Four variants had equal multiplicities on both paths: $0\times$ with no credit,
-and $2\times$ with all three sites active. Only the $C$ and $GV$ designs
-achieved the required $1\times$ on both paths, and precisely these two passed
-the upstream test. For both designs, the recomputed entry balances of
+$1\times$ for the $C$ and $GV$ designs, and $2\times$ with all three sites
+active. Only the $C$ and $GV$ designs achieved the required $1\times$ on both
+paths, and precisely these two passed the upstream test. For both designs, the recomputed entry balances of
 \S\ref{sec:2.4} also matched the measurements of \S\ref{sec:2.1}.
 
 These results show that which balance to observe depends on the purpose of the

@@ -1,4 +1,4 @@
-\chapter*{Summary of Part I}
+\chapter*{Overview of Part I}
 
 What must we observe to decide whether a piece of software satisfies its
 requirements? Moreover, once we know that the requirements are violated, does
@@ -309,7 +309,8 @@ A\models\varphi(\gamma) &\ \Longrightarrow B\models\varphi(h_\Gamma\gamma).
 \end{proposition}
 
 \begin{proof}
-Equalities are preserved by any map, and membership in relations, graphs, and
+Equalities are preserved by any map, $\top$ and $\bot$ are preserved trivially,
+and membership in relations, graphs, and
 domains is preserved by Definition~\ref{def:1.3}; hence all atomic formulas are
 preserved. For conjunctions we apply the induction hypothesis to every
 component, for disjunctions to the component that holds, and for existential
@@ -412,8 +413,8 @@ morphisms is a \textbf{functor}; thus each $\alpha:R\to R'$ induces a functor
 In constructions such as tensor products, two successive base changes and a
 single composite base change are not literally identical as sets, but correspond
 via canonical isomorphisms. We therefore specify comparison isomorphisms
-$(\mathrm{id}_R)_*\simeq\mathrm{Id}$ and
-$\beta_*\alpha_*\simeq(\beta\circ\alpha)_*$ for
+$(\mathrm{id}_R)_*\cong\mathrm{Id}$ and
+$\beta_*\alpha_*\cong(\beta\circ\alpha)_*$ for
 $R\xrightarrow{\alpha}R'\xrightarrow{\beta}R''$, each given on every realization
 and commuting with structure-preserving morphisms (a \textbf{natural
 isomorphism}). When any two ways of associating three base changes yield the
@@ -449,9 +450,9 @@ C_R(X)=\bigoplus_{x\in X}R e_x,\qquad
 where $\Delta:C_R(X)\to C_R(X)\otimes_R C_R(X)$ and $\epsilon:C_R(X)\to R$.
 Extending a set map $f:X\to Y$ linearly by $e_x\mapsto e_{f(x)}$ yields a linear
 map commuting with $\Delta$ and $\epsilon$ (sending each basis element to a
-single basis element). Via $C_R(X\times Y)\simeq C_R(X)\otimes_R C_R(Y)$,
+single basis element). Via $C_R(X\times Y)\cong C_R(X)\otimes_R C_R(Y)$,
 multi-argument operations are handled in the same way. Under base change from
-$R$ to $R'$, the isomorphism $C_R(X)\otimes_R R'\simeq C_{R'}(X)$ carries
+$R$ to $R'$, the isomorphism $C_R(X)\otimes_R R'\cong C_{R'}(X)$ carries
 $\Delta$ and $\epsilon$ to the same formulas on the same basis indices.
 
 In \textbf{tensor mode}, each carrier is an $R$-module, and each primitive
@@ -492,9 +493,12 @@ mandatory Laws. Let $J$ be the index set of quantities, $D_j(A)$ the domain of
 quantity $j\in J$, and $E_\ell(A)$ the input set of a Law $\ell$ whose
 satisfaction condition is an equation.
 
-Assume that every $D_j(A)$, every $E_\ell(A)$, and every argument passed to a
-quantity at each input are determined by $A$ alone; assume further that every
-such argument lies in the domain of the corresponding quantity, and that both
+Assume that every mandatory Law constraining quantities has an equational
+satisfaction condition (and that any mandatory Laws not involving quantities
+already hold in $A$). Assume further that every $D_j(A)$, every $E_\ell(A)$,
+and every argument passed to a
+quantity at each input are determined by $A$ alone; that every
+such argument lies in the domain of the corresponding quantity; and that both
 sides of each equation are built from elements of $k$ and quantity values using
 addition, subtraction, and multiplication. A family of functions
 $\lambda=(\lambda_j)_{j\in J}$,
@@ -800,17 +804,18 @@ finitely many generators and relations).
 
 \begin{definition}[Stack]\label{def:1.11}
 A family of groupoids equipped with coherent pullbacks is called a
-\textbf{stack} if, for every cover $(T_i\to T)_i$, the following two conditions
-hold:
+\textbf{stack} (for the fppf topology) if, for every fppf cover
+$(T_i\to T)_i$, the following two conditions hold:
 \begin{enumerate}
 \item \textbf{Gluing of isomorphisms.} Given isomorphisms between the pullbacks
-  of two realizations to each $T_i$ that agree on all overlaps, there is a
+  of two objects to each $T_i$ that agree on all overlaps, there is a
   unique global isomorphism restricting to them.
-\item \textbf{Gluing of objects.} Given a realization $A_i$ on each $T_i$ and
+\item \textbf{Gluing of objects.} Given an object $A_i$ on each $T_i$ and
   isomorphisms $\phi_{ij}:p_2^*A_j\to p_1^*A_i$ on overlaps such that the
   pullback of $\phi_{ii}$ to the diagonal is the identity and
-  $\phi_{ij}\circ\phi_{jk}=\phi_{ik}$ on triple overlaps, there exists a global
-  realization whose local presentations recover $(A_i,\phi_{ij})$.
+  $\phi_{ij}\circ\phi_{jk}=\phi_{ik}$ after pulling back to triple overlaps,
+  there exists a global object whose local presentations recover
+  $(A_i,\phi_{ij})$.
 \end{enumerate}
 \end{definition}
 
@@ -863,9 +868,9 @@ equivalent to the quotient stack
 \]
 An object of the \textbf{quotient stack} $[X_{\mathbf{n}}/G]$ over $T$ is a
 pair consisting of a right $G$-torsor $P\to T$ and a $G$-equivariant morphism
-$P\to X_{\mathbf{n}}$ (a torsor is a space that, over an fppf cover, becomes
-isomorphic to the pullback of $T\times G$ together with its right action: any
-two bases on the same open set are linked by a unique basis change). Morphisms
+$P\to X_{\mathbf{n}}$ (a torsor is a space that, locally over an fppf cover
+$T'\to T$, becomes isomorphic to $T'\times_k G$ together with its right action:
+any two bases on the same open set are linked by a unique basis change). Morphisms
 are isomorphisms of $G$-torsors over $T$ commuting with the map to
 $X_{\mathbf{n}}$.
 \end{proposition}
@@ -1024,7 +1029,7 @@ polynomial coefficients generate the new residual ideal. Symmetric algebras
 commute with base change, and for quotients we have
 \[
 C_\xi\otimes_R R'
-\simeq (A_\xi\otimes_R R')/
+\cong (A_\xi\otimes_R R')/
 \mathrm{im}\bigl(I_\xi\otimes_R R'\to A_\xi\otimes_R R'\bigr),
 \]
 where taking the image on the right is necessary because tensoring the inclusion
@@ -1038,7 +1043,7 @@ on triple overlaps; faithfully flat descent for quasi-coherent algebras then
 yields $\mathcal{C}$. For any $\xi:T\to\mathcal{B}$, the pullback is
 \[
 T\times_{\mathcal{B}}\mathcal{L}
-\simeq\mathrm{Spec}_T(\xi^*\mathcal{C}).
+\cong\mathrm{Spec}_T(\xi^*\mathcal{C}).
 \]
 Sections of the right-hand side over $T$ are locally algebra morphisms from
 $C_\xi$ to the coefficient ring, which by the correspondence above biject with
