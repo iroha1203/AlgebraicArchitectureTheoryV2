@@ -4,20 +4,16 @@
 
 ## 1. 先行理論・仕様・実装
 
-**[AAT]** Hiroyuki Nakahata.
-*代数的アーキテクチャ論（Algebraic Architecture Theory / SHIGURE）*.
-[『代数的アーキテクチャ論』](../../../../docs/aat/algebraic_geometric_theory/README.md)。
-参照箇所: 序論、第I部（第1〜3章）、第II部（第4〜6章）、第11〜12章、第20〜21章。
-
 **[RisingSea]** Hiroyuki Nakahata.
-*Rising Sea: Relative Algebraic Architecture Theory*.
-[日本語原稿](../../rising-sea/ja/02-introduction.md)。
-参照箇所: 序論、関連研究、結論。
+*Foundations of Algebraic Architecture Theory: A Rising Sea of Geometry, Transport, Comparison, and Reconstruction*.
+arXiv:2609.27638v1, September 2026.
+[arXiv](https://arxiv.org/abs/2609.27638)、[Zenodo](https://zenodo.org/records/22913489)（DOI: 10.5281/zenodo.22913489）。
+参照箇所: 序論、第1章、関連研究、結論。
 
 **[SAGA]** Hiroyuki Nakahata.
 *SAGA: A Comparison Theorem for Local-to-Global Software Architecture — From Semantic Repair Cohomology to Algebraic-Geometric Descent*.
 arXiv:2608.21458v1, August 20, 2026.
-[arXiv](https://arxiv.org/abs/2608.21458)、[草稿](../../saga/zenodo_saga_draft.md)。
+[arXiv](https://arxiv.org/abs/2608.21458)。
 参照箇所: 序論、関連研究。
 
 **[ArchSig060]** ArchSig v0.6.0.
