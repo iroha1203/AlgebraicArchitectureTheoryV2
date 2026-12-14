@@ -31,6 +31,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.CategoricalPullback
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionBase
 import Formal.SHIGURE.Part3.QuotientsSymmetry.RequestedPairTests
 import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyStepTests
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootChoice
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootExamples
 
 /-! # SHIGURE Part 3 (Chapter 9: quotients, symmetry, and lifts) kernel audit -/
 
@@ -958,7 +960,17 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.ThreeStateExample.quotient_pair,
   SHIGURE.QuotientsSymmetry.ConflictingDomainExample.requested_pair,
   SHIGURE.QuotientsSymmetry.ConditionalExamples.requested_pair,
-  SHIGURE.Holonomy.TwoCycle.outward_step_pair
+  SHIGURE.Holonomy.TwoCycle.outward_step_pair,
+  SHIGURE.Holonomy.componentSetoid,
+  SHIGURE.Holonomy.component_eq_iff_nonempty_path,
+  SHIGURE.Holonomy.component_eq_iff_signed_path,
+  SHIGURE.Holonomy.signedPathFromRoot,
+  SHIGURE.Holonomy.signed_path_from_root_self,
+  SHIGURE.Holonomy.rootsOfRepresentatives,
+  SHIGURE.Holonomy.chooseRoots,
+  SHIGURE.Holonomy.transport_root_loop,
+  SHIGURE.Holonomy.holonomy_generated_at_chosen_roots,
+  SHIGURE.Holonomy.IsolatedVertices.isolated_component_test
 ]
 
 end SHIGURE.AxiomAudit.Part3QuotientsSymmetry

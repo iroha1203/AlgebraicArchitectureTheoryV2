@@ -38,5 +38,7 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletion
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletionExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.RequestedPairTests
 import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyStepTests
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootChoice
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootExamples
 
 /-! # Named operation quotients and partial totalization -/
