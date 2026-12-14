@@ -15,9 +15,13 @@ open PolynomialCandidatePointPairwise.RawPairwiseGL
 
 attribute [local instance] chartNativeGroupoid
 
+/-- In Construction 8.8, independentFixedRelEmpty rules out relations on the fixed state
+signature when reading the named column from the marked record. -/
 local instance (b : stateSpec.FixedBlock) : IsEmpty (stateSpec.fixedSignature b).emptyTheory.signature.Rel :=
   independentFixedRelEmpty stateSpec b
 
+/-- For the same fixed column of Construction 8.8, independentFixedPartialEmpty supplies
+the absence of partial operations required for the fixed frame. -/
 local instance (b : stateSpec.FixedBlock) : IsEmpty (stateSpec.fixedSignature b).emptyTheory.signature.Partial :=
   independentFixedPartialEmpty stateSpec b
 
