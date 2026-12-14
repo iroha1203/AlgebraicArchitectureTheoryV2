@@ -61,7 +61,7 @@ private theorem extend_scalar {R S : Type} [CommRing R] [CommRing S]
 
 /-- For the rule transport of Definition 8.1, compare scalar actions along any
 linear map into the extended module. Linearity suffices before choosing bases. -/
-private theorem scalarComparison {R S : Type} [CommRing R] [CommRing S]
+private theorem scalar_comparison_comm {R S : Type} [CommRing R] [CommRing S]
     (f : R →+* S) (t : R) (M : ModuleCat.{0} R) (N : ModuleCat.{0} S)
     (u : N ⟶ (ModuleCat.extendScalars f).obj M) :
     (f t • 𝟙 N) ≫ u = u ≫ (ModuleCat.extendScalars f).map (t • 𝟙 M) := by
@@ -69,12 +69,12 @@ private theorem scalarComparison {R S : Type} [CommRing R] [CommRing S]
   apply ModuleCat.hom_ext
   exact LinearMap.ext fun x => u.hom.map_smul (f t) x
 
-/-- For the based regular modules in Definition 8.1, specialize the scalar square
-to the comparison obtained from the two standard bases. -/
+/-- In the regular module example of rule transport under Definition 8.1, specialize
+the scalar square to the comparison obtained from the two standard bases. -/
 theorem scalarState_square {R S : CommAlgCat.{0} ℤ} (f : R ⟶ S) (t : R) :
     scalarState S (f.hom t) ≫ (scalarIso f).hom =
       (scalarIso f).hom ≫ (moduleFamily.map f.toLoc).toFunctor.map (scalarState R t) :=
-  scalarComparison f.hom.toRingHom t (regular R) (regular S) (scalarIso f).hom
+  scalar_comparison_comm f.hom.toRingHom t (regular R) (regular S) (scalarIso f).hom
 
 /-- Conjugating a point comparison by the chosen bases preserves its unit equation. -/
 private theorem conjugate_unit {C : Type*} [Category C] {F : C ⥤ C} (η : F ⟶ 𝟭 C)
