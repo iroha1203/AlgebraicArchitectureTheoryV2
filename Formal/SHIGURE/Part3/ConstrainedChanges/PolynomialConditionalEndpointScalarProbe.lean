@@ -67,7 +67,7 @@ theorem value_transport (probe : EndpointScalarProbe M N)
     (source : M ≅ M') (target : N ≅ N') (h : M ⟶ N) :
     (probe.transport source target).value (source.inv ≫ h ≫ target.hom) = probe.value h := by
   simp only [EndpointScalarProbe.value, EndpointScalarProbe.transport, Category.assoc,
-    Iso.hom_inv_id_assoc, Category.id_comp]
+    Iso.hom_inv_id_assoc]
 
 end EndpointScalarProbe
 end SHIGURE.PolynomialRealizations

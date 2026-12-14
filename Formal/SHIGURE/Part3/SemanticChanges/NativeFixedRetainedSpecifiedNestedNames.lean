@@ -51,6 +51,7 @@ private abbrev retainedAmbientContext (n : Subsignature K P.signature) (U : Cont
   injectiveLaw := fun {l _} _ => nomatch l
   law_eq l := nomatch l
 
+omit [CommRing k] in
 /-- Use the defining membership of retained declarations to obtain the inclusion into the total
 context required by Setting 7.1. -/
 private theorem retainedAmbientInside (n : Subsignature K P.signature) (U : Context P) :

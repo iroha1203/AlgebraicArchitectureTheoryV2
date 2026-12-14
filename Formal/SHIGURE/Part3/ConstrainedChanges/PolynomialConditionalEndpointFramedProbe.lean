@@ -34,7 +34,7 @@ theorem framedValue_eq_value (h : M ⟶ N) : probe.framedValue source target h =
     LinearEquiv.symm_apply_apply, LinearEquiv.symm_apply_apply]
   have maps : (((probe.seed ≫ source.inv) ≫ (source.hom ≫ h ≫ target.inv)) ≫
       (target.hom ≫ probe.readout)) = probe.seed ≫ h ≫ probe.readout := by
-    simp only [Category.assoc, Iso.inv_hom_id_assoc, Category.id_comp]
+    simp only [Category.assoc, Iso.inv_hom_id_assoc]
   exact congrArg (fun k => k.val.app (op ⊤) (1 : Γ(X, ⊤))) maps
 
 end EndpointScalarProbe

@@ -40,6 +40,7 @@ variable {I : Type u} [Groupoid.{u} I]
 /-- Read the matched target vertex through the two given common-shape identifications. -/
 abbrev comparedVertex := vertexOfEq ((same i).trans (same j).symm) z
 
+omit [Groupoid I] in
 /-- The target theory at the common vertex equals the theory at its matched original vertex. -/
 theorem targetTheory_atShape :
     theoryAtShape (P j) S (same j) (vertexOfEq (same i) z) =
@@ -82,7 +83,8 @@ private theorem transported_sort {A B U V : PolynomialTheory.{u}}
       cast (congrArg SortType right) (Theory.sortMap e.hom.hom (cast (congrArg SortType left) s)) := by
   cases left
   cases right
-  simp only [eqToIso_refl, Iso.refl_trans, Iso.trans_refl, cast_eq, Functor.mapIso_hom] <;> rfl
+  simp only [eqToIso_refl, Iso.refl_trans, Iso.trans_refl, cast_eq, Functor.mapIso_hom]
+  rfl
 
 /-- The selected representative uses the original index's sort action,
 with just the two dependent shape identifications. -/
