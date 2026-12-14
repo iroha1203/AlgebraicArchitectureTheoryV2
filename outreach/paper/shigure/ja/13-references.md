@@ -233,6 +233,12 @@ DOI: [10.1080/17459737.2011.608820](https://doi.org/10.1080/17459737.2011.608820
 [公開稿](https://math-musique.pages.math.unistra.fr/biblioth%C3%A8que/2012%20-%20MANDEREAU%2C%20GHISI%2C%20AMIOT%20-%20Discrete%20Phase%20Retrieval%20in%20Musical%20Structures.pdf)。
 参照箇所: 公開稿定理2.10の証明、定義3.5（8マスで3連打の有無が分かれる二組と高次相関）。
 
+**[OBryant04]** Kevin O’Bryant.
+*A Complete Annotated Bibliography of Work Related to Sidon Sequences*.
+Electronic Journal of Combinatorics, Dynamic Survey DS11, 2004（arXiv:math/0407117）。
+[arXiv PDF](https://arxiv.org/pdf/math/0407117#page=7)。
+参照箇所: §3.5（二次剰余を用いる Erdős–Turán の Sidon 集合の構成、系10.11）。
+
 **[Quattoni17]** Ariadna Quattoni, Xavier Carreras, and Matthias Gallé.
 *A Maximum Matching Algorithm for Basis Selection in Spectral Learning*.
 AISTATS, PMLR 54, 1477–1485, 2017.
