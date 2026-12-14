@@ -9,6 +9,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyin
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingBaseIso
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingOriginalScheme
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ConstantCopyingFibersExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingArbitraryPoint
 
 /-! # Kernel audit of the original nonconstant copying triple -/
 
@@ -203,7 +204,12 @@ theorem check_nonempty (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.BooleanCopying.originalRestrictedTripleComparison,
   SHIGURE.SemanticChanges.BooleanCopying.original_no_constant_triple,
   SHIGURE.SemanticChanges.BooleanCopying.original_no_constant_commaIso,
-  SHIGURE.SemanticChanges.BooleanCopying.original_no_constant_coreHom
+  SHIGURE.SemanticChanges.BooleanCopying.original_no_constant_coreHom,
+  SHIGURE.SemanticChanges.BooleanCopying.original_value_false_of_finite_support,
+  SHIGURE.SemanticChanges.BooleanCopying.original_fiber_image_one_of_finite_support,
+  SHIGURE.SemanticChanges.BooleanCopying.original_basic_neighborhood_coordinate,
+  SHIGURE.SemanticChanges.BooleanCopying.original_no_constant_triple_of_finite_support,
+  SHIGURE.SemanticChanges.BooleanCopying.original_special_basic_neighborhood_distinct_values
 ]
 
 end SHIGURE.AxiomAudit.Part3BooleanCopyingNonconstancy
