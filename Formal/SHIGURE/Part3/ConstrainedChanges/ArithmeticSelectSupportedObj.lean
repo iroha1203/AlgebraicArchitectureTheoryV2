@@ -41,7 +41,8 @@ local notation "src" => SupportedVertexEndpoint J₀ D (markedExterior L Z) v
 local notation "dst" => SupportedVertexEndpoint J₁ D₁ (markedExterior M Z) v
 local notation "cut" => selectLocus L J d K
 
-/-- Forget only the unselected arithmetic tests. -/
+/-- Object map for Construction 8.8. Selecting arithmetic Laws preserves the endpoint isomorphism
+and the index arrow witnessing its theory component. -/
 def selectSupportedObj : src → dst := by
   letI := G
   letI := H

@@ -64,6 +64,8 @@ theorem selectedTargetGamma_readout :
       (selectedTargetGamma r).snd = acceptedGamma.snd :=
   ⟨rfl, rfl⟩
 
+/-- For any meaning functor, invert the display equivalence to test the recovered selection against
+the false witness in (8.1). -/
 private def targetReadout : TargetSelectorDisplay r ⥤ SelectedPackets :=
   (selectorTransport r).inverse ⋙ sourceDisplay.functor
 

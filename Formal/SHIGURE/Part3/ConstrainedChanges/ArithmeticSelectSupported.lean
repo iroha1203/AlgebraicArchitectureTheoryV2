@@ -38,7 +38,8 @@ variable {l : I} (Z : IndependentLawfulObjects (P := P) T l) (v : S.Vertex)
 local notation "src" => SupportedVertexEndpoint J₀ D (markedExterior L Z) v
 local notation "dst" => SupportedVertexEndpoint J₁ D₁ (markedExterior M Z) v
 
-/-- Forget only the unselected arithmetic tests. -/
+/-- Restriction functor for Construction 8.8. Selecting the supported arithmetic tests carries
+comparisons along with the records and keeps the given endpoint identification. -/
 def selectSupported : src ⥤ dst := by
   letI := G
   letI := H

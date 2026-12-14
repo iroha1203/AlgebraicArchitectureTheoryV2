@@ -23,7 +23,8 @@ abbrev Loops := SingleObj (Equiv.Perm Bool)
 /-- All original theory and named data are constant over these loops. -/
 abbrev translations := constantOriginalDiagramIndex twoSignSpec Loops
 
-/-- Keep the successful scalar prescription fixed. -/
+/-- Test data for Theorem 8.6. Holding the two-sign declaration fixed across translation loops
+isolates the effect of changing the scalar Law from two to one. -/
 abbrev prescription (_ : Loops) := twoSignDeclaration false
 
 /-- The independent model before either test at the original index. -/

@@ -16,14 +16,24 @@ variable {B : Type r} [Category.{hr} B] {A : Type a} [Category.{ha} A]
   {I : Type i} [Category.{hi} I] (family : CoefficientTheoryFamily.{a,i,ha,hi,hw,w} A I)
   (test : B ⥤ A) (J : Type j) [Category.{hj} J]
 
+/-- Reindex the total semantics of a coefficient family along the given tests to supply the diagram
+targets of Theorem 8.12, step 2. -/
 private abbrev nativeMeaning := test.toPseudoFunctor.comp (totalCoefficientFamily family)
+/-- For the chosen shape and coefficient tests, take primitive diagram records as the target of
+restoration in Theorem 8.12, step 3. -/
 private abbrev originalRecords := nativeTestedPrimitiveDiagramRecordFamily family test J
+/-- Equip the tested primitive records with a singleton parameter for the conditional completion
+example following Theorem 8.12. -/
 private abbrev originalData := data (originalRecords family test J)
 
+/-- Use the coherent singleton decoration and unrestricted admission to form the record family
+before imposing (8.1). -/
 private abbrev testedAdmission :=
   admittedFamily (originalData family test J) (coherent (originalRecords family test J))
     (fun _ _ => True) (fun {_ _} _ _ _ => trivial)
 
+/-- Evaluate every admitted primitive record under the chosen tests, dropping the singleton
+parameter as in Theorem 8.12, step 3. -/
 private abbrev testedReadout :=
   originalTestedAdmittedReadout family test J
     (originalData family test J) (coherent (originalRecords family test J))
@@ -97,6 +107,8 @@ private def testedOriginalEndpoint :
 variable {X α}
 variable (D D' : DiagramCompletion ι fixed)
 
+/-- Use the completion's own identification from Definition 8.11 to mark the restored record at the
+base of the coefficient family. -/
 private abbrev testedCompletionEndpoint :=
   testedOriginalEndpoint family test J atBase ι fixed D.fst (fixedIdentification ι fixed D)
 

@@ -26,6 +26,8 @@ variable {I : Type d} [Category.{hd} I]
 local notation "restrictContext" =>
   (CoefficientTheoryFamily.coefficientChange (SetTheory.ChosenInterpretations.contextCoefficientFamily D)
     (Quiver.Hom.op (homOfLE inside)) i)
+/-- Use the constant Set action along an algebra map to compare coefficient change and context
+restriction by unitors in Theorem 8.12. -/
 private abbrev setCoefficientAction (T : Theory.{u}) {k₀ : Type u} [CommRing k₀]
     {R S : CommAlgCat.{u} k₀} (g : R ⟶ S) :=
   ((nativeSetDiagramMeaning k₀ T).map g.toLoc).toFunctor

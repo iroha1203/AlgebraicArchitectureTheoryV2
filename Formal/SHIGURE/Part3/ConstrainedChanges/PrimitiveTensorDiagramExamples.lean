@@ -15,7 +15,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SemanticChanges Oppo
 namespace PrimitiveTensorDiagramExamples
 open TensorTheory.PredicateExamples
 
-/-- The original rational coefficient algebra. -/
+/-- Base algebra for the tensor example of Theorem 8.12. The rational regular module supports a test
+of which sort may be collapsed while preserving the designated constant. -/
 def scalars : CommAlgCat ℚ := CommAlgCat.of ℚ ℚ
 
 /-- The original linear H fixes the designated sort and collapses the other rational line. -/

@@ -166,7 +166,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 /-- The original coefficient index is a nonempty terminal groupoid. -/
 private abbrev Base := Discrete PUnit.{1}
 
-/-- The native record base is independently terminal. -/
+/-- Test category for Definition 8.1. A terminal native base isolates the coherence conditions on
+the permutation witnesses in the decoration fiber. -/
 private abbrev Native := Discrete PUnit.{1}
 
 /-- Fiber automorphisms are actual permutations of three independent points. -/

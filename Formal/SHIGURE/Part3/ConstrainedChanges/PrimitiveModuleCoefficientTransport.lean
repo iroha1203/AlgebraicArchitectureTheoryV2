@@ -34,7 +34,8 @@ def shape : Shape where
   input _ i := Fin.elim0 i
   result _ := none
 
-/-- The rank-one rule needs no auxiliary data sorts. -/
+/-- Type family for Definition 8.1. A nullary rule emitting a rank-one endomorphism needs only the
+output record, so the auxiliary index is empty. -/
 abbrev aux : shape.Aux → Type := fun t => nomatch t
 
 /-- At each coefficient algebra the rule outputs multiplication by one on its regular module. -/

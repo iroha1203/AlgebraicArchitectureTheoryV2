@@ -83,7 +83,8 @@ def presentation : RulePresentation operations.rules where
   graph := { Edge := fun _ _ => Empty, meaning := fun e => nomatch e }
   relation _ _ _ _ := False
 
-/-- No relation equates distinct meanings. -/
+/-- Soundness check for Proposition 8.2. The integer presentation specifies no comparison relations,
+so the relation hypothesis holds by empty elimination. -/
 theorem relations : RelationsSound presentation := fun _ _ _ _ h => h.elim
 
 /-- The object of the syntax quotient coming from either closed candidate. -/
@@ -150,7 +151,8 @@ abbrev endpoints := variableEndpointFamily admitted records objects baseSquares 
 /-- The discrete witness type transports identically along coefficient maps. -/
 def values : Base ⥤ Type := (Functor.const Base).obj Bool
 
-/-- Select precisely the marked Boolean witness. -/
+/-- Allowed subfunctor for Construction 8.8. The constant Boolean test singles out the true witness
+independently of the multiplier in the integer change. -/
 def marked : Subfunctor values where
   obj _ := {w | w = true}
   map _ := fun _ h => h

@@ -41,12 +41,18 @@ section Original
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   (P : PolynomialDiagramSpec k)
 
+/-- Use the absence of relation symbols in the polynomial specification of Definition 8.5 to form
+the vertex model category. -/
 private local instance executionRelEmpty (v : P.shape.Vertex) :
     IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
 
+/-- Use the total operations of Definition 8.5 to discharge the empty partial signature requirement
+for vertex models. -/
 private local instance executionPartialEmpty (v : P.shape.Vertex) :
     IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
 
+/-- With relations and partial symbols absent, use the natural model category to compute comparison
+maps on points in Theorem 8.6. -/
 private local instance executionModelCategory (v : P.shape.Vertex) :
     Category.{u+1,u+1} (NaturalModels R (P.theory v)) :=
   @NaturalModels.instCategory R inferInstance (P.theory v)

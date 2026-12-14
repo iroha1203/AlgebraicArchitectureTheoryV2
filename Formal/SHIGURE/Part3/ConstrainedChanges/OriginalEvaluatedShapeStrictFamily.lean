@@ -23,6 +23,8 @@ variable {B : Type b} [Category.{hb} B] (anchor : CompletionCoefficientAnchor B)
   (hinj' : Function.Injective ι'.obj)
 
 local notation "endpoint" => basedDiagramRecordEndpointFamily anchor M H readout ι fixed
+/-- Use the anchor arrow to place the given fixed diagram over the chosen coefficient before
+restricting its shape in Theorem 8.12. -/
 private abbrev shapeFixedAt (S : B) : K ⥤ M.obj (.mk S) :=
   fixed ⋙ Cat.Hom.toFunctor (M.map (Quiver.Hom.toLoc (anchor.arrow S)))
 

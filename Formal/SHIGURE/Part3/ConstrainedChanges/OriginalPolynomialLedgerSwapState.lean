@@ -6,7 +6,8 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples
 open PolynomialRealizations LedgerWholeComparisons
 
-/-- Interchange the two original split coordinates. -/
+/-- State map for the ledger comparison in Example 8.7. Reversing the two positions gives the split
+permutation uniformly over all coefficient algebras. -/
 def ledgerSplitSwap {S : Type} (x : Fin 2 → S) : Fin 2 → S :=
   fun j => x j.rev
 
@@ -27,7 +28,8 @@ theorem ledgerSwapStateFamily_split (S : Type) [CommRing S] [Algebra ℤ S]
     (x : Fin 2 → S) :
     ledgerSwapStateFamily.app S .split x = ledgerSplitSwap x := rfl
 
-/-- The atomic state carrier is unchanged. -/
+/-- Component calculation for Example 8.7. The identity at the single balance lets the split swap be
+tested against the ledger maps. -/
 theorem ledgerSwapStateFamily_single (S : Type) [CommRing S] [Algebra ℤ S]
     (x : Fin 1 → S) :
     ledgerSwapStateFamily.app S .single x = x := rfl

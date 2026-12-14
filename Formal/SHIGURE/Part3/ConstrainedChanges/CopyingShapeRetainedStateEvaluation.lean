@@ -10,6 +10,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 variable {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{v,u}}
 
+/-- A Boolean observation true at every coefficient defines a natural evaluation for Construction
+8.8 on any family of records. -/
 private def evaluateFixedState (value : Coefficients → Bool) (nonempty : ∀ S, value S = true) :
     FamilyComparison G (discreteValueFamily values) where
   app S := (Functor.const (G.obj (.mk S))).obj (Discrete.mk (value S))

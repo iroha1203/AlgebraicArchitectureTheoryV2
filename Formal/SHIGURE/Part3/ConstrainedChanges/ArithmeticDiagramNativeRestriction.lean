@@ -37,7 +37,8 @@ def NativeData.restrictObjects : NativeData (R := R) T A where
   fixed := N.restrictPins f N.fixed
   parameter := N.restrictPins f N.parameter
 
-/-- Index-preserving map on the original objects. -/
+/-- Object map for Definition 8.5. The chosen family maps keep the translation index fixed so native
+comparisons can be restricted over their original theory arrows. -/
 def restrictObject (D : Σ i, A i) : Σ i, O i := ⟨D.1, f D.1 D.2⟩
 
 /-- Native comparisons with unchanged endpoints have the same index,

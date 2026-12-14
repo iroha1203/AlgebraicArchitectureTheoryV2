@@ -26,7 +26,8 @@ theorem originalPolynomialCoefficientExecutionIso_component (D : SemanticDiagram
 abbrev polynomialCoefficientSourceModel (D : SemanticDiagram P R) (v : P.shape.Execution) :=
   (polynomialExecutionVertexTotal P v.as).obj ((semanticDiagramCoefficientFunctor b).obj D)
 
-/-- Change coefficients on the original native vertex. -/
+/-- Vertex construction for Theorem 8.6, step 5. Applying total coefficient transport after
+evaluation supplies the target for comparison with the transported execution. -/
 abbrev polynomialCoefficientTargetModel (D : SemanticDiagram P R) (v : P.shape.Execution) :=
   (totalFunctor b.toRingHom).obj ((polynomialExecutionVertexTotal P v.as).obj D)
 

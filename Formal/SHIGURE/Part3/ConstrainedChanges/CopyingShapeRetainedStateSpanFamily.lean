@@ -13,6 +13,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 abbrev retainedStateSpanShape : WalkingSpan ⥤ WalkingParallelPair :=
   span WalkingParallelPairHom.left WalkingParallelPairHom.right
 
+/-- Use unitors for the fully fixed shapes to restrict the retained-state evaluation along both span
+branches in Theorem 8.12, step 5. -/
 private def retainedStateSpanSquare :
     retainedStateSpanShape ⋙ 𝟭 WalkingParallelPair ≅ (𝟭 WalkingSpan) ⋙ retainedStateSpanShape :=
   Functor.rightUnitor retainedStateSpanShape ≪≫ (Functor.leftUnitor retainedStateSpanShape).symm

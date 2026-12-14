@@ -9,6 +9,8 @@ open AlgebraicGeometry CategoryTheory CategoryTheory.Limits SemanticChanges Oppo
 open NativeDecoratedTransport SingletonCompletionSelectorData
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Use both unitors of the span functor to align the fully fixed shapes for the context and shape
+comparison in Theorem 8.12, step 5. -/
 private def mixedSpanSquare :
     retainedStateSpanShape ⋙ 𝟭 WalkingParallelPair ≅ (𝟭 WalkingSpan) ⋙ retainedStateSpanShape :=
   Functor.rightUnitor retainedStateSpanShape ≪≫ (Functor.leftUnitor retainedStateSpanShape).symm
@@ -37,6 +39,8 @@ def actualCopyingSpanContextCell (S : Coefficients) :=
 
 universe v hv v' hv' u hu u' hu'
 
+/-- The family arguments fix the fibers for checking naturality of a given shape and context
+isomorphism on an arrow in Theorem 8.12, step 5. -/
 private theorem mixedDisplayGammaNaturality
     {V : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
     {V' : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv',v'}}
@@ -57,6 +61,8 @@ theorem actualCopyingSpanContextCell_gamma :
     (actualCopyingSpanContextCell anchor.base) (x := stateStrictPositive)
     (y := stateStrictFlipped) stateStrictGamma
 
+/-- Use the source family of the supplied comparison to change coefficients on an arrow before
+testing interchange in Theorem 8.12, step 5. -/
 private def coeffMapOriginalGamma
     {V : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
     {U : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hu,u}}
@@ -79,6 +85,8 @@ theorem actualCopyingSpanContextCell_nonflat_gamma :
   mixedDisplayGammaNaturality jointRetainedStateFamily.2 jointRetainedStateSpanFamily.2 reductionTest
     (actualCopyingSpanContextCell reductionTest) actualCopyingNonflatSourceGamma
 
+/-- Transport a point along the given coefficient arrow in the comparison's source family before
+either restriction in Theorem 8.12, step 5. -/
 private def coeffMapOriginalPoint
     {V : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
     {U : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hu,u}}
@@ -86,6 +94,8 @@ private def coeffMapOriginalPoint
     (x : V.obj (.mk S)) : V.obj (.mk T) :=
   (V.map f.toLoc).toFunctor.obj x
 
+/-- Read both images of one point under the functors of the specified interchange isomorphism for
+the witness test in Theorem 8.12, step 5. -/
 private def mixedDisplayObjects
     {V : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
     {V' : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv',v'}}

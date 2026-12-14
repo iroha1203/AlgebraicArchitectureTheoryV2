@@ -16,7 +16,8 @@ namespace SHIGURE.ConstrainedChanges.VariableNativeExamples
 
 open VariableNativeRecords
 
-/-- A single sort and a single nullary relation. -/
+/-- Signature for the translation test of Definition 8.1. A nullary relation lets the replacement
+formula vary independently of the maps on the single carrier. -/
 private def signature : Signature.{0} where
   SortType := Unit
   Total := Empty
@@ -31,7 +32,8 @@ private def signature : Signature.{0} where
 /-- No required Law restricts the truth value of the nullary relation. -/
 private def theory : Theory.{0} := ⟨signature, Empty, fun n => nomatch n⟩
 
-/-- The relation is true on a two-element carrier. -/
+/-- Structure for the comparison test of Definition 8.1. A true nullary relation leaves Boolean
+negation available as a structure automorphism at both ends. -/
 private def data : Structure signature where
   carrier _ := Bool
   total op := nomatch op

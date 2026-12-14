@@ -9,6 +9,8 @@ open CategoryTheory CategoryTheory.Limits SemanticChanges Opposite
 open PrimitiveDiagramCoefficientContextExamples
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Use reflection of isomorphisms by a fully faithful functor to keep the collapse noninvertible in
+the example of Definition 8.11. -/
 private theorem mapNoninvertible
     {C : Type c} [Category.{hc} C] {A : Type x} [Category.{hx} A]
     (F : C ⥤ A) (fullyFaithful : F.FullyFaithful) {X Y : C}
@@ -18,6 +20,8 @@ private theorem mapNoninvertible
   let reflects := fullyFaithful.reflectsIsomorphisms
   exact noninvertible (reflects.reflects f)
 
+/-- Injectivity on homs of a fully faithful functor distinguishes the copied flip from the identity
+in the comparison of (8.2). -/
 private theorem mapNonidentity
     {C : Type c} [Category.{hc} C] {A : Type x} [Category.{hx} A]
     (F : C ⥤ A) (fullyFaithful : F.FullyFaithful) {X : C}
@@ -25,6 +29,8 @@ private theorem mapNonidentity
   intro same
   exact nonidentity (fullyFaithful.map_injective (same.trans (F.map_id X).symm))
 
+/-- Cancel the unit of the theory pseudofunctor in a total isomorphism to detect invertibility of a
+fiber edge in Theorem 8.12, step 2. -/
 private theorem fiberMap_isIso
     {I : Type i} [Category.{hi} I] (F : TheorySemantics.{i,hi,a,ha} I)
     (t : I) {X Y : F.obj ⟨op t⟩} (f : X ⟶ Y)
@@ -37,6 +43,8 @@ private theorem fiberMap_isIso
   letI : IsIso (f ≫ unit.inv) := same ▸ (inferInstanceAs (IsIso state.hom))
   exact IsIso.of_isIso_comp_right f unit.inv
 
+/-- Cancel the common unit in equal total state maps to distinguish fiber morphisms in the
+comparison of Theorem 8.12, step 2. -/
 private theorem fiberMap_injective
     {I : Type i} [Category.{hi} I] (F : TheorySemantics.{i,hi,a,ha} I)
     (t : I) {X Y : F.obj ⟨op t⟩} {f g : X ⟶ Y}
@@ -49,6 +57,8 @@ private theorem fiberMap_injective
       ← Cat.Hom.toNatIso_inv, unit] using state
   exact (cancel_mono unit.inv).mp same
 
+/-- Use full faithfulness of constant copying over the integers for the full Boolean theory to test
+the edge and flip of Definition 8.11. -/
 private def copiedFaithful := SHIGURE.Copying.constantCopyingModelFullyFaithful
   CopyingBooleanRelationContext.oldTheory ℤ
 
@@ -57,6 +67,8 @@ theorem copyingCollapse_noninvertible : ¬ IsIso copyingCollapse :=
   mapNoninvertible nativeCopied copiedFaithful CopyingBooleanRelationContext.nativeCollapse
     CopyingBooleanRelationContext.nativeCollapse_noninvertible
 
+/-- The theory fiber inclusion reflects isomorphisms, so the noninvertible copied collapse gives a
+total edge as allowed in Definition 8.11. -/
 private theorem originalH_noninvertible : ¬ IsIso originalH := by
   intro h
   exact copyingCollapse_noninvertible
@@ -67,6 +79,8 @@ theorem originalPrimitiveEdge_noninvertible :
     ¬ IsIso (primitive.val.diagram.edge WalkingParallelPairHom.left) :=
   originalH_noninvertible
 
+/-- When a source automorphism fixes an edge by precomposition, functoriality gives the naturality
+square needed in Definition 8.11. -/
 private theorem mappedCollapseSquare
     {C : Type c} [Category.{hc} C] {A : Type x} [Category.{hx} A]
     (F : C ⥤ A) {X : C} (H : X ⟶ X) (e : X ≅ X) (comm : e.hom ≫ H = H) :
@@ -74,6 +88,8 @@ private theorem mappedCollapseSquare
   change F.map H ≫ 𝟙 _ = F.map e.hom ≫ F.map H
   rw [Category.comp_id, ← F.map_comp, comm]
 
+/-- Use the same invariant edge on both branches and the identity at the target to build a diagram
+automorphism for (8.2). -/
 private def mappedParallelPairComparison
     {C : Type c} [Category.{hc} C] {A : Type x} [Category.{hx} A]
     (F : C ⥤ A) {X : C} (H : X ⟶ X) (e : X ≅ X) (comm : e.hom ≫ H = H) :
@@ -82,6 +98,8 @@ private def mappedParallelPairComparison
     (F.mapIso e) (Iso.refl (F.obj X)) (mappedCollapseSquare F H e comm)
     (mappedCollapseSquare F H e comm)
 
+/-- Compose Boolean copying with the theory fiber inclusion to interpret the source flip in the
+total category of Theorem 8.12, step 2. -/
 private abbrev originalMeaning := nativeCopied ⋙ originalFiber
 
 /-- The independent original comparison flips the source and fixes the target. -/
@@ -89,12 +107,16 @@ def originalDiagramFlip : diagram ≅ diagram :=
   mappedParallelPairComparison originalMeaning CopyingBooleanRelationContext.nativeCollapse
     CopyingBooleanRelationContext.nativeFlip CopyingBooleanRelationContext.nativeFlip_collapse
 
+/-- For the whole shape fixed in Definition 8.11, use the inverse diagram automorphism as a second
+identification of the same diagram. -/
 private abbrev changeFixedMark
     {J : Type c} [Category.{hc} J] {A : Type x} [Category.{hx} A]
     (D : J ⥤ A) (β : D ≅ D) : DiagramCompletion (𝟭 J) D :=
   diagramCompletionObj (𝟭 J) D D
     (Functor.isoWhiskerLeft (𝟭 J) β.symm ≪≫ Functor.leftUnitor D)
 
+/-- Compare the two identifications in (8.2) by cancelling the chosen automorphism with its inverse
+at each fixed vertex. -/
 private def compareFixedMark
     {J : Type c} [Category.{hc} J] {A : Type x} [Category.{hx} A]
     (D : J ⥤ A) (β : D ≅ D) :
@@ -117,6 +139,8 @@ def flippedCompletion : DiagramCompletion (𝟭 WalkingParallelPair) diagram :=
 def originalComparison : completion ⟶ flippedCompletion :=
   compareFixedMark diagram originalDiagramFlip
 
+/-- Faithful copying and injectivity of the theory fiber inclusion detect the nontrivial source
+component of the comparison in (8.2). -/
 private theorem sourceFlip_nonidentity :
     originalMeaning.map CopyingBooleanRelationContext.nativeFlip.hom ≠ 𝟙 vertex := by
   intro h

@@ -55,8 +55,8 @@ theorem evaluatedGroupoid_point {A : Type*} [Groupoid A]
   exact evaluatedBijection_obj e bij ev V _
 
 
-/-- API for Corollary 8.9. Return the point bijection together with
-its actual projection to the independent endpoint. -/
+/-- Point comparison for Corollary 8.9. A bijection on objects and the given record projection
+identify the independent record underlying each transported solution. -/
 def pointsOverRecords {A : Type*} (i : A ≃ EvaluatedFiber ev V)
     (record : A → X) (h : ∀ p, (i p).fst = record p) :
     {j : A ≃ EvaluatedFiber (e.inverse ⋙ ev) V //
@@ -64,8 +64,8 @@ def pointsOverRecords {A : Type*} (i : A ≃ EvaluatedFiber ev V)
   ⟨i.trans (evaluatedBijection e bij ev V),
     fun p => evaluatedPoint_record e bij ev V i p (record p) (h p)⟩
 
-/-- API for Corollary 8.9. Read a point in the original evaluated
-fiber with the two equalities to its groupoid and point presentations. -/
+/-- Compatibility lemma for Corollary 8.9. Agreement at one input lets the groupoid equivalence and
+the point bijection name the same transported solution. -/
 def groupoidOverPoints {A : Type*} [Groupoid A]
     (g : A ≌ EvaluatedFiber ev V) (i : A ≃ EvaluatedFiber ev V)
     (p : A) (h : g.functor.obj p = i p) :

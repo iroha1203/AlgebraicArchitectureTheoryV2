@@ -9,6 +9,8 @@ open NativeDecoratedTransport PrimitiveDiagramCoefficientContextExamples
 open SingletonCompletionSelectorData
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- Inherit inverses from the full subcategory of admitted decorated records for strictification at
+the base after Theorem 8.12. -/
 private noncomputable local instance exactAnchorAdmittedGroupoid :
     Groupoid (admitted.obj (.mk anchor.base)) :=
   @Groupoid.ofIsGroupoid
@@ -19,9 +21,13 @@ private noncomputable local instance exactAnchorAdmittedGroupoid :
         ((data retainedRecords).decoration anchor.base)) from
         retainedAdmitted anchor.base).FullSubcategory)))
 
+/-- Transport the fixed parallel pair along the anchor's own structure arrow to match the
+coefficient unit in Theorem 8.12, step 5. -/
 private abbrev anchorFixed :=
   diagram ⋙ (meaning.map (anchor.arrow anchor.base).toLoc).toFunctor
 
+/-- Pair the base readout with a strictly fixed completion of the whole parallel pair while
+retaining the record as required after Theorem 8.12. -/
 private abbrev AnchorDisplay :=
   OriginalDiagramGivenStrictDisplay (𝟭 WalkingParallelPair) anchorFixed (readout.app anchor.base)
 
@@ -30,9 +36,13 @@ private def anchorStrictification : AnchorDisplay ≌ endpoints.obj (.mk anchor.
   originalDiagramGivenStrictification (𝟭 WalkingParallelPair) anchorFixed
     (readout.app anchor.base) Function.injective_id
 
+/-- Read the copied relation on the endpoint recovered by strictification, as required by the
+evaluation in Construction 8.8. -/
 private def anchorStrictEvaluation : AnchorDisplay ⥤ Discrete Bool :=
   (Equivalence.functor anchorStrictification) ⋙ anchorEvaluation
 
+/-- Form (8.1) on the fully fixed display at the base using the original discrete Boolean selector.
+-/
 private abbrev AnchorStrictConditional :=
   CategoricalPullback anchorStrictEvaluation anchorSelector
 
@@ -47,6 +57,8 @@ private def restoreEvaluatedPoint
     CategoricalPullback (e.functor ⋙ evaluation) selector :=
   ((nativeJointEvaluatedPresentation e evaluation selector).inverse).obj point
 
+/-- Restore the original true selection through the strictification equivalence after Theorem 8.12
+to obtain a strict source point. -/
 private def restoredAnchorPoint : AnchorStrictConditional :=
   restoreEvaluatedPoint anchorStrictification anchorEvaluation anchorSelector
     (readAnchorConditional actualSourcePositive)
@@ -55,6 +67,8 @@ private def restoredAnchorPoint : AnchorStrictConditional :=
 def actualStrictSourcePositive : sourceFiber jointStrictFamily.2 anchor.base :=
   restoredAnchorPoint
 
+/-- Given a presentation equivalence, map a comparison of selected points by the inverse equivalence
+induced on (8.1). -/
 private def restoreEvaluatedComparison
     {S : Type u} {C : Type v} {E : Type w} {W : Type x}
     [Category.{hu} S] [Category.{hv} C] [Category.{hw} E] [Category.{hx} W]
@@ -63,6 +77,8 @@ private def restoreEvaluatedComparison
     restoreEvaluatedPoint e evaluation selector p ⟶ restoreEvaluatedPoint e evaluation selector q :=
   ((nativeJointEvaluatedPresentation e evaluation selector).inverse).map f
 
+/-- Use the same strictification with the inverse flip as fixed identification to restore the second
+true point of (8.1). -/
 private def restoredFlippedPoint : AnchorStrictConditional :=
   restoreEvaluatedPoint anchorStrictification anchorEvaluation anchorSelector flippedAnchorConditional
 
@@ -70,6 +86,8 @@ private def restoredFlippedPoint : AnchorStrictConditional :=
 def actualStrictSourceFlipped : sourceFiber jointStrictFamily.2 anchor.base :=
   restoredFlippedPoint
 
+/-- Lift the comparison of the two fixed identifications in (8.2) with its common true witness to
+the strict base display. -/
 private def restoredAnchorGamma : restoredAnchorPoint ⟶ restoredFlippedPoint :=
   restoreEvaluatedComparison anchorStrictification anchorEvaluation anchorSelector anchorGamma
 
@@ -92,6 +110,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 universe a ha v hv
 
+/-- For Theorem 8.12, step 5, send an object along the coefficient arrow before applying the
+supplied family comparison at the target. -/
 private def transportObject
     {F : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{ha,a}}
     {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
@@ -117,6 +137,8 @@ def actualStrictJointPositive :=
 theorem actualStrictJointPositive_witness :
     actualStrictJointPositive.snd = Discrete.mk true := rfl
 
+/-- Transport a comparison by the same coefficient and context functors as its endpoints to test
+naturality in Theorem 8.12, step 5. -/
 private def transportComparison
     {F : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{ha,a}}
     {G : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{hv,v}}
