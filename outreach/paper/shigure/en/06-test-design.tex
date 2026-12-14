@@ -230,8 +230,9 @@ Amounts (Gwei) & Distinct pairs & Presence & Count & Locations & Min.\ edit & Or
 With $1, 3$~Gwei there are $49$ distinct increment pairs, and every fiber
 determines the minimal edit while $13$ fibers leave the original configuration
 undetermined. Checking the $64$-configuration table in ArchSig confirmed that
-the increment pair decides whether each item's per-path credit count is $0$ or
-$2$, while full switch values cannot be recovered~[2].
+the increment pair decides each item's per-path credit count ($0$, $1$, or $2$,
+checked via the predicates $=0$ and $=2$), while full switch values cannot be
+recovered~[2].
 
 With $1, 2$~Gwei, anomalies are always detected, yet six increment
 pairs---including $(2,2)$ from \S\ref{sec:6.1}---split on the anomaly count.
@@ -563,7 +564,8 @@ tight, so all $T_j$ are equal and every point of the box occurs exactly once.
 Consider points on the $j$th coordinate axis (arbitrary increment in test $j$
 and $0$ in all other tests). Since amounts and counts are nonnegative, any item
 with positive amount in another test must have count $0$ and cannot vary. There
-are $3^m$ points on the axis and only $3$ choices per item, so at least $m$
+are $3^m$ points on the axis and only $3$ choices per item, so (since
+injectivity excludes all-zero columns) at least $m$
 items must appear exclusively in row $j$. Across all $k$ rows this accounts for
 all $km=n$ items; hence each item appears in exactly one row, whose weights are
 uniquely ternary by Lemma~\ref{lem:6.3}.

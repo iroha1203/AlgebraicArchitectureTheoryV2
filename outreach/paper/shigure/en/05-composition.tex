@@ -125,7 +125,7 @@ Let the two scopes be $U_1,U_2$ with local solution sets $S_1,S_2$, and let
 $r_1,r_2$ be the maps reading the overlap values into a common codomain $Y$. We
 write the correspondence just verified as
 \[
-S_{U_1\cup U_2}\ \simeq\ S_1\times_Y S_2
+S_{U_1\cup U_2}\ \cong\ S_1\times_Y S_2
 =\{(s_1,s_2)\in S_1\times S_2\mid r_1(s_1)=r_2(s_2)\}.
 \]
 The right-hand side is the \textbf{fiber product}. Once one side chooses a
@@ -345,7 +345,7 @@ When all candidate edges are permitted, any values specified on overlap
 vertices can be extended by $0$ to one side. Then $d^0C^0(W)$ lies inside the
 denominator of Theorem~\ref{thm:5.2}, so we may quotient by it first to obtain
 \[
-\Omega \simeq
+\Omega \cong
 \frac{H^1(W)}{\mathrm{im}\,H^1(U_1)+\mathrm{im}\,H^1(U_2)},
 \]
 where the images are those of restriction to the overlap. That is, we first
@@ -394,9 +394,8 @@ groupoid of triples with specified overlap isomorphism is an equivalence.
 
 \subsection*{An unextendable isomorphism actually occurs}
 
-Return once more to starting from configuration $V$ (crediting only on replay)
-with only $C$ permitted. Fix the start and end vertices and the specification
-edge $R$, while leaving the midpoint $m$ unfixed. Let $U_1$ contain the
+Returning to the configuration-$V$ example above (only $C$ permitted, with
+$s$, $t$, and $R$ fixed and $m$ unfixed), let $U_1$ contain the
 generation face and $U_2$ the replay face (see Figure~\ref{fig:4.2} in
 Chapter~\ref{chap:4}). The overlap contains $C$, $R$, and the three vertices,
 with no faces.
@@ -723,8 +722,9 @@ version, intermediate violations depend on the order.
 
 Let us trace this difference backward with the recurrence above. To reach $GV$
 in $j\ge 1$ steps, start from $K_j=\{GV\}$. If no violations are allowed,
-$P_i=\{C,GV\}$. Moving from $C$ requires three flips, and flipping one site of
-$GV$ leaves $GV$, so $K_{j-1}=\varnothing$ and $C\notin K_0$ for any number of
+$P_i=\{C,GV\}$. Moving from $C$ requires three flips, and the only state in
+$P_i$ reaching $GV$ in at most one flip is $GV$ itself, so $K_{j-1}=\{GV\}$
+(and inductively $K_i=\{GV\}$ for all $i$) and $C\notin K_0$ for any number of
 steps. Allowing up to one violating path at intermediate stages instead yields
 $G\in K_2$, $CG\in K_1$, and $C\in K_0$ starting from $K_3=\{GV\}$.
 

@@ -899,9 +899,11 @@ gives $-1$; replay stays $1$), chosen so $\alpha_i-\beta_i=b_i$:
 \begin{itemize}
 \item At the $k$ positions with $|b_i|=2$, move in opposite directions in the
   two histories ($k$ flips each).
-\item At positions with $|b_i|=1$, move in only one history; since there are at
-  most $2(w-k)$ such positions, each history receives at most $w-k$ flips. Leave
-  all other items unchanged.
+\item At positions with $|b_i|=1$, split them between the two histories so that
+  each position moves in only one history (at most $w-k$ assigned to the first
+  via $(\alpha_i,\beta_i)=(b_i,0)$ and the remaining at most $w-k$ to the
+  second via $(0,-b_i)$); since there are at most $2(w-k)$ such positions, each
+  history receives at most $w-k$ flips. Leave all other items unchanged.
 \end{itemize}
 If no $+1$ occurs, negate $b,\alpha,\beta$ beforehand. Since
 $\sum a_i(\alpha_i-\beta_i)=0$, the final readings match, while any position
@@ -945,7 +947,7 @@ least $n(n+1)(n+2)/12$.
 
 \emph{Upper bound.} The Sidon condition alone is insufficient: $1,4,6$ has
 distinct 2-sums yet $1+1+4=6$. We must also exclude $a_i=a_j+a_k$ and
-$a_i=a_j+a_k+a_\ell$. For $n\ge 2$, choose a prime $p$ with $n<p\le 2n$
+$a_i=a_j+a_k+a_\ell$ (with indices not necessarily distinct). For $n\ge 2$, choose a prime $p$ with $n<p\le 2n$
 (Bertrand's postulate~\cite{Ramanujan19}), and let $r_i$ be the least
 nonnegative remainder of $i^2\bmod p$ for $i=0,\ldots,n-1$. Adapting the
 Erd\H{o}s--Tur\'an Sidon construction $2pi+r_i$~\cite[\S3.5]{OBryant04} (there
@@ -1068,8 +1070,9 @@ right-congruence argument~\cite{Kozen} adapted to track current state and
 multiple post-hoc queries.
 
 Applying this to $n$ items shows that even if the sole final query is ``how many
-(item, path) pairs ever double-credited?'', \textbf{online updating still
-requires at least $2n$ bits in addition to the current configuration:} for any
+(item, path) pairs ever double-credited?'', \textbf{even when the current
+configuration is known, online updating still requires at least $2n$ bits of
+auxiliary history state:} for any
 two distinct subsets produced at all-C as in Theorem~\ref{thm:10.9}, picking a
 pair in one subset but not the other and running excursions on all remaining
 $2n-1$ pairs separates the final counts into $2n$ and $2n-1$. Once execution is

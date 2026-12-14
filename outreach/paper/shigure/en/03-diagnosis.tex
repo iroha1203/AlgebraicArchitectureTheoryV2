@@ -1,4 +1,4 @@
-\chapter*{Summary of Part II}
+\chapter*{Overview of Part II}
 
 In Part~I, using the geometric framework of SHIGURE and ArchSig, we diagnosed
 the missing credit in Geth withdrawal processing and derived two repair plans
@@ -763,10 +763,11 @@ allowing selection of the permitted target requiring fewer edits.
 
 \textbf{Flip.} The two flip sets from the proof of Theorem~\ref{thm:3.5} are
 complements of each other and therefore have different cardinalities. Two
-placements with the same violating paths share the smaller flip set contained in
-$M$. Conversely, flipping a given subset starting from the two conforming
-placements yields two complementary candidates, which have the same violating
-paths.
+placements with the same violating paths have the same pair of complementary
+flip sets, and hence share the unique minimum-cardinality flip set among those
+contained in $M$. Conversely, flipping a given subset starting from the two
+conforming placements yields two complementary candidates, which have the same
+violating paths.
 
 \textbf{Bulk overwrite.} If the values outside $M$ match, the same target values
 can be written inside $M$. When both $M$ and $\mathcal{E}\setminus M$ are
@@ -813,6 +814,6 @@ Source~[1]. The example with a normal transaction is taken from the
 cited in Chapter~\ref{chap:2}, Source~[2].
 
 \noindent\textbf{[3]} Inputs and outputs used for diagnosis and observation
-selection (\texttt{claims.md}, Chapter~2 computation and reproduction
+selection (\texttt{claims.md}, Chapter~\ref{chap:2} computation and reproduction
 materials). The aggregation script (\texttt{geth/analyze.py}) compares verdicts
 derived from measured final balances against ArchSig verdicts.

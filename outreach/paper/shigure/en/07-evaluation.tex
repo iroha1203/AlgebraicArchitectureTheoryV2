@@ -281,8 +281,9 @@ decision was the Q4 solve whose two proposals were carried into Q5. Similarly,
 $9{,}360$ reused observations were concentrated in Q9 re-verification; excluding
 Q9, observation reuse is $1{,}189 / 12{,}133$ ($9.80\%$). Because these counts
 include re-executed items for re-verification, reuse rates do not measure
-savings in runtime or effort. Details of the $26{,}719$ individual records and
-reconciliation checks appear in \S\ref{sec:B.2} of Appendix~\ref{app:B}. What
+savings in runtime or effort. Details of the $26{,}719$ individual records (including the $2$ Q1 Laws excluded
+from the table denominator) and reconciliation checks appear in \S\ref{sec:B.2}
+of Appendix~\ref{app:B}. What
 counts as informing a decision is a post hoc classification; reproducing the
 counts does not by itself validate the taxonomy.
 
@@ -314,8 +315,9 @@ recompute from the saved columns.
 Next, we retained the subspace of achievable changes for each permitted scope.
 By Proposition~\ref{prop:4.9}, for any right-hand side $o=(o_G,o_V)=(Dr,Ds)$ it
 suffices to check which of $o_G$, $o_V$, and $o_G-o_V$ vanish. Adding $160$
-trials with ratios $(0,0),(2,2),(2,0),(0,1),(1,2)$ to the $336$ above realized
-all five distinct feasibility profiles. Across all $496$ cases, this test
+trials with ratios $(0,0),(2,2),(2,0),(0,1),(1,2)$ ($5\text{ ratios}\times
+2\text{ proposals}\times 8\text{ scopes}\times 2\text{ withdrawal inputs}$) to
+the $336$ above realized all five distinct feasibility profiles. Across all $496$ cases, this test
 agreed with both ArchSig's first-order computation and an independent linear
 algebra rank check (comparing coefficient and augmented matrix ranks over
 $\mathbb{Q}$)~[6].
@@ -493,7 +495,7 @@ Verification input & Item $i$ amount (Gwei, 0-based) & Recipient \\
 \midrule
 \endhead
 Split recipients & $17+i^2+2i$ & Account~2 iff $i\equiv 1\pmod{3}$ \\
-With transaction & Same as above & Swap the two accounts above \\
+Swapped, with transaction & Same as above & Swap the two accounts above \\
 Repeated recipient & Cycling $8, 9, 10, 11$ & Account~1 \\
 Positive head only & $37$ for item~0, $0$ for rest & Account~1 \\
 \bottomrule
@@ -546,7 +548,8 @@ paths agree on the wrong balance. Implementation comparisons matched this exact
 breakdown (though equal balances alone do not in general prove equal state
 roots).
 
-With only item~0 positive ($37$~Gwei), item~1 never affects balances, giving
+With only the first item (index~$0$) positive ($37$~Gwei), the second item
+(index~$1$) never affects balances, giving
 $2\times 8=16$ matches with the introduction version and $(4-2)\times 8=16$
 path-only agreements. Across all $8^{16}$ configurations for $16$ items,
 $2\times 8^{15}$ would pass the head-only check; the $20$ in the table reflects
@@ -555,7 +558,7 @@ our $72$-configuration sample.
 \subsection*{One configuration where the verdict changes three times}
 
 On $16$ items, path-only agreement rose from $2$ to $3$ solely on the repeated
-recipient input. Extracting that extra configuration revealed item~0 was $GV$
+recipient input. Extracting that extra configuration revealed the first item (index~$0$) was $GV$
 with $12$ anomalous items overall~[5].
 
 \begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}L@{}}
@@ -783,8 +786,8 @@ Base-$7$ & 5,538,821,761,600 & 94.60 & 93.43 \\
 \bottomrule
 \end{xltabular}
 
-Across all $3\times 72=216$ runs, adding entry measurement left final increment
-pairs unchanged. Timing ranges overlapped with no consistent trend across
+Across all $3\times 72=216$ scheme--configuration pairs, adding entry
+measurement left final increment pairs unchanged. Timing ranges overlapped with no consistent trend across
 amount magnitudes, though input/output formatting lengths vary so the effect
 cannot be declared strictly zero.
 
