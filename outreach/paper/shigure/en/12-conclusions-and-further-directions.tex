@@ -22,7 +22,7 @@ In two cases where Go source code was edited directly, post-repair outputs likew
 Tracing backward the condition that a common repair survives across all candidates consistent with the same observed value (Proposition~\ref{prop:1.15}) determines from theory which test inputs and observations suffice to direct repair.
 In the Geth withdrawal model, when the final balance increments of both paths are read once each, we proved that the amount sequences that always identify the anomaly count coincide with those that specify the minimum-cost signed edit, and that the minimum total amount for $n$ items is $(3^n - 1)/2$ Gwei (Theorem~\ref{thm:6.2}).
 Aggregated testing (packing 16 items into a single block) substantially shortened Geth test execution time ($7.56\times$ speedup on the first run).
-Meanwhile, the benefit of impact-based partial re-verification depends on the propagation scope of a change, and ``local elimination''---re-solving only the changed part---preserved identical verdicts while reducing re-solved rows from 128 to 2 (64 parts), yet took longer in total wall-clock time than solving the full system in one pass (Section~\ref{sec:7.5}, Tables~3--5).
+Meanwhile, the benefit of impact-based partial re-verification depends on the propagation scope of a change, and ``local elimination''---re-solving only the changed part---preserved identical verdicts while reducing re-solved rows from 128 to 2 (64 parts), yet took longer in total wall-clock time than solving the full system in one pass (Section~\ref{sec:7.5}, Tables~\ref{tab:7.3}--\ref{tab:7.5}).
 
 \subsection*{Changing the subject reveals the hidden assumptions of the original software}
 

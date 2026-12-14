@@ -39,8 +39,10 @@ python3 outreach/paper/_tools/paper.py check outreach/paper/shigure/paper.json -
   scripts, and auxiliary Lean files) are packaged in the companion Zenodo
   deposit and referenced by their archive-relative paths in `\texttt{...}`
   (documented in Preliminaries Section P.4 and Appendix B). Once the Zenodo
-  record DOI is minted, add the DOI link in Appendix B (`appendix-b-reproduction.tex`)
-  and `00-notation.tex` before uploading the final source bundle to arXiv.
+  record DOI is minted, add the DOI link in `00-notation.tex` (Section P.4),
+  `appendix-a-lean-correspondence.tex` (Section A.3), and
+  `appendix-b-reproduction.tex` (opening paragraph) before uploading the final
+  source bundle to arXiv.
 
 ## Conventions (aligned with Rising Sea)
 

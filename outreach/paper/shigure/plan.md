@@ -367,7 +367,7 @@ arXiv 版 PDF に相対ファイルリンクを埋め込むとリンク切れに
 1. **Zenodo で DOI を事前予約（Reserve DOI）する。**
    新規デポジット作成画面で「Reserve DOI」を押し、公開前に version DOI（`10.5281/zenodo.XXXXXXX`）を確定させる。
 2. **確定した Zenodo DOI を TeX に反映し、最終ビルドとパッケージ化を行う。**
-   [en/00-notation.tex](en/00-notation.tex)（P.4）および [en/appendix-b-reproduction.tex](en/appendix-b-reproduction.tex)（冒頭）の `companion Zenodo deposit` に `\href{https://doi.org/10.5281/zenodo.XXXXXXX}{...}` を追記し、以下を実行する。
+   [en/00-notation.tex](en/00-notation.tex)（P.4）、[en/appendix-a-lean-correspondence.tex](en/appendix-a-lean-correspondence.tex)（A.3）、および [en/appendix-b-reproduction.tex](en/appendix-b-reproduction.tex)（冒頭）の `companion Zenodo deposit` / `companion Zenodo reproduction deposit` に `\href{https://doi.org/10.5281/zenodo.XXXXXXX}{...}` を追記し、以下を実行する。
    ```bash
    python3 outreach/paper/_tools/paper.py check outreach/paper/shigure/paper.json
    python3 outreach/paper/_tools/paper.py build outreach/paper/shigure/paper.json --out .tmp/paper-shigure-release
