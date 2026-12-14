@@ -180,13 +180,13 @@ Thm.~\ref{thm:4.7} \\
 Prop.~\ref{prop:4.9} \\
 \addlinespace[5pt]
 \textbf{Frozen degrees of freedom} \newline {\small\color{black!62}Math (this paper; partly Lean)} &
-\textbf{Exact three-way conservation law.} In a finite linear repair model over all globally repairable requirements, restricting the scope splits the frozen freedom $\dim(C^1/C_M^1)$ exactly into lost re-identifications $\dim(C^0/C_M^0)$, lost repair classes $\dim H^1-\dim H_M^1$, and the minimum observations $m_{\mathrm{dec}}(M)$ newly required to decide feasibility. &
+\textbf{Exact three-way conservation law.} In a finite linear repair model over all globally repairable requirements, restricting the scope splits the frozen freedom $\dim(C^1/C_M^1)$ exactly into lost re-identifications $\dim(C^0/C_M^0)$, lost repair classes $\dim H^1-\dim H_M^1$, and the minimum number of scalar linear measurements $m_{\mathrm{dec}}(M)$ (one arbitrary linear functional per step) newly required to decide feasibility. &
 Thm.~\ref{thm:4.11} \\
 \addlinespace[8pt]
 \multicolumn{3}{@{}l}{\textbf{\color{linkblue}II.\enspace Test design and Geth evaluation (Part~II, Chapters~6--7)}} \\*
 \addlinespace[4pt]
 \textbf{Test design (inverse problem)} \newline {\small\color{black!62}Math / SE (Thm.~\ref{thm:6.2} in Lean)} &
-\textbf{Anomaly counting coincides with minimum-edit repair; entry observation drops ternary to binary.} Toggling three credit sites independently per withdrawal item to one account and reading each path's final increment once, amount sequences deciding the anomaly count coincide with those prescribing a minimum edit, with ternary minimum total $(3^n-1)/2$~Gwei. Adding one entry-balance readout drops the minimum total to binary $2^n-1$~Gwei and recovers the exact configuration. &
+\textbf{Anomaly counting coincides with minimum-edit repair; entry observation drops ternary to binary.} Toggling three credit sites independently per withdrawal item to one account and reading each path's final increment once, amount sequences deciding the anomaly count coincide with those prescribing a minimum-count signed edit, with ternary minimum total $(3^n-1)/2$~Gwei. Adding one entry-balance readout drops the minimum total to binary $2^n-1$~Gwei and recovers the exact configuration. &
 Thm.~\ref{thm:6.2}, \newline Prop.~\ref{prop:6.7} \\
 \addlinespace[5pt]
 \textbf{Reuse of structure} \newline {\small\color{black!62}Measurement (Geth Q1--Q9)} &
@@ -204,7 +204,7 @@ Thm.~\ref{thm:6.2}, \newline Prop.~\ref{prop:6.7} \\
 \multicolumn{3}{@{}l}{\textbf{\color{linkblue}III.\enspace Cross-domain observation, composition, and deformation (Part~III \& App.)}} \\*
 \addlinespace[4pt]
 \textbf{Minimal cyclic clocks} \newline {\small\color{black!62}Math / cross-domain (paper \& comp.)} &
-\textbf{Even clocks compress the ternary bound by a third via the half-turn.} Under a fixed single cyclic readout on $n$ buttons (all ternary states), deciding the fault count needs at least $3^n$ ticks if odd, but only $2\cdot 3^{n-1}$ if even. Minimal designs are completely classified with count $n!\,4^{n-1}\,3^{(n-1)(n-2)/2}$; with $r$ even clocks ($0\le r\le n$), the minimum display count is $2^r 3^{n-r}$. &
+\textbf{Even clocks compress the ternary bound by a third via the half-turn.} Under a fixed single cyclic readout on $n$ buttons (all ternary states), deciding the fault count needs at least $3^n$ ticks if odd, but only $2\cdot 3^{n-1}$ if even. Even minimal designs are completely classified, numbering $n!\,4^{n-1}\,3^{(n-1)(n-2)/2}$ (labeled buttons, modulo the dial); with $r$ even clocks ($0\le r\le n$), the minimum display count is $2^r 3^{n-r}$. &
 Thm.~\ref{thm:8.3}, \newline Cor.~\ref{cor:8.4}, \newline Thm.~\ref{thm:8.5} \\
 \addlinespace[5pt]
 \textbf{Adaptive testing and order} \newline {\small\color{black!62}Math / cross-domain (paper \& comp.)} &
@@ -212,7 +212,7 @@ Thm.~\ref{thm:8.3}, \newline Cor.~\ref{cor:8.4}, \newline Thm.~\ref{thm:8.5} \\
 \S\ref{sec:8.4}, \newline Thm.~\ref{thm:8.7} \\
 \addlinespace[5pt]
 \textbf{Staged migration} \newline {\small\color{black!62}Math / cross-domain (paper)} &
-\textbf{Step width determines both reachable solution islands and measurement cost.} When linear constraints must hold after each step, the per-step change width $w$ determines the reachable subspace $K_w$, and the worst-case minimum number of single linear measurements to decide reachability to any specified target equals $\dim K-\dim K_w$. &
+\textbf{Step width determines both reachable solution islands and measurement cost.} When linear constraints must hold after each step, the per-step change width $w$ determines the reachable displacement subspace $K_w$, and the worst-case minimum number of single linear measurements to decide reachability to any specified target equals $\dim K-\dim K_w$. &
 Thm.~\ref{thm:9.3} \\
 \addlinespace[5pt]
 \textbf{Composition and $\mathrm{Tor}_1$} \newline {\small\color{black!62}Math / cross-domain (degree-1 $\mathrm{Tor}_1$)} &
@@ -224,7 +224,7 @@ Thm.~\ref{thm:9.8} \\
 Thm.~\ref{thm:10.2} \\
 \addlinespace[5pt]
 \textbf{Symmetry (carousel)} \newline {\small\color{black!62}Math / cross-domain (perm.\ roots)} &
-\textbf{Commuting periodic shows exist if and only if the label permutation has an $n$th root.} In a state-transition symmetry model, a show commuting with normal operation and returning after $n$ stations exists if and only if the full-turn label permutation has an $n$th root. &
+\textbf{Commuting periodic shows exist if and only if the label permutation has an $n$th root.} In a state-transition symmetry model, a reversible one-station-per-step show commuting with normal operation and returning after $n$ stations exists if and only if the full-turn label permutation has an $n$th root. &
 Prop.~\ref{prop:10.5} \\
 \addlinespace[5pt]
 \textbf{Post-hoc sign record} \newline {\small\color{black!62}Math / cross-domain (paper)} &
@@ -232,7 +232,7 @@ Prop.~\ref{prop:10.5} \\
 Thm.~\ref{thm:10.8} \\
 \addlinespace[5pt]
 \textbf{Change history (withdrawals)} \newline {\small\color{black!62}Math / SE / meas.\ (modified Sidon)} &
-\textbf{Test cost jumps from quadratic to cubic to exponential as step width grows.} Starting from a version that credits all items in the shared function and reusing one positive-integer amount sequence across inspected versions for one account, the per-version minimum total to track double-credit history via final increment pairs grows as $\Theta(n^2)$, $\Theta(n^3)$, and exponentially for step widths 1, 2, and unrestricted (width~1 also recovers all changes; unrestricted gives a lower bound for double-credit history detection). &
+\textbf{Test cost jumps from quadratic to cubic to exponential as step width grows.} Starting from a version that credits all items in the shared function and reusing one positive-integer amount sequence across inspected versions for one account, the per-version minimum total to track double-credit history via final increment pairs grows as $\Theta(n^2)$, $\Theta(n^3)$, and exponentially for per-step switch-flip widths 1, 2, and unrestricted (width~1 also recovers all changes; unrestricted gives a lower bound for double-credit history detection). &
 \S\ref{sec:10.8}, \newline Thm.~\ref{thm:10.9}-- \newline Cor.~\ref{cor:10.11} \\
 \addlinespace[5pt]
 \textbf{Light-panel trick} \newline {\small\color{black!62}Cross-domain app.\ (ArchSig \& check)} &
