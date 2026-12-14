@@ -1,0 +1,877 @@
+\chapter{Division of Labor, Composition, and Evolution}\label{chap:5}
+
+\section*{Overview of the Chapter}
+
+In Chapter~\ref{chap:4}, we classified repair change scopes and responses to
+specification changes from a single perspective. In this chapter we widen the
+perspective to team development, treating change adoption and integration
+(stage~03 of the development cycle) and staged migration and re-verification
+under specification change (stage~04) within the same geometry.
+
+Even when two developers responsible for the block-generation path and the
+replay path each obtain the correct final balance in their local tests, they
+need not have assumed the same shared function. When choosing where among three
+sites to place the crediting loop, sharing whether the shared function performs
+the credit determines whether the two implementation proposals can be integrated
+into one. Moreover, even when two local repairs can be transformed into each
+other on the overlap alone, freezing constraints on each developer's own site
+can make global agreement impossible, and that contradiction is recovered from
+the discrepancy on the overlap. When integrating concurrent changes, which base
+version received which edits matters: two proposals that each passed the
+withdrawal tests merged cleanly in Git without textual conflicts yet caused
+double crediting after integration. Likewise, during staged migration from the
+pre-EIP-4895 version, whether the same withdrawal list can be passed depends on
+both the code version and the feature activation timestamp.
+
+\section{What must developers share? (Q6)}\label{sec:5.1}
+
+When multiple implementation candidates return the same final balance---such as
+the $C$ and $GV$ proposals obtained in Chapter~\ref{chap:4}---what happens when
+a team divides the implementation work? Suppose the developer responsible for
+block generation delegates crediting to the shared function \texttt{Finalize},
+while the developer responsible for replay performs the credit immediately
+before calling the shared function. Each tests their code against the shared
+function they assumed and obtains the expected final balance. Can the two share
+a single implementation as is?
+
+We first check whether the values brought by the two developers can be used as
+they stand, and then vary how much re-selection is permitted.
+
+\begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}L@{}}
+\toprule
+What we ask of gluing & What we check \\
+\midrule
+\endhead
+Use the two proposals as is & Do the shared values agree? \\
+\addlinespace[3pt]
+Allow choosing other proposals & Is there a value realizable by both sides? \\
+\addlinespace[3pt]
+Allow only isomorphic replacements & Can allowed coordinate changes on each side (e.g., shifting the entry-balance reference) make the values agree? \\
+\addlinespace[3pt]
+Specify the isomorphism linking the two proposals & Can that coordinate change itself be built from each side's coordinate changes? \\
+\bottomrule
+\end{xltabular}
+
+Let us view the two proposals from Chapter~\ref{chap:4} from each developer's
+side. Assume there is a withdrawal with amount strictly greater than $0$, and
+that a crediting loop over the whole list may be placed at three sites. The
+generation developer chooses a binary pair $(c,g)$ and the replay developer
+chooses $(c',v)$, where we write $c$ and $c'$ separately to compare their
+assumptions about the shared function. The local requirements are
+\[
+c+g=1,\qquad c'+v=1.
+\]
+Four pairs of local proposals satisfy both equations.
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Generation assumption $(c,g)$ & Replay assumption $(c',v)$ & Placement preserving both assumptions \\
+\midrule
+\endhead
+$(1,0)$ & $(1,0)$ & $C$ \\
+$(1,0)$ & $(0,1)$ & None (the opening example) \\
+$(0,1)$ & $(1,0)$ & None (only generation credits early) \\
+$(0,1)$ & $(0,1)$ & $GV$ \\
+\bottomrule
+\end{xltabular}
+
+Restricting any global proposal to each developer's pair necessarily makes the
+shared-function coefficients agree. Conversely, if $c=c'$, arranging the three
+values as $(c,g,v)$ yields a unique global proposal satisfying both equations.
+This is \textbf{gluing} in this example. In Chapter~\ref{chap:4} we kept the
+shared variable $c$ uneliminated; here that same value decides whether the two
+proposals can be merged into one.
+
+If the two developers in the opening example report only their final balances,
+every row of the table returns $B+D$ and $B+D$. When each developer sends
+information about their own proposal, if even one of them fails to distinguish
+their two assumptions, gluing feasibility flips while the other's proposal is
+held fixed. Communicating one bit each---whether the shared function credits---suffices
+to decide all four cases.
+
+If a single inspector judges from both reports, entry balances can be sent
+instead of coefficients. For a positive withdrawal with known $B$ and $D$, the
+generation entry balance $B+gD$ determines $g$ and hence $c=1-g$, and similarly
+for replay. Across the four combinations in which each side reports either its
+coefficient or its entry balance, dropping one item from any reporting scheme
+splits the verdict. On the $42$~Gwei example, ArchSig returned these same four
+schemes~[4]. However, if the two developers send values of different kinds, the
+inspector must convert them to the same coefficient before comparing.
+
+\subsection*{Published values versus values that must actually match}
+
+If each developer sent their entire implementation, they could compare their
+assumptions directly, but every internal change would force the other side to
+track it. What we want to know is \textbf{how much internal change can remain
+unannounced}.
+
+We start with gluing in the sense of equality of values. Cover the global
+variables by several parts, allowing overlap, so that every variable is covered
+and every constraint appears together with all variables occurring in it inside
+at least one part. Each developer chooses an assignment satisfying their own
+constraints. If the same value is assigned to every shared variable on the
+overlap, there is a unique global assignment: read each variable's value from
+any part containing it, and check each constraint in a part containing it. This
+is the object-level argument of Theorem~\ref{thm:4.6}, and it holds equally for
+binary values and nonlinear constraints.
+
+The final covering condition matters. If two developers choose $x$ and $y$
+respectively and nobody checks $x+y=1$, both may choose $0$ without conflict on
+shared variables. Checking ``both paths are correct'' separately on generation
+and replay worked because the global requirement was the conjunction (AND) of
+two local requirements.
+
+Let the two scopes be $U_1,U_2$ with local solution sets $S_1,S_2$, and let
+$r_1,r_2$ be the maps reading the overlap values into a common codomain $Y$. We
+write the correspondence just verified as
+\[
+S_{U_1\cup U_2}\ \simeq\ S_1\times_Y S_2
+=\{(s_1,s_2)\in S_1\times S_2\mid r_1(s_1)=r_2(s_2)\}.
+\]
+The right-hand side is the \textbf{fiber product}. Once one side chooses a
+solution, the solutions available to the other side form the fiber over that
+boundary value.
+
+If instead of reading the full boundary we publish only a quotient $q:Y\to Z$,
+we obtain $S_1\times_Z S_2$. Every true global solution remains inside it; the
+problem is that spurious pairs may enter.
+
+\begin{proposition}[Which boundary differences to communicate]\label{prop:5.1}
+Agreement of published values decides gluing exactly if and only if for all
+$b\in r_1(S_1)$ and $b'\in r_2(S_2)$, $q(b)=q(b')$ implies $b=b'$. Moreover,
+suppose the spaces are finite-dimensional over a common field, the local
+solution sets are affine spaces, the restrictions are affine maps, and $q$ is a
+linear map. If at least one pair glues and the achievable boundary values are
+$b_0+L_1$ and $b_0+L_2$, then this condition is equivalent to
+\[
+\ker q\cap(L_1+L_2)=0.
+\]
+When both sides use the same linear map, the minimum number of scalars each
+side must publish is $\dim(L_1+L_2)$.
+\end{proposition}
+
+\begin{proof}
+If two values violate the first condition, picking one preimage of each gives a
+pair that passes on published values yet fails to glue. Conversely, the boundary
+values of any spurious pair necessarily violate the condition. In the affine
+case, pick $b_0$ from a gluing pair. The set of differences between arbitrary
+left and right boundary values is $L_1-L_2=L_1+L_2$. Thus the condition holds
+if and only if $0$ is the only difference killed by $q$. Injectivity on
+$L_1+L_2$ requires the image dimension to be at least $\dim(L_1+L_2)$, which is
+achieved by extending a basis of $L_1+L_2$ to the ambient space and reading the
+coordinates along the original basis.
+\end{proof}
+
+For example, if the left and right movable directions are the horizontal and
+vertical axes of a plane, the only value they can share is the origin. Yet if
+both sides use the same linear map and decide solely by equality of its values,
+both components are still needed: projecting onto a single line allows splitting
+a vector in the kernel into horizontal and vertical components to fabricate a
+spurious match. A protocol in which each side knows the other's movable range
+in advance, reports whether its value is the origin, and checks that
+\emph{both} reports are true is a different problem.
+
+When choosing from finitely many candidate fields, list for each non-matching
+pair the fields on which the two values differ. Any subset of fields hitting
+every such list publishes enough information to let no spurious pair through.
+This comparison only involves pairs that actually occur across the two sides;
+there is no need to add fields merely to distinguish two values that only occur
+on the same side.
+
+Minimality of published fields can also be analyzed with more developers when a
+central inspector judges from the collected reports. Pair each tuple of local
+solutions that glues globally with each tuple that does not. Collecting for
+each pair the fields on which the reports differ, the inclusion-minimal
+publication schemes separating all pairs are the minimal hitting sets of this
+family (Proposition~\ref{prop:3.3}). If even one pair is not separated, the
+verdict splits; if all pairs are separated, every report tuple determines a
+unique verdict. If some pair cannot be separated even by publishing all
+available fields, no scheme from those options suffices.
+
+Consider three developers---two on generation and one on replay---each
+independently choosing between $C$ and $GV$. Among all $8$ tuples, the
+shared-function assumption agrees only when all three choose $C$ or all three
+choose $GV$. If any developer fails to distinguish the two proposals in their
+report, flipping only that developer's choice turns agreement into
+disagreement, so one shared item per developer is required. For a positive
+withdrawal amount there are $8$ choices of coefficient versus entry balance
+across the three developers; for an empty list entry balances do not differ,
+leaving only the single scheme in which everyone reports the shared-function
+coefficient. This comparison reuses the generation-side measurements for both
+generation developers~[4].
+
+\subsection*{Where room to re-select a candidate remains}
+
+Once a mismatch is discovered, the two developers in the opening example might
+be allowed to re-select their proposals. The test above applies to a single
+submitted pair. When is there no gluing pair \emph{among all proposals} held by
+the two sides?
+
+In the affine setting above, drop the assumption of a common $b_0$. Suppose
+each side brings one solution with boundary values $b_1,b_2$. If re-selection
+can move the boundary values by $L_1,L_2$, then the class
+\[
+[b_2-b_1]\in Y/(L_1+L_2)
+\]
+does not depend on the submitted proposals. If this class is $0$, we can write
+$b_2-b_1=l_1-l_2$, so shifting the left by $l_1$ and the right by $l_2$ makes
+them agree; conversely, if they can be made to agree, the class is $0$. Once a
+matching value is reached, the freedom to move both sides together is
+$L_1\cap L_2$. Feasibility of agreement is governed by the sum, and post-agreement
+freedom by the intersection.
+
+In the withdrawal example, if both $g$ and $v$ are free, both sides can move
+$c$ arbitrarily; even if they first bring the second row of the table, one side
+can re-select. If instead $g=0$ and $v=1$ are frozen, both sides lose their
+freedom simultaneously, and the difference between $c=1$ and $c'=0$ remains.
+This is the requirement unrepairable by $C$ alone obtained in \S\ref{sec:4.4}
+by subtracting the two face equations.
+
+\subsection*{How differences between local repairs become a global obstruction}
+
+For instance, starting from configuration $V$ (crediting only on replay) and
+permitting changes only to the shared function $C$, block generation requires
+correction $1$ whereas replay requires correction $0$. On the overlap alone, a
+coordinate shift carries one to the other, yet because changes to $G$ and $V$
+are forbidden, neither developer can realize that shift within their own scope.
+Where in the equations does this deadlock live? A repair is an edge assignment
+canceling defects on faces. Once two developers \emph{cancel the same defect},
+their difference has no defect left; hence the discrepancy on the overlap
+appears one degree lower than the global defect.
+
+Let the whole complex be $X=U_1\cup U_2$ and the overlap be $W=U_1\cap U_2$.
+Assume each part contains both endpoints of every edge it includes and both
+paths of every face it includes, and that the fixed subcomplex is restricted
+from the whole. Permitted candidate edges are likewise fixed globally and
+restricted consistently. We index local choices by part number, writing $h_i$
+for a correction on $U_i$, and suppress $M$ to write $C^j(U_1)$ for permitted
+cochains, with $Z^1(U_1)=\ker(d^1:C^1(U_1)\to C^2(U_1))$. Writing $|_W$ for
+restriction, restricting before applying $d$ agrees with applying $d$ before
+restricting, because every value contributing to an edge or face is readable
+within that part.
+
+Below, we say an edge assignment is \textbf{closed} if it maps to $0$ on every
+face.
+
+Suppose local repairs $h_1,h_2$ exist on the two sides. Subtracting
+$d^1h_1=-\delta|_{U_1}$ and $d^1h_2=-\delta|_{U_2}$ gives
+\[
+z=h_2|_W-h_1|_W,\qquad d^1 z=0.
+\]
+In the configuration-$V$ example (only $C$ permitted), generation $U_1$ has
+correction $h_1=1$ and replay $U_2$ has correction $h_2=0$, so the discrepancy
+on the overlap $W$ is $z=h_2|_W-h_1|_W=-1$. Gluing the submitted proposals as
+is means $z=0$. When re-selection is allowed, we may subtract all differences
+of closed local edge assignments, leaving the quotient space
+\[
+\Omega=
+\frac{Z^1(W)}
+     {Z^1(U_1)|_W+Z^1(U_2)|_W},
+\]
+where the denominator is the sum of the images of restriction. In the
+configuration-$V$ example, the correction on $C$ is uniquely forced on both
+sides ($Z^1(U_1)=Z^1(U_2)=0$), so $z=-1$ survives in $\Omega$. Keeping these
+concrete values $h_1=1$, $h_2=0$, $z=-1$ in mind makes it easier to follow what
+the connecting map and coordinate-change extension do in Theorem~\ref{thm:5.2}
+and the groupoid gluing below.
+
+\begin{theorem}[Defects eliminated on two parts]\label{thm:5.2}
+Under the assumptions above, there is a natural linear isomorphism
+\[
+\partial:\Omega\xrightarrow{\ \sim\ }
+\ker\bigl(H^2(X)\longrightarrow H^2(U_1)\oplus H^2(U_2)\bigr)
+\]
+sending the class of $z$ to the global defect $[\delta]$. Consequently, the
+local solutions can be re-selected to glue if and only if the class of $z$ is
+$0$.
+\end{theorem}
+
+The key to the proof is extending a closed overlap discrepancy $z$ by zero to
+one region (setting all edges outside the overlap to $0$), using the fact that
+the differentials $d^1$ agree on the overlap to glue them into a global face
+defect.
+
+\begin{proof}
+Start with any $z\in Z^1(W)$. Construct permitted edge assignments satisfying
+$a_1|_W-a_2|_W=z$ by placing $z$ on the overlap edges of $U_1$ and $0$
+everywhere else (and $a_2=0$); since no face condition is imposed at this
+stage, this is always possible.
+
+On the overlap, the difference of $d^1a_1$ and $d^1a_2$ is $d^1z=0$. Let $f$ be
+the global face assignment obtained by gluing them, and set $\partial[z]=[f]$.
+Since $f$ lies in the image of $d^1$ on each part, $[f]$ lies in the kernel on
+the right-hand side.
+
+If we change the chosen $a_1,a_2$, the difference from the old choice agrees on
+the overlap and therefore glues to a single global edge assignment $a$. Thus
+$f$ changes by $d^1a$, leaving $[f]$ unchanged. Adding a difference of
+restrictions of closed edge assignments from $U_1$ and $U_2$ to $z$ can be
+absorbed by adding those assignments to $a_1,a_2$, leaving $f$ itself
+unchanged. Hence $\partial$ is well defined on the quotient, and linearity
+follows by applying sums and scalar multiples to the chosen lifts.
+
+Suppose $[f]=0$. Write $f=d^1a$ globally and subtract $a|_{U_1},a|_{U_2}$ from
+$a_1,a_2$; both become closed while their overlap difference remains $z$, so
+$[z]=0$. This proves injectivity.
+
+Conversely, represent an element of the kernel on the right by a face
+assignment $f$. Since its class vanishes on each part, $f|_{U_1}=d^1a_1$ and
+$f|_{U_2}=d^1a_2$ for some permitted $a_1,a_2$. Their overlap difference
+$a_1|_W-a_2|_W$ is closed and maps to $[f]$, proving surjectivity.
+
+Finally, taking $a_1=-h_1$ and $a_2=-h_2$ yields the given overlap difference
+$z$ and glues to $f=\delta$. Applying Theorem~\ref{thm:4.4} globally yields the
+conclusion.
+\end{proof}
+
+A map sending a closed overlap value to a global class one degree higher is
+called a \textbf{connecting map}; here we constructed it directly from lifts on
+the two parts. The proof relied on extending an overlap \emph{edge} assignment
+to one side. Whether vertex relabelings can likewise be extended is the next
+branching point.
+
+\subsection*{Is isomorphism on the overlap sufficient?}
+
+Suppose each side may replace its submitted proposal only by an isomorphic one.
+Making $h_1+d^0b_1$ and $h_2+d^0b_2$ agree requires
+\[
+z=d^0(b_1|_W-b_2|_W).
+\]
+Hence $[z]=0$ in $H^1(W)$ is necessary, and it is also sufficient whenever
+every $b_W\in C^0(W)$ can be written as the difference of restrictions of
+permitted relabelings from the two sides.
+
+When all candidate edges are permitted, any values specified on overlap
+vertices can be extended by $0$ to one side. Then $d^0C^0(W)$ lies inside the
+denominator of Theorem~\ref{thm:5.2}, so we may quotient by it first to obtain
+\[
+\Omega \simeq
+\frac{H^1(W)}{\mathrm{im}\,H^1(U_1)+\mathrm{im}\,H^1(U_2)},
+\]
+where the images are those of restriction to the overlap. That is, we first
+quotient the discrepancy between the two repairs by changes of representation,
+and then by design differences re-selectable on each side.
+
+In the configuration-$V$ example, the issue is whether a coordinate change on
+the overlap extends to each developer's scope. For the concrete values $h_1=1$
+and $h_2=0$, on $W$ alone shifting the midpoint coordinate by $b_W=1$ yields
+$h_1|_W+d^0b_W=1-1=0=h_2|_W$. Let us first build a framework that records the
+specific coordinate transformation carrying one side to the other and verify
+that gluing works when all candidate edges are permitted; in the next
+subsection we see what breaks in configuration $V$ under freezing constraints.
+Pair two local repairs with a relabeling $b_W$ on the overlap sending $h_1|_W$
+to $h_2|_W$, i.e., a triple $(h_1,h_2,b_W)$ satisfying
+\[
+h_2|_W=h_1|_W+d^0b_W.
+\]
+Restricting a global repair to both sides gives equality on the overlap, so we
+can take $b_W=0$. Is every triple with specified $b_W$ isomorphic to one
+arising from a global repair?
+
+Suppose each side moves $h_i$ to $h'_i=h_i+d^0b_i$ via $b_i$. To go from
+$h_1|_W$ to $h'_2|_W$ on the overlap, one may first cross to the other side and
+then change coordinates ($h_1|_W \xrightarrow{b_W} h_2|_W \xrightarrow{b_2|_W}
+h'_2|_W$), or first change coordinates and then cross via the new isomorphism
+$b'_W$ ($h_1|_W \xrightarrow{b_1|_W} h'_1|_W \xrightarrow{b'_W} h'_2|_W$). We
+define $(b_1,b_2)$ to be a morphism between triples when these two relabelings
+themselves coincide. Since composition is additive, the condition is
+\[
+b_W+b_2|_W=b_1|_W+b'_W.
+\]
+Comparing only the effects of both sides on repairs would risk missing
+morphisms differing by automorphisms from Theorem~\ref{thm:4.4}.
+
+When all candidate edges are permitted, extending $b_W$ to one side as $b_1$
+and setting $b_2=0$ gives $b'_W=0$. The shifted local repairs then agree on the
+overlap and glue to a single global repair by Theorem~\ref{thm:4.6}. Thus every
+triple is isomorphic to the restriction of a global repair.
+
+Furthermore, between two triples arising from global repairs we have
+$b_W=b'_W=0$, so the morphism condition reduces to $b_1|_W=b_2|_W$. By
+Theorem~\ref{thm:4.6}, such a morphism also glues uniquely to a global
+morphism. Therefore, restriction from the groupoid of global repairs to the
+groupoid of triples with specified overlap isomorphism is an equivalence.
+
+\subsection*{An unextendable isomorphism actually occurs}
+
+Return once more to starting from configuration $V$ (crediting only on replay)
+with only $C$ permitted. Fix the start and end vertices and the specification
+edge $R$, while leaving the midpoint $m$ unfixed. Let $U_1$ contain the
+generation face and $U_2$ the replay face (see Figure~\ref{fig:4.2} in
+Chapter~\ref{chap:4}). The overlap contains $C$, $R$, and the three vertices,
+with no faces.
+
+\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}p{0.26\linewidth}L@{}}
+\toprule
+Region & Permitted correction on $C$ & Midpoint relabeling \\
+\midrule
+\endhead
+Generation side & Forced to $1$ & $0$ (since edge $G$ is forbidden) \\
+Replay side & Forced to $0$ & $0$ (since edge $V$ is forbidden) \\
+Overlap alone & Arbitrary & Any $b_m$ shifts $C$ by $-b_m$ \\
+\bottomrule
+\end{xltabular}
+
+On the overlap alone, $b_m=1$ carries one correction to the other, and moreover
+$H^1(W)=0$. Yet this relabeling cannot be extended to either side, because the
+freezing conditions on $G$ and $V$ both disappear when looking only at the
+overlap.
+
+What happens in Theorem~\ref{thm:5.2}? Since the correction on $C$ is unique on
+each side, $Z^1(U_1)=Z^1(U_2)=0$, while on the overlap $Z^1(W)=\mathbb{Q}$.
+Hence the discrepancy $z=-1$ survives in $\Omega=\mathbb{Q}$. Globally,
+$H^2(X)=\mathbb{Q}^2/\langle(1,1)\rangle$, and the connecting map sends $z$ to
+the class of $(-1,0)$. Taking the difference of the two components gives $-1$:
+the linear functional whose value on the requirement was $1$ in
+\S\ref{sec:4.4} detects the sign-flipped defect here.
+
+In this example, keeping only the isomorphism class of $C$ on the boundary is
+not enough. If both sides instead fix the midpoint coordinate before handing
+off, then $b_m=0$ on the overlap as well, and the discrepancy becomes visible
+in $H^1(W)=\mathbb{Q}$. With the method of Theorem~\ref{thm:4.6}, which
+preserves which edges on each side are frozen, the contradiction is detected
+without pre-fixing the midpoint. This recovery relies on using the same
+permission rules upon restriction to the two parts and on the linear action of
+corrections~[3].
+
+\section{What happens when separately passing changes are combined? (Q7)}\label{sec:5.2}
+
+In the previous section we matched the \emph{post-change values} each developer
+wished to use. In code review, teams often add \emph{deltas} taken from a
+common base version. If two developers edit disjoint locations, does combining
+their changes preserve the withdrawal requirement?
+
+Take the no-credit version as the common base, where both changes preserve
+passing the withdrawal list. One change adds the loop at $C$, and the other
+adds loops at $G$ and $V$. Each alone satisfies both path requirements. Define
+composition of changes as applying all additions at distinct sites; because the
+edited sites are disjoint, the two changes compose under this rule. Yet the
+combined result is $CGV$, causing double crediting on both paths.
+
+Let us check this algebraically. Let $p$ be the base configuration and
+$d_1,d_2$ be two changes on disjoint sites, where addition is $1$, deletion is
+$-1$, and no change is $0$, with each change applicable to $p$. Disjointness
+ensures $p+d_1+d_2$ is also a binary configuration. If each change alone
+satisfies $A(p+d_j)=t$, linearity gives
+\[
+A(p+d_1+d_2)=A(p+d_1)+A(p+d_2)-A(p)=2t-A(p).
+\]
+Thus the composition still returns $t$ if and only if $A(p)=t$. In our example
+$A(p)=(0,0)$ and $t=(1,1)$, showing that the same deficit was compensated
+twice.
+
+Conversely, a change adding only $G$ and a change adding only $V$ each miss the
+credit on one path in isolation, yet combining them yields $GV$, which
+satisfies the requirement. This corresponds to each developer compensating only
+their own path's deficit under an agreement to keep $C$ at $0$.
+
+We first generated each configuration directly and tested it with Geth's
+withdrawal tests~[1]. We then created four branches from the same no-credit
+version and actually merged pairs in Git~[5]. Neither $C$ with $GV$ nor $G$
+with $V$ had any textual conflict. Withdrawing $42$~Gwei increased both paths
+by $84$~Gwei in the first merge and by $42$~Gwei in the second. On Geth's
+upstream tests, in the first pair both branches passed individually and failed
+after merging; in the second pair both failed individually and passed after
+merging. We checked the same two pairs in ArchSig: individual $G$ and $V$
+branches were given only their own path's requirement, while composed versions
+were always given both paths' requirements. Composing $C$ and $GV$ violated
+both paths, whereas composing $G$ and $V$ satisfied both~[4].
+
+\subsection*{Was a correction double-counted, or did the combination create a new effect?}
+
+Let us generalize slightly why we compare two changes from the same base. Write
+a state as a vector $p$ and its deviation from the requirement as a
+vector-valued function $F(p)$. Assume $p$, $p+d_1$, $p+d_2$, and $p+d_1+d_2$
+are all permitted states comparable under the same input and requirement. Write
+the effect of $d_1$ as $\Delta_{d_1} F(p)=F(p+d_1)-F(p)$, and measure how that
+effect changes after the other change (the interaction or interference of the
+two changes) by
+\[
+I_p(d_1,d_2)=\Delta_{d_1} F(p+d_2)-\Delta_{d_1} F(p).
+\]
+Expanding into values at the four points shows that $I_p(d_1,d_2)$ is symmetric
+in $d_1$ and $d_2$.
+
+\begin{proposition}[Defect after combining two changes]\label{prop:5.3}
+Suppose both changes satisfy the requirement individually. Then
+$F(p+d_1+d_2)=I_p(d_1,d_2)-F(p)$. Hence the combined change satisfies the
+requirement if and only if $I_p(d_1,d_2)=F(p)$.
+\end{proposition}
+
+\begin{proof}
+By definition, $I_p(d_1,d_2)=F(p+d_1+d_2)-F(p+d_1)-F(p+d_2)+F(p)$. Since the
+two middle terms vanish, the claim follows.
+\end{proof}
+
+As long as we only alter the withdrawal placement, $F(p)=A(p)-(1,1)$ is affine,
+so $\Delta_{d_1} F(p)=A(d_1)$ is independent of the base and $I_p(d_1,d_2)=0$.
+Thus what appears after combining two repairs is simply minus the original
+defect. To rebase the second developer's correction onto the new version, one
+re-solves with right-hand side $-F(p)-A(d_1)$. If the first change already
+repaired the whole system, the new right-hand side is $0$, so any further
+change must be chosen from $\ker A$. The space that represented differences
+between equal-balance designs in \S\ref{sec:4.2} reappears here as changes
+still addable after repair.
+
+By contrast, take $F(x,y)=xy$ at base $(0,0)$ with $d_1=(1,0)$ and $d_2=(0,1)$.
+The base and each single change are valid, yet $I_p(d_1,d_2)=1$ and combining
+them violates the requirement. In compositions of operations, whenever an
+earlier stage outputs $x$ and a later stage multiplies it by $y$, changing both
+simultaneously produces this product. The assumption in \S\ref{sec:4.1} fixing
+the linear part is what ruled this out.
+
+If we compute both changes simultaneously as a single first-order variation
+$(\varepsilon,\varepsilon)$, their product vanishes and this effect is
+invisible. Because grouping them into one variable $\varepsilon$ kills the
+cross term via $\varepsilon^2=0$, assigning separate infinitesimal variables
+$\varepsilon,\eta$ to the two directions over the ring
+$k[\varepsilon,\eta]/(\varepsilon^2,\eta^2)$ leaves the interaction visible as
+$\varepsilon\eta\ne 0$. Checking each direction alone does not verify that it
+retains the same effect after the other change.
+
+\subsection*{If every pair of changes passes, can all three be combined?}
+
+\begin{corollary}[Defect first appearing under three changes]\label{cor:5.4}
+Suppose all combinations of three changes $d_1,d_2,d_3$ from a common base $p$
+are applicable. If the base, each single change, and every pairwise combination
+satisfy the requirement, then the defect of combining all three equals
+$\Delta_{d_3}\Delta_{d_2}\Delta_{d_1}F(p)$.
+\end{corollary}
+
+\begin{proof}
+Set $F_J=F(p+\sum_{j\in J}d_j)$ and abbreviate index sets by strings of digits.
+Expanding the three-fold difference gives
+\[
+F_{123}-F_{12}-F_{13}-F_{23}+F_1+F_2+F_3-F_{\varnothing}.
+\]
+By assumption, only the first term remains.
+\end{proof}
+
+For example, consider a three-stage pipeline multiplying input $1$ successively
+by $x,y,z$ and requiring output $0$. Put $F(x,y,z)=xyz$ at the origin, where
+each change sets one coordinate to $1$. Under any two changes, at least one
+stage still multiplies by $0$, so the output is $0$; combining all three yields
+$1$. Feeding these three changes to ArchSig gave $0$ for all quadratic cross
+terms and $1$ for the cubic coefficient~[4]. For this monomial, the coefficient
+of the product of distinct coordinate variables matches the third-order
+difference above. When $F$ is affine---as in withdrawal placements---all
+differences of order two or higher vanish. How high an order of combination
+must be tested depends on the conditions imposed on the operations.
+
+\subsection*{Gluing local designs versus adding edits}
+
+In \S\ref{sec:5.1}, what we matched were the \emph{post-change values} of both
+sides: if both chose to place the same credit at the same site, that value is
+adopted once. In the present section, what we added were two \emph{deltas} at
+different sites. If the developer choosing $C$ was also assuming that $G$ and
+$V$ stay at $0$, their post-change values already disagreed with the developer
+choosing $GV$. ``Not touching a site'' does not mean ``not depending on its
+value.''
+
+This distinction also appears in how requirements decompose. Place the errors
+of the two paths in $Y_G\oplus Y_V$. Suppose the generation change acts only on
+$Y_G$ and the replay change acts only on $Y_V$, each canceling its own
+component. In the affine case, the sum of their effects equals minus the global
+defect. Fixing $C$ while repairing $G$ and $V$ independently is an instance of
+this. The basis for independent composition lies less in which line numbers
+each developer edits than in which requirement components each change's image
+lands in.
+
+\section{From which stage can versions be compared on the same input? (Q8)}\label{sec:5.3}
+
+Comparing two changes from a common base required that the base version be able
+to pass a withdrawal list to both paths. During migration from the pre-EIP-4895
+version, when does this precondition hold?
+
+\subsection*{Aligning versions and timestamps that accept the input}
+
+In the pre-EIP-4895 version, the shared function has no parameter for a
+withdrawal list. The introduction version has this parameter, and the no-credit
+version inherits it. Thus computations moving from the no-credit version to $C$
+or $GV$ can hold the list fixed. Going all the way back to the pre-EIP-4895
+version first requires adding the list representation and plumbing it through.
+Even in versions with the parameter, which values are accepted depends on the
+execution timestamp.
+
+In tests on the introduction version, we fixed the withdrawal activation
+timestamp $T$. For each pair of timestamp and withdrawal list we constructed a
+fresh node, requested block generation, and read the list from the result~[2].
+We distinguished an unset Go slice \texttt{nil} from a set length-$0$ slice
+(``Empty slice'' in the table). Both are also distinguished from the
+pre-EIP-4895 version (lacking the parameter altogether) and from calls
+returning an error. The one-item input specified $42$~Gwei.
+
+\begin{xltabular}{\linewidth}{@{}p{0.26\linewidth}p{0.22\linewidth}p{0.24\linewidth}L@{}}
+\toprule
+Block timestamp & Passing \texttt{nil} & Passing empty slice & Passing one item \\
+\midrule
+\endhead
+$1$~s before $T$ & \texttt{nil} & Empty slice & Error \\
+$T$ & Empty slice & Empty slice & One item \\
+$1$~s after $T$ & Empty slice & Empty slice & One item \\
+\bottomrule
+\end{xltabular}
+
+In the two successful pre-activation cases, the total withdrawal amount is $0$
+in both. The same $0$ suffices for balance calculations, but if one asks
+whether the list was \texttt{nil}, the distinction must be retained. At and
+after $T$, the returned empty slice no longer reveals whether the input was
+\texttt{nil}.
+
+These nine cases called the introduction version's Go methods directly; the
+table shows responses to block-generation requests. Even when a block is
+generated before activation with an empty slice, feeding that block back fails
+validation~[5]. Next, we varied the producing and receiving versions and passed
+actually encoded blocks between them~[5]. All $16$ outcomes are summarized
+below.
+
+\begin{xltabular}{\linewidth}{@{}p{0.28\linewidth}p{0.24\linewidth}rL@{}}
+\toprule
+Producing $\to$ Receiving & Timestamp & Count & Result \\
+\midrule
+\endhead
+Same version (pre $\to$ pre, intro $\to$ intro) & All timestamps & 8 & Replay balance and state root match generation \\
+\addlinespace[3pt]
+Pre $\leftrightarrow$ Intro & $1$~s before $T$ & 2 & Replay balance and state root match generation \\
+\addlinespace[3pt]
+Pre $\to$ Intro & $T$ and $1$~s after $T$ & 2 & Rejected at header check (missing withdrawals root) \\
+\addlinespace[3pt]
+Intro $\to$ Pre & $T$ and $1$~s after $T$ (empty and one-item) & 4 & Rejected (too many header fields to decode) \\
+\bottomrule
+\end{xltabular}
+
+In the six rejected cases execution never runs, so no balance difference is
+defined. What we tested here are two code versions; network-wide migration
+involves additional conditions.
+
+\subsection*{Transporting comparable inputs stage by stage}
+
+From this table we ask how inputs of the pre-EIP-4895 and introduction versions
+should be related. Matching a single zero-total input is easy, whereas whether
+the input was an empty slice or \texttt{nil} becomes unrecoverable from the
+introduction version's output depending on the timestamp. We therefore separate
+what is passed from what we wish to preserve.
+
+Let $X_i$ be the set of input and initial-state pairs accepted at stage $i$,
+and let $R_i\subseteq X_i\times X_{i+1}$ be the relation of pairs that can be
+transported to the next stage. When comparing failure itself, we include failure
+as a response; when comparing balances of successful runs, failed pairs lie
+outside the domain of comparison.
+
+Suppose the first comparison passes an unset list to an intermediate version,
+while the second passes an empty slice to that intermediate version. Even if
+balances agree, if list representation is to be preserved, the two comparisons
+cannot be chained into one migration trace. Across three stages we need the
+\emph{same intermediate state} for both comparisons. Such histories form the
+fiber product
+\[
+R_0\times_{X_1}R_1
+=\{(x_0,x_1,x_2)\mid (x_0,x_1)\in R_0,\ (x_1,x_2)\in R_1\},
+\]
+whose projection to the two endpoints is relation composition. If each stage
+carries an observation $q_i$ into a common codomain such that
+$q_i(x_i)=q_{i+1}(x_{i+1})$ on every permitted adjacent pair, then the endpoint
+observations agree along every history by chaining equalities. Yet this alone
+does not guarantee that any history exists: to claim that a given input can
+always be migrated, existence of a history starting from it must be shown
+separately.
+
+Working backward one stage at a time from the final version, we compute the set
+$K_i$ of starting states that can migrate all the way while satisfying
+intermediate conditions. Let $K_j$ be the set of finally accepted states and
+$P_i$ the condition enforced at stage $i$; then
+\[
+K_i=\{x\in P_i\mid \exists y\in K_{i+1},\ (x,y)\in R_i\}.
+\]
+Any $y$ chosen on the right-hand side can be extended by a history from the
+next stage, and conversely dropping the head of a history leaves a history from
+the next stage; by induction, $K_0$ is the exact set of starting points that
+can reach the end while preserving all conditions. If success is required under
+every external choice, then at least one successor must exist and \emph{every}
+successor must lie in $K_{i+1}$.
+
+\subsection*{Can we migrate between two valid designs using only valid versions?}
+
+Even after list plumbing is complete, a question specific to migration remains.
+Suppose we migrate from $C$ to $GV$ by changing one site at a time, while every
+intermediate version must handle positive withdrawals.
+
+\begin{proposition}[Unavoidable violation in intermediate versions]\label{prop:5.5}
+On three-site binary configurations, flip at most one site per step. Along any
+path from $C$ to $GV$, count the number of violating paths at each intermediate
+version. The minimum over all migration paths of the maximum violation count is
+$1$. Maintaining $0$ violations throughout requires changing three sites in a
+single step.
+\end{proposition}
+
+\begin{proof}
+The only valid configurations are $C$ and $GV$, which differ at all three
+sites. Hence passing through any other configuration causes a violation on at
+least one path. On the other hand, the path
+\[
+C\ \longrightarrow\ CG\ \longrightarrow\ G\ \longrightarrow\ GV
+\]
+has intermediate credit-count pairs $(2,1)$ and $(1,0)$, each violating only
+one path. Any history visiting only valid configurations must take a direct
+step from $C$ to $GV$.
+\end{proof}
+
+Along this path, generation first over-credits once and then replay
+under-credits once; removing $C$ first would instead under-credit both paths
+simultaneously. Even with the same total number of edits to reach the final
+version, intermediate violations depend on the order.
+
+Let us trace this difference backward with the recurrence above. To reach $GV$
+in $j\ge 1$ steps, start from $K_j=\{GV\}$. If no violations are allowed,
+$P_i=\{C,GV\}$. Moving from $C$ requires three flips, and flipping one site of
+$GV$ leaves $GV$, so $K_{j-1}=\varnothing$ and $C\notin K_0$ for any number of
+steps. Allowing up to one violating path at intermediate stages instead yields
+$G\in K_2$, $CG\in K_1$, and $C\in K_0$ starting from $K_3=\{GV\}$.
+
+In ArchSig we tested all four ways of grouping consecutive flips of the three
+edits in the proof into steps: zero violations required width $3$, whereas
+allowing one violating path allowed width $1$~[4]. The lower bound covering all
+paths not enumerated in those candidates is given by Proposition~\ref{prop:5.5}.
+
+In \S\ref{sec:4.2} we joined the two proposals by a straight line satisfying
+the requirement at every point; on that line, only the two endpoints are binary
+configurations. Moreover, if intermediate testing uses only zero-total
+withdrawals, every path passes and this obstruction is invisible. Solutions
+created by specializing input to $0$ (Proposition~\ref{prop:3.2}) must not be
+interpreted as valid once positive withdrawals begin. Here one step is a
+configuration flip; deploying a three-site bundle or pausing and resuming the
+feature lies outside this transition rule.
+
+\section{What must be re-verified after a code change? (Q9)}\label{sec:5.4}
+
+Once restricted to stages accepting the same withdrawal list, predictions from
+a repair proposal can be compared against the behavior of the modified code. We
+trace the two paths in Figure~\ref{fig:2.2} (Chapter~\ref{chap:2}) for $C$ and
+$GV$.
+
+First, fix the post-transaction balance and total withdrawal amount per
+recipient, compute entry balances from the recovery formula of
+Chapter~\ref{chap:4}, and apply the shared-function credit to predict final
+balances. Next, run the crediting loops in that configuration, executing
+generation and replay from independent copies of the state, and re-read entry
+and final balances on both paths. Final balances check conformance to the
+specification; entry balances on positive withdrawals check that crediting
+occurred at the intended site.
+
+On the transaction-bearing input from the opening of Chapter~\ref{chap:3}, we
+compared predictions and measurements on both paths. Since generation and
+replay yielded identical values, the table shows the common values in wei~[1].
+
+\begin{xltabular}{\linewidth}{@{}lrrrrL@{}}
+\toprule
+Config. & Pred.\ entry & Meas.\ entry & Pred.\ final & Meas.\ final & Requirement \\
+\midrule
+\endhead
+$C$ & 12 & 12 & 42,000,000,012 & 42,000,000,012 & Pass \\
+$GV$ & 42,000,000,012 & 42,000,000,012 & 42,000,000,012 & 42,000,000,012 & Pass \\
+$CGV$ & 42,000,000,012 & 42,000,000,012 & 84,000,000,012 & 84,000,000,012 & Violation \\
+\bottomrule
+\end{xltabular}
+
+Even for $CGV$, predictions matched measurements because the model accurately
+predicted double crediting. We therefore separately cross-checked against
+Geth's native withdrawal tests (upstream tests): $C$ and $GV$ passed, while
+$CGV$ failed on balance checks. This example checks separately that the model
+explains implementation behavior and that this behavior satisfies the
+requirement.
+
+\subsection*{What can be predicted from pre-change observations?}
+
+Let $u$ be a combined state of input and implementation, and let the change be
+a partial map $\tau$. Write $q(u)$ for the pre-change record and $r(\tau u)$
+for the post-change value to compare. For example, adding a loop where one
+already exists is inapplicable. We therefore adjoin a symbol $\bot$ (meaning
+``inapplicable'') to the codomain of post-change observations, and write
+$f_\tau$ for the map returning $\bot$ outside the domain of $\tau$ and
+$r(\tau u)$ on its domain.
+
+\begin{proposition}[Observations reusable after a change]\label{prop:5.6}
+From the pre-change record alone, one can correctly predict both whether the
+change is applicable and, when applicable, the post-change observation if and
+only if:
+\begin{enumerate}
+\item the domain of the change is a union of fibers of $q$; and
+\item $r\circ \tau$ is constant on every fiber contained in the domain.
+\end{enumerate}
+In other words, (1)~states returning the same observed value never disagree on
+applicability, and (2)~applicable states returning the same observed value also
+agree on the post-change observation.
+\end{proposition}
+
+\begin{proof}
+The same record can yield only one answer, so $\bot$ cannot mix with actual
+values and actual values must be unique on each fiber. Conversely, under these
+two conditions, assign to each observed value the constant value of $f_\tau$ on
+its fiber. This is Proposition~\ref{prop:1.14} applied to a question that
+includes inapplicability.
+\end{proof}
+
+Consider adding one credit on generation. Before the change, $C$ and $GV$ have
+the same final balance, yet the change is applicable to $C$ and inapplicable to
+$GV$ (which already has $G$), violating condition~(1). Consider instead
+toggling $G$, which is applicable to both: the targets are $CG$ and $V$,
+yielding an over-credit and an under-credit on generation, violating
+condition~(2). If we only want to predict that both targets violate the
+requirement, $C$ and $GV$ need not be distinguished. Changing what we wish to
+predict changes what information must be saved.
+
+\subsection*{Impact of a change and re-verification}
+
+Moving on the same input from configuration $p$ to $p+h$, the model-predicted
+differences in the four readings are
+\[
+(\Delta x,\Delta y,\Delta F_G,\Delta F_V)
+=D(h_G,h_V,h_C+h_G,h_C+h_V).
+\]
+For moving from $C$ to $GV$, $h=(-1,1,1)$ leaves both final balances unchanged
+while changing both entry balances. Deleting only $C$ swaps which values are
+reusable and which change.
+
+This identity clarifies what the model can guarantee. If an observed
+implementation returns the model prediction plus a residual $e_p$, then the
+measured difference carries an additional term $e_{p+h}-e_p$. Having $e_p=0$ in
+the prior version does not imply $e_{p+h}=0$ after the change. To reuse a
+model-invariant value in the implementation, one must either show separately
+that the computation and input producing it were preserved, or re-measure after
+the change. In the table above we took the latter route, retaining both the
+check that entry balances moved and the check that final balances did not.
+
+For example, when migrating from $C$ to $GV$, forgetting to move the credit to
+$V$ leaves generation as planned while replay falls short by $D$. Skipping both
+final-balance checks on the assumption that final balances should not move
+would miss this defect. In Chapter~\ref{chap:7} we compare partial
+re-verification (including impact-scope computation) against full
+re-verification.
+
+Up to here, we chose candidate implementations first and asked what
+observations suffice to verify them and carry them into subsequent changes. In
+the next chapter we reverse the arrow and enter test design (stage~02 of the
+development cycle): when credits may be missing or doubled independently across
+multiple items, can we work backward to design withdrawal amounts so that
+reading each path's final balance once prescribes the minimal repair?
+
+\subsection*{Sources and Reproduction Materials}
+
+\begin{enumerate}
+\item[{[1]}] Generation of the eight configurations (\texttt{geth/variants.py}),
+  two-path test (\texttt{geth/probe\_test.go}), and entry/final balance table
+  (\texttt{geth/\allowbreak{}results/\allowbreak{}balances.csv}, \texttt{transfer}, recipient~a). The
+  upstream test \texttt{TestWithdrawals} (\texttt{geth/\allowbreak{}results/\allowbreak{}upstream.csv})
+  was run separately from the balance measurements.
+\item[{[2]}] Pre-/post-activation comparison test (\texttt{geth/fork\_test.go})
+  and nine outputs (\texttt{geth/\allowbreak{}results/\allowbreak{}fork.txt}), calling
+  \texttt{ForkchoiceUpdatedV2} and \texttt{GetPayloadV2} to check whether the
+  resulting \texttt{Withdrawals} slice is \texttt{nil} and its length.
+\item[{[3]}] Evidence and scope of applicability for local presentation,
+  observation, and gluing (\texttt{claims.md}, Part~II evidence).
+\item[{[4]}] ArchSig computations for published fields, change composition, and
+  staged migration (\texttt{geth/\allowbreak{}composition/\allowbreak{}README.md}).
+\item[{[5]}] Independent branch merges and cross-version block passing between
+  the pre-EIP-4895 and introduction versions
+  (\texttt{geth/\allowbreak{}transitions/\allowbreak{}README.md}).
+\end{enumerate}

@@ -1,0 +1,1222 @@
+\chapter*{Summary of Part III}
+
+In Part~II, using Geth's withdrawal processing as our stage, we followed a
+development cycle---design, test design, implementation and verification, and
+specification change---on a single geometry. In particular, we showed that if
+test amounts are chosen so that the number of anomalies can always be answered,
+then where to add credits and where to remove them is automatically determined
+as well. Why did checking only the count reveal so much? In Part~III we broaden
+the subject from software to rhythms, clocks, cubes, audio sources, linkages,
+and a circular stage, clarifying the conditions under which the relations
+connecting test design, repair with division of labor and migration, and
+specification change with history tracking hold for other subjects, and the
+boundaries where those conditions break.
+
+Consider replacing a single credit with advancing a clock hand by one tick.
+Each button advances the hand by one tick when normal, and by either $0$ or $2$
+ticks every time when faulty. If the press schedule is fixed in advance and
+always determines the number of faults in every state, then it also determines
+which buttons are faulty. On a clock, however, differences of one full turn
+disappear, so whether a faulty button under-advances or over-advances may remain
+undetermined. When a single clock is shrunk to its minimum size, every minimal
+design concentrates this ambiguity on a single button. Moreover, if the first
+clock is read before choosing the next press schedule, a method emerges that
+determines the fault count without pinpointing the faulty positions.
+
+What information must be preserved also depends on what follows repair. Color
+the eight corners of a cube white or black so that a bell rings on every edge
+whose endpoints have different colors. When flipping one corner silences every
+bell, even if that corner cannot be touched, flipping the remaining seven
+corners still works. Can one then move from all-white to all-black without
+making a sound? To keep adjacent corners the same color at every step, all
+eight corners must be flipped at once.
+
+A linkage joining two rods in a straight line satisfies the first-order
+condition to begin moving straight upward. Yet as long as both anchors remain
+fixed, its height cannot change at all. Conversely, there are examples where
+motion can continue everywhere locally, yet one cannot return to the starting
+point. On a circular stage, twins stand opposite each other across the center,
+and a front dial rotates by twice the angle through which they turn. When the
+dial completes one full turn, the two twins have swapped places. In an example
+where the dial moves among four positions, a swap that cannot be told from the
+visit counts of each position is determined solely by the parity of how many
+times a particular interval is crossed.
+
+Withdrawal histories also contain differences that vanish from the final state
+alone. For multiple withdrawal items to the same account, under the condition
+that no other balance changes occur, suppose the same sequence of positive
+integer amounts is used across all inspected versions. Starting from a known
+initial version (for example, one that credits every item in the shared
+function) and restricting changes between adjacent inspected versions to at most
+one site, merely choosing all item amounts to be distinct positive integers
+suffices to recover every change from the sequence of final balance increment
+pairs across both paths. On the other hand, starting from the version that
+credits every item in the shared function and imposing no limit on change width,
+always deciding whether a double credit ever occurred at an arbitrary item and
+path specified afterward in some inspected version requires a total amount that
+grows exponentially in the number of items, and the ternary amount sequence
+achieves this minimum total (though with unrestricted width, even the ternary
+amount sequence cannot recover all individual changes themselves).
+
+Let us preview which conditions of Part~II are varied across the three chapters.
+At the end of each chapter we return to Geth and test the same decisions in the
+implementation.
+
+\begin{xltabular}{\linewidth}{@{}p{0.10\linewidth}p{0.25\linewidth}p{0.34\linewidth}L@{}}
+\toprule
+Chapter & Question carried from Part~II & Examples varying the conditions & What we test back in withdrawals \\
+\midrule
+\endhead
+Ch.~\ref{chap:8} & How much can be decided from observations? & Rhythms retain only aggregates; cards allow up to one wrong answer; clocks wrap sums modulo a full turn; the box makes the operations themselves unknown & Whether to choose the next amounts from the first reading, or to measure the entry \\
+\addlinespace[3pt]
+Ch.~\ref{chap:9} & If each team can repair, can the whole be repaired? & Shadows vary shared variables; bells vary simultaneous change scope; flags vary each side's visible input; audio sources vary coefficients and equation groupings & Conditions for checking shared-function coefficients, and procedures for migrating between valid versions \\
+\addlinespace[3pt]
+Ch.~\ref{chap:10} & Can a change that worked once be continued? & Rods move from first order to second order; twins move from local to a full turn; the carousel moves from single operations to composition & How to choose test amounts according to the number of changes between observed versions \\
+\bottomrule
+\end{xltabular}
+
+\chapter{Geometry of Observation and Identification}\label{chap:8}
+
+\section*{Overview of the Chapter}
+
+In the withdrawal tests of Chapter~\ref{chap:6}, even when the original
+configuration could not be fully recovered, the minimum-edit decision was still
+uniquely determined. This chapter generalizes that phenomenon---which underpins
+test design and the choice of observation conditions (02) in the development
+cycle---and investigates when the required answer agrees across all candidates
+returning the same observed value, using three subjects: rhythms, five cards,
+and clocks. In rhythms, we show that the presence of three consecutive beats can
+be decided even when two beat types remain indistinguishable up to rotation and
+reflection; in five cards, we determine the minimum number of questions needed
+to decide which cards to flip to unify the colors even when at most one answer
+is wrong. For clocks, we prove that any fixed test capable of reading the fault
+count from the sum of three-valued responses also determines the fault
+positions, establish the conditions and minimum display counts for also
+determining the repair direction, and prove that using a 7-tick clock followed
+adaptively by a 3-tick clock decides the fault count without pinpointing the
+fault positions.
+
+Furthermore, in a subject where the transition rules themselves are unknown (the
+red-and-blue button box), we reconstruct a linear model from short records to
+generate the next test input. Finally, we return to Geth's withdrawal processing
+and verify across all 64 configurations that two rounds of testing determine the
+edits, while a single round together with an entry measurement recovers the
+original configuration itself.
+
+\section{Three consecutive beats in a rhythm --- can deciding a property recover the beat type?}\label{sec:8.1}
+
+In the withdrawal model of Chapter~\ref{chap:6}, even after designing the test
+amounts, one could not distinguish whether a normal item was running under the C
+scheme or the GV scheme. Even so, the repair decision ``no change'' was uniquely
+determined. Here we drop the requirement of full state recovery and examine the
+boundary where ``the original state cannot be recovered, yet deciding the
+required property is still determined.'' In software development, this
+corresponds to deciding whether a specific anomaly pattern is present solely
+from aggregate metrics or summary logs without retaining detailed execution
+traces. We first test this boundary on a periodic rhythm.
+
+Suppose we want to know whether three consecutive beats sound anywhere in a
+measure (the presence of a triple-hit). No audio recording remains, but for
+every separation we know how many pairs of beats occur at that distance. If we
+can add one type of three-beat aggregate, does knowing whether a triple-hit
+occurs also determine the original rhythm type?
+
+In Chapter~\ref{chap:6}, even when test amounts were changed, the C scheme
+(crediting in the shared function) and the GV scheme (crediting separately on
+the generation and replay paths) returned the same final balances. Neither
+requires repair. The distinction between the two schemes mattered only when the
+next developer needed to know where the credits live. In rhythms as well, we
+must specify in advance what we wish to recover. If two sequences that differ
+only by shifting the starting beat are counted separately, failure to recover
+might simply reflect having forgotten the starting point.
+
+Table~\ref{tab:8.1} places the withdrawals of Chapter~\ref{chap:6} alongside the
+rhythms, cards, and clocks treated in \S\S\ref{sec:8.1}--\ref{sec:8.4}. In each
+row, we ask whether an observation that answers the middle question also
+captures the further distinction on the right.
+
+\begin{xltabular}{\linewidth}{@{}p{0.26\linewidth}p{0.35\linewidth}L@{}}
+\caption{How much recovery is demanded for the same realization.}\label{tab:8.1}\\
+\toprule
+Realization & Question to answer from observation & Further distinction sought \\
+\midrule
+\endhead
+Withdrawal credit placement & Which switches to flip and in which direction & Where credits remain on valid items \\
+\addlinespace[3pt]
+Periodic beat sequence & Whether three consecutive beats sound & Beat type ignoring starting point and orientation \\
+\addlinespace[3pt]
+Five cards and error position & Which cards to flip & Color of each card before flipping \\
+\addlinespace[3pt]
+Per-button step size & How many buttons are faulty & Which buttons to fix and in which direction \\
+\bottomrule
+\end{xltabular}
+
+\subsection*{Checking triple-hit presence and original beat sequences from the same aggregates}
+
+Represent the beat positions of period $n$ as a subset
+$X\subseteq \mathbb{Z}/n\mathbb{Z}$. Indices start at $0$, and the position
+after the last wraps around to $0$. Define the two-point correlation $P_d$ at
+distance $d$ and the three-point correlation $T_d$ checking a beat together with
+offsets $1$ and $d$ by
+\[
+P_d(X)=\#\{i\in X:i+d\in X\},\qquad
+T_d(X)=\#\{i\in X:i+1\in X,\ i+d\in X\}.
+\]
+Both count the number of starting positions satisfying the condition. The
+property we wish to know is $T_2(X)>0$. When this value cannot be recorded
+directly, we ask whether another $T_d$ can substitute for it.
+
+Fix all values of $P_d$, and let $U$ be the set of sequences satisfying them. In
+Proposition~\ref{prop:1.14} (if the answer is constant on each observation fiber,
+it is determined by the observation), take the observation $q$ to be $T_d$ and
+the answer $f$ to be the presence of a triple-hit. When asking about recovery,
+we keep the same $q$ and replace $f$ with either the sequence itself or its
+\textbf{type}, grouping together sequences related by rotation and reflection.
+Reflecting a three-point configuration can change the aggregate value. Hence we
+first compute the observation on each sequence and then count how many types
+appear among sequences returning the same value.
+
+We first confirm a case at length $8$ where the type is determined, and then
+search at length $16$ for a case where the decision succeeds without determining
+the type. At length $8$, take the sequence with beats at $\{0,1,3,4\}$ and its
+complement~\cite{Mandereau11,Jedrzejewski13}. Writing $1$ for a beat and $0$
+for a rest gives \texttt{11011000} and \texttt{00100111}. Their two-point
+correlations coincide: indeed, the correlation of the complement is
+$n-2\#X+P_d(X)$, and here $n=8$, $\#X=4$, so $n-2\#X=0$. Yet only the
+complement contains three consecutive beats (at $5,6,7$). Checking all sequences
+shows that the sequences sharing this two-point correlation consist solely of
+the $8$ rotations of each of these two sequences.
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\caption{Separating decision from recovery within identical observed values. The last two columns count distinct observed values (not candidate counts) where the decision splits or multiple original states remain. For withdrawals, both paths' increments are read for two items to the same account, asking for the signed minimum edit. For rhythms, the question is triple-hit presence, distinguishing the starting position here (Sources, item~[2]).}\label{tab:8.2}\\
+\toprule
+Subject and test input / observation & Candidates & Distinct obs. & Decision splits & Multiple states remain \\
+\midrule
+\endhead
+Withdrawal amounts 1, 2 Gwei & 64 & 37 & 12 & 19 \\
+Withdrawal amounts 1, 3 Gwei & 64 & 49 & 0 & 13 \\
+8 slots, $T_4$ & 16 & 1 & 1 & 1 \\
+8 slots, $T_3$ & 16 & 2 & 0 & 2 \\
+\bottomrule
+\end{xltabular}
+
+When $T_3=0$ a triple-hit is present; when $T_3=1$ none is present. In this
+example, once the answer is decided, which of the two types occurred is also
+decided. What remained unrecovered in the last row of Table~\ref{tab:8.2} was
+precisely the starting position.
+
+\subsection*{Two types remaining at length 16 even when a triple-hit is confirmed}
+
+We now extend to $16$ slots. The following three types listed by Jedrzejewski
+and Johnson~\cite{Jedrzejewski13} share identical two-point correlations at all
+distances. Since $P_0=6$, it suffices to examine $\binom{16}{6}=8008$ sequences.
+Among them, $64$ sequences have the specified correlations; we partitioned them
+into the three types and counted observed values within each type (Sources,
+item~[2]).
+
+\begin{xltabular}{\linewidth}{@{}p{0.08\linewidth}Lrllr@{}}
+\toprule
+Type & Representative beats & Sequences & Triple-hit & $T_3=0$ count & $T_7=0$ count \\
+\midrule
+\endhead
+A & 0, 1, 2, 4, 6, 9 & 32 & Yes & 16 & 32 \\
+B & 0, 1, 2, 4, 9, 14 & 16 & Yes & 0 & 16 \\
+C & 0, 1, 3, 5, 7, 8 & 16 & No & 0 & 0 \\
+\bottomrule
+\end{xltabular}
+
+For each observation, every sequence not counted as $0$ in this table takes the
+value $1$. Under $T_3$, which worked at length $8$, all three types appear at
+value $1$. Under $T_7$, however, all $48$ sequences with value $0$ contain a
+triple-hit, whereas none of the $16$ sequences with value $1$ does.
+\textbf{One added aggregate suffices for the decision, yet at value $0$ two
+types remain that cannot be brought into coincidence by any rotation or
+reflection.}
+
+Without any added aggregate, A and C cannot be separated, so adding one
+aggregate is minimal. Position $7$ is not unique: searching $2\le d\le 15$
+excluding $2$ and $15$ (which count three consecutive beats directly), both $7$
+and $10$ suffice. We generated the sequences and aggregates in Python and gave
+ArchSig a Law deciding triple-hit presence from beat sequences. Checking whether
+equality of observed values implies equality of the verdict for $d=3$ and $d=7$
+yielded a counterexample at $3$ and confirmation at $7$.
+
+\section{Five cards --- minimum questions to unify colors despite one wrong answer}\label{sec:8.2}
+
+So far we have assumed that the same realization always yields the same reading
+(noiseless observation). Here we relax that assumption and consider observations
+in which at most one answer is wrong---analogous to monitoring logs or test
+results containing a single flaky response or single-bit recording error. When
+erroneous records can occur, one realization can produce multiple records, yet
+we can still ask whether the required edit agrees across all candidates
+compatible with the same record.
+
+Place five cards in a row, each red on one side and blue on the other. We may
+pick two cards and ask ``Are they the same color?'', recording $0$ for the same
+color and $1$ for different colors. All questions are fixed in advance, with no
+pair repeated. The coloring is fixed, and at most one comparison answer may be
+wrong; any single question may be the wrong one, with no probability
+distribution assumed. How many questions are needed to guarantee that we can
+prescribe which cards to flip in order to unify all colors with the minimum
+number of flips?
+
+Write $0$ for red and $1$ for blue. Let $\mathbb{F}_2$ denote the two-element
+field of $\{0,1\}$ with addition and multiplication modulo $2$. Represent a
+coloring by $x\in \mathbb{F}_2^5$ and the question set by an edge set $E$. The
+true answer vector is $c(x)_{ij}=x_i+x_j$ (the XOR of the two cards' colors),
+with $1$ indicating different colors. An error vector $e$ has at most one $1$.
+Enlarging the realization to the pair $(x,e)$ makes the observation once again a
+function $q(x,e)=c(x)+e$. The minimum-cardinality flip set is the set of
+minority-color cards; since there are five cards, no tie occurs. Flipping all
+colors leaves the flip set unchanged, and conversely two colorings share the
+same flip set if and only if they are identical or total color-complements.
+
+\begin{proposition}[Condition for determining edits despite an error]\label{prop:8.1}
+Whenever the vertices are partitioned into two nonempty groups, if at least
+three questions cross between the two groups for every partition, and only then,
+the minimum flip positions are always determined. The minimum number of required
+questions is $8$.
+\end{proposition}
+
+\begin{proof}
+Let $S$ be the set of vertices whose colors differ between two colorings. The
+two true answer vectors differ precisely on the edges connecting $S$ to its
+complement. If they differ on at most two edges, one can alter at most one
+entry in each to produce the same record; if they differ on three or more edges,
+this is impossible. Since the edit is shared only when $S$ is empty or the whole
+vertex set, we obtain the cut condition.
+
+Separating a single vertex shows that every vertex must have degree at least
+$3$. Since the sum of degrees equals twice the number of edges, at least $8$
+edges are needed. Place four cards at the corners of a square and one at the
+center, as in Figure~\ref{fig:8.1}, and choose the four perimeter edges plus the
+four edges from the center. Every vertex has degree at least $3$; separating two
+vertices removes at most one internal edge, leaving at least $3+3-2=4$ crossing
+edges. Since the smaller side of any partition has size $1$ or $2$, this
+suffices.
+\end{proof}
+
+Denote the central card by $O$. Each perimeter edge belongs to one triangle,
+while each edge meeting $O$ belongs to two. In Figure~\ref{fig:8.1}, a single
+edge with an erroneous answer is drawn dashed, and triangles with an odd number
+of different-color edges are shaded light orange.
+
+\begin{figure}[tbp]
+\centering
+\input{figures/card-questions}
+\caption{Eight questions on five cards. Edge $AO$ belongs to two triangles, edge
+$AB$ belongs to one, and every bipartition has at least three crossing
+questions.}
+\label{fig:8.1}
+\end{figure}
+
+In practice, it suffices to inspect the four triangles formed by the center and
+each perimeter edge. Under true answers, every triangle has an even number of
+different-color edges. If one triangle has an odd count, its perimeter edge is
+the error; if two triangles have odd counts, their shared edge is the error; if
+none has an odd count, there is no error. After correction, tentatively setting
+the center to red determines the remaining colors; setting it to blue instead
+produces the exact same cards to flip.
+
+With these eight questions, the $288$ combinations of $32$ colorings and $9$
+error conditions yielded $144$ distinct records. ArchSig verified that the flip
+decision for every card is determined by every record, while the color of the
+first card is not determined by the observation. There are $\binom{5}{2}=10$
+possible pairs among five cards; comparing all $2^{10}$ subsets in Python showed
+that $15$ of the $\binom{10}{8}=45$ eight-question sets succeed (Sources,
+item~[3]). If the two edges omitted from the complete graph share an endpoint,
+that vertex has degree $2$; if they are disjoint, we obtain the square-and-center
+graph above, whose count is $5$ choices for the center times $3$ pairings of the
+remaining four vertices, giving the same $15$.
+
+\section{One clock --- tick count and the ``half-turn'' wall}\label{sec:8.3}
+
+In the card example, we separated answer vectors corresponding to different
+edits in at least three places before errors could occur. Now we remove reading
+errors, and instead drop the Chapter~\ref{chap:6} assumption that integer sums
+are read verbatim, moving to a model where addition wraps around modulo a fixed
+period (as in 32-bit integer overflow or modular arithmetic, where addition
+returns to $0$ after a full cycle). We investigate where deciding the anomaly
+count separates from determining the repair direction under this change.
+
+There are two buttons $A$ and $B$. Each button advances a clock hand by a fixed
+step per press: $1$ when normal, and $0$ or $2$ when faulty. Starting with the
+hand at $0$, we press $A$ once and $B$ three times, reading only the final
+position.
+
+\begin{xltabular}{\linewidth}{@{}rrrrr@{}}
+\toprule
+Step of $A$ & Step of $B$ & 6-tick reading & 7-tick reading & Fault count \\
+\midrule
+\endhead
+0 & 0 & 0 & 0 & 2 \\
+0 & 1 & 3 & 3 & 1 \\
+0 & 2 & 0 & 6 & 2 \\
+1 & 0 & 1 & 1 & 1 \\
+1 & 1 & 4 & 4 & 0 \\
+1 & 2 & 1 & 0 & 1 \\
+2 & 0 & 2 & 2 & 2 \\
+2 & 1 & 5 & 5 & 1 \\
+2 & 2 & 2 & 1 & 2 \\
+\bottomrule
+\end{xltabular}
+
+On a 6-tick clock, the remainder modulo $3$ gives the step of $A$. Subtracting
+it leaves $3$ if $B$ is normal and $0$ if $B$ is faulty. When the reading is
+$1$, only $B$ needs repair, yet whether $B$'s step should be increased or
+decreased by $1$ is unknown. On a 7-tick clock, when the reading is $0$, one
+cannot even tell whether both buttons are faulty or only $B$ is faulty. Can
+changing the press schedule save the 7-tick clock?
+
+\subsection*{Why fault count and fault positions are decided from the same reading, and the role of the half-turn}
+
+In the theorem below, ``if the count is known, the positions are also known''
+means that both can be decoded from the same test reading. Being told only the
+fault count does not reveal the positions: on the 6-tick clock, readings $1$ and
+$3$ both have fault count $1$, yet the former has $B$ faulty and the latter has
+$A$ faulty.
+
+Generalize to $n$ buttons, allowing all states $x\in\{0,1,2\}^n$. Multiple
+predetermined tests may be performed. Treat the tuple of readings across rounds
+as an element of an additive abelian group $H$. Let $a_i\in H$ be the tuple of
+press counts for button $i$ across rounds, taken modulo each clock's tick count.
+Including the case of plain integer sums, set
+\[
+q(x)=\sum_i x_i a_i,\qquad F(x)=\{i:x_i\ne 1\},\qquad
+H[2]=\{h\in H:2h=0\}.
+\]
+Thus $H[2]$ is the subgroup of reading differences that vanish when doubled.
+Prescribing the repair direction means returning $1-x_i$ for each $i$.
+
+\begin{theorem}[Condition for additive observations to determine the fault count]\label{thm:8.2}
+The following three conditions are equivalent:
+\begin{enumerate}
+\item The fault count $\#F(x)$ is always determined by the observation.
+\item The fault position set $F(x)$ is always determined by the observation.
+\item Whenever $b_i\in\{-2,-1,0,1,2\}$ satisfy $\sum_i b_i a_i=0$, every $b_i$ is
+  even.
+\end{enumerate}
+When any of these conditions holds, there is an injection from each observation
+fiber into $H[2]$. In particular, if $H[2]=\{0\}$, the repair direction is also
+determined. If $H$ is finite, then $3^n\le \#H\cdot \#H[2]$ is necessary.
+\end{theorem}
+
+\begin{proof}
+Applying condition~(3) to the difference of two states with the same reading
+shows that their entries have the same parity at every position. Since $1$ is
+the unique odd step value, condition~(2) follows. Condition~(2) trivially
+implies condition~(1).
+
+Suppose condition~(3) fails. Construct two states $x,y$ with the same reading
+and different fault counts such that $x_i-y_i=b_i$: set $x_i=y_i=1$ when
+$b_i=0$; set $(x_i,y_i)$ to $(2,0)$ or $(0,2)$ when $|b_i|=2$; and set $x_i=1$,
+$y_i=1-b_i$ when $|b_i|=1$. Then $x$ and $y$ yield the same reading, while $y$
+has an extra fault precisely at each position with $|b_i|=1$, of which there is
+at least one. This contradicts condition~(1).
+
+Fix a base state $x^*$ in a given observation fiber. Since $x_i-x_i^*$ is even
+for every $x$ in the fiber, the map
+\[
+x\longmapsto \sum_i \frac{x_i-x_i^*}{2}\,a_i
+\]
+is well defined. Doubling it gives the reading difference $0$, so its values lie
+in $H[2]$. If two states $x,y$ have the same image, then $(x_i-y_i)/2\in\{-1,0,1\}$
+yields a zero linear combination, which forces $x=y$ by condition~(3). Thus the
+map is injective. Summing fiber sizes over all readings gives the lower bound.
+\end{proof}
+
+Here we divided integer coefficients by $2$. For the integer sums of
+Chapter~\ref{chap:6}, the only element whose double is zero is $0$, so the
+relation persisted after halving. On a 6-tick clock, $2\cdot 3=0$: halving the
+difference between step $0$ and step $2$ of $B$ yields a reading difference of
+$3$. It is at this exact point that the argument of Chapter~\ref{chap:6} stops.
+
+However, the mere existence of a half-turn on a clock does not by itself force
+direction ambiguity. On a 10-tick clock, pressing $A$ once and $B$ three times
+maps the $9$ states injectively onto $0$ through $8$. The half-turn $5$ cannot
+be written as a $\{-1,0,1\}$-linear combination of the press counts of $A$ and
+$B$. Only differences that actually occur as values of the injection affect
+direction identifiability.
+
+\subsection*{Same 36 displays, different diagnosis on one clock versus two}
+
+On a 7-tick clock, $H[2]=\{0\}$. Thus deciding the fault count requires
+distinguishing all $9$ states, for which $7$ readings are too few---regardless
+of the press schedule. For $4$ through $9$ ticks, we checked all $271$ press
+schedules (taking press counts modulo the tick count), testing count sufficiency
+in ArchSig and cross-checking with Python enumeration (Sources, item~[3]).
+
+\begin{xltabular}{\linewidth}{@{}Lrrrrrr@{}}
+\toprule
+Tick count & 4 & 5 & 6 & 7 & 8 & 9 \\
+\midrule
+\endhead
+Total press schedules & 16 & 25 & 36 & 49 & 64 & 81 \\
+Fault count determined & 0 & 0 & 8 & 0 & 16 & 24 \\
+Repair direction determined & 0 & 0 & 0 & 0 & 0 & 24 \\
+\bottomrule
+\end{xltabular}
+
+With four buttons, a single 36-tick clock has $36\cdot 2=72<81$, so the fault
+count cannot be determined. With two 6-tick clocks, splitting the buttons into
+two pairs and pressing each pair $1$ and $3$ times determines even the fault
+positions. Both setups have $36$ displays. Counting only the cardinality of the
+observation range misses which differences cancel under addition.
+
+\subsection*{How small can a single clock be?}
+
+For three buttons, how many ticks are needed at minimum? Theorem~\ref{thm:8.2}
+alone seems to allow an even clock with $2m\ge 27$. Yet fitting $27$ states into
+$14$ ticks requires at least $13$ pairs of colliding states. Once the press
+schedule is fixed, however, step differences producing a half-turn are unique up
+to sign, and this restriction bites.
+
+\begin{theorem}[Clocks that determine the fault count in one round]\label{thm:8.3}
+For $n\ge 1$ buttons allowing all ternary state vectors under a fixed press
+schedule, write $\pmod m$ for congruence modulo $m$ (reading modulo one full
+turn). A design on an $m$-tick clock ($m\ge 2$) that always determines the fault
+count exists if and only if
+\[
+\begin{cases}
+m\ge 3^n & (m\equiv 1\pmod 2),\\
+m\ge 2\cdot 3^{n-1} & (m\equiv 0\pmod 2).
+\end{cases}
+\]
+At the minimum $m=2\cdot 3^{n-1}$, exactly one button is pressed by a half-turn,
+and the readings of the remaining $n-1$ buttons exhaust all states without
+duplication on a clock whose full turn is the half-turn. Conversely, every
+design satisfying these two conditions achieves the minimum. Regardless of the
+parity of $m$, a design that always determines the repair direction exists if
+and only if $m\ge 3^n$.
+\end{theorem}
+
+\begin{proof}
+When $m\ge 3^n$, press counts $1,3,\ldots,3^{n-1}$ distinguish all states, and
+at least $3^n$ readings are necessary to distinguish all states. For odd $m$,
+Theorem~\ref{thm:8.2} gives the same lower bound even for the fault count alone.
+
+Now suppose $m$ is even. Fix a press schedule determining the fault count, and
+write the half-turn as $h=m/2$. The difference of two distinct states with the
+same reading has only even entries; its half $u$ satisfies
+\[
+u_i\in\{-1,0,1\},\qquad \sum_i u_i a_i \equiv h \pmod m.
+\]
+Indeed, doubling the left-hand side gives $0$, and if the left-hand side itself
+were $0$, condition~(3) of Theorem~\ref{thm:8.2} would force $u=0$.
+
+If this equation has two solutions $u,v$, then condition~(3) applies to $u-v$,
+so $u$ and $v$ have the same support. Moreover, $w=(u-v)/2$, which picks out the
+positions where $u$ and $v$ have opposite signs, has reading zero when doubled.
+If $w\ne 0$, then by the same argument its reading is also $h$. Applying the
+same reasoning to $u$ and $w$ shows they share the same support, meaning the
+signs flip at every nonzero position. \textbf{Hence there is at most one pair
+$\pm u$ producing the half-turn.}
+
+Let $k$ be the number of nonzero entries of $u$. To form a pair of states with
+difference $2u$, the ordered values $0$ and $2$ are forced at those $k$
+positions while the remaining $n-k$ positions may take any common values. Thus
+there are exactly $3^{n-k}$ unordered colliding pairs. Since each fiber has size
+at most $2$, the number of readings actually used is
+\[
+3^n - 3^{n-k} \ge 3^n - 3^{n-1} = 2\cdot 3^{n-1},
+\]
+and even larger if there are no collisions. Equality requires $k=1$, so the
+press count at that position equals the half-turn (reading press counts modulo
+one full turn).
+
+Excluding this half-turn button, suppose two states on the remaining $n-1$
+buttons gave the same reading modulo $h$. Their difference on the original clock
+would be $0$ or $h$, allowing us to match them by setting the half-turn button
+to step $0$ or $1$, contradicting the uniqueness of the colliding form for
+distinct states. Thus the remaining readings are injective modulo $h$, and
+surjective as well at the minimum clock size.
+
+Conversely, if $h\ge 3^{n-1}$, assigning powers of $3$ starting at $1$ to the
+remaining buttons distinguishes all their states modulo $h$. In any such design,
+we first recover the remaining steps modulo $h$, subtract their contribution
+from the full reading, and see whether $h$ (normal) or $0$ (faulty) remains for
+the half-turn button.
+\end{proof}
+
+For example, with three buttons on an 18-tick clock pressed $1,3,9$ times, a
+reading of $14$ has remainder $5$ modulo $9$, revealing steps $2$ and $1$ for
+the first two buttons, while the remaining $9$ shows step $1$ for the third. A
+reading of $5$ leaves only the third button ambiguous between steps $0$ and $2$.
+A 14-tick clock would need $13$ collisions, whereas at most $9$ collisions can
+preserve the fault count.
+
+\subsection*{Complete classification of minimal clock schedules}
+
+For the integer amounts of Chapter~\ref{chap:6}, the minimum-total amounts were
+unique up to permutation. On a clock, there is additional freedom beyond choosing
+the half-turn button. Let us classify all admissible press counts.
+
+\begin{corollary}[All minimal clock designs]\label{cor:8.4}
+Set $d=n-1$. View the $d$ buttons other than the half-turn button modulo $3^d$.
+A design achieves the minimum of Theorem~\ref{thm:8.3} if and only if none of
+their press counts is $0$ modulo $3^d$ and the exponents of $3$ dividing them
+are $0,1,\ldots,d-1$ each occurring once. With labeled buttons and press counts
+taken modulo one full turn, the total number of minimal designs is
+\[
+n!\,4^d\,3^{d(d-1)/2},
+\]
+with the condition vacuous for $d=0$.
+\end{corollary}
+
+\begin{proof}
+Order the $d$ buttons by their $3$-adic valuation and take the first position
+where two states differ. Since the difference coefficient is $\pm 1$ or $\pm 2$,
+the highest power of $3$ dividing this term is strictly smaller than that of any
+subsequent nonzero term, so the sum is not divisible by $3^d$.
+
+Conversely, suppose all states appear exactly once modulo $3^d$. Placing the
+ticks equally around the unit circle, the sum of the corresponding complex
+numbers vanishes. For each $1\le j\le d$, let $\zeta=\exp(2\pi\mathrm{i}/3^j)$
+be a primitive $3^j$-th root of unity. Summing $\zeta^r$ over all readings $r$
+and factoring by independence of the button steps gives
+\[
+0=\sum_{r=0}^{3^d-1}\zeta^r
+ =\prod_{i=1}^d\bigl(1+\zeta^{a_i}+\zeta^{2a_i}\bigr).
+\]
+Some factor vanishes, so the corresponding $\zeta^{a_i}$ has order $3$; that is,
+$a_i$ is divisible by $3^{j-1}$ but not by $3^j$. Each $j$ requires a distinct
+button, which exhausts all $d$ buttons.
+
+Assigning roles (including the half-turn button) gives $n!$ choices. Modulo
+$3^d$, there are $2\cdot 3^{d-j}$ values divisible by $3^{j-1}$ and not by
+$3^j$, each lifting in $2$ ways to modulo $2\cdot 3^d$. Multiplying gives the
+total.
+\end{proof}
+
+For two buttons this gives $8$ designs, matching the 6-tick calculation above;
+for three buttons it gives $288$ designs (Sources, item~[5]). This
+classification assigns a division of labor: one button forgets its repair
+direction to preserve the fault count, while the remaining buttons serve as
+ternary digits. Splitting into two clocks lets each clock host one
+direction-forgetting button; for four buttons, one clock needed at least $54$
+ticks, whereas two clocks needed only $36$ displays.
+
+\subsection*{How far can displays be reduced by adding more clocks?}
+
+For four buttons, splitting from one clock to two lowered the display count from
+$54$ to $36$. What happens with three or four clocks? As long as the press
+schedule is fixed, at least $2^n$ displays are needed, because by
+Theorem~\ref{thm:8.2} even answering the fault count requires distinguishing all
+subsets of faulty positions. Assigning one 2-tick clock to each button and
+pressing it once achieves this lower bound.
+
+When the group $H$ may be chosen freely, the lower bound on display count is
+governed by the number of readings whose double is zero. For independent clocks,
+odd clocks contribute only $0$, while even clocks contribute $0$ and the
+half-turn, so $r$ even clocks give $\#H[2]=2^r$.
+
+\begin{theorem}[Minimum display count for fixed multiple clocks]\label{thm:8.5}
+In Theorem~\ref{thm:8.2}, let $H$ be finite with $\#H[2]=2^r$ and
+$0\le r\le n$. When choosing the group and press schedule so that the fault
+count is always determined, the minimum group size is
+\[
+2^r\,3^{n-r}.
+\]
+At this size, the press counts $a_i$ of exactly $r$ buttons form a basis of
+$H[2]$ over $\mathbb{F}_2$, and the ternary states of the remaining buttons are
+in bijection with the quotient group $H/H[2]$ (ignoring differences in $H[2]$).
+These two conditions are also sufficient. In other words, with $r$ even clocks,
+the display limit is reached by assigning $r$ buttons to half-turn roles
+(distinguishing only normal versus faulty: $2$ outcomes) and the remaining $n-r$
+buttons to digit roles (distinguishing all $3$ steps $0,1,2$).
+\end{theorem}
+
+The key to the proof is partitioning binary vectors by their doubled readings
+and lower-bounding the number of readings used by each class via an inductive
+inequality on coordinate projections.
+
+\begin{proof}
+\emph{Where readings overlap.} Partition binary vectors $b\in\{0,1\}^n$ into
+classes $C$ having the same doubled reading $2q(b)$. Before doubling, all
+readings in $C$ are distinct by condition~(3) of Theorem~\ref{thm:8.2}. Since
+differences within a class lie in $H[2]$, each class has size $\#C\le 2^r$.
+
+Fix the set $T$ of normal positions. At the remaining positions each step is $0$
+or $2$, so the set of attained readings is
+\[
+\left\{\sum_{i\in T}a_i + 2q(b) : b\in\{0,1\}^n,\ b_i=0\ (i\in T)\right\}.
+\]
+Replacing the zero coordinates on $T$ by any fixed binary vector merely
+translates this set without changing its cardinality. Averaging the cardinality
+over all binary vectors on $T$, a class $C$ contributes a reading precisely when
+the specified vector appears in the projection $\pi_T C$ onto the coordinates in
+$T$. Distinct normal sets $T$ share no readings. Hence the total number of
+distinct readings used is
+\[
+\sum_C P_n(C),\qquad
+P_n(C)=\sum_{T\subseteq\{1,\ldots,n\}}\frac{\#\pi_T C}{2^{\#T}}.
+\]
+
+\emph{Lower-bounding one class.} Set $p=\log_2(4/3)$. We prove by induction on
+$n$ that for any set $C$ of binary vectors,
+\[
+P_n(C) \ge (3/2)^n(\#C)^p.
+\]
+For $n=0$, equality holds for both the empty set and the singleton. Split $C$ by
+its last coordinate into $0$ and $1$, and let $A,B$ be the resulting sets of
+prefixes ordered so that $a=\#A\ge \#B=b$. Separating subsets $T$ according to
+whether they contain the last coordinate gives
+\begin{align*}
+P_n(C)
+ &=P_{n-1}(A\cup B)+\tfrac{1}{2}\bigl(P_{n-1}(A)+P_{n-1}(B)\bigr)\\
+ &\ge (3/2)^n(a^p+b^p/3)
+  \ge (3/2)^n(a+b)^p.
+\end{align*}
+The last inequality holds because $0<p<1$, so $(a+b)^p-a^p$ decreases as $a$
+increases and equals $b^p/3$ at $a=b$. Equality requires either $B=\emptyset$,
+or $a=b$ and $\#(A\cup B)=a$, i.e.\ $A=B$. By induction, every nonempty set
+achieving equality is obtained by fixing some coordinates and letting the rest
+vary freely.
+
+\emph{Global lower bound and equality.} Since $(\#C)^p\ge \#C\,(2^r)^{p-1}$ for
+every class,
+\[
+\#H \ge \sum_C P_n(C)
+ \ge (3/2)^n\,2^n(2^r)^{p-1}
+ = 2^r 3^{n-r}.
+\]
+At equality, every class has size $2^r$ and achieves equality in the projection
+bound. Thus the class containing the zero vector has exactly $r$ free
+coordinates. Each such coordinate satisfies $2a_i=0$, and since their undoubled
+readings are all distinct, these $r$ elements $a_i$ form a basis of $H[2]$.
+Reading the remaining ternary vectors in the quotient $H/H[2]$ exhausts all
+$3^{n-r}$ elements of the quotient, because all elements of $H$ are used and the
+basis buttons vanish in $H/H[2]$. Conversely, reading the remaining steps in
+$H/H[2]$, subtracting their contribution, and reading the basis coordinates
+determines normal versus faulty for every button.
+
+Finally, $r$ 2-tick clocks and $n-r$ 3-tick clocks, each pressed once by its own
+button, achieve the bound.
+\end{proof}
+
+For four buttons, the minima for $r=0,1,2,3,4$ are $81, 54, 36, 24, 16$
+(Sources, item~[6]). For instance, a 5-tick clock paired with a 10-tick clock
+satisfies the cardinality bound $50\cdot 2\ge 81$ of Theorem~\ref{thm:8.2}, yet
+has only one even clock and therefore falls short of $54$. Up to this point, we
+have kept the condition that all press schedules are fixed in advance.
+
+\section{Two clocks --- choosing the next press schedule from the first reading}\label{sec:8.4}
+
+In \S\ref{sec:8.3} we saw that under a batch (non-adaptive) test fixing all
+inputs in advance, even deciding the fault count requires distinguishing fault
+positions, imposing a strict lower bound on tick counts. Now we drop the
+assumption that all test inputs are fixed beforehand, switching to an
+interactive, adaptive setting where the next test input may be chosen after
+seeing the first observation. Can this relaxation overcome the limit of
+non-adaptive tests?
+
+To test this question, consider three buttons using a 7-tick clock and a 3-tick
+clock once each. The buttons' step sizes remain fixed across both rounds, and
+the hand is reset to $0$ before each round. If both press schedules are fixed in
+advance, the reading lies in $\mathbb{Z}/7\mathbb{Z}\times\mathbb{Z}/3\mathbb{Z}$.
+Here $H[2]=\{0\}$ and $21<27$, so no fixed schedule can always answer the fault
+count.
+
+What if the second press schedule depends on the first reading? In the linear
+measurements of Chapter~\ref{chap:4}, re-choosing measurements adaptively did
+not reduce the worst-case measurement count. Here the two clocks have different
+moduli, so the same linear argument need not apply to the candidates surviving
+the first round. Choosing the next test from previous outcomes is also used in
+group testing~\cite{Aldridge19}; here, however, we read modular sums of button
+steps. Keeping this difference intact, we ask whether order has an effect.
+
+\subsection*{Counting adaptive versus predetermined second-round strategies}
+
+Fix the first round with observation $q$ and reachable reading $z$. Let $V$ be
+the set of available second-round press schedules, $r_v$ the observation for
+$v\in V$, and $f$ the desired answer. Collect the second rounds sufficient on
+the first-round fiber $U_z=q^{-1}(z)$:
+\[
+D_z=\{v\in V:\ \forall x,y\in U_z,\quad
+r_v(x)=r_v(y)\ \Longrightarrow\ f(x)=f(y)\}.
+\]
+
+\begin{proposition}[When the second round is chosen]\label{prop:8.6}
+When all sets are finite, the number of adaptive strategies (choosing the second
+round from the first reading) that always answer correctly is $\prod_z \#D_z$.
+The number of strategies fixing the second round in advance is
+$\#(\bigcap_z D_z)$. Choices for unreachable readings are not counted.
+\end{proposition}
+
+\begin{proof}
+States returning different first-round readings are already separated. Within
+each fiber $U_z$, Proposition~\ref{prop:1.14} says that $v\in D_z$ is necessary
+and sufficient. Independent choices per reading give the Cartesian product; a
+single choice across all readings gives the intersection.
+\end{proof}
+
+Just as Proposition~\ref{prop:1.15} gathered valid edits per candidate, here we
+gather admissible observations per first-round reading. Only when the second
+round is fixed in advance must the same choice work across different first-round
+readings.
+
+\subsection*{From 7 ticks to 3 ticks, the fault count is decided without pinpointing positions}
+
+On the 7-tick clock, press $A,B,C$ respectively $1,2,3$ times. Use the resulting
+reading to pick a row of the table below. The second column gives the press
+counts for $A,B,C$ on the 3-tick clock; the right three columns then give the
+fault count for 3-tick readings $0,1,2$.
+
+\begin{xltabular}{\linewidth}{@{}rlrrr@{}}
+\toprule
+7-tick reading & 3-tick press counts & Faults at 0 & Faults at 1 & Faults at 2 \\
+\midrule
+\endhead
+0 & $(1,0,2)$ & 3 & 1 & 2 \\
+1 & $(1,1,0)$ & 1 & 2 & 3 \\
+2 & $(0,1,2)$ & 3 & 2 & 1 \\
+3 & $(0,1,2)$ & 3 & 1 & 2 \\
+4 & $(1,1,0)$ & 2 & 1 & 3 \\
+5 & $(1,0,2)$ & 3 & 2 & 1 \\
+6 & $(1,0,2)$ & 0 & 3 & 3 \\
+\bottomrule
+\end{xltabular}
+
+For example, if the first reading is $0$, the surviving step triples are
+$000, 021, 102, 211$. Pressing $A$ once and $C$ twice on the 3-tick clock yields
+readings $0, 2, 2, 1$ respectively. Both $021$ and $102$ have two faults, yet
+the normal button is $C$ in the former and $A$ in the latter. Across all $21$
+pairs of readings, fault positions split in $6$ pairs. The hypothesis of
+Theorem~\ref{thm:8.2} that fails here is that the second-round weights now
+depend on the state.
+
+In ArchSig, we encoded this selection as conditional expressions in a Law and
+checked fault count and fault positions separately across all $27$ states. For
+strategy comparison, we enumerated all second-round candidates per first-round
+reading in Python (Sources, item~[3]). The counts below distinguish strategies,
+not numbers of distinguished states.
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\toprule
+Order & Total 1st rounds & Valid 1st rounds & Strategies deciding count & Strategies deciding positions \\
+\midrule
+\endhead
+7 then 3 & 343 & 48 & 55,296 & 0 \\
+3 then 7 & 27 & 0 & 0 & 0 \\
+\bottomrule
+\end{xltabular}
+
+For the first round $(1,2,3)$ above, readings $0$ through $5$ each have $2$
+valid second rounds and reading $6$ has $18$, yielding $2^6\cdot 18=1152$
+strategies. In the reverse order, every first round has at least one reading
+with $D_z=\emptyset$. None of the $343\cdot 27=9261$ fully predetermined pairs
+succeeds, matching Theorem~\ref{thm:8.2}.
+
+Separately, for the surviving candidates at each first-round reading, we used
+ArchSig to test whether a single second round decides the fault count (Sources,
+item~[8]), collapsing schedules that induce the same partition in Python before
+passing them to ArchSig. For $(1,2,3)$, restoring multiplicities gave
+$2,2,2,2,2,2,18$ sufficient schedules across the seven readings. In the reverse
+order, for $(1,0,0)$ at reading $1$, $(1,1,0)$ at reading $2$, and $(1,1,1)$ at
+reading $1$ (each leaving nine states), no sufficient second round existed.
+
+\subsection*{Why 3-then-7 always fails, and which first rounds succeed in 7-then-3}
+
+Let us derive the $0$ and $55{,}296$ in the table from the structure of the
+first round. In this subsection we switch notation to the deviation
+$x_i\in\{-1,0,1\}$ obtained by subtracting the normal step $1$ from each step,
+and subtract the normal reading from each observed reading (so for $(1,2,3)$ we
+subtract $1+2+3=6$, mapping reading $6$ above to $0$ here). Even adaptively,
+this normal reading is computable from the chosen press counts. The fault count
+is now the number of nonzero entries of $x$.
+
+\begin{theorem}[Order of two clocks and classification of first rounds]\label{thm:8.7}
+A strategy answering the fault count across all states of three buttons exists
+if and only if the 7-tick clock is used first and its three coefficients are
+$1,2,3$ up to permutation and independent sign flips. For every such first
+round, there are $1{,}152$ successful second-round strategies, none of which
+determines the fault positions.
+\end{theorem}
+
+\begin{proof}
+Flipping signs of variables preserves the fault count; flipping the
+corresponding second-round coefficients gives a bijection of strategies.
+Permuting variables and multiplying all first-round coefficients by a nonzero
+constant modulo the clock size merely relabel states or readings.
+
+\emph{Using the 3-tick clock first.} Nonzero first-round coefficients can be
+scaled to $1$.
+\begin{itemize}
+\item If at most one coefficient is nonzero, the remaining two variables must be
+  tested on the 7-tick clock alone, which is impossible by Theorem~\ref{thm:8.3}.
+\item If two coefficients are nonzero, consider states $x=(u,-u,v)$ giving first
+  reading $0$. The fault count adds $2$ if $u\ne 0$ and $1$ if $v\ne 0$, so
+  knowing it determines the fault count of $(u,v)$. Since the second round is a
+  fixed linear combination of $u,v$ modulo $7$, this is again impossible.
+\item If all three are nonzero, take the nine states with first reading $1$.
+  Let the second-round coefficients be $a,b,c$ with sum $s$. The sets of
+  readings for fault counts $1,2,3$ are $\{a,b,c\}$, $\{a-s,b-s,c-s\}$, and
+  $\{s-2a,s-2b,s-2c\}$ respectively (for instance, fault count $3$ has two $1$s
+  and one $-1$). If $a,b,c$ are pairwise distinct, each set has $3$ elements,
+  which cannot fit disjointly into $7$ ticks. If $a=b$, then $s-2a=c$, colliding
+  fault counts $3$ and $1$; other equalities behave symmetrically.
+\end{itemize}
+
+\emph{Failing first rounds on the 7-tick clock.} If some button is not pressed
+in the first round, take it to be the third. By Theorem~\ref{thm:8.3}, the first
+two buttons admit two states with the same first reading and different fault
+counts. For either state, all three values of the third button remain possible.
+If the third coefficient is $0$ in the second round, faults on the third button
+cannot be detected; if it is nonzero, varying the third step hits all three
+readings of the 3-tick clock once each. If the total fault count were decodable
+from the reading, its minimum over these three readings would occur when the
+third button is normal, equaling the fault count of the first two buttons---a
+contradiction since two different minima would be required on the same three
+readings.
+
+If all coefficients are nonzero but two agree up to sign, we may normalize the
+first round to $(1,1,k)$ with $k\in\{1,2,3\}$. Denote the second-round
+coefficients by $a,b,c$.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}rrL@{}}
+\toprule
+$k$ & 1st reading & Reason separation fails in the second round \\
+\midrule
+1 & 1 & Compare the three states with one $1$ and the three states with one $-1$ and two $1$s. If $a,b,c$ are distinct, the former already use all three ticks; if two coincide, the same collision $s-2a=c$ occurs. \\
+\addlinespace[3pt]
+2 & 0 & Survivors are $(0,0,0)$, $\pm(1,-1,0)$, and $\pm(1,1,-1)$. Each pair of fault counts $2$ and $3$ must avoid $0$ and thus exhausts the remaining two ticks. \\
+\addlinespace[3pt]
+3 & 3 & Separating $(0,0,1)$ from $\pm(1,-1,0)+(0,0,1)$ requires $a\ne b$, exhausting all three ticks while leaving the 2-fault state $(-1,0,-1)$. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\emph{Succeeding first rounds and count of second rounds.} Up to sign and
+permutation, the only remaining first round is $(1,2,3)$. At first reading $0$,
+the survivors are $(0,0,0)$ and $\pm(1,1,-1)$, so $a+b-c\ne 0\pmod 3$ is
+necessary and sufficient, giving $18$ choices.
+
+At first reading $1$, the survivors are
+\[
+(1,0,0),\quad (-1,1,0),\quad (0,-1,1),\quad (-1,-1,-1).
+\]
+To separate three distinct fault counts on $3$ ticks, the middle two states must
+share a reading, so $-a+b\equiv -b+c\pmod 3$, i.e.\ $a+b+c\equiv 0\pmod 3$. The
+last state then reads $0$, so the first and middle must give distinct nonzero
+values; thus $-a+b\equiv -a\pmod 3$, leaving only $(a,b,c)=(1,0,-1)$ and its
+negation. The middle two states have different fault positions.
+
+Multiplying by a nonzero constant modulo $7$ permutes the three pairs
+$\{\pm 1\},\{\pm 2\},\{\pm 3\}$. A variable change restoring the original order
+and signs maps any nonzero first reading to reading $1$. Hence there are
+$3!\cdot 2^3=48$ valid first rounds, each with $18\cdot 2^6=1152$ strategies,
+whose product is $55{,}296$, matching full enumeration.
+\end{proof}
+
+\subsection*{Does the order effect stop at three buttons?}
+
+Partition $3l$ buttons into $l$ groups of three. Assign one 7-tick and one
+3-tick clock to each group, read all 7-tick clocks first, and choose each
+group's second round adaptively. Summing the group fault counts gives the total
+using $21^l$ display combinations.
+
+By contrast, with a predetermined press schedule---even allowing every clock to
+connect to buttons across all groups and re-choosing tick counts
+freely---\textbf{as long as all clocks have odd tick counts, the minimum display
+count of a fixed design is $27^l$.} Indeed, $H[2]=\{0\}$ in any product of odd
+cyclic groups, so Theorem~\ref{thm:8.2} forces full state distinction, achieved
+by ternary readings. The ratio between the minimal fixed odd-clock display count
+and our adaptive display count is $(9/7)^l$. (We have not determined the global
+minimum over all adaptive designs, and the comparison is in the product of tick
+counts rather than clock count or press count.)
+
+In Theorem~\ref{thm:4.10} of Chapter~\ref{chap:4}, adaptively re-choosing the
+next measurement did not reduce worst-case measurements, because each fiber was
+an affine subspace (solution set of linear equations). Here, the set surviving
+before the 3-tick step is cut out by a sum modulo $7$: for instance, the four
+points above cannot form an affine subspace over $\mathbb{F}_3$, whose
+cardinalities must be powers $3^k$. The first observation changes the geometry
+of the second problem.
+
+\section{The red-and-blue button box --- recovering a model from short records and finding a counterexample}\label{sec:8.5}
+
+In both the withdrawals of Chapter~\ref{chap:6} and the clocks above, we knew
+how outputs are computed when inputs vary. What if we are replacing a black-box
+component for which only short input-output traces remain, and we want to know
+which test to add next? In the next box, we recover a linear model explaining
+the records and extract the first operation sequence on which that model
+violates the requirement as a concrete test input for the real box.
+
+A box has three chambers---left, middle, and right---starting each run with one
+ball in the left chamber. Pressing the red button $R$ swaps left and middle;
+pressing the blue button $B$ swaps middle and right. At the end, we read the
+number of balls in the left chamber. Only the record generator knows this rule.
+To test systematically whether a single error or specification discrepancy in
+the record can be rejected by a 3-dimensional model or instead predicts an
+anomaly at step $6$, we run all $63$ sequences of length at most $5$ (including
+the empty sequence) and form $62$ perturbed tables by flipping $0$ and $1$ at a
+single nonempty sequence.
+
+The analyst is told only that the state is a rational vector of dimension at
+most $3$, each button and the readout are linear, and the initial state is
+fixed; neither conservation of balls nor nonnegativity of coordinates is
+assumed. \textbf{Is there a model consistent with all records? Is there an input
+where that model first returns a value other than $0$ or $1$?}
+
+The $62$ tables split three ways: $60$ tables are incompatible with the
+dimension bound, one table yields a model returning $0$ or $1$ for all lengths,
+and the remaining table predicts $2$ for the first time at length $6$. Let us
+first establish how far short records determine outputs on longer sequences.
+
+\subsection*{When records up to length 5 uniquely determine a linear model}
+
+Write $h(w)$ for the output on sequence $w$. In the original box, pressing red
+then blue moves the ball from left through middle to right, so $h(RB)=0$.
+Let $s_p$ be the state column after executing prefix $p$, and $\ell_v$ the linear
+functional row combining suffix $v$ and the readout. Then
+\[
+K_{v,p}=h(pv)=\ell_v s_p.
+\]
+A matrix indexed by prefixes on columns and suffixes on rows is called a
+\textbf{Hankel matrix}. Because it factors through the state space, every
+submatrix has rank at most $3$. We call a linear model reproducing the outputs a
+\textbf{linear realization}. Basis selection for linear
+realizations~\cite{Quattoni17} reduces here to naming three sequences.
+
+\begin{proposition}[Uniqueness from short records]\label{prop:8.8}
+Choose three prefixes and three suffixes of length at most $2$ such that the
+corresponding $3\times 3$ matrix $K$ is invertible. If a linear realization of
+dimension at most $3$ agrees with all records of length at most $5$, it is
+unique up to change of basis, and its output is determined on every operation
+sequence.
+\end{proposition}
+
+\begin{proof}
+The three states $s_p$ are linearly independent, since any dependence would
+induce the same dependence among the columns of $K$ upon applying each $\ell_v$.
+Hence the dimension is $3$ and these three states form a basis. For each button
+$a$, the shifted matrix $K_a=(h(pav))_{v,p}$ involves words of length at most
+$2+1+2=5$ and is therefore known. In this basis, the transition matrix $M_a$
+satisfies
+\[
+K M_a = K_a,\qquad M_a = K^{-1}K_a.
+\]
+The initial state has coordinates $K^{-1}(h(v))_v$, and the readout row is
+$(h(p))_p$. Since all transition matrices, the initial state, and the readout
+are determined, outputs of arbitrary length are determined.
+\end{proof}
+
+Computing these matrices does not by itself guarantee consistency with the
+remaining records; that must be checked separately. Conversely, without the
+dimension bound, one can adjoin a linear component that adds $1$ solely upon
+reading a chosen word of length $6$ (placing one basis vector per prefix of that
+word, advancing on the matching letter, sending mismatches to $0$, and adding
+the final coordinate to the output). It is the dimension bound that lets length
+$\le 5$ data predict length $6$.
+
+\subsection*{Predicting a step-6 anomaly from a single-entry perturbation}
+
+We formed two rectangular Hankel matrices with prefix/suffix length bounds
+$(2,3)$ and $(3,2)$. Taking the larger of their two ranks gave rank $4$ in $31$
+tables, rank $5$ in $18$ tables, and rank $6$ in $11$ tables, so those $60$
+tables have no realization. In the remaining two tables, taking prefixes
+$(\epsilon,R,RB)$ and suffixes $(\epsilon,R,BR)$ (where $\epsilon$ is the empty
+word) makes $K$ the identity matrix.
+
+With initial state $(1,0,0)$, readout as the first coordinate, and state vector
+$(x,y,z)$, the recovered rules are as follows.
+
+\begin{xltabular}{\linewidth}{@{}p{0.25\linewidth}p{0.20\linewidth}p{0.22\linewidth}L@{}}
+\toprule
+Perturbed entry & After pressing $R$ & After pressing $B$ & Output always in $\{0,1\}$? \\
+\midrule
+\endhead
+$RBRBR$: $1\to 0$ & $(y,x,0)$ & $(x,z,y)$ & Holds for all lengths \\
+$RBBBR$: $0\to 1$ & $(y,x,z)$ & $(x,z,y+z)$ & Returns $2$ on $RBBBBR$ \\
+\bottomrule
+\end{xltabular}
+
+In the first row, the set consisting of the three standard basis vectors and $0$
+is closed under both operations. In the second row, pressing $R$ sets the middle
+and right pair to $(1,0)$; four presses of $B$ evolve it as
+\[
+(1,0)\longrightarrow(0,1)\longrightarrow(1,1)
+\longrightarrow(1,2)\longrightarrow(2,3),
+\]
+and a final $R$ puts $2$ in the left coordinate. Since all length $\le 5$
+records are $0$ or $1$, length $6$ is shortest.
+
+In ArchSig we attempted recovery from all $62$ tables, transferred the two
+recovered matrix pairs to separate Laws via an auxiliary script, verified
+agreement on all $63$ entries, and checked arbitrary-length behavior. Rational
+rank computation and exhaustive enumeration up to length $6$ were performed
+independently in Python (Sources, item~[3]). This counterexample is the output
+one must predict if both the record and the dimension bound are accepted. If
+testing $RBBBBR$ on the actual box does not return $2$, one can question first
+the accuracy of the record, and next whether a fixed initial state and a linear
+model of dimension at most $3$ explain the box. We have not identified three
+physical chambers inside.
+
+\section{How to choose the next test in Geth}\label{sec:8.6}
+
+Return to the two withdrawal items of Chapter~\ref{chap:6}. With amounts $1,2$
+Gwei, both paths increased by $2$ Gwei, leaving credit counts $(0,1)$ or $(2,0)$
+on each path. What input should be run next?
+
+Assume item order and switches stay fixed across both rounds, so credit counts
+do not change with amounts. If the second-round amounts are $a,b$ Gwei, the two
+candidates give $b$ and $2a$ on each path. Thus $b\ne 2a$ recovers both paths'
+credit counts; if $b=2a$, the two configurations of \S\ref{sec:6.1} remain
+unresolved. Requiring positive integer amounts gives a minimum additional total
+of $2$ Gwei (achieved by $1,1$ Gwei); allowing $0$ as in Chapter~\ref{chap:6}
+lowers this to $1$ Gwei (via $0,1$ Gwei). Neither re-test separates all
+candidates on its own; it suffices once restricted to the candidates surviving
+the first round.
+
+\subsection*{How much the additional total depends on the first reading}
+
+Take first-round amounts $a_i=2^i$ Gwei ($i=0,\ldots,n-1$), reading only the
+final increments on both paths. By Proposition~\ref{prop:6.1}, determining the
+edit reduces to identifying each item's credit-count pair. Unlike the clocks
+above, the two paths' counts are not independent: each item has $7$ of the $9$
+pairs. Using $D_z$ from Proposition~\ref{prop:8.6} with nonnegative integer
+second-round amounts, we increased the additional total from $0$ upward and
+recorded the first total for which $D_z$ becomes nonempty for each first reading
+$z=(\Delta_G,\Delta_V)$ (Sources, item~[6]). Additional total $0$ means no
+re-test is needed.
+
+\begin{xltabular}{\linewidth}{@{}rrrrrrL@{}}
+\toprule
+Items & 1st increment pairs & +0 Gwei & +1 Gwei & +2 Gwei & +3 Gwei & Example 2nd round working for all readings \\
+\midrule
+\endhead
+2 & 37 & 25 & 12 & 0 & 0 & $(0,1)$ \\
+3 & 169 & 67 & 102 & 0 & 0 & $(0,1,0)$ \\
+4 & 721 & 157 & 330 & 192 & 42 & $(0,2,0,1)$ \\
+\bottomrule
+\end{xltabular}
+
+In all three rows, the worst-case additional total was the same whether the
+second-round amounts were fixed in advance or chosen from the first reading;
+what changes is whether readings needing less still spend the maximum.
+
+To see why $4$ items can require $3$ Gwei, take first reading $(23,18)$. Five
+candidates survive, all with generation counts $(1,1,1,2)$ and replay counts
+\[
+(0,1,0,2),\ (0,1,2,1),\ (2,0,0,2),\ (2,0,2,1),\ (2,2,1,1).
+\]
+Separating them with additional total $2$ would force replay readings to exhaust
+$0$ through $4$: using one item gives at most $3$ values, using the fourth item
+never yields $0$, and placing $1$ on any two of the first three items collides
+either candidates $1$ and $2$ (items $1,2$), candidates $2$ and $3$ (items
+$1,3$), or candidates $2$ and $5$ (items $2,3$). Conversely, with $(0,2,0,1)$,
+the difference $b$ of two states matching in both rounds on one path satisfies
+$2b_1+b_3=0$ and $b_0+4b_2=14b_1$; since $|b_0+4b_2|\le 10$, we get $b_1=b_3=0$
+and hence $b_0=b_2=0$.
+
+\subsection*{Comparing a second block with one added observation}
+
+Across all $64$ two-item configurations of the test Geth implementation from
+Chapter~\ref{chap:7}, we paired the first-round and re-test readings for each
+configuration (Sources, item~[7]). The last two columns count distinct observed
+values where the corresponding decision splits.
+
+\begin{xltabular}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Reading added to 1st increment pair & Distinct obs. & Min.\ edit splits & Orig.\ config.\ splits \\
+\midrule
+\endhead
+None & 37 & 12 & 19 \\
+Re-run same 1, 2 Gwei & 37 & 12 & 19 \\
+Increment pair for 1, 1 Gwei & 49 & 0 & 13 \\
+Increment pair for 0, 1 Gwei & 49 & 0 & 13 \\
+0, 1 Gwei pair only when 1st edit splits & 49 & 0 & 13 \\
+1st-round generation entry increment before shared function & 64 & 0 & 0 \\
+\bottomrule
+\end{xltabular}
+
+Re-testing only the $30$ configurations belonging to the $12$ split first
+readings still determined every edit, without using the entry balance for either
+selection or decoding. Conversely, measuring the first-round entry balance
+recovered the full configuration, as predicted by Proposition~\ref{prop:6.7}.
+
+In this comparison, candidate filtering and next-input selection ran in Python.
+Separately, we passed each fixed-observation condition over all $64$ measured
+configurations to ArchSig, querying credit-count pairs and original
+configurations separately; both were judged always determined if and only if the
+corresponding split count in the table was zero (Sources, item~[8]).
+
+Furthermore, for each of the $12$ split first readings, we used ArchSig to
+compute a decision tree choosing the minimum-additional-total re-test among
+three candidates. Supplying only the count vectors consistent with the first
+increment pair as answer candidates caused ArchSig to choose the $0,1$ Gwei
+re-test in all $12$ cases. Because the first round alone splits, ArchSig's
+overall verdict on ``whether a single answer works for all candidates before
+observing'' returns a counterexample, while the decision tree in the same output
+shows that adding the $0,1$ Gwei observation reaches a unique answer on every
+branch. By contrast, in a control on first reading $(1,2)$ supplying all $3^4$
+four-tuples directly as answer candidates, the search hit its complexity limit
+and remained undecided.
+
+For $16$ items, how should the second round be chosen? Measure either the
+even-indexed items or the odd-indexed items with ternary amounts and set the
+other half to $0$. For example, recovering the odd-indexed counts and
+subtracting their contribution from the first increment leaves amounts
+$1,4,16,\ldots$, whose base-4 digits give the even-indexed counts; starting with
+even indices works identically after dividing the remainder by $2$. Thus for
+general $n$, choosing the smaller half needs at most $(3^{\lfloor n/2\rfloor}-1)/2$
+Gwei.
+
+In our experiment, for both the even and odd subsets we dropped items from the
+largest index downward whenever the surviving first-round candidates stayed
+separated, re-assigned ternary amounts to the remaining items, and took the
+smaller additional total. Among the $72$ configurations of the 16-item
+experiment in Chapter~\ref{chap:7}, $8$ needed no re-test, $4$ added $364$ Gwei,
+$27$ added $1{,}093$ Gwei, and $33$ added $3{,}280$ Gwei (values for this
+chosen heuristic; exact minimum search was limited to $n\le 4$ above).
+
+Across all $136$ configurations combining $2$ and $16$ items (including $6$
+needing no change), the minimum edits obtained from increment pairs matched
+direct flip-count comparison against the two valid schemes once configurations
+were disclosed. Applying the prescribed edits and testing with ternary amounts
+gave the expected increments on both paths in all $136$ configurations. In a
+separate calculation also using the entry balance, the first round alone
+recovered all $136$ configurations.
+
+\subsection*{Finding differences between two versions from short records}
+
+The method from the button box also applies to withdrawals. Starting from a
+balance of $7$ wei, each block contains either a transaction receiving $5$ wei
+or a withdrawal of $42$ Gwei. Across all $15$ sequences of length at most $3$
+(including the empty sequence), we measured the final generation-path balance
+for three versions: no-credit, C, and GV (Sources, item~[8]). Setting the linear
+dimension bound to $2$, we compared the models recovered by ArchSig. The
+shortest input separating no-credit from C was a single withdrawal, with
+measured values $7$ and $42{,}000{,}000{,}007$ wei; C and GV yielded isomorphic
+minimal linear realizations.
+
+Since the single-withdrawal result was already in the record, we separately
+tested all $16$ held-out sequences of length $4$. Applying the recovered
+matrices for no-credit and C in Python (and using C's matrices to predict GV),
+all $48$ predictions across the three versions matched Geth's measured values.
+For these inputs, constant increments are representable in two coordinates
+(balance and the constant $1$); there is no reason to impose the same dimension
+bound on Geth as a whole.
+
+When the goal of test design (02) and verification (03) is restricted to minimum
+edits, we did not need to ask which valid scheme was adopted. Once edits are
+divided among developers and staged migration under specification change (04)
+begins, however, a new question arises: whether choices left open on one side
+are compatible with choices on the other. Chapter~\ref{chap:9} examines the
+geometry linking design agreement, local repair, global composition, and
+migration when the same family of realizations is constrained from multiple
+parts.
+
+\subsection*{Sources and reproduction materials}
+
+\begin{itemize}
+\item[{[1]}] Mandereau et al.~\cite[proof of Theorem~2.10 and Definition~3.5]{Mandereau11}; Jedrzejewski and Johnson~\cite[p.~5]{Jedrzejewski13}. Starting from known beat sets, we varied the position of the added three-point observation.
+\item[{[2]}] Comparison for Table~\ref{tab:8.2} (\texttt{compare\_fibers.py}), 16-slot enumeration and observation checks (\texttt{related-work/\allowbreak{}rhythm.py}), and per-distance counts (\texttt{related-work/\allowbreak{}rhythm.csv}).
+\item[{[3]}] Input generation and independent calculations for cards, clocks, and the box (\texttt{applications/\allowbreak{}replay/\allowbreak{}observations.py}), all states of two clocks (\texttt{applications/\allowbreak{}data/\allowbreak{}clock.csv}), and reproduction steps (\texttt{applications/\allowbreak{}replay/\allowbreak{}README.md}). Part~III propositions are proved on paper, with finite-case computations distinguished in \texttt{claims.md} (Part~III evidence).
+\item[{[4]}] Aldridge, Johnson, and Scarlett~\cite[\S1.5]{Aldridge19}; Quattoni, Carreras, and Gall{\'e}~\cite{Quattoni17} (complete bases and Hankel matrices).
+\item[{[5]}] Independent verification of minimal clock designs and order (\texttt{applications/\allowbreak{}replay/\allowbreak{}bridges.py}); minimal tick counts and first-round classification follow the paper proofs of Theorem~\ref{thm:8.3}, Corollary~\ref{cor:8.4}, and Theorem~\ref{thm:8.7}.
+\item[{[6]}] Independent verification for multiple clocks and second-round withdrawal amounts (\texttt{applications/\allowbreak{}replay/\allowbreak{}designs.py}; run \texttt{python3 -B applications/\allowbreak{}replay/\allowbreak{}designs.py} from the paper directory). For $1$--$4$ buttons and each $r$, we enumerated products of cyclic groups of order at most the Theorem~\ref{thm:8.5} bound (in invariant-factor form), searching $146$ conditions up to press-count signs and permutations; all $91{,}417$ designs determining fault positions achieved the bound and satisfied the basis and quotient conditions. For withdrawals, all $7^n$ count-pair sequences were checked up to the additional-total bound.
+\item[{[7]}] Test selection and re-execution (\texttt{geth/\allowbreak{}probes/\allowbreak{}adaptive.py}), readings (\texttt{geth/\allowbreak{}probes/\allowbreak{}data/\allowbreak{}observed.csv}), verdicts and additional amounts (\texttt{geth/\allowbreak{}probes/\allowbreak{}data/\allowbreak{}predictions.csv}), and instructions (\texttt{geth/\allowbreak{}probes/\allowbreak{}README.md}).
+\item[{[8]}] Clock second rounds (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}clocks.csv}), sufficiency checks on measured values (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}placements.csv}), decision-tree selection (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}amounts.csv}), traces and balances (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}traces.csv}), 4-step predictions (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}predictions.csv}) and measurements (\texttt{geth/\allowbreak{}fibers/\allowbreak{}data/\allowbreak{}holdout.csv}), and model comparison instructions (\texttt{geth/\allowbreak{}fibers/\allowbreak{}README.md}).
+\end{itemize}

@@ -1,0 +1,818 @@
+\chapter*{Summary of Part II}
+
+In Part~I, using the geometric framework of SHIGURE and ArchSig, we diagnosed
+the missing credit in Geth withdrawal processing and derived two repair plans
+returning the same final balance (Plan~C and Plan~GV). In Part~II, using this
+same Geth withdrawal processing as our stage, we trace nine developer questions
+end-to-end across the four stages of the development cycle: Design~(01), Test
+Design~(02), Implementation and Verification~(03), and Specification
+Change~(04). We then examine how far information gathered for one stage can be
+carried over to subsequent repair, requirement change, division of labor,
+integration, migration, and test design.
+
+Concretely, for the two processing paths---the block generation path and the
+replay path---we ask whether a correction can be prescribed without pinpointing
+every missing or duplicated credit site. Conversely, if two repair plans both
+return the correct balance, can two developers proceed without knowing which
+plan the other chose? The plan that credits withdrawals in the shared function
+and the plan that credits them separately on each path return the same final
+balance. Yet if two developers adopt different plans, one requires the credit in
+the shared function whereas the other would double-credit if it were placed
+there; division of labor therefore requires agreement on what the shared
+function does.
+
+Suppose a loop crediting the entire withdrawal list can be placed at three
+sites. Whether the requirement of crediting each positive withdrawal once can be
+repaired using only a specified subset of sites is decided by recording which
+paths failed to match the expected balance. Prescribing the direction of each
+edit---whether to add or delete a loop---however, requires signed information
+telling whether the count is short by one or over by one. On the other hand,
+there are cases where a repair can be prescribed safely without knowing which
+design was adopted.
+
+Up to this point the entire withdrawal list is processed as a single batch; in
+Chapter~\ref{chap:6}, we extend the setting to allow credit presence to vary
+item by item across the withdrawal list. Since already-correct items can be left
+intact under either Plan~C or Plan~GV, we study repairs that independently
+toggle credit presence at the three sites per item while minimizing the number
+of toggles. Setting withdrawal amounts to the same account in powers of three
+($1, 3, 9, \dots$ Gwei) allows us to determine, from the two paths' balances on
+a single block, which items require adding or deleting a credit and at which
+sites. Applying these prescriptions to a test implementation produced outputs
+matching the EIP-4895 introduction version in all 544 comparisons on separate
+inputs.
+
+\chapter{Diagnosis and Observation}\label{chap:3}
+
+\section*{Overview of the Chapter}
+
+In Chapter~\ref{chap:2}, through single-withdrawal experiments, we verified that
+the balances predicted from each of the 8 placements of the credit loop agree
+with the measured balances. In this chapter we focus on Implementation and
+Verification~(03) in the development cycle, establish which balances to compare
+before and after introducing withdrawals in order to verify correctness of the
+change, and determine how much of the information obtained during diagnosis can
+be carried over to repair~(03) and test design~(02).
+
+When placements of a loop processing the entire list are restricted to the 8
+possibilities, for a recipient with a positive withdrawal there are four
+implementations in which the two paths' final balances agree, of which only two
+satisfy the specification. Recording only whether each path matched the expected
+value loses the distinction between a missing credit and a double credit,
+whereas retaining signed differences from the expected value distinguishes all
+six violating implementations. The set of violating paths alone suffices to
+answer which sites must be modifiable to permit repair; by contrast, when all
+three sites may be modified, prescribing additions and deletions requires
+distinguishing the credit counts on both paths. If the code at the same three
+sites may be rewritten wholesale (overwritten), repair is possible without
+knowing the original implementation.
+
+\section{What to Preserve Before and After Introducing Withdrawals (Q1)}\label{sec:3.1}
+
+The experiments in Chapter~\ref{chap:2} compared only withdrawal credits in
+blocks containing no normal transactions. In actual blocks, however, normal
+transactions are processed alongside withdrawals. Suppose a normal transaction
+increases a recipient's balance from 7~wei to 12~wei, and a withdrawal to the
+same account is specified in the same block. Can the correctness of withdrawal
+processing be verified solely from the balances before and after the block?
+
+We split the same total amount as in Chapter~\ref{chap:2} into two withdrawals
+of 12~Gwei and 30~Gwei and added a normal transaction. The balance handed over
+to withdrawal processing is then 12~wei; after crediting the two withdrawals
+once each, the balance becomes 42,000,000,012~wei. Using the initial pre-block
+balance as baseline would fold the 5~wei from the normal transaction into the
+withdrawal increment. We therefore place an observation boundary at the end of
+normal transactions~[1].
+
+The pre-change version (\emph{old version}) and post-change version
+(\emph{introduction version}) in Figure~\ref{fig:2.1} are the actual Geth
+versions immediately before and after introducing withdrawals. For diagnostic
+experiments, we created one additional experimental version---the
+\emph{no-credit version}---by removing only the credit loop from the
+introduction version~[2].
+
+\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}p{0.28\linewidth}L@{}}
+\toprule
+Version & Withdrawal list passed to shared function & What is checked after normal transactions finish \\
+\midrule
+\endhead
+Old version & No argument & Baseline balance for processing without withdrawals \\
+\addlinespace[3pt]
+No-credit version & Same list as introduction version & Which requirements are violated when receiving a list leaves the balance unchanged \\
+\addlinespace[3pt]
+Introduction version & Accepts even an empty list after activation & Whether each recipient is credited the specified amount according to the list \\
+\bottomrule
+\end{xltabular}
+
+Starting from the same parent state and transaction sequence, assume that the
+post-transaction balances on the generation and replay paths are equal. Fix a
+recipient, let $B$ denote this post-transaction balance, and let $D$ denote the
+total of withdrawals addressed to that recipient in the list, converted to wei.
+Assume no balance changes other than withdrawals and no arithmetic overflow. The
+property to preserve is that for a recipient with no withdrawal, both paths
+retain $B$. The new requirement is that for a recipient with withdrawals, both
+paths return $B+D$. Both conditions are expressed by a single equation that
+includes $D=0$.
+
+The old version has no operation for supplying a withdrawal list and testing
+this equation. Comparison with the old version is therefore restricted to
+executions without withdrawals that both versions can run. With the no-credit
+version, we can pass the same list as to the introduction version and isolate
+the effect of crediting. The missing-credit fault diagnosed below was created
+experimentally after making that operation available.
+
+\subsection*{Aligning the Post-Transaction Point Across Two Versions}
+
+The condition ``equal post-transaction balance'' used here plays two roles. One
+is to compare the generation and replay paths within the same version; the other
+is to state how much of the preceding processing was preserved across versions.
+In a change that introduces withdrawals, we wish to perform both comparisons at
+once.
+
+Let $z$ be a pair of a parent state and a normal transaction sequence admissible
+for both the old and introduction versions. Let $X$ be the set of such pairs on
+which both versions execute all transactions to completion, and fix a finite set
+$I$ of accounts to inspect. In each version, read only the balances of these
+accounts from the post-transaction state, yielding two maps
+$B_0,B_1:X\to\mathbb{Z}^{I}$. We take the codomain to be integers so that
+negative differences can be represented, although actual account balances are
+non-negative. We consider one path first.
+
+When a withdrawal list $l$ is supplied together with input $z$ in the
+introduction version, let $D(l)$ denote the per-account sum converted to wei,
+and let $F_1(z,l)$ denote the post-processing balance. Assume that transaction
+execution does not depend on the subsequent withdrawal list. The claim that
+transaction effects are preserved across versions and the claim that the
+introduction version satisfies the withdrawal requirement are, respectively,
+\[
+B_1(z)=B_0(z),\qquad
+F_1(z,l)=B_1(z)+D(l).
+\]
+If one tries to test both at once by comparing the final balance against the
+prediction from the old version, what is actually measured is the sum
+\[
+F_1(z,l)-B_0(z)-D(l)
+=\bigl(B_1(z)-B_0(z)\bigr)
+ +\bigl(F_1(z,l)-B_1(z)-D(l)\bigr).
+\]
+For example, if the first term is $+5$~wei and the second is $-5$~wei, the sum
+is $0$ even though both requirements are violated. Admittedly, this is a paper
+counterexample allowing faults in both transactions and withdrawals. When only
+moving the credit loop as considered below, withdrawal amounts are integer Gwei,
+so any discrepancy is an integer multiple of $10^9$~wei and a shortfall of
+$5$~wei cannot occur. Thus, whether the final balance alone suffices depends on
+which faults can be ruled out in advance. When we also wish to verify that
+transaction effects did not change, what comparison separates the two terms?
+
+\begin{proposition}[Separating the effect of withdrawals]\label{prop:3.1}
+Suppose that for every $z\in X$, both the empty list $\varnothing$ and each list
+$l$ to be compared can be executed in the introduction version, and assume that
+$F_1(z,\varnothing)=B_1(z)$ on the empty list. Then the following two conditions
+are equivalent:
+\begin{enumerate}
+\item The transaction effects agree between the two versions, and the withdrawal
+  requirement holds in the introduction version for every list under comparison.
+\item The final balance of the introduction version on the empty list equals
+  $B_0(z)$, and $F_1(z,l)-F_1(z,\varnothing)=D(l)$ for every list under
+  comparison.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Substituting the empty list into the two equations of condition~(1) and
+subtracting from the equation for a general list yields condition~(2).
+Conversely, the first equality of condition~(2) together with the empty-list
+assumption gives $B_0(z)=B_1(z)$. Substituting $F_1(z,\varnothing)=B_1(z)$ back
+into the remaining difference equation gives the requirement for the
+introduction version.
+\end{proof}
+
+The empty-list method shows that when the same transactions can be run twice,
+one need not read the intermediate balance directly. However, if another balance
+modification occurs even on the empty list, the difference measures only the
+relative discrepancy between the two runs. Moreover, omitting the list argument
+before activation and passing an empty list after activation can be distinct
+operations for a program; we examine this distinction in \S\ref{sec:5.3}.
+
+In the placement experiments below, we keep the introduction version's
+transaction processing intact and restrict edits to the three post-transaction
+sites. We recorded the post-transaction balance directly in each run. Because
+these are finite-input experiments using only the introduction version's
+transaction processing, they do not establish agreement of transaction
+processing between the old and introduction versions over all of $X$. On the
+other hand, if generation and replay already differ immediately after
+transactions on the same input, we can immediately detect that the premise for
+isolating subsequent credits has broken down.
+
+\subsection*{Which Differences in the List May Be Forgotten}
+
+The values needed for comparison are already listed item by item in the input.
+Why is it legitimate to sum them by recipient? Writing $i_j$ for the recipient
+and $a_j$~Gwei for the amount of item $j$, the requirement for account $i$ is
+\[
+D(l)_i=10^9\sum_{j:\,i_j=i}a_j.
+\]
+Writing $l\,l'$ for list concatenation, we have $D(l\,l')=D(l)+D(l')$.
+Accordingly, as long as each item undergoes the same processing and its amount
+is added directly, splitting the list midway or reordering items does not change
+the action on balances.
+
+This calculation also delineates how much a single observation suffices to
+capture. Let $\mathcal{L}$ be the family of withdrawal lists, and let
+$q:\mathcal{L}\to Y$ be any summary map extracted from a list (such as total
+amount only, item count only, or per-recipient sums). When the post-transaction
+balance vector is known, the expected balances of all target accounts are
+determined by $q$ if and only if
+\[
+q(l)=q(l')\quad\Longrightarrow\quad D(l)=D(l').
+\]
+Indeed, subtracting the common post-transaction balance from the expected
+balances recovers $D$, and adding it back recovers the expected balances from
+$D$. By Proposition~\ref{prop:1.14} (which states that a quantity constant on
+every observation fiber can be recovered), $D$ can be recovered from any summary
+that determines the expected balances. Thus, the requirement itself determines
+which information in the list must be retained.
+
+Consider sending 12 and 30~Gwei to two recipients versus sending 30 and
+12~Gwei. The combined total across both recipients is the same and does not
+determine either account's expected balance. By contrast, reversing the order of
+items while keeping each recipient-amount pair intact leaves the per-account
+expected balances unchanged. When we passed the latter two lists to Geth, the
+final balances matched, yet the withdrawals root---the hash value representing
+the list---changed~[3]. Thus $D$, though sufficient for the balance requirement,
+cannot be used directly to decide whether the lists recorded in the block are
+identical.
+
+In Chapter~\ref{chap:6}, we further examine the case where whether an item is
+credited may vary from item to item; there, sums alone no longer suffice even to
+predict balances. Below, we first assume that all items in the list are
+processed together and determine which observations are sufficient when the
+placement changes.
+
+\section{What Happened on Which Path (Q2)}\label{sec:3.2}
+
+In \S\ref{sec:3.1}, we defined the expected balance $B+D$ from the
+post-transaction balance $B$ and the per-recipient withdrawal total $D$. Next,
+consider the situation where a mismatch with this expected value is detected. If
+both paths disagree with the expected value, must two sites be edited?
+Conversely, if only the block generation path disagrees, should we add a credit
+on the generation path?
+
+Encode whether a credit loop is placed in the shared function $C$, immediately
+before its call on the generation path $G$, and immediately before its call on
+the replay path $V$ by $(c,g,v)\in\{0,1\}^3$. Each loop processes the same list
+once. Write $F_G,F_V$ for the final balances on generation and replay, and
+$e_G,e_V$ for their differences from the expected value. From \S\ref{sec:2.2},
+\[
+\begin{aligned}
+e_G &= F_G-(B+D)=(c+g-1)D,\\
+e_V &= F_V-(B+D)=(c+v-1)D.
+\end{aligned}
+\]
+When $D>0$, a difference of $-D$ indicates a missing credit, $+D$ indicates a
+double credit, and $0$ means the path satisfies the requirement.
+
+The table below groups placements that fail on the same set of paths into one
+row. For instance, \texttt{CG} denotes loops at $C$ and $G$. Each pair is
+ordered as (generation, replay).
+
+\begin{xltabular}{\linewidth}{@{}p{0.22\linewidth}p{0.36\linewidth}L@{}}
+\toprule
+Paths differing from expected value & Placements and difference pairs $(e_G,e_V)$ & Distinction lost by recording match/mismatch only \\
+\midrule
+\endhead
+None & \texttt{C}, \texttt{GV}: both $(0,0)$ & Whether crediting occurred before entering the shared function \\
+\addlinespace[3pt]
+Generation only & \texttt{V}: $(-D,0)$; \texttt{CG}: $(D,0)$ & Shortfall vs.\ excess on generation \\
+\addlinespace[3pt]
+Replay only & \texttt{G}: $(0,-D)$; \texttt{CV}: $(0,D)$ & Shortfall vs.\ excess on replay \\
+\addlinespace[3pt]
+Both & No-credit: $(-D,-D)$; \texttt{CGV}: $(D,D)$ & Shortfall vs.\ excess on both paths \\
+\bottomrule
+\end{xltabular}
+
+For example, to repair the two placements that fail only on the generation path
+by editing a single site, one adds a credit at $G$ for \texttt{V} but deletes
+the credit at $G$ for \texttt{CG}. Even though the violating path is the same,
+the edit direction is opposite. On the other hand, when credits are missing on
+both paths, adding one loop in the shared function $C$ eliminates both
+discrepancies at once. Thus, the number of violating paths does not tell us the
+number of sites that must be edited either.
+
+This table was derived on paper from final balances. In Chapter~\ref{chap:2},
+the inputs supplied to ArchSig were the placement read from code, the
+post-transaction and shared-function entry balances, and the withdrawal amount;
+the final balances were measured separately. In this way, the same requirement
+can be checked both via predictions from the placement and via direct
+measurements~[3].
+
+\subsection*{At Which Stage Did the Residual Arise}
+
+A discrepancy between the final balance and the expected value does not
+immediately imply that a loop is missing. For example, code on the generation
+path may execute a credit loop once yet leave the balance unchanged if an empty
+list is passed. We therefore make explicit which assumptions must be revisited
+whenever a placement prediction fails.
+
+Isolate the generation path and compare three kinds of differences. Suppose the
+placement is supposed to be \texttt{C}, yet the specified amount $D$ was
+already added before entry and nothing was added inside the shared function; the
+rightmost column shows this hypothetical case. Every difference is computed as
+(compared value) minus (baseline value).
+
+\begin{xltabular}{\linewidth}{@{}Lp{0.14\linewidth}p{0.18\linewidth}p{0.20\linewidth}@{}}
+\toprule
+Compared value and baseline & Symbol & No-credit as predicted & Two errors canceling under \texttt{C} \\
+\midrule
+\endhead
+Measured final balance vs.\ specification expected value & $e_G$ & $-D$ & $0$ \\
+\addlinespace[3pt]
+Final balance predicted from measured entry vs.\ specification expected value & $\rho_{G,\mathrm{out}}$ & $-D$ & $D$ \\
+\addlinespace[3pt]
+Measured vs.\ placement-predicted increments up to entry and from entry & $(\eta_G,\eta_{C,G})$ & $(0,0)$ & $(D,-D)$ \\
+\bottomrule
+\end{xltabular}
+
+In the rightmost hypothetical case, $\rho_{G,\mathrm{out}}$ equals $D$ because
+an extra $D$ was already added before entry, causing ArchSig to predict that
+the shared function $C$ will add $D$ once more and estimate $B+2D$, which
+exceeds the specification's expected value $B+D$ by $+D$ (the defining formulas
+for each term are given below).
+
+Let $B, x, F_G$ be the measured values on the generation path immediately after
+transactions, at entry to the shared function, and at the final point. Given
+$g,c$ read from code and $D$ computed from the list, define the differences
+between measured and predicted increments on the two intervals (measured minus
+predicted) by
+\[
+\eta_G=x-B-gD,\qquad \eta_{C,G}=F_G-x-cD.
+\]
+Define $\eta_V,\eta_{C,V}$ analogously on the replay path using $y,v,F_V$. When
+the two paths have the same post-transaction balance, without assuming that the
+credit loops behave as predicted, we have the exact identities
+\[
+\begin{aligned}
+e_G&=(c+g-1)D+\eta_G+\eta_{C,G},\\
+e_V&=(c+v-1)D+\eta_V+\eta_{C,V}.
+\end{aligned}
+\]
+Expanding the right-hand sides cancels the intermediate measurements and leaves
+the discrepancy between the final balance and the expected value.
+
+Let us check the quantities passed to ArchSig in Chapter~\ref{chap:2}. The
+generation entry residual is $\rho_{G,\mathrm{in}}=\eta_G$. Meanwhile, the Law
+for the final balance did not use the measured $F_G$, instead using $x+cD$ as
+its predicted value. Hence
+\[
+\rho_{G,\mathrm{out}}=(c+g-1)D+\eta_G,\qquad
+e_G-\rho_{G,\mathrm{out}}=\eta_{C,G}.
+\]
+The last difference is discovered only when one separately reads the final
+balance not recorded in the ArchMap. Even if the Laws in ArchSig pass, whether
+the actual shared function $C$ executed according to the code ($\eta_{C,G}=0$)
+is unknown until the final balance is measured; conversely, even if the final
+balance is correct, the segment up to entry need not have followed the
+prediction.
+
+In the rightmost column of the table, the discrepancies on the two intervals
+cancel out: $e_G=0$ at the end, yet the entry measurement disagrees with the
+prediction for Plan~C. Changing the placement in such a situation to cancel only
+part of the residual would destroy the evidence of what actually happened on
+each interval; one must go back and inspect list passing and which items the
+loop processed.
+
+In the mathematical analysis of the eight placements below, we set all interval
+discrepancies to zero. Section~\ref{sec:7.2} describes how this assumption is
+checked within the measured scope.
+
+\subsection*{Restoring the Withdrawal Amount as a Variable}
+
+We wish to test a placement diagnosed on one positive withdrawal amount on
+other amounts as well. If the loop processes all items uniformly, the withdrawal
+amount disappears from the two equations obtained at a positive amount. Yet
+testing at amount $0$ required the equations before dividing by the amount. We
+examine this difference on the space of quantities constructed in
+Chapter~\ref{chap:1}.
+
+Fix $B$, let $d$ be the variable representing the withdrawal amount, and treat
+$c,g,v$ as variables over $\mathbb{Q}$. Set the pathwise multiplier errors to
+$\alpha=c+g-1$ and $\beta=c+v-1$. The triples $(c,g,v)$ and $(c,\alpha,\beta)$
+recover each other via $g=1-c+\alpha$ and $v=1-c+\beta$. Eliminating the entry
+and final balances, the coordinate ring of the family satisfying both paths'
+requirements is
+\[
+R=\mathbb{Q}[d,c,\alpha,\beta]/(d\alpha,d\beta).
+\]
+Here $d$ is a parameter encompassing the non-negative integer amounts of the
+experiments; we work over $\mathbb{Q}$ in order to compare solutions across
+inputs within a single polynomial system.
+
+First substitute rational values. When the withdrawal amount is $0$, any
+multipliers pass. When the amount is nonzero, only placements with both
+multipliers correct pass. To discard placements that pass only at $d=0$, we
+examine the entire family of solutions as the amount varies.
+
+\begin{proposition}[Specialization of input and preservation of requirements]\label{prop:3.2}
+This affine scheme is the union of the component $d=0$ and the component
+$\alpha=\beta=0$. The scheme-theoretic closure (the smallest closed subscheme
+containing the locus where $d$ is invertible) of the solutions over $d\ne 0$ is
+the latter component alone. Consequently, inside the fiber over $d=0$, the
+configurations that satisfy the requirement uniformly as the amount varies are
+precisely those on the line $\alpha=\beta=0$.
+\end{proposition}
+
+In other words, taking the closure over $\mathbb{Q}$ of the set of placements
+that satisfy the requirement for $d\ne 0$ leaves only the genuinely correct
+placements ($\alpha=\beta=0$) over $d=0$ as well. This operation cuts away the
+spurious solutions that pass tests by coincidence only at amount $0$ (the $d=0$
+component) and carries the condition established at positive amounts onto the
+fiber $d=0$.
+
+\begin{proof}
+We use the correspondence between intersections of ideals and unions of closed
+subschemes. In the polynomial ring before taking the quotient, we show that
+\[
+(d\alpha,d\beta)=(d)\cap(\alpha,\beta).
+\]
+The inclusion of the left-hand side in the right-hand side is immediate. Write
+an element of the right-hand side as $df$. Setting $\alpha=\beta=0$ gives
+$d\,f(d,c,0,0)=0$ in $\mathbb{Q}[d,c]$, hence $f(d,c,0,0)=0$. Therefore
+$f\in(\alpha,\beta)$, proving the reverse inclusion. Both ideals are prime and
+neither contains the other.
+
+Next, inverting $d$ forces $\alpha=\beta=0$, yielding the coordinate ring
+$\mathbb{Q}[d,d^{-1},c]$. The map from $R$ to this ring first sets
+$\alpha,\beta$ to $0$ and then adjoins $d^{-1}$ to $\mathbb{Q}[d,c]$. Since the
+second map is injective, the kernel is the ideal $(\alpha,\beta)$ in $R$. This
+kernel consists of all functions vanishing on the locus where $d$ is invertible;
+the closed subscheme defined by its zero locus is the desired closure. Finally,
+setting $d=0$ gives $\mathbb{Q}[c,\alpha,\beta]$ as the coordinate ring of the
+full fiber and $\mathbb{Q}[c]$ as that of the closure's fiber.
+\end{proof}
+
+For example, the no-credit version has $\alpha=\beta=-1$. It passes testing at
+amount $0$ because it lies on the $d=0$ component. Even a first-order
+perturbation of the amount from that point reveals the problem: setting
+$d=\varepsilon$ with $\varepsilon^2=0$ and simultaneously perturbing
+$\alpha=-1+\varepsilon\alpha_1$ still leaves $d\alpha=-\varepsilon\ne 0$. No
+first-order adjustment of the coefficients can extend a solution from this point
+in the specified direction. By contrast, both Plan~C and Plan~GV extend to any
+withdrawal amount without changing their coefficients.
+
+The same distinction appears in entry observations. The predicted generation
+entry balance $B+gd$ equals $B$ at $d=0$ regardless of placement, whereas its
+coefficient of $\varepsilon$ at $d=\varepsilon$ is $g$. That a single positive
+amount lets us read $(x-B)/D=g$ reflects the linearity of the entry prediction
+in the amount. In this way, both why many placements pass at $0$ and why varying
+the input exposes their differences are expressed within a single family.
+
+\section{Which Values to Retain for the Next Decision (Q3)}\label{sec:3.3}
+
+Retaining signed differences separates the two violating placements in every row
+of the table in \S\ref{sec:3.2}. Must we continue observing until the placement
+is uniquely identified? Let us group placements returning the same value under
+each observation.
+
+\textbf{Checking agreement of the two paths.} In $F_G-F_V=(g-v)D$, the
+contribution of the shared function cancels. For $D>0$, agreement holds if and
+only if $g=v$, with $c$ free. Four placements---no-credit, \texttt{C},
+\texttt{GV}, and \texttt{CGV}---fall into a single observation fiber. Because
+this fiber contains both violating and conforming placements, cross-path
+agreement alone cannot certify conformance.
+
+\textbf{Comparing with the expected value per recipient.} If both differences
+are $0$, only \texttt{C} and \texttt{GV} remain. If either difference is
+nonzero, the table in \S\ref{sec:3.2} determines the placement uniquely. Hence
+the pair of differences partitions the eight placements into seven fibers.
+
+\textbf{Distinguishing the passing plans.} If we need to know whether \texttt{C}
+or \texttt{GV} was adopted, we read the generation-path balance immediately
+before entering the shared function, $x=B+gD$: it equals $B$ for \texttt{C} and
+$B+D$ for \texttt{GV} (the replay entry balance $y$ behaves identically). When
+$D=0$, both entry and final balances equal $B$ for every placement, so
+distinguishing the two plans requires inspecting $c$ in the code or running
+another input with a positive withdrawal~[3].
+
+\subsection*{The Problem of Choosing Observation Items}
+
+To distinguish the two conforming plans, reading one entry balance sufficed.
+Before diagnosis, however, we do not yet know that the implementation conforms.
+Let us check whether observing at the same points suffices regardless of which
+of the eight placements is handed to us.
+
+For each candidate in a finite set $U$, let $f:U\to Z$ be the target answer
+(for instance, a pass/fail verdict). Let $q_j:U\to Y_j$ ($j\in J_0$) be the
+available observation items (such as final or entry balances), with $J_0$ finite
+and the chosen subset fixed in advance. Whenever two candidates $p,p'$ have
+different target answers, record the items that separate them:
+\[
+E(p,p')=\{j\in J_0\mid q_j(p)\ne q_j(p')\}.
+\]
+
+\begin{proposition}[Observations separating different answers]\label{prop:3.3}
+A subset $J\subseteq J_0$ of observation items is sufficient to determine $f$ if
+and only if $J\cap E(p,p')\ne\varnothing$ for every pair $(p,p')$ with
+$f(p)\ne f(p')$.
+\end{proposition}
+
+\begin{proof}
+If some pair fails to meet $J$, those two candidates agree on all chosen
+observations yet have different target answers. Conversely, if $J$ meets every
+such pair, no two candidates agreeing on all chosen observations can have
+different answers; Proposition~\ref{prop:1.14} then applies.
+\end{proof}
+
+If $E(p,p')=\varnothing$ for some pair, even measuring every candidate item is
+insufficient. Trying to distinguish the two conforming plans from runtime
+balances alone on an empty withdrawal list is an instance of this. Switching to
+a positive withdrawal changes the separating sets $E(p,p')$ themselves.
+
+\subsection*{What to Measure to Decide Conformance}
+
+Assume $D>0$ with $B$ and $D$ known. Take five candidate observation items: $c$
+read from the shared-function code, and $x,y,F_G,F_V$ measured at runtime.
+Subtracting $B$ from each balance and dividing by $D$ yields the four readouts
+$g, v, c+g, c+v$. In the calculation below, these values are extracted from the
+observed balances; we do not assume the placement is known beforehand.
+
+Among sets of items that suffice to decide conformance, a set is called
+\textbf{inclusion-minimal} if removing any single item renders it insufficient
+(other sufficient sets of smaller cardinality may exist).
+
+\begin{proposition}[Selection from five items]\label{prop:3.4}
+The inclusion-minimal observation sets that decide whether both paths conform
+across all eight placements are precisely the following six:
+\[
+\begin{gathered}
+\{F_G,F_V\},\qquad \{c,x,y\},\\
+\{c,y,F_G\},\quad\{x,y,F_G\},\quad
+\{c,x,F_V\},\quad\{x,y,F_V\}.
+\end{gathered}
+\]
+Every one of these six sets also determines the credit counts on both paths. In
+practical terms, if both final balances can be measured, the two items
+$\{F_G,F_V\}$ suffice; if only one final balance (or neither) can be measured,
+combining entry balances $x,y$ and the code value $c$ into three items
+substitutes for them.
+\end{proposition}
+
+\begin{proof}
+If both final balances are read, both credit counts are obtained directly.
+Reading only one final balance misses, for instance, adding a credit to the
+other path starting from \texttt{C}.
+
+If neither final balance is read, omitting any of $c,g,v$ misses the anomaly
+obtained from \texttt{C} by flipping that single site. Conversely, knowing all
+three gives both path counts by addition.
+
+If only the generation final balance $F_G$ is read, flipping $V$ on the replay
+path is invisible on generation, so $y$ is necessary. The pair $\{F_G,y\}$ does
+not distinguish \texttt{C} from \texttt{G}: both have generation count $1$ and
+no credit at replay entry, yet \texttt{G} lacks the replay credit. Thus at least
+one of $c$ or $x$ is required. Adding either determines the other from the known
+sum $c+g$, and hence determines $c+v$ as well. The case of reading only $F_V$
+follows by swapping $G$ and $V$. This exhausts all cases and shows that removing
+any item from any of the six sets makes it insufficient.
+\end{proof}
+
+We only asked whether the implementation conforms, yet we ended up recovering
+the exact credit counts as well. This is an artifact of which observations were
+allowed for the question: if a single-bit test returning ``do both paths
+conform?'' were added to the candidate items, one bit would decide conformance
+without recovering the counts. Conversely, to recover the original placement
+from the five items alone, one must add one of $c,x,y$ to $\{F_G,F_V\}$; the
+other five sets already recovered all three coefficients in the proof.
+
+\section{How Far Diagnostic Results Can Be Used for Repair}\label{sec:3.4}
+
+In the preceding section we chose where to observe. Now we determine which
+information may be discarded after measurement. Suppose we save only which paths
+disagreed with the expected value. As we saw, this leaves addition versus
+deletion ambiguous in some cases. Even so, can it still answer whether the
+shared function need not be modified?
+
+Let $\mathcal{E}=\{C,G,V\}$, and identify a placement $p$ with the subset of
+sites holding a loop. A permitted change scope $M\subseteq\mathcal{E}$ is
+specified afterward: inside $M$, adding, deleting, or keeping a loop is allowed,
+whereas outside $M$ the site must be kept unchanged. Assume $D>0$. The set of
+conforming placements is $S=\{\{C\},\{G,V\}\}$. The sites that must be flipped
+to move from $p$ to a conforming placement $s$ form the symmetric difference
+$p\mathbin{\triangle}s$.
+
+Changing the question changes how finely the eight placements must be
+distinguished. Each row of the table below refines the partition of the previous
+row.
+
+\begin{xltabular}{\linewidth}{@{}Lp{0.34\linewidth}r@{}}
+\toprule
+Question to answer & Information retained & Classes \\
+\midrule
+\endhead
+Does it satisfy the specification? & Combined pass/fail across both paths & 2 \\
+\addlinespace[3pt]
+Can it be repaired within a specified scope? & Set of violating paths & 4 \\
+\addlinespace[3pt]
+When all sites may change, where to add and where to delete? & Pair of credit counts & 7 \\
+\addlinespace[3pt]
+Which of the two conforming plans was implemented? & Original placement & 8 \\
+\bottomrule
+\end{xltabular}
+
+Among the seven classes, only \texttt{C} and \texttt{GV} remain grouped
+together. Why is this the sole distinction that may be discarded?
+
+\begin{theorem}[Information determining change permissions versus edits]\label{thm:3.5}
+For any observation $q$ on the eight placements above:
+\begin{enumerate}
+\item Repair feasibility can be decided for every subsequently specified change
+  scope $M\subseteq\mathcal{E}$ if and only if the set of violating paths is
+  determined by $q$.
+\item Suppose all three sites may be changed. A single signed edit (prescribing
+  additions and deletions) valid simultaneously for all placements sharing the
+  same observed value can be returned if and only if the pair of credit counts
+  on both paths is determined by $q$.
+\end{enumerate}
+\end{theorem}
+
+Here \emph{signed} means specifying both which sites to change and whether to
+add or delete at each site, requiring that an addition target an empty site and
+a deletion target a site holding a loop. Statement~(2) does not yet require
+minimizing the number of edited sites.
+
+\begin{proof}
+Let $T=p\mathbin{\triangle}\{C\}$, and write $\mathrm{feasible}(p,M)$ for
+repairability of $p$ within $M$. Because the two conforming placements are
+complements of each other, the sites to flip to reach \texttt{GV} are
+$\mathcal{E}\setminus T$. Hence
+\[
+\mathrm{feasible}(p,M)
+\quad\Longleftrightarrow\quad
+T\subseteq M\quad\text{or}\quad \mathcal{E}\setminus T\subseteq M.
+\]
+Neither flip set carries a sign. Replacing $p$ by its complement swaps $T$ and
+$\mathcal{E}\setminus T$, leaving feasibility unchanged. The two placements in
+each row of the table in \S\ref{sec:3.2} are exact complements of each other.
+Computing the flip sets row by row yields:
+
+\begin{xltabular}{\linewidth}{@{}p{0.20\linewidth}Lp{0.24\linewidth}@{}}
+\toprule
+Violating paths & Condition for repairability & Inclusion-minimal scopes \\
+\midrule
+\endhead
+None & Always feasible & $\varnothing$ \\
+\addlinespace[3pt]
+Generation only & Permit $G$, or permit $C$ and $V$ & $\{G\},\{C,V\}$ \\
+\addlinespace[3pt]
+Replay only & Permit $V$, or permit $C$ and $G$ & $\{V\},\{C,G\}$ \\
+\addlinespace[3pt]
+Both & Permit $C$, or permit $G$ and $V$ & $\{C\},\{G,V\}$ \\
+\bottomrule
+\end{xltabular}
+
+Distinct rows are separated by feasibility for $\varnothing$ or singleton
+scopes. Therefore the feasibility function across all scopes and the set of
+violating paths determine each other.
+
+Next, attach signs to edits. The two conforming placements share the same
+``no-op'' edit. Any violating placement requires editing at least one site. Pick
+one edited site: if the instruction is addition, its post-edit value is $1$; if
+deletion, $0$. This single post-edit value uniquely determines which of the two
+complementary conforming placements was reached. Tracing all edits backward then
+uniquely recovers the original placement. Hence no nontrivial signed repair
+instruction can be shared by two distinct placements.
+
+In the table of \S\ref{sec:3.2}, the six violating placements produce six
+distinct count pairs, while only the two conforming placements share a pair.
+Thus a valid common instruction determines the count pair; conversely, from the
+count pair one keeps the placement if conforming, and otherwise identifies the
+placement uniquely and returns the signed edit moving it to \texttt{C}.
+\end{proof}
+
+\textbf{Moving from feasibility to an edit reverses the quantifier order.} Over
+all candidates yielding a given observed value, confirming feasibility requires
+that each candidate admit \emph{some} repair ($\forall u\,\exists e$), whereas
+prescribing a concrete edit requires choosing \emph{one} edit before knowing the
+candidate that works for all of them ($\exists e\,\forall u$). (Deciding
+feasibility also covers confirming infeasibility for all candidates,
+$\forall u\,\neg\exists e$.) The reason Proposition~\ref{prop:1.15} took the
+intersection of repair sets across candidates appears concretely here.
+
+For instance, once we know both paths failed, we immediately know that even if
+$C$ cannot be changed, permitting both $G$ and $V$ suffices for repair. Yet the
+no-credit version requires adding loops at $G$ and $V$, whereas \texttt{CGV}
+requires deleting them; distinguishing the two instructions takes one sign bit,
+such as the sign of the generation discrepancy.
+
+\subsection*{What Need Not Be Observed When the Edit Mode Changes}
+
+Suppose only $G$ and $V$ may be modified. Both the no-credit version and
+\texttt{CGV} are repaired by \textbf{flipping} (toggling) $G$ and $V$, avoiding
+any need to distinguish ``add both'' from ``delete both.'' Moreover, if we
+\textbf{overwrite} both sites to $1$, we need not know the current values of $G$
+and $V$ at all as long as $C$ has no loop (though the same overwrite does not
+repair \texttt{CGV}). How much observation can be omitted depends on the
+operation executed by the recipient of the instruction.
+
+\begin{proposition}[Common edits when the permitted scope is fixed in advance]\label{prop:3.6}
+Fix a permitted change scope $M\subseteq\mathcal{E}$ in advance for the eight
+placements of Theorem~\ref{thm:3.5}. Return ``infeasible'' for unrepairable
+placements, and for the remaining placements return one instruction of one of
+the following three kinds:
+\begin{itemize}
+\item \textbf{Signed edit:} specifies addition or deletion at each changed site,
+  minimizing the number of edited sites.
+\item \textbf{Flip (toggle):} specifies the subset of sites to invert,
+  minimizing its cardinality.
+\item \textbf{Bulk overwrite:} specifies the target value for every site in $M$
+  (setting sites even if unchanged, with no cardinality minimization).
+\end{itemize}
+An observation suffices to answer if and only if it separates infeasible from
+feasible placements and, whenever $M\ne\varnothing$, distinguishes among
+feasible placements:
+\begin{itemize}
+\item \textbf{Signed edit:} the pair of credit counts on both paths;
+\item \textbf{Flip:} the set of violating paths;
+\item \textbf{Bulk overwrite:} the placement outside $M$.
+\end{itemize}
+The minimum number of observation classes required is as follows:
+
+\begin{xltabular}{\linewidth}{@{}Lrrrr@{}}
+\toprule
+Number of permitted sites & Feasible placements & Signed edit & Flip & Bulk overwrite \\
+\midrule
+\endhead
+0 & 2 & 2 & 2 & 2 \\
+1 & 4 & 4 & 3 & 3 \\
+2 & 8 & 7 & 4 & 2 \\
+3 & 8 & 7 & 4 & 1 \\
+\bottomrule
+\end{xltabular}
+\end{proposition}
+
+\begin{proof}
+If $\#M\le 2$, the value at any single site outside $M$ narrows the target to
+either \texttt{C} or \texttt{GV}. A placement is feasible if and only if all
+sites outside $M$ agree with that target, while the original values inside $M$
+are arbitrary; there are thus $2\cdot 2^{\#M}$ feasible placements. When
+$\#M=3$, all 8 placements are feasible.
+
+\textbf{Signed edit.} By the proof of Theorem~\ref{thm:3.5}, the only distinct
+placements that can share a signed instruction are the two conforming ones. If
+conforming, keep as is; if violating, the count pair identifies the placement,
+allowing selection of the permitted target requiring fewer edits.
+
+\textbf{Flip.} The two flip sets from the proof of Theorem~\ref{thm:3.5} are
+complements of each other and therefore have different cardinalities. Two
+placements with the same violating paths share the smaller flip set contained in
+$M$. Conversely, flipping a given subset starting from the two conforming
+placements yields two complementary candidates, which have the same violating
+paths.
+
+\textbf{Bulk overwrite.} If the values outside $M$ match, the same target values
+can be written inside $M$. When both $M$ and $\mathcal{E}\setminus M$ are
+nonempty, any assignment to $M$ uniquely determines the target, so two
+placements differing outside $M$ cannot share an instruction. When all three
+sites are permitted, \texttt{C} can be written uniformly. Only when
+$M=\varnothing$ do the two conforming placements share the empty instruction
+without distinguishing values outside $M$.
+
+Adding one class for infeasibility whenever infeasible placements exist yields
+the table.
+\end{proof}
+
+For example, permitting only $C$ gives four classes for signed edits: no-credit,
+\texttt{CGV}, the two conforming placements, and the four infeasible placements.
+Permitting only $G$ and $V$ makes all placements repairable, yet signed edits
+still require 7 classes, whereas bulk overwrite requires only the single bit
+$c$.
+
+Further splitting the conforming class among the 7 classes of signed edits is
+needed, for example, when checking whether two developers assume the same
+division of labor. Conversely, in the itemwise repairs of Chapter~\ref{chap:6},
+being able to discard that final distinction becomes the key to determining many
+edits from a single block.
+
+Up to this point, because we already knew the two conforming plans in advance,
+we could classify all change scopes simply by taking differences to them. In
+general situations of Design~(01) and Repair~(03), however, the set of
+conforming plans is precisely what we want to find. How can we derive the same
+classification directly from operations and Laws without enumerating targets
+first, and extend it to anticipate responses to specification changes~(04)? That
+is the question of the next chapter.
+
+\subsection*{Sources and Reproduction Materials}
+
+\noindent\textbf{[1]} The ordering and units of withdrawals follow Chapter~\ref{chap:2},
+Source~[1]. The example with a normal transaction is taken from the
+\texttt{transfer}, recipient~\texttt{a} row of the balance measurement table
+(\texttt{geth/\allowbreak{}results/\allowbreak{}balances.csv}).
+
+\noindent\textbf{[2]} Correspondence between the old and introduction versions
+(\texttt{geth/README.md}) and the procedure for varying credit-loop placements
+(\texttt{geth/variants.py}). The shared function and its two call sites are
+cited in Chapter~\ref{chap:2}, Source~[2].
+
+\noindent\textbf{[3]} Inputs and outputs used for diagnosis and observation
+selection (\texttt{claims.md}, Chapter~2 computation and reproduction
+materials). The aggregation script (\texttt{geth/analyze.py}) compares verdicts
+derived from measured final balances against ArchSig verdicts.

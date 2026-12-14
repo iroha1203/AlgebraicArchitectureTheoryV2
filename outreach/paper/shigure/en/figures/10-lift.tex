@@ -1,0 +1,37 @@
+% One turn on the display, half a turn behind the stage.
+% Redrawn in TikZ from ../../figures/10-lift.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    orbit/.style={semithick, draw=black!35},
+    centerdot/.style={circle, fill=black!50, minimum size=1.2mm, inner sep=0pt},
+    hand/.style={-{Stealth[length=4.5pt, width=3.5pt]}, line width=1.3pt, draw=cyan!40!black},
+    twin1/.style={circle, fill=red!65!black, minimum size=4.6mm, inner sep=0pt, font=\small\bfseries, text=white},
+    twin2/.style={circle, fill=teal!65!black, minimum size=4.6mm, inner sep=0pt, font=\small\bfseries, text=white},
+    lbl/.style={font=\small, text=black!85}
+  ]
+  % Top banner
+  \fill[rounded corners=1.5mm, fill=cyan!40!black] (0,42) rectangle (148,49);
+  \foreach \x/\l in {34/A,59/B,84/C,109/D,134/A} {
+    \node[font=\small\bfseries, text=white] at (\x,45.5) {$ \l $};
+  }
+
+  % Row 1: Display
+  \node[lbl] at (11,31) {Display};
+  \foreach \x/\ang in {34/0, 59/106.2602, 84/180, 109/286.2602, 134/0} {
+    \draw[orbit] (\x,31) circle (7.5);
+    \node[centerdot] at (\x,31) {};
+    \draw[hand] (\x,31) -- ++(\ang:7.4);
+  }
+
+  % Divider
+  \draw[black!25] (2,20.5) -- (146,20.5);
+
+  % Row 2: Twins
+  \node[lbl] at (11,10) {Twins};
+  \foreach \x/\ang in {34/0, 59/53.1301, 84/90, 109/143.1301, 134/180} {
+    \draw[orbit] (\x,10) circle (7.5);
+    \node[centerdot] at (\x,10) {};
+    \node[twin1] at ({\x + 7.5*cos(\ang)}, {10 + 7.5*sin(\ang)}) {1};
+    \node[twin2] at ({\x + 7.5*cos(\ang+180)}, {10 + 7.5*sin(\ang+180)}) {2};
+  }
+\end{tikzpicture}

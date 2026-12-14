@@ -1,0 +1,63 @@
+\chapter*{Conclusions and Further Directions}
+\addcontentsline{toc}{chapter}{Conclusions and Further Directions}
+
+\textbf{What connects the stages of software development is not the individual ``answer'' produced by an earlier stage, but the ``geometric structure'' that supported that answer.}
+Using \textbf{SHIGURE}, which brings schemes and stacks into Algebraic Architecture Theory (AAT), this paper carried questions from design to evolution across the ``space of realizations permitted by Laws'' rather than confining them to the single point of the current code.
+
+Following nine questions end to end on withdrawal processing (EIP-4895~\cite{EIP4895}) in the Ethereum client Geth~\cite{GethPre,GethIntro}, and then broadening the subject to rhythms, clocks, cubes, sound sources, linkages, and a circular stage, clarified the reach of this viewpoint.
+The set of candidates carved out by observations and the reachable set opened by permitted operations can be compared on the same space.
+As a result, the four stages of the development cycle introduced at the outset---exploring design candidates (01), selecting test conditions that distinguish faults (02), verifying Laws against implementation observations and repairing violations (03), and checking the impact of specification changes with feedback to the next design and test cycle (04)---can circulate on a common family of Laws and one geometry.
+
+\section*{Principal contributions}
+
+\subsection*{Geometric structure, not answers, connects the development cycle}
+
+The range over which an earlier stage's ``answer'' itself can be carried over to the next stage is narrow: in the post-hoc tally excluding verification-only artifacts, only 1 of 3,870 computational results from one stage could be reused directly in another, and reusing prior feasibility verdicts directly failed in 70 of 336 trials.
+By contrast, saving the \textbf{geometric structure} that backed those judgments---certificates of impossibility showing which fixed locations prevent repair (Theorem~\ref{thm:4.7}), records of the directions each editable location can move the requirements (images of movable directions, Proposition~\ref{prop:4.9}), and local solving tables (Chapter~\ref{chap:6})---reproduced verdicts across changes in permitted scope and requirement direction under the stated assumptions (Sections~\ref{sec:7.2}--\ref{sec:7.3}).
+Moreover, on the Geth test implementations, ArchSig's predictions agreed with empirically measured verdicts on all 112 whole-list diagnoses, and under per-item fault injection the number of cases matching the introduced version's output rose from 54/544 before repair to 544/544 after repair.
+In two cases where Go source code was edited directly, post-repair outputs likewise matched the introduced version (Sections~\ref{sec:7.2} and~\ref{sec:7.4}).
+
+\subsection*{Reversing the observation--repair relation yields test design}
+
+Tracing backward the condition that a common repair survives across all candidates consistent with the same observed value (Proposition~\ref{prop:1.15}) determines from theory which test inputs and observations suffice to direct repair.
+In the Geth withdrawal model, when the final balance increments of both paths are read once each, we proved that the amount sequences that always identify the anomaly count coincide with those that specify the minimum-cost signed edit, and that the minimum total amount for $n$ items is $(3^n - 1)/2$ Gwei (Theorem~\ref{thm:6.2}).
+Aggregated testing (packing 16 items into a single block) substantially shortened Geth test execution time ($7.56\times$ speedup on the first run).
+Meanwhile, the benefit of impact-based partial re-verification depends on the propagation scope of a change, and ``local elimination''---re-solving only the changed part---preserved identical verdicts while reducing re-solved rows from 128 to 2 (64 parts), yet took longer in total wall-clock time than solving the full system in one pass (Section~\ref{sec:7.5}, Tables~\ref{tab:7.3}--\ref{tab:7.5}).
+
+\subsection*{Changing the subject reveals the hidden assumptions of the original software}
+
+The criterion itself---whether a common answer survives across all candidates returning the same observed value---applies unchanged to rhythms, clocks, and software alike (Propositions~\ref{prop:1.14} and~\ref{prop:1.15}).
+However, the coincidence between count determination and minimal edits in Geth rested on assumptions specific to the withdrawal model.
+Switching subjects in Part~III and removing those assumptions one by one revealed, in succession: the separation between anomaly detection and state reconstruction, the advantage of adaptive tests over fixed tests, the difference in simultaneous edit width between repair and staged migration, shared relations across assignees ($\mathrm{Tor}_1$), second-order and global deformation obstructions, and the separation of history-testing total amounts by edit width (Chapters~\ref{chap:8}--\ref{chap:10}).
+Bringing those questions back to Geth then yielded new results: selecting a second-round adaptive test (Section~\ref{sec:8.6}), migration conditions between valid versions (Corollary~\ref{cor:9.9}), and the minimum test total amount for distinguishing change histories together with the minimum memory for incremental updates (Section~\ref{sec:10.8}).
+Changing the subject thus served as an instrument for isolating the structure of the original software.
+
+\section*{Future directions}
+
+To push the framework opened by this paper further, we identify three lines of work across theory, engine, and practice:
+
+\begin{itemize}
+\item \textbf{Extension and formalization toward derived algebraic geometry and higher topos theory (HTT).}
+  The first Tor ($\mathrm{Tor}_1$) emerging from overlapping constraints across assignees in Chapter~\ref{chap:9} and the second-order and global obstructions treated in Chapter~\ref{chap:10} point to structure beyond ordinary schemes and stacks.
+  Bringing \textbf{derived algebraic geometry} and \textbf{higher topos theory (HTT)} into SHIGURE offers a path to unify derived intersections for shared relations from overlapping constraints, cotangent complexes capturing second-order and higher obstructions to specification change, and higher gluing (descent) for multi-level consistency of partial designs within one framework.
+  In parallel, alongside the 6 Lean files (40 declarations; Appendix~\ref{app:A}) machine-verified for this paper, we will pursue independent formalization of the theorems derived on paper in Part~III and their candidate generalizations.
+\item \textbf{Automation and acceleration of ArchSig.}
+  Among the experiments in this paper, only the local-elimination comparison in Section~\ref{sec:7.5} used an instrumented build; all 12 examples in Part~III were solved with the released ArchSig~v0.6.0~\cite{ArchSig060} without modification.
+  Nevertheless, narrowing candidates after an initial observation, comparing strategies, and selecting minimum-edit plans were handled by auxiliary scripts.
+  Integrating these capabilities into ArchSig itself and improving the computational cost of local elimination as well as the limits of large-scale integer search are immediate engineering goals (Appendix~\ref{app:B}).
+  Furthermore, because ArchSig computes within the given Atom definitions, Laws, and ArchMap, verifying that the observation record faithfully captures the actual code (supplemented here by independent cross-checks against fixed commits and upstream tests) calls for integration with automated extraction and execution tracing.
+\item \textbf{Empirical evaluation on diverse software and practical development workflows.}
+  The real-code evaluation in this paper is limited to a single open-source project (Geth), a single specification change (EIP-4895), and fault injection referenced to a known introduced version.
+  Expanding to other open-source systems, other kinds of specification changes, and unknown real-world bugs---alongside empirical evaluation of the human--AI--ArchSig development workflow sketched in the Introduction, including model maintenance cost and productivity---remains future work.
+\end{itemize}
+
+\section*{Open horizons --- beyond the Rising Sea}
+
+The preceding paper \emph{Rising Sea}~\cite{RisingSea} erected as pure mathematics a framework for comparing designs by specifying what to observe and which operations to preserve.
+The present paper made that geometry computable on the SHIGURE engine and ArchSig, and tested both the unifying principle and its boundary conditions across a real software specification change and cross-domain models.
+
+In an era when humans and AI agents can iterate rapidly through implementation, test execution, and observation recording, what matters even more than the speed of producing code is a backbone that preserves design intent and constraints without loss across stages.
+The SHIGURE framework---sharing the properties to preserve as a family of Laws, and circulating design search, test selection, verification and repair, and specification-change impact analysis on one geometry---offers one way to supply that backbone in a mathematical and computable form.
+
+In another software system, under another specification change, and inside day-to-day development cycles, how far do existing observations and Laws support the next decision, and where does new modeling become necessary?
+The geometry presented in this paper is a starting point for posing that question not by intuition or rule of thumb, but as a computable structure.

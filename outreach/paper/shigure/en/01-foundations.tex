@@ -1,0 +1,1187 @@
+\chapter*{Summary of Part I}
+
+What must we observe to decide whether a piece of software satisfies its
+requirements? Moreover, once we know that the requirements are violated, does
+that observation alone determine where and how to fix the code?
+
+In Part~I, we use SHIGURE to assemble the candidate implementations obeying
+design rules (Laws) into a single geometric space, and formulate the foundations
+of the development cycle---design-candidate search, verification, repair, and
+selection of observation conditions---on that same space. If every candidate
+yielding the same observed value violates the requirement, we can diagnose the
+violation without identifying which candidate is present. Even when each
+candidate can be repaired individually, however, a single repair working
+simultaneously for all candidates need not exist.
+
+In an experiment that intentionally removed part of the processing from real
+software (Geth), we used the analysis tool ArchSig to derive two repair
+candidates. Both returned the required final result, yet an intermediate value
+observed during execution distinguished the two designs.
+
+\chapter{Mathematical Foundations of SHIGURE}\label{chap:1}
+
+\section*{Overview of the Chapter}
+
+Algebraic Architecture Theory (AAT) is a pure mathematical theory that studies,
+starting from individual facts (Atoms) and rules (Laws), which structures can be
+realized and what can be changed while preserving required properties. SHIGURE
+is the latest edition of AAT, introducing schemes and stacks. When the structure
+and inputs are fixed, the totality of quantities satisfying polynomial equations
+is represented by an affine scheme. When the structure itself also varies,
+structures and their isomorphisms are assembled into a stack, over which the
+space of quantities is constructed. In either setting, fixing an observed value
+determines the range of compatible realizations. This space serves as the
+mathematical foundation for treating the entire development cycle---design
+search, verification by tests and observations, selection of repairs, and
+adaptation to specification changes---on a single stage.
+
+\begin{figure}[tbp]
+\centering
+\input{figures/01-foundations}
+\caption{Overview map of Chapter~\ref{chap:1}. The left branch fixing the
+structure (\S\ref{sec:1.5}) leads to the computations in Chapter~\ref{chap:2},
+and joins the right branch allowing the structure to vary
+(\S\S\ref{sec:1.6}--\ref{sec:1.8}) at the questions of observation and repair in
+\S\ref{sec:1.9}.}
+\label{fig:1.1}
+\end{figure}
+
+\textbf{How to read this chapter.} To follow the relationship between diagnosis
+and repair introduced in the Introduction by the shortest route, read
+\S\S\ref{sec:1.1}--\ref{sec:1.5} for the meaning of symbols and the equations
+for quantities, and then \S\ref{sec:1.9} for the conditions under which an
+observation decides requirement satisfaction and selects a repair.
+Chapter~\ref{chap:2} examines these two conditions on a concrete implementation.
+On the other hand, when the structure itself is allowed to vary, one must
+distinguish whether a difference in coordinates reflects an actual difference in
+design. Sections~\ref{sec:1.6}--\ref{sec:1.8} build the framework that records
+isomorphisms for this purpose; they may be read straight through, or revisited
+when examining the condition for identifying two repairs in \S\ref{sec:4.2}.
+
+\section{Vocabulary of facts and rules --- Signatures, structures, and Atoms}\label{sec:1.1}
+
+When a single rule is applied to different subjects, the symbols appearing in
+the rule are shared, yet what those symbols refer to may differ from one subject
+to another. We therefore distinguish the declaration of symbols from their
+interpretation. Declarations specify which operations apply to values of which
+sorts, whereas interpretations specify the set of values each sort can take and
+the value each operation returns on each input.
+
+\begin{definition}[Signature and structure]\label{def:1.1}
+A \textbf{signature} $\Sigma$ consists of a set of sorts together with four sets
+of symbols listed in the table below. Each symbol is assigned a finite tuple
+$\mathbf{s}=(s_1,\ldots,s_n)$ of input sorts, and each operation and
+quantity is also assigned an output sort.
+
+An interpretation of every sort and symbol in $\Sigma$ is called a
+\textbf{structure} $A$. To distinguish the name of a sort from its actual set of
+values, we call the set of values of sort $s$ its \textbf{carrier} $X_s(A)$, and
+write $X_{\mathbf{s}}(A)=\prod_i X_{s_i}(A)$ for the Cartesian product
+corresponding to a tuple of input sorts. An operation defined on all inputs is
+called a \emph{total operation}, and one defined on a specified domain is called
+a \emph{partial operation}.
+
+\begin{xltabular}{\linewidth}{@{}p{0.34\linewidth}L@{}}
+\toprule
+Kind of symbol & Data assigned in a structure $A$ \\
+\midrule
+\endhead
+Total operation $f:\mathbf{s}\to t$ & A map $f_A:X_{\mathbf{s}}(A)\to X_t(A)$ \\
+\addlinespace[3pt]
+Relation $r$ & A subset $r_A\subseteq X_{\mathbf{s}}(A)$ \\
+\addlinespace[3pt]
+Partial operation $d:\mathbf{s}\rightharpoonup t$ & A domain $D_d^A\subseteq X_{\mathbf{s}}(A)$ and a map $d_A:D_d^A\to X_t(A)$ \\
+\addlinespace[3pt]
+Quantity $p:\mathbf{s}\to v$ & A total operation $p_A:X_{\mathbf{s}}(A)\to X_v(A)$ designated for reading values \\
+\bottomrule
+\end{xltabular}
+
+When there are no arguments, the input product is a singleton set; hence a
+nullary total operation specifies a constant. A quantity that can be read only
+in certain states is described as a partial operation.
+\end{definition}
+
+\subsection*{Facts distinguished by declaration and by evaluation}
+
+An \textbf{Atom} is a single fact distinguished as a unit of description or
+comparison. A specification of the kinds of facts together with the names,
+sorts, and references used for each kind is called an \textbf{Atom vocabulary}.
+To avoid conflating facts at the level of specifications and declarations with
+facts determined only after interpreting a structure, we separate declaration
+facts from evaluation facts.
+
+A \textbf{primitive presentation} $\mathcal{P}$ assigns names to declarations
+and records the formula and role of each Law (defined in \S\ref{sec:1.2}), along
+with its derivation when one is provided. We write
+$\mathrm{At}_{\mathrm{dec}}(\mathcal{P})$ for the set of all sort, operation,
+relation, quantity, and Law declarations together with every occurrence of a
+formula within a declaration; even when the same formula occurs multiple times,
+occurrences are distinguished by declaration name and position in the syntax
+tree.
+
+By contrast, we write $\mathrm{At}_{\mathrm{val}}(A)$ for the set of facts about
+values that hold under a structure $A$. It is the disjoint union of the
+following sets, tagged by kind and declaration name:
+\begin{itemize}
+\item the carrier $X_s(A)$ of each sort;
+\item the graph $\{(x,f_A(x))\mid x\in X_{\mathbf{s}}(A)\}$ of each total
+  operation and quantity (writing $f$ collectively for both), and the graph
+  $\{(x,d_A(x))\mid x\in D_d^A\}$ of each partial operation;
+\item the set $r_A$ of inputs satisfying each relation, and the domain $D_d^A$
+  of each partial operation.
+\end{itemize}
+The graph of an operation contains both input and output: even if two outputs
+are equal, different inputs yield distinct Atoms. In \S\ref{sec:1.9}, we study
+what can be decided when only part of these distinctions is observed.
+
+\section{Writing specifications as formulas --- Typed terms, positive formulas, and Laws}\label{sec:1.2}
+
+We combine the symbols declared in \S\ref{sec:1.1} to write rules (Laws). When
+partial operations are present, an operation need not produce a value on every
+input to which a rule is meant to apply. We therefore first specify on which
+inputs a term built from symbols has a value, and then state what is required on
+which inputs.
+
+\subsection*{Values and domains of terms}
+
+A finite sequence of typed variables is called a \textbf{variable context}
+$\Gamma=(x_1:s_1,\ldots,x_n:s_n)$. Assigning a value to each variable in a
+structure $A$ gives an input $\gamma\in X_\Gamma(A)=\prod_i X_{s_i}(A)$.
+Variables and constants are \textbf{terms}. Applying an operation or quantity to
+terms matching its input sorts, and binding the value of a term to a variable
+via \texttt{let} to evaluate another term, also produce terms. Terms are formed
+by finitely many applications of these rules.
+
+To apply an operation or quantity, all arguments are evaluated first; if any
+argument is undefined, the result is undefined. For a partial operation, even if
+all arguments have values, the result is undefined unless the tuple lies in its
+domain. For \texttt{let}, the bound term is evaluated before the body, even if
+the bound variable does not occur in the body.
+
+The graph $G_f(\mathbf{x},y)$ of an operation $f$ expresses that $f$ is
+defined at input $\mathbf{x}$ with output $y$. The set of inputs for which
+an output exists (the projection of the graph onto the input side) equals the
+entire input space for total operations and quantities, and the specified domain
+for partial operations. In all cases, each input has at most one output. When
+treating graphs as relation symbols, we adopt these two conditions as structural
+axioms.
+
+\subsection*{Formulas expressing term evaluation}
+
+To express equations involving partial operations as logical formulas, we define
+a formula $E_t(\mathbf{x},y)$ stating that term $t$ takes value $y$ at input
+$\mathbf{x}$, by structural induction on $t$. For a variable $x_i$,
+$E_{x_i}(\mathbf{x},y)$ is $x_i=y$. For operation application and binding,
+we set
+\[
+\begin{aligned}
+E_{f(t_1,\dots,t_m)}(\mathbf{x},y)
+&\iff \exists \mathbf{z}\,
+ \left(\bigwedge_{i=1}^m E_{t_i}(\mathbf{x},z_i)
+ \land G_f(\mathbf{z},y)\right),\\
+E_{\mathrm{let}\ z=t\ \mathrm{in}\ u}(\mathbf{x},y)
+&\iff \exists z\,\bigl(E_t(\mathbf{x},z)\land
+ E_u(\mathbf{x},z,y)\bigr).
+\end{aligned}
+\]
+At each input, at most one value satisfies $E_t$: for a variable the value is
+determined by the input; for an application, the induction hypothesis gives
+uniqueness of each argument value when it exists and the graph assigns at most
+one output per input; for binding, we apply the induction hypothesis first to the
+bound term and then to the body. By the same induction, the set of inputs at
+which a value exists coincides with the domain $\mathrm{Dom}_A(t)$ of $t$.
+
+\subsection*{Input conditions and satisfaction conditions}
+
+\begin{definition}[Positive formulas and Laws]\label{def:1.2}
+An \textbf{atomic formula} is either an equality between variables of the same
+sort or an assertion that a tuple of variables belongs to a declared relation,
+an operation graph, or a domain. A \textbf{positive formula} is built from
+atomic formulas and the truth constants $\top,\bot$ using finite conjunction
+(and), finite disjunction (or), and existential quantification (having neither
+negation nor universal quantification, its truth is preserved by the
+structure-preserving morphisms of \S\ref{sec:1.3}). The empty conjunction is
+$\top$ and the empty disjunction is $\bot$. Bound variables may be renamed as
+long as sorts are preserved and no free variables are captured. A term equation
+$t=t'$ abbreviates the formula stating that both sides have the same value:
+\[
+\exists y\,\bigl(E_t(\mathbf{x},y)\land E_{t'}(\mathbf{x},y)\bigr).
+\]
+Thus a term equation simultaneously requires both sides to be defined and their
+values to agree.
+
+A \textbf{Law} $\ell$ is a triple consisting of a finite variable context
+$\Gamma_\ell$ and two positive formulas $\iota_\ell,\chi_\ell$ in that context.
+Here $\iota_\ell$ is the \emph{input condition} and $\chi_\ell$ is the
+\emph{satisfaction condition}; we write the rule ``if $\iota_\ell$ holds then
+$\chi_\ell$ holds'' as a sequent $\iota_\ell\vdash_{\Gamma_\ell}\chi_\ell$.
+Writing $A\models\varphi(\gamma)$ to mean that input $\gamma$ satisfies formula
+$\varphi$ in structure $A$, we define the input set of $\ell$ and satisfaction
+of $\ell$ in $A$ by
+\[
+\begin{aligned}
+I_\ell^A
+ &=\{\gamma\in X_{\Gamma_\ell}(A)\mid A\models\iota_\ell(\gamma)\},\\
+A\models\ell
+ &\iff \forall\gamma\in I_\ell^A,\quad A\models\chi_\ell(\gamma).
+\end{aligned}
+\]
+\end{definition}
+
+If $\iota_\ell$ is false at an input, that input is outside the scope of the
+Law. If $\iota_\ell$ is true and $\chi_\ell$ is false, that input witnesses a
+violation of the Law. If $I_\ell^A$ is empty, the Law holds vacuously; if
+$\iota_\ell$ is $\top$, the satisfaction condition is required on all inputs in
+$\Gamma_\ell$. Including the definedness of a partial operation in the input
+condition imposes no requirement outside its domain, whereas including it in the
+satisfaction condition requires the operation to be defined on all specified
+inputs.
+
+\subsection*{Residuals and models}
+
+Suppose the satisfaction condition is $t=t'$ and the value sort carries the
+operations and axioms of a commutative ring. On inputs where both sides are
+defined, we call the left-hand side minus the right-hand side the
+\textbf{residual}:
+\[
+\begin{aligned}
+J_\ell^A &= I_\ell^A\cap\mathrm{Dom}_A(t)\cap\mathrm{Dom}_A(t'),\\
+\rho_{\ell,A}(\gamma)&=t_A(\gamma)-t'_A(\gamma)
+\qquad(\gamma\in J_\ell^A).
+\end{aligned}
+\]
+By the meaning of term equality, a Law holds if and only if $J_\ell^A=I_\ell^A$
+and the residual vanishes identically on $J_\ell^A$. Vanishing of the residual
+alone decides satisfaction only when definedness of both sides is ensured
+separately.
+
+A signature together with a family of \textbf{mandatory Laws} that must always
+hold is called a \textbf{theory} $\mathbb{T}$. A structure satisfying all
+mandatory Laws is a \textbf{model} of $\mathbb{T}$. When selecting among
+existing models those that meet a new requirement, we specify that requirement
+as an \textbf{additional Law}. A rule equipped with a derivation from the
+mandatory Laws and the graph axioms is called a \textbf{derived Law}; if an
+additional Law can be derived from the existing rules, imposing it does not
+change the class of models.
+
+\section{Comparing and assembling structures --- Semantic categories and declaration covers}\label{sec:1.3}
+
+When comparing two structures over the same signature, which maps preserve term
+evaluations and formula satisfaction? Below we define maps that preserve atomic
+formulas and show that this preservation extends to all positive formulas.
+
+\begin{definition}[Structure-preserving morphism]\label{def:1.3}
+A morphism $h:A\to B$ between structures $A,B$ of the same signature is a family
+of maps $h_s:X_s(A)\to X_s(B)$, one for each sort $s$, satisfying (with
+$h_{\mathbf{s}}$ denoting componentwise action on input tuples):
+\begin{itemize}
+\item for every total operation and quantity $f$, $h_t(f_A(x))=f_B(h_{\mathbf{s}}(x))$;
+\item for every relation $r$, $x\in r_A$ implies $h_{\mathbf{s}}(x)\in r_B$;
+\item for every partial operation $d$, $x\in D_d^A$ implies
+  $h_{\mathbf{s}}(x)\in D_d^B$ and $h_t(d_A(x))=d_B(h_{\mathbf{s}}(x))$.
+\end{itemize}
+\end{definition}
+
+The identity maps on all sorts satisfy these conditions, and composing two
+structure-preserving morphisms sortwise yields another structure-preserving
+morphism. Composition is associative because map composition is associative, and
+the family of identity maps acts as the identity for composition. A collection
+of objects and morphisms with associative composition and identity morphisms is
+called a \textbf{category}. The category whose objects are models of a theory
+and whose morphisms are structure-preserving morphisms is its \textbf{semantic
+category}.
+
+A morphism with a two-sided inverse is an \textbf{isomorphism}, and two models
+connected by an isomorphism are \emph{isomorphic}. When comparing models over a
+fixed value ring, we restrict to structure-preserving morphisms whose component
+on the value ring is the identity map.
+
+\begin{proposition}[Preservation of evaluation]\label{prop:1.4}
+Let $h:A\to B$ be a structure-preserving morphism, $\Gamma$ a variable context,
+and $h_\Gamma$ the componentwise action of $h$ on inputs. For every term $t$ of
+output sort $s$ and every positive formula $\varphi$,
+\[
+\begin{aligned}
+t_A(\gamma)=y &\ \Longrightarrow t_B(h_\Gamma\gamma)=h_s(y),\\
+A\models\varphi(\gamma) &\ \Longrightarrow B\models\varphi(h_\Gamma\gamma).
+\end{aligned}
+\]
+\end{proposition}
+
+\begin{proof}
+Equalities are preserved by any map, and membership in relations, graphs, and
+domains is preserved by Definition~\ref{def:1.3}; hence all atomic formulas are
+preserved. For conjunctions we apply the induction hypothesis to every
+component, for disjunctions to the component that holds, and for existential
+quantification we transport a witness along the map for its sort. This proves
+the claim for positive formulas. For a term $t$, we apply this result to the
+positive formula $E_t$ and use the uniqueness of its value.
+\end{proof}
+
+In particular, $h_{\Gamma_\ell}(I_\ell^A)\subseteq I_\ell^B$. The conclusion of
+any Law holding in $A$ holds on this image, though inputs outside the image
+require a separate argument. If $h$ is an isomorphism, applying the proposition
+to $h^{-1}$ as well shows that input sets correspond bijectively and Law
+satisfaction agrees.
+
+\subsection*{Restriction and assembly along declarations}
+
+As specifications grow, rather than treating the entire specification at once,
+we wish to build models on dependency-closed units (corresponding to modules),
+check agreement on overlaps, and assemble the whole. A subset $W$ of the
+declarations of a primitive presentation $\mathcal{P}$ is called a
+\textbf{declaration context} if it contains every declaration referenced by any
+declaration in $W$ (including all declarations appearing in both the input and
+satisfaction conditions of a Law, and all dependencies in the derivation of a
+derived Law). Restricting a model $A$ to $W$ produces $A|_W$ by keeping the
+carriers of the retained sorts unchanged and inheriting the interpretations of
+all declarations in $W$. Consequently, terms and positive formulas written in
+$W$ evaluate identically before and after restriction, by structural induction
+(in particular, existential quantifiers range over the same carriers).
+
+\begin{proposition}[Assembly over a declaration cover]\label{prop:1.5}
+Let $(W_i)_i$ be a family of declaration contexts whose union contains all
+declarations. If models $A_i$ on $W_i$ satisfy
+\[
+A_i|_{W_i\cap W_j}=A_j|_{W_i\cap W_j}
+\]
+for all $i,j$, then there exists a unique global model $A$ such that
+$A|_{W_i}=A_i$ for all $i$. Moreover, given morphisms between the restrictions
+of two global models to each $W_i$ that agree on all overlaps $W_i\cap W_j$,
+they glue uniquely to a morphism between the global models.
+\end{proposition}
+
+\begin{proof}
+Define the interpretation of each declaration by taking it from any $W_i$
+containing it; overlap equality ensures independence of the choice. Each
+mandatory Law lies together with all its dependencies in some $W_i$, and since
+evaluation agrees before and after restriction, it holds globally. Morphisms are
+defined sortwise in the same way, and each preservation condition is checked in
+a context containing the relevant declaration. Since all declarations are
+covered, both the model and the morphism are unique.
+\end{proof}
+
+Here we covered the set of declarations and required strict equality of
+interpretations on overlaps. In \S\ref{sec:1.7} we instead cover the parameter
+space of coefficients and glue local structures along specified isomorphisms on
+overlaps.
+
+\section{Switching the world of numbers --- Coefficient realizations and base change}\label{sec:1.4}
+
+In the previous section we compared models over a fixed value ring. Yet
+switching the ring from which quantities and operation coefficients take values
+---to the integers, the rationals, or the ring of dual numbers handling
+infinitesimal variations (\S\ref{sec:1.5})---can change the solution set and the
+properties visible from the same equations. To compare solutions across
+different rings consistently, we specify how structures and morphisms transport
+along ring homomorphisms.
+
+Throughout, rings are commutative with unity, and ring homomorphisms preserve
+unity. Fix a base ring $k$. A ring $R$ equipped with a ring homomorphism
+$k\to R$ is a $k$-algebra, and a ring homomorphism preserving the image of $k$
+is a $k$-algebra morphism. Transporting structures along a $k$-algebra morphism
+$R\to R'$ is called \textbf{base change} (or \emph{change of coefficients}).
+
+\begin{definition}[Realization scheme]\label{def:1.6}
+A coefficient \textbf{realization scheme} $\sigma$ for a primitive presentation
+on a declaration context $W$ specifies four items:
+\begin{enumerate}
+\item for each $k$-algebra $R$, the permitted carriers and maps between them,
+  together with their correspondence to the pre-coefficient carriers and Atoms;
+\item the interpretations of operations, relations, domains and graphs of
+  partial operations, and quantities, together with the structure that morphisms
+  must preserve;
+\item how carriers, structures, inputs, and morphisms transport along a
+  $k$-algebra morphism $\alpha:R\to R'$;
+\item the interpretation of term evaluation, formula satisfaction, and Law
+  satisfaction.
+\end{enumerate}
+A structure satisfying all mandatory Laws is called a \textbf{realization} in
+this scheme, and the category of realizations and structure-preserving morphisms
+is written $\mathcal{A}_{\mathbb{T},\sigma}(W,R)$.
+\end{definition}
+
+We require base change to send realizations to realizations and
+structure-preserving morphisms to structure-preserving morphisms while
+preserving identities and composition. Such a rule assigning objects and
+morphisms is a \textbf{functor}; thus each $\alpha:R\to R'$ induces a functor
+\[
+\alpha_*:\mathcal{A}_{\mathbb{T},\sigma}(W,R)
+\longrightarrow \mathcal{A}_{\mathbb{T},\sigma}(W,R').
+\]
+In constructions such as tensor products, two successive base changes and a
+single composite base change are not literally identical as sets, but correspond
+via canonical isomorphisms. We therefore specify comparison isomorphisms
+$(\mathrm{id}_R)_*\simeq\mathrm{Id}$ and
+$\beta_*\alpha_*\simeq(\beta\circ\alpha)_*$ for
+$R\xrightarrow{\alpha}R'\xrightarrow{\beta}R''$, each given on every realization
+and commuting with structure-preserving morphisms (a \textbf{natural
+isomorphism}). When any two ways of associating three base changes yield the
+same comparison isomorphism and agree with the identity comparisons, this family
+forms a \textbf{pseudofunctor}.
+
+\subsection*{Copy mode and tensor mode}
+
+To handle set maps and linear operations under the same base-change formalism,
+we represent set-based computation by linear maps. Depending on what is
+preserved, we consider two realization modes. \emph{Copy mode} keeps states
+distinct as elements of a set while allowing the same input to be used multiple
+times (corresponding to discrete state transitions and branching, where values
+can be copied or discarded). \emph{Tensor mode} allows linear combinations of
+states and preserves linearity in each argument (corresponding to matrices and
+weighted sums, where superposition holds in each input).
+
+Both constructions use \textbf{modules}, which generalize vector spaces by
+taking scalars in a ring rather than a field; a module with a basis is a
+\textbf{free module}. The \textbf{tensor product} converts multilinear maps
+(maps linear in each argument separately) into single linear maps: it is the
+module constructed so that multilinear maps into any target module correspond
+naturally and bijectively to linear maps out of the tensor product.
+
+In \textbf{copy mode}, we take the elements of a set $X$ as a basis of a free
+$R$-module, and represent duplicating an input and discarding an input by the
+linear maps
+\[
+C_R(X)=\bigoplus_{x\in X}R e_x,\qquad
+\Delta(e_x)=e_x\otimes e_x,\qquad
+\epsilon(e_x)=1,
+\]
+where $\Delta:C_R(X)\to C_R(X)\otimes_R C_R(X)$ and $\epsilon:C_R(X)\to R$.
+Extending a set map $f:X\to Y$ linearly by $e_x\mapsto e_{f(x)}$ yields a linear
+map commuting with $\Delta$ and $\epsilon$ (sending each basis element to a
+single basis element). Via $C_R(X\times Y)\simeq C_R(X)\otimes_R C_R(Y)$,
+multi-argument operations are handled in the same way. Under base change from
+$R$ to $R'$, the isomorphism $C_R(X)\otimes_R R'\simeq C_{R'}(X)$ carries
+$\Delta$ and $\epsilon$ to the same formulas on the same basis indices.
+
+In \textbf{tensor mode}, each carrier is an $R$-module, and each primitive
+operation declared in the signature is given by a multilinear map. Base change
+sends an $R$-module $E$ to the $R'$-module $E\otimes_R R'$ and extends
+operations multilinearly over $R'$. Maps built from identities, permutations,
+and primitive operations by tensor products, composition, finite sums, and
+$k$-scalar multiples commute with base change, so equalities among them are
+preserved.
+
+When the base ring has few elements, distinct polynomials can take the same
+value on every substitution; consequently, for general polynomials allowing
+repeated variables, an identity verified on all inputs over the original ring
+need not hold on all inputs after base change. The next two sections separate
+the problem according to what is taken as variables: \S\ref{sec:1.5} fixes the
+inputs passed to quantities and takes the quantity values as variables, whereas
+\S\ref{sec:1.6} takes the operation coefficients themselves as variables and
+reduces universal validity under all base changes to equations on those
+coefficients.
+
+\section{Representing quantities as a space --- Affine schemes over a fixed structure}\label{sec:1.5}
+
+Suppose we fix a structure, find one tuple of quantities, and then receive an
+additional requirement. Even if the solution already found fails the new
+requirement, another solution may remain. We therefore want to represent the
+totality of quantities satisfying the mandatory Laws as a single space. To do
+so, we take the value of each quantity at each input as a coordinate, and build
+an affine scheme from the equations that the Laws impose on those coordinates.
+
+\subsection*{Quantity coordinates and residuals}
+
+Fix the base ring $k$ from \S\ref{sec:1.4}, and let the ring $R$ of quantity
+values vary over $k$-algebras. In this section, $A$ denotes a \textbf{fixed
+structure} obtained from Definition~\ref{def:1.1} by omitting the specification
+of quantities: we fix the state sets, non-quantity operations, relations, and
+partial-operation domains, and choose the quantities so as to satisfy the
+mandatory Laws. Let $J$ be the index set of quantities, $D_j(A)$ the domain of
+quantity $j\in J$, and $E_\ell(A)$ the input set of a Law $\ell$ whose
+satisfaction condition is an equation.
+
+Assume that every $D_j(A)$, every $E_\ell(A)$, and every argument passed to a
+quantity at each input are determined by $A$ alone; assume further that every
+such argument lies in the domain of the corresponding quantity, and that both
+sides of each equation are built from elements of $k$ and quantity values using
+addition, subtraction, and multiplication. A family of functions
+$\lambda=(\lambda_j)_{j\in J}$,
+\[
+\lambda_j:D_j(A)\longrightarrow R,
+\]
+that satisfies all mandatory Laws is called a \textbf{quantity model}; we write
+$\mathrm{QMod}_A(R)$ for the set of all quantity models over $R$. By the
+assumptions above, both sides of every Law are defined on all of $E_\ell(A)$, so
+the only remaining condition for satisfaction in \S\ref{sec:1.2} is that every
+residual vanishes on every input.
+
+Assign one indeterminate $T_{j,x}$ to each pair $(j,x)$, reusing the same
+indeterminate whenever the same pair occurs. For each Law $\ell$ and input
+$e\in E_\ell(A)$, replace each quantity value on both sides by its indeterminate
+and subtract the right-hand side from the left-hand side to obtain the
+\textbf{universal residual} $\rho_\ell(e)$. Letting $\mathcal{L}_{\mathrm{req}}$
+denote the family of mandatory Laws, we form the rings
+\[
+\begin{aligned}
+P_A &= k[T_{j,x}\mid j\in J,\ x\in D_j(A)],\\
+I_A &= \bigl(\rho_\ell(e)\mid \ell\in\mathcal{L}_{\mathrm{req}},\ e\in E_\ell(A)\bigr),\\
+C_A &= P_A/I_A .
+\end{aligned}
+\]
+Here $I_A$ is the ideal generated by the residuals (all finite sums of multiples
+of residuals by arbitrary polynomials), and the quotient ring $C_A$ identifies
+two polynomials whose difference lies in $I_A$. While $C_A$ describes solutions
+satisfying all equations simultaneously, diagnosing violations requires
+identifying which Law failed at which input; we therefore also retain the
+correspondence between residuals and pairs $(\ell,e)$ in $P_A$ prior to taking
+the quotient.
+
+\subsection*{Affine schemes and valued points}
+
+To extract solutions over any coefficient ring $R$ uniformly from the equations
+recorded in $C_A$, we define the geometric space attached to a commutative ring
+and describe solutions as morphisms into that space.
+
+\begin{definition}[Schemes and valued points]\label{def:1.7}
+We establish in three steps the framework that builds a geometric space from a
+commutative ring $C=P/I$ (the quotient of a polynomial ring by the ideal of
+residuals) and extracts $R$-solutions uniformly for any ring $R$. In the present
+section and Chapter~\ref{chap:2} we directly use the correspondence between
+coordinate rings and $R$-valued points; open sets, structure sheaves, and gluing
+are used from \S\ref{sec:1.6} onward when the structure itself varies.
+\begin{itemize}
+\item \textbf{Affine schemes and schemes.} The space associated with a
+  commutative ring $C$ is the \textbf{affine scheme} $\mathrm{Spec}\,C$. Its
+  points are the prime ideals of $C$ (ideals whose quotient is a nonzero ring in
+  which the product of any two nonzero elements is nonzero, i.e., an integral
+  domain). For $f\in C$, the set $D(f)$ of prime ideals not containing $f$ is a
+  basic open set, and unions of these form the Zariski topology. On $D(f)$ the
+  ring of functions is the localization $C[1/f]$ obtained by inverting $f$; the
+  assignment of function rings to open sets satisfying restriction and unique
+  gluing is the \emph{structure sheaf}. A space obtained by gluing affine
+  schemes along open subsets is a \textbf{scheme}.
+\item \textbf{Morphisms of schemes.} A morphism of schemes consists of a
+  continuous map on underlying topological spaces together with a pullback of
+  functions compatible with restriction. Identifying functions defined on
+  neighborhoods of a point whenever they agree on a smaller neighborhood
+  produces the \textbf{local ring} at that point (which has a unique maximal
+  ideal consisting of all non-units). A morphism $f:X\to Y$ is required, at
+  every $x\in X$, to pull the maximal ideal of the local ring at $f(x)$ into
+  that of the local ring at $x$.
+\item \textbf{Coordinate ring and $R$-valued points.} Let $C$ be a $k$-algebra.
+  An \textbf{$R$-valued point} of $X=\mathrm{Spec}\,C$ is a $k$-morphism
+  $\mathrm{Spec}\,R\to X$, and we write $X(R)$ for the set of all $R$-valued
+  points. By the correspondence between morphisms of affine schemes and ring
+  homomorphisms, giving an $R$-valued point is equivalent to giving a
+  $k$-algebra morphism $C\to R$. We call $C$ the \textbf{coordinate ring} of
+  $X$.
+\end{itemize}
+\end{definition}
+
+\begin{proposition}[Representability of quantities over a fixed structure]\label{prop:1.8}
+Under the assumptions above, the family of quantity models is represented by the
+affine scheme $M_A=\mathrm{Spec}\,C_A$: for every $k$-algebra $R$, there is a
+bijection, natural with respect to base change,
+\[
+\mathrm{QMod}_A(R)
+\ \cong\ \mathrm{Hom}_{k\text{-}\mathrm{Alg}}(C_A,R)
+\ \cong\ M_A(R).
+\]
+\end{proposition}
+
+\begin{proof}
+Choosing a family $\lambda$ determines a unique $k$-algebra homomorphism
+$P_A\to R$ via $T_{j,x}\mapsto \lambda_j(x)$. Because homomorphisms preserve
+addition, subtraction, and multiplication, the image of each universal residual
+equals the difference of the two sides of the original equation evaluated at
+$\lambda$. Thus $\lambda$ satisfies all mandatory Laws if and only if this
+homomorphism annihilates $I_A$ and factors through $C_A$. Conversely, reading
+the residue classes of the indeterminates under a homomorphism from $C_A$
+recovers $\lambda$. Both constructions are determined on the indeterminates, so
+post-composing with $R\to R'$ yields the same values.
+\end{proof}
+
+By this bijection, the value of each quantity at each input acts as a coordinate
+function on $M_A$. The family corresponding to the identity morphism
+$C_A\to C_A$ assigns to each input the residue class of its indeterminate; we
+call this the \textbf{universal quantity}. Any solution over any coefficient
+ring $R$ is obtained by transporting the universal quantity along a unique ring
+homomorphism.
+
+(Note: under copy mode of \S\ref{sec:1.4} over a coefficient ring $R$, the space
+corresponding to a set $X$ is the disjoint union of copies of $\mathrm{Spec}\,R$
+indexed by $X$. When this mode is used locally in \S\ref{sec:1.8} and elsewhere,
+we require a common open cover on each piece of which the carriers, operations,
+relations, and partial-operation domains are jointly isomorphic to a constant
+structure.)
+
+\subsection*{Additional Laws and first-order deformations}
+
+Consider additional Laws satisfying the same assumptions, and let
+$J_{\mathrm{add}}\subseteq C_A$ be the ideal generated by the images of their
+residuals. The family of quantities satisfying the additional Laws is
+represented by the closed subscheme
+\[
+M_A^{\mathrm{add}}=\mathrm{Spec}(C_A/J_{\mathrm{add}})
+\ \longrightarrow\ M_A,
+\]
+where a closed subscheme here means a subspace defined by a quotient of the
+coordinate ring. An $R$-valued point factors through this morphism if and only
+if the corresponding ring homomorphism annihilates $J_{\mathrm{add}}$, and the
+factorization is unique.
+
+Varying the coefficient ring also yields first-order deformations of a solution
+from the very same equations. Let $k$ be a field, fix a finite presentation
+$C_A=k[T_1,\ldots,T_n]/(f_1,\ldots,f_m)$, and fix a $k$-valued point $x$. A
+first-order deformation of $x$ is a point valued in the \textbf{ring of dual
+numbers} $k[\varepsilon]/(\varepsilon^2)$ (introducing an infinitesimal
+$\varepsilon$ with $\varepsilon^2=0$) that reduces to $x$ when setting
+$\varepsilon=0$. Each coordinate is uniquely written $x_i+\varepsilon v_i$.
+Expanding and using $\varepsilon^2=0$ gives
+\[
+f_a(x+\varepsilon v)
+=f_a(x)+\varepsilon\sum_{i=1}^{n}
+\frac{\partial f_a}{\partial T_i}(x)v_i.
+\]
+Since $f_a(x)=0$, the totality of first-order deformations corresponds to the
+kernel $\ker J_x$ of the Jacobian matrix $J_x$ of partial derivatives; this is
+the \textbf{tangent space} at $x$. When $x$ also satisfies additional equations,
+the first-order deformations preserving them form the intersection of the
+original tangent space with the kernels of the differentials of the additional
+residuals. Existence of a first-order deformation does not in general imply the
+existence of higher-order deformations; \S\ref{sec:10.1} examines why
+constraints invisible at first order appear at second order.
+
+\section{Varying the structure itself --- Finite locally free realizations and basis charts}\label{sec:1.6}
+
+In \S\ref{sec:1.5} we fixed the structure and took quantity values as
+coordinates. From here on, we allow the underlying structure itself to vary
+before quantities are added. Taking operation coefficients as coordinates, the
+same structure can have different coordinate descriptions depending on the
+choice of basis; moreover, a single global basis may not exist over the entire
+parameter space. We therefore specify which descriptions count as isomorphic,
+and classify families of structures by gluing local coordinate descriptions
+(charts). Such a classification problem is called a \textbf{moduli problem}.
+
+Let us indicate in advance how this connects to the rest of the paper. What
+ArchSig computes directly is mainly the affine scheme over a fixed structure
+(\S\ref{sec:1.5}: polynomial solving, elimination, and first-order deformation)
+and the observation-fiber criteria (\S\ref{sec:1.9}). By contrast, the quotient
+stack and relative $\mathrm{Spec}$ framework built in
+\S\S\ref{sec:1.6}--\ref{sec:1.8} provides the mathematical home for the
+discussion in \S\ref{sec:4.2} (whether two repair candidates are regarded as
+isomorphic under coordinate changes at intermediate points, via an action
+groupoid) and in \S\ref{sec:5.1} (gluing local repairs and isomorphisms).
+
+Let the parameter space be a $k$-scheme $T$. Pulling back a realization over $T$
+along a morphism $T'\to T$ replaces the parameters on $T$ by those on $T'$; for
+affine schemes, this is base change along the corresponding ring homomorphism.
+
+\begin{definition}[Finite locally free realization]\label{def:1.9}
+Assume the set of sorts is finite, and fix a rank $n_s$ for each sort $s$. Take
+the carrier of sort $s$ to be a \textbf{finite locally free module} $E_s$ of
+rank $n_s$ over $T$: writing $\mathcal{O}_T$ for the structure sheaf of $T$,
+this is a sheaf of modules isomorphic to $\mathcal{O}_T^{n_s}$ on each piece of
+an open cover of $T$. Geometrically, an $n_s$-dimensional state space sits over
+each parameter point, locally expressible in the same $n_s$ basis elements as
+parameters move slightly. Each primitive operation is given by a multilinear
+map, i.e., a linear map out of the tensor product:
+\[
+\mu_e:E_{s_1}\otimes\cdots\otimes E_{s_d}\longrightarrow E_t.
+\]
+An element of the module assigned to an open set is a \textbf{section} over that
+open set. A nullary operation is a map $\mathcal{O}_T\to E_t$, which specifies a
+single global section over $T$ as the image of $1$.
+\end{definition}
+
+\subsection*{Equations for realizations with a chosen basis}
+
+Once a basis is chosen, each primitive operation is represented by an array of
+coefficients. A Law asserting equality of two maps built from compositions and
+tensor products of operations becomes polynomial equations setting the
+differences of corresponding components to zero. The polynomial terms used here
+are built from typed variables, primitive operations, designated sections, sums,
+and $k$-scalar multiples, without writing basis-dependent coordinates directly
+into the formula. Repeated variables are permitted; in that case, we require the
+equation to hold on all sections over every open set after arbitrary base
+change. Expanding in formal indeterminates for the input coordinates and setting
+the coefficient of every monomial to zero captures this condition: sufficiency
+follows by substitution, and necessity follows by enlarging the coefficient ring
+to a polynomial ring and substituting the formal indeterminates themselves.
+
+Write $\mathbf{n}=(n_s)_s$ for the tuple of ranks. Assign an independent
+indeterminate to each coefficient of each primitive operation, and let
+$P_{\mathbf{n}}$ be the resulting polynomial ring over $k$. Let
+$K_{\mathbf{n}}\subseteq P_{\mathbf{n}}$ be the ideal generated by all
+coefficients of the residuals (in the formal input indeterminates) across all
+Laws and all output components. Then
+\[
+X_{\mathbf{n}}=\mathrm{Spec}(P_{\mathbf{n}}/K_{\mathbf{n}})
+\]
+represents realizations equipped with a basis: specifying the coefficients
+uniquely determines a morphism from $P_{\mathbf{n}}$, and the preceding
+computation gives the exact condition for it to factor through the quotient.
+
+\subsection*{Realizations with specified generators}
+
+A global basis need not exist over all of $T$. Instead, for each sort $s$, we
+designate $m_s$ named sections and require that locally every section be a
+linear combination of them; this is equivalent to giving a surjection
+$\mathcal{O}_T^{m_s}\twoheadrightarrow E_s$. Under a local identification
+$E_s\simeq\mathcal{O}_T^{n_s}$, this surjection is represented by an
+$n_s\times m_s$ matrix whose columns are the coordinates of the generators. A
+specified subset of $n_s$ generators forms a basis precisely on the locus where
+the corresponding $n_s\times n_s$ minor is invertible. Changing the local basis
+merely multiplies this minor by the invertible determinant of the change-of-basis
+matrix, so this locus is a well-defined open subset of $T$ independent of the
+local basis. On it, we fix the chosen generators as the standard basis and write
+out the coordinates of the remaining generators and the operation coefficients;
+we call this local coordinate presentation a \textbf{chart}.
+
+\begin{proposition}[Representability of realizations with generators]\label{prop:1.10}
+Fix the rank and the number of generators for each sort. Identifying
+realizations by isomorphisms that carry each named generator to the generator of
+the same name, the family of isomorphism classes is represented by the scheme
+obtained by gluing the charts above.
+\end{proposition}
+
+\begin{proof}
+We first cover $T$ by loci where bases exist. At each point, pass to the residue
+field (the quotient of the local ring by its maximal ideal). The images of the
+generators span this vector space, so a basis can be chosen among them; the
+corresponding minor is invertible on a neighborhood of the point. Because there
+are finitely many sorts, open sets on which bases are simultaneously determined
+for all sorts cover $T$. On a chart for a fixed choice, the coordinates are the
+operation coefficients and the coordinates of the remaining generators, with the
+chosen generators set to the standard basis and the Law equations imposed.
+
+\textbf{Coordinate changes on overlaps.} On the overlap of two charts, the
+matrix expressing the second basis in terms of the first is invertible. The
+entries of its inverse lie in the localization inverting its determinant, so
+change of basis yields an isomorphism of the overlap. The cocycle condition on
+triple overlaps follows from associativity of matrix multiplication, so the
+charts glue to a single scheme. Gluing the free modules, operations, and
+generators on each chart by the same transition matrices produces a universal
+realization.
+
+\textbf{Correspondence between realizations and morphisms.} Any realization with
+generators uniquely determines a morphism to each chart on the open set where
+the corresponding generators form a basis. These morphisms commute with the
+basis-change isomorphisms on overlaps, and hence glue to a single morphism into
+the glued scheme. Conversely, pulling back the universal realization along this
+morphism recovers the original realization; because a map preserving all
+generators is determined by its values on them, the comparison isomorphism is
+unique.
+\end{proof}
+
+\section{Gluing without forgetting isomorphisms --- Descent of realizations and quotient stacks}\label{sec:1.7}
+
+The comparison isomorphism in Proposition~\ref{prop:1.10} was unique because the
+image of every generator was prescribed. To compare realizations independently of
+generator names or basis choices, we now drop the specified generators. A
+realization may then admit nontrivial automorphisms (isomorphisms to itself other
+than the identity). Consequently, knowing that two local realizations are
+isomorphic no longer determines \emph{which} isomorphism identifies them. Rather
+than collapsing to isomorphism classes, we record the isomorphisms themselves
+alongside the local realizations and ask when they glue to a global realization.
+This is why we pass from schemes to stacks.
+
+\subsection*{Gluing realizations and isomorphisms}
+
+A category in which every morphism is invertible is called a \textbf{groupoid}.
+Let $\mathcal{M}(T)$ denote the groupoid whose objects are realizations over $T$
+and whose morphisms are module isomorphisms preserving the operations (we keep
+the semantic category, which also contains non-invertible structure-preserving
+morphisms, for comparing realizations).
+
+Realizations and isomorphisms pull back along scheme morphisms $T'\to T$, with
+canonical coherence isomorphisms for identities and composition. For a cover
+$(T_i\to T)_i$, the overlap of two pieces is their intersection for an open
+cover, and in general the fiber product $T_i\times_T T_j$, with projections
+$p_1,p_2$ to the two pieces (a morphism into $T_i\times_T T_j$ is a pair of
+morphisms into $T_i$ and $T_j$ whose compositions to $T$ agree). Because Zariski
+open covers do not always suffice to trivialize structures locally, we use fppf
+covers---families of flat, locally finitely presented morphisms whose images
+cover $T$ (flatness means base change preserves injections of modules locally;
+local finite presentation means the ring extension is locally described by
+finitely many generators and relations).
+
+\begin{definition}[Stack]\label{def:1.11}
+A family of groupoids equipped with coherent pullbacks is called a
+\textbf{stack} if, for every cover $(T_i\to T)_i$, the following two conditions
+hold:
+\begin{enumerate}
+\item \textbf{Gluing of isomorphisms.} Given isomorphisms between the pullbacks
+  of two realizations to each $T_i$ that agree on all overlaps, there is a
+  unique global isomorphism restricting to them.
+\item \textbf{Gluing of objects.} Given a realization $A_i$ on each $T_i$ and
+  isomorphisms $\phi_{ij}:p_2^*A_j\to p_1^*A_i$ on overlaps such that the
+  pullback of $\phi_{ii}$ to the diagonal is the identity and
+  $\phi_{ij}\circ\phi_{jk}=\phi_{ik}$ on triple overlaps, there exists a global
+  realization whose local presentations recover $(A_i,\phi_{ij})$.
+\end{enumerate}
+\end{definition}
+
+Local realizations together with overlap isomorphisms satisfying the diagonal
+and triple-overlap conditions are called \textbf{descent data}, and descent data
+arising from a global realization are called \textbf{effective}. Condition~2
+asserts that all descent data are effective; Condition~1 ensures that the
+comparison isomorphism between any two global realizations matching the given
+local data is unique.
+
+For the finite locally free modules and operations of \S\ref{sec:1.6},
+faithfully flat descent for modules and linear maps (the standard theorem that
+descent data over fppf covers are always effective~\cite{Stacks}) applies: we
+glue each module first, then glue the operations as linear maps out of tensor
+products. Vanishing of the Law residuals can be checked after pulling back to
+the cover, and inverse morphisms glue in the same way, verifying that the glued
+morphism is an isomorphism. Thus realizations and isomorphisms satisfy both
+conditions. Whereas \S\ref{sec:1.3} partitioned declarations and required
+equality on overlaps, here we partition the coefficient space and glue along
+specified isomorphisms on overlaps.
+
+\subsection*{Quotient by change of basis}
+
+Return to the scheme $X_{\mathbf{n}}$ of realizations with a chosen basis,
+assuming now that operations and Laws do not depend on named generators. Let
+$G=\prod_s\mathrm{GL}_{n_s,k}$ be the group of invertible basis changes
+($n_s\times n_s$ invertible matrices for each sort). Changing the basis by
+$g=(g_s)_s$ transforms the operation coefficients as
+\[
+(\mu\cdot g)_e
+=g_t^{-1}\mu_e(g_{s_1}\otimes\cdots\otimes g_{s_d}),
+\]
+transporting inputs to the old coordinates, applying the operation, and moving
+the output back to the new coordinates. In the terms of \S\ref{sec:1.6},
+intermediate basis changes and their inverses cancel along compositions; writing
+$g_{\mathrm{in}}$ and $g_{\mathrm{out}}$ for the input and output
+transformations, each residual transforms as
+$r'(x)=g_{\mathrm{out}}^{-1}r(g_{\mathrm{in}}x)$. Thus all coefficients vanish
+after transformation if and only if they vanished before. Two successive basis
+changes compose by matrix multiplication, defining a right action of $G$ on
+$X_{\mathbf{n}}$.
+
+\begin{proposition}[Quotient-stack presentation of realizations]\label{prop:1.12}
+For finite locally free realizations of Definition~\ref{def:1.9} with fixed
+ranks $\mathbf{n}$ and operations and Laws independent of named generators,
+the stack $\mathcal{M}$ of realizations without specified generators is
+equivalent to the quotient stack
+\[
+\mathcal{M}\simeq[X_{\mathbf{n}}/G].
+\]
+An object of the \textbf{quotient stack} $[X_{\mathbf{n}}/G]$ over $T$ is a
+pair consisting of a right $G$-torsor $P\to T$ and a $G$-equivariant morphism
+$P\to X_{\mathbf{n}}$ (a torsor is a space that, over an fppf cover, becomes
+isomorphic to the pullback of $T\times G$ together with its right action: any
+two bases on the same open set are linked by a unique basis change). Morphisms
+are isomorphisms of $G$-torsors over $T$ commuting with the map to
+$X_{\mathbf{n}}$.
+\end{proposition}
+
+\begin{proof}[Sketch of proof]
+From a realization over $T$, form the space $P$ of all choices of bases for all
+sorts. Once one local basis is chosen, all others are uniquely parameterized by
+invertible matrices, so $P$ is a $G$-torsor. Reading off the operation
+coefficients in each basis gives a morphism $P\to X_{\mathbf{n}}$, which is
+$G$-equivariant by the basis-change formula above.
+
+Conversely, choosing local sections of a torsor and reading their images in
+$X_{\mathbf{n}}$ places free modules and operations on each piece of a
+cover. The transition matrices between local sections satisfy the cocycle
+condition on triple overlaps, and equivariance ensures that the induced module
+isomorphisms preserve the operations; descent therefore produces a global
+realization. Isomorphisms of realizations send bases to bases and induce torsor
+isomorphisms, while torsor isomorphisms induce local linear isomorphisms that
+glue uniquely. Both constructions are mutually inverse locally where bases
+exist, and the comparison isomorphisms glue globally.
+\end{proof}
+
+Pulling back $X_{\mathbf{n}}\to\mathcal{M}$ along a realization over $T$
+yields its space of bases. Locally this is a product of spaces of invertible
+matrices---an open subset of affine space where a product of determinants is
+inverted---and is therefore smooth and surjective over $T$. Moreover,
+isomorphisms between two realizations are cut out inside the space of sortwise
+linear isomorphisms by the polynomial equations of operation preservation; since
+this presentation commutes with basis change, the space of isomorphisms is
+represented by a scheme over $T$. Thus the diagonal of $\mathcal{M}$ is
+representable (pullbacks from any scheme are schemes; \S\ref{sec:1.8}), and
+$\mathcal{M}$ admits a smooth surjection from $X_{\mathbf{n}}$ (an
+\emph{atlas}). By these two properties, $\mathcal{M}$ is an \textbf{algebraic
+stack}.
+
+\section{Measuring quantities over varying structures --- Quantities on a stack and relative Spec}\label{sec:1.8}
+
+Section~\ref{sec:1.5} built the scheme of quantities over a fixed structure, and
+\S\ref{sec:1.7} assembled families of structures and their isomorphisms into a
+stack. We now merge the two threads to construct, over a stack of structures,
+the space representing all quantities satisfying the Laws over each structure.
+
+In \S\ref{sec:1.5} the domains of quantities were fixed, so each input received
+a coordinate directly. When the structure itself varies, inputs passed to
+quantities also transport along structural isomorphisms. We therefore form the
+coordinate ring of quantities for each structure and track how structural
+isomorphisms induce isomorphisms between these coordinate rings.
+
+\subsection*{Structures and input types of quantities}
+
+Let $\mathcal{B}$ be an fppf stack of structures (prior to adding quantities)
+admitting a representable fppf surjection $X\to\mathcal{B}$ from a scheme $X$;
+\emph{representable} means that the fiber product with any morphism
+$\xi:T\to\mathcal{B}$ from a scheme $T$ is a scheme. The atlas of
+Proposition~\ref{prop:1.12} satisfies this condition.
+
+A morphism $\xi:T\to\mathcal{B}$ specifies a structure over $T$. From this
+structure we construct a quasi-coherent module $Q_\xi$ representing the inputs
+of quantities (a quasi-coherent module is a sheaf of modules described on each
+affine open by a module over the coordinate ring, with restriction to basic
+opens given by localization). Input types of quantities are built from the
+modules of the structure, the structure sheaf, and free modules with sets as
+bases, using direct sums and finite tensor products. When sets are used, we
+restrict to those pulled back with the structure so that after refining the
+cover the set, primitive maps, and Law inputs become constant.
+
+Inputs of multiple quantities are combined by direct sum. To fold linear
+relations that must always hold among quantities directly into a quotient
+module, we specify a linear map $d_\xi:P_{1,\xi}\to P_{0,\xi}$ between input
+types and require a linear map $P_{0,\xi}\to\mathcal{O}_T$ representing a
+quantity to vanish on the image of $d_\xi$. Assuming $d_\xi$ is built from
+primitive operations and commutes with structural isomorphisms and base change,
+specifying a quantity is equivalent to giving a linear map out of the cokernel
+\[
+Q_\xi=\mathrm{coker}\,d_\xi=P_{0,\xi}/\mathrm{im}\,d_\xi,
+\qquad \lambda:Q_\xi\longrightarrow\mathcal{O}_T.
+\]
+Cokernels commute with base change. A structural isomorphism $h:\xi\to\xi'$
+preserves the relations and therefore descends to an isomorphism
+$h_Q:Q_\xi\to Q_{\xi'}$; the condition that $h$ also preserves quantities is
+$\lambda=\lambda'\circ h_Q$.
+
+\subsection*{Universal quantities and residual ideals}
+
+Over an affine scheme $T=\mathrm{Spec}\,R$, we denote a quasi-coherent module
+and its corresponding $R$-module by the same symbol. The commutative $R$-algebra
+generated by the elements of $Q_\xi$ subject to its addition and scalar
+multiplication relations is the \textbf{symmetric algebra}
+$A_\xi=\mathrm{Sym}_R\,Q_\xi$ (generalizing the polynomial ring by treating
+elements of $Q_\xi$ as degree-1 variables). For any commutative $R$-algebra
+$R'$, evaluating on generators yields a natural bijection
+\[
+\mathrm{Hom}_{R\text{-}\mathrm{Alg}}(A_\xi,R')
+\ \cong\ \mathrm{Hom}_{R'}(Q_\xi\otimes_R R',R').
+\]
+The canonical map $Q_\xi\to A_\xi$ corresponding to the identity morphism is the
+universal quantity.
+
+Laws imposed on quantities are scalar-valued polynomial equations defined on
+specified set inputs and module inputs. Terms passed to quantities are built
+from variables, primitive maps of the structure, designated sections, and linear
+expressions formed from them, transporting under structural isomorphisms and
+base change. Equations are required to hold on all local inputs after arbitrary
+base change.
+
+Choose a generating family $(g_{ia})_{a\in H_i}$ for each module input, and for
+each finite subset $F_i\subseteq H_i$ introduce independent formal
+indeterminates $z_{ia}$ and set $v_i=\sum_{a\in F_i}z_{ia}g_{ia}$. Expand the
+residual of a Law on the universal quantity at set input $\gamma$ and formal
+module input $\mathbf{v}$ as
+\[
+\rho_{\ell,\xi}(\gamma,\mathbf{v})
+=\sum_\nu c_{\ell,\gamma,\mathbf{F},\nu}\,z^\nu
+\quad\in A_\xi[z_{ia}],
+\]
+where $\nu$ ranges over multi-indices of monomial exponents. Let $I_\xi$ be the
+ideal generated by all coefficients $c_{\ell,\gamma,\mathbf{F},\nu}$ across
+all Laws, inputs, and finite subsets. If an algebra morphism $A_\xi\to R'$
+annihilates $I_\xi$, then since every local input is a finite linear combination
+of generators, substitution shows that every Law holds; conversely, if every Law
+holds after all base changes, evaluating on the formal input over $R'[z_{ia}]$
+forces all coefficients to vanish. Hence the required coordinate ring is
+$C_\xi=A_\xi/I_\xi$.
+
+\subsection*{Descent of local presentations}
+
+\begin{proposition}[Relative presentation of quantities]\label{prop:1.13}
+Under the assumptions above, the coordinate rings obtained over affine pieces
+determine a quasi-coherent algebra $\mathcal{C}$ on $\mathcal{B}$. The family of
+structures equipped with quantities satisfying the Laws, together with the
+morphism forgetting the quantities, is represented by
+\[
+\mathcal{L}=\mathrm{Spec}_{\mathcal{B}}\,\mathcal{C}
+\longrightarrow\mathcal{B}.
+\]
+\end{proposition}
+
+Here the \textbf{relative $\mathrm{Spec}$} of a quasi-coherent algebra on a
+scheme $T$ is the scheme over $T$ obtained by taking the spectrum of the algebra
+on each affine open and gluing along overlap isomorphisms. Over a stack
+$\mathcal{B}$, it is characterized by pulling back along any morphism
+$\xi:T\to\mathcal{B}$ from a scheme $T$ to the relative spectrum
+$\mathrm{Spec}_T(\xi^*\mathcal{C})$, compatibly with further pullbacks.
+
+\begin{proof}[Sketch of proof]
+First, changing generating families expresses each formal input as a finite
+linear combination of the new generators; each residual coefficient under the
+substitution is a linear combination of the new residual coefficients, and doing
+this in both directions shows that the two ideals coincide. For a structural
+isomorphism $h$, $\mathrm{Sym}(h_Q)$ matches universal quantities and preserves
+residuals on transported inputs, sending $I_\xi$ to $I_{\xi'}$ by the same
+argument.
+
+Next, under base change $R\to R'$, transporting generators shows that the same
+polynomial coefficients generate the new residual ideal. Symmetric algebras
+commute with base change, and for quotients we have
+\[
+C_\xi\otimes_R R'
+\simeq (A_\xi\otimes_R R')/
+\mathrm{im}\bigl(I_\xi\otimes_R R'\to A_\xi\otimes_R R'\bigr),
+\]
+where taking the image on the right is necessary because tensoring the inclusion
+map need not remain injective for a general base change.
+
+Checking on generators shows that these comparison isomorphisms respect
+identities and composition. The algebras on affine opens therefore glue to a
+quasi-coherent algebra on $X$. Pulling back along the two projections from
+$X\times_{\mathcal{B}}X$ gives an isomorphism satisfying the cocycle condition
+on triple overlaps; faithfully flat descent for quasi-coherent algebras then
+yields $\mathcal{C}$. For any $\xi:T\to\mathcal{B}$, the pullback is
+\[
+T\times_{\mathcal{B}}\mathcal{L}
+\simeq\mathrm{Spec}_T(\xi^*\mathcal{C}).
+\]
+Sections of the right-hand side over $T$ are locally algebra morphisms from
+$C_\xi$ to the coefficient ring, which by the correspondence above biject with
+quantities satisfying the Laws; since this bijection commutes with restriction,
+it holds globally over $T$.
+\end{proof}
+
+When quantities are arbitrary functions on fixed sets with no separate linear
+relations, as in \S\ref{sec:1.5}, $Q_\xi$ is the free module with basis indexed
+by quantity-input pairs and its symmetric algebra is the polynomial ring in
+those pairs, so the coordinate ring recovers $C_A$ from
+Proposition~\ref{prop:1.8}. Thus the problem of choosing quantities can be
+extracted over each structure while retaining structural isomorphisms. Chapters
+\ref{chap:2} and \ref{chap:3} use the fixed-structure computations of
+\S\ref{sec:1.5} and \S\ref{sec:1.9}, while \S\ref{sec:4.2} and \S\ref{sec:5.1}
+use the isomorphism and gluing perspective of \S\S\ref{sec:1.6}--\ref{sec:1.8}
+to treat identification of repair candidates and integration of local solutions.
+
+\section{What an observation determines --- Observational sufficiency and repair selection}\label{sec:1.9}
+
+We have constructed the family of realizations carrying structures and
+quantities. Specifying an observation determines which realizations in this
+family can be distinguished from one another. We first state when an observation
+is invariant under replacing a realization by an isomorphic presentation, and
+then examine which questions an observed value can answer.
+
+\subsection*{Observing states and observing realizations}
+
+A state observation on a realization $A$ is a map $o_A:X_t(A)\to O$ assigning an
+observed value to each state of sort $t$. To obtain an observation of
+realizations, we specify a typed finite sequence of operations $w:s\to t$ and an
+evaluation (initial) state $a_A\in X_s(A)$ lying in the domain of $w_A$ for each
+$A$, and read $o_A(w_A(a_A))$ from the resulting state. For every isomorphism
+$h:A\to A'$, we require
+\[
+h_s(a_A)=a_{A'},\qquad o_{A'}\circ h_t=o_A.
+\]
+Applying Proposition~\ref{prop:1.4} to the operation sequence $w$ gives
+\[
+o_{A'}(w_{A'}(a_{A'}))
+=o_{A'}(h_t(w_A(a_A)))=o_A(w_A(a_A)).
+\]
+Hence $A\mapsto o_A(w_A(a_A))$ is well-defined on isomorphism classes of
+realizations. Simultaneous observations are combined by taking the product of
+these maps. When evaluation states or observations require auxiliary data, those
+data are included in the definition of realizations and their isomorphisms.
+
+\subsection*{Deciding via observation fibers}
+
+The next two propositions are stated purely in terms of sets and maps; the
+preceding paragraph gave a sufficient condition for an observation to be
+well-defined across presentations. Let $U$ be the set of realizations satisfying
+known conditions (either isomorphism classes when isomorphic realizations are
+not distinguished, or specific presentations when presentations are compared).
+Let $Y$ be the set of observed values and $q:U\to Y$ the observation map. For an
+observed value $b\in Y$, we call the set of compatible candidates
+\[
+U_b=q^{-1}(\{b\})=\{u\in U\mid q(u)=b\}
+\]
+the \textbf{observation fiber} over $b$. If $U_b$ is empty, no candidate
+simultaneously satisfies the assumptions and yields $b$. When $U_b$ is nonempty,
+if every candidate in $U_b$ gives the same answer to a question, then that
+answer is determined without identifying a unique realization.
+
+\begin{proposition}[Observational sufficiency]\label{prop:1.14}
+Represent the desired answer by a function $f:U\to Z$. The following two
+conditions are equivalent:
+\begin{enumerate}
+\item The observed value determines the answer: there exists a function
+  $h:q(U)\to Z$ on the image $q(U)$ such that $f(u)=h(q(u))$ for all $u\in U$.
+\item The function $f$ is constant on every observation fiber: $q(u)=q(u')$
+  implies $f(u)=f(u')$.
+\end{enumerate}
+When these conditions hold, we say that $q$ is \textbf{sufficient} to determine
+$f$, and $h$ is uniquely determined.
+\end{proposition}
+
+\begin{proof}
+If such an $h$ exists, any two elements with the same observed value give the
+same answer. Conversely, if $f$ is constant on each fiber, define $h(b)$ to be
+that common value; since every point in $q(U)$ has a nonempty fiber, $h$ is
+uniquely determined.
+\end{proof}
+
+This proof produces a set-theoretic function; obtaining a factorization as a
+morphism of schemes additionally requires regular formulas on local pieces and
+agreement on overlaps.
+
+Let $S\subseteq U$ be the subset satisfying the additional Laws. Applying
+Proposition~\ref{prop:1.14} to the indicator function of $S$ shows that $q$
+decides requirement satisfaction if and only if
+\[
+S=q^{-1}(q(S)).
+\]
+Indeed, the right-hand side is the union of all observation fibers meeting $S$,
+so equality means that every fiber lies either entirely inside $S$ or entirely
+outside $S$.
+
+\subsection*{Existence of repairs and common selection}
+
+An edit is an operation specifying which part of a realization to change and
+how. Let $E$ be the set of permitted edits; each $e\in E$ has an applicability
+domain $D_e\subseteq U$ and an application map $m_e:D_e\to U$. Letting $F$ be
+the set of fixed parts that must not change and $\pi:U\to F$ the map extracting
+the fixed part, we require $\pi(m_e(u))=\pi(u)$ for all $u\in D_e$. The set of
+edits repairing $u$ is
+\[
+R(u)=\{e\in E\mid u\in D_e,\ m_e(u)\in S\}.
+\]
+To decide whether a realization is repairable, one applies
+Proposition~\ref{prop:1.14} to the truth value of $R(u)\ne\varnothing$.
+
+\begin{proposition}[Selection of a common repair]\label{prop:1.15}
+Fix an observed value $b\in q(U)$. There exists a single edit valid for every
+realization compatible with $b$ if and only if
+\[
+\bigcap_{u\in U_b}R(u)\ne\varnothing.
+\]
+\end{proposition}
+
+\begin{proof}
+An edit is applicable to every $u\in U_b$ and sends each into $S$ if and only if
+it belongs to $R(u)$ for every $u\in U_b$.
+\end{proof}
+
+Here the difference in quantifier order appears starkly. Individual
+repairability of every compatible candidate is
+$\forall u\in U_b\,\exists e\in R(u)$, whereas prescribing a single edit from
+the observed value alone requires $\exists e\in E\,\forall u\in U_b,\, e\in
+R(u)$. The former allows choosing a different edit for each candidate; the
+latter demands specifying one edit that works for all candidates before knowing
+which one is present.
+
+Chapter~\ref{chap:2} applies Proposition~\ref{prop:1.8} to the quantity
+equations of a fixed structure and determines which solutions can be
+implemented. It then uses Propositions~\ref{prop:1.14} and~\ref{prop:1.15} to
+investigate the core of the development cycle---design search, Law verification,
+repair selection, and separating-observation selection---on Geth withdrawal
+processing using ArchSig.
+
+\subsection*{Sources and Reproduction Materials}
+
+The constructions in \S\S\ref{sec:1.1}--\ref{sec:1.8} formulate in this paper
+the introduction of schemes and stacks onto the AAT foundation of \emph{Rising
+Sea}~\cite{RisingSea}. The scope of Lean formalization and verification
+procedures for each proposition are given in Appendix~\ref{app:A}.

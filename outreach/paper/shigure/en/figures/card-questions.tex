@@ -1,0 +1,58 @@
+% Locating one wrong answer among eight pairwise comparisons.
+% Redrawn in TikZ from ../../figures/card-questions.svg.
+\begin{tikzpicture}[
+    x=1mm, y=1mm,
+    card/.style={circle, fill=teal!65!black, minimum size=6.2mm, inner sep=0pt, font=\small\bfseries, text=white},
+    edge/.style={thick, draw=cyan!35!black},
+    wrong/.style={line width=2pt, dashed, draw=red!65!black},
+    title/.style={font=\small\bfseries, text=black!85},
+    odd/.style={font=\small\bfseries, text=black!85},
+    caplbl/.style={font=\small, text=black!80}
+  ]
+  % Left: Wrong answer on AB
+  \begin{scope}
+    \node[title] at (32,50) {Wrong answer on $AB$};
+    \coordinate (A) at (15,43);
+    \coordinate (B) at (49,43);
+    \coordinate (C) at (49,9);
+    \coordinate (D) at (15,9);
+    \coordinate (O) at (32,26);
+
+    \fill[orange!18] (A) -- (B) -- (O) -- cycle;
+    \draw[edge] (A) -- (B) -- (C) -- (D) -- cycle (A) -- (C) (B) -- (D);
+    \draw[wrong] (A) -- (B);
+
+    \node[card] at (A) {$A$};
+    \node[card] at (B) {$B$};
+    \node[card] at (C) {$C$};
+    \node[card] at (D) {$D$};
+    \node[card] at (O) {$O$};
+
+    \node[odd] at (32,35.5) {odd};
+    \node[caplbl] at (32,0) {One triangle changes parity};
+  \end{scope}
+
+  % Right: Wrong answer on AO
+  \begin{scope}[xshift=74mm]
+    \node[title] at (32,50) {Wrong answer on $AO$};
+    \coordinate (A) at (15,43);
+    \coordinate (B) at (49,43);
+    \coordinate (C) at (49,9);
+    \coordinate (D) at (15,9);
+    \coordinate (O) at (32,26);
+
+    \fill[orange!18] (A) -- (B) -- (O) -- (D) -- cycle;
+    \draw[edge] (A) -- (B) -- (C) -- (D) -- cycle (A) -- (C) (B) -- (D);
+    \draw[wrong] (A) -- (O);
+
+    \node[card] at (A) {$A$};
+    \node[card] at (B) {$B$};
+    \node[card] at (C) {$C$};
+    \node[card] at (D) {$D$};
+    \node[card] at (O) {$O$};
+
+    \node[odd] at (32,35.5)   {odd};
+    \node[odd] at (22,26)     {odd};
+    \node[caplbl] at (32,0) {Two triangles change parity};
+  \end{scope}
+\end{tikzpicture}

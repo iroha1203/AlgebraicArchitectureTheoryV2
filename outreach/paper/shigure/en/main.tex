@@ -1,0 +1,125 @@
+% SHIGURE paper -- English LaTeX source.
+% Japanese manuscript: ../ja/*.md (one file per manuscript part; the English parts keep the same file names).
+% Bibliography: references.bib. Build: tectonic main.tex (run from this directory).
+
+\documentclass[11pt]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+% Map OT1/lmr/bx/n to rm-lmbx10 across sizes so offline cached builds do not require rm-lmbx8.
+\AtBeginDocument{\sbox0{$x$}\DeclareFontShape{OT1}{lmr}{bx}{n}{<-> rm-lmbx10}{}}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1.1in]{geometry}
+\linespread{1.15}
+\setlength{\emergencystretch}{1.5em}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{20,60,150}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage{bookmark}
+
+% ---------------------------------------------------------------------------
+% Numbered items share one counter per chapter, as in the Japanese manuscript
+% (Definition 1.1, ..., Proposition 1.15; Setting 4.1, Lemma 4.2, ...).
+% ---------------------------------------------------------------------------
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{setting}[theorem]{Setting}
+\newtheorem{construction}[theorem]{Construction}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+% Sections of Preliminaries and Related Work are numbered P.1, ... and R.1, ...;
+% sections of Chapters 1--10 and Appendices A--D are numbered by chapter/appendix.
+\newcommand{\lettersections}[1]{%
+  \setcounter{section}{0}%
+  \renewcommand{\thesection}{#1.\arabic{section}}%
+  \renewcommand{\theHsection}{#1.\arabic{section}}}
+\newcommand{\chaptersections}{%
+  \renewcommand{\thesection}{\thechapter.\arabic{section}}%
+  \renewcommand{\theHsection}{\theHchapter.\arabic{section}}}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Bibliography labels are the citation keys, e.g., [RisingSea], [Stacks, Tag 00LY].
+\let\keybibitem\bibitem
+\renewcommand{\bibitem}[1]{\keybibitem[#1]{#1}}
+\let\keythebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{%
+  \keythebibliography{Jedrzejewski13}\addcontentsline{toc}{chapter}{\bibname}}
+\renewcommand{\bibname}{References}
+
+\title{\textbf{SHIGURE}\\[0.6em]
+\large\itshape Connecting Software Architecture Analysis and Evolution in One Geometry}
+\author{Hiroyuki Nakahata\\
+\normalsize Independent Researcher\\
+\normalsize ORCID: \href{https://orcid.org/0009-0008-5928-0234}{0009-0008-5928-0234}}
+\date{\normalsize December 2026}
+
+\begin{document}
+
+% The order of the list of references follows that of the Japanese manuscript.
+\nocite{RisingSea,SAGA,ArchSig060,EIP4895,GethPre,GethIntro,Hive,Appuswamy13,Bates19,Borrelli03,Breese96,Golovin10,Huang05,Javdani14,Khovanova14,Kretschmer21,Lev11,Lindstrom65,Marchezan23,Mechtaev18,Narodytska18,Nica10,OShea10,Pucel08,Reiter87,Rothermel97,Vidacs14,Wermelinger02,Aldridge19,Cleve04,Conrad,Hatcher02,Jedrzejewski13,Kozen,Leanos11,Mandereau11,OBryant04,Quattoni17,Ramanujan19,Stacks}
+
+\maketitle
+
+\begin{abstract}
+\input{00-abstract}
+\end{abstract}
+
+\tableofcontents
+
+\input{00-introduction}
+
+\lettersections{P}
+\input{00-notation}
+\chaptersections
+
+% The three parts group Chapters 1--10 as stated in the introduction; the divider
+% pages show each part title and chapter range; the contents use the titles.
+% Preliminaries stay before Part I, and Related Work onward stays outside
+% the parts (startatroot keeps the PDF bookmarks at the root level as well).
+\part[One Geometry]{One Geometry\\[0.8em]{\large Chapters 1--2}}
+\input{01-foundations}
+\input{02-archsig}
+
+\part[One Subject, Diverse Questions]{One Subject, Diverse Questions\\[0.8em]{\large Chapters 3--7}}
+\input{03-diagnosis}
+\input{04-ariadne}
+\input{05-composition}
+\input{06-test-design}
+\input{07-evaluation}
+
+\part[Beyond Subject and Question]{Beyond Subject and Question\\[0.8em]{\large Chapters 8--10}}
+\input{08-observation}
+\input{09-repair}
+\input{10-deformation}
+
+\bookmarksetup{startatroot}
+\lettersections{R}
+\input{11-related-work}
+
+\input{12-conclusions-and-further-directions}
+
+\bibliographystyle{unsrturl}
+\bibliography{references}
+
+\appendix
+\chaptersections
+\input{appendix-a-lean-correspondence}
+\input{appendix-b-reproduction}
+\input{appendix-c-additional-examples}
+\input{appendix-d-ai-disclosure}
+
+\end{document}

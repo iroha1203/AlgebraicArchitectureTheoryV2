@@ -1,0 +1,71 @@
+% Two-face complex of the withdrawal paths and local cover.
+% Redrawn in TikZ from ../../figures/04-complex.svg.
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[
+    x=1.25mm, y=1.25mm,
+    vtx/.style={circle, fill=cyan!35!black, minimum size=7.5mm, inner sep=0pt, font=\small\bfseries, text=white},
+    midvtx/.style={circle, fill=cyan!55!black, minimum size=7.5mm, inner sep=0pt, font=\small\bfseries, text=white},
+    arrg/.style={-{Stealth[length=4.5pt]}, very thick, draw=teal!65!black},
+    arrv/.style={-{Stealth[length=4.5pt]}, very thick, draw=violet!60!black},
+    arrc/.style={-{Stealth[length=4.5pt]}, very thick, draw=cyan!35!black},
+    arrr/.style={-{Stealth[length=4.5pt]}, thick, dashed, draw=orange!65!black},
+    panel/.style={rounded corners=1.5mm, draw=none},
+    head/.style={font=\small\bfseries},
+    sub/.style={font=\small, text=black!70, align=center}
+  ]
+  % Left: Cell complex
+  \node[head, text=cyan!35!black] at (38,72) {CELL COMPLEX $\cdot$ 3 VERTICES, 4 EDGES, 2 FACES};
+
+  % Shaded faces U1 and U2
+  \fill[teal!10]   (11,43) .. controls (25,60) .. (39,43) -- (65,43) .. controls (38,67) .. (11,43) -- cycle;
+  \fill[violet!10] (11,43) .. controls (25,26) .. (39,43) -- (65,43) .. controls (38,19) .. (11,43) -- cycle;
+
+  % Face labels
+  \node[font=\small\bfseries, text=teal!65!black]   at (25,47.5) {Face $U_1$ (Gen)};
+  \node[font=\small\bfseries, text=violet!60!black] at (25,38.5) {Face $U_2$ (Replay)};
+
+  % Vertices
+  \node[vtx]    (s) at (11,43) {$s$};
+  \node[midvtx] (m) at (39,43) {$m$};
+  \node[vtx]    (t) at (65,43) {$t$};
+
+  % Vertex captions
+  \node[sub] at (11,36) {after txs};
+  \node[sub] at (39,36) {entry (shift $b$)};
+  \node[sub] at (65,36) {final};
+
+  % Edges G, V, C, R
+  \draw[arrg] (s.north east) .. controls (21,55) and (29,55) .. (m.north west);
+  \draw[arrv] (s.south east) .. controls (21,31) and (29,31) .. (m.south west);
+  \draw[arrc] (m.east) -- (t.west);
+  \draw[arrr] (s.north) .. controls (28,65) and (48,65) .. (t.north);
+
+  % Edge labels
+  \node[font=\small\bfseries, text=teal!65!black]   at (25,55.5) {$G\,(+b)$};
+  \node[font=\small\bfseries, text=violet!60!black] at (25,29)   {$V\,(+b)$};
+  \node[font=\small\bfseries, text=cyan!35!black]   at (52,46.2) {$C\,(-b)$};
+  \node[font=\small\bfseries, text=orange!65!black] at (38,64)   {$R$ (spec $L_1$, fixed)};
+
+  % Right panels
+  \fill[panel, fill=teal!9] (75,55) rectangle (148,73);
+  \node[head, text=teal!65!black] at (111.5,69.5) {RE-IDENTIFICATION AT MIDPOINT $m$};
+  \node[font=\small\bfseries, text=teal!65!black] at (111.5,63.5) {$d^0(b) = (-b,\, +b,\, +b)$};
+  \node[sub] at (111.5,58) {$C$ leaves $m$ ($-b$); $G$ and $V$ enter $m$ ($+b$)};
+
+  \fill[panel, fill=violet!9] (75,34) rectangle (148,52.5);
+  \node[head, text=violet!60!black] at (111.5,49) {DEFECT MAP $d^1 = A$};
+  \node[font=\small\bfseries, text=violet!60!black] at (111.5,43)
+    {$d^1(h_C, h_G, h_V) = (h_C + h_G,\, h_C + h_V)$};
+  \node[sub] at (111.5,37.2) {$d^1(d^0(b)) = (0, 0)$ preserves both faces};
+
+  \fill[panel, fill=orange!9] (75,18) rectangle (148,31.5);
+  \node[head, text=orange!65!black] at (111.5,28) {FIXED BOUNDARY};
+  \node[sub] at (111.5,22)
+    {$s, t, R$ fixed $\cdot$ fixing $m$ disables $b$ ($C, GV$ distinct)};
+
+  % Bottom banner
+  \fill[rounded corners=1.5mm, fill=cyan!40!black] (0,0) rectangle (148,14);
+  \node[font=\small\bfseries, text=teal!20!white] at (74,9.8)
+    {CHAPTER 5 LOCAL COVER $\cdot$ $X = U_1 \cup U_2$};
+  \node[font=\small, text=white] at (74,4.2)
+    {Overlap $W = U_1 \cap U_2$ contains $\{s, m, t, C, R\}$ with no faces --- freezing $G$ and $V$ disappears on $W$ alone.};
+\end{tikzpicture}}

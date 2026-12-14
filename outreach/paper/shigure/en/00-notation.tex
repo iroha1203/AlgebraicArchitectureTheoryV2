@@ -1,0 +1,143 @@
+\chapter*{Preliminaries and Notation}
+\addcontentsline{toc}{chapter}{Preliminaries and Notation}
+
+This paper assumes familiarity with software implementation and testing, and
+introduces concepts from algebraic geometry in the order in which they are
+needed. We use basic facts from sets, maps, elementary linear algebra, and
+commutative rings. Below we summarize the notation and core terminology used
+throughout the paper, inheriting the conventions of \emph{Rising
+Sea}~\cite{RisingSea} while making explicit the symbols and evidence categories
+specific to this work.
+
+\section{Sets, maps, and observation fibers}\label{sec:P.1}
+
+We write $\mathbb{Z}$ for the ring of integers, $\mathbb{Q}$ for the field of
+rational numbers, $\mathbb{F}_2$ for the two-element field, and
+$\mathbb{Z}/m\mathbb{Z}$ for the residue ring modulo a positive integer $m$.
+For a finite set $S$, we denote its cardinality by $\#S$. The symmetric
+difference of two sets $A,B$ (the set of elements belonging to exactly one of
+them) is written $A\mathbin{\triangle}B$. A family indexed by a set $I$ is
+written $(X_i)_{i\in I}$.
+
+The composition of maps $f:X\to Y$ and $g:Y\to Z$ is written
+\[
+g\circ f:X\longrightarrow Z,\qquad (g\circ f)(x)=g(f(x)),
+\]
+with the map on the right acting first. We write $\mathrm{id}_X$ for the
+identity map or identity morphism on an object $X$, and $\mathrm{Id}$ for the
+identity functor of a category. For $S\subseteq X$ and $T\subseteq Y$, we write
+$f|_S$ for the restriction of $f$ to $S$, $f(S)$ for its image, and $f^{-1}(T)$
+for the preimage of $T$.
+
+For an observation map $q:U\to Y$ and an observed value $b\in Y$, the
+\textbf{observation fiber} over $b$ is written
+\[
+U_b=q^{-1}(\{b\})=\{u\in U\mid q(u)=b\}
+\]
+(\S\ref{sec:1.9}); this is the set of all candidates compatible with the
+observed value $b$. We write $\xrightarrow{\sim}$ or $\cong$ for bijections and
+isomorphisms, and $\simeq$ for equivalences of categories or stacks.
+
+\section{Rings, modules, linear algebra, and dual numbers}\label{sec:P.2}
+
+Unless stated otherwise, rings are commutative with unity, and ring
+homomorphisms preserve unity. Over a base ring $k$, a $k$-algebra is a ring $R$
+equipped with a ring homomorphism $k\to R$. We write $A/I$ for the quotient of
+a ring $A$ by an ideal $I$, and $M/N$ for the quotient of a module $M$ by a
+submodule $N$.
+
+For a linear map $L:X\to V$, we write its kernel, image, cokernel, and rank as
+\[
+\ker L,\qquad \mathrm{im}\,L,\qquad \mathrm{coker}\,L=V/\mathrm{im}\,L,\qquad \mathrm{rank}\,L.
+\]
+We write $V^*$ for the dual space of linear functionals on a finite-dimensional
+vector space $V$, and $M\otimes_R N$ for the tensor product of modules over a
+base ring $R$. The first $\mathrm{Tor}$ measuring relations shared by two
+ideals $I,J\subseteq R$ is given by $\mathrm{Tor}_1^R(R/I,R/J)\simeq (I\cap
+J)/IJ$ (\S\ref{sec:9.6}).
+
+To describe first-order deformations of solutions over a field $k$, we use the
+\textbf{ring of dual numbers} $k[\varepsilon]/(\varepsilon^2)$ with
+$\varepsilon^2=0$ (\S\ref{sec:1.5}, \S\ref{sec:4.5}). In Chapter~\ref{chap:10},
+which treats higher-order deformations, we use the truncated polynomial ring
+$\mathbb{Q}[t]/(t^m)$ with $t^m=0$, and write $[t^m]F$ for the coefficient of
+$t^m$ in a polynomial or power series $F$ (\S\ref{sec:10.2}).
+
+\section{Recurring terminology and main symbols}\label{sec:P.3}
+
+The table below summarizes SHIGURE-specific terms and main symbols that recur
+across chapters, together with the sections where they are first introduced.
+
+\begin{xltabular}{\linewidth}{@{}p{0.24\linewidth}Lp{0.18\linewidth}@{}}
+\toprule
+Term / symbol & Meaning & First introduced \\
+\midrule
+\endhead
+\textbf{Atom} & A single fact distinguished as a unit of description or comparison (separating declarations from evaluations) & \S\ref{sec:1.1} \\
+\addlinespace[3pt]
+\textbf{Law} & A design rule $\iota_\ell\vdash_{\Gamma_\ell}\chi_\ell$ consisting of a variable context, input condition, and satisfaction condition & \S\ref{sec:1.2} \\
+\addlinespace[3pt]
+\textbf{ArchMap} & A finite artifact recording facts read from an implementation together with provenance from source code or execution results & Intro., \S\ref{sec:2.3} \\
+\addlinespace[3pt]
+\textbf{Realization} & A candidate structure (and quantities) satisfying the mandatory Laws & Intro., \S\ref{sec:1.4} \\
+\addlinespace[3pt]
+\textbf{Observation fiber} $U_b$ & The set $q^{-1}(\{b\})$ of candidates in a realization set $U$ returning the same observed value $b$ & \S\ref{sec:1.9} \\
+\addlinespace[3pt]
+$S$ / $R(u)$ & The requirement-satisfying subset $S\subseteq U$, and the set $R(u)$ of permitted edits moving $u$ into $S$ & \S\ref{sec:1.9}, \S\ref{sec:2.2} \\
+\addlinespace[3pt]
+\textbf{Ariadne} & The construction classifying existence, isomorphism classes, and symmetries of repairs per permitted change scope while preserving fixed parts & \S\S\ref{sec:4.1}--\ref{sec:4.4} \\
+\addlinespace[3pt]
+\textbf{Inclusion-minimal} & Satisfying a condition while no proper subset does (for upward-closed conditions such as permitted scopes, verifiable by single-element deletions; distinct from minimum cardinality) & \S\ref{sec:2.4}, \S\ref{sec:3.3}, \S\ref{sec:4.4} \\
+\addlinespace[3pt]
+$C, G, V$ / $(c,g,v)$ & The three credit sites in Geth withdrawal processing (shared function, generation path, replay path) and their credit counts & \S\S\ref{sec:2.1}--\ref{sec:2.2} \\
+\addlinespace[3pt]
+$B, D$ & Post-transaction balance and total withdrawal amount to the target recipient (in wei) & \S\ref{sec:2.2} \\
+\addlinespace[3pt]
+$x, y$ / $F_G, F_V$ & Entry balances and final balances on the generation and replay paths & \S\S\ref{sec:2.1}--\ref{sec:2.2} \\
+\addlinespace[3pt]
+$T, \Delta_G, \Delta_V, \Delta_{\mathrm{in}}$ & Single-block total amount (Gwei) in itemwise testing, final balance increments on generation and replay, and generation entry increment & \S\ref{sec:6.3}, \S\ref{sec:6.7} \\
+\addlinespace[3pt]
+$A(c,g,v)$ & Linear map sending the three-site coefficients to the pair of path credit counts $(c+g,c+v)$ & \S\ref{sec:4.1} \\
+\addlinespace[3pt]
+$H_M^0, H_M^1, H_M^2$ & Automorphism group of repairs, freedom of isomorphism classes, and obstruction space to repairability for change scope $M$ & \S\ref{sec:4.2} \\
+\addlinespace[3pt]
+$m_{\mathrm{dec}}, m_{\mathrm{fix}}$ & Minimum number of linear measurements required to decide feasibility and to determine a concrete correction & \S\ref{sec:4.6} \\
+\addlinespace[3pt]
+$K_w$ & Space of solution differences reachable by changing at most $w$ sites per step while maintaining consistency & \S\ref{sec:9.3} \\
+\bottomrule
+\end{xltabular}
+
+\section{Numbering, categories of evidence, and references}\label{sec:P.4}
+
+The main text consists of three parts and ten chapters. Definitions, settings,
+lemmas, propositions, theorems, and corollaries share a single counter per
+chapter, written e.g.\ Theorem~\ref{thm:4.7} or Proposition~\ref{prop:6.1}.
+Sections of the preliminaries use the prefix \texttt{P}, Related Work uses
+\texttt{R}, and Appendices use \texttt{A}--\texttt{D}.
+
+Throughout this paper, we strictly distinguish five categories of evidence for
+claims:
+
+\begin{enumerate}
+\item \textbf{Paper proof:} a mathematical proof given in the text.
+\item \textbf{Lean mechanical verification:} a proposition formalized and
+  verified in Lean~4 (correspondence table and verification commands in
+  Appendix~\ref{app:A}).
+\item \textbf{ArchSig output:} diagnosis, solving, and identification results
+  computed by the released ArchSig~v0.6.0 (SHIGURE engine) from Atom
+  definitions, Laws, and ArchMaps.
+\item \textbf{Auxiliary program computation:} exhaustive search, decoding,
+  verification, and strategy comparison in Python.
+\item \textbf{Empirical measurement on implementation:} balances, state roots,
+  upstream tests (tests native to Geth), and runtimes obtained by executing
+  fixed versions and test implementations of Geth (reproduction procedures in
+  Appendix~\ref{app:B}).
+\end{enumerate}
+
+The ``Sources and Reproduction Materials'' subsection at the end of each
+chapter points to the corresponding primary records, scripts, and data
+(archived in the companion Zenodo deposit and mirrored under
+\texttt{outreach/\allowbreak{}paper/\allowbreak{}shigure/} in the
+\href{https://github.com/iroha1203/AlgebraicArchitectureTheoryV2}{AlgebraicArchitectureTheoryV2 repository};
+see Appendix~\ref{app:B}), and all cited literature is collected in the
+References.
