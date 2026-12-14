@@ -4,14 +4,14 @@ lang: en
 navSection: docs
 docsLayout: true
 title: "Use Cases — ArchSig v0.6.0"
-heading: "Practical Use Cases (All 11 Scenarios)"
+heading: "Practical Use Cases (All 12 Scenarios)"
 eyebrow: "DOCS // USE CASES"
-description: "Eleven end-to-end engineering playbooks for ArchSig v0.6.0: spec checks, layered architecture, repair optimization, edit impact, conflict triage, PR merging, staged rollouts, and TLA+."
+description: "Twelve end-to-end engineering playbooks for ArchSig v0.6.0: design search, test design & optimization, spec checks, repair optimization, edit impact, PR merging, staged rollouts, and TLA+."
 order: 213
 llmsLabel: "ArchSig Docs: Practical Use Cases (EN)"
 ---
 
-> **What you will learn**: This page walks through 11 concrete engineering scenarios, starting with single-codebase spec checks and scaling up to concurrent PR merges, staged rollouts, and TLA+ model checking. Each playbook tells you when to use it, the exact commands to run, and what decision you get back.
+> **What you will learn**: This page walks through 12 concrete engineering scenarios spanning design search, test design, verification, repair, spec changes, concurrent PR merges, staged rollouts, and TLA+ model checking—selecting and reusing from one shared set of Laws.
 
 Pick a scenario from the table below to jump straight to the workflow you need. For choosing an AI agent SKILL, see [Bundled SKILLs](../../skills/); for looking up diagnostic codes, see [Troubleshooting](../troubleshooting/).
 
@@ -30,6 +30,7 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
 | 9 | Enforce consistency and ID equivalence across polyglot microservices | [Scenario 9](#scenario-9-enforce-consistency-and-id-equivalence-across-polyglot-services) | `verify`, `triage --aliases` | `archsig-observe` |
 | 10 | Merge concurrent PRs/team models and plan safe staged rollouts | [Scenario 10](#scenario-10-merge-team-models-and-concurrent-prs-and-plan-staged-rollouts) | `compose` (`--assemble` / `--merge` / `--visibility` / `--migrate`) | `archsig-design-explore` / `archsig-observe` |
 | 11 | Model-check concurrent deadlocks and guarded transitions with TLA+ (TLC) | [Scenario 11](#scenario-11-model-check-concurrency-and-deadlocks-with-tla-tlc) | `tla export`, `tla ingest`, `verify` | `archsig-observe` |
+| 12 | Design fault-separating test inputs and safely reduce or merge redundant CI tests | [Scenario 12](#scenario-12-design-fault-separating-tests-and-safely-reduce-or-merge-ci-tests) | `diff --impact`, `plan-obs --check-fibers`, `solve` | `archsig-diff-check` / `archsig-observe` |
 
 ---
 
@@ -134,3 +135,11 @@ Pick a scenario from the table below to jump straight to the workflow you need. 
   1. **Detect the handoff automatically**: Running `archsig verify --all-words` on a `when`-guarded `operation` that depends on numeric/unbounded state (such as `d >= 1`) returns `guarded_operation_requires_model_check` (exit `2`) with a ready-to-run `tla export` suggestion.
   2. **Generate TLA+ files automatically**: `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` writes `.tla`, `.cfg` (deadlock checking on by default), and `tla-mapping.json`.
   3. **Import TLC results back**: Run TLC, then run `archsig tla ingest` to bring counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`) back into `.archmap`. See [TLA+ Bridge](../tla/) for full details.
+
+## Scenario 12: Design Fault-Separating Tests and Safely Reduce or Merge CI Tests
+
+- **When to use**: You want to reuse the same Law from design to choose inputs and observation timings that distinguish target faults—or slim down a slow CI test suite without losing fault coverage.
+- **How it works**:
+  1. **Select impacted tests**: Run `archsig diff --impact` to pinpoint the Laws affected by a change and select only the relevant tests.
+  2. **Check test reduction for blind spots**: Run `archsig plan-obs --check-fibers` to search for pairs of implementations with identical test observations but opposite compliance verdicts. Reject any reduction that yields a counterexample.
+  3. **Synthesize merged test inputs**: Design combined inputs that separate multiple fault modes and verify with `archsig solve` that minimal repairs remain uniquely identifiable.

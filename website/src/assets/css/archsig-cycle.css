@@ -1,0 +1,324 @@
+/* archsig-cycle.css — Hub-and-cycle architectural diagram: Shared Laws & SHIGURE at the center. */
+
+.cycle-lead {
+  max-width: 72ch;
+  margin: 0 0 24px;
+  font-size: 0.96rem;
+  line-height: 1.72;
+  color: var(--sumi-soft);
+}
+
+.cycle-lead strong {
+  color: var(--kurotetsu);
+}
+
+/* Stage container with subtle architectural drafting grid */
+.hub-stage {
+  position: relative;
+  border: 1px solid var(--rule-arch-strong);
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, rgba(14, 19, 24, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 19, 24, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
+  padding: 36px 36px 32px;
+  overflow: hidden;
+}
+
+/* Precision SVG connectors behind cards and hub */
+.hub-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 3-col x 3-row layout: 4 corner phase cards + central black-iron hub */
+.hub-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px minmax(0, 1fr);
+  grid-template-rows: auto 68px auto;
+  align-items: stretch;
+}
+
+.hub-node {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--rule-arch-strong);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 2px 10px rgba(14, 19, 24, 0.04);
+}
+
+.hub-node.is-p1 { grid-column: 1; grid-row: 1; border-top: 2px solid var(--seiji); }
+.hub-node.is-p2 { grid-column: 3; grid-row: 1; border-top: 2px solid var(--ai); }
+.hub-node.is-p3 { grid-column: 3; grid-row: 3; border-top: 2px solid var(--kurotetsu); }
+.hub-node.is-p4 { grid-column: 1; grid-row: 3; border-top: 2px solid var(--yamabuki); }
+
+.hub-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hub-node-num {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--seiji);
+}
+
+.hub-node.is-p2 .hub-node-num { color: var(--ai); }
+.hub-node.is-p3 .hub-node-num { color: var(--kurotetsu); }
+.hub-node.is-p4 .hub-node-num { color: var(--yamabuki); }
+
+.hub-node-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--kurotetsu);
+  letter-spacing: -0.01em;
+}
+
+.hub-node-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  background: var(--concrete);
+  border: 1px solid var(--rule-arch);
+  color: var(--sumi-soft);
+  white-space: nowrap;
+}
+
+.hub-node-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hub-role-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.87rem;
+  line-height: 1.48;
+  color: var(--kurotetsu);
+}
+
+.hub-role-tag {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.hub-role-tag.is-human {
+  color: var(--seiji);
+  background: rgba(31, 122, 110, 0.09);
+  border: 1px solid rgba(31, 122, 110, 0.22);
+}
+
+.hub-role-tag.is-archsig {
+  color: #f4f7fa;
+  background: var(--kurotetsu);
+  border: 1px solid var(--kurotetsu);
+}
+
+.hub-node-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule-arch);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--sumi-faint);
+}
+
+.hub-subloop {
+  color: var(--shu);
+  font-weight: 600;
+}
+
+.hub-subloop.is-branch {
+  color: var(--ai);
+}
+
+/* Central Kurotetsu Hub (Shared Laws · One Geometry · SHIGURE Engine) */
+.hub-core-wrap {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hub-core {
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  background: var(--kurotetsu);
+  color: #f4f7fa;
+  border: 2px solid var(--seiji-bright);
+  box-shadow:
+    0 0 0 8px #ffffff,
+    0 0 0 9px rgba(14, 19, 24, 0.16),
+    0 12px 28px rgba(14, 19, 24, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px;
+  gap: 5px;
+}
+
+.hub-core-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--seiji-bright);
+}
+
+.hub-core-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.hub-core-rule {
+  width: 40px;
+  height: 1px;
+  background: rgba(79, 209, 197, 0.45);
+  margin: 2px 0;
+}
+
+.hub-core-sub {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: #a9bccd;
+  line-height: 1.35;
+}
+
+/* Flow labels placed on the perimeter gaps */
+.hub-edge-label {
+  position: absolute;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  background: #ffffff;
+  border: 1px solid var(--rule-arch);
+  color: var(--sumi-soft);
+  white-space: nowrap;
+}
+
+.hub-edge-label.is-top {
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.hub-edge-label.is-bottom {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Bottom 3-column summary strip */
+.cycle-foot-strip {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--rule-arch);
+  background: #ffffff;
+}
+
+.cycle-foot-item {
+  padding: 16px 20px;
+}
+
+.cycle-foot-item + .cycle-foot-item {
+  border-left: 1px solid var(--rule-arch);
+}
+
+.cycle-foot-item .coord {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--seiji);
+}
+
+.cycle-foot-item p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--sumi-soft);
+}
+
+@media (max-width: 960px) {
+  .hub-stage {
+    padding: 20px 16px;
+  }
+
+  .hub-svg,
+  .hub-edge-label {
+    display: none;
+  }
+
+  .hub-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    gap: 12px;
+  }
+
+  .hub-core-wrap {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: stretch;
+  }
+
+  .hub-core {
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+    box-shadow: none;
+    padding: 14px 18px;
+  }
+
+  .hub-node.is-p1 { grid-column: 1; grid-row: 2; }
+  .hub-node.is-p2 { grid-column: 1; grid-row: 3; }
+  .hub-node.is-p3 { grid-column: 1; grid-row: 4; }
+  .hub-node.is-p4 { grid-column: 1; grid-row: 5; }
+
+  .cycle-foot-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .cycle-foot-item + .cycle-foot-item {
+    border-left: 0;
+    border-top: 1px solid var(--rule-arch);
+  }
+}

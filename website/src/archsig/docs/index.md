@@ -21,7 +21,7 @@ ArchSig v0.6.0 is a single-binary Rust CLI powered by the **SHIGURE engine**. Ex
 | --- | --- | --- |
 | [Concepts & Discipline](concepts/) | Core model & verdicts | The 3-layer model, 6 core terms, three-valued verdicts (`established` / `refuted` / `undetermined`), provenance rules, `archsig.lock`, and scope limits |
 | [Unified DSL & I/O](dsl/) | File formats & outputs | `archsig.workspace`, `*.atoms`, `*.law` (all 7 primitives), `*.archmap`, `archsig.lock`, exact numbers (`Z`, `Q`, `Fp(p)`), `archsig.response/1`, all 10 exit codes, and `-H` / `evidence.json` |
-| [Use Cases](use-cases/) | 11 practical playbooks | Step-by-step workflows from basic spec checks and layered architecture to minimal repairs, concurrent PR merges, staged rollouts, and TLA+ model checking |
+| [Use Cases](use-cases/) | 12 practical playbooks | Step-by-step workflows from basic spec checks and layered architecture to test optimization, minimal repairs, concurrent PR merges, staged rollouts, and TLA+ model checking |
 | [TLA+ Bridge](tla/) | Bounded model checking | Two-way `archsig tla export` and `archsig tla ingest`, `archsig.tla-mapping/1`, 5 correspondence kinds, `proof_scope.bounded = true`, and fail-closed checks |
 | [CLI & Query Reference](cli/) | Command reference | All 16 CLI commands, 20 global flags, automatic solver routing, handle chaining (`h_...#0`), and copy-paste command patterns |
 | [Troubleshooting](troubleshooting/) | Errors & limits | All 26 `UndeterminedCode` reasons and fixes, 5 non-confusion rules, all 50 SHIGURE limits (`--limit KEY=N`), common CLI errors, and EN/JA glossary |

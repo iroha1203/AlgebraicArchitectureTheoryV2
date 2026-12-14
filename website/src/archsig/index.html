@@ -3,8 +3,8 @@
   "layout": "archsig.njk",
   "lang": "en",
   "navSection": "overview",
-  "title": "ArchSig v0.6.0 — AI-Native Rust CLI for Computable Software Architecture",
-  "description": "ArchSig is an AI-native, language-agnostic Rust CLI tool with 6 bundled AI coding agent SKILLs and the deterministic SHIGURE mathematical engine. Your AI agent reads your code; ArchSig verifies architecture rules, checks multi-PR merges, plans minimal observations, and computes exact repairs.",
+  "title": "ArchSig v0.6.0 — One Geometry, One Engine Across the Entire Dev Loop",
+  "description": "Shared Laws, one geometry, and one deterministic Rust engine (SHIGURE) across design search, test design, verification, minimal repairs, multi-PR merges, and spec changes.",
   "order": 200,
   "llmsLabel": "ArchSig v0.6.0 Landing (EN)"
 }
@@ -13,14 +13,14 @@
       <div class="arch-shell">
         <div class="arch-meta-strip">
           <span class="version-badge">{{ site.archsigVersion }}</span>
-          <span class="coord">AI-NATIVE RUST CLI · 6 BUNDLED AGENT SKILLS · SHIGURE ENGINE</span>
+          <span class="coord">AI-NATIVE RUST CLI · ONE GEOMETRY · SHIGURE ENGINE</span>
         </div>
 
         <div class="arch-hero-grid">
           <div>
-            <h1 class="arch-title">An AI-native Rust CLI that makes your architecture <span class="arch-accent">computable.</span></h1>
+            <h1 class="arch-title">Shared Laws. One geometry. One engine.<br><span class="arch-accent">Compute the entire dev loop.</span></h1>
             <p class="arch-lede">
-              Single-binary <strong>Rust CLI</strong> (zero external runtime) with <strong>6 bundled AI coding agent SKILLs</strong> and the deterministic <strong>SHIGURE engine</strong>. A <strong>Law</strong> generalizes every property you want your software to preserve—specs, requirements, design rules, and coding conventions. Your AI agent and static analyzers read code across TS, Python, Go, Rust, SQL, and JSON; ArchSig verifies your Laws over those observations and computes minimal repairs.
+              A single-binary <strong>Rust CLI</strong> powered by the <strong>SHIGURE engine</strong> and <strong>6 bundled AI SKILLs</strong>. Declare what must hold as <strong>Laws</strong>—then select, carry over, and compose the relevant Laws across design search, test design, verification, minimal repairs, and spec changes.
             </p>
 
             <div class="pane-actions">
@@ -46,7 +46,7 @@
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · Verify observed facts via CLI</span>
+                <span>02 · Verify observed facts against the Law</span>
                 <span class="tok-muted">archsig verify --snapshot v_bad_dep -H</span>
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 invariant violation
@@ -75,58 +75,158 @@
       <div class="arch-shell">
         <div class="arch-section-head">
           <div>
-            <span class="coord">01 // THE BIG PICTURE</span>
-            <h2>AI reads the code. Rust does the math.</h2>
+            <span class="coord">01 // DEVELOPMENT LIFECYCLE</span>
+            <h2>From design to spec change—without rewriting your rules.</h2>
           </div>
-          <span class="coord">AI-NATIVE CLI WORKFLOW</span>
+          <span class="coord">ONE GEOMETRY · ONE ENGINE</span>
         </div>
 
-        <div class="arch-flow-grid">
-          <div class="arch-flow-step">
-            <span class="qs-step-num">01 · YOU BRING</span>
-            <h3>A PRD, design rule, or PR diff</h3>
-            <p>Start from a product spec, business invariant, API contract, or branch under review—no upfront formal math or manual DSL required.</p>
-          </div>
+        <p class="cycle-lead">
+          Stop splitting design docs, test specs, linters, and impact checks into separate formats—select, reuse, and compose from <strong>one shared set of Laws</strong> at every phase.
+        </p>
 
-          <div class="arch-flow-step">
-            <span class="qs-step-num">02 · AI &amp; STATIC ANALYSIS READ</span>
-            <h3>Extract facts into one Unified DSL</h3>
-            <p>Bundled SKILLs and static analyzers read any language and record line-anchored facts (<code>@ "rel/path:L1-L2"</code>) in <code>*.archmap</code> with explicit provenance.</p>
-          </div>
+        <div class="hub-stage" aria-label="Hub-and-cycle diagram: Shared Laws and the SHIGURE engine at the center of the development lifecycle">
+          <svg class="hub-svg" viewBox="0 0 1200 500" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <marker id="hub-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 z" fill="#1f7a6e"/>
+              </marker>
+              <marker id="hub-arr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 z" fill="#1d3557"/>
+              </marker>
+            </defs>
+            <ellipse cx="600" cy="250" rx="220" ry="188" fill="none" stroke="rgba(14,19,24,0.12)" stroke-width="1.2" stroke-dasharray="4 6"/>
+            <line x1="510" y1="190" x2="430" y2="140" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="690" y1="190" x2="770" y2="140" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="690" y1="310" x2="770" y2="360" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="510" y1="310" x2="430" y2="360" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="485" y1="88" x2="705" y2="88" stroke="#1f7a6e" stroke-width="1.8" marker-end="url(#hub-arr-teal)"/>
+            <line x1="990" y1="226" x2="990" y2="274" stroke="#1d3557" stroke-width="1.8" marker-end="url(#hub-arr-ink)"/>
+            <line x1="715" y1="412" x2="495" y2="412" stroke="#1d3557" stroke-width="1.8" marker-end="url(#hub-arr-ink)"/>
+            <line x1="210" y1="274" x2="210" y2="226" stroke="#1f7a6e" stroke-width="1.8" marker-end="url(#hub-arr-teal)"/>
+          </svg>
 
-          <div class="arch-flow-step">
-            <span class="qs-step-num">03 · RUST SHIGURE ENGINE COMPUTES</span>
-            <h3>Deterministic math decides &amp; repairs</h3>
-            <p>Evaluates <code>*.law</code> rules against observed facts to return 3-valued verdicts, next files to read (<code>plan-obs</code>), merge checks (<code>compose</code>), and minimal repairs (<code>solve</code>).</p>
+          <span class="hub-edge-label is-top">01 → 02 · Pick a design</span>
+          <span class="hub-edge-label is-bottom">03 → 04 · When specs change</span>
+
+          <div class="hub-grid">
+            <article class="hub-node is-p1">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">01 // DESIGN</span>
+                  <h3 class="hub-node-title">Design</h3>
+                </div>
+                <span class="hub-node-badge">solve</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">Human/AI</span>
+                  <span>Express properties as Laws &amp; fix editable scope</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>Search for designs satisfying every Law</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span>archsig solve · --why-not · --diagnose</span>
+              </div>
+            </article>
+
+            <article class="hub-node is-p2">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">02 // TEST DESIGN</span>
+                  <h3 class="hub-node-title">Test Design</h3>
+                </div>
+                <span class="hub-node-badge">plan-obs</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">Human/AI</span>
+                  <span>List target faults and operations to distinguish</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>Find inputs &amp; observation points separating faults</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span>archsig plan-obs · --check-fibers</span>
+              </div>
+            </article>
+
+            <div class="hub-core-wrap">
+              <div class="hub-core">
+                <span class="hub-core-kicker">ONE GEOMETRY</span>
+                <p class="hub-core-title">Shared Laws</p>
+                <span class="hub-core-rule" aria-hidden="true"></span>
+                <span class="hub-core-sub">SHIGURE Engine<br>Select · Reuse · Compose</span>
+              </div>
+            </div>
+
+            <article class="hub-node is-p3">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">03 // VERIFY &amp; MERGE</span>
+                  <h3 class="hub-node-title">Implement, Verify &amp; Multi-PR Merge</h3>
+                </div>
+                <span class="hub-node-badge">verify · compose</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">Human/AI</span>
+                  <span>Implement, run tests &amp; submit observed facts</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>Verify Laws, compute repairs &amp; check PR merges</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span class="hub-subloop">↺ Repair &amp; re-verify on violation</span>
+                <span>verify · solve · compose --merge</span>
+              </div>
+            </article>
+
+            <article class="hub-node is-p4">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">04 // SPEC CHANGE</span>
+                  <h3 class="hub-node-title">Spec Change</h3>
+                </div>
+                <span class="hub-node-badge">diff --impact</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">Human/AI</span>
+                  <span>Choose which Laws change and which carry over</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>Check if the existing design meets the new Laws</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span class="hub-subloop is-branch">↑ Redesign → 01 / Keep → 02</span>
+                <span>diff --impact · --migrate</span>
+              </div>
+            </article>
           </div>
         </div>
 
-        <div class="trilemma-break">
-          <div>
-            <span class="coord" style="color:var(--seiji-bright);">TWO WAYS TO RUN</span>
-            <h3>AI-agent-first by default—or direct CLI in CI.</h3>
-            <p style="margin-bottom: 10px;">
-              <strong>AI-Agent-First:</strong> Drop <code>skills/</code> into your coding agent with 1 PRD + your repo. It runs <code>archsig</code>, follows <code>next_actions</code> to gather missing facts, and pauses only for human design choices.
-            </p>
-            <p style="margin-bottom: 12px;">
-              <strong>Direct CLI &amp; CI:</strong> Emits deterministic 1-line JSON (<code>archsig.response/1</code>) or <code>-H</code> summaries with exit codes <code>0</code> (established), <code>1</code> (refuted), and <code>2</code> (undetermined).
-            </p>
-            <p style="font-size:0.86rem;">
-              Includes 6 goal-based SKILLs (<code>help</code>, <code>spec-check</code>, <code>diff-check</code>, <code>design-explore</code>, <code>visualize</code>, <code>observe</code>) — <a href="skills/" style="color:var(--seiji-bright);">explore all 6 SKILLs →</a>
-            </p>
+        <div class="cycle-foot-strip">
+          <div class="cycle-foot-item">
+            <span class="coord">AI-AGENT-FIRST</span>
+            <p>Drop 6 bundled SKILLs (<a href="skills/" style="color:var(--ai);">explore →</a>) into your agent with a PRD. It follows <code>next_actions[]</code> and pauses only for human decisions.</p>
           </div>
-          <div class="trilemma-split-box" style="overflow-x:auto;">
-<span class="tok-muted">// Your repo (TS, Python, Go, Rust, SQL, JSON)</span>
-PRD / Rules + Code
-  │
-  ▼ <span class="tok-type">AI Coding Agent (6 SKILLs)</span> + Static Analyzers
-  │  records facts @ "path:L1-L2" + archsig.lock
-  ▼
-<span class="tok-kw">archsig CLI</span> <span class="tok-muted">(single Rust binary · SHIGURE engine)</span>
-  ├── <span class="tok-type">verify</span>   ──▶ established | refuted | undetermined
-  ├── <span class="tok-type">plan-obs</span> ──▶ minimal next files to inspect
-  ├── <span class="tok-type">compose</span>  ──▶ multi-PR merge &amp; safe refactor check
-  └── <span class="tok-type">solve</span>    ──▶ minimal repairs &amp; obstruction proof
+          <div class="cycle-foot-item">
+            <span class="coord">DIRECT CLI &amp; CI</span>
+            <p>Emits canonical 1-line JSON (<code>archsig.response/1</code>) and <code>-H</code> summaries with exit codes <code>0</code> / <code>1</code> / <code>2</code> for deterministic CI gates.</p>
+          </div>
+          <div class="cycle-foot-item">
+            <span class="coord">NO GUESSING</span>
+            <p>Unread code returns <code>undetermined</code> with <code>plan-obs</code> pinpointing the minimal next reads—anchored to source lines and SHA-256 hashes.</p>
           </div>
         </div>
       </div>
@@ -137,56 +237,56 @@ PRD / Rules + Code
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
             <span class="coord">02 // 5 CAPABILITY AREAS</span>
-            <h2 style="color:#f4f7fa;">31 capabilities across 5 areas—from modeling to CI.</h2>
+            <h2 style="color:#f4f7fa;">One engine. 5 areas. 31 capabilities.</h2>
           </div>
           <a class="btn btn-arch-primary" href="features/">See all 31 capabilities with CLI examples →</a>
         </div>
 
         <div class="engine-grid" style="margin-top:0;">
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">A · 5 CAPABILITIES // MODELING SOFTWARE MEANING</span>
-            <h3>Cross-language Laws &amp; provenance-aware facts</h3>
-            <p>Declare reusable Laws once across languages, keep fact status (<code>observed</code>, <code>proposed</code>, <code>specification</code>) and acquisition method (<code>static_analysis</code>, <code>runtime_observation</code>, <code>llm_candidate</code>, <code>human_adopted</code>) distinct, and triage conflicts.</p>
+            <span class="coord" style="color:var(--seiji-bright);">A · 5 CAPABILITIES // DEFINE &amp; COLLECT</span>
+            <h3>Write rules once, keep evidence clean</h3>
+            <p>Capture rules spanning TS, Go, Rust, and SQL in one place while keeping static analysis, runtime facts, AI readings, and human sign-offs separate.</p>
             <div class="engine-links">
-              <a class="engine-link" href="features/#pillar-a">Explore Pillar A (5 capabilities) →</a>
+              <a class="engine-link" href="features/#pillar-a">Explore Pillar A (5) →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">B · 5 CAPABILITIES // INCOMPLETE INFORMATION</span>
-            <h3>Decide locally &amp; plan minimal next observations</h3>
-            <p>Settle local invariants before reading the whole repo, distinguish unread (<code>missing</code>) from confirmed absence (<code>none</code>), hold competing spec readings, and compute the next minimal files to inspect.</p>
+            <span class="coord" style="color:var(--seiji-bright);">B · 5 CAPABILITIES // FOCUS &amp; SEPARATE</span>
+            <h3>Never guess on unread code—pinpoint what to check</h3>
+            <p>Returns <code>undetermined</code> instead of guessing on unread files, and tells you the smallest next files to read or test inputs that separate bugs.</p>
             <div class="engine-links">
-              <a class="engine-link" href="features/#pillar-b">Explore Pillar B (5 capabilities) →</a>
+              <a class="engine-link" href="features/#pillar-b">Explore Pillar B (5) →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">C · 8 CAPABILITIES // COMPUTING REPAIRS</span>
-            <h3>Minimal repairs, leanest scopes &amp; unfixability proofs</h3>
-            <p>Lock untouchable modules (<code>fix</code>), compute scope-and-cost optimal fixes and every minimal edit scope, emit auditable unfixability certificates, explain why alternatives fail, and test future requirements.</p>
+            <span class="coord" style="color:var(--seiji-bright);">C · 8 CAPABILITIES // SEARCH &amp; REPAIR</span>
+            <h3>Find the smallest fix—or prove why none exists</h3>
+            <p>Lock untouchable code and compute the smallest, lowest-cost design or repair. When no fix exists, ArchSig explains exactly which rules conflict.</p>
             <div class="engine-links">
-              <a class="engine-link" href="features/#pillar-c">Explore Pillar C (8 capabilities) →</a>
+              <a class="engine-link" href="features/#pillar-c">Explore Pillar C (8) →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">D · 6 CAPABILITIES // MULTIPLE CHANGES</span>
-            <h3>Multi-PR merges, safe refactors &amp; staged migrations</h3>
-            <p>Assemble team models, verify semantic mergeability of parallel PRs, prove behavior-preserving internal replacements behind <code>expose</code> boundaries, and validate step-by-step rollouts.</p>
+            <span class="coord" style="color:var(--seiji-bright);">D · 6 CAPABILITIES // MERGE &amp; REFACTOR</span>
+            <h3>Check multi-PR merges, refactors, and rollouts up front</h3>
+            <p>Verify whether parallel PRs collide when merged, whether internal refactors keep public APIs intact, and whether staged rollouts stay safe.</p>
             <div class="engine-links">
-              <a class="engine-link" href="features/#pillar-d">Explore Pillar D (6 capabilities) →</a>
+              <a class="engine-link" href="features/#pillar-d">Explore Pillar D (6) →</a>
             </div>
           </div>
 
           <div class="engine-card" style="grid-column: 1 / -1;">
-            <span class="coord" style="color:var(--seiji-bright);">E · 7 CAPABILITIES // CONTINUOUS DEVELOPMENT &amp; VERIFICATION</span>
-            <h3>Freshness locks, edit impact, TLA+ round-trip &amp; auditable CI</h3>
-            <p>Detect stale observations via <code>archsig.lock</code>, compute exact edit impact, reuse subgraph caches, bridge bidirectionally with TLA+/TLC, and hand off between humans and AI with machine-readable audit trails.</p>
+            <span class="coord" style="color:var(--seiji-bright);">E · 7 CAPABILITIES // DAILY DEV, CI &amp; TLA+</span>
+            <h3>Built for daily edits, CI gates, and TLA+</h3>
+            <p>Auto-tracks line shifts, extracts only rules affected by your diff, bridges to TLA+/TLC for concurrency bugs, and emits machine-readable CI trails.</p>
             <div class="engine-links">
-              <a class="engine-link" href="features/#pillar-e">Explore Pillar E (7 capabilities) →</a>
-              <a class="engine-link" href="features/">See all 31 capabilities with CLI examples →</a>
-              <a class="engine-link" href="why/">Compare vs. Linters, LLMs &amp; TLA+ →</a>
+              <a class="engine-link" href="features/#pillar-e">Explore Pillar E (7) →</a>
+              <a class="engine-link" href="features/">All 31 capabilities →</a>
+              <a class="engine-link" href="why/">Compare vs. other tools →</a>
             </div>
           </div>
         </div>
@@ -210,7 +310,7 @@ PRD / Rules + Code
               <span class="coord">RECOMMENDED · MAC / LINUX / WIN</span>
             </div>
             <p class="primitive-desc">
-              Bundles <code>bin/archsig</code>, all <strong>6 AI agent SKILLs</strong> (<code>skills/</code>), and 7-chapter EN/JA manuals—zero external runtimes required.
+              Bundles <code>bin/archsig</code>, <strong>6 AI SKILLs</strong>, and EN/JA manuals in one archive—zero external runtimes.
             </p>
             <pre class="primitive-code">./bin/archsig version
 ./bin/archsig help
@@ -223,7 +323,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-verify</pr
               <span class="coord">RUST 2024 EDITION</span>
             </div>
             <p class="primitive-desc">
-              Build with Cargo, then copy <code>tools/archsig/skills/</code> into your AI agent's skills directory (<code>.claude/skills/</code>, <code>.codex/skills/</code>, Cursor, or Antigravity).
+              Build with Cargo and copy <code>tools/archsig/skills/</code> into your AI agent's skills directory.
             </p>
             <pre class="primitive-code">cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
 export PATH="$PWD/tools/archsig/target/release:$PATH"
@@ -235,37 +335,37 @@ archsig version</pre>
           <a class="arch-next-card" href="why/">
             <span class="coord">01 // POSITIONING</span>
             <h3>Why ArchSig? →</h3>
-            <p>12 reasons teams choose ArchSig, plus a side-by-side comparison with linters, LLMs, TLA+, and Lean.</p>
+            <p>Why teams choose ArchSig, plus a comparison with linters, LLMs, TLA+, and Lean.</p>
           </a>
 
           <a class="arch-next-card" href="features/">
             <span class="coord">02 // 5 AREAS · 31 CAPABILITIES</span>
             <h3>Features →</h3>
-            <p>All 31 capabilities across 5 areas with real CLI commands, <code>-H</code> outputs, and theory links.</p>
+            <p>All 31 capabilities with real CLI commands, <code>-H</code> outputs, and theory links.</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
             <span class="coord">03 // UNDER THE HOOD</span>
             <h3>Architecture →</h3>
-            <p>5-stage pipeline, Unified DSL &amp; UnifiedIR, 25 SHIGURE backends, and how Lean 4 and Rust divide the work.</p>
+            <p>Unified DSL, UnifiedIR, 25 SHIGURE backends, and how Lean 4 and Rust divide the work.</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">
             <span class="coord">04 // HANDS-ON</span>
             <h3>Quick Start →</h3>
-            <p>Install, write a real Law, catch a cross-file bug, compute the minimal fix, and confirm it passes in 5 minutes.</p>
+            <p>Install, write a Law, catch a cross-file violation, and compute a minimal fix in 5 minutes.</p>
           </a>
 
           <a class="arch-next-card" href="skills/">
             <span class="coord">05 // AI WORKFLOW</span>
             <h3>Bundled SKILLs →</h3>
-            <p>Set up all 6 SKILLs in Claude Code, Codex, Cursor, or Antigravity in 30 seconds + interactive HTML visualization.</p>
+            <p>30-second setup for Claude Code, Codex, Cursor, and Antigravity + HTML visualization.</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
-            <span class="coord">06 // REFERENCE MANUAL</span>
+            <span class="coord">06 // REFERENCE</span>
             <h3>Docs →</h3>
-            <p>Complete reference for all 16 CLI commands, Unified DSL grammar, practical playbooks, and TLA+ integration.</p>
+            <p>All 16 CLI commands, Unified DSL grammar, practical use cases, and TLA+ bridge.</p>
           </a>
         </div>
       </div>

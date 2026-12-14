@@ -6,7 +6,7 @@ docsLayout: true
 title: "ドキュメント概要 — ArchSig v0.6.0"
 heading: "ArchSig v0.6.0 ドキュメント"
 eyebrow: "DOCS // OVERVIEW"
-description: "ArchSig v0.6.0 の技術マニュアル・リファレンス（基本概念、Unified DSL と入出力仕様、11 の実践ユースケース、TLA+ 双方向連携、CLI 16 コマンド、トラブルシューティング）。"
+description: "ArchSig v0.6.0 の技術マニュアル・リファレンス（基本概念、Unified DSL と入出力仕様、12 の実践ユースケース、TLA+ 双方向連携、CLI 16 コマンド、トラブルシューティング）。"
 order: 260
 llmsLabel: "ArchSig Docs Overview (JA)"
 ---
@@ -21,7 +21,7 @@ ArchSig v0.6.0 は、**SHIGURE エンジン**を搭載した単体バイナリ�
 | --- | --- | --- |
 | [基本概念と判断規律](concepts/) | コアの考え方と判定ルール | 3 層構造、基本用語 6 つ、3 値判定（`established` / `refuted` / `undetermined`）、情報源の区別、`archsig.lock` の役割、対応範囲 |
 | [Unified DSL と入出力仕様](dsl/) | ファイル書式と出力仕様 | `archsig.workspace`・`*.atoms`・`*.law`（全 7 プリミティブ）・`*.archmap`・`archsig.lock`、厳密数値型（`Z` / `Q` / `Fp(p)`）、`archsig.response/1`、全 10 終了コード、`-H` / `evidence.json` |
-| [実践ユースケース](use-cases/) | 11 の実践手順 | 仕様チェックやレイヤード構成から、最小修正案、変更影響、競合整理、並行 PR 合流、段階移行、TLA+ 連携までの具体的な手順 |
+| [実践ユースケース](use-cases/) | 12 の実践手順 | 仕様チェックやレイヤード構成から、テスト設計・最適化、最小修正案、変更影響、競合整理、並行 PR 合流、段階移行、TLA+ 連携までの具体的な手順 |
 | [TLA+ 双方向連携](tla/) | モデル検査との連携 | `archsig tla export` / `archsig tla ingest`、`archsig.tla-mapping/1`、対応関係の 5 区分、`proof_scope.bounded = true`、安全停止ルール |
 | [CLI 16コマンドリファレンス](cli/) | 全コマンドとオプション | 全 16 コマンド一覧、20 の共通グローバルフラグ、ソルバ自動選択、ハンドル連携（`h_...#0`）、すぐ使えるコマンド例 |
 | [トラブルシューティング](troubleshooting/) | エラー対処と上限一覧 | 全 26 種の判定不能理由（`UndeterminedCode`）と対処法、5 つの混同禁止ルール、全 50 項目の計算上限（`--limit KEY=N`）、よくあるエラーと日英用語表 |
