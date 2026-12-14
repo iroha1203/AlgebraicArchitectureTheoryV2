@@ -14,9 +14,9 @@ llmsLabel: "Why ArchSig (EN)"
       <span class="version-badge">WHY ARCHSIG</span>
       <span class="coord">12 REASONS · TOOL COMPARISON</span>
     </div>
-    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Make your architecture computable.</span></h1>
+    <h1 class="arch-display">AI writes code faster than humans can review it.<br><span class="arch-accent">Keep every phase checkable by math.</span></h1>
     <p class="arch-manifesto-sub">
-      The engineering bottleneck has shifted from writing code to knowing what still holds across services, configs, and parallel PRs. <strong>ArchSig</strong> splits the job cleanly: your AI agent and static analyzers read the repository into line-anchored facts, while the deterministic Rust <strong>SHIGURE engine</strong> computes verdicts, minimal repairs, multi-PR merge safety, and next files to inspect.
+      Stop splitting design docs, test specs, linters, and impact reviews into disconnected tools. With one unified <strong>Law</strong> and the deterministic Rust <strong>SHIGURE engine</strong>, humans and AI handle reading and implementation while ArchSig computes design search, test selection, verification, minimal repairs, and spec-change impact.
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">Try in 5 Minutes →</a>
@@ -54,10 +54,10 @@ llmsLabel: "Why ArchSig (EN)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">03 // EXPRESSIVE DESIGN RULES</span>
-        <h3>Capture the rules your team actually cares about</h3>
+        <span class="coord">03 // SHARED LAWS</span>
+        <h3>Select and carry Laws from design to spec change</h3>
         <p style="margin:0;">
-          Go beyond fixed linter rules. Write business rules, public API boundaries, planned refactors, and staged migrations in one readable DSL so key architectural decisions stay executable instead of rotting in a wiki.
+          Select the relevant Laws from one shared suite for design search, test selection, verification, repair, and spec-change impact—without translating into separate tools or drifting specs.
         </p>
       </article>
 
@@ -147,7 +147,7 @@ llmsLabel: "Why ArchSig (EN)"
     </div>
 
     <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.72;">
-      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>—<strong>ArchSig</strong> makes everyday software architecture <strong>computable</strong>, returning canonical 1-line JSON (<code>archsig.response/1</code>) for AI agents and <code>-H</code> summaries for humans.
+      Static analysis makes code <strong>analyzable</strong>, model checkers make specs <strong>verifiable</strong>, and Lean makes theorems <strong>provable</strong>. Existing approaches split into disconnected tools per phase; <strong>ArchSig</strong> uses <strong>shared Laws, one geometry, and one engine</strong> to make design search, test design, verification, repair, multi-PR merges, and spec changes <strong>computable</strong> end to end.
     </p>
 
     <div class="arch-compare-wrap">
@@ -164,12 +164,20 @@ llmsLabel: "Why ArchSig (EN)"
         </thead>
         <tbody>
           <tr>
+            <td><strong>Lifecycle continuity</strong></td>
+            <td>Post-hoc code checks only</td>
+            <td>Ad-hoc prompts per phase</td>
+            <td>Focused on state-model checks</td>
+            <td>Per-theorem proofs</td>
+            <td class="col-archsig">Select &amp; reuse shared Laws across design, tests, verification, repair &amp; spec changes</td>
+          </tr>
+          <tr>
             <td><strong>Primary target</strong></td>
             <td>Source code syntax &amp; types</td>
             <td>Diffs &amp; natural-language intent</td>
             <td>Standalone formal state models</td>
             <td>Mathematical propositions</td>
-            <td class="col-archsig">Software architecture (schemas, Laws &amp; anchored observations)</td>
+            <td class="col-archsig">Software architecture (schemas, shared Laws &amp; anchored observations)</td>
           </tr>
           <tr>
             <td><strong>Core question</strong></td>
@@ -177,7 +185,47 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Does this diff look reasonable?</td>
             <td>Does this state machine satisfy a property?</td>
             <td>Can this theorem be proved in the kernel?</td>
-            <td class="col-archsig">What structures, repairs, merges, or next reads follow from this design?</td>
+            <td class="col-archsig">What designs, tests, repairs, merges, or impacts follow from these Laws?</td>
+          </tr>
+          <tr>
+            <td><strong>Test design &amp; fault separation</strong></td>
+            <td>Out of scope (static rules only)</td>
+            <td>Heuristic test generation (no coverage proof)</td>
+            <td>Counterexample traces only</td>
+            <td>Out of scope (theorem proofs only)</td>
+            <td class="col-archsig">Finds fault-separating inputs &amp; checks test reductions for blind spots (<code>plan-obs</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Repair search</strong></td>
+            <td>Limited quick-fixes</td>
+            <td>Best-effort text suggestions</td>
+            <td>Counterexample only (no repair solver)</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Minimal-scope &amp; lowest-cost repairs plus obstruction proofs (<code>solve</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-PR merge safety</strong></td>
+            <td>Only catches compile/type clashes</td>
+            <td>Often misses cross-PR interactions</td>
+            <td>Must be modeled separately per case</td>
+            <td>Constructed manually per case</td>
+            <td class="col-archsig">Checks parallel PR composition &amp; internal replacements (<code>compose</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Spec change &amp; impact</strong></td>
+            <td>Post-edit syntax/type errors only</td>
+            <td>Natural-language impact guesses</td>
+            <td>Manual model update &amp; re-check</td>
+            <td>Manual theorem &amp; proof rewrite</td>
+            <td class="col-archsig">Splits changed vs. carried Laws to decide keep vs. redesign (<code>diff --impact</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Unread code handling</strong></td>
+            <td>Requires full parseable AST</td>
+            <td>Silently assumes or hallucinates context</td>
+            <td>Model must be complete up front</td>
+            <td>All hypotheses must be stated up front</td>
+            <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>plan-obs</code>)</td>
           </tr>
           <tr>
             <td><strong>Determinism</strong></td>
@@ -186,38 +234,6 @@ llmsLabel: "Why ArchSig (EN)"
             <td>Deterministic on the hand-written model</td>
             <td>Kernel-checked mathematical proof</td>
             <td class="col-archsig">Deterministic 3-valued verdicts with auditable <code>evidence</code></td>
-          </tr>
-          <tr>
-            <td><strong>Repair search</strong></td>
-            <td>Limited quick-fixes</td>
-            <td>Best-effort text suggestions</td>
-            <td>Counterexample only (no repair solver)</td>
-            <td>Constructed manually per case</td>
-            <td class="col-archsig">Built-in exact search (<code>archsig solve</code>) &amp; obstruction diagnosis</td>
-          </tr>
-          <tr>
-            <td><strong>Multi-PR merge safety</strong></td>
-            <td>Only catches compile/type clashes</td>
-            <td>Often misses cross-PR interactions</td>
-            <td>Must be modeled separately per case</td>
-            <td>Constructed manually per case</td>
-            <td class="col-archsig">Built-in composition &amp; internal replacement checks (<code>archsig compose</code>)</td>
-          </tr>
-          <tr>
-            <td><strong>Unread code handling</strong></td>
-            <td>Requires full parseable AST</td>
-            <td>Silently assumes or hallucinates context</td>
-            <td>Model must be complete up front</td>
-            <td>All hypotheses must be stated up front</td>
-            <td class="col-archsig">Returns <code>undetermined</code> + minimal next reads (<code>archsig plan-obs</code>)</td>
-          </tr>
-          <tr>
-            <td><strong>Output on concurrent AI PRs</strong></td>
-            <td>Type mismatches &amp; call sites</td>
-            <td>Plausible comments, missed edge cases</td>
-            <td>Execution trace reaching an invalid state</td>
-            <td>Proof for permitted operations</td>
-            <td class="col-archsig">Preservation conditions, composability verdict, conflicts, ranked repairs &amp; next observations</td>
           </tr>
         </tbody>
       </table>

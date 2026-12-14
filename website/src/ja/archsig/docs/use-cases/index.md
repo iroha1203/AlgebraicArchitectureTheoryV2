@@ -4,14 +4,14 @@ lang: ja
 navSection: docs
 docsLayout: true
 title: "実践ユースケース — ArchSig v0.6.0"
-heading: "実践ユースケース集（全 11 シナリオ）"
+heading: "実践ユースケース集（全 12 シナリオ）"
 eyebrow: "DOCS // USE CASES"
-description: "ArchSig v0.6.0 の 11 の実践シナリオ：仕様検証、レイヤード構成、修正案最適化、変更影響分析、競合トリアージ、並行 PR 合流、段階移行、TLA+ 連携。"
+description: "ArchSig v0.6.0 の 12 の実践シナリオ：設計探索、テスト条件の選択・最適化、仕様検証、修復、変更影響分析、並行 PR 合流、段階移行、TLA+ 連携。"
 order: 263
 llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 ---
 
-> **このページでわかること**: 単一コードベースの仕様チェックから、並行 PR の合流、段階移行、TLA+ モデル検査まで、11 の実践手順を「小さな例から大きな例へ」順に紹介しています。どの場面でどのコマンドを打てばよいかがすぐ見つかります。
+> **このページでわかること**: 設計探索・テスト設計・実装検証・修復・仕様変更まで、共通の Law 群から必要な Law を選んで回せる 12 の実践シナリオを「小さな例から大きな例へ」順に紹介しています。どの場面でどのコマンドを打てばよいかがすぐ見つかります。
 
 下の早見表から、今の課題に近いシナリオを選んでください。AI エージェント向け SKILL の選び方は [同梱 SKILLs](../../skills/)、診断コードの詳細は [トラブルシューティング](../troubleshooting/) にあります。
 
@@ -30,6 +30,7 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
 | 9 | Go・TypeScript・Rust 混在のサービス横断で整合性と ID 同一性を確認したい | [シナリオ 9](#シナリオ-9-多言語マイクロサービス横断で整合性と-id-同一性を確認する) | `verify`, `triage --aliases` | `archsig-observe` |
 | 10 | 複数チーム・並行 PR を競合なく合流させ、安全な段階移行計画を組みたい | [シナリオ 10](#シナリオ-10-複数チーム並行-pr-の合流と安全な段階移行を計画する) | `compose`（`--assemble` / `--merge` / `--visibility` / `--migrate`） | `archsig-design-explore` / `archsig-observe` |
 | 11 | 並行処理や条件付き状態遷移のデッドロック・競合を TLA+（TLC）で検証したい | [シナリオ 11](#シナリオ-11-並行処理や条件付き状態遷移のデッドロック競合を-tlatlcで検証する) | `tla export`, `tla ingest`, `verify` | `archsig-observe` |
+| 12 | 故障を見分けるテスト入力・観測タイミングを設計し、重複テストを安全に削減・合成したい | [シナリオ 12](#シナリオ-12-故障を見分けるテスト条件を設計し重複テストを安全に削減合成する) | `diff --impact`, `plan-obs --check-fibers`, `solve` | `archsig-diff-check` / `archsig-observe` |
 
 ---
 
@@ -134,3 +135,11 @@ llmsLabel: "ArchSig Docs: Practical Use Cases (JA)"
   1. **モデル検査が必要な箇所を自動で見つける**: 数値比較を含む `when` ガード付き `operation`（例: `d >= 1`）に `archsig verify --all-words` を実行すると、`guarded_operation_requires_model_check`（exit `2`）とともに `tla export` の案内が返ります。
   2. **TLA+ 仕様を自動生成する**: `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` で `.tla`・`.cfg`（既定でデッドロック検査有効）・`tla-mapping.json` を出力します。
   3. **TLC の結果を ArchSig に取り込む**: TLC を実行したあと `archsig tla ingest` で反例トレース（`refuted`）または有限範囲での通過結果（`established`、`proof_scope.bounded = true`）を `.archmap` に戻します。詳しくは [TLA+ 双方向連携](../tla/) をご覧ください。
+
+## シナリオ 12: 故障を見分けるテスト条件を設計し、重複テストを安全に削減・合成する
+
+- **こんな場面で**: 設計に使った Law をそのままテスト設計にも活かしたい。あるいは、大量のテストが CI を圧迫しているが「どのテストを削ったりまとめたりしても、想定する故障の見分けを失わないか」を数学的に検算したい。
+- **進め方**:
+  1. **影響テストを絞り込む（選択）**: `archsig diff --impact` で変更の影響を受ける Law を特定し、対応するテストだけを選び出します。
+  2. **削減で区別が潰れないか検算する（削減）**: `archsig plan-obs --check-fibers` で、残す観測値が同じなのに検出したい違反の有無が分かれる実装対（偽一致反例）がないか調べます。反例が出た削減案は採用しません。
+  3. **故障を分離する入力を合成する（合成）**: 複数の検証をまとめる入力値を設計し、違反検出だけでなく `archsig solve` が求める最小修復まで一意に定まるかを検算します。

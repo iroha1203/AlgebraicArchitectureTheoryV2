@@ -78,25 +78,25 @@
           </div>
           <h2 class="arch-title">ArchSig</h2>
           <p class="pane-lede">
-            <strong>守りたい性質を Law に書く。整合性検証から修復探索まで。</strong>
-            SHIGURE エンジンを搭載した単体 Rust バイナリ CLI。ビジネス不変条件の検証、複数 PR の同時マージ判定、
-            最小修復候補の探索、TLA+ 双方向連携を、観測不足時の推測なし（<code>undetermined</code>）で実行します。
+            <strong>共通の Law、ひとつの幾何、ひとつのエンジンで、開発フロー全体を支える。</strong>
+            SHIGURE エンジンを搭載した単体 Rust CLI。人と AI エージェントが守りたい性質を Law 群として書けば、
+            フェーズごとに必要な Law を選びながら、設計探索・テスト設計・実装検証・修復・仕様変更まで一貫して計算できます。
           </p>
 
           <div class="arch-terminal">
             <div class="arch-terminal-bar">
-              <span>laws/billing.law → archsig verify</span>
-              <span class="status-pill status-violated"><span class="status-dot"></span>refuted · L3-L5</span>
+              <span>laws/mission.law → verify / solve</span>
+              <span class="status-pill status-violated"><span class="status-dot"></span>refuted → repair</span>
             </div>
-            <pre><span class="tok-kw">law</span> <span class="tok-type">BillingRules</span> <span class="tok-kw">using</span> Billing {
-  <span class="tok-kw">invariant required</span> balanced(i: Invoice) {
-    i.subtotal - i.discount == i.total <span class="tok-kw">and</span> i.total &gt;= 0
+            <pre><span class="tok-kw">law</span> <span class="tok-type">MissionRules</span> <span class="tok-kw">using</span> Mission {
+  <span class="tok-kw">invariant required</span> reward_cap(b: MissionBoard) {
+    <span class="tok-kw">forall</span> m <span class="tok-kw">in</span> b.missions. m.reward &lt;= b.max_reward[m.tier]
   }
 }
 
 <span class="tok-muted">$ archsig verify --snapshot v1 -H</span>
-<span class="tok-err">[REFUTED]</span>      balanced(inv_1)  <span class="tok-muted">src/billing.ts:3-5 (subtotal=1000, discount=300, total=800)</span>
-<span class="tok-str">[UNDETERMINED]</span> refund_cap       <span class="tok-muted">missing: Invoice.refunded → run plan-obs</span></pre>
+<span class="tok-err">[REFUTED]</span>      reward_cap(board1) <span class="tok-muted">m_intro.reward=250 &gt; max[Bronze]=100</span>
+<span class="tok-type">[ESTABLISHED]</span>  solve #0           <span class="tok-muted">m_intro.reward = 100 (cost=1, minimal)</span></pre>
           </div>
 
           <div class="pane-actions">

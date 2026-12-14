@@ -3,8 +3,8 @@
   "layout": "archsig.njk",
   "lang": "ja",
   "navSection": "overview",
-  "title": "ArchSig v0.6.0 — 守りたい設計ルールを計算可能にする AI ネイティブ Rust CLI",
-  "description": "ArchSig は、AI コーディングエージェント向けの 6 本の同梱 SKILL と、決定論的な SHIGURE 数学計算エンジンを搭載した言語非依存の Rust 製単一バイナリ CLI ツールです。コード読解は AI と静的解析へ、設計ルールの検証・複数 PR 合流・最小修復案の計算は ArchSig CLI が厳密に担います。",
+  "title": "ArchSig v0.6.0 — ひとつの幾何、ひとつのエンジンで開発フロー全体を支える Rust CLI",
+  "description": "共通の Law 群、ひとつの幾何、ひとつのエンジン（SHIGURE）で、設計探索・テスト設計・実装検証・修復・複数 PR 合流・仕様変更まで開発フロー全体を一貫して計算する AI ネイティブ Rust CLI。",
   "order": 250,
   "llmsLabel": "ArchSig v0.6.0 Landing (JA)"
 }
@@ -13,14 +13,14 @@
       <div class="arch-shell">
         <div class="arch-meta-strip">
           <span class="version-badge">{{ site.archsigVersion }}</span>
-          <span class="coord">AI ネイティブ RUST CLI · 同梱 6 AGENT SKILL · SHIGURE エンジン</span>
+          <span class="coord">AI ネイティブ RUST CLI · ひとつの幾何 · SHIGURE エンジン</span>
         </div>
 
         <div class="arch-hero-grid">
           <div>
-            <h1 class="arch-title" style="line-height: 1.24;">守りたい設計ルールを「計算可能」にする、<br><span class="arch-accent">AI ネイティブ Rust CLI。</span></h1>
+            <h1 class="arch-title" style="line-height: 1.24;">共通の Law、ひとつの幾何、ひとつのエンジン。<br><span class="arch-accent">開発フロー全体を計算可能に。</span></h1>
             <p class="arch-lede">
-              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>6 本の同梱 AI SKILL</strong> と決定論的な <strong>SHIGURE エンジン</strong> を搭載。仕様・業務ルール・レイヤー間の依存規約など、リファクタや機能追加をしても<strong>「絶対に壊したくない性質」をコードから独立して書くのが Law</strong> です。TS・Python・Go・Rust・SQL・JSON のコード読解は AI エージェントと静的解析に任せ、ArchSig は集めた事実からルール違反の検出と最小の修正案まで厳密に計算します。
+              外部ランタイム不要の <strong>Rust 単一バイナリ CLI</strong> に、<strong>SHIGURE エンジン</strong>と <strong>6 本の AI SKILL</strong> を搭載。守りたい性質を <strong>Law 群</strong> として宣言すれば、フェーズごとに必要な Law を選び・引き継ぎながら、設計探索・テスト設計・実装検証・修復・仕様変更まで一貫して計算できます。
             </p>
 
             <div class="pane-actions">
@@ -33,7 +33,7 @@
           <div class="arch-demo-card" aria-label="ミッション設計ルールの記述・検証・最小修復計算の CLI 実行例">
             <div class="arch-demo-step">
               <div class="arch-demo-label">
-                <span>01 · 守りたいルールを宣言する</span>
+                <span>01 · 守りたい性質を Law に書く</span>
                 <span class="tok-muted">laws/mission.law</span>
               </div>
 <pre><span class="tok-kw">invariant required</span> mission_integrity(b: <span class="tok-type">MissionBoard</span>) {
@@ -46,7 +46,7 @@
 
             <div class="arch-demo-step is-fail">
               <div class="arch-demo-label">
-                <span>02 · 観測事実を CLI で検証する</span>
+                <span>02 · 観測値を Law と照合する</span>
                 <span class="tok-muted">archsig verify --snapshot v_bad_dep -H</span>
               </div>
 <pre><span class="tok-err">[REFUTED]</span> verify (exit 1) — 1 件の不変条件違反
@@ -75,58 +75,161 @@
       <div class="arch-shell">
         <div class="arch-section-head">
           <div>
-            <span class="coord">01 // THE BIG PICTURE</span>
-            <h2>コード読解は AI へ。設計の計算は Rust へ。</h2>
+            <span class="coord">01 // DEVELOPMENT LIFECYCLE</span>
+            <h2>設計から仕様変更まで、ルールを書き直さずに回す。</h2>
           </div>
-          <span class="coord">AI ネイティブ CLI ワークフロー</span>
+          <span class="coord">ひとつの幾何 · ひとつのエンジン</span>
         </div>
 
-        <div class="arch-flow-grid">
-          <div class="arch-flow-step">
-            <span class="qs-step-num">01 · あなたが用意するもの</span>
-            <h3>PRD・設計ルール・PR 差分</h3>
-            <p>手元の PRD、壊したくない業務ルール、公開 API の仕様、レビュー前ブランチからそのまま始められます。数学や DSL の手書きは不要です。</p>
-          </div>
+        <p class="cycle-lead">
+          設計書・テスト仕様・静的チェック・変更影響調査を別々の形式に分裂させず、<strong>共通の Law 群</strong>からフェーズごとに必要な Law を選択・引き継ぎながら使い回します。
+        </p>
 
-          <div class="arch-flow-step">
-            <span class="qs-step-num">02 · AI と静的解析が読む</span>
-            <h3>コードの事実を統一 DSL へ記録</h3>
-            <p>同梱 SKILL と静的解析が言語を問わず実コードを読み、「どのファイルの何行目か」（<code>@ "rel/path:L1-L2"</code>）と情報源つきで <code>*.archmap</code> に記録します。</p>
-          </div>
+        <div class="hub-stage" aria-label="共通のLaw群とSHIGUREエンジンを中心に回る開発サイクル図">
+          <svg class="hub-svg" viewBox="0 0 1200 500" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <marker id="hub-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 z" fill="#1f7a6e"/>
+              </marker>
+              <marker id="hub-arr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 z" fill="#1d3557"/>
+              </marker>
+            </defs>
+            <!-- Subtle concentric geometric orbit -->
+            <ellipse cx="600" cy="250" rx="220" ry="188" fill="none" stroke="rgba(14,19,24,0.12)" stroke-width="1.2" stroke-dasharray="4 6"/>
+            <!-- Spokes from center hub to all 4 phases -->
+            <line x1="510" y1="190" x2="430" y2="140" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="690" y1="190" x2="770" y2="140" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="690" y1="310" x2="770" y2="360" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <line x1="510" y1="310" x2="430" y2="360" stroke="#1f7a6e" stroke-width="1.5" stroke-opacity="0.55"/>
+            <!-- Clockwise outer cycle arrows: 01 -> 02 -> 03 -> 04 -> 01 -->
+            <line x1="485" y1="88" x2="705" y2="88" stroke="#1f7a6e" stroke-width="1.8" marker-end="url(#hub-arr-teal)"/>
+            <line x1="990" y1="226" x2="990" y2="274" stroke="#1d3557" stroke-width="1.8" marker-end="url(#hub-arr-ink)"/>
+            <line x1="715" y1="412" x2="495" y2="412" stroke="#1d3557" stroke-width="1.8" marker-end="url(#hub-arr-ink)"/>
+            <line x1="210" y1="274" x2="210" y2="226" stroke="#1f7a6e" stroke-width="1.8" marker-end="url(#hub-arr-teal)"/>
+          </svg>
 
-          <div class="arch-flow-step">
-            <span class="qs-step-num">03 · Rust 製 SHIGURE エンジンが計算</span>
-            <h3>推測なしで判定と修正案を算出</h3>
-            <p><code>*.law</code> とコードの事実を突き合わせ、3 値判定・次に読むべき最小箇所（<code>plan-obs</code>）・複数 PR の衝突チェック（<code>compose</code>）・最小修正案（<code>solve</code>）を算出します。</p>
+          <span class="hub-edge-label is-top">01 → 02 · 設計案を選ぶ</span>
+          <span class="hub-edge-label is-bottom">03 → 04 · 仕様が変わったら</span>
+
+          <div class="hub-grid">
+            <article class="hub-node is-p1">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">01 // DESIGN</span>
+                  <h3 class="hub-node-title">設計</h3>
+                </div>
+                <span class="hub-node-badge">solve</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">人・AI</span>
+                  <span>守りたい性質を Law にし、変更範囲を決める</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>すべての Law を満たす設計案を探索する</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span>archsig solve · --why-not · --diagnose</span>
+              </div>
+            </article>
+
+            <article class="hub-node is-p2">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">02 // TEST DESIGN</span>
+                  <h3 class="hub-node-title">テスト設計</h3>
+                </div>
+                <span class="hub-node-badge">plan-obs</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">人・AI</span>
+                  <span>想定する故障や操作を挙げる</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>故障を見分ける入力と観測タイミングを探す</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span>archsig plan-obs · --check-fibers</span>
+              </div>
+            </article>
+
+            <div class="hub-core-wrap">
+              <div class="hub-core">
+                <span class="hub-core-kicker">ONE GEOMETRY</span>
+                <p class="hub-core-title">共通の Law 群</p>
+                <span class="hub-core-rule" aria-hidden="true"></span>
+                <span class="hub-core-sub">SHIGURE エンジン<br>選択 · 引継 · 合成</span>
+              </div>
+            </div>
+
+            <article class="hub-node is-p3">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">03 // VERIFY &amp; MERGE</span>
+                  <h3 class="hub-node-title">実装・検証・複数 PR 合流</h3>
+                </div>
+                <span class="hub-node-badge">verify · compose</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">人・AI</span>
+                  <span>実装・テスト実行し、観測値を渡す</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>Law 照合・最小修復・複数 PR の合流整合を判定</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span class="hub-subloop">↺ 違反時は修復して再検証</span>
+                <span>verify · solve · compose --merge</span>
+              </div>
+            </article>
+
+            <article class="hub-node is-p4">
+              <div class="hub-node-head">
+                <div>
+                  <span class="hub-node-num">04 // SPEC CHANGE</span>
+                  <h3 class="hub-node-title">仕様変更</h3>
+                </div>
+                <span class="hub-node-badge">diff --impact</span>
+              </div>
+              <div class="hub-node-rows">
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-human">人・AI</span>
+                  <span>変更する Law と引き継ぐ Law を決める</span>
+                </div>
+                <div class="hub-role-row">
+                  <span class="hub-role-tag is-archsig">ArchSig</span>
+                  <span>既存設計が新しい Law を満たすか判定する</span>
+                </div>
+              </div>
+              <div class="hub-node-foot">
+                <span class="hub-subloop is-branch">↑ 変更なら 01 ／ 維持なら 02 へ</span>
+                <span>diff --impact · --migrate</span>
+              </div>
+            </article>
           </div>
         </div>
 
-        <div class="trilemma-break">
-          <div>
-            <span class="coord" style="color:var(--seiji-bright);">2 つの使い方</span>
-            <h3>AI エージェント起点で気軽に、CLI / CI から自動実行も。</h3>
-            <p style="margin-bottom: 10px;">
-              <strong>AI エージェント起点：</strong><code>skills/</code> をエージェントへ配置し、PRD 1 枚とリポジトリを渡すだけ。<code>next_actions</code> に沿って追加観測と検証を回し、設計判断だけ人間に確認します。
-            </p>
-            <p style="margin-bottom: 12px;">
-              <strong>CLI 直接実行・CI：</strong>既定の 1 行 JSON（<code>archsig.response/1</code>）または <code>-H</code> 要約を出力し、終了コード <code>0</code>（成立）/ <code>1</code>（反証）/ <code>2</code>（判定不能）でゲート化できます。
-            </p>
-            <p style="font-size:0.86rem;">
-              目的別の同梱 6 SKILL（<code>help</code> / <code>spec-check</code> / <code>diff-check</code> / <code>design-explore</code> / <code>visualize</code> / <code>observe</code>）— <a href="skills/" style="color:var(--seiji-bright);">全 6 SKILL を見る →</a>
-            </p>
+        <div class="cycle-foot-strip">
+          <div class="cycle-foot-item">
+            <span class="coord">AI エージェント起点</span>
+            <p>同梱 6 SKILL（<a href="skills/" style="color:var(--ai);">詳細 →</a>）を配置し PRD を渡すだけ。<code>next_actions[]</code> に沿って自律稼働し、設計判断だけ人へ確認します。</p>
           </div>
-          <div class="trilemma-split-box" style="overflow-x:auto;">
-<span class="tok-muted">// 対象リポジトリ（TS, Python, Go, Rust, SQL, JSON）</span>
-PRD・設計ルール ＋ ソースコード
-  │
-  ▼ <span class="tok-type">AI コーディングエージェント（同梱 6 SKILL）</span>＋ 静的解析
-  │  実コードの行範囲 @ "path:L1-L2" と archsig.lock を記録
-  ▼
-<span class="tok-kw">archsig CLI</span> <span class="tok-muted">（Rust 単一バイナリ · SHIGURE エンジン）</span>
-  ├── <span class="tok-type">verify</span>   ──▶ established | refuted | undetermined
-  ├── <span class="tok-type">plan-obs</span> ──▶ 結論確定に必要な最小の追加観測箇所
-  ├── <span class="tok-type">compose</span>  ──▶ 複数 PR 合流・公開 API 等価性・段階移行
-  └── <span class="tok-type">solve</span>    ──▶ 最小修復案と「直せない理由」の診断
+          <div class="cycle-foot-item">
+            <span class="coord">CLI / CI 直接実行</span>
+            <p>正規 1 行 JSON（<code>archsig.response/1</code>）と <code>-H</code> 要約を出力。終了コード <code>0</code> / <code>1</code> / <code>2</code> でそのまま CI ゲート化できます。</p>
+          </div>
+          <div class="cycle-foot-item">
+            <span class="coord">推測しない 3 値判定</span>
+            <p>未読箇所は <code>undetermined</code> を返し、<code>plan-obs</code> で最小の確認箇所だけを提示。行番号とハッシュでコードに追従します。</p>
           </div>
         </div>
       </div>
@@ -137,56 +240,56 @@ PRD・設計ルール ＋ ソースコード
         <div class="arch-section-head" style="border-bottom-color: var(--kurotetsu-rule);">
           <div>
             <span class="coord">02 // 5 つの機能領域</span>
-            <h2 style="color:#f4f7fa;">モデル化から継続検証まで、5 領域・全 31 機能。</h2>
+            <h2 style="color:#f4f7fa;">ひとつのエンジンで、5 領域・全 31 機能。</h2>
           </div>
           <a class="btn btn-arch-primary" href="features/">全 31 機能と CLI 実行例を見る →</a>
         </div>
 
         <div class="engine-grid" style="margin-top:0;">
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">A · 5 機能 // ルールと事実を整理する</span>
-            <h3>言語横断の Law と情報源ごとの信頼度管理</h3>
-            <p>リファクタしても壊したくないルールを一度 Law に書き、事実の区分（<code>observed</code>・<code>proposed</code>・<code>specification</code>）と取得手段（<code>static_analysis</code>・<code>runtime_observation</code>・<code>llm_candidate</code>・<code>human_adopted</code>）を混ぜずに食い違いを整理します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">A · 5 機能 // 書く・集める</span>
+            <h3>ルールを書き、根拠ごとに整理する</h3>
+            <p>TypeScript・Go・Rust・SQL など言語をまたぐルールを 1 か所にまとめ、静的解析・テスト結果・AI 読解・人間確認を混ぜずに記録します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-a">領域 A（5 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card is-featured">
-            <span class="coord" style="color:var(--seiji-bright);">B · 5 機能 // 未読コード・曖昧な仕様への対応</span>
-            <h3>スコープ限定チェックと「次に読む箇所」の提案</h3>
-            <p>リポジトリ全体を読み切る前にモジュール単位で判定し、「まだ読んでいない（<code>missing</code>）」と「存在しない（<code>none</code>）」を厳密に区別。曖昧な仕様も決めつけず、最短の確認順を示します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">B · 5 機能 // 絞る・見分ける</span>
+            <h3>未読でも推測せず、確認すべき場所を絞る</h3>
+            <p>まだ読んでいないコードは勝手に合格にせず「未確定」と返し、次に読む最小のファイルや、バグを見分けるテスト条件を教えてくれます。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-b">領域 B（5 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">C · 8 機能 // 修正案そのものを計算する</span>
-            <h3>最小修正案・最小変更範囲・直せない理由の根拠</h3>
-            <p>触りたくない箇所（<code>fix</code>）をロックしたまま、範囲とコストのバランスが最良な修正案と「これ以上削れない変更範囲」を算出。直せない理由の根拠や、将来の仕様変更での詰まりやすさまで検査します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">C · 8 機能 // 探す・直す</span>
+            <h3>設計案や最小の直し方を自動で見つける</h3>
+            <p>触りたくない箇所を固定したまま、変更量・コストが最小の設計案や修正案を計算します。直せないときは「なぜダメか」の根拠も返します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-c">領域 C（8 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card">
-            <span class="coord" style="color:var(--seiji-bright);">D · 6 機能 // 複数 PR・リファクタ・移行</span>
-            <h3>並行 PR の衝突検知・API を保つリファクタ・段階移行</h3>
-            <p>チーム分担モデルの統合、単体では通る複数 PR の仕様衝突チェック、公開 API（<code>expose</code>）を壊さない内部リファクタ、無停止の段階ロールアウトを検証します。</p>
+            <span class="coord" style="color:var(--seiji-bright);">D · 6 機能 // 合流・書き換え</span>
+            <h3>複数 PR の衝突やリファクタの安全を事前に確かめる</h3>
+            <p>単体では通る複数 PR を合流して壊れないか、公開 API を変えずに内部を書き換えられるか、段階移行で詰まらないかをマージ前に判定します。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-d">領域 D（6 機能）を見る →</a>
             </div>
           </div>
 
           <div class="engine-card" style="grid-column: 1 / -1;">
-            <span class="coord" style="color:var(--seiji-bright);">E · 7 機能 // 日々の開発・CI に組み込む</span>
-            <h3>コード追従・影響範囲の絞り込み・TLA+ 連携・CI 監査証跡</h3>
-            <p><code>archsig.lock</code> による自動追従、編集ファイルからの影響ルール抽出、未変更部分のキャッシュ、TLA+/TLC との往復検証、機械可読な証跡で、AI と人間が文脈を落とさず開発を回せます。</p>
+            <span class="coord" style="color:var(--seiji-bright);">E · 7 機能 // 追従・CI・TLA+</span>
+            <h3>日々のコード変更や CI・TLA+ にそのまま組み込む</h3>
+            <p>行ズレへの自動追従、変更ファイルから影響するルールだけの抽出、並行バグ向けの TLA+ 連携、CI 向けの機械可読レポートまで揃っています。</p>
             <div class="engine-links">
               <a class="engine-link" href="features/#pillar-e">領域 E（7 機能）を見る →</a>
-              <a class="engine-link" href="features/">全 31 機能と CLI 実行例を見る →</a>
-              <a class="engine-link" href="why/">Linter・LLM・TLA+ との比較を見る →</a>
+              <a class="engine-link" href="features/">全 31 機能を見る →</a>
+              <a class="engine-link" href="why/">他手法との比較を見る →</a>
             </div>
           </div>
         </div>
@@ -198,7 +301,7 @@ PRD・設計ルール ＋ ソースコード
         <div class="arch-section-head">
           <div>
             <span class="coord">03 // GET STARTED &amp; EXPLORE</span>
-            <h2>数秒で導入。手元の PRD 1 枚から始められます。</h2>
+            <h2>数秒で導入。手元の PRD 1 枚から。</h2>
           </div>
           <a class="btn btn-arch-primary" href="{{ site.archsigReleaseUrl }}" target="_blank" rel="noopener noreferrer">{{ site.archsigVersion }} をダウンロード ↗</a>
         </div>
@@ -210,7 +313,7 @@ PRD・設計ルール ＋ ソースコード
               <span class="coord">おすすめ · MAC / LINUX / WIN</span>
             </div>
             <p class="primitive-desc">
-              <code>bin/archsig</code>、<strong>6 本の同梱 AI SKILL</strong>（<code>skills/</code>）、日英マニュアル全 7 章を 1 本に同梱。外部ランタイム不要です。
+              <code>bin/archsig</code>・<strong>6 本の AI SKILL</strong>・日英マニュアルを 1 本に同梱。外部ランタイム不要です。
             </p>
             <pre class="primitive-code">./bin/archsig version
 ./bin/archsig help
@@ -223,7 +326,7 @@ sh skills/_shared/scripts/verify-assets.sh ./bin/archsig /tmp/archsig-verify</pr
               <span class="coord">RUST 2024 EDITION</span>
             </div>
             <p class="primitive-desc">
-              Cargo でビルドし、<code>tools/archsig/skills/</code> を AI エージェントの SKILL 配置先（<code>.claude/skills/</code>・<code>.codex/skills/</code>・Cursor・Antigravity）へコピーします。
+              Cargo でビルドし、<code>tools/archsig/skills/</code> をエージェントの SKILL 配置先へコピーします。
             </p>
             <pre class="primitive-code">cargo build --manifest-path tools/archsig/Cargo.toml --release --locked
 export PATH="$PWD/tools/archsig/target/release:$PATH"
@@ -233,39 +336,39 @@ archsig version</pre>
 
         <div class="arch-next-grid">
           <a class="arch-next-card" href="why/">
-            <span class="coord">01 // 立ち位置と比較</span>
+            <span class="coord">01 // POSITIONING</span>
             <h3>Why ArchSig? →</h3>
-            <p>ArchSig を選ぶ 12 の理由と、Linter・LLM・TLA+・Lean との立ち位置比較表を解説。</p>
+            <p>選ばれる理由と、Linter・LLM・TLA+・Lean との立ち位置比較。</p>
           </a>
 
           <a class="arch-next-card" href="features/">
-            <span class="coord">02 // 5 領域・全 31 機能</span>
+            <span class="coord">02 // 5 領域 · 31 機能</span>
             <h3>機能一覧 →</h3>
-            <p>5 つの機能領域・全 31 機能を、実 CLI コマンド・<code>-H</code> 出力・理論対応つきで一覧紹介。</p>
+            <p>全 31 機能を実 CLI コマンド・<code>-H</code> 出力・理論対応つきで紹介。</p>
           </a>
 
           <a class="arch-next-card" href="architecture/">
-            <span class="coord">03 // 内部構造</span>
+            <span class="coord">03 // UNDER THE HOOD</span>
             <h3>アーキテクチャ →</h3>
-            <p>5 段階パイプライン、Unified DSL・UnifiedIR、25 バックエンドの SHIGURE 構成、Lean 4 と Rust の分業。</p>
+            <p>Unified DSL・UnifiedIR・25 バックエンドの SHIGURE 構成と Lean 4 の役割。</p>
           </a>
 
           <a class="arch-next-card" href="quickstart/">
-            <span class="coord">04 // ハンズオン</span>
+            <span class="coord">04 // HANDS-ON</span>
             <h3>クイックスタート →</h3>
-            <p>導入から Law 記述、ファイル横断の違反検出、最小修復案の算出、解消確認までを 5 分で体験。</p>
+            <p>導入から Law 記述・違反検出・最小修復までを 5 分で体験。</p>
           </a>
 
           <a class="arch-next-card" href="skills/">
-            <span class="coord">05 // AI 連携ワークフロー</span>
+            <span class="coord">05 // AI WORKFLOW</span>
             <h3>同梱 SKILLs →</h3>
-            <p>Claude Code・Codex・Cursor・Antigravity への 30 秒導入手順と対話的 HTML 可視化。</p>
+            <p>Claude Code・Codex・Cursor・Antigravity への 30 秒導入と HTML 可視化。</p>
           </a>
 
           <a class="arch-next-card" href="docs/">
-            <span class="coord">06 // リファレンス</span>
+            <span class="coord">06 // REFERENCE</span>
             <h3>ドキュメント →</h3>
-            <p>全 16 CLI コマンド、統一 DSL 文法、実践ユースケース、静的解析・TLA+ 連携の完全マニュアル。</p>
+            <p>全 16 コマンド、統一 DSL 文法、実践ユースケース、TLA+ 連携マニュアル。</p>
           </a>
         </div>
       </div>

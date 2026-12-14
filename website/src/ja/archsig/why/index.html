@@ -14,9 +14,9 @@ llmsLabel: "Why ArchSig (JA)"
       <span class="version-badge">WHY ARCHSIG</span>
       <span class="coord">12 の理由 · 他手法との比較</span>
     </div>
-    <h1 class="arch-display arch-display-ja">AI がコードを書く速度は、人間の読解速度を超えた。<br><span class="arch-accent">設計を「計算可能」にする AI ネイティブ Rust CLI。</span></h1>
+    <h1 class="arch-display arch-display-ja">AI の速度が、読解を超えた。<br><span class="arch-accent">設計ルールを計算して守る開発へ。</span></h1>
     <p class="arch-manifesto-sub">
-      開発のボトルネックは「どう書くか」から「複数サービス・設定・並行 PR をまたいで守りたい性質が保たれているか」へ移りました。<strong>ArchSig</strong> は役割を明確に分けます――コード読解は AI エージェントと静的解析へ、判定・最小修復・複数 PR 合流・次に読むべき箇所の計算は決定論的な Rust 製 <strong>SHIGURE エンジン</strong> が担います。
+      設計書・テスト仕様・静的チェック・変更影響調査が別々に分裂する問題を、統一された <strong>Law</strong> と <strong>SHIGURE エンジン</strong> が解消します。読解と実装は人と AI、設計探索・テスト条件の選択・検証・最小修復・仕様変更の判定は ArchSig が一貫して担います。
     </p>
     <div class="pane-actions">
       <a class="btn btn-arch-primary" href="../quickstart/">5 分で試す →</a>
@@ -54,10 +54,10 @@ llmsLabel: "Why ArchSig (JA)"
       </article>
 
       <article class="cap-cell">
-        <span class="coord">03 // 統一 DSL</span>
-        <h3>チーム独自の業務ルールをそのまま記述</h3>
+        <span class="coord">03 // 共通の Law 群</span>
+        <h3>設計から仕様変更まで、同じ Law 群を選び引き継げる</h3>
         <p style="margin:0;">
-          既製 Linter のルール集を超え、壊したくない業務ルール・公開 API の仕様・リファクタ計画・段階移行を 1 つの DSL で書けます。大事な設計判断を古びる Wiki ではなく、毎回自動チェックできる仕様として手元に残せます。
+          設計探索に使った Law 群から、フェーズごとに必要な Law を選んでテスト設計・実装検証・修復・仕様変更の影響判定へ引き継げます。別形式への翻訳やドリフトが起きません。
         </p>
       </article>
 
@@ -147,7 +147,7 @@ llmsLabel: "Why ArchSig (JA)"
     </div>
 
     <p style="max-width:78ch; color:var(--sumi-soft); margin:0 0 24px; font-size:0.96rem; line-height:1.75;">
-      静的解析はコードを<strong>解析可能</strong>にし、モデル検査は仕様を<strong>検証可能</strong>にし、Lean は定理を<strong>証明可能</strong>にします。<strong>ArchSig</strong> は日々のソフトウェア設計そのものを<strong>計算可能</strong>にし、AI 向けの 1 行 JSON（<code>archsig.response/1</code>）と人間向けの <code>-H</code> 要約を返します。
+      静的解析はコードを<strong>解析可能</strong>にし、モデル検査は仕様を<strong>検証可能</strong>にし、Lean は定理を<strong>証明可能</strong>にします。従来の手法はフェーズごとに別々の形式とツールへ分裂しますが、<strong>ArchSig</strong> は<strong>共通の Law 群・ひとつの幾何・ひとつのエンジン</strong>で、設計探索・テスト設計・実装検証・修復・複数 PR 合流・仕様変更までを一貫して<strong>計算可能</strong>にします。
     </p>
 
     <div class="arch-compare-wrap">
@@ -164,12 +164,20 @@ llmsLabel: "Why ArchSig (JA)"
         </thead>
         <tbody>
           <tr>
+            <td><strong>開発サイクルの貫通</strong></td>
+            <td>実装後の局所チェックのみ</td>
+            <td>各フェーズで都度プロンプト</td>
+            <td>設計・状態遷移の検証中心</td>
+            <td>個別定理の証明中心</td>
+            <td class="col-archsig">共通の Law 群から選択・引き継ぎ、設計・テスト・検証・修復・仕様変更まで一貫計算</td>
+          </tr>
+          <tr>
             <td><strong>主な対象</strong></td>
             <td>ソースコードの構文・型</td>
             <td>差分と自然言語の意図</td>
             <td>独立した形式状態モデル</td>
             <td>数学的命題</td>
-            <td class="col-archsig">ソフトウェア設計（スキーマ・Law・行番号つき観測）</td>
+            <td class="col-archsig">ソフトウェア設計（スキーマ・Law 群・行番号つき観測）</td>
           </tr>
           <tr>
             <td><strong>中心の問い</strong></td>
@@ -177,15 +185,15 @@ llmsLabel: "Why ArchSig (JA)"
             <td>この差分は妥当そうか？</td>
             <td>状態遷移は性質を満たすか？</td>
             <td>この命題は証明できるか？</td>
-            <td class="col-archsig">どんな構造・修復・合流・追加観測が成立するか？</td>
+            <td class="col-archsig">どんな設計・テスト条件・修復・合流・影響が成立するか？</td>
           </tr>
           <tr>
-            <td><strong>再現性・決定論</strong></td>
-            <td>単一言語内で決定論的</td>
-            <td>確率的で実行ごとに揺れる</td>
-            <td>手書きモデル上で決定論的</td>
-            <td>証明カーネルで厳密検証</td>
-            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
+            <td><strong>テスト設計・故障識別</strong></td>
+            <td>対象外（静的ルールのみ）</td>
+            <td>推測生成（見逃し保証なし）</td>
+            <td>反例トレースのみ</td>
+            <td>対象外（定理証明のみ）</td>
+            <td class="col-archsig">故障を見分ける入力・観測点を探し、テスト削減の見逃しを検算（<code>plan-obs</code>）</td>
           </tr>
           <tr>
             <td><strong>修復案の探索</strong></td>
@@ -193,7 +201,7 @@ llmsLabel: "Why ArchSig (JA)"
             <td>推測ベースの修正提案</td>
             <td>反例のみ（修復計算はなし）</td>
             <td>案件ごとに手動構成</td>
-            <td class="col-archsig">標準計算（<code>archsig solve</code>）と詰まり原因の特定</td>
+            <td class="col-archsig">最小範囲・最小コストの修復案と詰まり原因を算出（<code>solve</code>）</td>
           </tr>
           <tr>
             <td><strong>複数 PR の合流確認</strong></td>
@@ -201,7 +209,15 @@ llmsLabel: "Why ArchSig (JA)"
             <td>PR 間の隠れた衝突を見落とす</td>
             <td>案件ごとに別モデル化</td>
             <td>案件ごとに手動構成</td>
-            <td class="col-archsig">標準計算（<code>archsig compose</code>）で合流・内部置換を判定</td>
+            <td class="col-archsig">単体で通る並行 PR の合流可否・内部置換を判定（<code>compose</code>）</td>
+          </tr>
+          <tr>
+            <td><strong>仕様変更・影響判定</strong></td>
+            <td>変更後の構文・型エラーのみ</td>
+            <td>影響範囲を自然言語で推測</td>
+            <td>モデルを手動更新して再検査</td>
+            <td>定理と証明を手動で書き直し</td>
+            <td class="col-archsig">変更／引継 Law を切り分け、設計維持か再設計かを判定（<code>diff --impact</code>）</td>
           </tr>
           <tr>
             <td><strong>未読コードの扱い</strong></td>
@@ -212,12 +228,12 @@ llmsLabel: "Why ArchSig (JA)"
             <td class="col-archsig"><code>undetermined</code> を返し <code>plan-obs</code> で最小の確認箇所を計算</td>
           </tr>
           <tr>
-            <td><strong>複数 AI 並行 PR での出力</strong></td>
-            <td>型エラー・呼び出し箇所</td>
-            <td>もっともらしい指摘と抜け漏れ</td>
-            <td>不正状態へ至る実行トレース</td>
-            <td>許容操作に関する証明</td>
-            <td class="col-archsig">保存条件・合成可否・競合原因・最小修復案・次の確認項目</td>
+            <td><strong>再現性・決定論</strong></td>
+            <td>単一言語内で決定論的</td>
+            <td>確率的で実行ごとに揺れる</td>
+            <td>手書きモデル上で決定論的</td>
+            <td>証明カーネルで厳密検証</td>
+            <td class="col-archsig">検算可能な <code>evidence</code> つきの決定論的 3 値判定</td>
           </tr>
         </tbody>
       </table>
