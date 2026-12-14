@@ -49,7 +49,8 @@ private theorem readCoreComponent_eq {C M : Type*} [Category C] [Category M]
     readCoreComponent F h = eqToIso (congrArg (fun X => (F.obj X).of) p) := by
   subst f
   cases p
-  simp only [readCoreComponent, eqToHom_refl, F.map_id, eqToIso_refl] <;> rfl
+  simp only [readCoreComponent, eqToHom_refl, F.map_id, eqToIso_refl]
+  rfl
 
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   {I : Type u} [Groupoid.{u} I]

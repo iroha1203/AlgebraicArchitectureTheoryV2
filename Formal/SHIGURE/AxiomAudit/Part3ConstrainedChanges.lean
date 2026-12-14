@@ -1070,6 +1070,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.NativeEndpointConditionTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalBasisComparisonTests
 import Formal.SHIGURE.Part3.ConstrainedChanges.PathConstantTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCancellation
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoefficientComparisonExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveOutputStateSquareExamples
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -5260,7 +5262,14 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint.not_nativeCondition_identity_changed_unit,
   SHIGURE.ConstrainedChanges.PolynomialIndexedMixedNativeExample.simultaneousSign,
   SHIGURE.ConstrainedChanges.PolynomialIndexedMixedNativeExample.nativeBasisFormula_sign,
-  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedNativeExample.not_nativeBasisFormula_sign_identity
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedNativeExample.not_nativeBasisFormula_sign_identity,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients.MappedConjugateFormula,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients.CoefficientComparisonTransport,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients.coefficient_transport_identity_and_flip,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients.mapped_square_identity_and_flip,
+  SHIGURE.ConstrainedChanges.PrimitiveOutputRules.state_square_identity_and_flip,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.retained_constant_one_invariant,
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.retained_index_indicator_not_invariant
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

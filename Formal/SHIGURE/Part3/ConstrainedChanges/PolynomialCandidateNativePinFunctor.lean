@@ -47,7 +47,8 @@ theorem map_representative {T U : PolynomialTheory.{u}}
     map M (A := ⟨T, A⟩) (B := ⟨U, B⟩)
       ⟨ObjectProperty.homMk (Theory.ofInterpretation i), f⟩ ⟨s, p⟩ =
       ⟨i.onSort s, p ≫ f.onSort s⟩ := by
-  simp only [map, eqToHom_refl, Category.comp_id] <;> rfl
+  simp only [map, eqToHom_refl, Category.comp_id]
+  rfl
 
 /-- Expose the model pullback unit so the pin action of Definition 8.5 reduces to identity on each
 labelled map. -/
@@ -118,10 +119,9 @@ theorem map_comp {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
   refine Sigma.ext ?_ ?_
   · exact congrFun (Theory.sortMap_comp (Theory.ofInterpretation i) (Theory.ofInterpretation j)) s
   · apply heq_of_eq
-    have middle : ((PolynomialTheory.modelPullback (X := X) (ObjectProperty.homMk
-        (Theory.ofInterpretation i) : T ⟶ U)).map g).onSort s = g.onSort (i.onSort s) := rfl
-    simp only [row_comp_onSort T, row_eqToHom_onSort T, middle, eqToHom_refl, Category.comp_id,
-      Category.assoc] <;> rfl
+    simp only [row_comp_onSort T, row_eqToHom_onSort T, eqToHom_refl, Category.comp_id,
+      Category.assoc]
+    rfl
 
 /-- The whole native module pins can be tested against an arbitrary
 module source. This functor yields the identity, composition, and inverse

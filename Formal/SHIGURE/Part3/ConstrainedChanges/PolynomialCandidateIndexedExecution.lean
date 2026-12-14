@@ -106,7 +106,8 @@ def groupoid : Groupoid (Σ i, O i) where
   comp := Comparison.trans
   id_comp a := Comparison.ext (Category.id_comp _) (Iso.refl_trans a.whole)
   comp_id a := Comparison.ext (Category.comp_id _) (Iso.trans_refl a.whole)
-  assoc a b c := Comparison.ext (Category.assoc _ _ _) (Iso.trans_assoc _ _ _)
+  assoc a b c := Comparison.ext (Category.assoc a.index b.index c.index)
+    (Iso.trans_assoc a.whole b.whole c.whole)
   inv := Comparison.symm
   inv_comp a := Comparison.ext (Groupoid.inv_comp a.index) (Iso.symm_self_id a.whole)
   comp_inv a := Comparison.ext (Groupoid.comp_inv a.index) (Iso.self_symm_id a.whole)

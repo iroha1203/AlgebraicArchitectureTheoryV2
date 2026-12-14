@@ -28,7 +28,8 @@ def FixedTotal.liftFunctor
   map f := FixedTotal.homMk (F.map ((FixedTotal.forget D small data).map f))
     (maps (FixedTotal.fixed f))
   map_id A := FixedTotal.hom_ext (F.map_id A.val)
-  map_comp f g := FixedTotal.hom_ext (F.map_comp _ _)
+  map_comp f g := FixedTotal.hom_ext (F.map_comp
+    ((FixedTotal.forget D small data).map f) ((FixedTotal.forget D small data).map g))
 
 /-- The lifted functor uses the same whole underlying objects and maps. -/
 theorem FixedTotal.liftFunctor_forget

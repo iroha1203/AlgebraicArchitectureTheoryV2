@@ -52,7 +52,7 @@ theorem indexedEndpointPinReadout_eq
     (nameTransport : ∀ {i j} (f : i ⟶ j),
       (marks.names n (markedIndexedEndpointVertex edge side)).map f (name i) = name j) :
     letI := markedGroupoid N T marks
-    ∀ {x y : endpoint} (f : x ⟶ y),
+    ∀ {x y : endpoint}, (x ⟶ y) →
       indexedEndpointPinReadout N T marks edge side fixed n name x =
         indexedEndpointPinReadout N T marks edge side fixed n name y := by
   letI := markedGroupoid N T marks

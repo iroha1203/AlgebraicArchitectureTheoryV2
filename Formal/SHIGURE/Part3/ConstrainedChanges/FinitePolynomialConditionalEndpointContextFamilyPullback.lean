@@ -18,17 +18,6 @@ variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   (Q : FiniteDiagramPresentation.{u}) (same : ∀ i, (P i).shape = Q)
   (T : OriginalDiagramIndex P Q same) (edge : Q.Edge) (side : EndpointChoice)
 
-/-- The complete fixed-endpoint groupoid preserves the given probe value. -/
-abbrev fixedEndpointProbesInvariant {K : Type u} [CommRing K] [Algebra R K] {q : ℕ}
-    (fixed : IndexedSemanticDiagram P (R := R))
-    (data : IndexedEndpointPolynomialProbes (S := R) P Q same
-      (selectedVertex Q edge side) fixed.1 q) : Prop :=
-  letI := indexedSemanticGroupoid (R := R) P Q same T
-  let endpoint := FinitePolynomialConditional.endpoint (R := R) P Q same T edge side
-  ∀ {x y : EndpointFiber endpoint (endpoint.obj fixed)}, (x ⟶ y) →
-    fixedEndpointProbeValue T edge side fixed (K := K) data x =
-      fixedEndpointProbeValue T edge side fixed (K := K) data y
-
 variable
   (U : (i : I) → (v : (P i).shape.Vertex) → DeclarationContext (diagramPresentation (P i) v))
   (trees : (i : I) → DiagramPathTrees (P i))

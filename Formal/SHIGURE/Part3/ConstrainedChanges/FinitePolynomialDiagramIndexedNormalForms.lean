@@ -773,10 +773,10 @@ private theorem conjugate_square {C : Type*} [Category C]
     _ = (h' ≫ d₁.hom) ≫ c ≫ e₁.inv := by rw [ds]
     _ = h' ≫ (d₁.hom ≫ c ≫ e₁.inv) := by simp only [Category.assoc]
 
-/-- The unchanged full native mapped-conjugation equation. This transparent
-formula only names the original equality to share its exact elaborated type;
-it is never an input certificate or a new preservation hypothesis. -/
-private def MappedConjugateFormula {C D : Type*} [Category C] [Category D]
+/-- For Theorem 8.6, the square of the two mapped arrows after conjugation by the four
+vertex identifications. Sharing this equality lets the native square and its abstract proof
+use exactly the same endpoint transports. -/
+def MappedConjugateFormula {C D : Type*} [Category C] [Category D]
     (F : C ⥤ D) {A B X Y : C} {A' B' X' Y' : D}
     (d₀ : A' ≅ F.obj A) (d₁ : B' ≅ F.obj B)
     (e₀ : X' ≅ F.obj X) (e₁ : Y' ≅ F.obj Y)

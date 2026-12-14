@@ -1409,5 +1409,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PathConstantTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletionExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointNativeCoverCancellation
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoefficientComparisonExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveOutputStateSquareExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

@@ -209,7 +209,8 @@ theorem indexedContextExternalEndpointIso_base :
       eqToHom (supportedTheoryAtShape (P j) (U j) (trees j) (closed j)
         (fixedSorts j) (fixedTotals j) (fixedQuantities j)
         (extraSupport j) (unitSupport j) Q (same j) v).symm = _
-  rw [indexedContextTheoryIso_hom] <;> rfl
+  rw [indexedContextTheoryIso_hom]
+  rfl
 
 local notation "ctxIso" => indexedContextExternalEndpointIso P Q same T U trees closed fixedSorts
   fixedTotals fixedQuantities extraSupport unitSupport A
